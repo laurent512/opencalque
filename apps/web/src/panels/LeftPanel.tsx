@@ -466,7 +466,7 @@ function ObjectRow({ node, depth, open, toggle, show, twists }: { node: Node; de
   return (
     <div
       className={`row clickable${selected ? ' selected' : ''}${drop ? ` drop-${drop}` : ''}`}
-      style={{ paddingLeft: (twists ? 6 : 18) + depth * 14 }}
+      style={{ paddingLeft: `calc(var(--inset) + ${(twists ? -10 : 2) + depth * 14}px)` }}
       onClick={(e) => pick(e)}
       onContextMenu={(e) => {
         e.preventDefault()
@@ -533,7 +533,7 @@ function PartRow({ node, part, depth, twists }: { node: NodeOf<'camera' | 'eleva
   return (
     <div
       className={`row clickable view-part${chosen ? ' selected' : ''}${elsewhere ? ' elsewhere' : ''}`}
-      style={{ paddingLeft: (twists ? 6 : 18) + depth * 14 }}
+      style={{ paddingLeft: `calc(var(--inset) + ${(twists ? -10 : 2) + depth * 14}px)` }}
       title={elsewhere ? t('On {page}: click to go there', { page: labelOf(doc, elsewhere) }) : undefined}
       onClick={pick}
       onContextMenu={(e) => {
@@ -562,7 +562,7 @@ function ForeignViewRow({ node, open, toggle }: { node: Node; open: boolean; tog
   return (
     <div
       className={`row clickable foreign-view${selected ? ' selected' : ''}`}
-      style={{ paddingLeft: 6 }}
+      style={{ paddingLeft: 'calc(var(--inset) - 10px)' }}
       title={own ? t('Drawn on {page}, looking at the plan of this page', { page: labelOf(doc, own) }) : undefined}
       onClick={() => select([node.id])}
       onContextMenu={(e) => {

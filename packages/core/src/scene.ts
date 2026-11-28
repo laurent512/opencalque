@@ -5,7 +5,7 @@ import { drawnSolid, kindOf, nodePrimitives, objectBacking, PAPER_EDGE, PAPER_FI
 import { mergedOutlines } from './merge'
 import { distToPrimitive, insidePrimitive, primitiveBounds, primitiveTouches, printedPrims, transformPrimitive, type Primitive } from './primitives'
 import type { Registry } from './registry'
-import { NODE_TYPES, type Document, type Node, type NodeOf } from './schema'
+import { DEFAULT_MATERIAL, NODE_TYPES, type Document, type Node, type NodeOf } from './schema'
 import { hostWall } from './walls/openings'
 import { viewPlacement, viewsLookingAt } from './elevation'
 
@@ -126,13 +126,32 @@ function changedTypes(before: Document, after: Document): Set<string> {
   return types
 }
 
+/** The patterns of the drawing's own that differ between two states of it: changed, added or taken away. */
+function changedPatterns(before: Document, after: Document): Set<string> {
+  const ids = new Set<string>()
+  if (before.patterns === after.patterns) return ids
+  for (const id of new Set([...Object.keys(before.patterns ?? {}), ...Object.keys(after.patterns ?? {})])) if (before.patterns?.[id] !== after.patterns?.[id]) ids.add(id)
+  return ids
+}
+
+/** Whether a node is hatched with one of `patterns`: by its own fill, or by the material it is made of (a wall of none, by the default one). */
+function hatchedWith(doc: Document, node: Node, patterns: Set<string>): boolean {
+  if (patterns.size === 0) return false
+  const own = node.style?.pattern?.kind
+  if (own !== undefined) return patterns.has(own)
+  const material = node.type === 'wall' ? (node.material ?? DEFAULT_MATERIAL) : node.type === 'room' ? node.material : undefined
+  const kind = material === undefined ? undefined : doc.materials?.[material]?.pattern?.kind
+  return kind !== undefined && patterns.has(kind)
+}
+
 /**
  * Whether the item of `node` in the scene of `before` is still right in `after`: the drawing's
  * settings, layers, styles, materials and the rest as they were; the node, all it holds and the
  * components it places the same objects (the drawing is immutable: what an edit leaves alone is
- * the same object); and nothing of a type they are drawn from changed (`DRAWN_FROM`, `changed`).
+ * the same object), none of them hatched with a pattern of the drawing that changed (`patterns`);
+ * and nothing of a type they are drawn from changed (`DRAWN_FROM`, `changed`).
  */
-function keepsItem(before: Document, after: Document, node: Node, changed: Set<string>): boolean {
+function keepsItem(before: Document, after: Document, node: Node, changed: Set<string>, patterns: Set<string>): boolean {
   if (before.nodes[node.id] !== node) return false
   const seen = new Set<string>()
   const same = (id: string): boolean => {
@@ -140,6 +159,7 @@ function keepsItem(before: Document, after: Document, node: Node, changed: Set<s
     seen.add(id)
     const now = after.nodes[id]
     if (!now || before.nodes[id] !== now || ANYTHING.has(now.type)) return false
+    if (hatchedWith(after, now, patterns)) return false
     if (DRAWN_FROM[now.type]?.some((type) => changed.has(type))) return false
     if (now.type === 'instance' && !same(now.component)) return false
     return childrenOf(after, id).every((child) => same(child.id)) && childrenOf(before, id).length === childrenOf(after, id).length
@@ -147,20 +167,26 @@ function keepsItem(before: Document, after: Document, node: Node, changed: Set<s
   return same(node.id)
 }
 
-/** Whether all but the nodes of two states of the drawing are the same: settings, layers, styles, materials, colours. */
-const sameSettings = (before: Document, after: Document) => Object.keys(after).every((key) => key === 'nodes' || (before as Record<string, unknown>)[key] === (after as Record<string, unknown>)[key])
+/**
+ * Whether all but the nodes of two states of the drawing are the same: settings, layers, styles,
+ * materials, colours. Its patterns may differ: what is hatched with one that changed is drawn again,
+ * and nothing else, so that dragging a size of a pattern does not draw the whole plan again.
+ */
+const sameSettings = (before: Document, after: Document) =>
+  [...Object.keys(after), ...Object.keys(before)].every((key) => key === 'nodes' || key === 'patterns' || (before as Record<string, unknown>)[key] === (after as Record<string, unknown>)[key])
 
 function sceneOf(doc: Document, containerId: string, registry: Registry, previous?: { doc: Document; scene: SceneItem[] }): SceneItem[] {
   const ctx = { doc, registry, depth: 0 }
   // Kept only on the same page or group as it was: locked or hidden since, what it holds is not.
   const before = previous && previous.doc.nodes[containerId] === doc.nodes[containerId] && sameSettings(previous.doc, doc) ? new Map(previous.scene.map((item) => [item.id, item])) : undefined
   const changed = before ? changedTypes(previous!.doc, doc) : new Set<string>()
+  const patterns = before ? changedPatterns(previous!.doc, doc) : new Set<string>()
   // Each thing measured by its type (`draw wall`, `draw group`…), what it holds within it.
   const items = childrenOf(doc, containerId)
     .filter((node) => isVisible(doc, node))
     .map((node) => {
       const kept = before?.get(node.id)
-      if (kept && keepsItem(previous!.doc, doc, node, changed)) {
+      if (kept && keepsItem(previous!.doc, doc, node, changed, patterns)) {
         count('scene: kept as it was')
         return kept
       }

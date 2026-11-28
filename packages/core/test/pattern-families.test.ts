@@ -66,6 +66,33 @@ describe("a drawing's own patterns", () => {
   })
 })
 
+describe('a plan drawn again after a pattern of the drawing changed', () => {
+  it('draws again what is hatched with it, by its own fill or by its material, and keeps the rest', () => {
+    let doc = applyOps(createDocument(), [
+      ...patternOps(createDocument(), 'Paving', { type: 'bond', length: 600, height: 300, offset: 0.5, angle: 0 }, 'paving'),
+      { op: 'add_pattern', pattern: { id: 'other', name: 'Other', spacing: 100, lines: [{ angle: 0, gap: 1 }] } },
+      { op: 'add_material', material: { id: 'stone', name: 'Stone', fill: '#eeeeee', pattern: { kind: 'paving' } } },
+      rect({ pattern: { kind: 'paving' } }),
+      { op: 'add_node', node: { type: 'rect', id: 'plain', parent: 'page_1', x: 2000, y: 0, width: 500, height: 500 } as never },
+      { op: 'add_node', node: { type: 'wall', id: 'w', parent: 'page_1', a: { x: 0, y: 3000 }, b: { x: 3000, y: 3000 }, thickness: 200, material: 'stone' } as never },
+    ])
+    const scene = buildScene(doc, 'page_1', registry)
+    const item = (items: typeof scene, id: string) => items.find((one) => one.id === id)
+    // Another pattern changed: nothing is drawn again.
+    const other = applyOps(doc, [{ op: 'update_pattern', id: 'other', patch: { spacing: 200 } }])
+    const kept = buildScene(other, 'page_1', registry, { doc, scene })
+    for (const id of ['r', 'plain', 'w']) expect(item(kept, id), id).toBe(item(scene, id))
+    // The pattern they are hatched with: the rectangle and the wall of that material are drawn again, the plain one kept.
+    doc = other
+    const changed = applyOps(doc, patternOps(doc, 'Paving', { type: 'bond', length: 300, height: 150, offset: 0.5, angle: 0 }, 'paving'))
+    const again = buildScene(changed, 'page_1', registry, { doc, scene: kept })
+    expect(item(again, 'plain')).toBe(item(kept, 'plain'))
+    expect(item(again, 'r')).not.toBe(item(kept, 'r'))
+    expect(item(again, 'w')).not.toBe(item(kept, 'w'))
+    expect(item(again, 'r')!.prims.length).toBeGreaterThan(item(kept, 'r')!.prims.length)
+  })
+})
+
 describe('the families of the pattern creator', () => {
   it('draw what the patterns that ship draw, for the same sizes', () => {
     const same = (a: PatternDefinition, b: PatternDefinition) => expect(new Set(strokesOf(a).map(key))).toEqual(new Set(strokesOf(b).map(key)))

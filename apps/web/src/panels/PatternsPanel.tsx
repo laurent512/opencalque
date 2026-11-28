@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, Copy, FileInput, Plus, Trash2 } from 'lucide-react'
 import {
   BOND_OFFSETS,
@@ -238,20 +238,63 @@ function ShippedPattern({ kind }: { kind: string }) {
   )
 }
 
+/** How often, at most, a size dragged with Alt is given to the drawing, in ms: what it hatches is drawn again each time. */
+const DRAWN_EVERY = 120
+
+/**
+ * A family being changed: shown at once (the fields, the preview), and given to the drawing (`write`)
+ * at once too, but no more than every `DRAWN_EVERY` ms while it keeps changing, as a size dragged
+ * with Alt does at every pixel: a pattern hatching large floors takes longer to draw again than a
+ * frame, and the preview would wait for it. The last value is always given, and before the drag is
+ * let go, so that the drag stays one step to undo.
+ */
+function useDraft(stored: PatternFamily, write: (family: PatternFamily, name?: string) => void) {
+  const [draft, setDraft] = useState<PatternFamily | null>(null)
+  const waiting = useRef<{ family: PatternFamily; name?: string } | null>(null)
+  const timer = useRef<number | null>(null)
+  const writeRef = useRef(write)
+  writeRef.current = write
+  const flush = () => {
+    const next = waiting.current
+    waiting.current = null
+    if (next) writeRef.current(next.family, next.name)
+  }
+  const tick = () => {
+    if (waiting.current) {
+      flush()
+      timer.current = window.setTimeout(tick, DRAWN_EVERY)
+    } else {
+      timer.current = null
+      setDraft(null)
+    }
+  }
+  useEffect(() => {
+    // Given before the drag that made it ends (the field lets go of the gesture on pointerup).
+    window.addEventListener('pointerup', flush, true)
+    return () => {
+      window.removeEventListener('pointerup', flush, true)
+      if (timer.current !== null) window.clearTimeout(timer.current)
+      flush()
+    }
+  }, [])
+  const commit = (family: PatternFamily, name?: string) => {
+    setDraft(family)
+    waiting.current = { family, name }
+    if (timer.current === null) tick()
+  }
+  return { family: draft ?? stored, commit }
+}
+
 /** The settings of a pattern of the drawing, each change applied at once. */
 function PatternSettings({ pattern }: { pattern: DrawingPattern }) {
   const file = useDrill((s) => s.file)
   const doc = useSettledDoc()
-  const family = useMemo(() => familyOf(pattern), [pattern])
-  const commit = (next: PatternFamily, name = pattern.name) => apply(patternOps(useStore.getState().doc, name, next, pattern.id))
+  const stored = useMemo(() => familyOf(pattern), [pattern])
+  const { family, commit } = useDraft(stored, (next, name) => apply(patternOps(useStore.getState().doc, name ?? pattern.name, next, pattern.id)))
   const set = (patch: Partial<PatternFamily>) => commit({ ...family, ...patch } as PatternFamily)
   const take = (next: PatFile) => {
     useDrill.setState({ file: next })
     commit({ type: 'lineset', angle: family.angle, lines: linesOf(next) }, patName(next.patterns[next.picked].name))
-  }
-  const replaceFromFile = async () => {
-    const next = await pickPat()
-    if (next) take(next)
   }
   return (
     <section className="section untitled pattern-settings">
@@ -300,9 +343,6 @@ function PatternSettings({ pattern }: { pattern: DrawingPattern }) {
       <PatternPreview made={familyPattern(family)} />
       <p className="hint pattern-uses">{t('Fills and materials hatched with it: {n}', { n: usesOf(doc, pattern.id) })}</p>
       <div className="drill-actions">
-        <button className="text-button drill-action" onClick={replaceFromFile} title={t('Take a pattern from a .pat file, as AutoCAD and Revit write them')}>
-          <FileInput size={13} /> {t('Import .pat…')}
-        </button>
         <button className="text-button drill-action" onClick={() => remove(doc, pattern, () => useDrill.setState({ pattern: null, file: null }))}>
           <Trash2 size={13} /> {t('Delete')}
         </button>

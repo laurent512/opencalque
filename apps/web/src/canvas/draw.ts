@@ -1,5 +1,5 @@
 import { gridLevels, type GridSetting } from '../view'
-import { boundsFrame, count, frameGrips, span, paintOrder, primitiveBounds, rotate, sceneBounds, type Bounds, type MoveGuides, type PaintStep, type Primitive, type ResizeFrame, runLook, type TextPrim, type TextRun, type SceneItem, type Snap, type Vec2 } from '@opencalque/core'
+import { boundsFrame, boundsOfPoints, count, frameGrips, span, paintOrder, primitiveBounds, rotate, sceneBounds, type Bounds, type MoveGuides, type PaintStep, type Primitive, type ResizeFrame, runLook, type TextPrim, type TextRun, type SceneItem, type Snap, type Vec2 } from '@opencalque/core'
 
 // Pictures decode asynchronously. Until one is ready it is simply not drawn, and the canvas is
 // told to repaint when it arrives.
@@ -354,10 +354,28 @@ function extentOf(prim: Primitive): Bounds | null {
   return bounds
 }
 
+/** The box of an outline a primitive is cut to, worked out once for all the strokes cut to it. */
+const outlineExtents = new WeakMap<Vec2[], Bounds | null>()
+function outlineExtent(outline: Vec2[]): Bounds | null {
+  let bounds = outlineExtents.get(outline)
+  if (bounds === undefined) outlineExtents.set(outline, (bounds = outline.length > 0 ? boundsOfPoints(outline) : null))
+  return bounds
+}
+
+/**
+ * A box that holds what a primitive shows: for a line of a hatch, the box of the shape it is cut to,
+ * shared by every line of that shape, which is worked out once where a box for each of thousands of
+ * lines took longer than painting them.
+ */
+function shownExtent(prim: Primitive): Bounds | null {
+  const shape = prim.texture ? prim.clip?.[prim.clip.length - 1] : undefined
+  return shape ? outlineExtent(shape) : extentOf(prim)
+}
+
 /** Whether a step may show in `area`: what has no bounds (a text measured nowhere) is taken to. */
 function seen(step: PaintStep, area: Bounds | null): boolean {
   if (!area) return true
-  const b = extentOf(step.prim)
+  const b = shownExtent(step.prim)
   return !b || (b.maxX >= area.minX && b.minX <= area.maxX && b.maxY >= area.minY && b.minY <= area.maxY)
 }
 
@@ -675,7 +693,7 @@ function changedRect(was: SceneItem[], now: SceneItem[], view: View, width: numb
     if (before === after || samePrims(before.prims, after.prims)) continue
     // Where its primitives lie, every one of them: a box leaves out what is drawn only to work with.
     for (const prim of [...before.prims, ...after.prims]) {
-      const b = extentOf(prim)
+      const b = shownExtent(prim)
       if (!b) return null
       box = box ? { minX: Math.min(box.minX, b.minX), minY: Math.min(box.minY, b.minY), maxX: Math.max(box.maxX, b.maxX), maxY: Math.max(box.maxY, b.maxY) } : b
     }

@@ -735,7 +735,6 @@ export const ko: Record<string, string> = {
   "Unit of the file": "파일의 단위",
   "Millimetres": "밀리미터",
   "Inches": "인치",
-  "Take a pattern from a .pat file, as AutoCAD and Revit write them": "AutoCAD와 Revit이 쓰는 .pat 파일에서 패턴을 가져옵니다",
   "Import .pat…": ".pat 가져오기…",
   "Crossed": "교차",
   "Dash": "선분",

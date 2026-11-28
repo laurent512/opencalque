@@ -735,7 +735,6 @@ export const ja: Record<string, string> = {
   "Unit of the file": "ファイルの単位",
   "Millimetres": "ミリメートル",
   "Inches": "インチ",
-  "Take a pattern from a .pat file, as AutoCAD and Revit write them": "AutoCAD や Revit が書き出す .pat ファイルからパターンを取り込みます",
   "Import .pat…": ".pat を読み込む…",
   "Crossed": "交差",
   "Dash": "線分",

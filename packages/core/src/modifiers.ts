@@ -96,11 +96,11 @@ export const hatchModifier: ModifierKind = {
   ],
   apply: (prims, params, frame) => [
     ...prims,
-    ...prims.flatMap((prim): Primitive[] =>
-      prim.kind === 'path' && prim.closed && prim.points.length >= 3
-        ? strokesOfModifier(prim.points, params, frame).map((points): Primitive => ({ kind: 'path', points, stroke: HATCH_INK, strokeWidth: HATCH_WEIGHT, texture: true, backdrop: prim.backdrop, clip: [...(prim.clip ?? []), prim.points] }))
-        : [],
-    ),
+    ...prims.flatMap((prim): Primitive[] => {
+      if (prim.kind !== 'path' || !prim.closed || prim.points.length < 3) return []
+      const clip = [...(prim.clip ?? []), prim.points]
+      return strokesOfModifier(prim.points, params, frame).map((points): Primitive => ({ kind: 'path', points, stroke: HATCH_INK, strokeWidth: HATCH_WEIGHT, texture: true, backdrop: prim.backdrop, clip }))
+    }),
   ],
 }
 

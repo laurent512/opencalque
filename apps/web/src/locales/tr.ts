@@ -735,7 +735,6 @@ export const tr: Record<string, string> = {
   "Unit of the file": "Dosyanın birimi",
   "Millimetres": "Milimetre",
   "Inches": "İnç",
-  "Take a pattern from a .pat file, as AutoCAD and Revit write them": "AutoCAD ve Revit'in yazdığı .pat dosyasından desen al",
   "Import .pat…": ".pat içe aktar…",
   "Crossed": "Çapraz",
   "Dash": "Çizgi parçası",

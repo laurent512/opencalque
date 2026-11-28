@@ -540,6 +540,16 @@ body > .dv-tab-ghost-drag::after {
   display: none;
 }
 
+/* How far what a panel shows starts from its left edge: its rows, fields, headings and hints. A
+   panel under a rail has its name in a row above it, 12 pixels in: what it shows starts there too. */
+:root {
+  --inset: 16px;
+}
+
+.panel-frame:has(> .panel-head) {
+  --inset: 12px;
+}
+
 /* The row at the top of a panel under a rail: its name, its buttons, the cross that closes it.
    What the panel shows scrolls under it. */
 .panel-frame {
@@ -788,7 +798,7 @@ body > .dv-tab-ghost-drag::after {
   justify-content: space-between;
   min-height: 24px;
   margin: 0;
-  padding: 0 8px 0 16px;
+  padding: 0 8px 0 var(--inset);
   font-size: 11px;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -832,7 +842,7 @@ body > .dv-tab-ghost-drag::after {
   align-items: center;
   gap: 4px;
   height: 28px;
-  padding: 0 8px 0 18px;
+  padding: 0 8px 0 calc(var(--inset) + 2px);
   cursor: default;
 }
 
@@ -900,7 +910,7 @@ body > .dv-tab-ghost-drag::after {
 }
 
 .hint {
-  margin: 4px 16px;
+  margin: 4px 16px 4px var(--inset);
   color: var(--muted);
 }
 
@@ -975,7 +985,7 @@ body > .dv-tab-ghost-drag::after {
 }
 
 .text-button {
-  margin: 4px 12px;
+  margin: 4px 12px 4px calc(var(--inset) - 4px);
   padding: 4px;
   border: 0;
   background: none;
@@ -1086,7 +1096,7 @@ body > .dv-tab-ghost-drag::after {
 /* What a list puts in by a click (a tall unit's filler): a link under its rows. */
 .list-add-link {
   align-self: flex-start;
-  margin: 4px 12px 2px 16px;
+  margin: 4px 12px 2px var(--inset);
   padding: 0;
   border: none;
   background: none;
@@ -1142,7 +1152,7 @@ body > .dv-tab-ghost-drag::after {
   align-items: center;
   gap: 8px;
   min-height: 28px;
-  padding: 2px 12px 2px 16px;
+  padding: 2px 12px 2px var(--inset);
 }
 
 .field > span {
@@ -1255,7 +1265,7 @@ body > .dv-tab-ghost-drag::after {
   align-items: center;
   gap: 6px;
   min-height: 28px;
-  padding: 2px 12px 2px 16px;
+  padding: 2px 12px 2px var(--inset);
 }
 
 .field-pair-name {
@@ -4746,7 +4756,7 @@ button.feedback-thumb:focus-visible {
   align-items: center;
   gap: 8px;
   min-height: 28px;
-  padding: 2px 12px 2px 16px;
+  padding: 2px 12px 2px var(--inset);
 }
 
 .title-entry > span {
@@ -4813,7 +4823,7 @@ button.feedback-thumb:focus-visible {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 6px 12px 2px 16px;
+  padding: 6px 12px 2px var(--inset);
 }
 
 /* Export: the format, then what goes in it */
@@ -5070,7 +5080,7 @@ button.feedback-thumb:focus-visible {
 /* The layers of a wall type, from its right face to its left: material, thickness, order */
 
 .build-up {
-  padding: 2px 8px 4px 16px;
+  padding: 2px 8px 4px var(--inset);
 }
 
 .build-up-head {
@@ -5183,7 +5193,7 @@ button.feedback-thumb:focus-visible {
   align-items: center;
   gap: 8px;
   min-height: 28px;
-  padding: 2px 12px 2px 16px;
+  padding: 2px 12px 2px var(--inset);
 }
 
 .type-prop > span {
@@ -5956,9 +5966,9 @@ button.feedback-thumb:focus-visible {
 
 .panel-search {
   box-sizing: border-box;
-  width: calc(100% - 24px);
+  width: calc(100% - 8px - var(--inset));
   height: 26px;
-  margin: 2px 8px 6px 16px;
+  margin: 2px 8px 6px var(--inset);
   padding: 0 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -6011,7 +6021,7 @@ button.feedback-thumb:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
   gap: 8px;
-  padding: 4px 12px 8px 16px;
+  padding: 4px 12px 8px var(--inset);
 }
 
 .component-tile {
@@ -6428,7 +6438,7 @@ button.feedback-thumb:focus-visible {
 
 .pattern-creator-preview {
   display: flex;
-  margin: 8px 12px 4px 16px;
+  margin: 8px 12px 4px var(--inset);
   align-items: center;
   justify-content: center;
   align-self: start;
@@ -6479,7 +6489,7 @@ button.feedback-thumb:focus-visible {
 
 /* The lines of a .pat pattern: one row each, as the file gives them */
 .pattern-line-rows {
-  padding: 4px 12px 6px 16px;
+  padding: 4px 12px 6px var(--inset);
 }
 
 .pattern-line-row {
@@ -6593,7 +6603,7 @@ button.feedback-thumb:focus-visible {
 .drill-actions {
   display: flex;
   gap: 14px;
-  padding: 4px 12px 8px 16px;
+  padding: 4px 12px 8px var(--inset);
 }
 
 .drill-action {
@@ -6604,7 +6614,7 @@ button.feedback-thumb:focus-visible {
 
 .pattern-settings > .hint,
 .material-settings > .hint {
-  margin: 6px 12px 4px 16px;
+  margin: 6px 12px 4px var(--inset);
 }
 
 .pattern-choice .pattern-picture {

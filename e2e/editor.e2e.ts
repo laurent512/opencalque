@@ -376,7 +376,7 @@ test('hatches a shape with a pattern picked from a list showing each by its pict
   expect(Object.values<any>(saved.nodes).find((node) => node.type === 'rect').style.pattern).toEqual({ kind: 'Gravel' })
 })
 
-test('makes patterns of its own in the Patterns panel, from a family, a .pat file, one that ships and shapes on the plan, and hatches with them', async ({ page }) => {
+test('makes patterns of its own in the Patterns panel, from a family, a .pat file, one that ships and shapes on the plan, and hatches with one', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)
   await openEditor(page)
@@ -405,17 +405,28 @@ test('makes patterns of its own in the Patterns panel, from a family, a .pat fil
   // The preview shows the tile and the two steps it repeats by.
   await expect(panel.locator('.pattern-creator-tile text').first()).toContainText('U (')
 
-  // A .pat file takes the place of the herringbone; another of its patterns may be taken instead.
-  await choose(page, () => panel.getByRole('button', { name: 'Import .pat…' }).click(), 'mine.pat', [';%UNITS=MM', '*MYHATCH, Two ways', '45, 0,0, 0,6', '135, 0,0, 0,6, 4,-2', '*OTHER', '0, 0,0, 0,3'].join(String.fromCharCode(10)))
+  // A .pat file brings a pattern of its own, from the menu of the list; another of its patterns may be taken instead.
+  await panel.locator('.drill-back').click()
+  const file = [';%UNITS=MM', '*MYHATCH, Two ways', '45, 0,0, 0,6', '135, 0,0, 0,6, 4,-2', '*OTHER', '0, 0,0, 0,3'].join(String.fromCharCode(10))
+  await choose(
+    page,
+    async () => {
+      await panel.getByRole('button', { name: 'More actions' }).click()
+      await page.getByRole('menuitem', { name: 'Import .pat…' }).click()
+    },
+    'mine.pat',
+    file,
+  )
   await expect(panel.locator('.pattern-line-row:not(.head)')).toHaveCount(2)
   await expect(panel.locator('.drill-title')).toHaveText('Myhatch')
-  await expect(fill).toContainText('Myhatch')
+  // Its settings have no import of their own: it is in the menu of the list.
+  await expect(panel.getByRole('button', { name: 'Import .pat…' })).toHaveCount(0)
 
-  // Back in the list: the drawing's own, with how much is hatched with each, then those that ship.
+  // Back in the list: the drawing's own first, with how much is hatched with each, then those that ship.
   await panel.locator('.drill-back').click()
   const rows = panel.locator('.row.pattern-row')
-  await expect(rows).toHaveCount(20)
-  await expect(rows.first()).toContainText('Myhatch1')
+  await expect(rows).toHaveCount(21)
+  await expect(rows.first()).toContainText('Oak chevron1')
   // Searched by name, whatever the case and the accents.
   await panel.locator('.panel-search').fill('BRIC')
   await expect(rows).toHaveCount(1)
@@ -435,9 +446,11 @@ test('makes patterns of its own in the Patterns panel, from a family, a .pat fil
   await page.keyboard.press('Control+s')
   await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
   const saved = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
-  expect(Object.values<any>(saved.patterns).map((pattern) => pattern.name).sort()).toEqual(['Bricks (copy)', 'Myhatch', 'Pattern from the plan'])
+  expect(Object.values<any>(saved.patterns).map((pattern) => pattern.name).sort()).toEqual(['Bricks (copy)', 'Myhatch', 'Oak chevron', 'Pattern from the plan'])
   const rect = Object.values<any>(saved.nodes).find((node) => node.type === 'rect')
-  expect(saved.patterns[rect.style.pattern.kind]).toMatchObject({ name: 'Myhatch', family: { type: 'lineset' }, lines: [{ angle: -45 }, { angle: -135, dashes: [expect.any(Number), expect.any(Number)] }] })
+  expect(saved.patterns[rect.style.pattern.kind]).toMatchObject({ name: 'Oak chevron', family: { type: 'herringbone', length: 600 } })
+  const pat = Object.values<any>(saved.patterns).find((pattern) => pattern.name === 'Myhatch')
+  expect(pat).toMatchObject({ family: { type: 'lineset' }, lines: [{ angle: -45 }, { angle: -135, dashes: [expect.any(Number), expect.any(Number)] }] })
 })
 
 test('opens the window of the next field of the bar above the tools at once, closing the one that was open', async ({ page }) => {

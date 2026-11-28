@@ -735,7 +735,6 @@ export const zh: Record<string, string> = {
   "Unit of the file": "文件的单位",
   "Millimetres": "毫米",
   "Inches": "英寸",
-  "Take a pattern from a .pat file, as AutoCAD and Revit write them": "从 .pat 文件（AutoCAD 和 Revit 所写的格式）中取用图案",
   "Import .pat…": "导入 .pat…",
   "Crossed": "交叉",
   "Dash": "线段",

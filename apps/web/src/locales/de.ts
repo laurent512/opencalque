@@ -735,7 +735,6 @@ export const de: Record<string, string> = {
   "Unit of the file": "Einheit der Datei",
   "Millimetres": "Millimeter",
   "Inches": "Zoll",
-  "Take a pattern from a .pat file, as AutoCAD and Revit write them": "Ein Muster aus einer .pat-Datei übernehmen, wie AutoCAD und Revit sie schreiben",
   "Import .pat…": "„.pat“ importieren…",
   "Crossed": "Gekreuzt",
   "Dash": "Strich",

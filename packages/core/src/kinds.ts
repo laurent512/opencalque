@@ -1359,9 +1359,10 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
         // A merged shape that is only an outline (a wall whose layers fill it) is not a fill to lay a pattern on.
         if (p.own || (p.kind === 'path' && p.union !== undefined && p.fill === 'none')) return []
         const shape = p.kind === 'path' && p.closed ? p.points : p.kind === 'ellipse' ? ellipseArc({ ...p, from: 0, to: 360 }).slice(0, -1) : []
-        return patternStrokes(shape, laid!, frame, ctx.doc.patterns).map(
-          (points): Primitive => ({ kind: 'path', points, stroke: ink, strokeWidth: pattern.strokeWidth ?? HATCH_WEIGHT, own: true, texture: true, backdrop: p.backdrop, clip: [...(p.clip ?? []), shape], ...(p.kind === 'path' && p.union !== undefined ? { merged: true } : {}) }),
-        )
+        // One list of outlines for all the strokes of a shape: thousands of copies of it were garbage to collect.
+        const clip = [...(p.clip ?? []), shape]
+        const merged = p.kind === 'path' && p.union !== undefined ? { merged: true } : {}
+        return patternStrokes(shape, laid!, frame, ctx.doc.patterns).map((points): Primitive => ({ kind: 'path', points, stroke: ink, strokeWidth: pattern.strokeWidth ?? HATCH_WEIGHT, own: true, texture: true, backdrop: p.backdrop, clip, ...merged }))
       })
     : []
   const solid = node.type === 'instance' || node.type === 'parametric'
