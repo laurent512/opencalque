@@ -5289,7 +5289,21 @@ button.feedback-thumb:focus-visible {
   width: 64px;
 }
 
-/* Seven pictures share the width of the row: they shrink rather than run past its end. */
+/* The pictures of the patterns, in as many rows as the width leaves room for. */
+.pattern-rows .field:has(> .pattern-picker) {
+  align-items: start;
+  padding-top: 4px;
+}
+
+.pattern-rows .field:has(> .pattern-picker) > span {
+  padding-top: 4px;
+}
+
+.end-picker.pattern-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(30px, 1fr));
+}
+
 .pattern-picker svg {
   width: 100%;
   max-width: 28px;

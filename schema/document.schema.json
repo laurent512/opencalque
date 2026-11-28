@@ -124,10 +124,10 @@
             "properties": {
               "kind": {
                 "type": "string",
-                "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
               },
               "spacing": {
-                "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                 "type": "number",
                 "exclusiveMinimum": 0
               },
@@ -510,10 +510,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -705,10 +705,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -916,10 +916,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -1106,10 +1106,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -1351,10 +1351,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -1598,10 +1598,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -1804,10 +1804,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -2034,10 +2034,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -2298,10 +2298,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -2580,10 +2580,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -2812,10 +2812,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -3064,10 +3064,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -3281,10 +3281,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -3497,10 +3497,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -3715,10 +3715,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -3958,10 +3958,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -4171,10 +4171,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -4437,10 +4437,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -4711,10 +4711,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -4953,10 +4953,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -5340,10 +5340,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -5702,10 +5702,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -5921,10 +5921,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },
@@ -6146,10 +6146,10 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material."
                       },
                       "spacing": {
-                        "description": "Distance between its strokes, in mm. Each pattern has its own when not given.",
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },

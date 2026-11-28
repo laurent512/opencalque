@@ -346,6 +346,36 @@ test('fills a shape with the colour of its layer, chosen in the colour window, w
   expect((await fill.boundingBox())!.width).toBeGreaterThan(120)
 })
 
+test('hatches a shape with a pattern of a material, picked from the pictures of every pattern', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const box = (await canvas(page).boundingBox())!
+  await page.keyboard.press('r')
+  await page.mouse.click(box.x + 300, box.y + 300)
+  await page.mouse.click(box.x + 500, box.y + 400)
+  await page.keyboard.press('v')
+  await objectRows(page).first().click()
+  await page.locator('[data-panel="properties"] .fill-field .fill-now').click()
+  await page.locator('.fill-tabs button', { hasText: 'Hatch' }).click()
+  // Every pattern has its picture, drawn from its strokes, and all of them fit in the window.
+  const pictures = page.locator('.fill-menu .pattern-picker button')
+  await expect(pictures).toHaveCount(19)
+  const menu = (await page.locator('.fill-menu').boundingBox())!
+  for (const picture of await pictures.all()) {
+    const at = (await picture.boundingBox())!
+    expect(at.x >= menu.x && at.x + at.width <= menu.x + menu.width + 0.5).toBe(true)
+    expect(await picture.locator('path').getAttribute('d')).toMatch(/^M/)
+  }
+  await page.locator('.fill-menu .pattern-picker button[aria-label="Gravel"]').click()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-panel="properties"] .fill-field .fill-now')).toContainText('Gravel')
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
+  const saved = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
+  expect(Object.values<any>(saved.nodes).find((node) => node.type === 'rect').style.pattern).toEqual({ kind: 'Gravel' })
+})
+
 test('opens the window of the next field of the bar above the tools at once, closing the one that was open', async ({ page }) => {
   await startWith(page)
   await openEditor(page)

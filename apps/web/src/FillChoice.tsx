@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Layers, Link2 } from 'lucide-react'
-import { HATCH_INK, HATCH_WEIGHT, LAYER_COLOR, PATTERN_DEFAULTS, PATTERN_FINEST, patternStrokes, resolveColor, type Pattern } from '@opencalque/core'
+import { HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternDefinition, patternStrokes, resolveColor, type Pattern } from '@opencalque/core'
 import { ColorChoice, ColorPanel, colorState, lastColor, swatch, type LayerOption } from './ColorChoice'
 import { FLOATING, useFloating } from './floating'
 import { msg, t } from './i18n'
@@ -9,15 +9,57 @@ import { useStore } from './store'
 import { Field, OpacitySlider, Tabs } from './ui'
 import { WeightChoice } from './WeightChoice'
 
-/** The patterns a fill can have, each with its name and a small picture of its strokes. */
-const PATTERNS: [kind: string, name: string, picture: string][] = [
-  ['Lines', msg('Lines'), 'M-2 16 12 2M6 20 22 4M16 22 30 8'],
-  ['Cross', msg('Cross-hatch'), 'M-2 16 12 2M6 20 22 4M16 22 30 8M-2 4 12 18M6 0 22 16M16 -2 30 12'],
-  ['Planks', msg('Planks'), 'M2 5h24M2 10h24M2 15h24M10 5v5M20 10v5M6 10v5M16 15v3M14 2v3'],
-  ['Tiles', msg('Tiles'), 'M2 3h24M2 9h24M2 15h24M8 1v16M14 1v16M20 1v16'],
-  ['Dots', msg('Dots (concrete)'), 'M4 5h1.4M11 5h1.4M18 5h1.4M25 5h1.4M7.5 9h1.4M14.5 9h1.4M21.5 9h1.4M4 13h1.4M11 13h1.4M18 13h1.4M25 13h1.4'],
-  ['Zigzag', msg('Zigzag (insulation)'), 'M1 14 5 4 9 14 13 4 17 14 21 4 25 14 27 9'],
-]
+/** The name each pattern is offered under, where it says more than the name it is stored under. */
+const NAMES: Record<string, string> = {
+  Lines: msg('Lines'),
+  Cross: msg('Cross-hatch'),
+  Concrete: msg('Concrete'),
+  Aggregate: msg('Aggregate'),
+  Gravel: msg('Gravel'),
+  Sand: msg('Sand'),
+  Earth: msg('Earth'),
+  Stone: msg('Stone'),
+  Steel: msg('Steel'),
+  Glass: msg('Glass'),
+  Zigzag: msg('Zigzag (insulation)'),
+  Dots: msg('Dots'),
+  Planks: msg('Planks'),
+  Tiles: msg('Tiles'),
+  Bricks: msg('Bricks'),
+  Herringbone: msg('Herringbone'),
+  Basketweave: msg('Basketweave'),
+  Hexagons: msg('Hexagons'),
+  Grass: msg('Grass'),
+}
+
+/** The name of a pattern in the user's language; a pattern this version does not know, by the name it is stored under. */
+const nameOf = (kind: string): string => t(Object.hasOwn(NAMES, kind) ? NAMES[kind] : kind)
+
+const PICTURE = { width: 28, height: 18 }
+const pictures = new Map<string, string>()
+
+/** A small picture of a pattern, 28 by 18, drawn with the strokes the drawing draws: a path to stroke. */
+function pictureOf(kind: string): string {
+  const known = pictures.get(kind)
+  if (known !== undefined) return known
+  const definition = patternDefinition(kind)
+  if (!definition) return ''
+  const width = definition.preview * definition.spacing
+  const height = (width * PICTURE.height) / PICTURE.width
+  const scale = PICTURE.width / width
+  const at = (p: { x: number; y: number }) => `${Math.round(p.x * scale * 100) / 100} ${Math.round(p.y * scale * 100) / 100}`
+  const box = [
+    { x: 0, y: 0 },
+    { x: width, y: 0 },
+    { x: width, y: height },
+    { x: 0, y: height },
+  ]
+  const picture = patternStrokes(box, { kind })
+    .map(([a, b]) => `M${at(a)}L${at(b)}`)
+    .join('')
+  pictures.set(kind, picture)
+  return picture
+}
 
 /** What a solid fill starts as when it had no colour and none was picked lately: a light grey that shows on paper. */
 const SOLID_START = '#d9d9d9'
@@ -36,15 +78,15 @@ function withSetting<K extends keyof Pattern>(pattern: Pattern, key: K, value: P
  * window, and a material's pattern.
  */
 export function HatchRows({ value, onChange, layer }: { value: Pattern; onChange: (next: Pattern) => void; layer?: LayerOption }) {
-  const usual = PATTERN_DEFAULTS[value.kind] ?? { spacing: 100, angle: 0 }
-  const finest = PATTERN_FINEST[value.kind] ?? 5
+  const usual = patternDefinition(value.kind) ?? { spacing: 100, angle: 0 }
+  const finest = patternDefinition(value.kind)?.finest ?? 5
   return (
     <div className="pattern-rows">
       {/* Not a label: a label would hand every click to the first button in it. */}
       <div className="field">
         <span>{t('Pattern')}</span>
         <div className="end-picker pattern-picker" role="radiogroup" aria-label={t('Pattern')}>
-          {PATTERNS.map(([kind, name, picture]) => (
+          {HATCH_PATTERNS.map((kind) => (
             // Its own spacing and angle suit each pattern; choosing another starts from those again.
             <button
               key={kind}
@@ -52,12 +94,12 @@ export function HatchRows({ value, onChange, layer }: { value: Pattern; onChange
               role="radio"
               aria-checked={kind === value.kind}
               className={kind === value.kind ? 'active' : ''}
-              title={t(name)}
-              aria-label={t(name)}
+              title={nameOf(kind)}
+              aria-label={nameOf(kind)}
               onClick={() => onChange(withSetting(withSetting({ ...value, kind }, 'spacing', undefined), 'angle', undefined))}
             >
               <svg width="28" height="18" viewBox="0 0 28 18" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round">
-                <path d={picture} />
+                <path d={pictureOf(kind)} />
               </svg>
             </button>
           ))}
@@ -94,7 +136,7 @@ function inkOf(pattern: Pattern, layer: LayerOption | undefined): string {
  * wide as sixteen of its usual spacings: a spacing made finer or coarser shows as such.
  */
 function HatchPreview({ pattern, background, layer }: { pattern: Pattern; background: string; layer?: LayerOption }) {
-  const usual = PATTERN_DEFAULTS[pattern.kind] ?? { spacing: 100, angle: 0 }
+  const usual = patternDefinition(pattern.kind) ?? { spacing: 100, angle: 0 }
   const width = usual.spacing * 16
   const height = width * 0.3
   const strokes = patternStrokes(
@@ -122,7 +164,7 @@ function HatchPreview({ pattern, background, layer }: { pattern: Pattern; backgr
 export function FillSwatch({ fill, pattern, layer }: { fill: string; pattern?: Pattern; layer?: LayerOption }) {
   const doc = useStore((s) => s.doc)
   const hatch = pattern && pattern.kind !== 'None' ? pattern : undefined
-  const picture = hatch && PATTERNS.find(([k]) => k === hatch.kind)?.[2]
+  const picture = hatch && pictureOf(hatch.kind)
   return (
     <i className="fill-swatch" style={swatch(fill === 'none' ? 'transparent' : (resolveColor(doc, fill, layer?.color) ?? fill))}>
       {picture && (
@@ -206,7 +248,7 @@ export function FillChoice(props: {
 
   const own = fill !== undefined || pattern !== undefined
   const { linked, shared, followsLayer } = colorState(doc, color, solid, layer)
-  const patternName = hatch && t(PATTERNS.find(([k]) => k === hatch.kind)?.[1] ?? hatch.kind)
+  const patternName = hatch && nameOf(hatch.kind)
   const swatchOf = () => (mixed || kind === 'none' ? <i className="none" /> : <FillSwatch fill={shownFill} pattern={hatch} layer={layer} />)
   const said = mixed ? (
     <em className="faint">{t('Mixed')}</em>

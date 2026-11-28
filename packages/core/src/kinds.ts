@@ -5,6 +5,7 @@ import { DIMENSION_MARKER_SIZE, DIMENSION_TEXT_SIZE, styledDimension } from './d
 import { fillFields } from './fields'
 import { formatFeetInches } from './imperial'
 import { applyModifiers, movedModifiers, HATCH_INK, HATCH_WEIGHT, patternStrokes } from './modifiers'
+import { patternDefinition } from './patterns'
 import { primitiveBounds, transformPrimitive, type Primitive, type TextRun } from './primitives'
 import { styledLines } from './richtext'
 import { tidy, turned, type Placing } from './similarity'
@@ -1349,7 +1350,7 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
   // nothing to show where; but the zigzag of an insulation runs along a straight wall, from one
   // face to the other, as the sign for it is drawn.
   const pattern = style?.pattern
-  const fitted = pattern?.kind === 'Zigzag' && node.type === 'wall' && !node.bulge ? wallFrame(node) : undefined
+  const fitted = pattern && patternDefinition(pattern.kind)?.alongWall && node.type === 'wall' && !node.bulge ? wallFrame(node) : undefined
   const laid = pattern && fitted ? { ...pattern, spacing: (node as NodeOf<'wall'>).thickness, angle: 0 } : pattern
   const frame = fitted
   const ink = pattern && fadeColor(paint(pattern.stroke) ?? HATCH_INK, pattern.opacity ?? 1)

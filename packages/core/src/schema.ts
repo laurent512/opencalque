@@ -14,8 +14,12 @@ export const Vec2Schema = z.object({ x: z.number(), y: z.number() })
 
 export const PatternSchema = z
   .object({
-    kind: z.string().describe("Which pattern: 'Lines', 'Cross', 'Planks', 'Tiles', 'Dots' or 'Zigzag'; 'None' for no pattern where one would otherwise be taken from a material."),
-    spacing: z.number().positive().optional().describe('Distance between its strokes, in mm. Each pattern has its own when not given.'),
+    kind: z
+      .string()
+      .describe(
+        "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material.",
+      ),
+    spacing: z.number().positive().optional().describe('The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.'),
     angle: z.number().optional().describe('Degrees its strokes are turned by. Each pattern has its own when not given.'),
     stroke: z.string().optional().describe('The colour of its strokes. A CSS colour or a shared colour reference.'),
     strokeWidth: z.number().positive().optional().describe('The weight of its strokes, in screen pixels as in a style. 0.6 when not given.'),

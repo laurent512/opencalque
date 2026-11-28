@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- Thirteen more patterns for fills and materials, drawn as sections and plans draw them: concrete (small stones and speckle), aggregate, gravel, sand, earth, stone, steel and glass where things are cut; bricks, herringbone, basketweave, hexagons and grass for floors, paving and ground. They are picked in the fill window from a grid of pictures, each drawn from the pattern's own strokes, and the Hatch modifier offers them too. Concrete among the common materials of the Materials panel takes the new concrete pattern; the dots that stood for it are now simply Dots. Earlier versions of the app show a fill of one of the new patterns without its pattern. Asked for in #51.
+
 ## 2.4.0 — 2026-11-28
 
 ### New

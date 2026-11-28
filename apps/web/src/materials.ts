@@ -22,7 +22,7 @@ export const unfilledPatch = (node: Node): Record<string, unknown> => (node.styl
 
 /** The materials of a house, each drawn as plans usually draw it. */
 export const COMMON: { name: string; fill: string; pattern?: Pattern }[] = [
-  { name: msg('Concrete'), fill: '#d6d6d6', pattern: { kind: 'Dots', spacing: 40 } },
+  { name: msg('Concrete'), fill: '#d6d6d6', pattern: { kind: 'Concrete' } },
   { name: msg('Brick'), fill: '#efc7b4', pattern: { kind: 'Lines', spacing: 60 } },
   { name: msg('Concrete block'), fill: '#e3e3e3', pattern: { kind: 'Cross', spacing: 100 } },
   { name: msg('Timber'), fill: '#ecd6b0', pattern: { kind: 'Lines', spacing: 40, angle: 0 } },

@@ -2,6 +2,7 @@ import { applyTransform, pointInPolygon, sub, type Transform, type Vec2 } from '
 import { transformPrimitive, type Primitive } from './primitives'
 import type { ParamDef, Registry } from './registry'
 import type { Modifier, Node } from './schema'
+import { HATCH_PATTERNS, hatchStrokes, patternDefinition } from './patterns'
 
 /**
  * A modifier changes how a node is drawn without changing the node: it takes the primitives the
@@ -57,87 +58,9 @@ export const cropModifier: ModifierKind = {
   outline: cropOutline,
 }
 
-/** Patterns a hatch can draw. The names are what is stored, and what is translated for display. */
-export const HATCH_PATTERNS = ['Lines', 'Cross', 'Planks', 'Tiles', 'Dots', 'Zigzag'] as const
 export const HATCH_INK = '#9aa3b2'
 /** The weight of a pattern's strokes, in screen pixels, when it does not say. */
 export const HATCH_WEIGHT = 0.6
-/** The spacing in mm and the angle in degrees each pattern has when a fill does not say. */
-export const PATTERN_DEFAULTS: Record<string, { spacing: number; angle: number }> = {
-  Lines: { spacing: 100, angle: 45 },
-  Cross: { spacing: 150, angle: 45 },
-  Planks: { spacing: 150, angle: 0 },
-  Tiles: { spacing: 300, angle: 0 },
-  Dots: { spacing: 120, angle: 0 },
-  Zigzag: { spacing: 100, angle: 0 },
-}
-/**
- * The finest each pattern is drawn, in mm between its strokes, whatever spacing it is given: finer
- * would be a grey blur on any print, and so many strokes that drawing would crawl. It holds for
- * every shape alike, so that walls of one material carry one pattern, whatever their size. A
- * zigzag is laid across the thickness of thin insulation, and may be finer.
- */
-export const PATTERN_FINEST: Record<string, number> = { Lines: 5, Cross: 10, Planks: 20, Tiles: 20, Dots: 40, Zigzag: 5 }
-
-/**
- * A hatch never draws more strokes than this over one shape; one so large that its pattern would
- * need more (a floor of hundreds of square metres) has its spacing widened to fit. Below it, the
- * spacing is the same for every shape.
- */
-const HATCH_LIMIT = 5000
-
-/** The strokes of a pattern covering a shape, as pairs of points, before they are clipped to it. */
-function hatchStrokes(shape: Vec2[], params: Record<string, any>, frame: Transform): [Vec2, Vec2][] {
-  const turn = (((frame.rotation ?? 0) + params.angle) * Math.PI) / 180
-  const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
-  // The pattern is laid out from the frame, in its own direction: u runs along the strokes, v across them.
-  const local = shape.map((p) => ({ u: (p.x - frame.x) * cos + (p.y - frame.y) * sin, v: -(p.x - frame.x) * sin + (p.y - frame.y) * cos }))
-  const world = (u: number, v: number): Vec2 => ({ x: frame.x + u * cos - v * sin, y: frame.y + u * sin + v * cos })
-  const us = local.map((p) => p.u)
-  const vs = local.map((p) => p.v)
-  const [minU, maxU, minV, maxV] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)]
-  let step = Math.max(PATTERN_FINEST[params.pattern] ?? 5, params.spacing * (frame.scale ?? 1))
-  const grid = params.pattern === 'Tiles' || params.pattern === 'Cross'
-  const filled = params.pattern === 'Dots' || params.pattern === 'Zigzag'
-  const count = (size: number) =>
-    filled
-      ? ((maxV - minV) / size + 1) * ((maxU - minU) / size + 1) * (params.pattern === 'Zigzag' ? 2 : 1)
-      : (maxV - minV) / size + (grid ? (maxU - minU) / size : params.pattern === 'Planks' ? ((maxV - minV) / size) * ((maxU - minU) / (size * 8) + 1) : 0)
-  while (count(step) > HATCH_LIMIT) step *= 2
-
-  const strokes: [Vec2, Vec2][] = []
-  if (params.pattern === 'Dots') {
-    // Short dashes on a staggered grid: the speckle that stands for concrete.
-    const dot = step * 0.09
-    for (let row = Math.ceil(minV / step); row * step <= maxV; row++) {
-      const shift = row % 2 === 0 ? 0 : step / 2
-      for (let column = Math.floor((minU - shift) / step); column * step + shift <= maxU; column++) strokes.push([world(column * step + shift - dot, row * step), world(column * step + shift + dot, row * step)])
-    }
-    return strokes
-  }
-  if (params.pattern === 'Zigzag') {
-    // Bands of zigzag from edge to edge: the sign for insulation.
-    for (let row = Math.floor(minV / step); row * step < maxV; row++) {
-      for (let column = Math.floor(minU / step); column * step < maxU; column++) {
-        const [u, v] = [column * step, row * step]
-        strokes.push([world(u, v + step), world(u + step / 2, v)], [world(u + step / 2, v), world(u + step, v + step)])
-      }
-    }
-    return strokes
-  }
-  for (let row = Math.ceil(minV / step); row * step <= maxV; row++) strokes.push([world(minU, row * step), world(maxU, row * step)])
-  if (grid) {
-    for (let column = Math.ceil(minU / step); column * step <= maxU; column++) strokes.push([world(column * step, minV), world(column * step, maxV)])
-  } else if (params.pattern === 'Planks') {
-    // Boards eight widths long, their ends staggered from one row to the next.
-    const board = step * 8
-    for (let row = Math.floor(minV / step); row * step < maxV; row++) {
-      const shift = (((row % 3) + 3) % 3) * (board / 3)
-      for (let end = Math.ceil((minU - shift) / board); end * board + shift <= maxU; end++) strokes.push([world(end * board + shift, row * step), world(end * board + shift, (row + 1) * step)])
-    }
-  }
-  return strokes
-}
 
 /**
  * The strokes of a fill pattern over one closed shape, before they are cut to it. The pattern is
@@ -146,7 +69,7 @@ function hatchStrokes(shape: Vec2[], params: Record<string, any>, frame: Transfo
  * wall lay theirs along the wall.
  */
 export function patternStrokes(shape: Vec2[], pattern: { kind: string; spacing?: number; angle?: number }, frame: Transform = ORIGIN): [Vec2, Vec2][] {
-  const usual = PATTERN_DEFAULTS[pattern.kind]
+  const usual = patternDefinition(pattern.kind)
   if (!usual || shape.length < 3) return []
   return hatchStrokes(shape, { pattern: pattern.kind, spacing: pattern.spacing ?? usual.spacing, angle: pattern.angle ?? usual.angle }, frame)
 }
@@ -159,7 +82,7 @@ export function patternStrokes(shape: Vec2[], pattern: { kind: string; spacing?:
 export const hatchModifier: ModifierKind = {
   type: 'hatch',
   label: 'Hatch',
-  description: 'Covers closed shapes with a pattern: lines, floor boards or tiles.',
+  description: 'Covers closed shapes with a pattern: lines, materials, floor boards or tiles.',
   params: [
     { key: 'pattern', label: 'Pattern', type: 'string', default: 'Lines', options: [...HATCH_PATTERNS] },
     { key: 'spacing', label: 'Spacing', type: 'number', default: 150, unit: 'length' },
@@ -169,7 +92,7 @@ export const hatchModifier: ModifierKind = {
     ...prims,
     ...prims.flatMap((prim): Primitive[] =>
       prim.kind === 'path' && prim.closed && prim.points.length >= 3
-        ? hatchStrokes(prim.points, params, frame).map((points): Primitive => ({ kind: 'path', points, stroke: HATCH_INK, strokeWidth: HATCH_WEIGHT, texture: true, backdrop: prim.backdrop, clip: [...(prim.clip ?? []), prim.points] }))
+        ? hatchStrokes(prim.points, params as { pattern: string; spacing: number; angle: number }, frame).map((points): Primitive => ({ kind: 'path', points, stroke: HATCH_INK, strokeWidth: HATCH_WEIGHT, texture: true, backdrop: prim.backdrop, clip: [...(prim.clip ?? []), prim.points] }))
         : [],
     ),
   ],
