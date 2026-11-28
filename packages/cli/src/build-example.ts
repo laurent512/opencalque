@@ -1,5 +1,5 @@
 // Generates examples/apartment.opencalque: a small furnished flat that shows most of what a
-// drawing can hold (walls, openings, rooms with floor patterns, components from the libraries,
+// drawing can hold (walls, openings, rooms with floors of materials, components from the libraries,
 // dimensions, annotations and a paper). Run with `pnpm example` after changing it.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -21,11 +21,17 @@ const add = (node: Record<string, unknown>): Op => ({ op: 'add_node', node: { pa
 const wall = (ax: number, ay: number, bx: number, by: number, thickness: number) => add({ type: 'wall', layer: 'layer_1', a: { x: ax, y: ay }, b: { x: bx, y: by }, thickness })
 /** A door or window on a wall: `turn` is the wall's direction, 0 along the sheet and 90 down it. */
 const opening = (kind: string, x: number, y: number, turn: number, props: Record<string, unknown>) => add({ type: 'parametric', layer: 'layer_1', kind, x, y, rotation: turn, props })
-const room = (name: string, x: number, y: number, pattern?: Record<string, unknown>) =>
-  add({ type: 'room', layer: 'rooms', name, x, y, size: 220, ...(pattern ? { modifiers: [{ type: 'hatch', frame: { x: 0, y: 0 }, params: pattern }] } : {}) })
+/** A room, its floor of a material: one of those the editor ships, under the same id, so that it is found among them. */
+const room = (name: string, x: number, y: number, material?: string) => add({ type: 'room', layer: 'rooms', name, x, y, size: 220, ...(material ? { material } : {}) })
+const material = (id: string, name: string, fill: string, kind: string): Op => ({ op: 'add_material', material: { id, name, fill, pattern: { kind } } })
 
 doc = applyOps(doc, [
   { op: 'set_document', info: { address: '12 rue des Lilas\n75020 Paris', author: 'OpenCalque' } },
+  // The floors, of materials as the editor ships them (apps/web/src/materials.ts).
+  material('oak-parquet', 'Oak parquet', '#dcc095', 'Planks'),
+  material('herringbone-parquet', 'Herringbone parquet', '#d9b98a', 'Herringbone'),
+  material('tiles', 'Tiles', '#e8ebef', 'Tiles'),
+  material('hexagonal-tiles', 'Hexagonal tiles', '#e6e9ec', 'Hexagons'),
   // The sheet first: an A3 lying, at 1:50.
   add({ type: 'paper', name: 'Ground floor', x: -5500, y: -4200, width: 21000, height: 14850, scale: 50, titleBlock: { date: '{date}', number: '{page-number} / {pages}' } }),
   // Outside walls, then the partitions: a hall behind the entrance, serving the living room, the bedroom and the bathroom.
@@ -50,10 +56,10 @@ doc = applyOps(doc, [
   opening('arch.window', 1200, 7000, 0, { width: 1400 }),
   opening('arch.window', 10000, 5000, 90, { width: 800, panes: 1 }),
 
-  room('Living room', 3000, 3300, { pattern: 'Planks', spacing: 180 }),
-  room('Kitchen', 1800, 5300, { pattern: 'Tiles', spacing: 400 }),
-  room('Bedroom', 6950, 2500, { pattern: 'Planks', spacing: 180, angle: 90 }),
-  room('Bathroom', 8750, 5200, { pattern: 'Tiles', spacing: 300 }),
+  room('Living room', 3000, 3300, 'oak-parquet'),
+  room('Kitchen', 1800, 5300, 'tiles'),
+  room('Bedroom', 6950, 2500, 'herringbone-parquet'),
+  room('Bathroom', 8750, 5200, 'hexagonal-tiles'),
   room('Hall', 6800, 5450),
 
   add({ type: 'dimension', layer: 'notes', a: { x: 0, y: 0 }, b: { x: 10000, y: 0 }, offset: -900, unit: 'm', decimals: 2, showUnit: true, size: 200 }),

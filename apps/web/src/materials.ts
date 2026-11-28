@@ -18,8 +18,18 @@ export function withoutFill(style: Style | undefined): Style | undefined {
   return Object.keys(rest).length > 0 ? rest : undefined
 }
 
-/** The patch that takes off a fill a node was given of its own, which gives way to its material's: nothing when it has none. */
-export const unfilledPatch = (node: Node): Record<string, unknown> => (node.style && ('fill' in node.style || 'pattern' in node.style) ? { style: withoutFill(node.style) ?? null } : {})
+/**
+ * The patch that takes off what a node drew of its own over its floor or its cut, which gives way to
+ * its material's: a fill and a pattern of its style, and a hatch modifier, which would go on drawing
+ * its strokes over the material's (as the floors of drawings made before materials did). Nothing
+ * when it has none.
+ */
+export function unfilledPatch(node: Node): Record<string, unknown> {
+  const patch: Record<string, unknown> = node.style && ('fill' in node.style || 'pattern' in node.style) ? { style: withoutFill(node.style) ?? null } : {}
+  const modifiers = node.modifiers?.filter((modifier) => modifier.type !== 'hatch')
+  if (node.modifiers && modifiers && modifiers.length !== node.modifiers.length) patch.modifiers = modifiers.length > 0 ? modifiers : null
+  return patch
+}
 
 /** The families materials are listed under, in this order; what has none is among the others. */
 export const MATERIAL_CATEGORIES: [id: string, name: string][] = [

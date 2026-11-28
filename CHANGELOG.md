@@ -23,6 +23,9 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - The search of the Components and Materials panels opens from a magnifier beside their buttons, sliding a field open at the top of the list; Escape empties it, then closes it. The cross that empties a search field is a light grey one, darker under the pointer.
 - A click on a material in the Materials panel shows its settings in the panel (its name and family, then its fill, then its hatch, each under its heading, under a picture of it as it is drawn), in place of a small window; the arrow at the top goes back to the list.
 
+### Fixed
+- A material dropped on a floor, or chosen for it or a wall, takes off a hatch modifier it had, which went on drawing its pattern over the material's: the floors of the example drawing were hatched so, and are now of materials (oak parquet, herringbone parquet, tiles, hexagonal tiles).
+
 ## 2.4.0 — 2026-11-28
 
 ### New

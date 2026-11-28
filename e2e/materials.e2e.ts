@@ -310,3 +310,29 @@ test('drags a material from its panel onto a wall or a shape, showing it there w
   await row('Brick').click()
   await expect(panel.locator('.drill-title')).toHaveText('Brick')
 })
+
+test('takes off the hatch a floor drew of its own when a material is dropped on it, as drawings made before materials hatched floors', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const wall = (id: string, a: [number, number], b: [number, number]) => ({ id, type: 'wall', parent: 'page_1', layer: 'layer_1', order: `a${id}`, a: { x: a[0], y: a[1] }, b: { x: b[0], y: b[1] }, thickness: 200 })
+  const plan = drawing({
+    ...Object.fromEntries([wall('1', [0, 0], [5000, 0]), wall('2', [5000, 0], [5000, 4000]), wall('3', [5000, 4000], [0, 4000]), wall('4', [0, 4000], [0, 0])].map((w) => [w.id, w])),
+    // Its floor hatched with planks by a modifier of its own.
+    r: { id: 'r', type: 'room', parent: 'page_1', layer: 'layer_1', order: 'a5', name: 'Living room', x: 2500, y: 2000, modifiers: [{ type: 'hatch', frame: { x: 0, y: 0 }, params: { pattern: 'Planks', spacing: 180 } }] },
+  })
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
+  const box = (await canvas(page).boundingBox())!
+  await page.locator('.rail-tab[title="Materials"]').click()
+  const row = page.locator('[data-panel="materials"] .row.material').filter({ has: page.locator('.material-name', { hasText: /^Tiles$/ }) })
+  await row.scrollIntoViewIfNeeded()
+  const from = (await row.boundingBox())!
+  // On the floor, away from the room's name: the middle of the window, where the plan opens, is on it.
+  await page.mouse.move(from.x + 40, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 - 60, box.y + box.height / 2 - 60, { steps: 10 })
+  await page.mouse.up()
+  const doc = await saved(page)
+  expect(doc.nodes.r.material).toBe('tiles')
+  expect(doc.nodes.r.modifiers).toBeUndefined()
+})
