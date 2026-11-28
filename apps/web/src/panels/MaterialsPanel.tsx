@@ -1,15 +1,15 @@
 import { ChevronLeft, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { DEFAULT_MATERIAL, newId, WALL_FILL, type Document, type Material, type Op } from '@opencalque/core'
 import { ColorChoice } from '../ColorChoice'
-import { FillSwatch, HatchRows } from '../FillChoice'
+import { FillSwatch, HatchPreview, HatchRows } from '../FillChoice'
 import { t, tn } from '../i18n'
 import { addCommon } from '../materials'
 import { MoreMenu } from '../MoreMenu'
 import { apply, useSettledDoc, useStore } from '../store'
 import { Field, IconButton } from '../ui'
 import { ask } from '../windows'
-import { PanelActions } from '../panelHead'
-import { openMaterial, useDrill } from './drill'
+import { PanelActions, PanelSearch, SearchToggle } from '../panelHead'
+import { openMaterial, searchable, useDrill } from './drill'
 
 /*
  * The drawing's materials: what its walls and floors are made of. Walls and the floors of rooms
@@ -103,7 +103,13 @@ export function Materials() {
 
 function MaterialList() {
   const doc = useSettledDoc()
+  const search = useDrill((s) => s.materialSearch)
+  const searching = useDrill((s) => s.materialSearching)
+  const setSearching = (materialSearching: boolean) => useDrill.setState({ materialSearching, ...(materialSearching ? {} : { materialSearch: '' }) })
+  const wanted = searchable(search.trim())
+  const shown = (name: string) => wanted === '' || searchable(name).includes(wanted)
   const materials = Object.values(doc.materials ?? {}).filter((material) => material.id !== DEFAULT_MATERIAL)
+  const listed = materials.filter((material) => shown(material.name))
   const add = () => {
     const id = newId('material')
     apply([{ op: 'add_material', material: { id, name: t('Material {n}', { n: materials.length + 1 }), fill: '#e7e5e4' } }])
@@ -111,6 +117,7 @@ function MaterialList() {
   }
   const actions = (
     <span className="section-actions">
+      <SearchToggle open={searching} onToggle={setSearching} label={t('Search the materials…')} />
       <IconButton title={t('Add a material')} onClick={add}>
         <Plus size={14} />
       </IconButton>
@@ -120,8 +127,10 @@ function MaterialList() {
   return (
     <section className="section untitled">
       <PanelActions>{actions}</PanelActions>
-      <MaterialRow material={doc.materials?.[DEFAULT_MATERIAL]} id={DEFAULT_MATERIAL} name={t('Default')} note={t('walls of no material')} />
-      {materials.length === 0 && (
+      <PanelSearch open={searching} value={search} onChange={(materialSearch) => useDrill.setState({ materialSearch })} onClose={() => setSearching(false)} placeholder={t('Search the materials…')} />
+      {shown(t('Default')) && <MaterialRow material={doc.materials?.[DEFAULT_MATERIAL]} id={DEFAULT_MATERIAL} name={t('Default')} note={t('walls of no material')} />}
+      {wanted !== '' && listed.length === 0 && !shown(t('Default')) && <p className="hint">{t('Nothing matches.')}</p>}
+      {materials.length === 0 && wanted === '' && (
         <>
           <p className="hint">{t('No materials yet')}</p>
           <button className="text-button" onClick={addCommon}>
@@ -129,7 +138,7 @@ function MaterialList() {
           </button>
         </>
       )}
-      {materials.map((material) => (
+      {listed.map((material) => (
         <MaterialRow key={material.id} material={material} id={material.id} name={material.name} />
       ))}
     </section>
@@ -151,6 +160,9 @@ function MaterialSettings({ id }: { id: string }) {
         </button>
         <FillSwatch fill={material?.fill ?? WALL_FILL} pattern={material?.pattern} />
         <span className="drill-title">{isDefault ? t('Default') : material?.name}</span>
+      </div>
+      <div className="material-preview">
+        <HatchPreview pattern={material?.pattern && material.pattern.kind !== 'None' ? material.pattern : undefined} background={material?.fill ?? WALL_FILL} />
       </div>
       {!isDefault && material && <Field label={t('Name')} value={material.name} onCommit={(name: string) => name.trim() && change(id, { name: name.trim() })} />}
       <div className="field">

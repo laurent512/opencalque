@@ -182,12 +182,12 @@ function inkOf(pattern: Pattern, layer: LayerOption | undefined): string {
  * A pattern as it lies over its fill, drawn with the strokes the drawing draws, on a stretch as
  * wide as sixteen of its usual spacings: a spacing made finer or coarser shows as such.
  */
-function HatchPreview({ pattern, background, layer }: { pattern: Pattern; background: string; layer?: LayerOption }) {
+export function HatchPreview({ pattern, background, layer }: { pattern: Pattern | undefined; background: string; layer?: LayerOption }) {
   const own = useStore((s) => s.doc.patterns)
-  const usual = patternDefinition(pattern.kind, own) ?? { spacing: 100, angle: 0 }
-  const width = (pattern.spacing ?? usual.spacing) * 16
+  const usual = (pattern && patternDefinition(pattern.kind, own)) ?? { spacing: 100, angle: 0 }
+  const width = (pattern?.spacing ?? usual.spacing) * 16
   const height = width * 0.3
-  const strokes = patternStrokes(
+  const strokes = !pattern ? [] : patternStrokes(
     [
       { x: 0, y: 0 },
       { x: width, y: 0 },
@@ -203,7 +203,7 @@ function HatchPreview({ pattern, background, layer }: { pattern: Pattern; backgr
     <div className="hatch-preview" style={swatch(background === 'none' ? '#ffffff' : (resolveColor(useStore.getState().doc, background, layer?.color) ?? background))}>
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid slice" aria-hidden>
         {strokes.map(([a, b], i) => (
-          <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={inkOf(pattern, layer)} strokeOpacity={pattern.opacity ?? 1} strokeWidth={Math.max(0.6, (pattern.strokeWidth ?? HATCH_WEIGHT) * 1.5)} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={inkOf(pattern!, layer)} strokeOpacity={pattern!.opacity ?? 1} strokeWidth={Math.max(0.6, (pattern!.strokeWidth ?? HATCH_WEIGHT) * 1.5)} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         ))}
       </svg>
     </div>

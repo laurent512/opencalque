@@ -33,7 +33,7 @@ import { apply, useSettledDoc, useStore } from '../store'
 import { Field, IconButton, YesNo } from '../ui'
 import { formatAngle, formatLength, formatNumber, parseLength } from '../units'
 import { ask, toast } from '../windows'
-import { addPattern, openPattern, useDrill, type PatFile } from './drill'
+import { addPattern, openPattern, searchable, useDrill, type PatFile } from './drill'
 
 /*
  * The Patterns panel: the patterns a fill can be hatched with, the drawing's own first, then those
@@ -162,9 +162,6 @@ function remove(doc: Document, pattern: DrawingPattern, then?: () => void): void
   if (usesOf(doc, pattern.id) === 0) return run()
   ask({ title: t('Delete the pattern {name}?', { name: pattern.name }), message: t('What is hatched with it keeps its colour, without a pattern.'), action: t('Delete'), run })
 }
-
-/** A name as it is searched: in lower case and without its accents, so that "beton" finds "Béton". */
-const searchable = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
 function PatternList() {
   const doc = useSettledDoc()

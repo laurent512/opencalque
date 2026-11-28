@@ -6668,3 +6668,13 @@ input[type='search']::-webkit-search-cancel-button {
 input[type='search']::-webkit-search-cancel-button:hover {
   background-color: var(--text);
 }
+
+/* A material as it is drawn, at the top of its settings */
+.material-preview {
+  margin: 4px 12px 2px var(--inset);
+}
+
+.material-preview .hatch-preview {
+  height: 96px;
+  margin: 0;
+}

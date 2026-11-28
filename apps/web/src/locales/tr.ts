@@ -708,6 +708,7 @@ export const tr: Record<string, string> = {
   "Make a copy": "Kopya oluştur",
   "Close the panel": "Paneli kapat",
   "Search the patterns…": "Desen ara…",
+  "Search the materials…": "Malzeme ara…",
   "Make a copy of this pattern to change its sizes.": "Ölçülerini değiştirmek için bu desenin bir kopyasını oluşturun.",
   "Fills and materials hatched with it: {n}": "Bununla taranan dolgular ve malzemeler: {n}",
   "Make into a pattern": "Desene dönüştür",

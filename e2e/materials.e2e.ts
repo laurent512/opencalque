@@ -55,10 +55,21 @@ test('gives walls a material picked from the list of those of the drawing, each 
   const rows = page.locator('[data-panel="materials"] .row.material')
   await expect(rows).toHaveCount(2)
   await expect(rows.first()).toContainText('Default')
+  // Searched by name, in a field its magnifier opens.
+  const materialsPanel = page.locator('[data-panel="materials"]')
+  await materialsPanel.getByRole('button', { name: 'Search the materials…' }).click()
+  await materialsPanel.locator('.panel-search').fill('bri')
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('Brick')
+  await materialsPanel.locator('.panel-search').press('Escape')
+  await materialsPanel.locator('.panel-search').press('Escape')
+  await expect(rows).toHaveCount(2)
   // A click anywhere on a material's row shows its settings in the panel, in place of the list: its name, colour and pattern.
   const panel = page.locator('[data-panel="materials"]')
   await rows.nth(1).locator('.uses').click()
   await expect(panel.locator('.drill-title')).toHaveText('Brick')
+  // Drawn as it is, above its settings.
+  await expect(panel.locator('.material-preview .hatch-preview')).toBeVisible()
   await expect(rows).toHaveCount(0)
   await panel.locator('.field', { hasText: 'Name' }).locator('input').fill('Clay brick')
   await panel.locator('.field', { hasText: 'Name' }).locator('input').press('Enter')

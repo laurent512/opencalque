@@ -708,6 +708,7 @@ export const de: Record<string, string> = {
   "Make a copy": "Kopie erstellen",
   "Close the panel": "Bereich schließen",
   "Search the patterns…": "Muster suchen…",
+  "Search the materials…": "Material suchen…",
   "Make a copy of this pattern to change its sizes.": "Erstellen Sie eine Kopie dieses Musters, um seine Maße zu ändern.",
   "Fills and materials hatched with it: {n}": "Damit schraffierte Füllungen und Materialien: {n}",
   "Make into a pattern": "In ein Muster umwandeln",
