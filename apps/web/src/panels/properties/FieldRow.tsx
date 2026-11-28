@@ -8,7 +8,7 @@ import { apply, setTool, useStore } from '../../store'
 import { ColorChoice, type LayerOption } from '../../ColorChoice'
 import { FillChoice, type FillChange } from '../../FillChoice'
 import { MaterialChoice, type MaterialOption } from '../../MaterialChoice'
-import { unfilledPatch } from '../../materials'
+import { materialInOps, shippedNotIn, unfilledPatch } from '../../materials'
 import { showPanel } from '../../dock'
 import { WeightChoice } from '../../WeightChoice'
 import { DashPicker, Field, FieldPair, IconButton, OpacitySlider, PercentField, PictureRow, ProportionLock, Section, YesNo } from '../../ui'
@@ -134,11 +134,15 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
   if (field.material) {
     // A floor's material, picked by its swatch; a new one is made of the floors selected. Its look is
     // then the material's, as a wall's is: a fill the floor had of its own goes.
-    const made = (id: string | null, before: Op[] = []) => apply([...before, ...nodes.map((n): Op => ({ op: 'update_node', id: n.id, patch: { material: id, ...(id ? unfilledPatch(n) : {}) } }))])
-    const options = field.options!.map(({ value: id, label }): MaterialOption => {
-      const material = id ? doc.materials?.[id] : undefined
-      return { id, name: material ? material.name : t(label), fill: material ? (material.fill ?? '#ffffff') : 'none', pattern: material?.pattern }
-    })
+    const made = (id: string | null, before: Op[] = []) => apply([...before, ...(id ? materialInOps(doc, id) : []), ...nodes.map((n): Op => ({ op: 'update_node', id: n.id, patch: { material: id, ...(id ? unfilledPatch(n) : {}) } }))])
+    const options = [
+      ...field.options!.map(({ value: id, label }): MaterialOption => {
+        const material = id ? doc.materials?.[id] : undefined
+        return { id, name: material ? material.name : t(label), fill: material ? (material.fill ?? '#ffffff') : 'none', pattern: material?.pattern }
+      }),
+      // Those that ship too, brought into the drawing when picked.
+      ...shippedNotIn(doc).map((material): MaterialOption => ({ id: material.id, name: t(material.name), fill: material.fill, pattern: material.pattern })),
+    ]
     const create = (name: string) => {
       const id = newId('material')
       const count = Object.keys(doc.materials ?? {}).length

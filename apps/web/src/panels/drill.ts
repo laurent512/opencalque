@@ -34,8 +34,7 @@ interface Drill {
 
 export const useDrill = create<Drill>(() => ({ pattern: null, file: null, material: null, patternSearching: false, patternSearch: '', materialSearching: false, materialSearch: '' }))
 
-/** A name as it is searched: in lower case and without its accents, so that "beton" finds "Béton". */
-export const searchable = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+export { searchable } from '../search'
 
 /** Shows a pattern's settings in the Patterns panel, opening the panel. */
 export function openPattern(id: string, file: PatFile | null = null): void {

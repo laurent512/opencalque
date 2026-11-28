@@ -366,10 +366,10 @@ test('hatches a shape with a pattern picked from a list showing each by its pict
   await expect(options).toHaveCount(21)
   for (const option of (await options.all()).slice(0, 20)) expect(await option.locator('.pattern-picture path').getAttribute('d')).toMatch(/^M/)
   await expect(options.last()).toHaveText('New pattern')
-  await page.getByRole('listbox').getByRole('option', { name: 'Gravel', exact: true }).click()
-  await expect(choice).toContainText('Gravel')
+  await page.getByRole('listbox').getByRole('option', { name: 'Pebbles', exact: true }).click()
+  await expect(choice).toContainText('Pebbles')
   await page.keyboard.press('Escape')
-  await expect(page.locator('[data-panel="properties"] .fill-field .fill-now')).toContainText('Gravel')
+  await expect(page.locator('[data-panel="properties"] .fill-field .fill-now')).toContainText('Pebbles')
   await page.keyboard.press('Control+s')
   await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
   const saved = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
@@ -432,13 +432,13 @@ test('makes patterns of its own in the Patterns panel, from a family, a .pat fil
   await expect(rows.first()).toContainText('Oak chevron1')
   // Searched by name, whatever the case and the accents, in a field its magnifier opens.
   await panel.getByRole('button', { name: 'Search the patterns…' }).click()
-  await panel.locator('.panel-search').fill('BRIC')
+  await panel.locator('.panel-search').fill('RUNNING')
   await expect(rows).toHaveCount(1)
-  await expect(rows).toContainText('Bricks')
+  await expect(rows).toContainText('Running bond')
   // One that ships is shown, and copied to be changed.
-  await rows.filter({ hasText: 'Bricks' }).click()
+  await rows.filter({ hasText: 'Running bond' }).click()
   await panel.getByRole('button', { name: 'Make a copy' }).click()
-  await expect(panel.locator('.drill-title')).toHaveText('Bricks (copy)')
+  await expect(panel.locator('.drill-title')).toHaveText('Running bond (copy)')
   await expect(panel.locator('.field', { hasText: 'Made of' })).toContainText('Bricks, tiles or planks')
 
   // Shapes on the plan become a pattern too, from the Object menu.
@@ -450,7 +450,7 @@ test('makes patterns of its own in the Patterns panel, from a family, a .pat fil
   await page.keyboard.press('Control+s')
   await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
   const saved = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
-  expect(Object.values<any>(saved.patterns).map((pattern) => pattern.name).sort()).toEqual(['Bricks (copy)', 'Myhatch', 'Oak chevron', 'Pattern from the plan'])
+  expect(Object.values<any>(saved.patterns).map((pattern) => pattern.name).sort()).toEqual(['Myhatch', 'Oak chevron', 'Pattern from the plan', 'Running bond (copy)'])
   const rect = Object.values<any>(saved.nodes).find((node) => node.type === 'rect')
   expect(saved.patterns[rect.style.pattern.kind]).toMatchObject({ name: 'Oak chevron', strokeWidth: 1.4, family: { type: 'herringbone', length: 600 } })
   const pat = Object.values<any>(saved.patterns).find((pattern) => pattern.name === 'Myhatch')
@@ -499,7 +499,7 @@ test('gives the next shapes a line colour and a hatch from the bar above the too
   await expect(fill).toContainText('Lines')
   await fill.click()
   // A pattern chosen from a list opened in the fill window leaves the fill window open.
-  await pickIn(page, page.locator('.fill-menu .pattern-choice'), 'Gravel')
+  await pickIn(page, page.locator('.fill-menu .pattern-choice'), 'Pebbles')
   await expect(page.locator('.fill-menu')).toHaveCount(1)
   // Its size, angle and weight are the pattern's own: a fill gives it only colours.
   for (const row of ['Spacing', 'Angle', 'Weight']) await expect(page.locator('.fill-menu .field', { hasText: row })).toHaveCount(0)

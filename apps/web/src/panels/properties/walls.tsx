@@ -10,7 +10,7 @@ import { WeightChoice } from '../../WeightChoice'
 import { DashPicker, Field, FieldPair, IconButton, JustifyPicker, PictureRow, Section, YesNo } from '../../ui'
 import { formatLength } from '../../units'
 import { MaterialChoice, type MaterialOption } from '../../MaterialChoice'
-import { unfilledPatch } from '../../materials'
+import { materialInOps, shippedNotIn, unfilledPatch } from '../../materials'
 import { showPanel } from '../../dock'
 
 /* What the Properties panel shows of walls: their material, line and curve, their ends and lines, and a selected corner. */
@@ -66,7 +66,7 @@ export function WallMaterial({ walls }: { walls: NodeOf<'wall'>[] }) {
   const materials = options.slice(1)
   const values = new Set(walls.map((wall) => wall.material ?? ''))
   // A fill a wall was given of its own, as walls had before materials, gives way to the material's.
-  const made = (id: string | null, before: Op[] = []) => apply([...before, ...walls.map((wall): Op => ({ op: 'update_node', id: wall.id, patch: { material: id, ...unfilledPatch(wall) } }))])
+  const made = (id: string | null, before: Op[] = []) => apply([...before, ...(id ? materialInOps(doc, id) : []), ...walls.map((wall): Op => ({ op: 'update_node', id: wall.id, patch: { material: id, ...unfilledPatch(wall) } }))])
   const create = (name: string) => {
     const id = newId('material')
     made(id, [{ op: 'add_material', material: { id, name: name || t('Material {n}', { n: materials.length + 1 }), fill: '#e7e5e4' } }])
@@ -82,7 +82,7 @@ export function WallMaterial({ walls }: { walls: NodeOf<'wall'>[] }) {
   )
 }
 
-/** What a wall can be made of: the default material first (id ''), then the drawing's own. */
+/** What a wall can be made of: the default material first (id ''), then the drawing's own, then those that ship. */
 function wallMaterials(doc: Document): MaterialOption[] {
   const usual = doc.materials?.[DEFAULT_MATERIAL]
   return [
@@ -90,6 +90,7 @@ function wallMaterials(doc: Document): MaterialOption[] {
     ...Object.values(doc.materials ?? {})
       .filter((material) => material.id !== DEFAULT_MATERIAL)
       .map((material) => ({ id: material.id, name: material.name, fill: material.fill ?? '#ffffff', pattern: material.pattern })),
+    ...shippedNotIn(doc).map((material) => ({ id: material.id, name: t(material.name), fill: material.fill, pattern: material.pattern })),
   ]
 }
 
@@ -113,7 +114,12 @@ export function WallToolMaterial() {
       value={chosen && doc.materials?.[chosen] ? chosen : ''}
       mixed={false}
       options={options}
-      pick={(id) => useStore.setState({ wallMaterial: id || null })}
+      pick={(id) => {
+        // One that ships comes into the drawing now: the walls drawn next are of it.
+        const bring = id ? materialInOps(doc, id) : []
+        if (bring.length > 0) apply(bring)
+        useStore.setState({ wallMaterial: id || null })
+      }}
       create={create}
     />
   )

@@ -10,28 +10,32 @@ import { msg, t } from './i18n'
 import { useStore } from './store'
 import { OpacitySlider, Tabs } from './ui'
 
-/** The name each pattern is offered under, where it says more than the name it is stored under. */
+/**
+ * The name each pattern is offered under: what it looks like, not the material it is usually drawn
+ * for, which is a material's name (`SHIPPED_MATERIALS`): the two were confused (the owner's
+ * choice). The name it is stored under stays as it was, so that drawings keep it.
+ */
 const NAMES: Record<string, string> = {
   Lines: msg('Lines'),
   Cross: msg('Cross-hatch'),
-  Concrete: msg('Concrete'),
-  Aggregate: msg('Aggregate'),
-  Gravel: msg('Gravel'),
-  Sand: msg('Sand'),
-  Earth: msg('Earth'),
-  Stone: msg('Stone'),
-  Steel: msg('Steel'),
-  Glass: msg('Glass'),
-  Wood: msg('Wood'),
-  Zigzag: msg('Zigzag (insulation)'),
+  Concrete: msg('Stones and specks'),
+  Aggregate: msg('Angular stones'),
+  Gravel: msg('Pebbles'),
+  Sand: msg('Speckle'),
+  Earth: msg('Triple dashes'),
+  Stone: msg('Lines and dashes'),
+  Steel: msg('Double lines'),
+  Glass: msg('Glints'),
+  Wood: msg('Grain'),
+  Zigzag: msg('Zigzag'),
   Dots: msg('Dots'),
   Planks: msg('Planks'),
-  Tiles: msg('Tiles'),
-  Bricks: msg('Bricks'),
+  Tiles: msg('Grid'),
+  Bricks: msg('Running bond'),
   Herringbone: msg('Herringbone'),
   Basketweave: msg('Basketweave'),
   Hexagons: msg('Hexagons'),
-  Grass: msg('Grass'),
+  Grass: msg('Tufts'),
 }
 
 /** The patterns of the drawing's own, by id. */
@@ -210,15 +214,16 @@ export function HatchPreview({ pattern, background, layer }: { pattern: Pattern 
   )
 }
 
-/** A fill as a small square: its colour, with the strokes of its hatch over it, as the drawing paints them. */
-export function FillSwatch({ fill, pattern, layer }: { fill: string; pattern?: Pattern; layer?: LayerOption }) {
+/** A fill as a small square, or `wide` a thumbnail: its colour, with the strokes of its hatch over it, as the drawing paints them. */
+export function FillSwatch({ fill, pattern, layer, wide }: { fill: string; pattern?: Pattern; layer?: LayerOption; wide?: boolean }) {
   const doc = useStore((s) => s.doc)
   const hatch = pattern && pattern.kind !== 'None' ? pattern : undefined
   const picture = hatch && pictureOf(hatch.kind)
+  // Wide, it is a thumbnail of what it fills: as large as the pictures of the patterns, the whole of one shown.
   return (
-    <i className="fill-swatch" style={swatch(fill === 'none' ? 'transparent' : (resolveColor(doc, fill, layer?.color) ?? fill))}>
+    <i className={wide ? 'fill-swatch wide' : 'fill-swatch'} style={swatch(fill === 'none' ? 'transparent' : (resolveColor(doc, fill, layer?.color) ?? fill))}>
       {picture && (
-        <svg viewBox="2 0 24 18" preserveAspectRatio="xMidYMid slice" fill="none" stroke={inkOf(hatch!, layer)} strokeOpacity={hatch!.opacity ?? 1} strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+        <svg viewBox={wide ? '0 0 28 18' : '2 0 24 18'} preserveAspectRatio="xMidYMid slice" fill="none" stroke={inkOf(hatch!, layer)} strokeOpacity={hatch!.opacity ?? 1} strokeWidth={wide ? 1.1 : 1.6} strokeLinecap="round" aria-hidden>
           <path d={picture} />
         </svg>
       )}

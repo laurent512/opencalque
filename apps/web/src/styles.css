@@ -6678,3 +6678,16 @@ input[type='search']::-webkit-search-cancel-button:hover {
   height: 96px;
   margin: 0;
 }
+
+/* A material's thumbnail on its row: its colour with its pattern, as large as the pictures of the patterns */
+.fill-swatch.wide {
+  flex: none;
+  width: 28px;
+  height: 18px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--swatch-edge);
+}
+
+.row.material {
+  gap: 8px;
+}

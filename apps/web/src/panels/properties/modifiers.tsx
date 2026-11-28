@@ -6,6 +6,7 @@ import { registry, useExtensions } from '../../extensions'
 import { apply } from '../../store'
 import { Field, FieldPair, IconButton, Section, YesNo } from '../../ui'
 import { Select } from '../../Select'
+import { nameOf } from '../../FillChoice'
 
 /* The Modifiers section: the modifiers of the selected object, in order, each with its parameters. */
 
@@ -17,25 +18,6 @@ export const MODIFIER_TEXTS = [
   msg('Covers closed shapes with a pattern: lines, materials, floor boards or tiles.'),
   msg('Pattern'),
   msg('Spacing'),
-  msg('Lines'),
-  msg('Cross'),
-  msg('Planks'),
-  msg('Tiles'),
-  msg('Dots'),
-  msg('Zigzag'),
-  msg('Aggregate'),
-  msg('Gravel'),
-  msg('Sand'),
-  msg('Earth'),
-  msg('Stone'),
-  msg('Steel'),
-  msg('Glass'),
-  msg('Wood'),
-  msg('Bricks'),
-  msg('Herringbone'),
-  msg('Basketweave'),
-  msg('Hexagons'),
-  msg('Grass'),
   msg('Repeat'),
   msg('Draws copies at a steady step: in a row, or in rows and columns.'),
   msg('Across'),
@@ -114,7 +96,7 @@ export function ModifierStack({ node }: { node: Node }) {
                   ) : p.options ? (
                     <label key={p.key} className="field">
                       <span>{t(p.label)}</span>
-                      <Select value={String(params[p.key])} onChange={(chosen) => change(index, { params: { ...modifier.params, [p.key]: chosen } })} options={p.options.map((option) => ({ value: option, label: t(option) }))} />
+                      <Select value={String(params[p.key])} onChange={(chosen) => change(index, { params: { ...modifier.params, [p.key]: chosen } })} options={p.options.map((option) => ({ value: option, label: p.key === 'pattern' && modifier.type === 'hatch' ? nameOf(option) : t(option) }))} />
                     </label>
                   ) : p.type === 'boolean' ? (
                     <div key={p.key} className="field">

@@ -1,10 +1,9 @@
-import { ChevronLeft, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { ChevronLeft, Plus, Trash2 } from 'lucide-react'
 import { DEFAULT_MATERIAL, newId, WALL_FILL, type Document, type Material, type Op } from '@opencalque/core'
 import { ColorChoice } from '../ColorChoice'
 import { FillSwatch, HatchPreview, HatchRows } from '../FillChoice'
 import { t, tn } from '../i18n'
-import { addCommon } from '../materials'
-import { MoreMenu } from '../MoreMenu'
+import { materialInOps, shippedMaterial, shippedNotIn } from '../materials'
 import { apply, useSettledDoc, useStore } from '../store'
 import { Field, IconButton } from '../ui'
 import { ask } from '../windows'
@@ -52,19 +51,21 @@ function remove(doc: Document, material: Material, then?: () => void): void {
 }
 
 /**
- * Changes a material, each key given set and each given as undefined taken away. The default
- * material is put in the drawing by its first change, where it was not yet (without it, walls are white).
+ * Changes a material, each key given set and each given as undefined taken away. One that ships is
+ * put in the drawing by its first change, and so is the default material (without it, walls are white).
  */
 function change(id: string, patch: Record<string, unknown>): void {
-  const material = useStore.getState().doc.materials?.[id]
-  const op: Op = material
-    ? { op: 'update_material', id, patch: Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value ?? null])) }
-    : { op: 'add_material', material: { id, name: 'Default', ...Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) } }
-  apply([op])
+  const doc = useStore.getState().doc
+  const given = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined))
+  const taken = Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value ?? null]))
+  if (doc.materials?.[id]) return void apply([{ op: 'update_material', id, patch: taken }])
+  const shipped = materialInOps(doc, id)
+  if (shipped.length > 0) return void apply([...shipped, { op: 'update_material', id, patch: taken }])
+  apply([{ op: 'add_material', material: { id, name: 'Default', ...given } }])
 }
 
 /** A material, on one row: how it is drawn, as a swatch, then its name and how many things are made of it. A click shows its settings. */
-function MaterialRow({ material, id, name, note }: { material: Material | undefined; id: string; name: string; note?: string }) {
+function MaterialRow({ material, id, name, note }: { material: Pick<Material, 'fill' | 'pattern'> | undefined; id: string; name: string; note?: string }) {
   const doc = useSettledDoc()
   const { walls, floors } = usesOf(doc, id)
   return (
@@ -76,7 +77,7 @@ function MaterialRow({ material, id, name, note }: { material: Material | undefi
       onClick={(e) => !(e.target instanceof Element && e.target.closest('button')) && openMaterial(id)}
       onKeyDown={(e) => e.key === 'Enter' && openMaterial(id)}
     >
-      <FillSwatch fill={material?.fill ?? WALL_FILL} pattern={material?.pattern} />
+      <FillSwatch wide fill={material?.fill ?? WALL_FILL} pattern={material?.pattern} />
       <span className="material-name">{name}</span>
       {note ? (
         <em className="faint uses">{note}</em>
@@ -85,8 +86,8 @@ function MaterialRow({ material, id, name, note }: { material: Material | undefi
           {walls + floors}
         </span>
       )}
-      {material && id !== DEFAULT_MATERIAL && (
-        <IconButton title={t('Delete this material')} onClick={() => remove(doc, material)}>
+      {doc.materials?.[id] && id !== DEFAULT_MATERIAL && (
+        <IconButton title={t('Delete this material')} onClick={() => remove(doc, doc.materials![id])}>
           <Trash2 size={13} />
         </IconButton>
       )}
@@ -97,7 +98,7 @@ function MaterialRow({ material, id, name, note }: { material: Material | undefi
 export function Materials() {
   const shown = useDrill((s) => s.material)
   const materials = useStore((s) => s.doc.materials)
-  if (shown && (shown === DEFAULT_MATERIAL || (materials && Object.hasOwn(materials, shown)))) return <MaterialSettings key={shown} id={shown} />
+  if (shown && (shown === DEFAULT_MATERIAL || (materials && Object.hasOwn(materials, shown)) || shippedMaterial(shown))) return <MaterialSettings key={shown} id={shown} />
   return <MaterialList />
 }
 
@@ -109,7 +110,8 @@ function MaterialList() {
   const wanted = searchable(search.trim())
   const shown = (name: string) => wanted === '' || searchable(name).includes(wanted)
   const materials = Object.values(doc.materials ?? {}).filter((material) => material.id !== DEFAULT_MATERIAL)
-  const listed = materials.filter((material) => shown(material.name))
+  // The drawing's own first, as they are the ones being worked on, then those that ship: one list, not told apart.
+  const listed = [...materials, ...shippedNotIn(doc).map((material) => ({ ...material, name: t(material.name) }))].filter((material) => shown(material.name))
   const add = () => {
     const id = newId('material')
     apply([{ op: 'add_material', material: { id, name: t('Material {n}', { n: materials.length + 1 }), fill: '#e7e5e4' } }])
@@ -121,7 +123,6 @@ function MaterialList() {
       <IconButton title={t('Add a material')} onClick={add}>
         <Plus size={14} />
       </IconButton>
-      <MoreMenu title={t('More actions')} actions={[{ label: t('Add common materials'), icon: <Sparkles size={14} />, run: addCommon }]} />
     </span>
   )
   return (
@@ -130,14 +131,6 @@ function MaterialList() {
       <PanelSearch open={searching} value={search} onChange={(materialSearch) => useDrill.setState({ materialSearch })} onClose={() => setSearching(false)} placeholder={t('Search the materials…')} />
       {shown(t('Default')) && <MaterialRow material={doc.materials?.[DEFAULT_MATERIAL]} id={DEFAULT_MATERIAL} name={t('Default')} note={t('walls of no material')} />}
       {wanted !== '' && listed.length === 0 && !shown(t('Default')) && <p className="hint">{t('Nothing matches.')}</p>}
-      {materials.length === 0 && wanted === '' && (
-        <>
-          <p className="hint">{t('No materials yet')}</p>
-          <button className="text-button" onClick={addCommon}>
-            {t('Add common materials')}
-          </button>
-        </>
-      )}
       {listed.map((material) => (
         <MaterialRow key={material.id} material={material} id={material.id} name={material.name} />
       ))}
@@ -147,7 +140,10 @@ function MaterialList() {
 
 /** The settings of a material, each change applied at once: its name, its colour, and its pattern with how it is drawn. */
 function MaterialSettings({ id }: { id: string }) {
-  const material = useStore((s) => s.doc.materials?.[id])
+  const own = useStore((s) => s.doc.materials?.[id])
+  const shipped = shippedMaterial(id)
+  // One that ships shows as it would come into the drawing, which its first change does.
+  const material = own ?? (shipped && { ...shipped, name: t(shipped.name) })
   const doc = useSettledDoc()
   const isDefault = id === DEFAULT_MATERIAL
   const { walls, floors } = usesOf(doc, id)
@@ -175,9 +171,9 @@ function MaterialSettings({ id }: { id: string }) {
           ? t('What walls are made of until they are given a material. It cannot be deleted.')
           : t('Made of it: {walls} walls and {floors} floors.', { walls, floors })}
       </p>
-      {!isDefault && material && (
+      {!isDefault && own && (
         <div className="drill-actions">
-          <button className="text-button drill-action" onClick={() => remove(doc, material, back)}>
+          <button className="text-button drill-action" onClick={() => remove(doc, own, back)}>
             <Trash2 size={13} /> {t('Delete')}
           </button>
         </div>

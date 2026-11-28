@@ -14,7 +14,7 @@ async function saved(page: Page) {
   return JSON.parse(await page.evaluate(() => (window as any).saves.at(-1)))
 }
 
-test('gives walls a material picked from the list of those of the drawing, each with its swatch, or a new one made from it, several at once', async ({ page }) => {
+test('gives walls a material picked from the list, those that ship among them, each with its swatch, or a new one made from it, several at once', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)
   await openEditor(page)
@@ -25,66 +25,77 @@ test('gives walls a material picked from the list of those of the drawing, each 
   const list = page.locator('.material-menu')
   await thickness.fill('300')
   await thickness.press('Enter')
-  // Of the default material to begin with. A name the drawing has no material of: the + makes one, and gives it to the wall.
+  // Of the default material to begin with. A name no material has: the + makes one, and gives it to the wall.
   await expect(material).toHaveText('Default')
   await material.click()
-  await page.getByPlaceholder('Find a material…').fill('Brick')
+  await page.getByPlaceholder('Find a material…').fill('Wattle')
   await expect(list.locator('.hint')).toHaveText('No material by that name: the + makes one.')
-  await list.getByRole('button', { name: 'New material “Brick”' }).click()
+  await list.getByRole('button', { name: 'New material “Wattle”' }).click()
   let doc = await saved(page)
-  const brick = Object.values(doc.materials).find((m: any) => m.name === 'Brick') as { id: string }
+  const wattle = Object.values(doc.materials).find((m: any) => m.name === 'Wattle') as { id: string }
   let walls = Object.values(doc.nodes).filter((n: any) => n.type === 'wall') as { material?: string; thickness: number }[]
-  expect(walls[0]).toMatchObject({ material: brick.id, thickness: 300 })
+  expect(walls[0]).toMatchObject({ material: wattle.id, thickness: 300 })
 
-  // Another wall, of the default material: selected with the first, both are given one, found by part of its name.
+  // Another wall, of the default material: selected with the first, both are given one that ships, found by part of its name.
   await drawWall(page, [300, 450], [700, 450])
   await page.keyboard.press('Control+a')
   await expect(material).toHaveText('Mixed')
   await material.click()
-  // The drawing's materials only, the default first, each with its swatch.
-  await expect(list.locator('.color-option')).toHaveText(['Default', 'Brick'])
-  await expect(list.locator('.color-option .fill-swatch')).toHaveCount(2)
+  // The default first, then the drawing's own, then those that ship, each with its swatch.
+  await expect(list.locator('.color-option').nth(0)).toHaveText('Default')
+  await expect(list.locator('.color-option').nth(1)).toHaveText('Wattle')
+  await expect(list.locator('.color-option').nth(2)).toHaveText('Concrete')
   await page.getByPlaceholder('Find a material…').fill('bri')
   await page.keyboard.press('Enter')
   await expect(list).toHaveCount(0)
   doc = await saved(page)
   walls = Object.values(doc.nodes).filter((n: any) => n.type === 'wall') as typeof walls
-  expect(walls.map((wall) => wall.material)).toEqual([brick.id, brick.id])
+  // Picked, it came into the drawing, under its own id, as it ships.
+  expect(walls.map((wall) => wall.material)).toEqual(['brick', 'brick'])
+  expect(doc.materials.brick).toMatchObject({ name: 'Brick', pattern: { kind: 'Lines' } })
 
-  // The materials are the drawing's, in the Materials panel, after the default one: opened when one was made, for its look to be set.
-  const rows = page.locator('[data-panel="materials"] .row.material')
-  await expect(rows).toHaveCount(2)
-  await expect(rows.first()).toContainText('Default')
+  // In the Materials panel: the default, the drawing's own, then those that ship, not told apart.
+  const panel = page.locator('[data-panel="materials"]')
+  const rows = panel.locator('.row.material')
+  await expect(rows.nth(0)).toContainText('Default')
+  await expect(rows.nth(1)).toContainText('Wattle')
+  await expect(rows.nth(2)).toContainText('Brick')
+  await expect(rows.nth(3)).toContainText('Concrete')
+  const all = await rows.count()
   // Searched by name, in a field its magnifier opens.
-  const materialsPanel = page.locator('[data-panel="materials"]')
-  await materialsPanel.getByRole('button', { name: 'Search the materials…' }).click()
-  await materialsPanel.locator('.panel-search').fill('bri')
+  await panel.getByRole('button', { name: 'Search the materials…' }).click()
+  await panel.locator('.panel-search').fill('bri')
   await expect(rows).toHaveCount(1)
   await expect(rows).toContainText('Brick')
-  await materialsPanel.locator('.panel-search').press('Escape')
-  await materialsPanel.locator('.panel-search').press('Escape')
-  await expect(rows).toHaveCount(2)
+  await panel.locator('.panel-search').press('Escape')
+  await panel.locator('.panel-search').press('Escape')
+  await expect(rows).toHaveCount(all)
   // A click anywhere on a material's row shows its settings in the panel, in place of the list: its name, colour and pattern.
-  const panel = page.locator('[data-panel="materials"]')
   await rows.nth(1).locator('.uses').click()
-  await expect(panel.locator('.drill-title')).toHaveText('Brick')
+  await expect(panel.locator('.drill-title')).toHaveText('Wattle')
   // Drawn as it is, above its settings.
   await expect(panel.locator('.material-preview .hatch-preview')).toBeVisible()
   await expect(rows).toHaveCount(0)
-  await panel.locator('.field', { hasText: 'Name' }).locator('input').fill('Clay brick')
+  await panel.locator('.field', { hasText: 'Name' }).locator('input').fill('Wattle and daub')
   await panel.locator('.field', { hasText: 'Name' }).locator('input').press('Enter')
-  await expect(panel.locator('.drill-title')).toHaveText('Clay brick')
-  // Its pattern is chosen from a list showing each by its picture and its name; None takes it away.
+  await expect(panel.locator('.drill-title')).toHaveText('Wattle and daub')
+  // Its pattern is chosen from a list showing each by its picture and its name, which says what it looks like; None takes it away.
   const pattern = panel.locator('.field', { hasText: 'Pattern' }).locator('.select')
-  await pickIn(page, pattern, 'Gravel')
-  await expect(pattern).toContainText('Gravel')
+  await pickIn(page, pattern, 'Pebbles')
+  await expect(pattern).toContainText('Pebbles')
   await expect(panel.locator('.field', { hasText: 'Opacity' })).toHaveCount(1)
   await pickIn(page, pattern, 'None')
   await expect(panel.locator('.field', { hasText: 'Opacity' })).toHaveCount(0)
   // The arrow at the top goes back to the list.
   await panel.locator('.drill-back').click()
-  await expect(rows).toHaveCount(2)
-  await expect(rows.nth(1)).toContainText('Clay brick')
+  await expect(rows.nth(1)).toContainText('Wattle and daub')
+
+  // One that ships comes into the drawing by its first change.
+  await rows.filter({ hasText: 'Glass' }).click()
+  await panel.locator('.field', { hasText: 'Name' }).locator('input').fill('Float glass')
+  await panel.locator('.field', { hasText: 'Name' }).locator('input').press('Enter')
+  doc = await saved(page)
+  expect(doc.materials.glass).toMatchObject({ name: 'Float glass', pattern: { kind: 'Glass' } })
 })
 
 test('gives a floor a material, and places a table of quantities that counts the floors and follows the drawing', async ({ page }) => {
@@ -107,7 +118,7 @@ test('gives a floor a material, and places a table of quantities that counts the
   await objectRows(page).filter({ hasText: 'Living room' }).click()
   await expect(page.locator('[data-panel="properties"] .fill-field')).toHaveCount(1)
   await page.locator('.field', { has: page.locator('span:text-is("Material")') }).locator('.material-choice > button').click()
-  await page.locator('.material-menu .color-option', { hasText: 'Oak' }).click()
+  await page.locator('.material-menu .color-option').filter({ hasText: /^Oak$/ }).click()
   // Its look is now the material's, as a wall's is: its own fill went, and there is none to set.
   await expect(page.locator('[data-panel="properties"] .fill-field')).toHaveCount(0)
 
@@ -194,7 +205,7 @@ test('says when a material of a drawing made before draws its pattern at a size 
   await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
   await page.locator('.rail-tab[title="Materials"]').click()
   const panel = page.locator('[data-panel="materials"]')
-  await panel.locator('.row.material', { hasText: 'Oak' }).click()
+  await panel.locator('.row.material').filter({ has: page.locator('.material-name', { hasText: /^Oak$/ }) }).click()
   // No row to set them: only what says they are its own, and the way back to the pattern's.
   for (const row of ['Spacing', 'Angle', 'Weight']) await expect(panel.locator('.field', { hasText: row })).toHaveCount(0)
   await expect(panel.locator('.pattern-own-size')).toBeVisible()
