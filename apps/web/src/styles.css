@@ -550,6 +550,20 @@ body > .dv-tab-ghost-drag::after {
   --inset: 12px;
 }
 
+/* And it ends as far from the right edge: the same margin on both sides, clear of the scrollbar laid over that edge. */
+.panel-frame:has(> .panel-head) :is(.row, .field, .field-pair, .title-entry, .pill-row, .type-prop, .component-grid, .drill-actions, .material-group-head, .drill-head, .build-up) {
+  padding-right: var(--inset);
+}
+
+.panel-frame:has(> .panel-head) :is(.hint, .material-preview, .settings-heading, .list-add-link, .pattern-creator-preview) {
+  margin-right: var(--inset);
+}
+
+.panel-frame:has(> .panel-head) .panel-search {
+  width: calc(100% - 2 * var(--inset));
+  margin-right: var(--inset);
+}
+
 /* The row at the top of a panel under a rail: its name, its buttons, the cross that closes it.
    What the panel shows scrolls under it. */
 .panel-frame {
