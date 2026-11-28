@@ -6442,3 +6442,141 @@ button.feedback-thumb:focus-visible {
 .perspective-copy:hover {
   background: var(--hover);
 }
+
+/* The pattern creator: the settings on the left, the pattern as it will be drawn on the right, with the tile it repeats */
+
+.dialog.pattern-creator {
+  display: flex;
+  flex-direction: column;
+  width: min(840px, calc(100vw - 32px));
+  max-height: 86vh;
+}
+
+.pattern-creator-body {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) 1fr;
+  gap: 12px;
+  min-height: 0;
+  padding: 4px 16px 0 4px;
+  overflow: auto;
+}
+
+.pattern-creator-settings .field > span {
+  width: 92px;
+}
+
+.pattern-creator-settings .hint {
+  margin: 4px 12px 0 16px;
+}
+
+.pattern-creator-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: start;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.pattern-creator-preview svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.pattern-creator-tile polygon {
+  fill: color-mix(in srgb, var(--accent) 12%, transparent);
+  stroke: var(--accent);
+  stroke-dasharray: 4 3;
+}
+
+.pattern-creator-tile line {
+  stroke: var(--accent);
+  stroke-width: 1.6;
+}
+
+.pattern-creator-tile text,
+.pattern-creator-scale text {
+  font-size: 11px;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+}
+
+.pattern-creator-tile text {
+  fill: var(--accent);
+}
+
+.pattern-creator-scale text {
+  fill: var(--muted);
+}
+
+.pattern-creator-scale line {
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+
+.dialog.pattern-creator footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 20px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.dialog.pattern-creator footer .grow {
+  flex: 1;
+}
+
+.dialog.pattern-creator .pill {
+  height: 28px;
+  padding: 0 14px;
+}
+
+/* The lines of a .pat pattern: one row each, as the file gives them */
+.pattern-line-rows {
+  padding: 4px 12px 6px 16px;
+}
+
+.pattern-line-row {
+  display: grid;
+  grid-template-columns: 42px repeat(4, minmax(0, 1fr)) minmax(0, 1.5fr) 22px;
+  gap: 3px;
+  align-items: center;
+  margin-bottom: 3px;
+}
+
+.pattern-line-row.head span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pattern-line-row input {
+  min-width: 0;
+  height: 24px;
+  padding: 0 4px;
+  font-size: 11px;
+}
+
+.pattern-line-rows .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The button that opens the pattern creator, after the pictures of the patterns, and the one that edits a pattern of the drawing */
+.pattern-picker .pattern-new {
+  color: var(--muted);
+}
+
+.pattern-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

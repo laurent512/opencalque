@@ -359,7 +359,7 @@ test('hatches a shape with a pattern of a material, picked from the pictures of 
   await page.locator('[data-panel="properties"] .fill-field .fill-now').click()
   await page.locator('.fill-tabs button', { hasText: 'Hatch' }).click()
   // Every pattern has its picture, drawn from its strokes, and all of them fit in the window.
-  const pictures = page.locator('.fill-menu .pattern-picker button')
+  const pictures = page.locator('.fill-menu .pattern-picker button[role="radio"]')
   await expect(pictures).toHaveCount(19)
   const menu = (await page.locator('.fill-menu').boundingBox())!
   for (const picture of await pictures.all()) {
@@ -374,6 +374,62 @@ test('hatches a shape with a pattern of a material, picked from the pictures of 
   await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
   const saved = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
   expect(Object.values<any>(saved.nodes).find((node) => node.type === 'rect').style.pattern).toEqual({ kind: 'Gravel' })
+})
+
+test('makes a pattern of its own in the pattern creator, from a family, from a .pat file and from shapes on the plan, and hatches with it', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const box = (await canvas(page).boundingBox())!
+  await page.keyboard.press('r')
+  await page.mouse.click(box.x + 300, box.y + 300)
+  await page.mouse.click(box.x + 500, box.y + 400)
+  await page.keyboard.press('v')
+  await objectRows(page).first().click()
+  const fill = page.locator('[data-panel="properties"] .fill-field .fill-now')
+  await fill.click()
+  await page.locator('.fill-tabs button', { hasText: 'Hatch' }).click()
+  // The button after the pictures opens the creator, closing the fill window.
+  await page.locator('.fill-menu .pattern-new').click()
+  const creator = page.locator('.dialog.pattern-creator')
+  await expect(creator).toBeVisible()
+  await expect(page.locator('.fill-menu')).toHaveCount(0)
+  await pickIn(page, creator.locator('.field', { hasText: 'Made of' }).locator('.select'), 'Herringbone')
+  await creator.locator('.field', { hasText: 'Name' }).locator('input').fill('Oak chevron')
+  await creator.locator('.field', { hasText: 'Name' }).locator('input').press('Enter')
+  await creator.locator('.field', { hasText: 'Length' }).locator('input').fill('600')
+  await creator.locator('.field', { hasText: 'Length' }).locator('input').press('Enter')
+  // The preview shows the tile and the two steps it repeats by.
+  await expect(creator.locator('.pattern-creator-tile text').first()).toContainText('U (')
+  await creator.getByRole('button', { name: 'Add pattern' }).click()
+  await expect(creator).toHaveCount(0)
+  // Added, it hatches the shape the fill window was open for.
+  await expect(fill).toContainText('Oak chevron')
+
+  // Edited again from the fill window, a .pat file takes the place of the herringbone.
+  await fill.click()
+  await page.locator('.fill-menu .pattern-edit').click()
+  await expect(creator.locator('.field', { hasText: 'Name' }).locator('input')).toHaveValue('Oak chevron')
+  await choose(page, () => creator.getByRole('button', { name: 'Import .pat…' }).click(), 'mine.pat', [';%UNITS=MM', '*MYHATCH, Two ways', '45, 0,0, 0,6', '135, 0,0, 0,6, 4,-2', '*OTHER', '0, 0,0, 0,3'].join(String.fromCharCode(10)))
+  await expect(creator.locator('.pattern-line-row:not(.head)')).toHaveCount(2)
+  await expect(creator.locator('.field', { hasText: 'Name' }).locator('input')).toHaveValue('Myhatch')
+  await creator.getByRole('button', { name: 'Save' }).click()
+  await expect(fill).toContainText('Myhatch')
+
+  // Shapes on the plan become a pattern too, from the Object menu.
+  await page.locator('.menubar-item', { hasText: 'Object' }).click()
+  await page.getByRole('menuitem', { name: /Make into a pattern/ }).click()
+  await expect(creator).toBeVisible()
+  await expect(creator.locator('.field', { hasText: 'Made of' })).toContainText('Shapes from the plan')
+  await creator.getByRole('button', { name: 'Add pattern' }).click()
+
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
+  const saved = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
+  const patterns = Object.values<any>(saved.patterns)
+  expect(patterns.map((pattern) => pattern.name).sort()).toEqual(['Myhatch', 'Pattern from the plan'])
+  const rect = Object.values<any>(saved.nodes).find((node) => node.type === 'rect')
+  expect(saved.patterns[rect.style.pattern.kind]).toMatchObject({ name: 'Myhatch', family: { type: 'lineset' }, lines: [{ angle: -45 }, { angle: -135, dashes: [expect.any(Number), expect.any(Number)] }] })
 })
 
 test('opens the window of the next field of the bar above the tools at once, closing the one that was open', async ({ page }) => {

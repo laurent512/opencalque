@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Layers, Link2 } from 'lucide-react'
-import { HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternDefinition, patternStrokes, resolveColor, type Pattern } from '@opencalque/core'
+import { Layers, Link2, Pencil, Plus } from 'lucide-react'
+import { finestOf, HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternDefinition, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern } from '@opencalque/core'
 import { ColorChoice, ColorPanel, colorState, lastColor, swatch, type LayerOption } from './ColorChoice'
 import { FLOATING, useFloating } from './floating'
 import { msg, t } from './i18n'
 import { useStore } from './store'
 import { Field, OpacitySlider, Tabs } from './ui'
 import { WeightChoice } from './WeightChoice'
+import { useWindows } from './windows'
 
 /** The name each pattern is offered under, where it says more than the name it is stored under. */
 const NAMES: Record<string, string> = {
@@ -32,19 +33,29 @@ const NAMES: Record<string, string> = {
   Grass: msg('Grass'),
 }
 
-/** The name of a pattern in the user's language; a pattern this version does not know, by the name it is stored under. */
-const nameOf = (kind: string): string => t(Object.hasOwn(NAMES, kind) ? NAMES[kind] : kind)
+/** The patterns of the drawing's own, by id. */
+const ownPatterns = () => useStore.getState().doc.patterns
+
+/**
+ * The name of a pattern in the user's language: one of the drawing's own by the name it was given,
+ * one this version does not know by the name it is stored under.
+ */
+function nameOf(kind: string): string {
+  const own = ownPatterns()
+  if (own && Object.hasOwn(own, kind)) return own[kind].name
+  return t(Object.hasOwn(NAMES, kind) ? NAMES[kind] : kind)
+}
 
 const PICTURE = { width: 28, height: 18 }
-const pictures = new Map<string, string>()
+const pictures = new WeakMap<PatternDefinition, string>()
 
 /** A small picture of a pattern, 28 by 18, drawn with the strokes the drawing draws: a path to stroke. */
 function pictureOf(kind: string): string {
-  const known = pictures.get(kind)
-  if (known !== undefined) return known
-  const definition = patternDefinition(kind)
+  const definition = patternDefinition(kind, ownPatterns())
   if (!definition) return ''
-  const width = definition.preview * definition.spacing
+  const known = pictures.get(definition)
+  if (known !== undefined) return known
+  const width = previewOf(definition) * definition.spacing
   const height = (width * PICTURE.height) / PICTURE.width
   const scale = PICTURE.width / width
   const at = (p: { x: number; y: number }) => `${Math.round(p.x * scale * 100) / 100} ${Math.round(p.y * scale * 100) / 100}`
@@ -54,10 +65,10 @@ function pictureOf(kind: string): string {
     { x: width, y: height },
     { x: 0, y: height },
   ]
-  const picture = patternStrokes(box, { kind })
+  const picture = patternStrokes(box, { kind }, undefined, ownPatterns())
     .map(([a, b]) => `M${at(a)}L${at(b)}`)
     .join('')
-  pictures.set(kind, picture)
+  pictures.set(definition, picture)
   return picture
 }
 
@@ -75,18 +86,27 @@ function withSetting<K extends keyof Pattern>(pattern: Pattern, key: K, value: P
 /**
  * The settings of a pattern, as rows: its kind from a row of pictures, the colour, opacity and
  * weight of its strokes, and how far apart and how turned they are. The Hatch page of the fill
- * window, and a material's pattern.
+ * window, and a material's pattern. After the patterns that ship come the drawing's own, and a
+ * button to make one in the pattern creator, which `close`s the window this is in first.
  */
-export function HatchRows({ value, onChange, layer }: { value: Pattern; onChange: (next: Pattern) => void; layer?: LayerOption }) {
-  const usual = patternDefinition(value.kind) ?? { spacing: 100, angle: 0 }
-  const finest = patternDefinition(value.kind)?.finest ?? 5
+export function HatchRows({ value, onChange, layer, close }: { value: Pattern; onChange: (next: Pattern) => void; layer?: LayerOption; close?: () => void }) {
+  const own = useStore((s) => s.doc.patterns)
+  const definition = patternDefinition(value.kind, own)
+  const usual = definition ?? { spacing: 100, angle: 0 }
+  const finest = definition ? finestOf(definition) : 5
+  const choose = (kind: string) => onChange(withSetting(withSetting({ ...value, kind }, 'spacing', undefined), 'angle', undefined))
+  const create = (id?: string) => {
+    close?.()
+    useWindows.setState({ patternCreator: id ? { id } : { onSaved: (made) => choose(made) } })
+  }
+  const kinds = [...HATCH_PATTERNS, ...Object.keys(own ?? {})]
   return (
     <div className="pattern-rows">
       {/* Not a label: a label would hand every click to the first button in it. */}
       <div className="field">
         <span>{t('Pattern')}</span>
         <div className="end-picker pattern-picker" role="radiogroup" aria-label={t('Pattern')}>
-          {HATCH_PATTERNS.map((kind) => (
+          {kinds.map((kind) => (
             // Its own spacing and angle suit each pattern; choosing another starts from those again.
             <button
               key={kind}
@@ -96,15 +116,26 @@ export function HatchRows({ value, onChange, layer }: { value: Pattern; onChange
               className={kind === value.kind ? 'active' : ''}
               title={nameOf(kind)}
               aria-label={nameOf(kind)}
-              onClick={() => onChange(withSetting(withSetting({ ...value, kind }, 'spacing', undefined), 'angle', undefined))}
+              onClick={() => choose(kind)}
             >
               <svg width="28" height="18" viewBox="0 0 28 18" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round">
                 <path d={pictureOf(kind)} />
               </svg>
             </button>
           ))}
+          <button type="button" className="pattern-new" title={t('New pattern')} aria-label={t('New pattern')} onClick={() => create()}>
+            <Plus size={14} />
+          </button>
         </div>
       </div>
+      {own && Object.hasOwn(own, value.kind) && (
+        <div className="field">
+          <span />
+          <button type="button" className="text-button pattern-edit" onClick={() => create(value.kind)}>
+            <Pencil size={12} /> {t('Edit pattern')}
+          </button>
+        </div>
+      )}
       <div className="field">
         <span>{t('Color')}</span>
         <ColorChoice stored={value.stroke} fallback={HATCH_INK} unset={msg('default')} layer={layer && { ...layer, byDefault: false }} commit={(stroke) => onChange(withSetting(value, 'stroke', stroke as string | undefined))} />
@@ -120,7 +151,7 @@ export function HatchRows({ value, onChange, layer }: { value: Pattern; onChange
       </div>
       {/* No finer than the pattern is drawn: what shows is what is drawn. */}
       <Field label={t('Spacing')} numeric length min={finest} value={Math.max(finest, value.spacing ?? usual.spacing)} onCommit={(spacing: number) => spacing > 0 && onChange({ ...value, spacing: Math.max(finest, spacing) })} />
-      <Field label={t('Angle')} numeric suffix="°" value={value.angle ?? usual.angle} onCommit={(angle: number) => onChange({ ...value, angle })} />
+      <Field label={t('Angle')} numeric suffix="°" value={value.angle ?? usual.angle ?? 0} onCommit={(angle: number) => onChange({ ...value, angle })} />
     </div>
   )
 }
@@ -136,8 +167,9 @@ function inkOf(pattern: Pattern, layer: LayerOption | undefined): string {
  * wide as sixteen of its usual spacings: a spacing made finer or coarser shows as such.
  */
 function HatchPreview({ pattern, background, layer }: { pattern: Pattern; background: string; layer?: LayerOption }) {
-  const usual = patternDefinition(pattern.kind) ?? { spacing: 100, angle: 0 }
-  const width = usual.spacing * 16
+  const own = useStore((s) => s.doc.patterns)
+  const usual = patternDefinition(pattern.kind, own) ?? { spacing: 100, angle: 0 }
+  const width = (pattern.spacing ?? usual.spacing) * 16
   const height = width * 0.3
   const strokes = patternStrokes(
     [
@@ -147,6 +179,8 @@ function HatchPreview({ pattern, background, layer }: { pattern: Pattern; backgr
       { x: 0, y: height },
     ],
     pattern,
+    undefined,
+    own,
   )
   return (
     // With no colour under it, the strokes are shown on paper: a checkerboard would be read as part of the pattern.
@@ -319,7 +353,7 @@ export function FillChoice(props: {
             {page === 'hatch' && hatch && (
               <>
                 <HatchPreview pattern={hatch} background={shownFill} layer={layer} />
-                <HatchRows value={hatch} layer={layer} onChange={(next) => commit({ pattern: next })} />
+                <HatchRows value={hatch} layer={layer} close={close} onChange={(next) => commit({ pattern: next })} />
                 <div className="field">
                   <span>{t('Background')}</span>
                   <ColorChoice

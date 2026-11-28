@@ -2,7 +2,7 @@ import { applyTransform, pointInPolygon, sub, type Transform, type Vec2 } from '
 import { transformPrimitive, type Primitive } from './primitives'
 import type { ParamDef, Registry } from './registry'
 import type { Modifier, Node } from './schema'
-import { HATCH_PATTERNS, hatchStrokes, patternDefinition } from './patterns'
+import { HATCH_PATTERNS, hatchStrokes, patternDefinition, type PatternDefinition } from './patterns'
 
 /**
  * A modifier changes how a node is drawn without changing the node: it takes the primitives the
@@ -68,10 +68,16 @@ export const HATCH_WEIGHT = 0.6
  * as one, without a break where they meet; or from `frame`, turned with it, as the layers of a
  * wall lay theirs along the wall.
  */
-export function patternStrokes(shape: Vec2[], pattern: { kind: string; spacing?: number; angle?: number }, frame: Transform = ORIGIN): [Vec2, Vec2][] {
-  const usual = patternDefinition(pattern.kind)
+export function patternStrokes(shape: Vec2[], pattern: { kind: string; spacing?: number; angle?: number }, frame: Transform = ORIGIN, own?: Record<string, PatternDefinition>): [Vec2, Vec2][] {
+  const usual = patternDefinition(pattern.kind, own)
   if (!usual || shape.length < 3) return []
-  return hatchStrokes(shape, { pattern: pattern.kind, spacing: pattern.spacing ?? usual.spacing, angle: pattern.angle ?? usual.angle }, frame)
+  return hatchStrokes(shape, usual, { spacing: pattern.spacing ?? usual.spacing, angle: pattern.angle ?? usual.angle ?? 0 }, frame)
+}
+
+/** The strokes of the hatch modifier over a shape: one of the patterns that ship, since a modifier never reads the drawing. */
+function strokesOfModifier(shape: Vec2[], params: Record<string, any>, frame: Transform): [Vec2, Vec2][] {
+  const definition = patternDefinition(String(params.pattern))
+  return definition ? hatchStrokes(shape, definition, { spacing: Number(params.spacing), angle: Number(params.angle) || 0 }, frame) : []
 }
 
 /**
@@ -92,7 +98,7 @@ export const hatchModifier: ModifierKind = {
     ...prims,
     ...prims.flatMap((prim): Primitive[] =>
       prim.kind === 'path' && prim.closed && prim.points.length >= 3
-        ? hatchStrokes(prim.points, params as { pattern: string; spacing: number; angle: number }, frame).map((points): Primitive => ({ kind: 'path', points, stroke: HATCH_INK, strokeWidth: HATCH_WEIGHT, texture: true, backdrop: prim.backdrop, clip: [...(prim.clip ?? []), prim.points] }))
+        ? strokesOfModifier(prim.points, params, frame).map((points): Primitive => ({ kind: 'path', points, stroke: HATCH_INK, strokeWidth: HATCH_WEIGHT, texture: true, backdrop: prim.backdrop, clip: [...(prim.clip ?? []), prim.points] }))
         : [],
     ),
   ],

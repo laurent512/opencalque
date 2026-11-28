@@ -208,6 +208,11 @@ export function transplantOps(
       for (const material of materials) {
         if (!target.materials?.[material.id] && !ops.some((o) => o.op === 'add_material' && o.material.id === material.id)) ops.push({ op: 'add_material', material })
       }
+      // So does a pattern of the source's own its fill or its materials are hatched with, which keeps its id too.
+      for (const kind of [child.style?.pattern?.kind, ...materials.map((material) => material.pattern?.kind)]) {
+        const pattern = kind ? source.patterns?.[kind] : undefined
+        if (pattern && !target.patterns?.[pattern.id] && !ops.some((o) => o.op === 'add_pattern' && o.pattern.id === pattern.id)) ops.push({ op: 'add_pattern', pattern })
+      }
       if (dimensionStyle && !target.dimensionStyles?.[dimensionStyle.id] && !ops.some((o) => o.op === 'add_dimension_style' && o.dimensionStyle.id === dimensionStyle.id)) {
         ops.push({ op: 'add_dimension_style', dimensionStyle })
       }

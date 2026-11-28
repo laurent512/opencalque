@@ -4,7 +4,8 @@ import type { Transform, Vec2 } from './geometry'
  * The patterns a fill can be hatched with, written as data: what each draws is a few families of
  * parallel lines, as the hatch patterns of CAD programs (.pat) describe them, and strokes repeated
  * on a lattice of tiles, as bricks, parquet and pavers are laid. One generator draws them all
- * (`hatchStrokes`), so a new pattern is a definition and not code.
+ * (`hatchStrokes`), so a new pattern is a definition and not code: those that ship (`PATTERNS`),
+ * and those a drawing has of its own (`patterns`, made in the pattern creator), alike.
  *
  * Every length in a definition is in units of the pattern: one unit is the spacing the fill gives
  * it, in mm, or the definition's own `spacing` when the fill does not say.
@@ -15,7 +16,7 @@ export interface PatternLines {
   /** Degrees the lines are turned by, in the pattern's own direction. */
   angle: number
   /** A point one of the lines goes through. (0, 0) when not given. */
-  origin?: [number, number]
+  origin?: number[]
   /** The distance from one line to the next. */
   gap: number
   /** How far each line is moved along itself from the one before: where its dashes start. */
@@ -26,8 +27,8 @@ export interface PatternLines {
 
 /** Strokes drawn again in every tile of a lattice: its tiles are at every whole sum of `u` and `v`. */
 export interface PatternTile {
-  u: [number, number]
-  v: [number, number]
+  u: number[]
+  v: number[]
   /** Each a run of points, as x, y, x, y…, drawn from one to the next; one that ends on its first point is closed. */
   strokes: number[][]
 }
@@ -35,16 +36,16 @@ export interface PatternTile {
 export interface PatternDefinition {
   /** The size of one unit of the pattern, in mm, when a fill does not give one. */
   spacing: number
-  /** Degrees the pattern is turned by when a fill does not say. */
-  angle: number
-  /** The finest one unit is drawn, in mm, whatever spacing it is given: finer would print as a grey blur, and crawl. */
-  finest: number
+  /** Degrees the pattern is turned by when a fill does not say. 0 when not given. */
+  angle?: number
+  /** The finest one unit is drawn, in mm, whatever spacing it is given: finer would print as a grey blur, and crawl. A twentieth of `spacing` when not given. */
+  finest?: number
   lines?: PatternLines[]
   tile?: PatternTile
   /** Laid along a straight wall from one face to the other, one unit being its thickness: the sign for insulation. */
   alongWall?: boolean
-  /** How many units across a small picture of it shows. */
-  preview: number
+  /** How many units across a small picture of it shows. Worked out from its lines and tiles when not given (`previewOf`). */
+  preview?: number
 }
 
 /* The scattered patterns, laid out once by a seeded random placement that wraps around the tile, so it repeats without a seam. */
@@ -100,18 +101,35 @@ export const PATTERNS: Record<string, PatternDefinition> = {
 /** The names of the patterns there are, in the order they are offered. */
 export const HATCH_PATTERNS: readonly string[] = Object.keys(PATTERNS)
 
-/** The definition of a pattern by its name; none for 'None', or a name this version does not know. */
-export const patternDefinition = (kind: string): PatternDefinition | undefined => (Object.hasOwn(PATTERNS, kind) ? PATTERNS[kind] : undefined)
+/**
+ * The definition of a pattern by its kind: one of the drawing's own (`own`, its `patterns`, by id),
+ * else one that ships, by name. None for 'None', or a kind this version or this drawing does not know.
+ */
+export function patternDefinition(kind: string, own?: Record<string, PatternDefinition>): PatternDefinition | undefined {
+  if (own && Object.hasOwn(own, kind)) return own[kind]
+  return Object.hasOwn(PATTERNS, kind) ? PATTERNS[kind] : undefined
+}
+
+/** The finest one unit of a pattern is drawn, in mm. */
+export const finestOf = (definition: PatternDefinition): number => definition.finest ?? definition.spacing / 20
+
+/** How many units across a small picture of a pattern shows: two or three of its tiles, or four of its lines. */
+export function previewOf(definition: PatternDefinition): number {
+  if (definition.preview) return definition.preview
+  const tile = definition.tile ? 2.5 * Math.max(Math.hypot(definition.tile.u[0], definition.tile.u[1]), Math.hypot(definition.tile.v[0], definition.tile.v[1])) : 0
+  const lines = 4 * Math.max(0, ...(definition.lines ?? []).map((family) => family.gap))
+  return Math.min(40, Math.max(1, tile, lines))
+}
 
 /** The spacing in mm and the angle in degrees each pattern has when a fill does not say. */
-export const PATTERN_DEFAULTS: Record<string, { spacing: number; angle: number }> = Object.fromEntries(Object.entries(PATTERNS).map(([kind, { spacing, angle }]) => [kind, { spacing, angle }]))
+export const PATTERN_DEFAULTS: Record<string, { spacing: number; angle: number }> = Object.fromEntries(Object.entries(PATTERNS).map(([kind, { spacing, angle }]) => [kind, { spacing, angle: angle ?? 0 }]))
 
 /**
  * The finest each pattern is drawn, in mm a unit, whatever spacing it is given. It holds for every
  * shape alike, so that walls of one material carry one pattern, whatever their size. A zigzag is
  * laid across the thickness of thin insulation, and may be finer.
  */
-export const PATTERN_FINEST: Record<string, number> = Object.fromEntries(Object.entries(PATTERNS).map(([kind, { finest }]) => [kind, finest]))
+export const PATTERN_FINEST: Record<string, number> = Object.fromEntries(Object.entries(PATTERNS).map(([kind, definition]) => [kind, finestOf(definition)]))
 
 /**
  * A hatch never draws more strokes than this over one shape; one so large that its pattern would
@@ -182,10 +200,9 @@ function eachTile(tile: PatternTile, step: number, [x0, x1, y0, y1]: number[], v
   return true
 }
 
-/** The strokes of a pattern covering a shape, as pairs of points, before they are clipped to it. */
-export function hatchStrokes(shape: Vec2[], params: { pattern: string; spacing: number; angle: number }, frame: Transform): [Vec2, Vec2][] {
-  const definition = patternDefinition(params.pattern)
-  if (!definition || shape.length < 3) return []
+/** The strokes of a pattern covering a shape, as pairs of points, before they are clipped to it, at a spacing and an angle. */
+export function hatchStrokes(shape: Vec2[], definition: PatternDefinition, params: { spacing: number; angle: number }, frame: Transform): [Vec2, Vec2][] {
+  if (shape.length < 3 || !(params.spacing > 0)) return []
   const turn = (((frame.rotation ?? 0) + params.angle) * Math.PI) / 180
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
   // The pattern is laid out from the frame, in its own direction: u along its rows, v down them.
@@ -211,7 +228,7 @@ export function hatchStrokes(shape: Vec2[], params: { pattern: string; spacing: 
     for (const { family, across, along } of families) {
       const lines = (across[1] - across[0]) / (family.gap * step) + 2
       const period = (family.dashes ?? []).reduce((sum, length) => sum + Math.abs(length), 0) * step
-      const dashes = family.dashes && period > 0 ? ((along[1] - along[0]) / period + 2) * family.dashes.filter((length) => length > 0).length : 1
+      const dashes = family.dashes && period > 0 ? ((along[1] - along[0]) / period + 2) * family.dashes.filter((length) => length >= 0).length : 1
       total += lines * dashes
     }
     if (tile && pieces > 0) {
@@ -221,7 +238,7 @@ export function hatchStrokes(shape: Vec2[], params: { pattern: string; spacing: 
     }
     return total
   }
-  let step = Math.max(definition.finest, params.spacing * (frame.scale ?? 1))
+  let step = Math.max(finestOf(definition), params.spacing * (frame.scale ?? 1))
   for (let widened = 0; count(step) > HATCH_LIMIT; widened++) {
     if (widened > 60) return []
     step *= 2
@@ -236,6 +253,8 @@ export function hatchStrokes(shape: Vec2[], params: { pattern: string; spacing: 
     if (flip) lines.reverse()
     const dashes = family.dashes?.map((length) => length * step)
     const period = dashes?.reduce((sum, length) => sum + Math.abs(length), 0) ?? 0
+    // A dash of no length is a dot, drawn as a dash a tenth of the gap long, so that it shows.
+    const dot = Math.min(gap, period) * 0.1
     for (const k of lines) {
       // A point of line k, `t` along it.
       const at = (t: number) => world(n.u * (start + k * gap) + d.u * t, n.v * (start + k * gap) + d.v * t)
@@ -246,7 +265,8 @@ export function hatchStrokes(shape: Vec2[], params: { pattern: string; spacing: 
       const base = (d.u * origin.u + d.v * origin.v) * step + k * (family.shift ?? 0) * step
       for (let from = base + Math.floor((along[0] - base) / period) * period; from < along[1]; ) {
         for (const length of dashes) {
-          if (length > 0 && from + length > along[0] && from < along[1]) strokes.push([at(from), at(from + length)])
+          if (length === 0 && from >= along[0] && from <= along[1]) strokes.push([at(from - dot / 2), at(from + dot / 2)])
+          else if (length > 0 && from + length > along[0] && from < along[1]) strokes.push([at(from), at(from + length)])
           from += Math.abs(length)
         }
       }

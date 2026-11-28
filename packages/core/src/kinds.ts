@@ -1350,7 +1350,7 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
   // nothing to show where; but the zigzag of an insulation runs along a straight wall, from one
   // face to the other, as the sign for it is drawn.
   const pattern = style?.pattern
-  const fitted = pattern && patternDefinition(pattern.kind)?.alongWall && node.type === 'wall' && !node.bulge ? wallFrame(node) : undefined
+  const fitted = pattern && patternDefinition(pattern.kind, ctx.doc.patterns)?.alongWall && node.type === 'wall' && !node.bulge ? wallFrame(node) : undefined
   const laid = pattern && fitted ? { ...pattern, spacing: (node as NodeOf<'wall'>).thickness, angle: 0 } : pattern
   const frame = fitted
   const ink = pattern && fadeColor(paint(pattern.stroke) ?? HATCH_INK, pattern.opacity ?? 1)
@@ -1359,7 +1359,7 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
         // A merged shape that is only an outline (a wall whose layers fill it) is not a fill to lay a pattern on.
         if (p.own || (p.kind === 'path' && p.union !== undefined && p.fill === 'none')) return []
         const shape = p.kind === 'path' && p.closed ? p.points : p.kind === 'ellipse' ? ellipseArc({ ...p, from: 0, to: 360 }).slice(0, -1) : []
-        return patternStrokes(shape, laid!, frame).map(
+        return patternStrokes(shape, laid!, frame, ctx.doc.patterns).map(
           (points): Primitive => ({ kind: 'path', points, stroke: ink, strokeWidth: pattern.strokeWidth ?? HATCH_WEIGHT, own: true, texture: true, backdrop: p.backdrop, clip: [...(p.clip ?? []), shape], ...(p.kind === 'path' && p.union !== undefined ? { merged: true } : {}) }),
         )
       })

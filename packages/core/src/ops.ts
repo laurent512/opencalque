@@ -7,6 +7,8 @@ import {
   AssetSchema,
   DEFAULT_MATERIAL,
   DimensionStyleSchema,
+  DrawingPatternSchema,
+  type DrawingPattern,
   GRID_DIVISIONS,
   type DimensionStyle,
   LayerSchema,
@@ -24,6 +26,7 @@ import {
   type SharedColor,
 } from './schema'
 import { keepUnknown, unknownKeys } from './unknown'
+import { PATTERNS } from './patterns'
 
 /**
  * Operations are the only way a document changes. Each one touches a single node or layer and is
@@ -62,6 +65,9 @@ export type Op =
   | { op: 'update_dimension_style'; id: string; patch: Record<string, unknown> }
   | { op: 'remove_dimension_style'; id: string }
   | { op: 'add_material'; material: Omit<Material, 'id'> & { id?: string } }
+  | { op: 'add_pattern'; pattern: Omit<DrawingPattern, 'id'> & { id?: string } }
+  | { op: 'update_pattern'; id: string; patch: Record<string, unknown> }
+  | { op: 'remove_pattern'; id: string }
   | { op: 'update_material'; id: string; patch: Record<string, unknown> }
   | { op: 'remove_material'; id: string }
   | { op: 'add_preset'; preset: Omit<Preset, 'id'> & { id?: string } }
@@ -108,6 +114,11 @@ export const OpSchema = z.discriminatedUnion('op', [
     .describe('Adds a material: a name, and the fill and pattern it is drawn with. Walls and the floors of rooms take it with "material": "<id>".'),
   z.object({ op: z.literal('update_material'), id: z.string(), patch }).describe('Changes a material; every wall and floor made of it follows. A null in the patch removes that property.'),
   z.object({ op: z.literal('remove_material'), id: z.string() }).describe('Removes a material. Walls made of it are of the default material after; floors made of it keep its colour and pattern as their own. The default material cannot be removed.'),
+  z
+    .object({ op: z.literal('add_pattern'), pattern: z.looseObject({ name: z.string(), spacing: z.number() }) })
+    .describe('Adds a pattern of the drawing\'s own: a name, "spacing" (mm in a unit), "lines" and "tile" in units. Fills use it with "pattern": {"kind": "<id>"}.'),
+  z.object({ op: z.literal('update_pattern'), id: z.string(), patch }).describe('Changes a pattern of the drawing; its fills follow.'),
+  z.object({ op: z.literal('remove_pattern'), id: z.string() }).describe('Removes a pattern of the drawing; its fills lose their pattern.'),
   z
     .object({ op: z.literal('add_preset'), preset: z.looseObject({ name: z.string(), of: z.string() }) })
     .describe("Saves settings for one of the editor's tools under a name, picked there before drawing: for 'wall', its thickness, material and layer; for a parametric kind ('arch.door', 'arch.window'), its props. Nothing drawn refers to them."),
@@ -237,7 +248,7 @@ export function applyOps(doc: Document, ops: Op[]): Document {
 }
 
 /** The parts of a document besides its nodes that `applyOps` copies before changing them. */
-const KEPT_WHOLE = ['layers', 'assets', 'colors', 'dimensionStyles', 'materials'] as const
+const KEPT_WHOLE = ['layers', 'assets', 'colors', 'dimensionStyles', 'materials', 'patterns'] as const
 
 /** Whether two records hold the same values under the same keys. */
 function sameEntries(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
@@ -563,6 +574,25 @@ function applyOp(d: Document, op: Op, batch: Batch): void {
       }
       return
     }
+    case 'add_pattern': {
+      const id = op.pattern.id ?? newId('pattern')
+      if (d.patterns?.[id]) throw new OpError(`Pattern "${id}" already exists`)
+      if (Object.hasOwn(PATTERNS, id) || id === 'None') throw new OpError(`"${id}" is the name of a pattern that ships: a pattern of the drawing needs another id.`)
+      d.patterns = { ...d.patterns, [id]: parse(DrawingPatternSchema, { ...op.pattern, id }, 'pattern') }
+      return
+    }
+    case 'update_pattern': {
+      const pattern = d.patterns?.[op.id]
+      if (!pattern) throw new OpError(`Unknown pattern "${op.id}"`)
+      d.patterns = { ...d.patterns, [op.id]: parse(DrawingPatternSchema, merge(pattern, op.patch, ['id']), 'pattern') }
+      return
+    }
+    case 'remove_pattern': {
+      if (!d.patterns?.[op.id]) throw new OpError(`Unknown pattern "${op.id}"`)
+      const { [op.id]: _, ...rest } = d.patterns
+      d.patterns = rest
+      return
+    }
     case 'add_preset': {
       const id = op.preset.id ?? newId('preset')
       if (d.presets?.[id]) throw new OpError(`Saved settings "${id}" already exist`)
@@ -696,6 +726,12 @@ export function unknownProperties(doc: Document, ops: Op[]): string[] {
         break
       case 'update_material':
         if (doc.materials?.[op.id]) report(`material "${op.id}"`, check(MaterialSchema, patched(doc.materials[op.id], op.patch), Object.keys(op.patch)))
+        break
+      case 'add_pattern':
+        report(`new pattern "${op.pattern.name}"`, check(DrawingPatternSchema, { id: 'new', ...op.pattern }))
+        break
+      case 'update_pattern':
+        if (doc.patterns?.[op.id]) report(`pattern "${op.id}"`, check(DrawingPatternSchema, patched(doc.patterns[op.id], op.patch), Object.keys(op.patch)))
         break
     }
   }

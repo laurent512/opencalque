@@ -17,7 +17,7 @@ export const PatternSchema = z
     kind: z
       .string()
       .describe(
-        "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material.",
+        "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. Or the id of one of the drawing's own \"patterns\".",
       ),
     spacing: z.number().positive().optional().describe('The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.'),
     angle: z.number().optional().describe('Degrees its strokes are turned by. Each pattern has its own when not given.'),
@@ -28,6 +28,39 @@ export const PatternSchema = z
   .describe('A pattern of strokes drawn over a fill, inside each closed shape: the hatching that tells a material, or a floor.')
 
 export type Pattern = z.infer<typeof PatternSchema>
+
+const Pair = z.array(z.number()).length(2)
+
+export const PatternLinesSchema = z
+  .object({
+    angle: z.number().describe('Degrees the lines are turned by.'),
+    origin: Pair.optional().describe('A point one of the lines goes through, as [x, y]. [0, 0] when not given.'),
+    gap: z.number().positive().describe('The distance from one line to the next.'),
+    shift: z.number().optional().describe('How far each line is moved along itself from the one before: where its dashes start.'),
+    dashes: z.array(z.number()).max(32).optional().describe('Lengths drawn (positive) and left out (negative) in turn; 0 is a dot. A full line when not given.'),
+  })
+  .describe('A family of parallel lines across the whole pattern, as one line of a .pat file of CAD programs describes it.')
+
+export const DrawingPatternSchema = z
+  .object({
+    id: Id,
+    name: z.string(),
+    spacing: z.number().positive().describe('The size of one unit of the pattern, in mm, when a fill does not give its own "spacing": every length of its lines and tile is in units.'),
+    angle: z.number().optional().describe('Degrees it is turned by when a fill does not say. 0 when not given.'),
+    lines: z.array(PatternLinesSchema).max(64).optional(),
+    tile: z
+      .object({
+        u: Pair,
+        v: Pair,
+        strokes: z.array(z.array(z.number()).max(400)).max(400).describe('Each a run of points, as [x, y, x, y…], drawn from one to the next.'),
+      })
+      .optional()
+      .describe('Strokes drawn again in every tile of a lattice: its tiles are at every whole sum of "u" and "v".'),
+    family: z.looseObject({ type: z.string() }).optional().describe('How the pattern creator made it, so that it opens again as it was. Drawing it needs only "lines" and "tile".'),
+  })
+  .describe('A pattern of the drawing\'s own, used by giving its id as the "kind" of a pattern: families of parallel lines and strokes repeated in tiles, in units of "spacing".')
+
+export type DrawingPattern = z.infer<typeof DrawingPatternSchema>
 
 export const StyleSchema = z
   .object({
@@ -674,6 +707,7 @@ export const DocumentSchema = z
     layers: z.record(Id, LayerSchema).describe('Layers by id.'),
     colors: z.record(Id, SharedColorSchema).optional().describe('Shared colours by id, referred to from colour properties as "var(--<id>)".'),
     materials: z.record(Id, MaterialSchema).optional().describe('Materials by id, referred to from walls and the floors of rooms by "material".'),
+    patterns: z.record(Id, DrawingPatternSchema).optional().describe('Patterns of the drawing\'s own by id, referred to by the "kind" of a fill\'s pattern.'),
     dimensionStyles: z.record(Id, DimensionStyleSchema).optional().describe('Dimension styles by id, referred to from dimensions by "dimensionStyle".'),
     presets: z.record(Id, PresetSchema).optional().describe('Settings saved under a name for the editor\'s tools (walls, doors, windows), by id. Nothing in the drawing refers to them.'),
     assets: z.record(Id, AssetSchema).optional().describe('Embedded files by id. Large; tools that only need the drawing can ignore it.'),

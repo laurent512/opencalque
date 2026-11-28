@@ -176,7 +176,7 @@ export function checkIntegrity(doc: Document): string[] {
     if (layer.id !== key) problems.push(`Layer key "${key}" does not match its id "${layer.id}"`)
     if (!isOrderKey(layer.order)) problems.push(`Layer ${key}: "${layer.order}" is not an order key`)
   }
-  for (const map of ['colors', 'dimensionStyles', 'materials', 'assets'] as const) {
+  for (const map of ['colors', 'dimensionStyles', 'materials', 'patterns', 'assets'] as const) {
     for (const [key, entry] of Object.entries(doc[map] ?? {})) if (entry.id !== key) problems.push(`${map} key "${key}" does not match its id "${entry.id}"`)
   }
   if (Object.keys(doc.layers).length === 0) problems.push('Document has no layer')

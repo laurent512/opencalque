@@ -370,6 +370,82 @@
         "properties": {
           "op": {
             "type": "string",
+            "const": "add_pattern"
+          },
+          "pattern": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "spacing": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "name",
+              "spacing"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "op",
+          "pattern"
+        ],
+        "additionalProperties": false,
+        "description": "Adds a pattern of the drawing's own: a name, \"spacing\" (mm in a unit), \"lines\" and \"tile\" in units. Fills use it with \"pattern\": {\"kind\": \"<id>\"}."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string",
+            "const": "update_pattern"
+          },
+          "id": {
+            "type": "string"
+          },
+          "patch": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "Shallow merge patch: each key replaces that property, and a null value removes it."
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "patch"
+        ],
+        "additionalProperties": false,
+        "description": "Changes a pattern of the drawing; its fills follow."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string",
+            "const": "remove_pattern"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "Removes a pattern of the drawing; its fills lose their pattern."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string",
             "const": "add_preset"
           },
           "preset": {

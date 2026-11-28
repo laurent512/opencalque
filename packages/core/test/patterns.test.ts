@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HATCH_LIMIT, HATCH_PATTERNS, hatchStrokes, PATTERNS, patternDefinition, patternStrokes, PatternSchema } from '../src'
+import { HATCH_LIMIT, HATCH_PATTERNS, hatchStrokes, PATTERNS, patternDefinition, patternStrokes, PatternSchema, previewOf } from '../src'
 
 const square = (size: number) => [
   { x: 0, y: 0 },
@@ -13,7 +13,8 @@ describe('the patterns a fill can have', () => {
   it('each draws strokes over a shape, and its small picture is not empty', () => {
     for (const kind of HATCH_PATTERNS) {
       expect(patternStrokes(square(2000), { kind }).length, kind).toBeGreaterThan(3)
-      const { preview, spacing } = PATTERNS[kind]
+      const { spacing } = PATTERNS[kind]
+      const preview = previewOf(PATTERNS[kind])
       expect(patternStrokes([{ x: 0, y: 0 }, { x: preview * spacing, y: 0 }, { x: preview * spacing, y: preview * spacing * 0.6 }, { x: 0, y: preview * spacing * 0.6 }], { kind }).length, kind).toBeGreaterThan(1)
     }
   })
@@ -47,12 +48,11 @@ describe('the patterns a fill can have', () => {
   })
 
   it('draws nothing for a lattice whose tiles have no area, rather than looping', () => {
-    PATTERNS.Flat = { spacing: 100, angle: 0, finest: 10, tile: { u: [1, 0], v: [2, 0], strokes: [[0, 0, 1, 1]] }, preview: 2 }
-    try {
-      expect(hatchStrokes(square(1000), { pattern: 'Flat', spacing: 100, angle: 0 }, ORIGIN)).toEqual([])
-    } finally {
-      delete PATTERNS.Flat
-    }
+    const flat = { spacing: 100, tile: { u: [1, 0], v: [2, 0], strokes: [[0, 0, 1, 1]] } }
+    expect(hatchStrokes(square(1000), flat, { spacing: 100, angle: 0 }, ORIGIN)).toEqual([])
+    // Nor for a tile of more strokes than may be drawn at all.
+    const crowded = { spacing: 100, tile: { u: [1, 0], v: [0, 1], strokes: Array.from({ length: 400 }, () => Array.from({ length: 400 }, (_, k) => k / 400)) } }
+    expect(hatchStrokes(square(1000), crowded, { spacing: 100, angle: 0 }, ORIGIN).length).toBeLessThanOrEqual(HATCH_LIMIT)
   })
 
   it('are all named where models are told which there are', () => {

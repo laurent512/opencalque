@@ -19,6 +19,7 @@ import { platform } from './platform'
 import { startRecovery } from './recovery'
 import { Preferences } from './Preferences'
 import { QuestionWindow } from './QuestionWindow'
+import { PatternCreator } from './PatternCreator'
 import { isDirty, useStore } from './store'
 import { watchScrubKey } from './ui'
 import { Welcome } from './Welcome'
@@ -123,6 +124,7 @@ export function App() {
       <Welcome />
       <ExportDialog />
       <DrawingSettingsWindow />
+      <PatternCreator />
       <About />
       <Feedback />
       <AnswerNotice />

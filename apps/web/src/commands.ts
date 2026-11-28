@@ -75,6 +75,7 @@ import { labelOf } from './ui'
 import { checkForUpdate, useUpdate } from './updates'
 import { RESERVED_KEYS, readShortcutsFile, settleShortcuts, shortcutsFile } from './shortcuts'
 import { richEditor, SIZE_STEP } from './textFormat'
+import { patternFromSelection } from './PatternCreator'
 
 /**
  * Everything the user can trigger, in one list. The command palette, the keyboard handler, the
@@ -283,6 +284,7 @@ const STATIC: Command[] = [
   { id: 'component.browse', title: msg('Go through the instances of this component'), category: 'Components', keywords: 'find placements next', when: onlyPlacement, run: browseSelectedInstances },
   { id: 'component.nextInstance', title: msg('Next instance'), category: 'Components', keys: ['Alt+ArrowRight'], when: browsing, run: () => stepInstance(1) },
   { id: 'component.previousInstance', title: msg('Previous instance'), category: 'Components', keys: ['Alt+ArrowLeft'], when: browsing, run: () => stepInstance(-1) },
+  { id: 'pattern.create', title: msg('Make into a pattern'), category: 'Edit', interrupts: true, keywords: 'hatch tile texture motif', when: selected, run: patternFromSelection },
   { id: 'component.create', title: msg('Make into a component'), category: 'Components', keys: ['Mod+Alt+K'], interrupts: true, when: () => selected() && !onlyInstance(), run: makeComponent },
   { id: 'component.purge', title: msg('Delete unused components'), category: 'Components', when: () => unusedComponents(get().doc).length > 0, run: deleteUnusedComponents },
   { id: 'component.finish', title: msg('Finish editing this group or component'), category: 'Components', when: () => get().scope !== get().page, run: () => editComponent(null) },
