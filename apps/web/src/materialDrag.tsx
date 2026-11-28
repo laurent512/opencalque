@@ -1,0 +1,151 @@
+import { useEffect, type PointerEvent as ReactPointerEvent } from 'react'
+import { createPortal } from 'react-dom'
+import { create } from 'zustand'
+import { arcOf, buildScene, hitTest, type Document, type Node, type Op, type SceneItem } from '@opencalque/core'
+import { registry } from './extensions'
+import { FillSwatch } from './FillChoice'
+import { materialInOps, materialLook, unfilledPatch } from './materials'
+import { cancel, commit, preview, useStore } from './store'
+import { toWorld } from './view'
+
+/*
+ * A material dragged from the Materials panel onto the plan. While it is dragged, what is under the
+ * pointer is shown made of it: a wall or the floor of a room takes it as its material, any other
+ * closed shape its look (its fill and its pattern); dropped on something selected, the whole
+ * selection takes it. Let go there, it is done in one step to undo; let go anywhere else, or
+ * Escape, and nothing has changed. A press that does not move is a click, which shows the
+ * material's settings as before.
+ */
+
+/** How far the pointer moves, in pixels, before a press on a row is a drag. */
+const DRAG_FROM = 4
+
+interface Carried {
+  material: string
+  name: string
+  x: number
+  y: number
+  /** What it is shown on now. */
+  on: string[]
+}
+
+const useCarried = create<{ carried: Carried | null }>(() => ({ carried: null }))
+
+/** Whether a click is the end of a drag, which shows nothing more. */
+let dragged = false
+export const endOfDrag = (): boolean => {
+  const was = dragged
+  dragged = false
+  return was
+}
+
+/** What can take a material: walls and floors as their material, closed shapes as their look. */
+function takes(node: Node | undefined): boolean {
+  if (!node) return false
+  if (node.type === 'wall' || node.type === 'room' || node.type === 'rect') return true
+  if (node.type === 'ellipse') return !arcOf(node)
+  if (node.type === 'polyline') return !!node.closed
+  return false
+}
+
+/** The operations that make `ids` of a material: a wall or a floor of it, a shape of its look. */
+export function materialDropOps(doc: Document, material: string, ids: string[]): Op[] {
+  const look = materialLook(doc, material)
+  if (!look) return []
+  const ops: Op[] = [...materialInOps(doc, material)]
+  for (const id of ids) {
+    const node = doc.nodes[id]
+    if (!takes(node)) continue
+    if (node.type === 'wall' || node.type === 'room') {
+      ops.push({ op: 'update_node', id, patch: { material, ...unfilledPatch(node) } })
+      continue
+    }
+    const { pattern: _, ...style } = node.style ?? {}
+    ops.push({ op: 'update_node', id, patch: { style: { ...style, fill: look.fill ?? '#ffffff', ...(look.pattern ? { pattern: look.pattern } : {}) } } })
+  }
+  return ops.length > materialInOps(doc, material).length ? ops : []
+}
+
+/** The canvas the plan is drawn on, and where it is on the screen. */
+const canvasBox = () => document.querySelector<HTMLCanvasElement>('.stage canvas.canvas')?.getBoundingClientRect()
+
+/**
+ * Starts following a press on a material's row: past a few pixels it is a drag of the material,
+ * shown on what is under the pointer as it goes.
+ */
+export function pressMaterial(e: ReactPointerEvent, material: string, name: string): void {
+  if (e.button !== 0 || (e.target instanceof Element && e.target.closest('button, input'))) return
+  const from = { x: e.clientX, y: e.clientY }
+  let scene: SceneItem[] | null = null
+  let on: string[] = []
+  const show = (ids: string[]) => {
+    if (ids.join(' ') === on.join(' ')) return
+    on = ids
+    const ops = ids.length > 0 ? materialDropOps(useStore.getState().base ?? useStore.getState().doc, material, ids) : []
+    if (ops.length > 0) preview(ops)
+    else {
+      on = []
+      cancel()
+    }
+  }
+  const move = (m: PointerEvent) => {
+    const carried = useCarried.getState().carried
+    if (!carried && Math.hypot(m.clientX - from.x, m.clientY - from.y) < DRAG_FROM) return
+    if (!carried) {
+      const s = useStore.getState()
+      // The plan as it is when the drag starts: showing a material changes no shape, so what is where stays.
+      scene = buildScene(s.base ?? s.doc, s.scope, registry)
+      document.body.classList.add('carrying')
+    }
+    const box = canvasBox()
+    const inside = box && m.clientX >= box.left && m.clientX <= box.right && m.clientY >= box.top && m.clientY <= box.bottom
+    let ids: string[] = []
+    if (inside && scene) {
+      const s = useStore.getState()
+      const world = toWorld({ x: m.clientX - box.left, y: m.clientY - box.top }, s.view)
+      const hit = hitTest(scene, world, 5 / s.view.zoom)
+      const doc = s.base ?? s.doc
+      if (hit && takes(doc.nodes[hit.id])) ids = s.selection.includes(hit.id) ? s.selection.filter((id) => takes(doc.nodes[id])) : [hit.id]
+    }
+    show(ids)
+    useCarried.setState({ carried: { material, name, x: m.clientX, y: m.clientY, on } })
+  }
+  const end = (done: boolean) => {
+    window.removeEventListener('pointermove', move, true)
+    window.removeEventListener('pointerup', up, true)
+    window.removeEventListener('keydown', key, true)
+    if (!useCarried.getState().carried) return
+    // The click this release ends with, if it lands on the row, is no click; one later is.
+    dragged = true
+    setTimeout(() => (dragged = false))
+    document.body.classList.remove('carrying')
+    useCarried.setState({ carried: null })
+    if (done && on.length > 0) commit()
+    else cancel()
+  }
+  const up = () => end(true)
+  const key = (k: KeyboardEvent) => {
+    if (k.key !== 'Escape' || !useCarried.getState().carried) return
+    k.stopPropagation()
+    end(false)
+  }
+  window.addEventListener('pointermove', move, true)
+  window.addEventListener('pointerup', up, true)
+  window.addEventListener('keydown', key, true)
+}
+
+/** What follows the pointer while a material is dragged: its thumbnail and its name. */
+export function CarriedMaterial() {
+  const carried = useCarried((s) => s.carried)
+  const doc = useStore((s) => s.base ?? s.doc)
+  useEffect(() => () => document.body.classList.remove('carrying'), [])
+  if (!carried) return null
+  const look = materialLook(doc, carried.material)
+  return createPortal(
+    <div className={`carried-material${carried.on.length > 0 ? ' over' : ''}`} style={{ left: carried.x + 14, top: carried.y + 10 }} aria-hidden>
+      <FillSwatch wide fill={look?.fill ?? '#ffffff'} pattern={look?.pattern} />
+      <span>{carried.name}</span>
+    </div>,
+    document.body,
+  )
+}

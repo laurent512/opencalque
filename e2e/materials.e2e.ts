@@ -214,3 +214,55 @@ test('says when a material of a drawing made before draws its pattern at a size 
   const doc = await saved(page)
   expect(doc.materials.oak.pattern).toEqual({ kind: 'Planks' })
 })
+
+test('drags a material from its panel onto a wall or a shape, showing it there while it is dragged', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const box = (await canvas(page).boundingBox())!
+  await drawWall(page, [300, 300], [700, 300])
+  await page.keyboard.press('r')
+  await page.mouse.click(box.x + 300, box.y + 450)
+  await page.mouse.click(box.x + 500, box.y + 550)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('v')
+  await page.locator('.rail-tab[title="Materials"]').click()
+  const panel = page.locator('[data-panel="materials"]')
+  const row = (name: string) => panel.locator('.row.material').filter({ has: page.locator('.material-name', { hasText: new RegExp(`^${name}$`) }) })
+  const drag = async (name: string, to: [number, number], end: 'drop' | 'escape' = 'drop') => {
+    const from = (await row(name).boundingBox())!
+    await page.mouse.move(from.x + 40, from.y + from.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + to[0], box.y + to[1], { steps: 10 })
+    // Its thumbnail and its name go with the pointer.
+    await expect(page.locator('.carried-material')).toContainText(name)
+    if (end === 'escape') await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await expect(page.locator('.carried-material')).toHaveCount(0)
+  }
+
+  // On a wall: it is made of it, the material coming into the drawing as it ships.
+  await drag('Concrete', [500, 300])
+  let doc = await saved(page)
+  const wall = () => Object.values<any>(doc.nodes).find((n) => n.type === 'wall')
+  const rect = () => Object.values<any>(doc.nodes).find((n) => n.type === 'rect')
+  expect(wall().material).toBe('concrete')
+  expect(doc.materials.concrete).toMatchObject({ name: 'Concrete', pattern: { kind: 'Concrete' } })
+  // On a shape: it takes its look, a fill and a pattern.
+  await drag('Glass', [300, 500])
+  doc = await saved(page)
+  expect(rect().style).toMatchObject({ fill: '#e4f1f6', pattern: { kind: 'Glass' } })
+  // Let go on nothing, or Escape on the way: nothing changes.
+  await drag('Brick', [150, 150])
+  await drag('Brick', [500, 300], 'escape')
+  doc = await saved(page)
+  expect(wall().material).toBe('concrete')
+  expect(doc.materials.brick).toBeUndefined()
+  // One step to undo.
+  await page.keyboard.press('Control+z')
+  doc = await saved(page)
+  expect(rect().style?.pattern).toBeUndefined()
+  // A click without moving still shows its settings.
+  await row('Brick').click()
+  await expect(panel.locator('.drill-title')).toHaveText('Brick')
+})

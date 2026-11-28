@@ -9,6 +9,7 @@ import { Field, IconButton } from '../ui'
 import { ask } from '../windows'
 import { PanelActions, PanelSearch, SearchToggle } from '../panelHead'
 import { openMaterial, searchable, useDrill } from './drill'
+import { endOfDrag, pressMaterial } from '../materialDrag'
 
 /*
  * The drawing's materials: what its walls and floors are made of. Walls and the floors of rooms
@@ -74,7 +75,9 @@ function MaterialRow({ material, id, name, note }: { material: Pick<Material, 'f
       role="button"
       tabIndex={0}
       title={id === DEFAULT_MATERIAL ? t('What walls are made of until they are given a material. It cannot be deleted.') : undefined}
-      onClick={(e) => !(e.target instanceof Element && e.target.closest('button')) && openMaterial(id)}
+      // Dragged onto the plan, it is shown on what is under the pointer and given to it where let go (not the default, which nothing is made of by name).
+      onPointerDown={(e) => id !== DEFAULT_MATERIAL && pressMaterial(e, id, name)}
+      onClick={(e) => !endOfDrag() && !(e.target instanceof Element && e.target.closest('button')) && openMaterial(id)}
       onKeyDown={(e) => e.key === 'Enter' && openMaterial(id)}
     >
       <FillSwatch wide fill={material?.fill ?? WALL_FILL} pattern={material?.pattern} />
