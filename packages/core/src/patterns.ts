@@ -42,6 +42,8 @@ export interface PatternDefinition {
   finest?: number
   lines?: PatternLines[]
   tile?: PatternTile
+  /** The weight of its strokes, in screen pixels as in a style, `HATCH_WEIGHT` when not given. */
+  strokeWidth?: number
   /** Laid along a straight wall from one face to the other, one unit being its thickness: the sign for insulation. */
   alongWall?: boolean
   /** How many units across a small picture of it shows. Worked out from its lines and tiles when not given (`previewOf`). */
@@ -81,6 +83,8 @@ export const PATTERNS: Record<string, PatternDefinition> = {
   Stone: { spacing: 100, angle: 45, finest: 10, lines: [ROWS, { angle: 0, origin: [0, 0.5], gap: 1, dashes: [0.3, -0.15] }], preview: 3},
   Steel: { spacing: 80, angle: 45, finest: 10, lines: [ROWS, { angle: 0, origin: [0, 0.3], gap: 1 }], preview: 3},
   Glass: { spacing: 300, angle: 0, finest: 50, tile: { u: [1, 0], v: [0.5, 0.5], strokes: [[0, 0.14, 0.14, 0], [0.06, 0.24, 0.24, 0.06], [0.17, 0.25, 0.25, 0.17]] }, preview: 2 },
+  // Grain: two gentle waves together, each row out of step with the one before, so that they gather and part as the grain of timber does.
+  Wood: { spacing: 40, angle: 0, finest: 8, tile: { u: [8, 0], v: [2.7, 1], strokes: [[0.0, 0.0, 0.25, 0.029, 0.5, 0.037, 0.75, 0.027, 1.0, 0.007, 1.25, -0.011, 1.5, -0.017, 1.75, -0.007, 2.0, 0.017, 2.25, 0.049, 2.5, 0.076, 2.75, 0.089, 3.0, 0.079, 3.25, 0.047, 3.5, -0.002, 3.75, -0.055, 4.0, -0.101, 4.25, -0.13, 4.5, -0.138, 4.75, -0.128, 5.0, -0.108, 5.25, -0.09, 5.5, -0.084, 5.75, -0.094, 6.0, -0.118, 6.25, -0.15, 6.5, -0.177, 6.75, -0.189, 7.0, -0.18, 7.25, -0.148, 7.5, -0.099, 7.75, -0.046, 8.0, -0.0]] }, preview: 6 },
   Zigzag: { spacing: 100, angle: 0, finest: 5, tile: { u: [1, 0], v: [0, 1], strokes: [[0, 1, 0.5, 0, 1, 1]] }, alongWall: true, preview: 3.5},
   // Short dashes on a staggered grid: a light speckle.
   Dots: { spacing: 120, angle: 0, finest: 40, tile: { u: [1, 0], v: [0.5, 1], strokes: [[-0.09, 0, 0.09, 0]] }, preview: 4 },

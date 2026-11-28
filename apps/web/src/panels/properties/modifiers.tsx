@@ -30,6 +30,7 @@ export const MODIFIER_TEXTS = [
   msg('Stone'),
   msg('Steel'),
   msg('Glass'),
+  msg('Wood'),
   msg('Bricks'),
   msg('Herringbone'),
   msg('Basketweave'),

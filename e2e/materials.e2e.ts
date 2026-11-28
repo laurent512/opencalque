@@ -78,9 +78,9 @@ test('gives walls a material picked from the list of those of the drawing, each 
   const pattern = panel.locator('.field', { hasText: 'Pattern' }).locator('.select')
   await pickIn(page, pattern, 'Gravel')
   await expect(pattern).toContainText('Gravel')
-  await expect(panel.locator('.field', { hasText: 'Spacing' })).toHaveCount(1)
+  await expect(panel.locator('.field', { hasText: 'Opacity' })).toHaveCount(1)
   await pickIn(page, pattern, 'None')
-  await expect(panel.locator('.field', { hasText: 'Spacing' })).toHaveCount(0)
+  await expect(panel.locator('.field', { hasText: 'Opacity' })).toHaveCount(0)
   // The arrow at the top goes back to the list.
   await panel.locator('.drill-back').click()
   await expect(rows).toHaveCount(2)
@@ -183,4 +183,23 @@ test('selects the walls of one material and thickness, then every wall of that m
   await page.keyboard.type('Select all of the same material')
   await page.keyboard.press('Enter')
   await expect(selected).toHaveText([/Wall 3/, /Wall 2/, /Wall 1/])
+})
+
+test('says when a material of a drawing made before draws its pattern at a size of its own, and draws it as its pattern on a click', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  // Made before patterns carried their sizes: planks 120 mm wide, turned.
+  const plan = drawing({}, { version: 8, materials: { oak: { id: 'oak', name: 'Oak', fill: '#d9b98c', pattern: { kind: 'Planks', spacing: 120, angle: 90 } } } })
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
+  await page.locator('.rail-tab[title="Materials"]').click()
+  const panel = page.locator('[data-panel="materials"]')
+  await panel.locator('.row.material', { hasText: 'Oak' }).click()
+  // No row to set them: only what says they are its own, and the way back to the pattern's.
+  for (const row of ['Spacing', 'Angle', 'Weight']) await expect(panel.locator('.field', { hasText: row })).toHaveCount(0)
+  await expect(panel.locator('.pattern-own-size')).toBeVisible()
+  await panel.getByRole('button', { name: 'Draw it as its pattern' }).click()
+  await expect(panel.locator('.pattern-own-size')).toHaveCount(0)
+  const doc = await saved(page)
+  expect(doc.materials.oak.pattern).toEqual({ kind: 'Planks' })
 })

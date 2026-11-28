@@ -363,8 +363,8 @@ test('hatches a shape with a pattern picked from a list showing each by its pict
   await expect(choice).toContainText('Lines')
   await choice.click()
   const options = page.getByRole('listbox').getByRole('option')
-  await expect(options).toHaveCount(20)
-  for (const option of (await options.all()).slice(0, 19)) expect(await option.locator('.pattern-picture path').getAttribute('d')).toMatch(/^M/)
+  await expect(options).toHaveCount(21)
+  for (const option of (await options.all()).slice(0, 20)) expect(await option.locator('.pattern-picture path').getAttribute('d')).toMatch(/^M/)
   await expect(options.last()).toHaveText('New pattern')
   await page.getByRole('listbox').getByRole('option', { name: 'Gravel', exact: true }).click()
   await expect(choice).toContainText('Gravel')
@@ -402,6 +402,9 @@ test('makes patterns of its own in the Patterns panel, from a family, a .pat fil
   await panel.locator('.field', { hasText: 'Name' }).locator('input').fill('Oak chevron')
   await panel.locator('.field', { hasText: 'Name' }).locator('input').press('Enter')
   await expect(fill).toContainText('Oak chevron')
+  // Its strokes have the weight of the pattern, set with it.
+  await panel.locator('.field', { hasText: 'Weight' }).locator('.weight-now').click()
+  await page.locator('.weight-option', { hasText: '0.35 mm' }).click()
   // The preview shows the tile and the two steps it repeats by.
   await expect(panel.locator('.pattern-creator-tile text').first()).toContainText('U (')
 
@@ -425,7 +428,7 @@ test('makes patterns of its own in the Patterns panel, from a family, a .pat fil
   // Back in the list: the drawing's own first, with how much is hatched with each, then those that ship.
   await panel.locator('.drill-back').click()
   const rows = panel.locator('.row.pattern-row')
-  await expect(rows).toHaveCount(21)
+  await expect(rows).toHaveCount(22)
   await expect(rows.first()).toContainText('Oak chevron1')
   // Searched by name, whatever the case and the accents, in a field its magnifier opens.
   await panel.getByRole('button', { name: 'Search the patterns…' }).click()
@@ -449,7 +452,7 @@ test('makes patterns of its own in the Patterns panel, from a family, a .pat fil
   const saved = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
   expect(Object.values<any>(saved.patterns).map((pattern) => pattern.name).sort()).toEqual(['Bricks (copy)', 'Myhatch', 'Oak chevron', 'Pattern from the plan'])
   const rect = Object.values<any>(saved.nodes).find((node) => node.type === 'rect')
-  expect(saved.patterns[rect.style.pattern.kind]).toMatchObject({ name: 'Oak chevron', family: { type: 'herringbone', length: 600 } })
+  expect(saved.patterns[rect.style.pattern.kind]).toMatchObject({ name: 'Oak chevron', strokeWidth: 1.4, family: { type: 'herringbone', length: 600 } })
   const pat = Object.values<any>(saved.patterns).find((pattern) => pattern.name === 'Myhatch')
   expect(pat).toMatchObject({ family: { type: 'lineset' }, lines: [{ angle: -45 }, { angle: -135, dashes: [expect.any(Number), expect.any(Number)] }] })
 })
@@ -495,17 +498,16 @@ test('gives the next shapes a line colour and a hatch from the bar above the too
   const fill = page.locator('[data-panel="properties"] .fill-field .fill-now')
   await expect(fill).toContainText('Lines')
   await fill.click()
-  // A weight chosen from a list opened in the fill window leaves the fill window open.
-  await page.locator('.fill-menu .field', { hasText: 'Weight' }).locator('.weight-now').click()
-  await page.locator('.weight-option', { hasText: '0.35 mm' }).click()
+  // A pattern chosen from a list opened in the fill window leaves the fill window open.
+  await pickIn(page, page.locator('.fill-menu .pattern-choice'), 'Gravel')
   await expect(page.locator('.fill-menu')).toHaveCount(1)
-  await page.locator('.fill-menu .field', { hasText: 'Spacing' }).locator('input').fill('250')
-  await page.locator('.fill-menu .field', { hasText: 'Spacing' }).locator('input').press('Enter')
+  // Its size, angle and weight are the pattern's own: a fill gives it only colours.
+  for (const row of ['Spacing', 'Angle', 'Weight']) await expect(page.locator('.fill-menu .field', { hasText: row })).toHaveCount(0)
   await page.keyboard.press('Control+s')
   await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
   const saved = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
   const rect = Object.values<any>(saved.nodes).find((node) => node.type === 'rect')
-  expect(rect.style.pattern).toEqual({ kind: 'Lines', strokeWidth: 1.4, spacing: 250 })
+  expect(rect.style.pattern).toEqual({ kind: 'Gravel' })
   expect(rect.style.fill).toBeUndefined()
 })
 

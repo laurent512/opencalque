@@ -17,7 +17,7 @@ export const PatternSchema = z
     kind: z
       .string()
       .describe(
-        "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. Or the id of one of the drawing's own \"patterns\".",
+        "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. Or the id of one of the drawing's own \"patterns\".",
       ),
     spacing: z.number().positive().optional().describe('The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.'),
     angle: z.number().optional().describe('Degrees its strokes are turned by. Each pattern has its own when not given.'),
@@ -56,6 +56,7 @@ export const DrawingPatternSchema = z
       })
       .optional()
       .describe('Strokes drawn again in every tile of a lattice: its tiles are at every whole sum of "u" and "v".'),
+    strokeWidth: z.number().positive().optional().describe('The weight of its strokes, in screen pixels as in a style. 0.6 when not given.'),
     family: z.looseObject({ type: z.string() }).optional().describe('How the pattern creator made it, so that it opens again as it was. Drawing it needs only "lines" and "tile".'),
   })
   .describe('A pattern of the drawing\'s own, used by giving its id as the "kind" of a pattern: families of parallel lines and strokes repeated in tiles, in units of "spacing".')

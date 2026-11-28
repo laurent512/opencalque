@@ -1,15 +1,14 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Layers, Link2, Pencil, Plus } from 'lucide-react'
-import { finestOf, HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternDefinition, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern } from '@opencalque/core'
+import { HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternDefinition, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern } from '@opencalque/core'
 import { addPattern, openPattern } from './panels/drill'
 import { Select, type SelectItem, type SelectOption } from './Select'
 import { ColorChoice, ColorPanel, colorState, lastColor, swatch, type LayerOption } from './ColorChoice'
 import { FLOATING, useFloating } from './floating'
 import { msg, t } from './i18n'
 import { useStore } from './store'
-import { Field, OpacitySlider, Tabs } from './ui'
-import { WeightChoice } from './WeightChoice'
+import { OpacitySlider, Tabs } from './ui'
 
 /** The name each pattern is offered under, where it says more than the name it is stored under. */
 const NAMES: Record<string, string> = {
@@ -23,6 +22,7 @@ const NAMES: Record<string, string> = {
   Stone: msg('Stone'),
   Steel: msg('Steel'),
   Glass: msg('Glass'),
+  Wood: msg('Wood'),
   Zigzag: msg('Zigzag (insulation)'),
   Dots: msg('Dots'),
   Planks: msg('Planks'),
@@ -99,18 +99,16 @@ const NEW_PATTERN = '+new'
 /**
  * The settings of a pattern, as rows: which it is, from a list showing each by its picture and its
  * name (the drawing's own, then those that ship, then a new one, made and shown in the Patterns
- * panel, after `close` has closed the window this is in), the colour, opacity and weight of its
- * strokes, and how far apart and how turned they are. The Hatch page of the fill window, and the
- * pattern of a material, which may have none (`none`): the other rows are then left out.
+ * panel, after `close` has closed the window this is in), and the colour and opacity of its
+ * strokes. Its sizes, angle and weight are the pattern's own, set in the Patterns panel (the
+ * owner's choice): a fill or a material only gives it colours. The Hatch page of the fill window,
+ * and the pattern of a material, which may have none (`none`): the other rows are then left out.
  */
 export function HatchRows({ value, onChange, layer, close, none }: { value: Pattern | undefined; onChange: (next: Pattern | undefined) => void; layer?: LayerOption; close?: () => void; none?: boolean }) {
   const own = useStore((s) => s.doc.patterns)
   const kind = value && value.kind !== 'None' ? value.kind : undefined
-  const definition = kind ? patternDefinition(kind, own) : undefined
-  const usual = definition ?? { spacing: 100, angle: 0 }
-  const finest = definition ? finestOf(definition) : 5
   // Its own spacing and angle suit each pattern; choosing another starts from those again.
-  const choose = (next: string) => onChange(withSetting(withSetting({ ...(value ?? {}), kind: next }, 'spacing', undefined), 'angle', undefined))
+  const choose = (next: string) => onChange(withSetting(withSetting(withSetting({ ...(value ?? {}), kind: next }, 'spacing', undefined), 'angle', undefined), 'strokeWidth', undefined))
   const option = (one: string): SelectOption => ({ value: one, label: nameOf(one), picture: <PatternPicture kind={one} /> })
   const ownKinds = Object.keys(own ?? {})
   const options: SelectItem[] = [
@@ -159,13 +157,15 @@ export function HatchRows({ value, onChange, layer, close, none }: { value: Patt
         {/* Fully opaque is said by saying nothing. */}
         <OpacitySlider value={value.opacity ?? 1} onChange={(opacity) => onChange(withSetting(value, 'opacity', opacity >= 1 ? undefined : opacity))} />
       </div>
-      <div className="field">
-        <span>{t('Weight')}</span>
-        <WeightChoice value={value.strokeWidth ?? HATCH_WEIGHT} label={t('Weight of the strokes, as printed')} onPick={(pixels) => onChange(withSetting(value, 'strokeWidth', pixels === null || pixels === HATCH_WEIGHT ? undefined : pixels))} />
-      </div>
-      {/* No finer than the pattern is drawn: what shows is what is drawn. */}
-      <Field label={t('Spacing')} numeric length min={finest} value={Math.max(finest, value.spacing ?? usual.spacing)} onCommit={(spacing: number) => spacing > 0 && onChange({ ...value, spacing: Math.max(finest, spacing) })} />
-      <Field label={t('Angle')} numeric suffix="°" value={value.angle ?? usual.angle ?? 0} onCommit={(angle: number) => onChange({ ...value, angle })} />
+      {/* A drawing made before patterns carried their sizes may still give a fill its own: said, and taken off by one click. */}
+      {(value.spacing !== undefined || value.angle !== undefined || value.strokeWidth !== undefined) && (
+        <p className="hint pattern-own-size">
+          {t('Drawn at a size, an angle or a weight of its own, not its pattern’s.')}{' '}
+          <button type="button" className="text-button" onClick={() => onChange(withSetting(withSetting(withSetting(value, 'spacing', undefined), 'angle', undefined), 'strokeWidth', undefined))}>
+            {t('Draw it as its pattern')}
+          </button>
+        </p>
+      )}
         </>
       )}
     </div>

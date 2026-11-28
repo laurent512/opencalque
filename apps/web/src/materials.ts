@@ -23,17 +23,17 @@ export const unfilledPatch = (node: Node): Record<string, unknown> => (node.styl
 /** The materials of a house, each drawn as plans usually draw it. */
 export const COMMON: { name: string; fill: string; pattern?: Pattern }[] = [
   { name: msg('Concrete'), fill: '#d6d6d6', pattern: { kind: 'Concrete' } },
-  { name: msg('Brick'), fill: '#efc7b4', pattern: { kind: 'Lines', spacing: 60 } },
-  { name: msg('Concrete block'), fill: '#e3e3e3', pattern: { kind: 'Cross', spacing: 100 } },
-  { name: msg('Timber'), fill: '#ecd6b0', pattern: { kind: 'Lines', spacing: 40, angle: 0 } },
+  { name: msg('Brick'), fill: '#efc7b4', pattern: { kind: 'Lines' } },
+  { name: msg('Concrete block'), fill: '#e3e3e3', pattern: { kind: 'Cross' } },
+  { name: msg('Timber'), fill: '#ecd6b0', pattern: { kind: 'Wood' } },
   { name: msg('Mineral wool'), fill: '#fff6c9', pattern: { kind: 'Zigzag' } },
-  { name: msg('Insulation board'), fill: '#f4f1de', pattern: { kind: 'Cross', spacing: 40 } },
+  { name: msg('Insulation board'), fill: '#f4f1de', pattern: { kind: 'Cross' } },
   { name: msg('Plasterboard'), fill: '#ffffff' },
   { name: msg('Plaster'), fill: '#fafafa' },
   { name: msg('Render'), fill: '#f0f0f0' },
-  { name: msg('Oak parquet'), fill: '#dcc095', pattern: { kind: 'Planks', spacing: 120 } },
-  { name: msg('Tiles'), fill: '#e8ebef', pattern: { kind: 'Tiles', spacing: 300 } },
-  { name: msg('Carpet'), fill: '#cfd8e6', pattern: { kind: 'Dots', spacing: 60 } },
+  { name: msg('Oak parquet'), fill: '#dcc095', pattern: { kind: 'Planks' } },
+  { name: msg('Tiles'), fill: '#e8ebef', pattern: { kind: 'Tiles' } },
+  { name: msg('Carpet'), fill: '#cfd8e6', pattern: { kind: 'Dots' } },
 ]
 
 /** The common materials the drawing has none of the same name of, by their place in `COMMON`. */

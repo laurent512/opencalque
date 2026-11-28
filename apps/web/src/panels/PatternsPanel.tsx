@@ -8,6 +8,7 @@ import {
   familyToCopy,
   hatchStrokes,
   HATCH_PATTERNS,
+  HATCH_WEIGHT,
   nodePrimitives,
   patternOps,
   PATTERNS,
@@ -34,6 +35,7 @@ import { Field, IconButton, YesNo } from '../ui'
 import { formatAngle, formatLength, formatNumber, parseLength } from '../units'
 import { ask, toast } from '../windows'
 import { addPattern, openPattern, searchable, useDrill, type PatFile } from './drill'
+import { WeightChoice } from '../WeightChoice'
 
 /*
  * The Patterns panel: the patterns a fill can be hatched with, the drawing's own first, then those
@@ -332,6 +334,14 @@ function PatternSettings({ pattern }: { pattern: DrawingPattern }) {
       )}
       <FamilyFields family={family} set={set} />
       <Field label={t('Angle')} numeric suffix="°" value={family.angle} onCommit={(angle: number) => set({ angle })} />
+      <div className="field">
+        <span>{t('Weight')}</span>
+        <WeightChoice
+          value={pattern.strokeWidth ?? HATCH_WEIGHT}
+          label={t('Weight of the strokes, as printed')}
+          onPick={(pixels) => apply([{ op: 'update_pattern', id: pattern.id, patch: { strokeWidth: pixels === null || pixels === HATCH_WEIGHT ? null : pixels } }])}
+        />
+      </div>
       <PatternPreview made={familyPattern(family)} />
       <p className="hint pattern-uses">{t('Fills and materials hatched with it: {n}', { n: usesOf(doc, pattern.id) })}</p>
       <div className="drill-actions">
