@@ -54,13 +54,23 @@ test('gives walls a material picked from the list, those that ship among them, e
   expect(walls.map((wall) => wall.material)).toEqual(['brick', 'brick'])
   expect(doc.materials.brick).toMatchObject({ name: 'Brick', pattern: { kind: 'Lines' } })
 
-  // In the Materials panel: the default, the drawing's own, then those that ship, not told apart.
+  // In the Materials panel: the default, then each family, the drawing's own first in it, then those that ship, not told apart.
   const panel = page.locator('[data-panel="materials"]')
   const rows = panel.locator('.row.material')
+  const row = (name: string) => rows.filter({ has: page.locator('.material-name', { hasText: new RegExp(`^${name}$`) }) })
+  const heads = panel.locator('.material-group-head')
   await expect(rows.nth(0)).toContainText('Default')
-  await expect(rows.nth(1)).toContainText('Wattle')
-  await expect(rows.nth(2)).toContainText('Brick')
-  await expect(rows.nth(3)).toContainText('Concrete')
+  await expect(heads.first()).toContainText('Masonry')
+  await expect(rows.nth(1)).toContainText('Brick')
+  await expect(rows.nth(2)).toContainText('Concrete')
+  // What the drawing has of no family is among the others, last.
+  await expect(heads.last()).toContainText('Other')
+  await expect(rows.last()).toContainText('Wattle')
+  // A family folds.
+  await heads.first().click()
+  await expect(row('Brick')).toHaveCount(0)
+  await heads.first().click()
+  await expect(row('Brick')).toHaveCount(1)
   const all = await rows.count()
   // Searched by name, in a field its magnifier opens.
   await panel.getByRole('button', { name: 'Search the materials…' }).click()
@@ -70,8 +80,8 @@ test('gives walls a material picked from the list, those that ship among them, e
   await panel.locator('.panel-search').press('Escape')
   await panel.locator('.panel-search').press('Escape')
   await expect(rows).toHaveCount(all)
-  // A click anywhere on a material's row shows its settings in the panel, in place of the list: its name, colour and pattern.
-  await rows.nth(1).locator('.uses').click()
+  // A click anywhere on a material's row shows its settings in the panel, in place of the list.
+  await row('Wattle').locator('.uses').click()
   await expect(panel.locator('.drill-title')).toHaveText('Wattle')
   // Drawn as it is, above its settings.
   await expect(panel.locator('.material-preview .hatch-preview')).toBeVisible()
@@ -79,6 +89,8 @@ test('gives walls a material picked from the list, those that ship among them, e
   await panel.locator('.field', { hasText: 'Name' }).locator('input').fill('Wattle and daub')
   await panel.locator('.field', { hasText: 'Name' }).locator('input').press('Enter')
   await expect(panel.locator('.drill-title')).toHaveText('Wattle and daub')
+  // Its fill and its hatch, each under its heading: the opacity is the hatch's.
+  await expect(panel.locator('.settings-heading')).toHaveText(['Fill', 'Hatch'])
   // Its pattern is chosen from a list showing each by its picture and its name, which says what it looks like; None takes it away.
   const pattern = panel.locator('.field', { hasText: 'Pattern' }).locator('.select')
   await pickIn(page, pattern, 'Pebbles')
@@ -86,12 +98,15 @@ test('gives walls a material picked from the list, those that ship among them, e
   await expect(panel.locator('.field', { hasText: 'Opacity' })).toHaveCount(1)
   await pickIn(page, pattern, 'None')
   await expect(panel.locator('.field', { hasText: 'Opacity' })).toHaveCount(0)
+  // Given a family, it is listed under it.
+  await pickIn(page, panel.locator('.field', { hasText: 'Family' }).locator('.select'), 'Wood')
   // The arrow at the top goes back to the list.
   await panel.locator('.drill-back').click()
-  await expect(rows.nth(1)).toContainText('Wattle and daub')
+  const wood = panel.locator('.material-group', { has: page.locator('.material-group-head', { hasText: 'Wood' }) })
+  await expect(wood.locator('.row.material').first()).toContainText('Wattle and daub')
 
   // One that ships comes into the drawing by its first change.
-  await rows.filter({ hasText: 'Glass' }).click()
+  await row('Glass').click()
   await panel.locator('.field', { hasText: 'Name' }).locator('input').fill('Float glass')
   await panel.locator('.field', { hasText: 'Name' }).locator('input').press('Enter')
   doc = await saved(page)
@@ -230,6 +245,7 @@ test('drags a material from its panel onto a wall or a shape, showing it there w
   const panel = page.locator('[data-panel="materials"]')
   const row = (name: string) => panel.locator('.row.material').filter({ has: page.locator('.material-name', { hasText: new RegExp(`^${name}$`) }) })
   const drag = async (name: string, to: [number, number], end: 'drop' | 'escape' = 'drop') => {
+    await row(name).scrollIntoViewIfNeeded()
     const from = (await row(name).boundingBox())!
     await page.mouse.move(from.x + 40, from.y + from.height / 2)
     await page.mouse.down()

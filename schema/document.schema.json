@@ -155,6 +155,10 @@
               "kind"
             ],
             "additionalProperties": false
+          },
+          "category": {
+            "description": "The family the editor lists it under: 'masonry', 'wood', 'metal', 'insulation', 'plaster', 'floors', 'roofing', 'ground'. Others when not given.",
+            "type": "string"
           }
         },
         "required": [

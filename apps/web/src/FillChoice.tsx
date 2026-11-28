@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Layers, Link2, Pencil, Plus } from 'lucide-react'
 import { HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternDefinition, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern } from '@opencalque/core'
-import { addPattern, openPattern } from './panels/drill'
+import { openPatternEditor } from './PatternEditor'
 import { Select, type SelectItem, type SelectOption } from './Select'
 import { ColorChoice, ColorPanel, colorState, lastColor, swatch, type LayerOption } from './ColorChoice'
 import { FLOATING, useFloating } from './floating'
@@ -125,9 +125,7 @@ export function HatchRows({ value, onChange, layer, close, none }: { value: Patt
     if (next === 'None') return onChange(undefined)
     if (next !== NEW_PATTERN) return choose(next)
     close?.()
-    const id = addPattern()
-    choose(id)
-    openPattern(id)
+    openPatternEditor({ onSaved: choose })
   }
   return (
     <div className="pattern-rows">
@@ -135,7 +133,7 @@ export function HatchRows({ value, onChange, layer, close, none }: { value: Patt
         <span>{t('Pattern')}</span>
         <Select className="pattern-choice" aria-label={t('Pattern')} named value={kind ?? 'None'} options={options} onChange={pick} search={t('Find a pattern')} />
       </label>
-      {kind && own && Object.hasOwn(own, kind) && (
+      {kind && patternDefinition(kind, own) && (
         <div className="field">
           <span />
           <button
@@ -143,7 +141,8 @@ export function HatchRows({ value, onChange, layer, close, none }: { value: Patt
             className="text-button pattern-edit"
             onClick={() => {
               close?.()
-              openPattern(kind)
+              // One of the drawing's is changed; one that ships, never: a copy of it is made, and taken.
+              openPatternEditor(own && Object.hasOwn(own, kind) ? { id: kind } : { copyOf: kind, onSaved: choose })
             }}
           >
             <Pencil size={12} /> {t('Edit pattern')}

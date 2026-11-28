@@ -120,6 +120,7 @@ export const MaterialSchema = z
     name: z.string(),
     fill: z.string().optional().describe('The colour it is drawn in where it is cut, in a wall or a floor. A CSS colour or a shared colour reference. White when not given.'),
     pattern: PatternSchema.optional().describe('The pattern drawn over that colour: the hatching that tells the material.'),
+    category: z.string().optional().describe("The family the editor lists it under: 'masonry', 'wood', 'metal', 'insulation', 'plaster', 'floors', 'roofing', 'ground'. Others when not given."),
   })
   .describe(
     'A material the drawing is built of: concrete, brick, insulation, plaster, a floor finish. It belongs to the drawing, as a shared colour does: walls and the floors of rooms refer to it by its id, are drawn in its colour and pattern, and are counted under its name. The material of id "default" is what walls are made of until given another: walls of no material take its fill and pattern, unless they give their own; it cannot be removed.',

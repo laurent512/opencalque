@@ -6717,3 +6717,88 @@ body.carrying * {
 .carried-material.over {
   opacity: 0.6;
 }
+
+/* The families of the Materials panel, each folding its materials */
+.material-group-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  height: 26px;
+  margin-top: 4px;
+  padding: 0 8px 0 calc(var(--inset) - 2px);
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.material-group-head:hover {
+  color: var(--text);
+}
+
+.material-group-head[aria-expanded='false'] > svg {
+  transform: rotate(-90deg);
+}
+
+.material-group-head > .faint {
+  font-weight: normal;
+}
+
+/* A heading over the rows of a material's settings that belong together: its fill, its hatch */
+.settings-heading {
+  margin: 12px 12px 2px var(--inset);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* The pattern editor: its settings on the left, the pattern as it will be drawn on the right, with the tile it repeats */
+.dialog.pattern-editor {
+  display: flex;
+  flex-direction: column;
+  width: min(860px, calc(100vw - 32px));
+  max-height: 86vh;
+}
+
+.pattern-editor-body {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) 1fr;
+  gap: 12px;
+  min-height: 0;
+  padding: 4px 16px 0 4px;
+  overflow: auto;
+}
+
+.pattern-editor-settings .field > span {
+  width: 92px;
+}
+
+.pattern-editor .pattern-creator-preview {
+  align-self: start;
+  margin: 4px 0 0;
+}
+
+.dialog.pattern-editor footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 20px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.dialog.pattern-editor footer .grow {
+  flex: 1;
+}
+
+.dialog.pattern-editor .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 14px;
+}

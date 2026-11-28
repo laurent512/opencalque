@@ -1,9 +1,10 @@
-import { ChevronLeft, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronLeft, Plus, Trash2 } from 'lucide-react'
 import { DEFAULT_MATERIAL, newId, WALL_FILL, type Document, type Material, type Op } from '@opencalque/core'
 import { ColorChoice } from '../ColorChoice'
 import { FillSwatch, HatchPreview, HatchRows } from '../FillChoice'
 import { t, tn } from '../i18n'
-import { materialInOps, shippedMaterial, shippedNotIn } from '../materials'
+import { categoryOf, MATERIAL_CATEGORIES, materialInOps, OTHER_CATEGORY, shippedMaterial, shippedNotIn } from '../materials'
+import { Select } from '../Select'
 import { apply, useSettledDoc, useStore } from '../store'
 import { Field, IconButton } from '../ui'
 import { ask } from '../windows'
@@ -112,9 +113,12 @@ function MaterialList() {
   const setSearching = (materialSearching: boolean) => useDrill.setState({ materialSearching, ...(materialSearching ? {} : { materialSearch: '' }) })
   const wanted = searchable(search.trim())
   const shown = (name: string) => wanted === '' || searchable(name).includes(wanted)
+  const folded = useDrill((s) => s.folded)
   const materials = Object.values(doc.materials ?? {}).filter((material) => material.id !== DEFAULT_MATERIAL)
-  // The drawing's own first, as they are the ones being worked on, then those that ship: one list, not told apart.
-  const listed = [...materials, ...shippedNotIn(doc).map((material) => ({ ...material, name: t(material.name) }))].filter((material) => shown(material.name))
+  // The drawing's own and those that ship, not told apart, by family: in each, the drawing's first, as they are the ones being worked on.
+  const listed = [...materials.map((material) => ({ ...material, category: categoryOf(material) })), ...shippedNotIn(doc).map((material) => ({ ...material, name: t(material.name) }))].filter((material) => shown(material.name))
+  const groups = [...MATERIAL_CATEGORIES, OTHER_CATEGORY].map(([category, title]) => ({ category, title, members: listed.filter((material) => material.category === category) })).filter((group) => group.members.length > 0)
+  const fold = (category: string) => useDrill.setState({ folded: folded.includes(category) ? folded.filter((one) => one !== category) : [...folded, category] })
   const add = () => {
     const id = newId('material')
     apply([{ op: 'add_material', material: { id, name: t('Material {n}', { n: materials.length + 1 }), fill: '#e7e5e4' } }])
@@ -134,9 +138,20 @@ function MaterialList() {
       <PanelSearch open={searching} value={search} onChange={(materialSearch) => useDrill.setState({ materialSearch })} onClose={() => setSearching(false)} placeholder={t('Search the materials…')} />
       {shown(t('Default')) && <MaterialRow material={doc.materials?.[DEFAULT_MATERIAL]} id={DEFAULT_MATERIAL} name={t('Default')} note={t('walls of no material')} />}
       {wanted !== '' && listed.length === 0 && !shown(t('Default')) && <p className="hint">{t('Nothing matches.')}</p>}
-      {listed.map((material) => (
-        <MaterialRow key={material.id} material={material} id={material.id} name={material.name} />
-      ))}
+      {groups.map(({ category, title, members }) => {
+        // A search shows what it finds, folded or not.
+        const open = wanted !== '' || !folded.includes(category)
+        return (
+          <div key={category} className="material-group">
+            <button type="button" className="material-group-head" aria-expanded={open} onClick={() => fold(category)}>
+              <ChevronDown size={10} strokeWidth={2.5} />
+              <span>{t(title)}</span>
+              <span className="faint">{members.length}</span>
+            </button>
+            {open && members.map((material) => <MaterialRow key={material.id} material={material} id={material.id} name={material.name} />)}
+          </div>
+        )
+      })}
     </section>
   )
 }
@@ -164,16 +179,32 @@ function MaterialSettings({ id }: { id: string }) {
         <HatchPreview pattern={material?.pattern && material.pattern.kind !== 'None' ? material.pattern : undefined} background={material?.fill ?? WALL_FILL} />
       </div>
       {!isDefault && material && <Field label={t('Name')} value={material.name} onCommit={(name: string) => name.trim() && change(id, { name: name.trim() })} />}
+      {!isDefault && material && (
+        <label className="field">
+          <span>{t('Family')}</span>
+          <Select
+            aria-label={t('Family')}
+            value={categoryOf({ id, category: material.category })}
+            options={[...MATERIAL_CATEGORIES, OTHER_CATEGORY].map(([value, label]) => ({ value, label: t(label) }))}
+            onChange={(category) => change(id, { category: category === OTHER_CATEGORY[0] ? undefined : category })}
+          />
+        </label>
+      )}
+      {/* What is the material's and what is its hatch's, each under its heading: an opacity after the material's colour was taken for the material's. */}
+      <h4 className="settings-heading">{t('Fill')}</h4>
       <div className="field">
-        <span>{t('Fill')}</span>
+        <span>{t('Color')}</span>
         <ColorChoice stored={material?.fill} fallback={WALL_FILL} unset={t('white')} commit={(fill) => change(id, { fill: fill as string | undefined })} />
       </div>
+      <h4 className="settings-heading">{t('Hatch')}</h4>
       <HatchRows none value={material?.pattern} onChange={(pattern) => change(id, { pattern })} />
-      <p className="hint">
-        {isDefault
-          ? t('What walls are made of until they are given a material. It cannot be deleted.')
-          : t('Made of it: {walls} walls and {floors} floors.', { walls, floors })}
-      </p>
+      {isDefault ? (
+        <p className="hint">{t('What walls are made of until they are given a material. It cannot be deleted.')}</p>
+      ) : (
+        <p className="hint">
+          {tn(walls, 'One wall is made of it.', '{n} walls are made of it.')} {tn(floors, 'One floor is made of it.', '{n} floors are made of it.')}
+        </p>
+      )}
       {!isDefault && own && (
         <div className="drill-actions">
           <button className="text-button drill-action" onClick={() => remove(doc, own, back)}>

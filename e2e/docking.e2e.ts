@@ -9,14 +9,14 @@ import { failOnErrors, openEditor, startWith } from './support'
  *
  * Panels are written by a letter, groups by their panels in order, the drawing by "*", and the
  * whole arrangement column by column from the left (" | "), each column's groups from the top
- * ("/"). The default arrangement is "LPCKMHD/S | * | RA".
+ * ("/"). The default arrangement is "LPCKMD/S | * | RA".
  */
 
 failOnErrors()
 
-const NAMES: Record<string, string> = { L: 'Layers', P: 'Pages', C: 'Components', K: 'Colours', M: 'Materials', H: 'Patterns', D: 'Dimension styles', S: 'Structure', R: 'Properties', A: 'Assistant' }
+const NAMES: Record<string, string> = { L: 'Layers', P: 'Pages', C: 'Components', K: 'Colours', M: 'Materials', D: 'Dimension styles', S: 'Structure', R: 'Properties', A: 'Assistant' }
 const LETTERS = Object.fromEntries(Object.entries(NAMES).map(([letter, name]) => [name, letter]))
-const DEFAULT = 'LPCKMHD/S | * | RA'
+const DEFAULT = 'LPCKMD/S | * | RA'
 
 type Side = 'top' | 'bottom' | 'left' | 'right'
 /**
@@ -49,58 +49,58 @@ const edge = (side: 'left' | 'right'): Target => ({ edge: side })
 
 const CASES: Case[] = [
   // In its own rail.
-  { name: 'an icon dropped just above itself stays', drag: 'P', to: [gap('LPCKMHD', 1, 'above'), gap('LPCKMHD', 1, 'below')], mark: 'none' },
-  { name: 'an icon dropped just under itself stays', drag: 'P', to: [gap('LPCKMHD', 2, 'above'), gap('LPCKMHD', 2, 'below')], mark: 'none' },
-  { name: 'an icon goes before the first', drag: 'P', to: [gap('LPCKMHD', 0, 'below')], mark: { bar: ['LPCKMHD', 0] }, after: 'PLCKMHD/S | * | RA' },
-  { name: 'an icon goes between two others, one bar from either', drag: 'P', to: [gap('LPCKMHD', 3, 'above'), gap('LPCKMHD', 3, 'below')], mark: { bar: ['LPCKMHD', 3] }, after: 'LCPKMHD/S | * | RA' },
-  { name: 'an icon goes after the last, one bar from the last icon or the empty rail', drag: 'P', to: [gap('LPCKMHD', 7, 'above'), gap('LPCKMHD', 7, 'empty')], mark: { bar: ['LPCKMHD', 7] }, after: 'LCKMHDP/S | * | RA' },
-  { name: 'the last icon has no place after itself', drag: 'D', to: [gap('LPCKMHD', 7, 'above'), gap('LPCKMHD', 7, 'empty'), gap('LPCKMHD', 6, 'below')], mark: 'none' },
-  { name: 'the first icon has no place before itself', drag: 'L', to: [gap('LPCKMHD', 0, 'below'), gap('LPCKMHD', 1, 'below')], mark: 'none' },
+  { name: 'an icon dropped just above itself stays', drag: 'P', to: [gap('LPCKMD', 1, 'above'), gap('LPCKMD', 1, 'below')], mark: 'none' },
+  { name: 'an icon dropped just under itself stays', drag: 'P', to: [gap('LPCKMD', 2, 'above'), gap('LPCKMD', 2, 'below')], mark: 'none' },
+  { name: 'an icon goes before the first', drag: 'P', to: [gap('LPCKMD', 0, 'below')], mark: { bar: ['LPCKMD', 0] }, after: 'PLCKMD/S | * | RA' },
+  { name: 'an icon goes between two others, one bar from either', drag: 'P', to: [gap('LPCKMD', 3, 'above'), gap('LPCKMD', 3, 'below')], mark: { bar: ['LPCKMD', 3] }, after: 'LCPKMD/S | * | RA' },
+  { name: 'an icon goes after the last, one bar from the last icon or the empty rail', drag: 'P', to: [gap('LPCKMD', 6, 'above'), gap('LPCKMD', 6, 'empty')], mark: { bar: ['LPCKMD', 6] }, after: 'LCKMDP/S | * | RA' },
+  { name: 'the last icon has no place after itself', drag: 'D', to: [gap('LPCKMD', 6, 'above'), gap('LPCKMD', 6, 'empty'), gap('LPCKMD', 5, 'below')], mark: 'none' },
+  { name: 'the first icon has no place before itself', drag: 'L', to: [gap('LPCKMD', 0, 'below'), gap('LPCKMD', 1, 'below')], mark: 'none' },
   // Into another rail.
-  { name: 'a panel alone joins a rail between two icons', drag: 'S', to: [gap('RA', 1, 'above'), gap('RA', 1, 'below')], mark: { bar: ['RA', 1] }, after: 'LPCKMHD | * | RSA' },
-  { name: 'a panel alone joins a rail at its end, from the empty rail', drag: 'S', to: [gap('RA', 2, 'empty')], mark: { bar: ['RA', 2] }, after: 'LPCKMHD | * | RAS' },
-  { name: 'a panel alone joins a rail at its start', drag: 'S', to: [gap('RA', 0, 'below')], mark: { bar: ['RA', 0] }, after: 'LPCKMHD | * | SRA' },
-  { name: 'an icon goes from one rail to another', drag: 'P', to: [gap('RA', 1, 'below')], mark: { bar: ['RA', 1] }, after: 'LCKMHD/S | * | RPA' },
+  { name: 'a panel alone joins a rail between two icons', drag: 'S', to: [gap('RA', 1, 'above'), gap('RA', 1, 'below')], mark: { bar: ['RA', 1] }, after: 'LPCKMD | * | RSA' },
+  { name: 'a panel alone joins a rail at its end, from the empty rail', drag: 'S', to: [gap('RA', 2, 'empty')], mark: { bar: ['RA', 2] }, after: 'LPCKMD | * | RAS' },
+  { name: 'a panel alone joins a rail at its start', drag: 'S', to: [gap('RA', 0, 'below')], mark: { bar: ['RA', 0] }, after: 'LPCKMD | * | SRA' },
+  { name: 'an icon goes from one rail to another', drag: 'P', to: [gap('RA', 1, 'below')], mark: { bar: ['RA', 1] }, after: 'LCKMD/S | * | RPA' },
   // Between two groups stacked in a column: one line, from the lower edge of the upper one, the upper edge of the lower one or its row.
-  { name: 'an icon goes between two stacked groups, one line from either', drag: 'P', to: [zone('LPCKMHD', 'bottom'), zone('S', 'top'), head('S')], mark: { line: ['S', 'top'] }, after: 'LCKMHD/P/S | * | RA' },
-  { name: 'a panel from the other side goes between two stacked groups', drag: 'A', to: [head('S'), zone('LPCKMHD', 'bottom')], mark: { line: ['S', 'top'] }, after: 'LPCKMHD/A/S | * | R' },
+  { name: 'an icon goes between two stacked groups, one line from either', drag: 'P', to: [zone('LPCKMD', 'bottom'), zone('S', 'top'), head('S')], mark: { line: ['S', 'top'] }, after: 'LCKMD/P/S | * | RA' },
+  { name: 'a panel from the other side goes between two stacked groups', drag: 'A', to: [head('S'), zone('LPCKMD', 'bottom')], mark: { line: ['S', 'top'] }, after: 'LPCKMD/A/S | * | R' },
   { name: 'a panel alone has no place on its own row', drag: 'S', to: [head('S')], mark: 'none' },
-  { name: 'a panel alone has no place where it already is, above the next one', setup: [['P', head('S')]], drag: 'P', to: [head('S'), zone('S', 'top'), zone('LCKMHD', 'bottom')], mark: 'none', after: 'LCKMHD/P/S | * | RA' },
-  { name: 'a panel alone goes above the one over it', setup: [['P', head('S')]], drag: 'S', to: [head('P'), zone('P', 'top')], mark: { line: ['P', 'top'] }, after: 'LCKMHD/S/P | * | RA' },
+  { name: 'a panel alone has no place where it already is, above the next one', setup: [['P', head('S')]], drag: 'P', to: [head('S'), zone('S', 'top'), zone('LCKMD', 'bottom')], mark: 'none', after: 'LCKMD/P/S | * | RA' },
+  { name: 'a panel alone goes above the one over it', setup: [['P', head('S')]], drag: 'S', to: [head('P'), zone('P', 'top')], mark: { line: ['P', 'top'] }, after: 'LCKMD/S/P | * | RA' },
   // A group of one.
-  { name: 'a panel goes under a group at the bottom of the window', drag: 'P', to: [zone('S', 'bottom')], mark: { line: ['S', 'bottom'] }, after: 'LCKMHD/S/P | * | RA' },
-  { name: 'a panel joins a group of one, outlined whole', drag: 'P', to: [zone('S', 'center')], mark: { join: 'S' }, after: 'LCKMHD/SP | * | RA' },
-  { name: 'a panel let go a little inside the top of a group joins it rather than going above it', drag: 'P', to: [zone('S', 'top', 50), zone('S', 'bottom', 50)], mark: { join: 'S' }, after: 'LCKMHD/SP | * | RA' },
+  { name: 'a panel goes under a group at the bottom of the window', drag: 'P', to: [zone('S', 'bottom')], mark: { line: ['S', 'bottom'] }, after: 'LCKMD/S/P | * | RA' },
+  { name: 'a panel joins a group of one, outlined whole', drag: 'P', to: [zone('S', 'center')], mark: { join: 'S' }, after: 'LCKMD/SP | * | RA' },
+  { name: 'a panel let go a little inside the top of a group joins it rather than going above it', drag: 'P', to: [zone('S', 'top', 50), zone('S', 'bottom', 50)], mark: { join: 'S' }, after: 'LCKMD/SP | * | RA' },
   { name: 'a group stacked in a narrow column takes nothing at its sides', drag: 'P', to: [zone('S', 'left'), zone('S', 'right')], mark: 'none' },
   { name: 'a panel alone has no place on itself', drag: 'S', to: [zone('S', 'top'), zone('S', 'center'), zone('S', 'bottom')], mark: 'none' },
   // A group with a rail, from outside it.
-  { name: 'a panel goes above a group at the top of the window', drag: 'S', to: [zone('LPCKMHD', 'top')], mark: { line: ['LPCKMHD', 'top'] }, after: 'S/LPCKMHD | * | RA' },
-  { name: 'a panel alone has no place under the group it is already under', drag: 'S', to: [zone('LPCKMHD', 'bottom')], mark: 'none' },
-  { name: 'a panel joins a group with a rail, outlined whole', drag: 'S', to: [zone('LPCKMHD', 'center')], mark: { join: 'LPCKMHD' }, after: 'LPCKMHDS | * | RA' },
+  { name: 'a panel goes above a group at the top of the window', drag: 'S', to: [zone('LPCKMD', 'top')], mark: { line: ['LPCKMD', 'top'] }, after: 'S/LPCKMD | * | RA' },
+  { name: 'a panel alone has no place under the group it is already under', drag: 'S', to: [zone('LPCKMD', 'bottom')], mark: 'none' },
+  { name: 'a panel joins a group with a rail, outlined whole', drag: 'S', to: [zone('LPCKMD', 'center')], mark: { join: 'LPCKMD' }, after: 'LPCKMDS | * | RA' },
   // Its own group, with a rail.
-  { name: 'an icon taken out of its rail above it', drag: 'P', to: [zone('LPCKMHD', 'top')], mark: { line: ['LPCKMHD', 'top'] }, after: 'P/LCKMHD/S | * | RA' },
-  { name: 'an icon taken out of its rail under it', drag: 'P', to: [zone('LPCKMHD', 'bottom')], mark: { line: ['S', 'top'] }, after: 'LCKMHD/P/S | * | RA' },
-  { name: 'an icon has no place in the middle of its own group', drag: 'P', to: [zone('LPCKMHD', 'center')], mark: 'none' },
-  { name: 'a group with a rail stacked in a narrow column takes nothing at its sides', drag: 'P', to: [zone('LPCKMHD', 'left'), zone('LPCKMHD', 'right')], mark: 'none' },
+  { name: 'an icon taken out of its rail above it', drag: 'P', to: [zone('LPCKMD', 'top')], mark: { line: ['LPCKMD', 'top'] }, after: 'P/LCKMD/S | * | RA' },
+  { name: 'an icon taken out of its rail under it', drag: 'P', to: [zone('LPCKMD', 'bottom')], mark: { line: ['S', 'top'] }, after: 'LCKMD/P/S | * | RA' },
+  { name: 'an icon has no place in the middle of its own group', drag: 'P', to: [zone('LPCKMD', 'center')], mark: 'none' },
+  { name: 'a group with a rail stacked in a narrow column takes nothing at its sides', drag: 'P', to: [zone('LPCKMD', 'left'), zone('LPCKMD', 'right')], mark: 'none' },
   // Columns and the drawing.
-  { name: 'a panel makes a column at the right of the window', drag: 'P', to: [zone('RA', 'right')], mark: { line: ['RA', 'right'] }, after: 'LCKMHD/S | * | RA | P' },
-  { name: 'a panel makes a column between the drawing and the one beside it, one line from either', drag: 'P', to: [zone('RA', 'left'), zone('*', 'right')], mark: { line: ['RA', 'left'] }, after: 'LCKMHD/S | * | P | RA' },
-  { name: 'a panel makes a column at the left of the drawing', drag: 'P', to: [zone('*', 'left')], mark: { line: ['*', 'left'] }, after: 'LCKMHD/S | P | * | RA' },
-  { name: 'a panel alone in a stacked column makes a column of its own', drag: 'S', to: [zone('*', 'left')], mark: { line: ['*', 'left'] }, after: 'LPCKMHD | S | * | RA' },
+  { name: 'a panel makes a column at the right of the window', drag: 'P', to: [zone('RA', 'right')], mark: { line: ['RA', 'right'] }, after: 'LCKMD/S | * | RA | P' },
+  { name: 'a panel makes a column between the drawing and the one beside it, one line from either', drag: 'P', to: [zone('RA', 'left'), zone('*', 'right')], mark: { line: ['RA', 'left'] }, after: 'LCKMD/S | * | P | RA' },
+  { name: 'a panel makes a column at the left of the drawing', drag: 'P', to: [zone('*', 'left')], mark: { line: ['*', 'left'] }, after: 'LCKMD/S | P | * | RA' },
+  { name: 'a panel alone in a stacked column makes a column of its own', drag: 'S', to: [zone('*', 'left')], mark: { line: ['*', 'left'] }, after: 'LPCKMD | S | * | RA' },
   { name: 'the drawing takes no panel in its middle', drag: 'P', to: [zone('*', 'center')], mark: 'none' },
   { name: 'nothing goes above or under the drawing', drag: 'P', to: [zone('*', 'top'), zone('*', 'bottom')], mark: 'none' },
-  { name: 'a panel that is a column already has no place beside the drawing on its side', setup: [['A', zone('LPCKMHD', 'center')]], drag: 'R', to: [zone('*', 'right'), zone('R', 'left'), zone('R', 'right')], mark: 'none', after: 'LPCKMHDA/S | * | R' },
-  { name: 'a panel that is a column goes to the other side of the drawing', setup: [['A', zone('LPCKMHD', 'center')]], drag: 'R', to: [zone('*', 'left')], mark: { line: ['*', 'left'] }, after: 'LPCKMHDA/S | R | *' },
-  { name: 'a panel goes between two columns, one line from either', setup: [['P', zone('RA', 'left')]], drag: 'C', to: [zone('P', 'right'), zone('RA', 'left')], mark: { line: ['RA', 'left'] }, after: 'LKMHD/S | * | P | C | RA' },
+  { name: 'a panel that is a column already has no place beside the drawing on its side', setup: [['A', zone('LPCKMD', 'center')]], drag: 'R', to: [zone('*', 'right'), zone('R', 'left'), zone('R', 'right')], mark: 'none', after: 'LPCKMDA/S | * | R' },
+  { name: 'a panel that is a column goes to the other side of the drawing', setup: [['A', zone('LPCKMD', 'center')]], drag: 'R', to: [zone('*', 'left')], mark: { line: ['*', 'left'] }, after: 'LPCKMDA/S | R | *' },
+  { name: 'a panel goes between two columns, one line from either', setup: [['P', zone('RA', 'left')]], drag: 'C', to: [zone('P', 'right'), zone('RA', 'left')], mark: { line: ['RA', 'left'] }, after: 'LKMD/S | * | P | C | RA' },
   // At an edge of the window: a column there, the outermost.
-  { name: 'a panel makes a column at the far left', drag: 'P', to: [edge('left')], mark: { edge: 'left' }, after: 'P | LCKMHD/S | * | RA' },
-  { name: 'a panel makes a column at the far right', drag: 'P', to: [edge('right')], mark: { edge: 'right' }, after: 'LCKMHD/S | * | RA | P' },
-  { name: 'a panel alone in a stacked column makes a column at the far left', drag: 'S', to: [edge('left')], mark: { edge: 'left' }, after: 'S | LPCKMHD | * | RA' },
-  { name: 'a panel that is the outermost column already has no place at that edge', setup: [['A', zone('LPCKMHD', 'center')]], drag: 'R', to: [edge('right')], mark: 'none', after: 'LPCKMHDA/S | * | R' },
-  { name: 'back from an edge of the window, the place under the pointer is marked again', drag: 'P', to: [zone('RA', 'right'), edge('right'), zone('RA', 'right')], mark: { line: ['RA', 'right'] }, after: 'LCKMHD/S | * | RA | P' },
+  { name: 'a panel makes a column at the far left', drag: 'P', to: [edge('left')], mark: { edge: 'left' }, after: 'P | LCKMD/S | * | RA' },
+  { name: 'a panel makes a column at the far right', drag: 'P', to: [edge('right')], mark: { edge: 'right' }, after: 'LCKMD/S | * | RA | P' },
+  { name: 'a panel alone in a stacked column makes a column at the far left', drag: 'S', to: [edge('left')], mark: { edge: 'left' }, after: 'S | LPCKMD | * | RA' },
+  { name: 'a panel that is the outermost column already has no place at that edge', setup: [['A', zone('LPCKMD', 'center')]], drag: 'R', to: [edge('right')], mark: 'none', after: 'LPCKMDA/S | * | R' },
+  { name: 'back from an edge of the window, the place under the pointer is marked again', drag: 'P', to: [zone('RA', 'right'), edge('right'), zone('RA', 'right')], mark: { line: ['RA', 'right'] }, after: 'LCKMD/S | * | RA | P' },
   { name: 'Escape gives a drag up at an edge of the window', drag: 'P', to: [edge('left')], mark: { edge: 'left' }, escape: true },
   // Only panels are dragged, never a whole group.
-  { name: 'the empty part of a rail drags nothing', drag: 'rail:LPCKMHD', to: [zone('RA', 'center'), gap('RA', 1, 'below'), zone('S', 'top'), edge('right')], mark: 'none' },
+  { name: 'the empty part of a rail drags nothing', drag: 'rail:LPCKMD', to: [zone('RA', 'center'), gap('RA', 1, 'below'), zone('S', 'top'), edge('right')], mark: 'none' },
   // Given up.
   { name: 'Escape gives a drag up', drag: 'P', to: [zone('S', 'top')], mark: { line: ['S', 'top'] }, escape: true },
   // Nowhere.
@@ -303,10 +303,10 @@ test.describe('dragging panels', () => {
 
   // A panel that lands in a group of its own is given the size of the one it came from.
   const sizes: [string, string, Target, string, 'width' | 'height'][] = [
-    ['to the far left', 'P', edge('left'), 'LPCKMHD', 'width'],
-    ['beside the drawing', 'P', zone('*', 'left'), 'LPCKMHD', 'width'],
-    ['beside a column', 'P', zone('RA', 'right'), 'LPCKMHD', 'width'],
-    ['above a group in a column', 'S', zone('LPCKMHD', 'top'), 'S', 'height'],
+    ['to the far left', 'P', edge('left'), 'LPCKMD', 'width'],
+    ['beside the drawing', 'P', zone('*', 'left'), 'LPCKMD', 'width'],
+    ['beside a column', 'P', zone('RA', 'right'), 'LPCKMD', 'width'],
+    ['above a group in a column', 'S', zone('LPCKMD', 'top'), 'S', 'height'],
   ]
   for (const [where_, panel, target, from, dimension] of sizes) {
     test(`a panel taken ${where_} keeps the ${dimension} of its group`, async ({ page }) => {

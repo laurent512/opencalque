@@ -21,36 +21,68 @@ export function withoutFill(style: Style | undefined): Style | undefined {
 /** The patch that takes off a fill a node was given of its own, which gives way to its material's: nothing when it has none. */
 export const unfilledPatch = (node: Node): Record<string, unknown> => (node.style && ('fill' in node.style || 'pattern' in node.style) ? { style: withoutFill(node.style) ?? null } : {})
 
-/** A material that ships: its id once in a drawing, its name in English (translated as it comes in), its fill and its pattern. */
+/** The families materials are listed under, in this order; what has none is among the others. */
+export const MATERIAL_CATEGORIES: [id: string, name: string][] = [
+  ['masonry', msg('Masonry')],
+  ['wood', msg('Wood')],
+  ['metal', msg('Metal and glass')],
+  ['insulation', msg('Insulation')],
+  ['plaster', msg('Plaster and render')],
+  ['floors', msg('Floor finishes')],
+  ['roofing', msg('Roofing')],
+  ['ground', msg('Ground and outdoors')],
+]
+export const OTHER_CATEGORY: [id: string, name: string] = ['other', msg('Other')]
+
+/** A material that ships: its id once in a drawing, its name in English (translated as it comes in), its family, its fill and its pattern. */
 export interface ShippedMaterial {
   id: string
   name: string
+  category: string
   fill: string
   pattern?: Pattern
 }
 
-/** The materials that ship, each drawn as plans usually draw it. */
+const m = (id: string, name: string, category: string, fill: string, kind?: string): ShippedMaterial => ({ id, name, category, fill, ...(kind ? { pattern: { kind } } : {}) })
+
+/** The materials that ship, by family, each drawn as plans usually draw it. */
 export const SHIPPED_MATERIALS: ShippedMaterial[] = [
-  { id: 'concrete', name: msg('Concrete'), fill: '#d6d6d6', pattern: { kind: 'Concrete' } },
-  { id: 'brick', name: msg('Brick'), fill: '#efc7b4', pattern: { kind: 'Lines' } },
-  { id: 'concrete-block', name: msg('Concrete block'), fill: '#e3e3e3', pattern: { kind: 'Cross' } },
-  { id: 'stone', name: msg('Stone'), fill: '#e6e1d6', pattern: { kind: 'Stone' } },
-  { id: 'timber', name: msg('Timber'), fill: '#ecd6b0', pattern: { kind: 'Wood' } },
-  { id: 'steel', name: msg('Steel'), fill: '#d3d9e0', pattern: { kind: 'Steel' } },
-  { id: 'glass', name: msg('Glass'), fill: '#e4f1f6', pattern: { kind: 'Glass' } },
-  { id: 'mineral-wool', name: msg('Mineral wool'), fill: '#fff6c9', pattern: { kind: 'Zigzag' } },
-  { id: 'insulation-board', name: msg('Insulation board'), fill: '#f4f1de', pattern: { kind: 'Cross' } },
-  { id: 'plasterboard', name: msg('Plasterboard'), fill: '#ffffff' },
-  { id: 'plaster', name: msg('Plaster'), fill: '#fafafa' },
-  { id: 'render', name: msg('Render'), fill: '#f0f0f0' },
-  { id: 'earth', name: msg('Earth'), fill: '#dccbad', pattern: { kind: 'Earth' } },
-  { id: 'gravel', name: msg('Gravel'), fill: '#e6e1d7', pattern: { kind: 'Gravel' } },
-  { id: 'sand', name: msg('Sand'), fill: '#efe6cf', pattern: { kind: 'Sand' } },
-  { id: 'aggregate', name: msg('Aggregate'), fill: '#ddd8ce', pattern: { kind: 'Aggregate' } },
-  { id: 'oak-parquet', name: msg('Oak parquet'), fill: '#dcc095', pattern: { kind: 'Planks' } },
-  { id: 'tiles', name: msg('Tiles'), fill: '#e8ebef', pattern: { kind: 'Tiles' } },
-  { id: 'carpet', name: msg('Carpet'), fill: '#cfd8e6', pattern: { kind: 'Dots' } },
-  { id: 'grass', name: msg('Grass'), fill: '#d3e6b8', pattern: { kind: 'Grass' } },
+  m('concrete', msg('Concrete'), 'masonry', '#d6d6d6', 'Concrete'),
+  m('reinforced-concrete', msg('Reinforced concrete'), 'masonry', '#c9cacc', 'Concrete'),
+  m('concrete-block', msg('Concrete block'), 'masonry', '#e3e3e3', 'Cross'),
+  m('aerated-concrete', msg('Aerated concrete'), 'masonry', '#ebebe6', 'Sand'),
+  m('brick', msg('Brick'), 'masonry', '#efc7b4', 'Lines'),
+  m('stone', msg('Stone'), 'masonry', '#e6e1d6', 'Stone'),
+  m('timber', msg('Timber'), 'wood', '#ecd6b0', 'Wood'),
+  m('plywood', msg('Plywood'), 'wood', '#e9d3a8', 'Wood'),
+  m('osb', msg('OSB'), 'wood', '#e3c98f', 'Aggregate'),
+  m('steel', msg('Steel'), 'metal', '#d3d9e0', 'Steel'),
+  m('aluminium', msg('Aluminium'), 'metal', '#e1e5ea', 'Steel'),
+  m('zinc', msg('Zinc'), 'metal', '#c8cdd2', 'Lines'),
+  m('glass', msg('Glass'), 'metal', '#e4f1f6', 'Glass'),
+  m('mineral-wool', msg('Mineral wool'), 'insulation', '#fff6c9', 'Zigzag'),
+  m('wood-fibre', msg('Wood fibre'), 'insulation', '#efe3c8', 'Zigzag'),
+  m('insulation-board', msg('Insulation board'), 'insulation', '#f4f1de', 'Cross'),
+  m('polystyrene', msg('Polystyrene'), 'insulation', '#f7f7f2', 'Dots'),
+  m('plasterboard', msg('Plasterboard'), 'plaster', '#ffffff'),
+  m('plaster', msg('Plaster'), 'plaster', '#fafafa'),
+  m('render', msg('Render'), 'plaster', '#f0f0f0'),
+  m('oak-parquet', msg('Oak parquet'), 'floors', '#dcc095', 'Planks'),
+  m('herringbone-parquet', msg('Herringbone parquet'), 'floors', '#d9b98a', 'Herringbone'),
+  m('tiles', msg('Tiles'), 'floors', '#e8ebef', 'Tiles'),
+  m('hexagonal-tiles', msg('Hexagonal tiles'), 'floors', '#e6e9ec', 'Hexagons'),
+  m('polished-concrete', msg('Polished concrete'), 'floors', '#d9d9d6', 'Sand'),
+  m('linoleum', msg('Linoleum'), 'floors', '#d8d2c4'),
+  m('carpet', msg('Carpet'), 'floors', '#cfd8e6', 'Dots'),
+  m('roof-tiles', msg('Roof tiles'), 'roofing', '#d9a48a', 'Bricks'),
+  m('slate', msg('Slate'), 'roofing', '#a3aab0', 'Bricks'),
+  m('earth', msg('Earth'), 'ground', '#dccbad', 'Earth'),
+  m('gravel', msg('Gravel'), 'ground', '#e6e1d7', 'Gravel'),
+  m('sand', msg('Sand'), 'ground', '#efe6cf', 'Sand'),
+  m('aggregate', msg('Aggregate'), 'ground', '#ddd8ce', 'Aggregate'),
+  m('paving', msg('Paving'), 'ground', '#dcd6cc', 'Basketweave'),
+  m('asphalt', msg('Asphalt'), 'ground', '#a6a6a6', 'Sand'),
+  m('grass', msg('Grass'), 'ground', '#d3e6b8', 'Grass'),
 ]
 
 const shippedById = new Map(SHIPPED_MATERIALS.map((material) => [material.id, material]))
@@ -80,4 +112,9 @@ export function materialInOps(doc: Document, id: string, patch: Partial<Material
   const shipped = doc.materials?.[id] ? undefined : shippedMaterial(id)
   if (!shipped) return []
   return [{ op: 'add_material', material: { ...shipped, name: t(shipped.name), ...patch } }]
+}
+
+/** The family a material is listed under: its own, else that of the one that ships under its id, else the others. */
+export function categoryOf(material: { id: string; category?: string }): string {
+  return material.category ?? shippedMaterial(material.id)?.category ?? OTHER_CATEGORY[0]
 }

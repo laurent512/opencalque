@@ -376,7 +376,7 @@ test('hatches a shape with a pattern picked from a list showing each by its pict
   expect(Object.values<any>(saved.nodes).find((node) => node.type === 'rect').style.pattern).toEqual({ kind: 'Gravel' })
 })
 
-test('makes patterns of its own in the Patterns panel, from a family, a .pat file, one that ships and shapes on the plan, and hatches with one', async ({ page }) => {
+test('makes patterns of its own in the pattern editor, from a family, a .pat file, a copy of one that ships and shapes on the plan, and hatches with them', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)
   await openEditor(page)
@@ -387,74 +387,70 @@ test('makes patterns of its own in the Patterns panel, from a family, a .pat fil
   await page.keyboard.press('v')
   await objectRows(page).first().click()
   const fill = page.locator('[data-panel="properties"] .fill-field .fill-now')
-  await fill.click()
-  await page.locator('.fill-tabs button', { hasText: 'Hatch' }).click()
-  // A new pattern, from the list of the fill window: it hatches the shape, and its settings show in the Patterns panel.
+  const hatch = async () => {
+    await fill.click()
+    await page.locator('.fill-tabs button', { hasText: 'Hatch' }).click()
+  }
+  const editor = page.locator('.dialog.pattern-editor')
+  // There is no panel of patterns: they are made in a window, here from the list of the fill window.
+  await expect(page.locator('.rail-tab[title="Patterns"]')).toHaveCount(0)
+  await hatch()
   await pickIn(page, page.locator('.fill-menu .pattern-choice'), 'New pattern')
+  await expect(editor).toBeVisible()
   await expect(page.locator('.fill-menu')).toHaveCount(0)
-  const panel = page.locator('[data-panel="patterns"]')
-  await expect(panel.locator('.drill-title')).toHaveText('Pattern 1')
-  await expect(fill).toContainText('Pattern 1')
-  // Each change is made at once.
-  await pickIn(page, panel.locator('.field', { hasText: 'Made of' }).locator('.select'), 'Herringbone')
-  await panel.locator('.field', { hasText: 'Length' }).locator('input').fill('600')
-  await panel.locator('.field', { hasText: 'Length' }).locator('input').press('Enter')
-  await panel.locator('.field', { hasText: 'Name' }).locator('input').fill('Oak chevron')
-  await panel.locator('.field', { hasText: 'Name' }).locator('input').press('Enter')
-  await expect(fill).toContainText('Oak chevron')
+  await pickIn(page, editor.locator('.field', { hasText: 'Made of' }).locator('.select'), 'Herringbone')
+  await editor.locator('.field', { hasText: 'Length' }).locator('input').fill('600')
+  await editor.locator('.field', { hasText: 'Length' }).locator('input').press('Enter')
+  await editor.locator('.field', { hasText: 'Name' }).locator('input').fill('Oak chevron')
+  await editor.locator('.field', { hasText: 'Name' }).locator('input').press('Enter')
   // Its strokes have the weight of the pattern, set with it.
-  await panel.locator('.field', { hasText: 'Weight' }).locator('.weight-now').click()
+  await editor.locator('.field', { hasText: 'Weight' }).locator('.weight-now').click()
   await page.locator('.weight-option', { hasText: '0.35 mm' }).click()
-  // The preview shows the tile and the two steps it repeats by.
-  await expect(panel.locator('.pattern-creator-tile text').first()).toContainText('U (')
+  // The preview shows the tile and the two steps it repeats by; nothing is given to the drawing before it is added.
+  await expect(editor.locator('.pattern-creator-tile text').first()).toContainText('U (')
+  await expect(fill).not.toContainText('Oak chevron')
+  await editor.getByRole('button', { name: 'Add pattern' }).click()
+  await expect(editor).toHaveCount(0)
+  await expect(fill).toContainText('Oak chevron')
 
-  // A .pat file brings a pattern of its own, from the menu of the list; another of its patterns may be taken instead.
-  await panel.locator('.drill-back').click()
+  // A .pat file, in the editor: one of its patterns, its lines one per row; another may be taken instead.
+  await hatch()
+  await pickIn(page, page.locator('.fill-menu .pattern-choice'), 'New pattern')
   const file = [';%UNITS=MM', '*MYHATCH, Two ways', '45, 0,0, 0,6', '135, 0,0, 0,6, 4,-2', '*OTHER', '0, 0,0, 0,3'].join(String.fromCharCode(10))
-  await choose(
-    page,
-    async () => {
-      await panel.getByRole('button', { name: 'More actions' }).click()
-      await page.getByRole('menuitem', { name: 'Import .pat…' }).click()
-    },
-    'mine.pat',
-    file,
-  )
-  await expect(panel.locator('.pattern-line-row:not(.head)')).toHaveCount(2)
-  await expect(panel.locator('.drill-title')).toHaveText('Myhatch')
-  // Its settings have no import of their own: it is in the menu of the list.
-  await expect(panel.getByRole('button', { name: 'Import .pat…' })).toHaveCount(0)
+  await choose(page, () => editor.getByRole('button', { name: 'Import .pat…' }).click(), 'mine.pat', file)
+  await expect(editor.locator('.pattern-line-row:not(.head)')).toHaveCount(2)
+  await expect(editor.locator('.field', { hasText: 'Name' }).locator('input')).toHaveValue('Myhatch')
+  await editor.getByRole('button', { name: 'Add pattern' }).click()
+  await expect(fill).toContainText('Myhatch')
 
-  // Back in the list: the drawing's own first, with how much is hatched with each, then those that ship.
-  await panel.locator('.drill-back').click()
-  const rows = panel.locator('.row.pattern-row')
-  await expect(rows).toHaveCount(22)
-  await expect(rows.first()).toContainText('Oak chevron1')
-  // Searched by name, whatever the case and the accents, in a field its magnifier opens.
-  await panel.getByRole('button', { name: 'Search the patterns…' }).click()
-  await panel.locator('.panel-search').fill('RUNNING')
-  await expect(rows).toHaveCount(1)
-  await expect(rows).toContainText('Running bond')
-  // One that ships is shown, and copied to be changed.
-  await rows.filter({ hasText: 'Running bond' }).click()
-  await panel.getByRole('button', { name: 'Make a copy' }).click()
-  await expect(panel.locator('.drill-title')).toHaveText('Running bond (copy)')
-  await expect(panel.locator('.field', { hasText: 'Made of' })).toContainText('Bricks, tiles or planks')
+  // One that ships is never changed: editing it makes a copy, which the fill takes.
+  await hatch()
+  // A long list: found by typing in it.
+  await page.locator('.fill-menu .pattern-choice').click()
+  await page.getByPlaceholder('Find a pattern').fill('running')
+  await page.getByRole('listbox').getByRole('option', { name: 'Running bond', exact: true }).click()
+  await page.locator('.fill-menu .pattern-edit').click()
+  await expect(editor.getByRole('heading')).toHaveText('Edit a copy of Running bond')
+  await expect(editor.locator('.field', { hasText: 'Made of' })).toContainText('Bricks, tiles or planks')
+  await editor.getByRole('button', { name: 'Add pattern' }).click()
+  await expect(fill).toContainText('Running bond (copy)')
 
   // Shapes on the plan become a pattern too, from the Object menu.
   await page.locator('.menubar-item', { hasText: 'Object' }).click()
   await page.getByRole('menuitem', { name: /Make into a pattern/ }).click()
-  await expect(panel.locator('.drill-title')).toHaveText('Pattern from the plan')
-  await expect(panel.locator('.field', { hasText: 'Made of' })).toContainText('Shapes from the plan')
+  await expect(editor.locator('.field', { hasText: 'Made of' })).toContainText('Shapes from the plan')
+  await editor.getByRole('button', { name: 'Add pattern' }).click()
 
   await page.keyboard.press('Control+s')
   await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
   const saved = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
   expect(Object.values<any>(saved.patterns).map((pattern) => pattern.name).sort()).toEqual(['Myhatch', 'Oak chevron', 'Pattern from the plan', 'Running bond (copy)'])
-  const rect = Object.values<any>(saved.nodes).find((node) => node.type === 'rect')
-  expect(saved.patterns[rect.style.pattern.kind]).toMatchObject({ name: 'Oak chevron', strokeWidth: 1.4, family: { type: 'herringbone', length: 600 } })
+  const chevron = Object.values<any>(saved.patterns).find((pattern) => pattern.name === 'Oak chevron')
+  expect(chevron).toMatchObject({ strokeWidth: 1.4, family: { type: 'herringbone', length: 600 } })
   const pat = Object.values<any>(saved.patterns).find((pattern) => pattern.name === 'Myhatch')
   expect(pat).toMatchObject({ family: { type: 'lineset' }, lines: [{ angle: -45 }, { angle: -135, dashes: [expect.any(Number), expect.any(Number)] }] })
+  const rect = Object.values<any>(saved.nodes).find((node) => node.type === 'rect')
+  expect(saved.patterns[rect.style.pattern.kind].name).toBe('Running bond (copy)')
 })
 
 test('opens the window of the next field of the bar above the tools at once, closing the one that was open', async ({ page }) => {
@@ -1980,7 +1976,7 @@ test('shows the panels of a group as icons in a rail, the name of the one in fro
   await startWith(page)
   await openEditor(page)
   const rail = page.locator('.dv-tabs-container-vertical', { has: page.locator('.rail-tab[title="Colours"]') })
-  expect(await rail.locator('.rail-tab').evaluateAll((icons) => icons.map((icon) => icon.getAttribute('title')))).toEqual(['Layers', 'Pages', 'Components', 'Colours', 'Materials', 'Patterns', 'Dimension styles'])
+  expect(await rail.locator('.rail-tab').evaluateAll((icons) => icons.map((icon) => icon.getAttribute('title')))).toEqual(['Layers', 'Pages', 'Components', 'Colours', 'Materials', 'Dimension styles'])
   // Structure is alone in its group: no rail, its name in the row at the top; no cross on any panel, a right-click on its name closes it.
   const structure = page.locator('.dv-groupview', { has: page.locator('[data-panel="objects"]') })
   await expect(structure.locator('.dv-groupview-header-vertical')).toHaveCount(0)
@@ -2014,7 +2010,7 @@ test('shows the panels of a group as icons in a rail, the name of the one in fro
   await page.mouse.move(x, b.y + b.height - 3, { steps: 4 })
   await expect(marks).toHaveCount(1)
   await page.mouse.up()
-  expect(await icons.evaluateAll((all) => all.map((icon) => icon.getAttribute('title')))).toEqual(['Pages', 'Layers', 'Components', 'Colours', 'Materials', 'Patterns', 'Dimension styles'])
+  expect(await icons.evaluateAll((all) => all.map((icon) => icon.getAttribute('title')))).toEqual(['Pages', 'Layers', 'Components', 'Colours', 'Materials', 'Dimension styles'])
 
   // Dragged by its name into the rail, Structure joins it; the rail's last icon dragged out stands alone under its name.
   const name = (await structure.locator('.dv-tab').boundingBox())!
@@ -2024,7 +2020,7 @@ test('shows the panels of a group as icons in a rail, the name of the one in fro
   await page.mouse.move(name.x + name.width / 2 + 10, name.y + name.height / 2, { steps: 2 })
   await page.mouse.move(last.x + last.width / 2, last.y + last.height - 3, { steps: 8 })
   await page.mouse.up()
-  await expect(icons).toHaveCount(8)
+  await expect(icons).toHaveCount(7)
   await expect(page.locator('[data-panel="objects"] .panel-head .panel-title')).toHaveText('Structure')
 })
 
