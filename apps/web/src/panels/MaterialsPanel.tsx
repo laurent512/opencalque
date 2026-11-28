@@ -1,12 +1,13 @@
 import { ChevronDown, ChevronLeft, Plus, Trash2 } from 'lucide-react'
-import { DEFAULT_MATERIAL, newId, WALL_FILL, type Document, type Material, type Op } from '@opencalque/core'
+import { DEFAULT_MATERIAL, newId, nodePrimitives, primitiveOutlines, shapesFamily, WALL_FILL, type Document, type Material, type Op } from '@opencalque/core'
+import { registry } from '../extensions'
 import { ColorChoice } from '../ColorChoice'
 import { FillSwatch, HatchPreview, HatchRows } from '../FillChoice'
 import { t, tn } from '../i18n'
 import { CATEGORY_ORDER, categoryOf, materialInOps, shippedMaterial, shippedNotIn } from '../materials'
 import { apply, useSettledDoc, useStore } from '../store'
 import { Field, IconButton, Tabs } from '../ui'
-import { ask } from '../windows'
+import { ask, toast } from '../windows'
 import { PanelActions, PanelSearch, SearchToggle } from '../panelHead'
 import { openMaterial, searchable, useDrill } from './drill'
 import { endOfDrag, pressMaterial } from '../materialDrag'
@@ -84,6 +85,21 @@ function MaterialRow({ material, id, name, note }: { material: Pick<Material, 'f
       {note && <em className="faint uses">{note}</em>}
     </div>
   )
+}
+
+/**
+ * Makes a material of what is selected: its hatch is the lines and shapes selected, one tile being
+ * the box round them, laid in rows; then shows its settings, where each row may be moved along.
+ */
+export function materialFromSelection(): void {
+  const { doc, selection } = useStore.getState()
+  const ctx = { doc, registry, depth: 0 }
+  const family = shapesFamily(primitiveOutlines(selection.flatMap((id) => (doc.nodes[id] ? nodePrimitives(doc.nodes[id], ctx) : []))))
+  if (!family) return toast(t('Select lines or shapes to make a material of them'))
+  const id = newId('material')
+  const count = Object.keys(doc.materials ?? {}).filter((one) => one !== DEFAULT_MATERIAL).length
+  apply([{ op: 'add_material', material: { id, name: t('Material {n}', { n: count + 1 }), fill: '#ffffff', pattern: { kind: 'Lines', family: family as unknown as { type: string } } } }])
+  openMaterial(id)
 }
 
 export function Materials() {

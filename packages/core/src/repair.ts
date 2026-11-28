@@ -25,7 +25,7 @@ export function repairDocument(input: Document): { doc: Document; repairs: strin
     doc.layers[key] = { ...layer, id: key }
     repairs.push(`Layer "${key}" gave "${layer.id}" as its id; it now has its key as id.`)
   }
-  for (const map of ['colors', 'dimensionStyles', 'materials', 'patterns', 'assets'] as const) {
+  for (const map of ['colors', 'dimensionStyles', 'materials', 'assets'] as const) {
     const entries = doc[map]
     if (!entries || Object.entries(entries).every(([key, entry]) => entry.id === key)) continue
     doc[map] = Object.fromEntries(Object.entries(entries).map(([key, entry]) => [key, { ...entry, id: key }])) as never

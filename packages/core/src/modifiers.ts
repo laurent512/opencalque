@@ -2,7 +2,8 @@ import { applyTransform, pointInPolygon, sub, type Transform, type Vec2 } from '
 import { transformPrimitive, type Primitive } from './primitives'
 import type { ParamDef, Registry } from './registry'
 import type { Modifier, Node } from './schema'
-import { HATCH_PATTERNS, hatchStrokes, patternDefinition, patternPitch, type PatternDefinition } from './patterns'
+import { HATCH_PATTERNS, hatchStrokes, patternDefinition, patternPitch } from './patterns'
+import { fillDefinition } from './pattern-families'
 
 /**
  * A modifier changes how a node is drawn without changing the node: it takes the primitives the
@@ -68,10 +69,12 @@ export const HATCH_WEIGHT = 0.6
  * as one, without a break where they meet; or from `frame`, turned with it, as the layers of a
  * wall lay theirs along the wall.
  */
-export function patternStrokes(shape: Vec2[], pattern: { kind: string; spacing?: number; angle?: number }, frame: Transform = ORIGIN, own?: Record<string, PatternDefinition>, drawn?: { step: number }): [Vec2, Vec2][] {
-  const usual = patternDefinition(pattern.kind, own)
+export function patternStrokes(shape: Vec2[], pattern: { kind: string; spacing?: number; angle?: number; family?: Record<string, unknown> }, frame: Transform = ORIGIN, drawn?: { step: number }): [Vec2, Vec2][] {
+  const usual = fillDefinition(pattern)
   if (!usual || shape.length < 3) return []
-  return hatchStrokes(shape, usual, { spacing: pattern.spacing ?? usual.spacing, angle: pattern.angle ?? usual.angle ?? 0 }, frame, drawn)
+  // Its own sizes, when it carries them; a preset's, which a fill of a drawing made before may still scale or turn.
+  const own = pattern.family !== undefined && usual !== patternDefinition(pattern.kind)
+  return hatchStrokes(shape, usual, { spacing: own ? usual.spacing : (pattern.spacing ?? usual.spacing), angle: own ? (usual.angle ?? 0) : (pattern.angle ?? usual.angle ?? 0) }, frame, drawn)
 }
 
 /** The strokes of the hatch modifier over a shape: one of the patterns that ship, since a modifier never reads the drawing. */

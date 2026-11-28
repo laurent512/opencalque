@@ -2,19 +2,15 @@ import { describe, expect, it } from 'vitest'
 import {
   applyOps,
   buildScene,
-  copyNodes,
   createDocument,
-  familyOf,
+  familyOfFill,
   familyToCopy,
   familyPattern,
+  fillDefinition,
   hatchStrokes,
-  OpError,
-  pasteNodes,
-  patternOps,
   PATTERNS,
   primitiveOutlines,
   readPat,
-  removePatternOps,
   shapesFamily,
   type Document,
   type Op,
@@ -34,66 +30,33 @@ const key = ([a, b]: [Vec2, Vec2]) => [a, b].map((p) => `${Math.round(p.x * 10)}
 const rect = (style: Record<string, unknown>): Op => ({ op: 'add_node', node: { type: 'rect', id: 'r', parent: 'page_1', x: 0, y: 0, width: 1000, height: 1000, style } as never })
 const prims = (doc: Document) => buildScene(doc, 'page_1', registry).find((item) => item.id === 'r')!.prims
 
-describe("a drawing's own patterns", () => {
-  it('are added, hatch a fill that gives their id, change it when changed, and leave it plain once removed', () => {
-    let doc = applyOps(createDocument(), patternOps(createDocument(), 'Paving', { type: 'bond', length: 600, height: 300, offset: 0.5, angle: 0 }, 'paving'))
-    expect(doc.patterns!.paving).toMatchObject({ name: 'Paving', spacing: 300, family: { type: 'bond', length: 600 } })
-    doc = applyOps(doc, [rect({ fill: '#ffffff', pattern: { kind: 'paving' } })])
-    const hatched = prims(doc).length
-    expect(hatched).toBeGreaterThan(5)
-    doc = applyOps(doc, patternOps(doc, 'Paving', { type: 'bond', length: 300, height: 150, offset: 0.5, angle: 0 }, 'paving'))
-    expect(prims(doc).length).toBeGreaterThan(hatched)
-    // Taken away with what refers to it: the fill keeps its colour and loses its pattern.
-    doc = applyOps(doc, [{ op: 'add_material', material: { id: 'paved', name: 'Paved', fill: '#eeeeee', pattern: { kind: 'paving' } } }])
-    doc = applyOps(doc, removePatternOps(doc, 'paving'))
-    expect(doc.patterns).toEqual({})
-    expect(doc.nodes.r.style).toEqual({ fill: '#ffffff' })
-    expect(doc.materials!.paved.pattern).toBeUndefined()
-    expect(prims(doc)).toHaveLength(1)
+describe('a fill carrying the sizes of its pattern', () => {
+  it('is drawn from them rather than from the preset it names, and from the preset when it carries none', () => {
+    const bricks = (pattern: Record<string, unknown>) => prims(applyOps(createDocument(), [rect({ fill: '#ffffff', pattern })])).filter((p) => p.kind === 'path' && p.texture).length
+    const preset = bricks({ kind: 'Bricks' })
+    expect(preset).toBeGreaterThan(5)
+    // Bricks twice as long and twice as high: about a quarter of the joints.
+    const larger = bricks({ kind: 'Bricks', family: { type: 'bond', length: 450, height: 150, offset: 0.5, angle: 0 } })
+    expect(larger).toBeLessThan(preset / 2)
+    // A family this version does not know: the preset it names.
+    expect(bricks({ kind: 'Bricks', family: { type: 'from the future' } })).toBe(preset)
   })
 
-  it('cannot take the name of a pattern that ships, nor be changed or removed when not there', () => {
-    expect(() => applyOps(createDocument(), [{ op: 'add_pattern', pattern: { id: 'Gravel', name: 'Mine', spacing: 100 } }])).toThrow(OpError)
-    expect(() => applyOps(createDocument(), [{ op: 'remove_pattern', id: 'nope' }])).toThrow(OpError)
-    expect(() => applyOps(createDocument(), [{ op: 'add_pattern', pattern: { name: 'Bad', spacing: -1 } }])).toThrow(OpError)
+  it('draws the shipped pattern it was copied from as that pattern draws itself', () => {
+    expect(fillDefinition({ kind: 'Concrete' })).toBe(PATTERNS.Concrete)
+    const family = familyOfFill({ kind: 'Herringbone' })!
+    const same = (a: PatternDefinition, b: PatternDefinition) => expect(new Set(strokesOf(a).map(key))).toEqual(new Set(strokesOf(b).map(key)))
+    same(fillDefinition({ kind: 'Herringbone', family: family as never })!, PATTERNS.Herringbone)
   })
 
-  it('go along when what is hatched with them is copied into another drawing', () => {
-    let doc = applyOps(createDocument(), patternOps(createDocument(), 'Hex', { type: 'hexagons', size: 80, angle: 0 }, 'hex'))
-    doc = applyOps(doc, [rect({ pattern: { kind: 'hex' } })])
-    const pasted = pasteNodes(createDocument(), copyNodes(doc, ['r']), 'page_1', { x: 0, y: 0 })
-    expect(pasted.doc.patterns?.hex).toMatchObject({ name: 'Hex' })
+  it('takes neither the spacing nor the angle a fill of a drawing made before gave its preset', () => {
+    const draw = (pattern: Record<string, unknown>) => prims(applyOps(createDocument(), [rect({ fill: '#ffffff', pattern })])).filter((p) => p.kind === 'path' && p.texture).length
+    const own = { kind: 'Lines', family: { type: 'lines', gap: 100, angle: 0 } }
+    expect(draw({ ...own, spacing: 10 })).toBe(draw(own))
   })
 })
 
-describe('a plan drawn again after a pattern of the drawing changed', () => {
-  it('draws again what is hatched with it, by its own fill or by its material, and keeps the rest', () => {
-    let doc = applyOps(createDocument(), [
-      ...patternOps(createDocument(), 'Paving', { type: 'bond', length: 600, height: 300, offset: 0.5, angle: 0 }, 'paving'),
-      { op: 'add_pattern', pattern: { id: 'other', name: 'Other', spacing: 100, lines: [{ angle: 0, gap: 1 }] } },
-      { op: 'add_material', material: { id: 'stone', name: 'Stone', fill: '#eeeeee', pattern: { kind: 'paving' } } },
-      rect({ pattern: { kind: 'paving' } }),
-      { op: 'add_node', node: { type: 'rect', id: 'plain', parent: 'page_1', x: 2000, y: 0, width: 500, height: 500 } as never },
-      { op: 'add_node', node: { type: 'wall', id: 'w', parent: 'page_1', a: { x: 0, y: 3000 }, b: { x: 3000, y: 3000 }, thickness: 200, material: 'stone' } as never },
-    ])
-    const scene = buildScene(doc, 'page_1', registry)
-    const item = (items: typeof scene, id: string) => items.find((one) => one.id === id)
-    // Another pattern changed: nothing is drawn again.
-    const other = applyOps(doc, [{ op: 'update_pattern', id: 'other', patch: { spacing: 200 } }])
-    const kept = buildScene(other, 'page_1', registry, { doc, scene })
-    for (const id of ['r', 'plain', 'w']) expect(item(kept, id), id).toBe(item(scene, id))
-    // The pattern they are hatched with: the rectangle and the wall of that material are drawn again, the plain one kept.
-    doc = other
-    const changed = applyOps(doc, patternOps(doc, 'Paving', { type: 'bond', length: 300, height: 150, offset: 0.5, angle: 0 }, 'paving'))
-    const again = buildScene(changed, 'page_1', registry, { doc, scene: kept })
-    expect(item(again, 'plain')).toBe(item(kept, 'plain'))
-    expect(item(again, 'r')).not.toBe(item(kept, 'r'))
-    expect(item(again, 'w')).not.toBe(item(kept, 'w'))
-    expect(item(again, 'r')!.prims.length).toBeGreaterThan(item(kept, 'r')!.prims.length)
-  })
-})
-
-describe('the families of the pattern creator', () => {
+describe('the families a hatch is made of', () => {
   it('draw what the patterns that ship draw, for the same sizes', () => {
     const same = (a: PatternDefinition, b: PatternDefinition) => expect(new Set(strokesOf(a).map(key))).toEqual(new Set(strokesOf(b).map(key)))
     same(familyPattern({ type: 'bond', length: 225, height: 75, offset: 0.5, angle: 0 }), PATTERNS.Bricks)
@@ -137,9 +100,6 @@ describe('the families of the pattern creator', () => {
     expect(family).toMatchObject({ type: 'shapes', width: 100, height: 100 })
     const strokes = strokesOf(familyPattern(family), 1000)
     expect(new Set(strokes.map(key)).size).toBe(strokes.length)
-    // Opened again in the creator, it is what it was.
-    const made = { ...familyPattern(family), family: { type: 'shapes', width: 100, height: 100, offset: 0 } }
-    expect(familyOf(made)).toMatchObject({ type: 'shapes', width: 100, height: 100 })
   })
 })
 

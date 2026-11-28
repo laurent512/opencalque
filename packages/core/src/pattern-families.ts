@@ -1,8 +1,6 @@
 import { ellipseArc, type Vec2 } from './geometry'
 import type { Primitive } from './primitives'
-import type { PatternDefinition, PatternLines } from './patterns'
-import type { Op } from './ops'
-import type { Document } from './schema'
+import { patternDefinition, type PatternDefinition, type PatternLines } from './patterns'
 
 /*
  * What the pattern creator makes patterns of. A family is a kind of pattern with its sizes in mm
@@ -117,22 +115,7 @@ export function familyPattern(family: PatternFamily): FamilyPattern {
   }
 }
 
-/**
- * The family a pattern of the drawing was made of, to open it again in the creator. The strokes of
- * shapes, and lines of a .pat file, are read back from the pattern itself, in mm.
- */
-export function familyOf(pattern: PatternDefinition & { family?: Record<string, unknown> }): PatternFamily {
-  const family = pattern.family as PatternFamily | undefined
-  const unit = pattern.spacing
-  const angle = pattern.angle ?? 0
-  if (family?.type === 'shapes' && pattern.tile) {
-    return { ...family, angle, strokes: pattern.tile.strokes.map((stroke) => stroke.map((value) => round(value * unit))) }
-  }
-  if (family && family.type !== 'lineset' && family.type in FAMILY_STARTS) return { ...(FAMILY_STARTS as Record<string, PatternFamily>)[family.type], ...family, angle } as PatternFamily
-  // Lines, as a .pat file gives them: so too any pattern the creator did not make.
-  return { type: 'lineset', angle, lines: (pattern.lines ?? []).map((line) => millimetres(line, unit)) }
-}
-
+/** A family of lines in units, in mm: as a .pat file gives it and the line rows show it. */
 const millimetres = (line: PatternLines, unit: number): MillimetreLines => ({
   angle: line.angle,
   gap: round(line.gap * unit),
@@ -140,39 +123,6 @@ const millimetres = (line: PatternLines, unit: number): MillimetreLines => ({
   ...(line.shift ? { shift: round(line.shift * unit) } : {}),
   ...(line.dashes ? { dashes: line.dashes.map((length) => round(length * unit)) } : {}),
 })
-
-/** What is kept of a family on the pattern, to open it again: the sizes, not the strokes, which the pattern holds already. */
-export function familyRecord(family: PatternFamily): Record<string, unknown> & { type: string } {
-  if (family.type === 'shapes') {
-    const { strokes: _, angle: __, ...rest } = family
-    return rest
-  }
-  if (family.type === 'lineset') return { type: 'lineset' }
-  const { angle: _, ...rest } = family
-  return rest
-}
-
-/** The operation that adds a pattern made of a family to the drawing, or changes the one of `id`. */
-export function patternOps(doc: Document, name: string, family: PatternFamily, id?: string): Op[] {
-  const made = { name, ...familyPattern(family), family: familyRecord(family) }
-  if (id && doc.patterns?.[id]) return [{ op: 'update_pattern', id, patch: { ...made, lines: made.lines ?? null, tile: made.tile ?? null } }]
-  return [{ op: 'add_pattern', pattern: { ...made, ...(id ? { id } : {}) } }]
-}
-
-/**
- * The operations that take a pattern of the drawing away: the fills and materials hatched with it
- * are left with their colour and no pattern, then the pattern goes.
- */
-export function removePatternOps(doc: Document, id: string): Op[] {
-  const ops: Op[] = []
-  for (const node of Object.values(doc.nodes)) {
-    if (node.style?.pattern?.kind !== id) continue
-    const { pattern: _, ...style } = node.style
-    ops.push({ op: 'update_node', id: node.id, patch: { style: Object.keys(style).length > 0 ? style : null } })
-  }
-  for (const material of Object.values(doc.materials ?? {})) if (material.pattern?.kind === id) ops.push({ op: 'update_material', id: material.id, patch: { pattern: null } })
-  return [...ops, { op: 'remove_pattern', id }]
-}
 
 /**
  * Drops each stroke of a tile that a neighbouring tile draws already: shapes drawn side by side to
@@ -366,4 +316,31 @@ export function familyToCopy(kind: string, definition: PatternDefinition): Patte
     return { type: 'shapes', width: round(tile.u[0] * unit), height: round(tile.v[1] * unit), offset: round(tile.v[0] / tile.u[0]), angle, strokes: tile.strokes.map((stroke) => stroke.map((value) => round(value * unit))) }
   }
   return null
+}
+
+/** What a fill's pattern is drawn from: its own family, when it carries one, as made once and kept. */
+const fromFamily = new WeakMap<object, PatternDefinition | null>()
+
+/**
+ * The pattern a fill or a material draws: the sizes it carries (`family`), or else the preset it
+ * names (`kind`). None for a family this version does not know, or a kind it does not.
+ */
+export function fillDefinition(pattern: { kind: string; family?: Record<string, unknown> }): PatternDefinition | undefined {
+  const family = pattern.family
+  if (!family || typeof family !== 'object') return patternDefinition(pattern.kind)
+  let made = fromFamily.get(family)
+  if (made === undefined) {
+    made = FAMILY_TYPES.has(String(family.type)) ? familyPattern(family as PatternFamily) : null
+    fromFamily.set(family, made)
+  }
+  return made ?? patternDefinition(pattern.kind)
+}
+
+const FAMILY_TYPES = new Set(['lines', 'bond', 'herringbone', 'basketweave', 'hexagons', 'scatter', 'shapes', 'lineset'])
+
+/** The family a fill's pattern is drawn from, to be shown and changed: its own, or that of the preset it names. */
+export function familyOfFill(pattern: { kind: string; family?: Record<string, unknown> }): PatternFamily | null {
+  if (pattern.family && FAMILY_TYPES.has(String(pattern.family.type))) return pattern.family as PatternFamily
+  const shipped = patternDefinition(pattern.kind)
+  return shipped ? familyToCopy(pattern.kind, shipped) : null
 }

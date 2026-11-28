@@ -5,7 +5,7 @@ import type { Transform, Vec2 } from './geometry'
  * parallel lines, as the hatch patterns of CAD programs (.pat) describe them, and strokes repeated
  * on a lattice of tiles, as bricks, parquet and pavers are laid. One generator draws them all
  * (`hatchStrokes`), so a new pattern is a definition and not code: those that ship (`PATTERNS`),
- * and those a drawing has of its own (`patterns`, made in the pattern creator), alike.
+ * presets, and those a fill or a material carries with its own sizes (`fillDefinition`), alike.
  *
  * Every length in a definition is in units of the pattern: one unit is the spacing the fill gives
  * it, in mm, or the definition's own `spacing` when the fill does not say.
@@ -105,12 +105,8 @@ export const PATTERNS: Record<string, PatternDefinition> = {
 /** The names of the patterns there are, in the order they are offered. */
 export const HATCH_PATTERNS: readonly string[] = Object.keys(PATTERNS)
 
-/**
- * The definition of a pattern by its kind: one of the drawing's own (`own`, its `patterns`, by id),
- * else one that ships, by name. None for 'None', or a kind this version or this drawing does not know.
- */
-export function patternDefinition(kind: string, own?: Record<string, PatternDefinition>): PatternDefinition | undefined {
-  if (own && Object.hasOwn(own, kind)) return own[kind]
+/** The definition of a pattern that ships, by its name; none for 'None', or a name this version does not know. */
+export function patternDefinition(kind: string): PatternDefinition | undefined {
   return Object.hasOwn(PATTERNS, kind) ? PATTERNS[kind] : undefined
 }
 

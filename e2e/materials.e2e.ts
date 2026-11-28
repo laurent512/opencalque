@@ -230,7 +230,7 @@ test('says when a material of a drawing made before draws its pattern at a size 
   const panel = page.locator('[data-panel="materials"]')
   await panel.locator('.row.material').filter({ has: page.locator('.material-name', { hasText: /^Oak$/ }) }).click()
   // No row to set them: only what says they are its own, and the way back to the pattern's.
-  for (const row of ['Spacing', 'Angle', 'Weight']) await expect(panel.locator('.field', { hasText: row })).toHaveCount(0)
+  await expect(panel.locator('.field', { hasText: 'Spacing' })).toHaveCount(0)
   await expect(panel.locator('.pattern-own-size')).toBeVisible()
   await panel.getByRole('button', { name: 'Draw it as its pattern' }).click()
   await expect(panel.locator('.pattern-own-size')).toHaveCount(0)

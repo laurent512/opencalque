@@ -555,7 +555,7 @@ body > .dv-tab-ghost-drag::after {
   padding-right: var(--inset);
 }
 
-.panel-frame:has(> .panel-head) :is(.hint, .material-preview, .settings-heading, .list-add-link, .pattern-creator-preview) {
+.panel-frame:has(> .panel-head) :is(.hint, .material-preview, .settings-heading, .list-add-link) {
   margin-right: var(--inset);
 }
 
@@ -6448,59 +6448,6 @@ button.feedback-thumb:focus-visible {
   background: var(--hover);
 }
 
-/* The Patterns panel, and a pattern's settings in it: the pattern as it will be drawn, with the tile it repeats */
-
-.pattern-creator-preview {
-  display: flex;
-  margin: 8px 12px 4px var(--inset);
-  align-items: center;
-  justify-content: center;
-  align-self: start;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--text);
-  overflow: hidden;
-}
-
-.pattern-creator-preview svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.pattern-creator-tile polygon {
-  fill: color-mix(in srgb, var(--accent) 12%, transparent);
-  stroke: var(--accent);
-  stroke-dasharray: 4 3;
-}
-
-.pattern-creator-tile line {
-  stroke: var(--accent);
-  stroke-width: 1.6;
-}
-
-.pattern-creator-tile text,
-.pattern-creator-scale text {
-  font-size: 11px;
-  paint-order: stroke;
-  stroke: var(--bg);
-  stroke-width: 3px;
-}
-
-.pattern-creator-tile text {
-  fill: var(--accent);
-}
-
-.pattern-creator-scale text {
-  fill: var(--muted);
-}
-
-.pattern-creator-scale line {
-  stroke: var(--muted);
-  stroke-width: 2;
-}
-
 /* The lines of a .pat pattern: one row each, as the file gives them */
 .pattern-line-rows {
   padding: 4px 12px 6px var(--inset);
@@ -6535,12 +6482,6 @@ button.feedback-thumb:focus-visible {
   gap: 4px;
 }
 
-.pattern-edit {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
 /* A choice shown by its picture and its name on the button (a pattern) */
 .select-value.select-named {
   display: flex;
@@ -6555,18 +6496,11 @@ button.feedback-thumb:focus-visible {
   white-space: nowrap;
 }
 
-/* A pattern or a material on its row, opened by a click */
-.row.pattern-row,
+/* A material on its row, opened by a click */
 .row.material {
   cursor: pointer;
 }
 
-.row.pattern-row .pattern-picture {
-  flex: none;
-  color: var(--text);
-}
-
-.pattern-row-name,
 .row.material .material-name {
   flex: 1;
   min-width: 0;
@@ -6575,7 +6509,7 @@ button.feedback-thumb:focus-visible {
   white-space: nowrap;
 }
 
-/* The settings of one pattern or material, in place of the list: back to it, then the name */
+/* The settings of one material, in place of the list: back to it, then the name */
 .drill-head {
   display: flex;
   align-items: center;
@@ -6626,7 +6560,6 @@ button.feedback-thumb:focus-visible {
   gap: 5px;
 }
 
-.pattern-settings > .hint,
 .material-settings > .hint {
   margin: 6px 12px 4px var(--inset);
 }
@@ -6769,52 +6702,6 @@ body.carrying * {
   color: var(--muted);
   font-size: 11px;
   font-weight: 600;
-}
-
-/* The pattern editor: its settings on the left, the pattern as it will be drawn on the right, with the tile it repeats */
-.dialog.pattern-editor {
-  display: flex;
-  flex-direction: column;
-  width: min(860px, calc(100vw - 32px));
-  max-height: 86vh;
-}
-
-.pattern-editor-body {
-  display: grid;
-  grid-template-columns: minmax(0, 360px) 1fr;
-  gap: 12px;
-  min-height: 0;
-  padding: 4px 16px 0 4px;
-  overflow: auto;
-}
-
-.pattern-editor-settings .field > span {
-  width: 92px;
-}
-
-.pattern-editor .pattern-creator-preview {
-  align-self: start;
-  margin: 4px 0 0;
-}
-
-.dialog.pattern-editor footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 20px 16px;
-  border-top: 1px solid var(--border);
-}
-
-.dialog.pattern-editor footer .grow {
-  flex: 1;
-}
-
-.dialog.pattern-editor .pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 14px;
 }
 
 /* All the materials, or those in use: under the top of the Materials panel */

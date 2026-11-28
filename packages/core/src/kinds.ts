@@ -5,7 +5,8 @@ import { DIMENSION_MARKER_SIZE, DIMENSION_TEXT_SIZE, styledDimension } from './d
 import { fillFields } from './fields'
 import { formatFeetInches } from './imperial'
 import { applyModifiers, movedModifiers, HATCH_INK, HATCH_WEIGHT, patternStrokes } from './modifiers'
-import { patternDefinition, patternPitch } from './patterns'
+import { patternPitch } from './patterns'
+import { fillDefinition } from './pattern-families'
 import { primitiveBounds, transformPrimitive, type Primitive, type TextRun } from './primitives'
 import { styledLines } from './richtext'
 import { tidy, turned, type Placing } from './similarity'
@@ -1350,12 +1351,12 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
   // nothing to show where; but the zigzag of an insulation runs along a straight wall, from one
   // face to the other, as the sign for it is drawn.
   const pattern = style?.pattern
-  const fitted = pattern && patternDefinition(pattern.kind, ctx.doc.patterns)?.alongWall && node.type === 'wall' && !node.bulge ? wallFrame(node) : undefined
+  const fitted = pattern && fillDefinition(pattern)?.alongWall && node.type === 'wall' && !node.bulge ? wallFrame(node) : undefined
   const laid = pattern && fitted ? { ...pattern, spacing: (node as NodeOf<'wall'>).thickness, angle: 0 } : pattern
   const frame = fitted
   const ink = pattern && fadeColor(paint(pattern.stroke) ?? HATCH_INK, pattern.opacity ?? 1)
   // The pattern's own weight; a fill of a drawing made before patterns carried one may still give its own.
-  const laidDefinition = pattern ? patternDefinition(pattern.kind, ctx.doc.patterns) : undefined
+  const laidDefinition = pattern ? fillDefinition(pattern) : undefined
   const weight = pattern ? (pattern.strokeWidth ?? laidDefinition?.strokeWidth ?? HATCH_WEIGHT) : HATCH_WEIGHT
   const hatching: Primitive[] = pattern
     ? styled.flatMap((p): Primitive[] => {
@@ -1366,7 +1367,7 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
         const clip = [...(p.clip ?? []), shape]
         const merged = p.kind === 'path' && p.union !== undefined ? { merged: true } : {}
         const drawn = { step: 0 }
-        const strokes = patternStrokes(shape, laid!, frame, ctx.doc.patterns, drawn)
+        const strokes = patternStrokes(shape, laid!, frame, drawn)
         // How far apart its strokes lie as drawn (no finer than the pattern's finest, widened over a large shape), not as asked.
         const pitch = laidDefinition && drawn.step > 0 ? patternPitch(laidDefinition) * drawn.step : undefined
         return strokes.map((points): Primitive => ({ kind: 'path', points, stroke: ink, strokeWidth: weight, own: true, texture: true, ...(pitch ? { pitch } : {}), backdrop: p.backdrop, clip, ...merged }))

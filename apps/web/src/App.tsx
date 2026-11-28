@@ -20,7 +20,6 @@ import { startRecovery } from './recovery'
 import { Preferences } from './Preferences'
 import { QuestionWindow } from './QuestionWindow'
 import { PanelMenu } from './panelMenu'
-import { PatternEditor } from './PatternEditor'
 import { CarriedMaterial } from './materialDrag'
 import { isDirty, useStore } from './store'
 import { watchScrubKey } from './ui'
@@ -132,7 +131,6 @@ export function App() {
       <PerfMonitor />
       <QuestionWindow />
       <PanelMenu />
-      <PatternEditor />
       <CarriedMaterial />
       <DropTarget />
     </div>

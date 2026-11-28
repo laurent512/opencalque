@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Layers, Link2, Pencil, Plus } from 'lucide-react'
-import { finestOf, HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternDefinition, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern } from '@opencalque/core'
-import { openPatternEditor } from './PatternEditor'
+import { Layers, Link2 } from 'lucide-react'
+import { familyOfFill, fillDefinition, finestOf, hatchStrokes, HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern, type PatternFamily } from '@opencalque/core'
+import { HatchFamily } from './HatchFamily'
+import { WeightChoice } from './WeightChoice'
 import { Select, type SelectItem, type SelectOption } from './Select'
 import { ColorChoice, ColorPanel, colorState, lastColor, swatch, type LayerOption } from './ColorChoice'
 import { FLOATING, useFloating } from './floating'
@@ -38,25 +39,17 @@ const NAMES: Record<string, string> = {
   Grass: msg('Tufts'),
 }
 
-/** The patterns of the drawing's own, by id. */
-const ownPatterns = () => useStore.getState().doc.patterns
-
-/**
- * The name of a pattern in the user's language: one of the drawing's own by the name it was given,
- * one this version does not know by the name it is stored under.
- */
+/** The name of a preset pattern in the user's language; one this version does not know, by the name it is stored under. */
 export function nameOf(kind: string): string {
-  const own = ownPatterns()
-  if (own && Object.hasOwn(own, kind)) return own[kind].name
   return t(Object.hasOwn(NAMES, kind) ? NAMES[kind] : kind)
 }
 
 const PICTURE = { width: 28, height: 18 }
 const pictures = new WeakMap<PatternDefinition, string>()
 
-/** A small picture of a pattern, 28 by 18, drawn with the strokes the drawing draws: a path to stroke. */
-function pictureOf(kind: string): string {
-  const definition = patternDefinition(kind, ownPatterns())
+/** A small picture of what a pattern draws, 28 by 18, drawn with the strokes the drawing draws: a path to stroke. */
+function pictureOf(pattern: Pattern): string {
+  const definition = fillDefinition(pattern)
   if (!definition) return ''
   const known = pictures.get(definition)
   if (known !== undefined) return known
@@ -70,18 +63,18 @@ function pictureOf(kind: string): string {
     { x: width, y: height },
     { x: 0, y: height },
   ]
-  const picture = patternStrokes(box, { kind }, undefined, ownPatterns())
+  const picture = hatchStrokes(box, definition, { spacing: definition.spacing, angle: definition.angle ?? 0 }, { x: 0, y: 0 })
     .map(([a, b]) => `M${at(a)}L${at(b)}`)
     .join('')
   pictures.set(definition, picture)
   return picture
 }
 
-/** A small picture of a pattern, in the colour of the text around it. */
-export function PatternPicture({ kind }: { kind: string }) {
+/** A small picture of a pattern (a preset by its name, or one with sizes of its own), in the colour of the text around it. */
+export function PatternPicture({ pattern }: { pattern: Pattern }) {
   return (
     <svg className="pattern-picture" width="28" height="18" viewBox="0 0 28 18" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" aria-hidden>
-      <path d={pictureOf(kind)} />
+      <path d={pictureOf(pattern)} />
     </svg>
   )
 }
@@ -97,78 +90,63 @@ function withSetting<K extends keyof Pattern>(pattern: Pattern, key: K, value: P
   return next
 }
 
-/** The choice in the list of patterns that makes a new one. */
-const NEW_PATTERN = '+new'
+/** The choice in the list of patterns that stands for a hatch with sizes of its own. */
+const OWN = '\u0000own'
 
 /**
- * The settings of a pattern, as rows: which it is, from a list showing each by its picture and its
- * name (the drawing's own, then those that ship, then a new one, made and shown in the Patterns
- * panel, after `close` has closed the window this is in), and the colour and opacity of its
- * strokes. Its sizes, angle and weight are the pattern's own, set in the Patterns panel (the
- * owner's choice): a fill or a material only gives it colours. The Hatch page of the fill window,
- * and the pattern of a material, which may have none (`none`): the other rows are then left out.
+ * The settings of a hatch, as rows, all of them its own (the owner's choice: a material or a fill
+ * carries its hatch whole, and nothing is kept as a pattern apart): which pattern, from a list of
+ * the presets that ship, each by its picture and its name, which fills in what it draws and its
+ * sizes (`HatchFamily`), changed here, then the colour, opacity and weight of its strokes. The Hatch
+ * page of the fill window, and the hatch of a material, which may have none (`none`): the other
+ * rows are then left out. A fill of a drawing made before, scaling or turning a preset, says so.
  */
-export function HatchRows({ value, onChange, layer, close, none }: { value: Pattern | undefined; onChange: (next: Pattern | undefined) => void; layer?: LayerOption; close?: () => void; none?: boolean }) {
-  const own = useStore((s) => s.doc.patterns)
+export function HatchRows({ value, onChange, layer, none }: { value: Pattern | undefined; onChange: (next: Pattern | undefined) => void; layer?: LayerOption; close?: () => void; none?: boolean }) {
   const kind = value && value.kind !== 'None' ? value.kind : undefined
-  // Its own spacing and angle suit each pattern; choosing another starts from those again.
-  const choose = (next: string) => onChange(withSetting(withSetting(withSetting({ ...(value ?? {}), kind: next }, 'spacing', undefined), 'angle', undefined), 'strokeWidth', undefined))
-  const option = (one: string): SelectOption => ({ value: one, label: nameOf(one), picture: <PatternPicture kind={one} /> })
-  const ownKinds = Object.keys(own ?? {})
+  const own = !!value?.family
+  const family = value && kind ? familyOfFill(value) : null
+  const definition = value && kind ? fillDefinition(value) : undefined
+  // A preset is taken as it is: what was set of the one before goes, its colours stay.
+  const choose = (next: string) => onChange(withSetting(withSetting(withSetting({ ...(value ?? {}), kind: next }, 'spacing', undefined), 'angle', undefined), 'family', undefined))
+  const resize = (next: PatternFamily) => value && onChange(withSetting(withSetting({ ...value, kind: kind ?? 'Lines', family: next as unknown as Pattern['family'] }, 'spacing', undefined), 'angle', undefined))
+  const option = (one: string): SelectOption => ({ value: one, label: nameOf(one), picture: <PatternPicture pattern={{ kind: one }} /> })
   const options: SelectItem[] = [
     ...(none ? [{ value: 'None', label: t('None') }] : []),
-    ...ownKinds.map(option),
+    ...(own && value ? [{ value: OWN, label: t('Custom pattern'), picture: <PatternPicture pattern={value} /> }] : []),
     ...HATCH_PATTERNS.map(option),
-    { value: NEW_PATTERN, label: t('New pattern'), picture: <Plus size={14} /> },
   ]
-  const pick = (next: string) => {
-    if (next === 'None') return onChange(undefined)
-    if (next !== NEW_PATTERN) return choose(next)
-    close?.()
-    openPatternEditor({ onSaved: choose })
-  }
   return (
     <div className="pattern-rows">
       <label className="field">
         <span>{t('Pattern')}</span>
-        <Select className="pattern-choice" aria-label={t('Pattern')} named value={kind ?? 'None'} options={options} onChange={pick} search={t('Find a pattern')} />
+        <Select className="pattern-choice" aria-label={t('Pattern')} named value={own ? OWN : (kind ?? 'None')} options={options} onChange={(next) => (next === 'None' ? onChange(undefined) : next !== OWN && choose(next))} search={t('Find a pattern')} />
       </label>
-      {kind && patternDefinition(kind, own) && (
-        <div className="field">
-          <span />
-          <button
-            type="button"
-            className="text-button pattern-edit"
-            onClick={() => {
-              close?.()
-              // One of the drawing's is changed; one that ships, never: a copy of it is made, and taken.
-              openPatternEditor(own && Object.hasOwn(own, kind) ? { id: kind } : { copyOf: kind, onSaved: choose })
-            }}
-          >
-            <Pencil size={12} /> {t('Edit pattern')}
-          </button>
-        </div>
-      )}
+      {value && kind && definition?.alongWall && <p className="hint">{t('Laid across a wall, as thick as the wall is.')}</p>}
+      {value && kind && family && !definition?.alongWall && <HatchFamily family={family} onChange={resize} />}
       {value && kind && (
         <>
-      <div className="field">
-        <span>{t('Color')}</span>
-        <ColorChoice stored={value.stroke} fallback={HATCH_INK} unset={msg('default')} layer={layer && { ...layer, byDefault: false }} commit={(stroke) => onChange(withSetting(value, 'stroke', stroke as string | undefined))} />
-      </div>
-      <div className="field">
-        <span>{t('Opacity')}</span>
-        {/* Fully opaque is said by saying nothing. */}
-        <OpacitySlider value={value.opacity ?? 1} onChange={(opacity) => onChange(withSetting(value, 'opacity', opacity >= 1 ? undefined : opacity))} />
-      </div>
-      {/* A drawing made before patterns carried their sizes may still give a fill its own: said, and taken off by one click. */}
-      {(value.spacing !== undefined || value.angle !== undefined || value.strokeWidth !== undefined) && (
-        <p className="hint pattern-own-size">
-          {t('Drawn at a size, an angle or a weight of its own, not its pattern’s.')}{' '}
-          <button type="button" className="text-button" onClick={() => onChange(withSetting(withSetting(withSetting(value, 'spacing', undefined), 'angle', undefined), 'strokeWidth', undefined))}>
-            {t('Draw it as its pattern')}
-          </button>
-        </p>
-      )}
+          <div className="field">
+            <span>{t('Color')}</span>
+            <ColorChoice stored={value.stroke} fallback={HATCH_INK} unset={msg('default')} layer={layer && { ...layer, byDefault: false }} commit={(stroke) => onChange(withSetting(value, 'stroke', stroke as string | undefined))} />
+          </div>
+          <div className="field">
+            <span>{t('Opacity')}</span>
+            {/* Fully opaque is said by saying nothing. */}
+            <OpacitySlider value={value.opacity ?? 1} onChange={(opacity) => onChange(withSetting(value, 'opacity', opacity >= 1 ? undefined : opacity))} />
+          </div>
+          <div className="field">
+            <span>{t('Weight')}</span>
+            <WeightChoice value={value.strokeWidth ?? definition?.strokeWidth ?? HATCH_WEIGHT} label={t('Weight of the strokes, as printed')} onPick={(pixels) => onChange(withSetting(value, 'strokeWidth', pixels === null || pixels === HATCH_WEIGHT ? undefined : pixels))} />
+          </div>
+          {/* A drawing made before may scale or turn a preset: said, and taken off by one click. */}
+          {!own && (value.spacing !== undefined || value.angle !== undefined) && (
+            <p className="hint pattern-own-size">
+              {t('Drawn at a size or an angle of its own, not its pattern’s.')}{' '}
+              <button type="button" className="text-button" onClick={() => onChange(withSetting(withSetting(value, 'spacing', undefined), 'angle', undefined))}>
+                {t('Draw it as its pattern')}
+              </button>
+            </p>
+          )}
         </>
       )}
     </div>
@@ -183,32 +161,32 @@ function inkOf(pattern: Pattern, layer: LayerOption | undefined): string {
 
 /**
  * A pattern as it lies over its fill, drawn with the strokes the drawing draws, on a stretch as
- * wide as sixteen of its usual spacings: a spacing made finer or coarser shows as such.
+ * wide as sixteen of its units as it is drawn: a size made finer or coarser shows as such.
  */
 export function HatchPreview({ pattern, background, layer }: { pattern: Pattern | undefined; background: string; layer?: LayerOption }) {
-  const own = useStore((s) => s.doc.patterns)
-  const definition = pattern && patternDefinition(pattern.kind, own)
+  const definition = pattern && fillDefinition(pattern)
   const usual = definition ?? { spacing: 100, angle: 0 }
-  // As wide as sixteen of its units as it is drawn: a spacing asked finer than the pattern can be is drawn at its finest.
-  const width = Math.max(definition ? finestOf(definition) : 0, pattern?.spacing ?? usual.spacing) * 16
+  // Its own sizes, or a preset's, which a fill of a drawing made before may scale: no finer than the pattern is drawn.
+  const width = Math.max(definition ? finestOf(definition) : 0, pattern?.family ? usual.spacing : (pattern?.spacing ?? usual.spacing)) * 16
   const height = width * 0.3
-  const strokes = !pattern ? [] : patternStrokes(
-    [
-      { x: 0, y: 0 },
-      { x: width, y: 0 },
-      { x: width, y: height },
-      { x: 0, y: height },
-    ],
-    pattern,
-    undefined,
-    own,
-  )
+  const strokes = !pattern
+    ? []
+    : patternStrokes(
+        [
+          { x: 0, y: 0 },
+          { x: width, y: 0 },
+          { x: width, y: height },
+          { x: 0, y: height },
+        ],
+        pattern,
+      )
+  const weight = pattern ? (pattern.strokeWidth ?? definition?.strokeWidth ?? HATCH_WEIGHT) : HATCH_WEIGHT
   return (
     // With no colour under it, the strokes are shown on paper: a checkerboard would be read as part of the pattern.
     <div className="hatch-preview" style={swatch(background === 'none' ? '#ffffff' : (resolveColor(useStore.getState().doc, background, layer?.color) ?? background))}>
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid slice" aria-hidden>
         {strokes.map(([a, b], i) => (
-          <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={inkOf(pattern!, layer)} strokeOpacity={pattern!.opacity ?? 1} strokeWidth={Math.max(0.6, (pattern!.strokeWidth ?? HATCH_WEIGHT) * 1.5)} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={inkOf(pattern!, layer)} strokeOpacity={pattern!.opacity ?? 1} strokeWidth={Math.max(0.6, weight * 1.5)} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         ))}
       </svg>
     </div>
@@ -219,7 +197,7 @@ export function HatchPreview({ pattern, background, layer }: { pattern: Pattern 
 export function FillSwatch({ fill, pattern, layer, wide }: { fill: string; pattern?: Pattern; layer?: LayerOption; wide?: boolean }) {
   const doc = useStore((s) => s.doc)
   const hatch = pattern && pattern.kind !== 'None' ? pattern : undefined
-  const picture = hatch && pictureOf(hatch.kind)
+  const picture = hatch && pictureOf(hatch)
   // Wide, it is a thumbnail of what it fills: as large as the pictures of the patterns, the whole of one shown.
   return (
     <i className={wide ? 'fill-swatch wide' : 'fill-swatch'} style={swatch(fill === 'none' ? 'transparent' : (resolveColor(doc, fill, layer?.color) ?? fill))}>
@@ -304,7 +282,7 @@ export function FillChoice(props: {
 
   const own = fill !== undefined || pattern !== undefined
   const { linked, shared, followsLayer } = colorState(doc, color, solid, layer)
-  const patternName = hatch && nameOf(hatch.kind)
+  const patternName = hatch && (hatch.family ? t('Custom pattern') : nameOf(hatch.kind))
   const swatchOf = () => (mixed || kind === 'none' ? <i className="none" /> : <FillSwatch fill={shownFill} pattern={hatch} layer={layer} />)
   const said = mixed ? (
     <em className="faint">{t('Mixed')}</em>

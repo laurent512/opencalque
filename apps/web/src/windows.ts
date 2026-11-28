@@ -1,4 +1,3 @@
-import type { PatternFamily } from '@opencalque/core'
 import { create } from 'zustand'
 
 /**
@@ -26,22 +25,8 @@ interface Windows {
   /** What is asked before it is done (`ask`), while its window is open. */
   question: Question | null
   toast: string | null
-  /** The pattern editor, while it is open (`PatternEditor.tsx`). */
-  patternEditor: PatternEditorStart | null
   /** The placements of an entry of the Components panel (a component, or a model of parametric objects: `entries.ts`) being gone through one by one (`InstanceBar`), and the one shown. */
   browsing: { entry: string; current: string } | null
-}
-
-/**
- * What the pattern editor opens on: a pattern of the drawing to change (`id`), a copy of one that
- * ships (`copyOf`), or a new one, of a family or of shapes; `onSaved` is given its id once saved.
- */
-export interface PatternEditorStart {
-  id?: string
-  copyOf?: string
-  name?: string
-  family?: PatternFamily
-  onSaved?: (id: string) => void
 }
 
 /** Something to be done once the user says yes: what the window says, and the button that does it. */
@@ -53,7 +38,7 @@ export interface Question {
   run: () => void
 }
 
-const CLOSED: Windows = { welcomeOpen: false, preferencesOpen: false, preferencesPage: null, exportOpen: false, exportSelection: false, drawingSettingsOpen: false, aboutOpen: false, feedbackOpen: false, feedbackReport: null, warehouse: null, question: null, toast: null, browsing: null, patternEditor: null }
+const CLOSED: Windows = { welcomeOpen: false, preferencesOpen: false, preferencesPage: null, exportOpen: false, exportSelection: false, drawingSettingsOpen: false, aboutOpen: false, feedbackOpen: false, feedbackReport: null, warehouse: null, question: null, toast: null, browsing: null }
 
 export const useWindows = create<Windows>(() => CLOSED)
 
