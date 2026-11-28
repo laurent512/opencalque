@@ -4,10 +4,12 @@ import {
   buildScene,
   createDocument,
   familyOfFill,
+  ownPattern,
   familyToCopy,
   familyPattern,
   fillDefinition,
   hatchStrokes,
+  patternStrokes,
   PATTERNS,
   primitiveOutlines,
   readPat,
@@ -47,6 +49,25 @@ describe('a fill carrying the sizes of its pattern', () => {
     const family = familyOfFill({ kind: 'Herringbone' })!
     const same = (a: PatternDefinition, b: PatternDefinition) => expect(new Set(strokesOf(a).map(key))).toEqual(new Set(strokesOf(b).map(key)))
     same(fillDefinition({ kind: 'Herringbone', family: family as never })!, PATTERNS.Herringbone)
+  })
+
+  it('stays the pattern it names with its sizes changed; only lines of a .pat file or shapes of the plan make one of its own', () => {
+    expect(ownPattern({ kind: 'Herringbone', family: { type: 'herringbone', length: 600, width: 80, angle: 45 } })).toBe(false)
+    expect(ownPattern({ kind: 'Herringbone' })).toBe(false)
+    expect(ownPattern({ kind: 'Lines', family: { type: 'lineset', angle: 0, lines: [{ angle: 0, gap: 3 }] } })).toBe(true)
+    expect(ownPattern({ kind: 'Gravel', family: { type: 'shapes', width: 10, height: 10, offset: 0, angle: 0, strokes: [] } })).toBe(true)
+  })
+
+  it('gives the sizes a fill of a drawing made before drew a preset at, scaled and turned, and draws them so', () => {
+    // Planks 1200 by 150, drawn 120 wide and turned a quarter.
+    const family = familyOfFill({ kind: 'Planks', spacing: 120, angle: 90 })
+    expect(family).toEqual({ type: 'bond', length: 960, height: 120, offset: 1 / 3, angle: 90 })
+    // The same strokes, to a hundredth of a mm, over a box whose sides fall on no joint.
+    const box = [{ x: 7, y: 11 }, { x: 2993, y: 11 }, { x: 2993, y: 2989 }, { x: 7, y: 2989 }]
+    const key = ([p, q]: [Vec2, Vec2]) => [p, q].map((v) => `${v.x.toFixed(2)},${v.y.toFixed(2)}`).sort().join(' ')
+    expect(new Set(patternStrokes(box, { kind: 'Planks', family: family as never }).map(key))).toEqual(new Set(patternStrokes(box, { kind: 'Planks', spacing: 120, angle: 90 }).map(key)))
+    // A preset of no family is scaled as a whole, by its spacing.
+    expect(familyOfFill({ kind: 'Gravel', spacing: 500 })).toBeNull()
   })
 
   it('takes neither the spacing nor the angle a fill of a drawing made before gave its preset', () => {

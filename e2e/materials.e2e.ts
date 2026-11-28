@@ -219,7 +219,7 @@ test('selects the walls of one material and thickness, then every wall of that m
   await expect(selected).toHaveText([/Wall 3/, /Wall 2/, /Wall 1/])
 })
 
-test('says when a material of a drawing made before draws its pattern at a size of its own, and draws it as its pattern on a click', async ({ page }) => {
+test('shows a material of a drawing made before, whose pattern was scaled and turned, at the sizes it is drawn at', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)
   await openEditor(page)
@@ -229,13 +229,16 @@ test('says when a material of a drawing made before draws its pattern at a size 
   await page.locator('.rail-tab[title="Materials"]').click()
   const panel = page.locator('[data-panel="materials"]')
   await panel.locator('.row.material').filter({ has: page.locator('.material-name', { hasText: /^Oak$/ }) }).click()
-  // No row to set them: only what says they are its own, and the way back to the pattern's.
-  await expect(panel.locator('.field', { hasText: 'Spacing' })).toHaveCount(0)
-  await expect(panel.locator('.pattern-own-size')).toBeVisible()
-  await panel.getByRole('button', { name: 'Draw it as its pattern' }).click()
-  await expect(panel.locator('.pattern-own-size')).toHaveCount(0)
+  // Planks of 1200 by 150 drawn 120 mm wide: 960 long, and turned a quarter.
+  await expect(panel.locator('.pattern-choice')).toContainText('Planks')
+  await expect(panel.locator('.field', { hasText: 'Length' }).locator('input')).toHaveValue(/960/)
+  await expect(panel.locator('.field', { hasText: 'Course' }).locator('input')).toHaveValue(/120/)
+  await expect(panel.locator('.field', { hasText: 'Angle' }).locator('input')).toHaveValue(/90/)
+  // Changed, it carries its sizes, and the scale and the turn of before go.
+  await panel.locator('.field', { hasText: 'Length' }).locator('input').fill('1000')
+  await panel.locator('.field', { hasText: 'Length' }).locator('input').press('Enter')
   const doc = await saved(page)
-  expect(doc.materials.oak.pattern).toEqual({ kind: 'Planks' })
+  expect(doc.materials.oak.pattern).toEqual({ kind: 'Planks', family: { type: 'bond', length: 1000, height: 120, offset: 1 / 3, angle: 90 } })
 })
 
 test('drags a material from its panel onto a wall or a shape, showing it there while it is dragged', async ({ page }) => {

@@ -1,31 +1,36 @@
 import { useEffect, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
-import { BOND_OFFSETS, FAMILY_STARTS, readPat, SCATTER_SHAPES, type MillimetreLines, type PatFilePattern, type PatternFamily } from '@opencalque/core'
+import { BOND_OFFSETS, readPat, SCATTER_SHAPES, type MillimetreLines, type PatFilePattern, type PatternFamily } from '@opencalque/core'
 import { msg, t } from './i18n'
 import { platform } from './platform'
 import { Select } from './Select'
-import { Field, YesNo } from './ui'
+import { Field } from './ui'
 import { formatAngle, formatNumber, parseLength } from './units'
 import { toast } from './windows'
 
 /*
- * The settings of what a hatch draws, with its sizes: a family of pattern (bricks, herringbone, a
- * scatter of stones, the lines of a .pat file…) and its sizes in mm, each in a field of its own.
- * Shown where a hatch is set, under its pattern: a material's settings and the fill window. A
- * pattern that ships fills them in; changed, they are the material's or the fill's own (`family`).
+ * The sizes of a hatch, under the pattern chosen: a pattern is what it draws (bricks, a
+ * herringbone, pebbles), and its sizes are its parameters (the owner's choice), each in a field of
+ * its own. A pattern that ships fills them in; changed, they are the material's or the fill's own
+ * (`family`). A .pat file gives a pattern of its own, its families of lines one per row.
  */
 
-/** The families offered, by what they make. 'shapes' is offered only for a hatch already made of shapes (one that ships, or shapes of the plan). */
-const FAMILIES: [type: PatternFamily['type'], name: string][] = [
-  ['bond', msg('Bricks, tiles or planks')],
-  ['herringbone', msg('Herringbone')],
-  ['basketweave', msg('Basketweave')],
-  ['hexagons', msg('Hexagons')],
-  ['lines', msg('Lines')],
-  ['scatter', msg('Scattered stones or dots')],
-  ['lineset', msg('Families of lines')],
-  ['shapes', msg('Shapes in a tile')],
-]
+/** What a pattern of its own is called, by what it is made of: those that ship go by their own names. */
+const OWN_NAMES: Record<PatternFamily['type'], string> = {
+  lineset: msg('Pattern of a .pat file'),
+  shapes: msg('Shapes from the plan'),
+  scatter: msg('Scattered stones or dots'),
+  bond: msg('Bricks, tiles or planks'),
+  herringbone: msg('Herringbone'),
+  basketweave: msg('Basketweave'),
+  hexagons: msg('Hexagons'),
+  lines: msg('Lines'),
+}
+
+/** The name of a pattern of a fill's own (`ownPattern`): that of the .pat pattern it was read from, else by what it is made of. */
+export function ownName(family: PatternFamily): string {
+  return family.type === 'lineset' && family.name ? family.name : t(OWN_NAMES[family.type] ?? OWN_NAMES.lines)
+}
 
 const OFFSETS: [offset: number, name: string][] = [
   [BOND_OFFSETS[1], msg('Half')],
@@ -44,61 +49,50 @@ const SHAPES: Record<(typeof SCATTER_SHAPES)[number], string> = {
 const INCH = 25.4
 
 /** A .pat file read: its patterns, the one taken, and the unit its numbers are in. */
-interface PatFile {
+export interface PatFile {
   patterns: PatFilePattern[]
   picked: number
   unit: 'mm' | 'inch'
 }
 
-/** The lines of the pattern taken from a .pat file, in mm. */
-function linesOf(file: PatFile): MillimetreLines[] {
+/** The pattern taken from a .pat file, its lines in mm, under its name. */
+export function patFamily(file: PatFile, angle = 0): PatternFamily {
   const scale = file.unit === 'inch' ? INCH : 1
-  return file.patterns[file.picked].lines.map((line) => ({
+  const picked = file.patterns[file.picked]
+  const lines: MillimetreLines[] = picked.lines.map((line) => ({
     angle: line.angle,
     gap: line.gap * scale,
     ...(line.origin ? { origin: [line.origin[0] * scale, line.origin[1] * scale] } : {}),
     ...(line.shift ? { shift: line.shift * scale } : {}),
     ...(line.dashes ? { dashes: line.dashes.map((length) => length * scale) } : {}),
   }))
+  return { type: 'lineset', angle, lines, ...(picked.name ? { name: picked.name } : {}) }
+}
+
+/** Asks for a .pat file and reads it: its patterns, the first taken. Nothing when none is chosen or found. */
+export async function openPat(): Promise<PatFile | null> {
+  const opened = await platform.open(['pat'])
+  if (!opened) return null
+  const { patterns, unit } = readPat(opened.content)
+  if (patterns.length === 0) {
+    toast(t('No pattern found in {name}', { name: opened.name }))
+    return null
+  }
+  return { patterns, picked: 0, unit: unit ?? 'mm' }
 }
 
 /**
- * What a hatch draws: the family it is made of, its sizes and its angle, and a .pat file to take
- * one from (another of its patterns may then be taken, and the unit it is in said). Each change is
- * given at once to `onChange`.
+ * The sizes of a hatch drawn from a family, its angle, and, for one just read from a .pat file
+ * (`file`), which of its patterns and the unit it is in. Each change is given at once to `onChange`.
  */
-export function HatchFamily({ family, onChange }: { family: PatternFamily; onChange: (family: PatternFamily) => void }) {
-  const [file, setFile] = useState<PatFile | null>(null)
+export function HatchFamily({ family, onChange, file, take }: { family: PatternFamily; onChange: (family: PatternFamily) => void; file: PatFile | null; take: (file: PatFile) => void }) {
   const set = (patch: Partial<PatternFamily>) => onChange({ ...family, ...patch } as PatternFamily)
-  const take = (next: PatFile) => {
-    setFile(next)
-    onChange({ type: 'lineset', angle: family.angle, lines: linesOf(next) })
-  }
-  const importPat = async () => {
-    const opened = await platform.open(['pat'])
-    if (!opened) return
-    const { patterns, unit } = readPat(opened.content)
-    if (patterns.length === 0) return toast(t('No pattern found in {name}', { name: opened.name }))
-    take({ patterns, picked: 0, unit: unit ?? 'mm' })
-  }
   return (
     <div className="hatch-family">
-      <label className="field">
-        <span>{t('Made of')}</span>
-        <Select
-          aria-label={t('Made of')}
-          value={family.type}
-          options={FAMILIES.filter(([type]) => type !== 'shapes' || family.type === 'shapes').map(([type, label]) => ({ value: type, label: t(label) }))}
-          onChange={(type) => {
-            setFile(null)
-            onChange({ ...(FAMILY_STARTS as Record<string, PatternFamily>)[type], angle: family.angle } as PatternFamily)
-          }}
-        />
-      </label>
       {file && family.type === 'lineset' && (
         <>
           <label className="field">
-            <span>{t('Pattern')}</span>
+            <span>{t('In the file')}</span>
             <Select
               aria-label={t('Pattern of the file')}
               value={String(file.picked)}
@@ -123,12 +117,6 @@ export function HatchFamily({ family, onChange }: { family: PatternFamily; onCha
       )}
       <FamilyFields family={family} set={set} />
       <Field label={t('Angle')} numeric suffix="°" value={family.angle} onCommit={(angle: number) => set({ angle })} />
-      <div className="field">
-        <span />
-        <button type="button" className="text-button pattern-import" onClick={importPat}>
-          {t('Import .pat…')}
-        </button>
-      </div>
     </div>
   )
 }
@@ -139,18 +127,9 @@ function FamilyFields({ family, set }: { family: PatternFamily; set: (patch: Par
     <Field key={key} label={t(label)} numeric length min={0.5} value={value} onCommit={(next: number) => next > 0 && set({ [key]: next } as Partial<PatternFamily>)} />
   )
   switch (family.type) {
+    // Lines and cross-hatch are two patterns, and stay so: nothing here makes the one the other (the owner's choice).
     case 'lines':
-      return (
-        <>
-          {length(msg('Gap'), family.gap, 'gap')}
-          <div className="field">
-            <span>{t('Crossed')}</span>
-            <YesNo label={t('Crossed')} value={!!family.crossed} onChange={(crossed) => set({ crossed })} />
-          </div>
-          <Field label={t('Dash')} numeric length optional value={family.dash ?? ''} placeholder={t('full line')} onCommit={(dash: number | undefined) => set({ dash: dash && dash > 0 ? dash : undefined, space: dash && dash > 0 ? (family.space ?? dash / 2) : undefined })} />
-          {family.dash ? length(msg('Space'), family.space ?? family.dash / 2, 'space') : null}
-        </>
-      )
+      return length(msg('Gap'), family.gap, 'gap')
     case 'bond':
       return (
         <>

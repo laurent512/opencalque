@@ -1,6 +1,6 @@
 import { ellipseArc, type Vec2 } from './geometry'
 import type { Primitive } from './primitives'
-import { patternDefinition, type PatternDefinition, type PatternLines } from './patterns'
+import { finestOf, patternDefinition, type PatternDefinition, type PatternLines } from './patterns'
 
 /*
  * What the pattern creator makes patterns of. A family is a kind of pattern with its sizes in mm
@@ -28,7 +28,7 @@ export type PatternFamily =
   | { type: 'hexagons'; size: number; angle: number }
   | { type: 'scatter'; shape: (typeof SCATTER_SHAPES)[number]; size: number; gap: number; seed: number; angle: number }
   | { type: 'shapes'; width: number; height: number; offset: number; angle: number; strokes: number[][] }
-  | { type: 'lineset'; angle: number; lines: MillimetreLines[] }
+  | { type: 'lineset'; angle: number; lines: MillimetreLines[]; name?: string }
 
 export type FamilyType = PatternFamily['type']
 
@@ -338,9 +338,51 @@ export function fillDefinition(pattern: { kind: string; family?: Record<string, 
 
 const FAMILY_TYPES = new Set(['lines', 'bond', 'herringbone', 'basketweave', 'hexagons', 'scatter', 'shapes', 'lineset'])
 
-/** The family a fill's pattern is drawn from, to be shown and changed: its own, or that of the preset it names. */
-export function familyOfFill(pattern: { kind: string; family?: Record<string, unknown> }): PatternFamily | null {
+/**
+ * The family whose sizes a pattern that ships is given by, when it has one (bricks: a length and a
+ * course; lines: a gap): its sizes are then those of that family, changed in its fields. A pattern
+ * of none (pebbles, grain, double lines…) is only made larger or smaller as a whole, and turned
+ * (the fill's `spacing` and `angle`). Either way it stays that pattern (the owner's choice: a
+ * pattern is what it draws, its sizes are its parameters).
+ */
+export function sizedFamily(kind: string): PatternFamily | null {
+  return Object.hasOwn(SHIPPED_FAMILIES, kind) ? SHIPPED_FAMILIES[kind] : null
+}
+
+/** Whether a fill's pattern is no longer the preset it names but one of its own: lines read from a .pat file, shapes of the plan. */
+export function ownPattern(pattern: { kind: string; family?: Record<string, unknown> }): boolean {
+  const family = pattern.family
+  return !!family && FAMILY_TYPES.has(String(family.type)) && family.type !== sizedFamily(pattern.kind)?.type
+}
+
+/**
+ * The family a fill's pattern is drawn from, to be shown and changed: its own, or that of the
+ * preset it names, at the size and angle a fill of a drawing made before gave it. None for a preset
+ * that has no family (`sizedFamily`).
+ */
+export function familyOfFill(pattern: { kind: string; spacing?: number; angle?: number; family?: Record<string, unknown> }): PatternFamily | null {
   if (pattern.family && FAMILY_TYPES.has(String(pattern.family.type))) return pattern.family as PatternFamily
-  const shipped = patternDefinition(pattern.kind)
-  return shipped ? familyToCopy(pattern.kind, shipped) : null
+  const family = sizedFamily(pattern.kind)
+  const definition = patternDefinition(pattern.kind)
+  if (!family || !definition) return null
+  const scale = pattern.spacing === undefined ? 1 : Math.max(finestOf(definition), pattern.spacing) / definition.spacing
+  return scaledFamily(family, scale, pattern.angle ?? family.angle)
+}
+
+/** A family of lines, bricks, a herringbone, a basketweave or hexagons with its sizes multiplied by `scale`, turned by `angle`. */
+function scaledFamily(family: PatternFamily, scale: number, angle: number): PatternFamily {
+  const by = (value: number) => round(value * scale)
+  switch (family.type) {
+    case 'lines':
+      return { ...family, angle, gap: by(family.gap), ...(family.dash ? { dash: by(family.dash), space: by(family.space ?? family.dash / 2) } : {}) }
+    case 'bond':
+      return { ...family, angle, length: by(family.length), height: by(family.height) }
+    case 'herringbone':
+      return { ...family, angle, length: by(family.length), width: by(family.width) }
+    case 'basketweave':
+    case 'hexagons':
+      return { ...family, angle, size: by(family.size) }
+    default:
+      return { ...family, angle }
+  }
 }

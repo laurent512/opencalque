@@ -395,11 +395,11 @@ test('sets a hatch whole where it is used: a preset fills in its pattern and siz
   await page.locator('.fill-menu .pattern-choice').click()
   await page.getByPlaceholder('Find a pattern').fill('herring')
   await page.getByRole('listbox').getByRole('option', { name: 'Herringbone', exact: true }).click()
-  await expect(menu.locator('.field', { hasText: 'Made of' })).toContainText('Herringbone')
+  // A herringbone's sizes are its parameters: changed, it is still a herringbone, nor is there anything to make it another pattern.
+  await expect(menu.locator('.field', { hasText: 'Made of' })).toHaveCount(0)
   await menu.locator('.field', { hasText: 'Length' }).locator('input').fill('600')
   await menu.locator('.field', { hasText: 'Length' }).locator('input').press('Enter')
-  // Its sizes changed, it is a pattern of its own.
-  await expect(menu.locator('.pattern-choice')).toContainText('Custom pattern')
+  await expect(menu.locator('.pattern-choice')).toContainText('Herringbone')
   await menu.locator('.field', { hasText: 'Weight' }).locator('.weight-now').click()
   await page.locator('.weight-option', { hasText: '0.35 mm' }).click()
   await page.keyboard.press('Control+s')
@@ -416,6 +416,8 @@ test('sets a hatch whole where it is used: a preset fills in its pattern and siz
   const file = [';%UNITS=MM', '*MYHATCH, Two ways', '45, 0,0, 0,6', '135, 0,0, 0,6, 4,-2', '*OTHER', '0, 0,0, 0,3'].join(String.fromCharCode(10))
   await choose(page, () => menu.getByRole('button', { name: 'Import .pat…' }).click(), 'mine.pat', file)
   await expect(menu.locator('.pattern-line-row:not(.head)')).toHaveCount(2)
+  // A pattern of its own, under the name the file gives it.
+  await expect(menu.locator('.pattern-choice')).toContainText('MYHATCH')
   await page.keyboard.press('Escape')
   await page.keyboard.press('Control+s')
   await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(2)
@@ -428,7 +430,7 @@ test('sets a hatch whole where it is used: a preset fills in its pattern and siz
   await page.getByRole('menuitem', { name: /Make into a material/ }).click()
   const panel = page.locator('[data-panel="materials"]')
   await expect(panel.locator('.drill-title')).toHaveText('Material 1')
-  await expect(panel.locator('.field', { hasText: 'Made of' })).toContainText('Shapes in a tile')
+  await expect(panel.locator('.pattern-choice')).toContainText('Shapes from the plan')
   await page.keyboard.press('Control+s')
   await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(3)
   saved = JSON.parse(await page.evaluate(() => (window as any).saves.at(-1)))
@@ -479,8 +481,9 @@ test('gives the next shapes a line colour and a hatch from the bar above the too
   // A pattern chosen from a list opened in the fill window leaves the fill window open.
   await pickIn(page, page.locator('.fill-menu .pattern-choice'), 'Pebbles')
   await expect(page.locator('.fill-menu')).toHaveCount(1)
-  // What it draws and its sizes are the fill's own, filled in by the preset.
-  await expect(page.locator('.fill-menu .field', { hasText: 'Made of' })).toContainText('Shapes in a tile')
+  // Pebbles have no sizes of their own to set apart: one size for the whole of them, and an angle.
+  await expect(page.locator('.fill-menu .field', { hasText: 'Size' }).locator('input')).toHaveValue(/250/)
+  await expect(page.locator('.fill-menu .field', { hasText: 'Angle' })).toHaveCount(1)
   await page.keyboard.press('Control+s')
   await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
   const saved = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
