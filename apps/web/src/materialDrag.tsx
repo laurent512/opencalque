@@ -1,7 +1,7 @@
 import { useEffect, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
-import { arcOf, buildScene, hitTest, leavesOf, type Document, type Node, type Op, type SceneItem } from '@opencalque/core'
+import { arcOf, buildScene, hitTest, leavesOf, pointInPolygon, type Vec2, type Document, type Node, type Op, type SceneItem } from '@opencalque/core'
 import { registry } from './extensions'
 import { FillSwatch } from './FillChoice'
 import { materialInOps, materialLook, unfilledPatch } from './materials'
@@ -66,6 +66,26 @@ export function materialDropOps(doc: Document, material: string, ids: string[]):
   return ops.length > materialInOps(doc, material).length ? ops : []
 }
 
+/**
+ * The room whose floor the point is on, the topmost of those, inside groups too: floors are left out
+ * of what the pointer finds (`hitTest`), so that a click on one picks what lies on it.
+ */
+function floorAt(scene: SceneItem[], p: Vec2, doc: Document, groupScenes: Map<string, SceneItem[]>): SceneItem | null {
+  for (let i = scene.length - 1; i >= 0; i--) {
+    const item = scene[i]
+    const node = doc.nodes[item.id]
+    if (item.locked || !node) continue
+    if (node.type === 'group') {
+      let inner = groupScenes.get(item.id)
+      if (!inner) groupScenes.set(item.id, (inner = buildScene(doc, item.id, registry)))
+      const found = floorAt(inner, p, doc, groupScenes)
+      if (found) return found
+    }
+    if (node.type === 'room' && item.prims.some((prim) => prim.kind === 'path' && prim.backdrop === 'floor' && prim.closed && pointInPolygon(p, prim.points))) return item
+  }
+  return null
+}
+
 /** The canvas the plan is drawn on, and where it is on the screen. */
 const canvasBox = () => document.querySelector<HTMLCanvasElement>('.stage canvas.canvas')?.getBoundingClientRect()
 
@@ -115,6 +135,8 @@ export function pressMaterial(e: ReactPointerEvent, material: string, name: stri
         if (!inner) groupScenes.set(hit.id, (inner = buildScene(doc, hit.id, registry)))
         hit = hitTest(inner, world, tolerance)
       }
+      // A floor is passed through by the pointer, to pick what lies on it: here it is what is wanted, under whatever takes nothing.
+      if (!hit || !takes(doc.nodes[hit.id])) hit = floorAt(scene, world, doc, groupScenes) ?? hit
       // On something selected, a group selected or what is in one, the whole selection takes it, what its groups hold included.
       const selected = top && (s.selection.includes(top.id) || (hit && s.selection.includes(hit.id)))
       if (selected) ids = s.selection.flatMap((id) => (doc.nodes[id]?.type === 'group' ? leavesOf(doc, id).map((leaf) => leaf.id) : [id])).filter((id) => takes(doc.nodes[id]))

@@ -286,6 +286,17 @@ test('drags a material from its panel onto a wall or a shape, showing it there w
   doc = await saved(page)
   expect(Object.values<any>(doc.nodes).some((n) => n.type === 'group')).toBe(true)
   expect(wall().material).toBe('steel')
+  // On a room, anywhere on its floor, not only on its name.
+  await page.keyboard.press('Control+a')
+  await page.keyboard.press('Delete')
+  await drawWall(page, [300, 200], [700, 200])
+  await drawWall(page, [700, 200], [700, 500])
+  await drawWall(page, [700, 500], [300, 500])
+  await drawWall(page, [300, 500], [300, 200])
+  await expect(objectRows(page).filter({ hasText: /Room/ })).toHaveCount(1)
+  await drag('Oak parquet', [400, 260])
+  doc = await saved(page)
+  expect(Object.values<any>(doc.nodes).find((n) => n.type === 'room').material).toBe('oak-parquet')
   // A click without moving still shows its settings.
   await row('Brick').click()
   await expect(panel.locator('.drill-title')).toHaveText('Brick')
