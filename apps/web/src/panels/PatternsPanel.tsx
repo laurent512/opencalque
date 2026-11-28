@@ -37,7 +37,7 @@ import { addPattern, openPattern, useDrill, type PatFile } from './drill'
 
 /*
  * The Patterns panel: the patterns a fill can be hatched with, the drawing's own first, then those
- * that ship. A click on one shows its settings in the panel, in place of the list: those of the
+ * that ship, in one list. A click on one shows its settings in the panel, in place of the list: those of the
  * drawing are made of a family with its sizes (bricks, herringbone, a scatter of stones…), of
  * shapes drawn on the plan (Object › Make into a pattern), or of the lines of a .pat file of CAD
  * programs, each change applied at once; one that ships is shown, to be copied and changed. Under
@@ -177,19 +177,10 @@ function PatternList() {
           <MoreMenu title={t('More actions')} actions={[{ label: t('Import .pat…'), icon: <FileInput size={14} />, run: importPat }]} />
         </span>
       </PanelActions>
-      <h4 className="pattern-group">{t('This drawing')}</h4>
-      {own.length === 0 && (
-        <>
-          <p className="hint">{t('No patterns of its own yet: make one of bricks, tiles, stones or lines, or take one from a .pat file.')}</p>
-          <button className="text-button" onClick={add}>
-            {t('New pattern')}
-          </button>
-        </>
-      )}
+      {/* One list, not told apart (the owner's choice): those made in this drawing first, as they are the ones being worked on. */}
       {own.map((pattern) => (
         <PatternRow key={pattern.id} kind={pattern.id} uses={usesOf(doc, pattern.id)} onDelete={() => remove(doc, pattern)} />
       ))}
-      <h4 className="pattern-group">{t('Built in')}</h4>
       {HATCH_PATTERNS.map((kind) => (
         <PatternRow key={kind} kind={kind} />
       ))}
@@ -218,7 +209,7 @@ function ShippedPattern({ kind }: { kind: string }) {
     <section className="section untitled pattern-settings">
       <Back title={nameOf(kind)} />
       <PatternPreview made={{ ...definition, angle: definition.angle ?? 0 }} />
-      <p className="hint">{t('This pattern comes with OpenCalque. Make a copy of it to change its sizes.')}</p>
+      <p className="hint">{t('Make a copy of this pattern to change its sizes.')}</p>
       {family && (
         <button className="text-button drill-action" onClick={copy}>
           <Copy size={13} /> {t('Make a copy')}

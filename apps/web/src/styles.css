@@ -6531,7 +6531,7 @@ button.feedback-thumb:focus-visible {
   white-space: nowrap;
 }
 
-/* A pattern or a material on its row, opened by a click; the group headings of the Patterns panel */
+/* A pattern or a material on its row, opened by a click */
 .row.pattern-row,
 .row.material {
   cursor: pointer;
@@ -6549,13 +6549,6 @@ button.feedback-thumb:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.pattern-group {
-  margin: 10px 8px 2px 18px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
 }
 
 /* The settings of one pattern or material, in place of the list: back to it, then the name */

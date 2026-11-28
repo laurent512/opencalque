@@ -115,8 +115,8 @@ export function HatchRows({ value, onChange, layer, close, none }: { value: Patt
   const ownKinds = Object.keys(own ?? {})
   const options: SelectItem[] = [
     ...(none ? [{ value: 'None', label: t('None') }] : []),
-    ...(ownKinds.length > 0 ? [{ group: t('This drawing'), options: ownKinds.map(option) }] : []),
-    { group: t('Built in'), options: HATCH_PATTERNS.map(option) },
+    ...ownKinds.map(option),
+    ...HATCH_PATTERNS.map(option),
     { value: NEW_PATTERN, label: t('New pattern'), picture: <Plus size={14} /> },
   ]
   const pick = (next: string) => {
