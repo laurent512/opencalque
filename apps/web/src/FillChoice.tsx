@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Layers, Link2, Pencil, Plus } from 'lucide-react'
-import { HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternDefinition, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern } from '@opencalque/core'
+import { finestOf, HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternDefinition, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern } from '@opencalque/core'
 import { openPatternEditor } from './PatternEditor'
 import { Select, type SelectItem, type SelectOption } from './Select'
 import { ColorChoice, ColorPanel, colorState, lastColor, swatch, type LayerOption } from './ColorChoice'
@@ -187,8 +187,10 @@ function inkOf(pattern: Pattern, layer: LayerOption | undefined): string {
  */
 export function HatchPreview({ pattern, background, layer }: { pattern: Pattern | undefined; background: string; layer?: LayerOption }) {
   const own = useStore((s) => s.doc.patterns)
-  const usual = (pattern && patternDefinition(pattern.kind, own)) ?? { spacing: 100, angle: 0 }
-  const width = (pattern?.spacing ?? usual.spacing) * 16
+  const definition = pattern && patternDefinition(pattern.kind, own)
+  const usual = definition ?? { spacing: 100, angle: 0 }
+  // As wide as sixteen of its units as it is drawn: a spacing asked finer than the pattern can be is drawn at its finest.
+  const width = Math.max(definition ? finestOf(definition) : 0, pattern?.spacing ?? usual.spacing) * 16
   const height = width * 0.3
   const strokes = !pattern ? [] : patternStrokes(
     [

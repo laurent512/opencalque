@@ -225,8 +225,12 @@ function eachTile(tile: PatternTile, step: number, [x0, x1, y0, y1]: number[], v
   return true
 }
 
-/** The strokes of a pattern covering a shape, as pairs of points, before they are clipped to it, at a spacing and an angle. */
-export function hatchStrokes(shape: Vec2[], definition: PatternDefinition, params: { spacing: number; angle: number }, frame: Transform): [Vec2, Vec2][] {
+/**
+ * The strokes of a pattern covering a shape, as pairs of points, before they are clipped to it, at a
+ * spacing and an angle. `drawn` is told the size one unit was drawn at, in mm: no finer than the
+ * pattern's finest, and widened over a shape too large for its strokes, so not always the spacing asked.
+ */
+export function hatchStrokes(shape: Vec2[], definition: PatternDefinition, params: { spacing: number; angle: number }, frame: Transform, drawn?: { step: number }): [Vec2, Vec2][] {
   if (shape.length < 3 || !(params.spacing > 0)) return []
   const turn = (((frame.rotation ?? 0) + params.angle) * Math.PI) / 180
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
@@ -268,6 +272,7 @@ export function hatchStrokes(shape: Vec2[], definition: PatternDefinition, param
     if (widened > 60) return []
     step *= 2
   }
+  if (drawn) drawn.step = step
 
   const strokes: [Vec2, Vec2][] = []
   for (const { family, d, n, flip, origin, across, along } of families) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { HATCH_LIMIT, HATCH_PATTERNS, hatchStrokes, PATTERNS, patternDefinition, patternStrokes, PatternSchema, previewOf } from '../src'
+import { standardRegistry } from '../../warehouse/src'
+import { applyOps, buildScene, createDocument, HATCH_LIMIT, HATCH_PATTERNS, hatchStrokes, PATTERNS, patternDefinition, patternStrokes, PatternSchema, previewOf } from '../src'
 
 const square = (size: number) => [
   { x: 0, y: 0 },
@@ -58,5 +59,22 @@ describe('the patterns a fill can have', () => {
   it('are all named where models are told which there are', () => {
     const told = PatternSchema.shape.kind.description ?? ''
     for (const kind of HATCH_PATTERNS) expect(told, kind).toContain(`'${kind}'`)
+  })
+})
+
+describe('how far apart the strokes of a fill lie', () => {
+  const room = (pattern: Record<string, unknown>, size = 2000) =>
+    applyOps(createDocument(), [{ op: 'add_node', node: { type: 'rect', id: 'r', parent: 'page_1', x: 0, y: 0, width: size, height: size, style: { fill: '#ffffff', pattern } } as never }])
+  const pitches = (doc: ReturnType<typeof room>) => new Set(buildScene(doc, 'page_1', standardRegistry())[0].prims.flatMap((p) => (p.kind === 'path' && p.texture ? [p.pitch] : [])))
+
+  it('is as the pattern is drawn: a spacing asked finer than its finest is drawn at its finest, and said so', () => {
+    // Dots asked 10 mm apart: drawn 40 mm apart, their finest, and the canvas told 40, not 10, which it faded away.
+    expect(pitches(room({ kind: 'Dots', spacing: 10 }))).toEqual(new Set([PATTERNS.Dots.finest]))
+  })
+
+  it('follows the widening over a shape too large for its strokes', () => {
+    const small = [...pitches(room({ kind: 'Concrete' }, 1000))][0]!
+    const large = [...pitches(room({ kind: 'Concrete' }, 8000))][0]!
+    expect(large).toBeGreaterThan(small)
   })
 })
