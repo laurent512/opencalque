@@ -24,9 +24,11 @@ interface Drill {
   file: PatFile | null
   /** A material of the drawing shown in the Materials panel. */
   material: string | null
+  /** What the list of patterns is searched for, kept while a pattern is shown and the list comes back. */
+  patternSearch: string
 }
 
-export const useDrill = create<Drill>(() => ({ pattern: null, file: null, material: null }))
+export const useDrill = create<Drill>(() => ({ pattern: null, file: null, material: null, patternSearch: '' }))
 
 /** Shows a pattern's settings in the Patterns panel, opening the panel. */
 export function openPattern(id: string, file: PatFile | null = null): void {

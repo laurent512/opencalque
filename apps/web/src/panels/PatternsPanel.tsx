@@ -163,10 +163,19 @@ function remove(doc: Document, pattern: DrawingPattern, then?: () => void): void
   ask({ title: t('Delete the pattern {name}?', { name: pattern.name }), message: t('What is hatched with it keeps its colour, without a pattern.'), action: t('Delete'), run })
 }
 
+/** A name as it is searched: in lower case and without its accents, so that "beton" finds "Béton". */
+const searchable = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+
 function PatternList() {
   const doc = useSettledDoc()
+  const search = useDrill((s) => s.patternSearch)
+  const setSearch = (patternSearch: string) => useDrill.setState({ patternSearch })
   const own = Object.values(doc.patterns ?? {})
   const add = () => openPattern(addPattern())
+  const wanted = searchable(search.trim())
+  const shown = (kind: string) => wanted === '' || searchable(nameOf(kind)).includes(wanted)
+  const ownShown = own.filter((pattern) => shown(pattern.id))
+  const shippedShown = HATCH_PATTERNS.filter(shown)
   return (
     <section className="section untitled patterns-panel">
       <PanelActions>
@@ -177,11 +186,21 @@ function PatternList() {
           <MoreMenu title={t('More actions')} actions={[{ label: t('Import .pat…'), icon: <FileInput size={14} />, run: importPat }]} />
         </span>
       </PanelActions>
+      <input
+        className="panel-search"
+        type="search"
+        placeholder={t('Search the patterns…')}
+        aria-label={t('Search the patterns…')}
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        onKeyDown={(e) => e.key === 'Escape' && search && (e.stopPropagation(), setSearch(''))}
+      />
+      {ownShown.length + shippedShown.length === 0 && <p className="hint">{t('Nothing matches.')}</p>}
       {/* One list, not told apart (the owner's choice): those made in this drawing first, as they are the ones being worked on. */}
-      {own.map((pattern) => (
+      {ownShown.map((pattern) => (
         <PatternRow key={pattern.id} kind={pattern.id} uses={usesOf(doc, pattern.id)} onDelete={() => remove(doc, pattern)} />
       ))}
-      {HATCH_PATTERNS.map((kind) => (
+      {shippedShown.map((kind) => (
         <PatternRow key={kind} kind={kind} />
       ))}
     </section>

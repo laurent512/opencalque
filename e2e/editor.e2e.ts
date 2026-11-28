@@ -416,6 +416,10 @@ test('makes patterns of its own in the Patterns panel, from a family, a .pat fil
   const rows = panel.locator('.row.pattern-row')
   await expect(rows).toHaveCount(20)
   await expect(rows.first()).toContainText('Myhatch1')
+  // Searched by name, whatever the case and the accents.
+  await panel.locator('.panel-search').fill('BRIC')
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('Bricks')
   // One that ships is shown, and copied to be changed.
   await rows.filter({ hasText: 'Bricks' }).click()
   await panel.getByRole('button', { name: 'Make a copy' }).click()

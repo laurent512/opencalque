@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, useEffect, type FunctionComponent, type ReactNode } from 'react'
-import { BrickWall, Component, Hash, Files, Layers as LayersIcon, ListTree, Palette, RulerDimensionLine, SlidersHorizontal, Sparkles, X, type LucideIcon } from 'lucide-react'
+import { BrickWall, Component, createLucideIcon, Files, Layers as LayersIcon, ListTree, Palette, RulerDimensionLine, SlidersHorizontal, Sparkles, X, type LucideIcon } from 'lucide-react'
 import { DockviewReact, getPanelData, themeLight, type DockviewApi, type DockviewGroupPanel, type DockviewPanelApi, type DockviewReadyEvent, type DockviewTheme, type DockviewWillShowOverlayLocationEvent, type IDockviewHeaderActionsProps, type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
 import { PANELS, registerDock, useDock, type PanelId } from './dock'
@@ -42,6 +42,12 @@ const THEME: DockviewTheme = {
   dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
 }
 
+/** A square hatched with diagonal lines: what a pattern looks like on a plan. */
+const Hatched = createLucideIcon('hatched', [
+  ['rect', { x: '3', y: '3', width: '18', height: '18', rx: '2', key: 'frame' }],
+  ['path', { d: 'M3 11 11 3M3.6 20.4 20.4 3.6M13 21 21 13', key: 'lines' }],
+])
+
 /** What stands for each panel in the rail of its group. */
 const ICONS: Record<PanelId, LucideIcon> = {
   pages: Files,
@@ -50,7 +56,7 @@ const ICONS: Record<PanelId, LucideIcon> = {
   objects: ListTree,
   colors: Palette,
   materials: BrickWall,
-  patterns: Hash,
+  patterns: Hatched,
   dimensionStyles: RulerDimensionLine,
   properties: SlidersHorizontal,
   assistant: Sparkles,
