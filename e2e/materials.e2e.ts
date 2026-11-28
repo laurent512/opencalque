@@ -63,6 +63,10 @@ test('gives walls a material picked from the list, those that ship among them, e
   await expect(heads.nth(0)).toContainText('Custom')
   await expect(rows.nth(1)).toContainText('Wattle')
   await expect(heads.nth(1)).toContainText('Masonry')
+  // Neither how many walls and floors are made of each, nor how many a family holds, nor a bin on each row: deleting one is in its settings.
+  await expect(row('Brick').locator('.uses')).toHaveCount(0)
+  await expect(heads.nth(1)).toHaveText('Masonry')
+  await expect(rows.getByRole('button', { name: 'Delete this material' })).toHaveCount(0)
   await expect(rows.nth(2)).toContainText('Brick')
   await expect(rows.nth(3)).toContainText('Concrete')
   // A family folds.
@@ -85,7 +89,7 @@ test('gives walls a material picked from the list, those that ship among them, e
   await panel.locator('.panel-search').press('Escape')
   await expect(rows).toHaveCount(all)
   // A click anywhere on a material's row shows its settings in the panel, in place of the list.
-  await row('Wattle').locator('.uses').click()
+  await row('Wattle').click()
   await expect(panel.locator('.drill-title')).toHaveText('Wattle')
   // Drawn as it is, above its settings.
   await expect(panel.locator('.material-preview .hatch-preview')).toBeVisible()

@@ -65,10 +65,8 @@ function change(id: string, patch: Record<string, unknown>): void {
   apply([{ op: 'add_material', material: { id, name: 'Default', ...given } }])
 }
 
-/** A material, on one row: how it is drawn, as a swatch, then its name and how many things are made of it. A click shows its settings. */
+/** A material, on one row: a thumbnail of it and its name. A click shows its settings, where it is deleted; a drag gives it to what it is dropped on. */
 function MaterialRow({ material, id, name, note }: { material: Pick<Material, 'fill' | 'pattern'> | undefined; id: string; name: string; note?: string }) {
-  const doc = useSettledDoc()
-  const { walls, floors } = usesOf(doc, id)
   return (
     <div
       className="row material"
@@ -77,23 +75,13 @@ function MaterialRow({ material, id, name, note }: { material: Pick<Material, 'f
       title={id === DEFAULT_MATERIAL ? t('What walls are made of until they are given a material. It cannot be deleted.') : undefined}
       // Dragged onto the plan, it is shown on what is under the pointer and given to it where let go.
       onPointerDown={(e) => pressMaterial(e, id, name)}
-      onClick={(e) => !endOfDrag() && !(e.target instanceof Element && e.target.closest('button')) && openMaterial(id)}
+      onClick={() => !endOfDrag() && openMaterial(id)}
       onKeyDown={(e) => e.key === 'Enter' && openMaterial(id)}
     >
       <FillSwatch wide fill={material?.fill ?? WALL_FILL} pattern={material?.pattern} />
       <span className="material-name">{name}</span>
-      {note ? (
-        <em className="faint uses">{note}</em>
-      ) : (
-        <span className="faint uses" title={t('Walls and floors made of it')}>
-          {walls + floors}
-        </span>
-      )}
-      {doc.materials?.[id] && id !== DEFAULT_MATERIAL && (
-        <IconButton title={t('Delete this material')} onClick={() => remove(doc, doc.materials![id])}>
-          <Trash2 size={13} />
-        </IconButton>
-      )}
+      {/* Its name alone, and what the default is: how much is made of it, and deleting it, are in its settings. */}
+      {note && <em className="faint uses">{note}</em>}
     </div>
   )
 }
@@ -162,7 +150,6 @@ function MaterialList() {
             <button type="button" className="material-group-head" aria-expanded={open} onClick={() => fold(category)}>
               <ChevronDown size={10} strokeWidth={2.5} />
               <span>{t(title)}</span>
-              <span className="faint">{members.length}</span>
             </button>
             {open && members.map((material) => <MaterialRow key={material.id} material={material} id={material.id} name={material.name} />)}
           </div>
