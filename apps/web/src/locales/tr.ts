@@ -706,6 +706,7 @@ export const tr: Record<string, string> = {
   "Fills and materials hatched with it": "Bununla taranan dolgular ve malzemeler",
   "Delete this pattern": "Bu deseni sil",
   "Make a copy": "Kopya oluştur",
+  "Close the panel": "Paneli kapat",
   "Search the patterns…": "Desen ara…",
   "Make a copy of this pattern to change its sizes.": "Ölçülerini değiştirmek için bu desenin bir kopyasını oluşturun.",
   "Fills and materials hatched with it: {n}": "Bununla taranan dolgular ve malzemeler: {n}",

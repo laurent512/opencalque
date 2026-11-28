@@ -26,7 +26,7 @@ import { registry } from '../extensions'
 import { nameOf, PatternPicture } from '../FillChoice'
 import { msg, t } from '../i18n'
 import { MoreMenu } from '../MoreMenu'
-import { PanelActions } from '../panelHead'
+import { PanelActions, PanelSearch, SearchToggle } from '../panelHead'
 import { platform } from '../platform'
 import { Select } from '../Select'
 import { apply, useSettledDoc, useStore } from '../store'
@@ -169,7 +169,9 @@ const searchable = (text: string) => text.normalize('NFD').replace(/\p{Diacritic
 function PatternList() {
   const doc = useSettledDoc()
   const search = useDrill((s) => s.patternSearch)
+  const searching = useDrill((s) => s.patternSearching)
   const setSearch = (patternSearch: string) => useDrill.setState({ patternSearch })
+  const setSearching = (patternSearching: boolean) => useDrill.setState({ patternSearching, ...(patternSearching ? {} : { patternSearch: '' }) })
   const own = Object.values(doc.patterns ?? {})
   const add = () => openPattern(addPattern())
   const wanted = searchable(search.trim())
@@ -180,21 +182,14 @@ function PatternList() {
     <section className="section untitled patterns-panel">
       <PanelActions>
         <span className="section-actions">
+          <SearchToggle open={searching} onToggle={setSearching} label={t('Search the patterns…')} />
           <IconButton title={t('New pattern')} onClick={add}>
             <Plus size={14} />
           </IconButton>
           <MoreMenu title={t('More actions')} actions={[{ label: t('Import .pat…'), icon: <FileInput size={14} />, run: importPat }]} />
         </span>
       </PanelActions>
-      <input
-        className="panel-search"
-        type="search"
-        placeholder={t('Search the patterns…')}
-        aria-label={t('Search the patterns…')}
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        onKeyDown={(e) => e.key === 'Escape' && search && (e.stopPropagation(), setSearch(''))}
-      />
+      <PanelSearch open={searching} value={search} onChange={setSearch} onClose={() => setSearching(false)} placeholder={t('Search the patterns…')} />
       {ownShown.length + shippedShown.length === 0 && <p className="hint">{t('Nothing matches.')}</p>}
       {/* One list, not told apart (the owner's choice): those made in this drawing first, as they are the ones being worked on. */}
       {ownShown.map((pattern) => (

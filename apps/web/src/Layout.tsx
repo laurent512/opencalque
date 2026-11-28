@@ -6,6 +6,8 @@ import { PANELS, registerDock, useDock, type PanelId } from './dock'
 import { Guard } from './Guard'
 import { t } from './i18n'
 import { PanelHeadSlot, useHeadSlots } from './panelHead'
+import { showPanelMenu } from './panelMenu'
+import type { MoreAction } from './MoreMenu'
 import { IconButton } from './ui'
 import { AssistantPanel } from './panels/AssistantPanel'
 import { Colors, Components, Layers, Objects, Pages } from './panels/LeftPanel'
@@ -48,6 +50,12 @@ const Hatched = createLucideIcon('hatched', [
   ['path', { d: 'M3 11 11 3M3.6 20.4 20.4 3.6M13 21 21 13', key: 'lines' }],
 ])
 
+/**
+ * What a right-click on a panel's name or its icon offers: closing it, which every panel did with a
+ * cross of its own (View › Panels opens it again).
+ */
+const panelActions = (api: { close: () => void }): MoreAction[] => [{ label: t('Close the panel'), icon: <X size={14} />, run: () => api.close() }]
+
 /** What stands for each panel in the rail of its group. */
 const ICONS: Record<PanelId, LucideIcon> = {
   pages: Files,
@@ -73,7 +81,7 @@ function RailTab({ api }: IDockviewPanelHeaderProps) {
   const Icon = ICONS[api.id as PanelId]
   const name = api.title ?? ''
   return (
-    <span className="rail-tab" title={name} aria-label={name}>
+    <span className="rail-tab" title={name} aria-label={name} data-panel-id={api.id}>
       {Icon && <Icon size={16} />}
       <span className="rail-name">{name}</span>
     </span>
@@ -103,9 +111,6 @@ function GroupHead({ panels, activePanel }: IDockviewHeaderActionsProps) {
   return (
     <span className="group-head">
       <span ref={place} className="panel-head-actions" />
-      <IconButton title={t('Close')} onClick={() => activePanel?.api.close()}>
-        <X size={14} />
-      </IconButton>
     </span>
   )
 }
@@ -125,11 +130,10 @@ function PanelFrame({ id, api, scrolls, children }: { id: PanelId; api: Dockview
     <div className="panel-frame" data-panel={id}>
       {!alone && (
         <header className="panel-head">
-          <h2 className="panel-title">{title(id)}</h2>
+          <h2 className="panel-title" onContextMenu={(e) => showPanelMenu(e, panelActions(api))}>
+            {title(id)}
+          </h2>
           <span ref={setOwn} className="panel-head-actions" />
-          <IconButton title={t('Close')} onClick={() => api.close()}>
-            <X size={14} />
-          </IconButton>
         </header>
       )}
       <PanelHeadSlot.Provider value={alone ? shared : own}>
@@ -737,6 +741,14 @@ export function Layout() {
     }
     remember()
     api.onDidLayoutChange(remember)
+    // A right-click anywhere on a panel's tab (its icon in a rail, or its name over it alone) opens its menu.
+    const onTabMenu = (e: MouseEvent) => {
+      const tab = e.target instanceof Element ? e.target.closest('.dock .dv-tab') : null
+      const id = tab?.querySelector<HTMLElement>('[data-panel-id]')?.dataset.panelId
+      const panel = id ? api.getPanel(id) : undefined
+      if (panel) showPanelMenu(e, panelActions(panel.api))
+    }
+    document.addEventListener('contextmenu', onTabMenu, true)
     registerDock({
       show,
       // A panel hidden behind another tab is brought forward; only one in view is closed.

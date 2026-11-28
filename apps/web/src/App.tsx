@@ -19,6 +19,7 @@ import { platform } from './platform'
 import { startRecovery } from './recovery'
 import { Preferences } from './Preferences'
 import { QuestionWindow } from './QuestionWindow'
+import { PanelMenu } from './panelMenu'
 import { isDirty, useStore } from './store'
 import { watchScrubKey } from './ui'
 import { Welcome } from './Welcome'
@@ -128,6 +129,7 @@ export function App() {
       <AnswerNotice />
       <PerfMonitor />
       <QuestionWindow />
+      <PanelMenu />
       <DropTarget />
     </div>
   )

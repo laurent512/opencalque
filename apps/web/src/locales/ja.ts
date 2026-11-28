@@ -706,6 +706,7 @@ export const ja: Record<string, string> = {
   "Fills and materials hatched with it": "これでハッチングされた塗りと材料",
   "Delete this pattern": "このパターンを削除",
   "Make a copy": "コピーを作成",
+  "Close the panel": "パネルを閉じる",
   "Search the patterns…": "パターンを検索…",
   "Make a copy of this pattern to change its sizes.": "寸法を変えるには、このパターンのコピーを作成します。",
   "Fills and materials hatched with it: {n}": "これでハッチングされた塗りと材料: {n}",

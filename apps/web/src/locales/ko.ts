@@ -706,6 +706,7 @@ export const ko: Record<string, string> = {
   "Fills and materials hatched with it": "이 패턴으로 해칭된 채우기와 재료",
   "Delete this pattern": "이 패턴 삭제",
   "Make a copy": "복사본 만들기",
+  "Close the panel": "패널 닫기",
   "Search the patterns…": "패턴 검색…",
   "Make a copy of this pattern to change its sizes.": "크기를 바꾸려면 이 패턴의 복사본을 만드세요.",
   "Fills and materials hatched with it: {n}": "이 패턴으로 해칭된 채우기와 재료: {n}",

@@ -706,6 +706,7 @@ export const es: Record<string, string> = {
   "Fills and materials hatched with it": "Rellenos y materiales rayados con él",
   "Delete this pattern": "Eliminar este patrón",
   "Make a copy": "Hacer una copia",
+  "Close the panel": "Cerrar el panel",
   "Search the patterns…": "Buscar un patrón…",
   "Make a copy of this pattern to change its sizes.": "Haz una copia de este patrón para cambiar sus medidas.",
   "Fills and materials hatched with it: {n}": "Rellenos y materiales rayados con él: {n}",

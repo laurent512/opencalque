@@ -16,7 +16,7 @@ import { setPrefs, usePrefs } from '../prefs'
 import { apply, select, selectViewPart, setTool, useSettledDoc, useStore, type ViewPart } from '../store'
 import { EditableText, IconButton, labelOf, TypeIcon } from '../ui'
 import { useWindows } from '../windows'
-import { PanelActions } from '../panelHead'
+import { PanelActions, PanelSearch, SearchToggle } from '../panelHead'
 
 const rename = (id: string) => (name: string) => apply([{ op: 'update_node', id, patch: { name } }])
 /**
@@ -226,6 +226,11 @@ export function Components() {
   const version = useExtensions((s) => s.version)
   const view = usePrefs((p) => p.componentsView)
   const [search, setSearch] = useState('')
+  const [searching, setSearchingState] = useState(false)
+  const setSearching = (open: boolean) => {
+    setSearchingState(open)
+    if (!open) setSearch('')
+  }
   const components = componentsOf(doc).filter((c) => !c.sheet)
   const models = modelsOf(doc)
   const words = searchable(search).split(/\s+/).filter(Boolean)
@@ -252,6 +257,7 @@ export function Components() {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
   const action = (
     <span className="section-actions">
+      {components.length + models.length > 0 && <SearchToggle open={searching} onToggle={setSearching} label={t('Search the components…')} />}
       <span className="view-switch">
         <IconButton title={t('Show as a list')} active={view === 'list'} onClick={() => setPrefs({ componentsView: 'list' })}>
           <List size={14} />
@@ -323,17 +329,7 @@ export function Components() {
     <section className="section untitled">
       <PanelActions>{action}</PanelActions>
       {!any && <p className="hint">{t('No components yet')}</p>}
-      {any && (
-        <input
-          className="panel-search"
-          type="search"
-          placeholder={t('Search the components…')}
-          aria-label={t('Search the components…')}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          onKeyDown={(e) => e.key === 'Escape' && search && (e.stopPropagation(), setSearch(''))}
-        />
-      )}
+      {any && <PanelSearch open={searching} value={search} onChange={setSearch} onClose={() => setSearching(false)} placeholder={t('Search the components…')} />}
       {any && listed.length === 0 && <p className="hint">{t('Nothing matches.')}</p>}
       {view === 'list' ? listed.map(row) : <div className="component-grid">{listed.map(row)}</div>}
     </section>

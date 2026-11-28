@@ -6620,3 +6620,33 @@ button.feedback-thumb:focus-visible {
 .pattern-choice .pattern-picture {
   flex: none;
 }
+
+/* A panel's search, slid open under the top of the panel by the magnifier among its buttons */
+.panel-search-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.18s ease,
+    opacity 0.18s ease;
+}
+
+.panel-search-wrap.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.panel-search-wrap > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.panel-search-wrap .panel-search {
+  margin-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-search-wrap {
+    transition: none;
+  }
+}

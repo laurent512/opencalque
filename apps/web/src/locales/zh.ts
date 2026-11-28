@@ -706,6 +706,7 @@ export const zh: Record<string, string> = {
   "Fills and materials hatched with it": "用它填充的填充与材料",
   "Delete this pattern": "删除此图案",
   "Make a copy": "复制一份",
+  "Close the panel": "关闭面板",
   "Search the patterns…": "搜索图案…",
   "Make a copy of this pattern to change its sizes.": "复制此图案即可修改其尺寸。",
   "Fills and materials hatched with it: {n}": "用它填充的填充与材料：{n}",

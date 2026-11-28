@@ -35,6 +35,7 @@ The owner works at the computer tests run on: no test may put a window in front 
 - The roadmap and feature inventory are in `docs/FEATURES.md`; update the status table there when a feature lands.
 - Every text the user sees goes through `t()` from `apps/web/src/i18n.ts` (or `msg()` in tables built at import), written in English, and gets an entry in each file under `apps/web/src/locales/`. `pnpm test` fails if a language is missing one.
 - To show or toggle a panel, import from `apps/web/src/dock.ts`, never from `Layout.tsx`.
+- A panel has no close cross: a right-click on its name or its rail icon opens its menu (`panelMenu.tsx`), which closes it. A panel's search opens from a magnifier among its buttons (`SearchToggle` and `PanelSearch` in `panelHead.tsx`), never as a field always shown (the owner's choice, for every panel).
 - Every list of choices is a `Select` (`apps/web/src/Select.tsx`), never a `<select>` of the system's (the owner's choice).
 - A menu item or a button ends with "…" only when it asks for something before it acts: a file, a format, a destination (Open…, Export…). One that opens a window, or acts at once, has none (the owner's choice). Hints in empty fields and texts of work in progress keep theirs.
 - Anything only the desktop app can do goes through an optional capability on `Platform` and is checked for (`platform.claudeCli`), so the web build keeps working.

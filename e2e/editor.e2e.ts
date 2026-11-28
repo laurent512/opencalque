@@ -427,7 +427,8 @@ test('makes patterns of its own in the Patterns panel, from a family, a .pat fil
   const rows = panel.locator('.row.pattern-row')
   await expect(rows).toHaveCount(21)
   await expect(rows.first()).toContainText('Oak chevron1')
-  // Searched by name, whatever the case and the accents.
+  // Searched by name, whatever the case and the accents, in a field its magnifier opens.
+  await panel.getByRole('button', { name: 'Search the patterns…' }).click()
   await panel.locator('.panel-search').fill('BRIC')
   await expect(rows).toHaveCount(1)
   await expect(rows).toContainText('Bricks')
@@ -1221,8 +1222,10 @@ test('takes a component of its own from the object library each time, placed as 
   await page.keyboard.press('Escape')
   await expect(panel.locator('.row .editable')).toHaveText(['Coffee table, round', 'Coffee table, round 2'])
   await expect(panel.locator('.row .uses')).toHaveText(['2', '1'])
-  // The panel finds them by name.
+  // The panel finds them by name, in a field its magnifier opens.
+  await panel.getByRole('button', { name: 'Search the components…' }).click()
   const search = panel.getByPlaceholder('Search the components…')
+  await expect(search).toBeFocused()
   await search.fill('round 2')
   await expect(panel.locator('.row .editable')).toHaveText(['Coffee table, round 2'])
   await search.fill('sofa')
@@ -1230,6 +1233,9 @@ test('takes a component of its own from the object library each time, placed as 
   await expect(panel.getByText('Nothing matches.')).toBeVisible()
   await search.press('Escape')
   await expect(panel.locator('.row')).toHaveCount(2)
+  // Escape again closes it.
+  await search.press('Escape')
+  await expect(panel.getByRole('button', { name: 'Search the components…' })).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('puts the wall-hung toilet from the library against the wall it is placed near, turned to stand out of it', async ({ page }) => {
@@ -1973,11 +1979,16 @@ test('shows the panels of a group as icons in a rail, the name of the one in fro
   await openEditor(page)
   const rail = page.locator('.dv-tabs-container-vertical', { has: page.locator('.rail-tab[title="Colours"]') })
   expect(await rail.locator('.rail-tab').evaluateAll((icons) => icons.map((icon) => icon.getAttribute('title')))).toEqual(['Layers', 'Pages', 'Components', 'Colours', 'Materials', 'Patterns', 'Dimension styles'])
-  // Structure is alone in its group: no rail, its name and its cross in the row at the top.
+  // Structure is alone in its group: no rail, its name in the row at the top; no cross on any panel, a right-click on its name closes it.
   const structure = page.locator('.dv-groupview', { has: page.locator('[data-panel="objects"]') })
   await expect(structure.locator('.dv-groupview-header-vertical')).toHaveCount(0)
   await expect(structure.locator('.dv-tab')).toHaveText('Structure')
-  await expect(structure.getByRole('button', { name: 'Close' })).toHaveCount(1)
+  await expect(page.locator('.dock').getByRole('button', { name: 'Close', exact: true })).toHaveCount(0)
+  await structure.locator('.dv-tab').click({ button: 'right' })
+  await expect(page.getByRole('menuitem')).toHaveText(['Close the panel'])
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menuitem')).toHaveCount(0)
+  await expect(structure).toHaveCount(1)
   await expect(structure.locator('.panel-head')).toHaveCount(0)
   // The name is in the row at the top of the panel, and nowhere else in it.
   await rail.locator('.rail-tab[title="Dimension styles"]').click()
@@ -2064,8 +2075,9 @@ test('resizes a column by its line away from the drawing: the columns between ke
 
   // A column closed leaves its room to the drawing.
   before = await widths()
-  // Alone in its column, its cross is in the row at the top of the group.
-  await columns.components.getByRole('button', { name: 'Close' }).click()
+  // Closed from the menu of its name, a right-click away.
+  await columns.components.locator('.dv-tab').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Close the panel' }).click()
   await expect(columns.components).toHaveCount(0)
   const after = await widths()
   expect(after.stage).toBeGreaterThan(before.stage + before.components - 10)
