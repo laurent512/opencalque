@@ -734,7 +734,6 @@ export const tr: Record<string, string> = {
   "Slate": "Arduvaz",
   "Paving": "Parke taşı",
   "Asphalt": "Asfalt",
-  "Family": "Aile",
   "One wall is made of it.": "Bir duvar bundan yapılmış.",
   "{n} walls are made of it.": "{n} duvar bundan yapılmış.",
   "One floor is made of it.": "Bir döşeme bundan yapılmış.",

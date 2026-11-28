@@ -115,10 +115,12 @@ export function materialLook(doc: Document, id: string): Pick<Material, 'name' |
 export function materialInOps(doc: Document, id: string, patch: Partial<Material> = {}): Op[] {
   const shipped = doc.materials?.[id] ? undefined : shippedMaterial(id)
   if (!shipped) return []
-  return [{ op: 'add_material', material: { ...shipped, name: t(shipped.name), ...patch } }]
+  // Its family is not the drawing's to keep: it follows from its id (`categoryOf`).
+  const { category: _, ...material } = shipped
+  return [{ op: 'add_material', material: { ...material, name: t(shipped.name), ...patch } }]
 }
 
-/** The family a material is listed under: its own, else that of the one that ships under its id, else the others. */
-export function categoryOf(material: { id: string; category?: string }): string {
-  return material.category ?? shippedMaterial(material.id)?.category ?? OTHER_CATEGORY[0]
+/** The family a material is listed under: that of the one that ships under its id, else Custom, where those made in the drawing go. */
+export function categoryOf(material: { id: string }): string {
+  return shippedMaterial(material.id)?.category ?? OTHER_CATEGORY[0]
 }

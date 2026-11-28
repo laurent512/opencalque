@@ -734,7 +734,6 @@ export const ko: Record<string, string> = {
   "Slate": "슬레이트",
   "Paving": "포장 블록",
   "Asphalt": "아스팔트",
-  "Family": "분류",
   "One wall is made of it.": "벽 1개가 이 재료입니다.",
   "{n} walls are made of it.": "벽 {n}개가 이 재료입니다.",
   "One floor is made of it.": "바닥 1개가 이 재료입니다.",

@@ -102,12 +102,12 @@ test('gives walls a material picked from the list, those that ship among them, e
   await expect(panel.locator('.field', { hasText: 'Opacity' })).toHaveCount(1)
   await pickIn(page, pattern, 'None')
   await expect(panel.locator('.field', { hasText: 'Opacity' })).toHaveCount(0)
-  // Given a family, it is listed under it.
-  await pickIn(page, panel.locator('.field', { hasText: 'Family' }).locator('.select'), 'Wood')
+  // No family to choose: made in the drawing, it is among the custom ones.
+  await expect(panel.locator('.field', { hasText: 'Family' })).toHaveCount(0)
   // The arrow at the top goes back to the list.
   await panel.locator('.drill-back').click()
-  const wood = panel.locator('.material-group', { has: page.locator('.material-group-head', { hasText: 'Wood' }) })
-  await expect(wood.locator('.row.material').first()).toContainText('Wattle and daub')
+  const custom = panel.locator('.material-group', { has: page.locator('.material-group-head', { hasText: 'Custom' }) })
+  await expect(custom.locator('.row.material').first()).toContainText('Wattle and daub')
 
   // One that ships comes into the drawing by its first change.
   await row('Glass').click()

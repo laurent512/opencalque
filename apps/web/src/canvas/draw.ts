@@ -347,8 +347,11 @@ const sameHatch = (a: PaintStep, b: PaintStep): boolean =>
   a.prim.pitch === b.prim.pitch &&
   String(a.prim.dash ?? '') === String(b.prim.dash ?? '')
 
-/** On the screen, how far apart the strokes of a pattern must be to be seen at all, then fully, in pixels. */
-const HATCH_SEEN = [2, 5]
+/**
+ * On the screen, how far apart the strokes of a pattern must be to be shown at all, then fully, in
+ * pixels: under a pixel they make a grey; above, the finest patterns (sand, concrete) are seen as they are.
+ */
+const HATCH_SEEN = [0.75, 1.5]
 
 /**
  * How much of a pattern's strokes is shown at a zoom: none where they come closer than they can be

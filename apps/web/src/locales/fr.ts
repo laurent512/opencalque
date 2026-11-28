@@ -734,7 +734,6 @@ export const fr: Record<string, string> = {
   "Slate": "Ardoise",
   "Paving": "Pavés",
   "Asphalt": "Enrobé",
-  "Family": "Famille",
   "One wall is made of it.": "Un mur en est fait.",
   "{n} walls are made of it.": "{n} murs en sont faits.",
   "One floor is made of it.": "Un sol en est fait.",

@@ -3,8 +3,7 @@ import { DEFAULT_MATERIAL, newId, WALL_FILL, type Document, type Material, type 
 import { ColorChoice } from '../ColorChoice'
 import { FillSwatch, HatchPreview, HatchRows } from '../FillChoice'
 import { t, tn } from '../i18n'
-import { CATEGORY_ORDER, categoryOf, materialInOps, OTHER_CATEGORY, shippedMaterial, shippedNotIn } from '../materials'
-import { Select } from '../Select'
+import { CATEGORY_ORDER, categoryOf, materialInOps, shippedMaterial, shippedNotIn } from '../materials'
 import { apply, useSettledDoc, useStore } from '../store'
 import { Field, IconButton, Tabs } from '../ui'
 import { ask } from '../windows'
@@ -196,17 +195,6 @@ function MaterialSettings({ id }: { id: string }) {
         <HatchPreview pattern={material?.pattern && material.pattern.kind !== 'None' ? material.pattern : undefined} background={material?.fill ?? WALL_FILL} />
       </div>
       {!isDefault && material && <Field label={t('Name')} value={material.name} onCommit={(name: string) => name.trim() && change(id, { name: name.trim() })} />}
-      {!isDefault && material && (
-        <label className="field">
-          <span>{t('Family')}</span>
-          <Select
-            aria-label={t('Family')}
-            value={categoryOf({ id, category: material.category })}
-            options={CATEGORY_ORDER.map(([value, label]) => ({ value, label: t(label) }))}
-            onChange={(category) => change(id, { category: category === OTHER_CATEGORY[0] ? undefined : category })}
-          />
-        </label>
-      )}
       {/* What is the material's and what is its hatch's, each under its heading: an opacity after the material's colour was taken for the material's. */}
       <h4 className="settings-heading">{t('Fill')}</h4>
       <div className="field">

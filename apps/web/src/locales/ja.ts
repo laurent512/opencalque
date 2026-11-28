@@ -734,7 +734,6 @@ export const ja: Record<string, string> = {
   "Slate": "スレート",
   "Paving": "舗装ブロック",
   "Asphalt": "アスファルト",
-  "Family": "分類",
   "One wall is made of it.": "1 つの壁がこの材料です。",
   "{n} walls are made of it.": "{n} 個の壁がこの材料です。",
   "One floor is made of it.": "1 つの床がこの材料です。",

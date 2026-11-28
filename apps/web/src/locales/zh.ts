@@ -734,7 +734,6 @@ export const zh: Record<string, string> = {
   "Slate": "石板瓦",
   "Paving": "铺路砖",
   "Asphalt": "沥青",
-  "Family": "类别",
   "One wall is made of it.": "有 1 面墙由它构成。",
   "{n} walls are made of it.": "有 {n} 面墙由它构成。",
   "One floor is made of it.": "有 1 处地面由它构成。",

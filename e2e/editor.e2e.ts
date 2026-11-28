@@ -377,6 +377,8 @@ test('hatches a shape with a pattern picked from a list showing each by its pict
 })
 
 test('makes patterns of its own in the pattern editor, from a family, a .pat file, a copy of one that ships and shapes on the plan, and hatches with them', async ({ page }) => {
+  // A long walk through the editor: more time than one step needs, when every test runs at once.
+  test.setTimeout(60_000)
   await startWith(page)
   await recordSaves(page)
   await openEditor(page)
