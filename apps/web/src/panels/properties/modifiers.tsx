@@ -51,7 +51,6 @@ export function ModifierStack({ node }: { node: Node }) {
         />
       }
     >
-      {list.length === 0 && <p className="hint">{t('A modifier changes how an object is drawn without changing the object: a crop shows only part of it. Add one from the list above.')}</p>}
       {list.map((modifier, index) => {
         const kind = modifierKind(registry, modifier.type)
         const params = kind ? modifierParams(kind, modifier.params) : {}

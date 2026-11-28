@@ -1,4 +1,4 @@
-import { type Bounds, type NodeOf, applyOps, lookedAt, pagesOf, controlSide, linksAt, boundsOf, dist, mountedOn, mountOf, stretchOps, wallAxesBounds, childrenOf, nodePrimitives, rootOf, type Node, type Op, roomAt, regionPerimeter, wallEndsAt, TEXT_FIELDS } from '@opencalque/core'
+import { type Bounds, type NodeOf, applyOps, lookedAt, pagesOf, controlSide, linksAt, boundsOf, dist, mountedOn, mountOf, stretchOps, wallAxesBounds, childrenOf, nodePrimitives, rootOf, type Node, type Op, roomAt, wallEndsAt, TEXT_FIELDS } from '@opencalque/core'
 import { executeById } from '../../commands'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, EyeOff, Lock, LockOpen } from 'lucide-react'
@@ -11,7 +11,7 @@ import { registry } from '../../extensions'
 import { apply, select, useStore } from '../../store'
 import { toast } from '../../windows'
 import { Field, FieldPair, FocusedSections, FoldingSections, labelOf, ProportionLock, Section, TypeIcon, YesNo } from '../../ui'
-import { formatArea, formatLength, parseLength, unit, unitSuffix } from '../../units'
+import { formatLength, parseLength, unit, unitSuffix } from '../../units'
 import { Sections, type SectionExtra, type Update } from './FieldRow'
 import { AnnotationTool, DimensionTool, GridlineTool, SelectedDimensionStyle } from './dimensions'
 import { CAMERA, commonFields, FIELD_NAMES, fieldsOf, FLOOR, GEOMETRY, REPRESENTATION, SHEET_FIELDS, VIEW_SEES } from './fields'
@@ -26,17 +26,11 @@ import { Select } from '../../Select'
 
 /* The Properties panel: what is selected, or the tool in use when nothing is. */
 
-/** What a room measures, read from the walls around it as they are now. */
+/** What is wrong with a room whose walls do not close, which has no floor; nothing for one that has (its area is on its label). */
 function RoomFacts({ node }: { node: Extract<Node, { type: 'room' }> }) {
   const doc = useStore((s) => s.doc)
-  const region = roomAt(doc, node.parent, node)
-  if (!region) return <p className="hint">{t('The walls around this room do not close, so it has no floor to show. Close them, or drag the name into a closed space.')}</p>
-  return (
-    <>
-      <p className="hint">{t('Floor area: {area}, perimeter: {perimeter}, measured inside the walls.', { area: formatArea(region.area), perimeter: formatLength(regionPerimeter(region)) })}</p>
-      <p className="hint">{t('The room follows its walls. Drag its name to move it.')}</p>
-    </>
-  )
+  if (roomAt(doc, node.parent, node)) return null
+  return <p className="hint">{t('The walls around this room do not close, so it has no floor to show. Close them, or drag the name into a closed space.')}</p>
 }
 
 /**
