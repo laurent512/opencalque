@@ -262,6 +262,14 @@ test('drags a material from its panel onto a wall or a shape, showing it there w
   await page.keyboard.press('Control+z')
   doc = await saved(page)
   expect(rect().style?.pattern).toBeUndefined()
+  // Through a group: grouped, the wall under the pointer still takes it.
+  await objectRows(page).filter({ hasText: 'Wall' }).click()
+  await page.keyboard.press('Control+g')
+  await page.keyboard.press('Escape')
+  await drag('Steel', [500, 300])
+  doc = await saved(page)
+  expect(Object.values<any>(doc.nodes).some((n) => n.type === 'group')).toBe(true)
+  expect(wall().material).toBe('steel')
   // A click without moving still shows its settings.
   await row('Brick').click()
   await expect(panel.locator('.drill-title')).toHaveText('Brick')

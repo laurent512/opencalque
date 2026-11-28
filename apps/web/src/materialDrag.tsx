@@ -1,7 +1,7 @@
 import { useEffect, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
-import { arcOf, buildScene, hitTest, type Document, type Node, type Op, type SceneItem } from '@opencalque/core'
+import { arcOf, buildScene, hitTest, leavesOf, type Document, type Node, type Op, type SceneItem } from '@opencalque/core'
 import { registry } from './extensions'
 import { FillSwatch } from './FillChoice'
 import { materialInOps, materialLook, unfilledPatch } from './materials'
@@ -11,8 +11,8 @@ import { toWorld } from './view'
 /*
  * A material dragged from the Materials panel onto the plan. While it is dragged, what is under the
  * pointer is shown made of it: a wall or the floor of a room takes it as its material, any other
- * closed shape its look (its fill and its pattern); dropped on something selected, the whole
- * selection takes it. Let go there, it is done in one step to undo; let go anywhere else, or
+ * closed shape its look (its fill and its pattern), inside groups as well as out; dropped on
+ * something selected, the whole selection takes it, what its groups hold included. Let go there, it is done in one step to undo; let go anywhere else, or
  * Escape, and nothing has changed. A press that does not move is a click, which shows the
  * material's settings as before.
  */
@@ -77,6 +77,8 @@ export function pressMaterial(e: ReactPointerEvent, material: string, name: stri
   if (e.button !== 0 || (e.target instanceof Element && e.target.closest('button, input'))) return
   const from = { x: e.clientX, y: e.clientY }
   let scene: SceneItem[] | null = null
+  // The scenes of the groups the pointer has been over, built once each.
+  const groupScenes = new Map<string, SceneItem[]>()
   let on: string[] = []
   const show = (ids: string[]) => {
     if (ids.join(' ') === on.join(' ')) return
@@ -103,9 +105,20 @@ export function pressMaterial(e: ReactPointerEvent, material: string, name: stri
     if (inside && scene) {
       const s = useStore.getState()
       const world = toWorld({ x: m.clientX - box.left, y: m.clientY - box.top }, s.view)
-      const hit = hitTest(scene, world, 5 / s.view.zoom)
       const doc = s.base ?? s.doc
-      if (hit && takes(doc.nodes[hit.id])) ids = s.selection.includes(hit.id) ? s.selection.filter((id) => takes(doc.nodes[id])) : [hit.id]
+      const tolerance = 5 / s.view.zoom
+      const top = hitTest(scene, world, tolerance)
+      // Through groups, however deep: what is under the pointer is what is in them, as their scene finds it.
+      let hit = top
+      while (hit && doc.nodes[hit.id]?.type === 'group') {
+        let inner = groupScenes.get(hit.id)
+        if (!inner) groupScenes.set(hit.id, (inner = buildScene(doc, hit.id, registry)))
+        hit = hitTest(inner, world, tolerance)
+      }
+      // On something selected, a group selected or what is in one, the whole selection takes it, what its groups hold included.
+      const selected = top && (s.selection.includes(top.id) || (hit && s.selection.includes(hit.id)))
+      if (selected) ids = s.selection.flatMap((id) => (doc.nodes[id]?.type === 'group' ? leavesOf(doc, id).map((leaf) => leaf.id) : [id])).filter((id) => takes(doc.nodes[id]))
+      else if (hit && takes(doc.nodes[hit.id])) ids = [hit.id]
     }
     show(ids)
     useCarried.setState({ carried: { material, name, x: m.clientX, y: m.clientY, on } })
