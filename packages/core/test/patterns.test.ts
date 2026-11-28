@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { standardRegistry } from '../../warehouse/src'
-import { applyOps, buildScene, createDocument, HATCH_LIMIT, HATCH_PATTERNS, hatchStrokes, PATTERNS, patternDefinition, patternStrokes, PatternSchema, previewOf } from '../src'
+import { applyOps, buildScene, createDocument, distToSegment, HATCH_LIMIT, HATCH_PATTERNS, hatchStrokes, PATTERNS, patternDefinition, patternPeriod, patternStrokes, PatternSchema, previewOf, transformPrimitive, type Vec2 } from '../src'
 
 const square = (size: number) => [
   { x: 0, y: 0 },
@@ -76,5 +76,67 @@ describe('how far apart the strokes of a fill lie', () => {
     const small = [...pitches(room({ kind: 'Concrete' }, 1000))][0]!
     const large = [...pitches(room({ kind: 'Concrete' }, 8000))][0]!
     expect(large).toBeGreaterThan(small)
+  })
+})
+
+describe('what a hatch was laid from', () => {
+  const room = (pattern: Record<string, unknown>, size = 2000) =>
+    applyOps(createDocument(), [{ op: 'add_node', node: { type: 'rect', id: 'r', parent: 'page_1', x: 0, y: 0, width: size, height: size, style: { fill: '#ffffff', pattern } } as never }])
+  const laid = (doc: ReturnType<typeof room>) => new Set(buildScene(doc, 'page_1', standardRegistry())[0].prims.flatMap((p) => (p.kind === 'path' && p.texture ? [p.hatch] : [])))
+
+  it('is one for all the strokes of a shape, at the size asked however large the shape, which its strokes are not', () => {
+    const [small] = [...laid(room({ kind: 'Herringbone' }, 1000))]
+    const large = laid(room({ kind: 'Herringbone' }, 40000))
+    expect(large.size).toBe(1)
+    const [hatch] = [...large]
+    // The strokes over forty metres are widened to stay few; what they were laid from is not.
+    expect(hatch!.step).toBe(small!.step)
+    expect(hatch).toMatchObject({ definition: PATTERNS.Herringbone, turn: PATTERNS.Herringbone.angle ?? 0, origin: { x: 0, y: 0 } })
+  })
+
+  it('moves, turns and scales with what it is laid in, and is left out when that is mirrored', () => {
+    const prim = { kind: 'path' as const, points: square(10), texture: true, hatch: { definition: PATTERNS.Bricks, step: 100, turn: 10, origin: { x: 0, y: 0 }, pitch: 40 } }
+    expect(transformPrimitive(prim, { x: 50, y: 0, rotation: 90, scale: 2 }).hatch).toMatchObject({ step: 200, turn: 100, pitch: 80, origin: { x: 50, y: 0 } })
+    expect(transformPrimitive(prim, { x: 0, y: 0, flipX: true }).hatch).toBeUndefined()
+  })
+})
+
+describe('the rectangle a pattern repeats by', () => {
+  /** How far a point is from the nearest stroke. */
+  const nearest = (strokes: [Vec2, Vec2][], p: Vec2) => Math.min(...strokes.map(([a, b]) => distToSegment(p, a, b)))
+
+  it('is found for every pattern that ships, as it is turned, and the pattern is the same one period further each way', () => {
+    for (const kind of HATCH_PATTERNS) {
+      const definition = PATTERNS[kind]
+      const turn = definition.angle ?? 0
+      const period = patternPeriod(definition, turn)
+      expect(period, kind).not.toBeNull()
+      const step = definition.spacing
+      const [w, h] = [period!.width * step, period!.height * step]
+      // Over two periods each way, and a unit round them, for the stroke nearest each point to be there.
+      const box = [
+        { x: -step, y: -step },
+        { x: 2 * w + step, y: -step },
+        { x: 2 * w + step, y: 2 * h + step },
+        { x: -step, y: 2 * h + step },
+      ]
+      const drawn = { step: 0 }
+      const strokes = hatchStrokes(box, definition, { spacing: step, angle: turn }, ORIGIN, drawn)
+      expect(drawn.step, kind).toBe(step)
+      for (let k = 0; k < 40; k++) {
+        const p = { x: ((k * 0.618) % 1) * w, y: ((k * 0.382 + 0.1) % 1) * h }
+        const here = nearest(strokes, p)
+        expect(nearest(strokes, { x: p.x + w, y: p.y }), kind).toBeCloseTo(here, 6)
+        expect(nearest(strokes, { x: p.x, y: p.y + h }), kind).toBeCloseTo(here, 6)
+      }
+    }
+  })
+
+  it('is the smallest there is, and none for a lattice turned off its axes', () => {
+    // Blocks four widths long: a square of eight; turned as it ships, a lattice along the axes.
+    expect(patternPeriod(PATTERNS.Herringbone, 0)).toEqual({ width: 8, height: 8 })
+    expect(patternPeriod(PATTERNS.Herringbone, 45)).toMatchObject({ width: expect.closeTo(4 * Math.SQRT2, 9), height: expect.closeTo(Math.SQRT2, 9) })
+    expect(patternPeriod(PATTERNS.Lines, 45)).toMatchObject({ width: expect.closeTo(Math.SQRT2, 9), height: expect.closeTo(Math.SQRT2, 9) })
+    expect(patternPeriod(PATTERNS.Tiles, 30)).toBeNull()
   })
 })

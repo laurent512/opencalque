@@ -2,7 +2,7 @@ import { applyTransform, pointInPolygon, sub, type Transform, type Vec2 } from '
 import { transformPrimitive, type Primitive } from './primitives'
 import type { ParamDef, Registry } from './registry'
 import type { Modifier, Node } from './schema'
-import { HATCH_PATTERNS, hatchStrokes, patternDefinition, patternPitch } from './patterns'
+import { HATCH_PATTERNS, hatchStrokes, patternDefinition, patternPitch, type HatchLaid } from './patterns'
 import { fillDefinition } from './pattern-families'
 
 /**
@@ -69,7 +69,7 @@ export const HATCH_WEIGHT = 0.6
  * as one, without a break where they meet; or from `frame`, turned with it, as the layers of a
  * wall lay theirs along the wall.
  */
-export function patternStrokes(shape: Vec2[], pattern: { kind: string; spacing?: number; angle?: number; family?: Record<string, unknown> }, frame: Transform = ORIGIN, drawn?: { step: number }): [Vec2, Vec2][] {
+export function patternStrokes(shape: Vec2[], pattern: { kind: string; spacing?: number; angle?: number; family?: Record<string, unknown> }, frame: Transform = ORIGIN, drawn?: { step: number; laid?: HatchLaid }): [Vec2, Vec2][] {
   const usual = fillDefinition(pattern)
   if (!usual || shape.length < 3) return []
   // Its own sizes, when it carries them; a preset's, which a fill of a drawing made before may still scale or turn.
@@ -78,7 +78,7 @@ export function patternStrokes(shape: Vec2[], pattern: { kind: string; spacing?:
 }
 
 /** The strokes of the hatch modifier over a shape: one of the patterns that ship, since a modifier never reads the drawing. */
-function strokesOfModifier(shape: Vec2[], params: Record<string, any>, frame: Transform, drawn?: { step: number }): [Vec2, Vec2][] {
+function strokesOfModifier(shape: Vec2[], params: Record<string, any>, frame: Transform, drawn?: { step: number; laid?: HatchLaid }): [Vec2, Vec2][] {
   const definition = patternDefinition(String(params.pattern))
   return definition ? hatchStrokes(shape, definition, { spacing: Number(params.spacing), angle: Number(params.angle) || 0 }, frame, drawn) : []
 }
@@ -103,11 +103,11 @@ export const hatchModifier: ModifierKind = {
       if (prim.kind !== 'path' || !prim.closed || prim.points.length < 3) return []
       const clip = [...(prim.clip ?? []), prim.points]
       const definition = patternDefinition(String(params.pattern))
-      const drawn = { step: 0 }
+      const drawn: { step: number; laid?: HatchLaid } = { step: 0 }
       const strokes = strokesOfModifier(prim.points, params, frame, drawn)
       // How far apart its strokes lie as drawn, which is not always the spacing asked.
       const pitch = definition && drawn.step > 0 ? patternPitch(definition) * drawn.step : undefined
-      return strokes.map((points): Primitive => ({ kind: 'path', points, stroke: HATCH_INK, strokeWidth: HATCH_WEIGHT, texture: true, ...(pitch ? { pitch } : {}), backdrop: prim.backdrop, clip }))
+      return strokes.map((points): Primitive => ({ kind: 'path', points, stroke: HATCH_INK, strokeWidth: HATCH_WEIGHT, texture: true, ...(pitch ? { pitch } : {}), ...(drawn.laid ? { hatch: drawn.laid } : {}), backdrop: prim.backdrop, clip }))
     }),
   ],
 }

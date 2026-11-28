@@ -25,6 +25,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - A click on a material in the Materials panel shows its settings in the panel (its name, then its fill, then its hatch, each under its heading, under a picture of it as it is drawn), in place of a small window; the arrow at the top goes back to the list.
 
 ### Fixed
+- A material's pattern is the same size on a wall as on a floor, however large: over a floor of more than a few tens of square metres, its strokes were drawn further apart (bricks twice as long, a parquet's grain twice as wide) to stay few. On the screen, a hatch is now painted from the rectangle its pattern repeats by; exports and printing still draw it stroke by stroke, widened over a very large shape.
 - A material dropped on a floor, or chosen for it or a wall, takes off a hatch modifier it had, which went on drawing its pattern over the material's: the floors of the example drawing were hatched so, and are now of materials (oak parquet, herringbone parquet, tiles, hexagonal tiles).
 
 ## 2.4.0 — 2026-11-28

@@ -84,7 +84,7 @@ export const PATTERNS: Record<string, PatternDefinition> = {
   Steel: { spacing: 80, angle: 45, finest: 10, lines: [ROWS, { angle: 0, origin: [0, 0.3], gap: 1 }], preview: 3},
   Glass: { spacing: 300, angle: 0, finest: 50, tile: { u: [1, 0], v: [0.5, 0.5], strokes: [[0, 0.14, 0.14, 0], [0.06, 0.24, 0.24, 0.06], [0.17, 0.25, 0.25, 0.17]] }, preview: 2 },
   // Grain: two gentle waves together, each row out of step with the one before, so that they gather and part as the grain of timber does.
-  Wood: { spacing: 40, angle: 0, finest: 8, tile: { u: [8, 0], v: [2.7, 1], strokes: [[0.0, 0.0, 0.25, 0.029, 0.5, 0.037, 0.75, 0.027, 1.0, 0.007, 1.25, -0.011, 1.5, -0.017, 1.75, -0.007, 2.0, 0.017, 2.25, 0.049, 2.5, 0.076, 2.75, 0.089, 3.0, 0.079, 3.25, 0.047, 3.5, -0.002, 3.75, -0.055, 4.0, -0.101, 4.25, -0.13, 4.5, -0.138, 4.75, -0.128, 5.0, -0.108, 5.25, -0.09, 5.5, -0.084, 5.75, -0.094, 6.0, -0.118, 6.25, -0.15, 6.5, -0.177, 6.75, -0.189, 7.0, -0.18, 7.25, -0.148, 7.5, -0.099, 7.75, -0.046, 8.0, -0.0]] }, preview: 6 },
+  Wood: { spacing: 40, angle: 0, finest: 8, tile: { u: [8, 0], v: [8 / 3, 1], strokes: [[0.0, 0.0, 0.25, 0.029, 0.5, 0.037, 0.75, 0.027, 1.0, 0.007, 1.25, -0.011, 1.5, -0.017, 1.75, -0.007, 2.0, 0.017, 2.25, 0.049, 2.5, 0.076, 2.75, 0.089, 3.0, 0.079, 3.25, 0.047, 3.5, -0.002, 3.75, -0.055, 4.0, -0.101, 4.25, -0.13, 4.5, -0.138, 4.75, -0.128, 5.0, -0.108, 5.25, -0.09, 5.5, -0.084, 5.75, -0.094, 6.0, -0.118, 6.25, -0.15, 6.5, -0.177, 6.75, -0.189, 7.0, -0.18, 7.25, -0.148, 7.5, -0.099, 7.75, -0.046, 8.0, -0.0]] }, preview: 6 },
   Zigzag: { spacing: 100, angle: 0, finest: 5, tile: { u: [1, 0], v: [0, 1], strokes: [[0, 1, 0.5, 0, 1, 1]] }, alongWall: true, preview: 3.5},
   // Short dashes on a staggered grid: a light speckle.
   Dots: { spacing: 120, angle: 0, finest: 40, tile: { u: [1, 0], v: [0.5, 1], strokes: [[-0.09, 0, 0.09, 0]] }, preview: 4 },
@@ -151,6 +151,95 @@ export const PATTERN_DEFAULTS: Record<string, { spacing: number; angle: number }
  * laid across the thickness of thin insulation, and may be finer.
  */
 export const PATTERN_FINEST: Record<string, number> = Object.fromEntries(Object.entries(PATTERNS).map(([kind, definition]) => [kind, finestOf(definition)]))
+
+/**
+ * What the strokes of one hatch were laid from, shared by all of them: its pattern, the size of one
+ * unit as asked (no finer than the pattern's finest, and never widened, unlike the strokes over a
+ * large shape), the degrees it is turned by and the point it is laid from, and how far apart its
+ * strokes lie at that size, in mm. The canvas paints a hatch from it, by its tile, so that a pattern
+ * is the same size over every shape, however large.
+ */
+export interface HatchLaid {
+  definition: PatternDefinition
+  step: number
+  turn: number
+  origin: Vec2
+  pitch: number
+}
+
+/** The rectangle a pattern repeats by, in units of it: across, then down. */
+export interface PatternPeriod {
+  width: number
+  height: number
+}
+
+const periods = new WeakMap<PatternDefinition, Map<number, PatternPeriod | null>>()
+
+/**
+ * The smallest rectangle, upright once the pattern is turned by `turn` degrees, that the pattern
+ * repeats by, in units: painted once, a picture of it covers any shape. None when there is none
+ * small enough (lines at an angle whose steps never meet again, a lattice turned off its axes):
+ * then the pattern can only be drawn stroke by stroke.
+ */
+export function patternPeriod(definition: PatternDefinition, turn = 0): PatternPeriod | null {
+  let known = periods.get(definition)
+  if (!known) periods.set(definition, (known = new Map()))
+  if (!known.has(turn)) known.set(turn, findPeriod(definition, turn))
+  return known.get(turn)!
+}
+
+/** A pattern repeats over no more than this many units each way, and is tried at no more than this many steps of each length that may repeat it. */
+const PERIOD_MOST = 64
+
+function findPeriod(definition: PatternDefinition, turn: number): PatternPeriod | null {
+  const [c, s] = turnOf(turn)
+  const turned = ([x, y]: number[]): [number, number] => [x * c - y * s, x * s + y * c]
+  const whole = (value: number) => Math.abs(value - Math.round(value)) < 1e-6
+  const tile = definition.tile && definition.tile.strokes.length > 0 ? { u: turned(definition.tile.u), v: turned(definition.tile.v) } : undefined
+  const det = tile ? tile.u[0] * tile.v[1] - tile.u[1] * tile.v[0] : 1
+  if (tile && !(Math.abs(det) > 1e-9)) return null
+  const families = (definition.lines ?? [])
+    .filter((family) => family.gap > 0)
+    .map((family) => {
+      const [fc, fs] = turnOf(family.angle + turn)
+      const period = (family.dashes ?? []).reduce((sum, length) => sum + Math.abs(length), 0)
+      return { d: [fc, fs], n: [-fs, fc], gap: family.gap, shift: family.shift ?? 0, period }
+    })
+  if (!tile && families.length === 0) return null
+  /** Whether the pattern moved by (x, y) lies on itself: its lattice by whole steps, each family of lines by whole gaps, their dashes by whole lengths. */
+  const repeats = (x: number, y: number): boolean => {
+    if (tile && (!whole((x * tile.v[1] - y * tile.v[0]) / det) || !whole((tile.u[0] * y - tile.u[1] * x) / det))) return false
+    for (const { d, n, gap, shift, period } of families) {
+      const lines = (x * n[0] + y * n[1]) / gap
+      if (!whole(lines)) return false
+      if (period > 0 && !whole((x * d[0] + y * d[1] - Math.round(lines) * shift) / period)) return false
+    }
+    return true
+  }
+  /** The shortest length along one axis that the pattern repeats by. */
+  const along = (axis: 0 | 1): number | null => {
+    const lengths: number[] = []
+    if (tile) {
+      for (let a = -12; a <= 12; a++) {
+        for (let b = -12; b <= 12; b++) {
+          const step = [a * tile.u[0] + b * tile.v[0], a * tile.u[1] + b * tile.v[1]]
+          if (Math.abs(step[1 - axis]) < 1e-9 && step[axis] > 1e-9) lengths.push(step[axis])
+        }
+      }
+    }
+    for (const { d, n, gap, period } of families) {
+      if (Math.abs(n[axis]) > 1e-9) lengths.push(gap / Math.abs(n[axis]))
+      if (period > 0 && Math.abs(d[axis]) > 1e-9) lengths.push(period / Math.abs(d[axis]))
+    }
+    // Lines that all run along this axis, undashed: any length repeats them; a lattice with no step along it, none.
+    if (lengths.length === 0) return tile ? null : 1
+    const tried = [...new Set(lengths.flatMap((length) => Array.from({ length: PERIOD_MOST }, (_, k) => length * (k + 1))))].filter((length) => length <= PERIOD_MOST).sort((p, q) => p - q)
+    return tried.find((length) => (axis === 0 ? repeats(length, 0) : repeats(0, length))) ?? null
+  }
+  const width = along(0)
+  const height = along(1)
+  return width && height ? { width, height } : null
+}
 
 /**
  * A hatch never draws more strokes than this over one shape; one so large that its pattern would
@@ -224,9 +313,10 @@ function eachTile(tile: PatternTile, step: number, [x0, x1, y0, y1]: number[], v
 /**
  * The strokes of a pattern covering a shape, as pairs of points, before they are clipped to it, at a
  * spacing and an angle. `drawn` is told the size one unit was drawn at, in mm: no finer than the
- * pattern's finest, and widened over a shape too large for its strokes, so not always the spacing asked.
+ * pattern's finest, and widened over a shape too large for its strokes, so not always the spacing asked;
+ * and what the hatch was laid from (`laid`), at the size asked.
  */
-export function hatchStrokes(shape: Vec2[], definition: PatternDefinition, params: { spacing: number; angle: number }, frame: Transform, drawn?: { step: number }): [Vec2, Vec2][] {
+export function hatchStrokes(shape: Vec2[], definition: PatternDefinition, params: { spacing: number; angle: number }, frame: Transform, drawn?: { step: number; laid?: HatchLaid }): [Vec2, Vec2][] {
   if (shape.length < 3 || !(params.spacing > 0)) return []
   const turn = (((frame.rotation ?? 0) + params.angle) * Math.PI) / 180
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
@@ -263,7 +353,9 @@ export function hatchStrokes(shape: Vec2[], definition: PatternDefinition, param
     }
     return total
   }
-  let step = Math.max(finestOf(definition), params.spacing * (frame.scale ?? 1))
+  const asked = Math.max(finestOf(definition), params.spacing * (frame.scale ?? 1))
+  if (drawn) drawn.laid = { definition, step: asked, turn: (frame.rotation ?? 0) + params.angle, origin: { x: frame.x, y: frame.y }, pitch: patternPitch(definition) * asked }
+  let step = asked
   for (let widened = 0; count(step) > HATCH_LIMIT; widened++) {
     if (widened > 60) return []
     step *= 2

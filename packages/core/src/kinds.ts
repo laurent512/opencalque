@@ -5,7 +5,7 @@ import { DIMENSION_MARKER_SIZE, DIMENSION_TEXT_SIZE, styledDimension } from './d
 import { fillFields } from './fields'
 import { formatFeetInches } from './imperial'
 import { applyModifiers, movedModifiers, HATCH_INK, HATCH_WEIGHT, patternStrokes } from './modifiers'
-import { patternPitch } from './patterns'
+import { patternPitch, type HatchLaid } from './patterns'
 import { fillDefinition } from './pattern-families'
 import { primitiveBounds, transformPrimitive, type Primitive, type TextRun } from './primitives'
 import { styledLines } from './richtext'
@@ -1366,11 +1366,12 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
         // One list of outlines for all the strokes of a shape: thousands of copies of it were garbage to collect.
         const clip = [...(p.clip ?? []), shape]
         const merged = p.kind === 'path' && p.union !== undefined ? { merged: true } : {}
-        const drawn = { step: 0 }
+        const drawn: { step: number; laid?: HatchLaid } = { step: 0 }
         const strokes = patternStrokes(shape, laid!, frame, drawn)
         // How far apart its strokes lie as drawn (no finer than the pattern's finest, widened over a large shape), not as asked.
         const pitch = laidDefinition && drawn.step > 0 ? patternPitch(laidDefinition) * drawn.step : undefined
-        return strokes.map((points): Primitive => ({ kind: 'path', points, stroke: ink, strokeWidth: weight, own: true, texture: true, ...(pitch ? { pitch } : {}), backdrop: p.backdrop, clip, ...merged }))
+        const hatch = drawn.laid ? { hatch: drawn.laid } : {}
+        return strokes.map((points): Primitive => ({ kind: 'path', points, stroke: ink, strokeWidth: weight, own: true, texture: true, ...(pitch ? { pitch } : {}), ...hatch, backdrop: p.backdrop, clip, ...merged }))
       })
     : []
   const solid = node.type === 'instance' || node.type === 'parametric'

@@ -1,5 +1,5 @@
 import { gridLevels, type GridSetting } from '../view'
-import { boundsFrame, boundsOfPoints, count, frameGrips, span, paintOrder, primitiveBounds, rotate, sceneBounds, type Bounds, type MoveGuides, type PaintStep, type Primitive, type ResizeFrame, runLook, type TextPrim, type TextRun, type SceneItem, type Snap, type Vec2 } from '@opencalque/core'
+import { boundsFrame, boundsOfPoints, count, frameGrips, hatchStrokes, patternPeriod, span, paintOrder, type HatchLaid, primitiveBounds, rotate, sceneBounds, type Bounds, type MoveGuides, type PaintStep, type Primitive, type ResizeFrame, runLook, type TextPrim, type TextRun, type SceneItem, type Snap, type Vec2 } from '@opencalque/core'
 
 // Pictures decode asynchronously. Until one is ready it is simply not drawn, and the canvas is
 // told to repaint when it arrives.
@@ -345,6 +345,7 @@ const sameHatch = (a: PaintStep, b: PaintStep): boolean =>
   a.widthScale === b.widthScale &&
   a.widthExtra === b.widthExtra &&
   a.prim.pitch === b.prim.pitch &&
+  a.prim.hatch === b.prim.hatch &&
   String(a.prim.dash ?? '') === String(b.prim.dash ?? '')
 
 /**
@@ -360,8 +361,128 @@ const HATCH_SEEN = [0.75, 1.5]
  */
 function hatchShown(prim: Primitive, zoom: number): number {
   if (prim.kind !== 'path' || !prim.texture || !prim.pitch) return 1
-  const apart = prim.pitch * zoom
-  return Math.min(1, Math.max(0, (apart - HATCH_SEEN[0]) / (HATCH_SEEN[1] - HATCH_SEEN[0])))
+  return shownApart(prim.pitch, zoom)
+}
+
+/** How much of strokes `pitch` mm apart is shown at a zoom (`hatchShown`). */
+const shownApart = (pitch: number, zoom: number) => Math.min(1, Math.max(0, (pitch * zoom - HATCH_SEEN[0]) / (HATCH_SEEN[1] - HATCH_SEEN[0])))
+
+/**
+ * The sides, in pixels of the canvas, between which the tile of a hatch is painted as a picture
+ * repeated over its shape. Larger (zoomed in), its strokes are laid over the part of the shape in
+ * view; smaller, they are those laid with the shape, which are then about faded out.
+ */
+const TILE_PIXELS = [3, 2048]
+
+/** The pictures of tiles, by pattern, then by size, turn, colour and weight: a zoom makes new ones, so few are kept. */
+const tiles = new WeakMap<object, Map<string, CanvasPattern | null>>()
+const TILES_KEPT = 24
+
+/**
+ * The tile of a hatch (`patternPeriod`), `width` by `height` mm, painted once, `pixels` wide and
+ * high, with its strokes turned by `turn` degrees inside it: a picture to fill its shape with. None
+ * when the canvas cannot make one.
+ */
+function tileOf(ctx: CanvasRenderingContext2D, hatch: HatchLaid, turn: number, size: { width: number; height: number; pixels: [number, number] }, color: string, lineWidth: number): CanvasPattern | null {
+  let known = tiles.get(hatch.definition)
+  if (!known) tiles.set(hatch.definition, (known = new Map()))
+  const [w, h] = size.pixels
+  const key = `${hatch.step}|${turn}|${w}|${h}|${color}|${lineWidth}`
+  const kept = known.get(key)
+  if (kept !== undefined) return kept
+  if (known.size >= TILES_KEPT) known.clear()
+  let made: CanvasPattern | null = null
+  const drawn = { step: 0 }
+  const box = [
+    { x: 0, y: 0 },
+    { x: size.width, y: 0 },
+    { x: size.width, y: size.height },
+    { x: 0, y: size.height },
+  ]
+  const strokes = hatchStrokes(box, hatch.definition, { spacing: hatch.step, angle: turn }, { x: 0, y: 0 }, drawn)
+  const tile = document.createElement('canvas')
+  tile.width = w
+  tile.height = h
+  const c = tile.getContext('2d')
+  // Drawn as the canvas draws them, at its size: a tile drawn at another would show its strokes wider apart.
+  if (c && drawn.step === hatch.step) {
+    c.setTransform(w / size.width, 0, 0, h / size.height, 0, 0)
+    c.beginPath()
+    for (const [a, b] of strokes) {
+      c.moveTo(a.x, a.y)
+      c.lineTo(b.x, b.y)
+    }
+    c.strokeStyle = color
+    c.lineWidth = lineWidth
+    c.lineCap = ctx.lineCap
+    c.stroke()
+    made = ctx.createPattern(tile, 'repeat')
+  }
+  known.set(key, made)
+  return made
+}
+
+/**
+ * Paints a hatch from what it was laid from rather than from the strokes laid with its shape, which
+ * a large shape widens to keep them few: by its tile, repeated over the shape, or zoomed in past
+ * the largest tile, by strokes laid over the part of it in view. Either way it is the same size over
+ * every shape. False, having painted nothing, where only those strokes can be drawn: a pattern with
+ * no tile small enough, not widened, or a tile too small to paint (about faded out).
+ */
+function paintLaid(ctx: CanvasRenderingContext2D, step: PaintStep, hatch: HatchLaid, zoom: number, ink: CanvasPalette['ink'], area: Bounds | null): boolean {
+  const { prim, widthScale, widthExtra } = step
+  if (prim.kind !== 'path' || prim.stroke === 'none' || widthExtra !== 0 || prim.dash?.length) return false
+  const shape = prim.clip?.[prim.clip.length - 1]
+  const whole = shape && outlineExtent(shape)
+  if (!whole) return false
+  const bounds = area ? { minX: Math.max(whole.minX, area.minX), minY: Math.max(whole.minY, area.minY), maxX: Math.min(whole.maxX, area.maxX), maxY: Math.min(whole.maxY, area.maxY) } : whole
+  if (bounds.maxX <= bounds.minX || bounds.maxY <= bounds.minY) return true
+  const shown = shownApart(hatch.pitch, zoom)
+  if (shown <= 0) return true
+  const m = ctx.getTransform()
+  const pixels = Math.hypot(m.a, m.b)
+  const color = ink(prim.stroke ?? 'black', true)
+  const lineWidth = ((prim.strokeWidth ?? 1) * widthScale) / zoom
+  // A tile upright as the pattern is turned, painted crisp; else one along the pattern, turned with it.
+  const upright = patternPeriod(hatch.definition, hatch.turn)
+  const period = upright ?? patternPeriod(hatch.definition, 0)
+  const turn = upright ? 0 : hatch.turn
+  const size = period && { width: period.width * hatch.step, height: period.height * hatch.step }
+  const across = size && [Math.max(1, Math.round(size.width * pixels)), Math.max(1, Math.round(size.height * pixels))]
+  const alpha = ctx.globalAlpha
+  if (size && across && Math.min(...across) >= TILE_PIXELS[0] && Math.max(...across) <= TILE_PIXELS[1]) {
+    const pattern = tileOf(ctx, hatch, upright ? hatch.turn : 0, { ...size, pixels: across as [number, number] }, color, lineWidth)
+    if (!pattern) return false
+    pattern.setTransform(new DOMMatrix().translateSelf(hatch.origin.x, hatch.origin.y).rotateSelf(turn).scaleSelf(size.width / across[0], size.height / across[1]))
+    ctx.globalAlpha = alpha * shown
+    ctx.fillStyle = pattern
+    ctx.fillRect(bounds.minX, bounds.minY, bounds.maxX - bounds.minX, bounds.maxY - bounds.minY)
+    ctx.globalAlpha = alpha
+    return true
+  }
+  // Too small a tile is all but faded out, and a pattern with none is drawn as it was laid unless that was widened: the strokes laid with the shape do.
+  if (across && Math.min(...across) < TILE_PIXELS[0]) return false
+  if (!size && !((prim.pitch ?? hatch.pitch) > hatch.pitch * 1.001)) return false
+  const view = [
+    { x: bounds.minX, y: bounds.minY },
+    { x: bounds.maxX, y: bounds.minY },
+    { x: bounds.maxX, y: bounds.maxY },
+    { x: bounds.minX, y: bounds.maxY },
+  ]
+  const strokes = hatchStrokes(view, hatch.definition, { spacing: hatch.step, angle: hatch.turn }, hatch.origin)
+  ctx.beginPath()
+  for (const [a, b] of strokes) {
+    ctx.moveTo(a.x, a.y)
+    ctx.lineTo(b.x, b.y)
+  }
+  ctx.globalAlpha = alpha * shown
+  ctx.strokeStyle = color
+  ctx.lineWidth = lineWidth
+  ctx.lineJoin = 'miter'
+  ctx.setLineDash([])
+  ctx.stroke()
+  ctx.globalAlpha = alpha
+  return true
 }
 
 /** Where each primitive lies, worked out once: primitives never change. */
@@ -406,6 +527,8 @@ function seen(step: PaintStep, area: Bounds | null): boolean {
  */
 function paintSteps(ctx: CanvasRenderingContext2D, all: PaintStep[], zoom: number, ink: CanvasPalette['ink'], area: Bounds | null = null): void {
   const steps = area ? all.filter((step) => seen(step, area)) : all
+  // The hatches painted whole from what they were laid from, whose strokes are then left out.
+  const laid = new Set<HatchLaid>()
   for (let i = 0; i < steps.length; ) {
     const clip = steps[i].prim.clip
     let end = i + 1
@@ -422,7 +545,14 @@ function paintSteps(ctx: CanvasRenderingContext2D, all: PaintStep[], zoom: numbe
     for (let k = i; k < end; ) {
       let last = k + 1
       while (last < end && sameHatch(steps[k], steps[last])) last++
-      const shown = hatchShown(steps[k].prim, zoom)
+      const prim = steps[k].prim
+      const hatch = prim.kind === 'path' ? prim.hatch : undefined
+      if (hatch && (laid.has(hatch) || paintLaid(ctx, steps[k], hatch, zoom, ink, area))) {
+        laid.add(hatch)
+        k = last
+        continue
+      }
+      const shown = hatchShown(prim, zoom)
       if (shown > 0) {
         const alpha = ctx.globalAlpha
         ctx.globalAlpha = alpha * shown

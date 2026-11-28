@@ -1,3 +1,4 @@
+import type { HatchLaid } from './patterns'
 import {
   applyTransform,
   boundsOfPoints,
@@ -56,6 +57,11 @@ export interface PrimStyle {
    * would be a grey that hides the colour under it.
    */
   pitch?: number
+  /**
+   * For the strokes of a pattern: what they were laid from, the same object for every stroke of one
+   * shape. The canvas paints the hatch from it, by its tile, rather than stroke by stroke.
+   */
+  hatch?: HatchLaid
   /** Set on the strokes of a pattern laid on a merged shape (a wall): painted with the merged fills, under their outline, which they would otherwise cross. */
   merged?: boolean
   /**
@@ -204,8 +210,32 @@ function imageCorners(p: ImagePrim): Vec2[] {
 
 export function transformPrimitive(p: Primitive, t: Transform): Primitive {
   const moved = transformGeometry(p, t)
-  // What a primitive is clipped to goes wherever the primitive goes.
-  return p.clip ? { ...moved, clip: p.clip.map((outline) => outline.map((q) => applyTransform(q, t))) } : moved
+  // What a primitive is clipped to goes wherever the primitive goes, and so does what a hatch was
+  // laid from: each once for all the strokes of a hatch, which share them.
+  if (p.clip) moved.clip = onceFor(p.clip, t, () => p.clip!.map((outline) => outline.map((q) => applyTransform(q, t))))
+  if (p.hatch) {
+    const hatch = onceFor(p.hatch, t, () => laidMoved(p.hatch!, t))
+    if (hatch) moved.hatch = hatch
+    else delete moved.hatch
+  }
+  return moved
+}
+
+/** What was last made of an object (a clip, a hatch) moved by a transform, and by which. */
+const movedLast = new WeakMap<object, { t: Transform; made: unknown }>()
+function onceFor<T>(of: object, t: Transform, make: () => T): T {
+  const last = movedLast.get(of)
+  if (last && last.t === t) return last.made as T
+  const made = make()
+  movedLast.set(of, { t, made })
+  return made
+}
+
+/** What a hatch was laid from, moved, turned and scaled as its strokes are: none once mirrored or stretched, which no turn and size can say. */
+function laidMoved(hatch: HatchLaid, t: Transform): HatchLaid | undefined {
+  if (t.flipX || (t.scaleX ?? 1) !== (t.scaleY ?? 1)) return undefined
+  const k = (t.scale ?? 1) * (t.scaleX ?? 1)
+  return { ...hatch, origin: applyTransform(hatch.origin, t), turn: hatch.turn + (t.rotation ?? 0), step: hatch.step * k, pitch: hatch.pitch * k }
 }
 
 function transformGeometry(p: Primitive, t: Transform): Primitive {
