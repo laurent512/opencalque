@@ -6816,3 +6816,8 @@ body.carrying * {
   height: 28px;
   padding: 0 14px;
 }
+
+/* All the materials, or those in use: under the top of the Materials panel */
+.materials-filter {
+  margin: 2px var(--inset) 6px;
+}

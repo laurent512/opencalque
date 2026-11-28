@@ -2,8 +2,9 @@ import { create } from 'zustand'
 import { showPanel } from '../dock'
 
 /*
- * Which material the Materials panel shows the settings of in place of its list. A click on a row opens it there, the arrow at the top goes back to the
- * list. What is opened is no part of the drawing, so it lives apart from the editor's store.
+ * Which material the Materials panel shows the settings of in place of its list, and how the list
+ * is searched, filtered and folded. A click on a row opens a material there, the arrow at the top
+ * goes back to the list. None of this is part of the drawing, so it lives apart from the editor's store.
  */
 
 interface Drill {
@@ -14,9 +15,11 @@ interface Drill {
   materialSearch: string
   /** The families of materials folded in the list. */
   folded: string[]
+  /** Whether the list shows only the materials something is made of. */
+  onlyUsed: boolean
 }
 
-export const useDrill = create<Drill>(() => ({ material: null, materialSearching: false, materialSearch: '', folded: [] }))
+export const useDrill = create<Drill>(() => ({ material: null, materialSearching: false, materialSearch: '', folded: [], onlyUsed: false }))
 
 export { searchable } from '../search'
 

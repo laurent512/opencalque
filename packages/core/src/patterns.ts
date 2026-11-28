@@ -131,6 +131,20 @@ export function previewOf(definition: PatternDefinition): number {
   return Math.min(40, Math.max(1, span))
 }
 
+/**
+ * About how far apart the strokes of a pattern lie, in units: the gap between its lines, or for a
+ * tile the side of the square each of its strokes has to itself.
+ */
+export function patternPitch(definition: PatternDefinition): number {
+  const gaps = (definition.lines ?? []).map((family) => family.gap)
+  const tile = definition.tile
+  const pieces = tile ? tile.strokes.reduce((sum, stroke) => sum + Math.max(0, stroke.length / 2 - 1), 0) : 0
+  const area = tile ? Math.abs(tile.u[0] * tile.v[1] - tile.u[1] * tile.v[0]) : 0
+  const spread = pieces > 0 && area > 0 ? [Math.sqrt(area / pieces)] : []
+  const all = [...gaps, ...spread].filter((value) => value > 0)
+  return all.length > 0 ? Math.min(...all) : 1
+}
+
 /** The spacing in mm and the angle in degrees each pattern has when a fill does not say. */
 export const PATTERN_DEFAULTS: Record<string, { spacing: number; angle: number }> = Object.fromEntries(Object.entries(PATTERNS).map(([kind, { spacing, angle }]) => [kind, { spacing, angle: angle ?? 0 }]))
 

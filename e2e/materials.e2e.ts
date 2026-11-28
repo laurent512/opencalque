@@ -54,23 +54,27 @@ test('gives walls a material picked from the list, those that ship among them, e
   expect(walls.map((wall) => wall.material)).toEqual(['brick', 'brick'])
   expect(doc.materials.brick).toMatchObject({ name: 'Brick', pattern: { kind: 'Lines' } })
 
-  // In the Materials panel: the default, then each family, the drawing's own first in it, then those that ship, not told apart.
+  // In the Materials panel: the default, the drawing's own materials of no family (Custom) first, then each family, the drawing's own first in it, then those that ship.
   const panel = page.locator('[data-panel="materials"]')
   const rows = panel.locator('.row.material')
   const row = (name: string) => rows.filter({ has: page.locator('.material-name', { hasText: new RegExp(`^${name}$`) }) })
   const heads = panel.locator('.material-group-head')
   await expect(rows.nth(0)).toContainText('Default')
-  await expect(heads.first()).toContainText('Masonry')
-  await expect(rows.nth(1)).toContainText('Brick')
-  await expect(rows.nth(2)).toContainText('Concrete')
-  // What the drawing has of no family is among the others, last.
-  await expect(heads.last()).toContainText('Other')
-  await expect(rows.last()).toContainText('Wattle')
+  await expect(heads.nth(0)).toContainText('Custom')
+  await expect(rows.nth(1)).toContainText('Wattle')
+  await expect(heads.nth(1)).toContainText('Masonry')
+  await expect(rows.nth(2)).toContainText('Brick')
+  await expect(rows.nth(3)).toContainText('Concrete')
   // A family folds.
-  await heads.first().click()
+  await heads.nth(1).click()
   await expect(row('Brick')).toHaveCount(0)
-  await heads.first().click()
+  await heads.nth(1).click()
   await expect(row('Brick')).toHaveCount(1)
+  // Only those something is made of: the two walls are of brick, nothing of the default or of wattle any more.
+  await panel.getByRole('tab', { name: 'In use' }).click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('Brick')
+  await panel.getByRole('tab', { name: 'All' }).click()
   const all = await rows.count()
   // Searched by name, in a field its magnifier opens.
   await panel.getByRole('button', { name: 'Search the materials…' }).click()
@@ -286,6 +290,11 @@ test('drags a material from its panel onto a wall or a shape, showing it there w
   doc = await saved(page)
   expect(Object.values<any>(doc.nodes).some((n) => n.type === 'group')).toBe(true)
   expect(wall().material).toBe('steel')
+  // The default material too: a wall dropped on is of none of its own any more.
+  await drag('Default', [500, 300])
+  doc = await saved(page)
+  expect(wall().material).toBeUndefined()
+  await page.keyboard.press('Control+z')
   // On a room, anywhere on its floor, not only on its name.
   await page.keyboard.press('Control+a')
   await page.keyboard.press('Delete')

@@ -1,7 +1,7 @@
 import { useEffect, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
-import { arcOf, buildScene, hitTest, leavesOf, pointInPolygon, type Vec2, type Document, type Node, type Op, type SceneItem } from '@opencalque/core'
+import { arcOf, buildScene, DEFAULT_MATERIAL, hitTest, leavesOf, pointInPolygon, WALL_FILL, type Vec2, type Document, type Node, type Op, type SceneItem } from '@opencalque/core'
 import { registry } from './extensions'
 import { FillSwatch } from './FillChoice'
 import { materialInOps, materialLook, unfilledPatch } from './materials'
@@ -50,14 +50,16 @@ function takes(node: Node | undefined): boolean {
 
 /** The operations that make `ids` of a material: a wall or a floor of it, a shape of its look. */
 export function materialDropOps(doc: Document, material: string, ids: string[]): Op[] {
-  const look = materialLook(doc, material)
+  // The default material is what walls are made of when they are of none: dropped, it takes theirs away.
+  const usual = material === DEFAULT_MATERIAL
+  const look = usual ? { fill: doc.materials?.[DEFAULT_MATERIAL]?.fill ?? WALL_FILL, pattern: doc.materials?.[DEFAULT_MATERIAL]?.pattern } : materialLook(doc, material)
   if (!look) return []
   const ops: Op[] = [...materialInOps(doc, material)]
   for (const id of ids) {
     const node = doc.nodes[id]
     if (!takes(node)) continue
     if (node.type === 'wall' || node.type === 'room') {
-      ops.push({ op: 'update_node', id, patch: { material, ...unfilledPatch(node) } })
+      ops.push({ op: 'update_node', id, patch: { material: usual ? null : material, ...unfilledPatch(node) } })
       continue
     }
     const { pattern: _, ...style } = node.style ?? {}

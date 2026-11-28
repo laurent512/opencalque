@@ -32,7 +32,11 @@ export const MATERIAL_CATEGORIES: [id: string, name: string][] = [
   ['roofing', msg('Roofing')],
   ['ground', msg('Ground and outdoors')],
 ]
-export const OTHER_CATEGORY: [id: string, name: string] = ['other', msg('Other')]
+/** What the drawing has of no family: the materials made in it, listed first. */
+export const OTHER_CATEGORY: [id: string, name: string] = ['other', msg('Custom')]
+
+/** The families in the order they are listed: the drawing's own materials first. */
+export const CATEGORY_ORDER: [id: string, name: string][] = [OTHER_CATEGORY, ...MATERIAL_CATEGORIES]
 
 /** A material that ships: its id once in a drawing, its name in English (translated as it comes in), its family, its fill and its pattern. */
 export interface ShippedMaterial {

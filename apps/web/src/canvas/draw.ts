@@ -344,7 +344,22 @@ const sameHatch = (a: PaintStep, b: PaintStep): boolean =>
   a.prim.strokeWidth === b.prim.strokeWidth &&
   a.widthScale === b.widthScale &&
   a.widthExtra === b.widthExtra &&
+  a.prim.pitch === b.prim.pitch &&
   String(a.prim.dash ?? '') === String(b.prim.dash ?? '')
+
+/** On the screen, how far apart the strokes of a pattern must be to be seen at all, then fully, in pixels. */
+const HATCH_SEEN = [2, 5]
+
+/**
+ * How much of a pattern's strokes is shown at a zoom: none where they come closer than they can be
+ * seen apart (zoomed out, a fine hatch would be a grey hiding the colour under it), all from a few
+ * pixels apart, fading between.
+ */
+function hatchShown(prim: Primitive, zoom: number): number {
+  if (prim.kind !== 'path' || !prim.texture || !prim.pitch) return 1
+  const apart = prim.pitch * zoom
+  return Math.min(1, Math.max(0, (apart - HATCH_SEEN[0]) / (HATCH_SEEN[1] - HATCH_SEEN[0])))
+}
 
 /** Where each primitive lies, worked out once: primitives never change. */
 const extents = new WeakMap<Primitive, Bounds | null>()
@@ -404,8 +419,14 @@ function paintSteps(ctx: CanvasRenderingContext2D, all: PaintStep[], zoom: numbe
     for (let k = i; k < end; ) {
       let last = k + 1
       while (last < end && sameHatch(steps[k], steps[last])) last++
-      if (last - k > 1) strokeHatch(ctx, steps.slice(k, last), zoom, ink)
-      else paintWhole(ctx, steps[k], zoom, ink)
+      const shown = hatchShown(steps[k].prim, zoom)
+      if (shown > 0) {
+        const alpha = ctx.globalAlpha
+        ctx.globalAlpha = alpha * shown
+        if (last - k > 1) strokeHatch(ctx, steps.slice(k, last), zoom, ink)
+        else paintWhole(ctx, steps[k], zoom, ink)
+        ctx.globalAlpha = alpha
+      }
       k = last
     }
     if (clip?.length) ctx.restore()

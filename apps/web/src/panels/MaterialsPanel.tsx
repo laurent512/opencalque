@@ -3,10 +3,10 @@ import { DEFAULT_MATERIAL, newId, WALL_FILL, type Document, type Material, type 
 import { ColorChoice } from '../ColorChoice'
 import { FillSwatch, HatchPreview, HatchRows } from '../FillChoice'
 import { t, tn } from '../i18n'
-import { categoryOf, MATERIAL_CATEGORIES, materialInOps, OTHER_CATEGORY, shippedMaterial, shippedNotIn } from '../materials'
+import { CATEGORY_ORDER, categoryOf, materialInOps, OTHER_CATEGORY, shippedMaterial, shippedNotIn } from '../materials'
 import { Select } from '../Select'
 import { apply, useSettledDoc, useStore } from '../store'
-import { Field, IconButton } from '../ui'
+import { Field, IconButton, Tabs } from '../ui'
 import { ask } from '../windows'
 import { PanelActions, PanelSearch, SearchToggle } from '../panelHead'
 import { openMaterial, searchable, useDrill } from './drill'
@@ -20,12 +20,12 @@ import { endOfDrag, pressMaterial } from '../materialDrag'
  * of the list: its name, its colour, and its pattern with how the pattern is drawn.
  */
 
-/** How many walls, and floors of rooms, are made of a material. */
+/** How many walls, and floors of rooms, are made of a material: of the default one, the walls of none. */
 function usesOf(doc: Document, id: string): { walls: number; floors: number } {
   let walls = 0
   let floors = 0
   for (const node of Object.values(doc.nodes)) {
-    if (node.type === 'wall' && node.material === id) walls++
+    if (node.type === 'wall' && (node.material ?? DEFAULT_MATERIAL) === id) walls++
     else if (node.type === 'room' && node.material === id) floors++
   }
   return { walls, floors }
@@ -76,8 +76,8 @@ function MaterialRow({ material, id, name, note }: { material: Pick<Material, 'f
       role="button"
       tabIndex={0}
       title={id === DEFAULT_MATERIAL ? t('What walls are made of until they are given a material. It cannot be deleted.') : undefined}
-      // Dragged onto the plan, it is shown on what is under the pointer and given to it where let go (not the default, which nothing is made of by name).
-      onPointerDown={(e) => id !== DEFAULT_MATERIAL && pressMaterial(e, id, name)}
+      // Dragged onto the plan, it is shown on what is under the pointer and given to it where let go.
+      onPointerDown={(e) => pressMaterial(e, id, name)}
       onClick={(e) => !endOfDrag() && !(e.target instanceof Element && e.target.closest('button')) && openMaterial(id)}
       onKeyDown={(e) => e.key === 'Enter' && openMaterial(id)}
     >
@@ -116,8 +116,13 @@ function MaterialList() {
   const folded = useDrill((s) => s.folded)
   const materials = Object.values(doc.materials ?? {}).filter((material) => material.id !== DEFAULT_MATERIAL)
   // The drawing's own and those that ship, not told apart, by family: in each, the drawing's first, as they are the ones being worked on.
-  const listed = [...materials.map((material) => ({ ...material, category: categoryOf(material) })), ...shippedNotIn(doc).map((material) => ({ ...material, name: t(material.name) }))].filter((material) => shown(material.name))
-  const groups = [...MATERIAL_CATEGORIES, OTHER_CATEGORY].map(([category, title]) => ({ category, title, members: listed.filter((material) => material.category === category) })).filter((group) => group.members.length > 0)
+  const onlyUsed = useDrill((s) => s.onlyUsed)
+  const used = (id: string) => {
+    const { walls, floors } = usesOf(doc, id)
+    return walls + floors > 0
+  }
+  const listed = [...materials.map((material) => ({ ...material, category: categoryOf(material) })), ...shippedNotIn(doc).map((material) => ({ ...material, name: t(material.name) }))].filter((material) => shown(material.name) && (!onlyUsed || used(material.id)))
+  const groups = CATEGORY_ORDER.map(([category, title]) => ({ category, title, members: listed.filter((material) => material.category === category) })).filter((group) => group.members.length > 0)
   const fold = (category: string) => useDrill.setState({ folded: folded.includes(category) ? folded.filter((one) => one !== category) : [...folded, category] })
   const add = () => {
     const id = newId('material')
@@ -136,8 +141,20 @@ function MaterialList() {
     <section className="section untitled">
       <PanelActions>{actions}</PanelActions>
       <PanelSearch open={searching} value={search} onChange={(materialSearch) => useDrill.setState({ materialSearch })} onClose={() => setSearching(false)} placeholder={t('Search the materials…')} />
-      {shown(t('Default')) && <MaterialRow material={doc.materials?.[DEFAULT_MATERIAL]} id={DEFAULT_MATERIAL} name={t('Default')} note={t('walls of no material')} />}
+      {/* All the materials there are, or only those something is made of. */}
+      <Tabs
+        className="materials-filter"
+        label={t('Materials shown')}
+        value={onlyUsed ? 'used' : 'all'}
+        options={[
+          { value: 'all', label: t('All') },
+          { value: 'used', label: t('In use') },
+        ]}
+        onChange={(which) => useDrill.setState({ onlyUsed: which === 'used' })}
+      />
+      {shown(t('Default')) && (!onlyUsed || used(DEFAULT_MATERIAL)) && <MaterialRow material={doc.materials?.[DEFAULT_MATERIAL]} id={DEFAULT_MATERIAL} name={t('Default')} note={t('walls of no material')} />}
       {wanted !== '' && listed.length === 0 && !shown(t('Default')) && <p className="hint">{t('Nothing matches.')}</p>}
+      {onlyUsed && wanted === '' && listed.length === 0 && !used(DEFAULT_MATERIAL) && <p className="hint">{t('Nothing is made of a material yet.')}</p>}
       {groups.map(({ category, title, members }) => {
         // A search shows what it finds, folded or not.
         const open = wanted !== '' || !folded.includes(category)
@@ -185,7 +202,7 @@ function MaterialSettings({ id }: { id: string }) {
           <Select
             aria-label={t('Family')}
             value={categoryOf({ id, category: material.category })}
-            options={[...MATERIAL_CATEGORIES, OTHER_CATEGORY].map(([value, label]) => ({ value, label: t(label) }))}
+            options={CATEGORY_ORDER.map(([value, label]) => ({ value, label: t(label) }))}
             onChange={(category) => change(id, { category: category === OTHER_CATEGORY[0] ? undefined : category })}
           />
         </label>

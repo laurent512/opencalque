@@ -50,6 +50,12 @@ export interface PrimStyle {
    * something. They are drawn like any other line, but nothing snaps to them.
    */
   texture?: boolean
+  /**
+   * For the strokes of a pattern: about how far apart they lie, in mm. The canvas fades them out
+   * where they come closer on the screen than they can be seen apart, as a fine hatch zoomed out
+   * would be a grey that hides the colour under it.
+   */
+  pitch?: number
   /** Set on the strokes of a pattern laid on a merged shape (a wall): painted with the merged fills, under their outline, which they would otherwise cross. */
   merged?: boolean
   /**

@@ -2,7 +2,7 @@ import { applyTransform, pointInPolygon, sub, type Transform, type Vec2 } from '
 import { transformPrimitive, type Primitive } from './primitives'
 import type { ParamDef, Registry } from './registry'
 import type { Modifier, Node } from './schema'
-import { HATCH_PATTERNS, hatchStrokes, patternDefinition, type PatternDefinition } from './patterns'
+import { HATCH_PATTERNS, hatchStrokes, patternDefinition, patternPitch, type PatternDefinition } from './patterns'
 
 /**
  * A modifier changes how a node is drawn without changing the node: it takes the primitives the
@@ -99,7 +99,9 @@ export const hatchModifier: ModifierKind = {
     ...prims.flatMap((prim): Primitive[] => {
       if (prim.kind !== 'path' || !prim.closed || prim.points.length < 3) return []
       const clip = [...(prim.clip ?? []), prim.points]
-      return strokesOfModifier(prim.points, params, frame).map((points): Primitive => ({ kind: 'path', points, stroke: HATCH_INK, strokeWidth: HATCH_WEIGHT, texture: true, backdrop: prim.backdrop, clip }))
+      const definition = patternDefinition(String(params.pattern))
+      const pitch = definition ? patternPitch(definition) * Number(params.spacing) * (frame.scale ?? 1) : undefined
+      return strokesOfModifier(prim.points, params, frame).map((points): Primitive => ({ kind: 'path', points, stroke: HATCH_INK, strokeWidth: HATCH_WEIGHT, texture: true, ...(pitch ? { pitch } : {}), backdrop: prim.backdrop, clip }))
     }),
   ],
 }

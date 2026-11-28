@@ -5,7 +5,7 @@ import { DIMENSION_MARKER_SIZE, DIMENSION_TEXT_SIZE, styledDimension } from './d
 import { fillFields } from './fields'
 import { formatFeetInches } from './imperial'
 import { applyModifiers, movedModifiers, HATCH_INK, HATCH_WEIGHT, patternStrokes } from './modifiers'
-import { patternDefinition } from './patterns'
+import { patternDefinition, patternPitch } from './patterns'
 import { primitiveBounds, transformPrimitive, type Primitive, type TextRun } from './primitives'
 import { styledLines } from './richtext'
 import { tidy, turned, type Placing } from './similarity'
@@ -1355,7 +1355,10 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
   const frame = fitted
   const ink = pattern && fadeColor(paint(pattern.stroke) ?? HATCH_INK, pattern.opacity ?? 1)
   // The pattern's own weight; a fill of a drawing made before patterns carried one may still give its own.
-  const weight = pattern ? (pattern.strokeWidth ?? patternDefinition(pattern.kind, ctx.doc.patterns)?.strokeWidth ?? HATCH_WEIGHT) : HATCH_WEIGHT
+  const laidDefinition = pattern ? patternDefinition(pattern.kind, ctx.doc.patterns) : undefined
+  const weight = pattern ? (pattern.strokeWidth ?? laidDefinition?.strokeWidth ?? HATCH_WEIGHT) : HATCH_WEIGHT
+  // How far apart its strokes lie, for the canvas to fade them where they are too close to see apart.
+  const pitch = laidDefinition && laid ? patternPitch(laidDefinition) * (laid.spacing ?? laidDefinition.spacing) : undefined
   const hatching: Primitive[] = pattern
     ? styled.flatMap((p): Primitive[] => {
         // A merged shape that is only an outline (a wall whose layers fill it) is not a fill to lay a pattern on.
@@ -1364,7 +1367,7 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
         // One list of outlines for all the strokes of a shape: thousands of copies of it were garbage to collect.
         const clip = [...(p.clip ?? []), shape]
         const merged = p.kind === 'path' && p.union !== undefined ? { merged: true } : {}
-        return patternStrokes(shape, laid!, frame, ctx.doc.patterns).map((points): Primitive => ({ kind: 'path', points, stroke: ink, strokeWidth: weight, own: true, texture: true, backdrop: p.backdrop, clip, ...merged }))
+        return patternStrokes(shape, laid!, frame, ctx.doc.patterns).map((points): Primitive => ({ kind: 'path', points, stroke: ink, strokeWidth: weight, own: true, texture: true, ...(pitch ? { pitch } : {}), backdrop: p.backdrop, clip, ...merged }))
       })
     : []
   const solid = node.type === 'instance' || node.type === 'parametric'
