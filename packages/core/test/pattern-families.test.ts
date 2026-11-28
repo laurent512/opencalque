@@ -5,6 +5,7 @@ import {
   copyNodes,
   createDocument,
   familyOf,
+  familyToCopy,
   familyPattern,
   hatchStrokes,
   OpError,
@@ -112,6 +113,19 @@ describe('the families of the pattern creator', () => {
     // Opened again in the creator, it is what it was.
     const made = { ...familyPattern(family), family: { type: 'shapes', width: 100, height: 100, offset: 0 } }
     expect(familyOf(made)).toMatchObject({ type: 'shapes', width: 100, height: 100 })
+  })
+})
+
+describe('a copy of a pattern that ships', () => {
+  it('is made of a family that draws what the pattern draws, for every pattern', () => {
+    for (const [kind, definition] of Object.entries(PATTERNS)) {
+      const family = familyToCopy(kind, definition)
+      expect(family, kind).not.toBeNull()
+      const copied = new Set(strokesOf(familyPattern(family!)).map(key))
+      const original = strokesOf(definition).map(key)
+      // All but what falls on the very edge of the area, which the shape cuts off anyway.
+      expect(original.filter((stroke) => !copied.has(stroke)).length, kind).toBeLessThanOrEqual(original.length * 0.1)
+    }
   })
 })
 

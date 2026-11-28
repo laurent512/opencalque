@@ -15,6 +15,7 @@ export const PANELS = {
   objects: msg('Structure'),
   colors: msg('Colours'),
   materials: msg('Materials'),
+  patterns: msg('Patterns'),
   dimensionStyles: msg('Dimension styles'),
   properties: msg('Properties'),
   assistant: msg('Assistant'),

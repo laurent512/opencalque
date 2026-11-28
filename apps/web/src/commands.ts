@@ -75,7 +75,7 @@ import { labelOf } from './ui'
 import { checkForUpdate, useUpdate } from './updates'
 import { RESERVED_KEYS, readShortcutsFile, settleShortcuts, shortcutsFile } from './shortcuts'
 import { richEditor, SIZE_STEP } from './textFormat'
-import { patternFromSelection } from './PatternCreator'
+import { patternFromSelection } from './panels/PatternsPanel'
 
 /**
  * Everything the user can trigger, in one list. The command palette, the keyboard handler, the

@@ -5289,25 +5289,6 @@ button.feedback-thumb:focus-visible {
   width: 64px;
 }
 
-/* The pictures of the patterns, in as many rows as the width leaves room for. */
-.pattern-rows .field:has(> .pattern-picker) {
-  align-items: start;
-  padding-top: 4px;
-}
-
-.pattern-rows .field:has(> .pattern-picker) > span {
-  padding-top: 4px;
-}
-
-.end-picker.pattern-picker {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(30px, 1fr));
-}
-
-.pattern-picker svg {
-  width: 100%;
-  max-width: 28px;
-}
 
 /* Language and unit in the welcome window: small, to be glanced at and corrected */
 .welcome-settings {
@@ -6443,34 +6424,11 @@ button.feedback-thumb:focus-visible {
   background: var(--hover);
 }
 
-/* The pattern creator: the settings on the left, the pattern as it will be drawn on the right, with the tile it repeats */
-
-.dialog.pattern-creator {
-  display: flex;
-  flex-direction: column;
-  width: min(840px, calc(100vw - 32px));
-  max-height: 86vh;
-}
-
-.pattern-creator-body {
-  display: grid;
-  grid-template-columns: minmax(0, 340px) 1fr;
-  gap: 12px;
-  min-height: 0;
-  padding: 4px 16px 0 4px;
-  overflow: auto;
-}
-
-.pattern-creator-settings .field > span {
-  width: 92px;
-}
-
-.pattern-creator-settings .hint {
-  margin: 4px 12px 0 16px;
-}
+/* The Patterns panel, and a pattern's settings in it: the pattern as it will be drawn, with the tile it repeats */
 
 .pattern-creator-preview {
   display: flex;
+  margin: 8px 12px 4px 16px;
   align-items: center;
   justify-content: center;
   align-self: start;
@@ -6483,7 +6441,7 @@ button.feedback-thumb:focus-visible {
 
 .pattern-creator-preview svg {
   display: block;
-  max-width: 100%;
+  width: 100%;
   height: auto;
 }
 
@@ -6517,23 +6475,6 @@ button.feedback-thumb:focus-visible {
 .pattern-creator-scale line {
   stroke: var(--muted);
   stroke-width: 2;
-}
-
-.dialog.pattern-creator footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 20px 16px;
-  border-top: 1px solid var(--border);
-}
-
-.dialog.pattern-creator footer .grow {
-  flex: 1;
-}
-
-.dialog.pattern-creator .pill {
-  height: 28px;
-  padding: 0 14px;
 }
 
 /* The lines of a .pat pattern: one row each, as the file gives them */
@@ -6570,13 +6511,109 @@ button.feedback-thumb:focus-visible {
   gap: 4px;
 }
 
-/* The button that opens the pattern creator, after the pictures of the patterns, and the one that edits a pattern of the drawing */
-.pattern-picker .pattern-new {
-  color: var(--muted);
-}
-
 .pattern-edit {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+
+/* A choice shown by its picture and its name on the button (a pattern) */
+.select-value.select-named {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.select-value.select-named .select-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A pattern or a material on its row, opened by a click; the group headings of the Patterns panel */
+.row.pattern-row,
+.row.material {
+  cursor: pointer;
+}
+
+.row.pattern-row .pattern-picture {
+  flex: none;
+  color: var(--text);
+}
+
+.pattern-row-name,
+.row.material .material-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pattern-group {
+  margin: 10px 8px 2px 18px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* The settings of one pattern or material, in place of the list: back to it, then the name */
+.drill-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px 0 6px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+
+.drill-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.drill-back:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.drill-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drill-actions {
+  display: flex;
+  gap: 14px;
+  padding: 4px 12px 8px 16px;
+}
+
+.drill-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pattern-settings > .hint,
+.material-settings > .hint {
+  margin: 6px 12px 4px 16px;
+}
+
+.pattern-choice .pattern-picture {
+  flex: none;
 }

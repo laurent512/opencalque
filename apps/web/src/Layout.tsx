@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, useEffect, type FunctionComponent, type ReactNode } from 'react'
-import { BrickWall, Component, Files, Layers as LayersIcon, ListTree, Palette, RulerDimensionLine, SlidersHorizontal, Sparkles, X, type LucideIcon } from 'lucide-react'
+import { BrickWall, Component, Hash, Files, Layers as LayersIcon, ListTree, Palette, RulerDimensionLine, SlidersHorizontal, Sparkles, X, type LucideIcon } from 'lucide-react'
 import { DockviewReact, getPanelData, themeLight, type DockviewApi, type DockviewGroupPanel, type DockviewPanelApi, type DockviewReadyEvent, type DockviewTheme, type DockviewWillShowOverlayLocationEvent, type IDockviewHeaderActionsProps, type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
 import { PANELS, registerDock, useDock, type PanelId } from './dock'
@@ -10,6 +10,7 @@ import { IconButton } from './ui'
 import { AssistantPanel } from './panels/AssistantPanel'
 import { Colors, Components, Layers, Objects, Pages } from './panels/LeftPanel'
 import { Materials } from './panels/MaterialsPanel'
+import { Patterns } from './panels/PatternsPanel'
 import { DimensionStyles } from './panels/DimensionStylesPanel'
 import { Properties } from './panels/properties/Properties'
 import { Stage } from './Stage'
@@ -49,6 +50,7 @@ const ICONS: Record<PanelId, LucideIcon> = {
   objects: ListTree,
   colors: Palette,
   materials: BrickWall,
+  patterns: Hash,
   dimensionStyles: RulerDimensionLine,
   properties: SlidersHorizontal,
   assistant: Sparkles,
@@ -164,15 +166,16 @@ const COMPONENTS: Record<PanelId | typeof CANVAS, FunctionComponent<IDockviewPan
   objects: framed('objects', Objects),
   colors: framed('colors', Colors),
   materials: framed('materials', Materials),
+  patterns: framed('patterns', Patterns),
   dimensionStyles: framed('dimensionStyles', DimensionStyles),
   properties: framed('properties', Properties),
   assistant: framed('assistant', AssistantPanel, false),
 }
 
 /** Where a panel goes when it is opened and its usual neighbours are closed too. */
-const SIDE: Record<PanelId, 'left' | 'right'> = { pages: 'left', layers: 'left', components: 'left', objects: 'left', colors: 'left', materials: 'left', dimensionStyles: 'left', properties: 'right', assistant: 'right' }
+const SIDE: Record<PanelId, 'left' | 'right'> = { pages: 'left', layers: 'left', components: 'left', objects: 'left', colors: 'left', materials: 'left', patterns: 'left', dimensionStyles: 'left', properties: 'right', assistant: 'right' }
 /** The panel each one shares a rail with by default. */
-const PARTNER: Partial<Record<PanelId, PanelId>> = { pages: 'layers', layers: 'pages', components: 'layers', colors: 'layers', materials: 'layers', dimensionStyles: 'layers', properties: 'assistant', assistant: 'properties' }
+const PARTNER: Partial<Record<PanelId, PanelId>> = { pages: 'layers', layers: 'pages', components: 'layers', colors: 'layers', materials: 'layers', patterns: 'layers', dimensionStyles: 'layers', properties: 'assistant', assistant: 'properties' }
 /** The panel each one stands under, alone, by default. */
 const BELOW: Partial<Record<PanelId, PanelId>> = { objects: 'layers' }
 
@@ -624,6 +627,7 @@ function arrange(api: DockviewApi): void {
   add('components', { referencePanel: 'layers', direction: 'within' })
   add('colors', { referencePanel: 'layers', direction: 'within' })
   add('materials', { referencePanel: 'layers', direction: 'within' })
+  add('patterns', { referencePanel: 'layers', direction: 'within' })
   add('dimensionStyles', { referencePanel: 'layers', direction: 'within' })
   add('objects', { referencePanel: 'layers', direction: 'below' })
   add('properties', { referencePanel: CANVAS, direction: 'right' }, 290)

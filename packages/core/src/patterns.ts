@@ -113,12 +113,18 @@ export function patternDefinition(kind: string, own?: Record<string, PatternDefi
 /** The finest one unit of a pattern is drawn, in mm. */
 export const finestOf = (definition: PatternDefinition): number => definition.finest ?? definition.spacing / 20
 
-/** How many units across a small picture of a pattern shows: two or three of its tiles, or four of its lines. */
+/**
+ * How many units across a small picture of a pattern shows: as much as holds about a dozen of its
+ * strokes (a brick, a pebble, a hexagon), so that a tile of many small stones is shown close and
+ * one of a single long plank from further away; for lines alone, four of them.
+ */
 export function previewOf(definition: PatternDefinition): number {
   if (definition.preview) return definition.preview
-  const tile = definition.tile ? 2.5 * Math.max(Math.hypot(definition.tile.u[0], definition.tile.u[1]), Math.hypot(definition.tile.v[0], definition.tile.v[1])) : 0
-  const lines = 4 * Math.max(0, ...(definition.lines ?? []).map((family) => family.gap))
-  return Math.min(40, Math.max(1, tile, lines))
+  const tile = definition.tile
+  const area = tile ? Math.abs(tile.u[0] * tile.v[1] - tile.u[1] * tile.v[0]) : 0
+  // A picture is 28 by 18: its height is 0.643 of its width.
+  const span = tile && area > 0 && tile.strokes.length > 0 ? Math.sqrt((12 * area) / (0.643 * tile.strokes.length)) : 4 * Math.max(0, ...(definition.lines ?? []).map((family) => family.gap))
+  return Math.min(40, Math.max(1, span))
 }
 
 /** The spacing in mm and the angle in degrees each pattern has when a fill does not say. */

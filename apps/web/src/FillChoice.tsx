@@ -2,13 +2,14 @@ import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Layers, Link2, Pencil, Plus } from 'lucide-react'
 import { finestOf, HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternDefinition, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern } from '@opencalque/core'
+import { addPattern, openPattern } from './panels/drill'
+import { Select, type SelectItem, type SelectOption } from './Select'
 import { ColorChoice, ColorPanel, colorState, lastColor, swatch, type LayerOption } from './ColorChoice'
 import { FLOATING, useFloating } from './floating'
 import { msg, t } from './i18n'
 import { useStore } from './store'
 import { Field, OpacitySlider, Tabs } from './ui'
 import { WeightChoice } from './WeightChoice'
-import { useWindows } from './windows'
 
 /** The name each pattern is offered under, where it says more than the name it is stored under. */
 const NAMES: Record<string, string> = {
@@ -40,7 +41,7 @@ const ownPatterns = () => useStore.getState().doc.patterns
  * The name of a pattern in the user's language: one of the drawing's own by the name it was given,
  * one this version does not know by the name it is stored under.
  */
-function nameOf(kind: string): string {
+export function nameOf(kind: string): string {
   const own = ownPatterns()
   if (own && Object.hasOwn(own, kind)) return own[kind].name
   return t(Object.hasOwn(NAMES, kind) ? NAMES[kind] : kind)
@@ -72,6 +73,15 @@ function pictureOf(kind: string): string {
   return picture
 }
 
+/** A small picture of a pattern, in the colour of the text around it. */
+export function PatternPicture({ kind }: { kind: string }) {
+  return (
+    <svg className="pattern-picture" width="28" height="18" viewBox="0 0 28 18" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" aria-hidden>
+      <path d={pictureOf(kind)} />
+    </svg>
+  )
+}
+
 /** What a solid fill starts as when it had no colour and none was picked lately: a light grey that shows on paper. */
 const SOLID_START = '#d9d9d9'
 
@@ -83,59 +93,63 @@ function withSetting<K extends keyof Pattern>(pattern: Pattern, key: K, value: P
   return next
 }
 
+/** The choice in the list of patterns that makes a new one. */
+const NEW_PATTERN = '+new'
+
 /**
- * The settings of a pattern, as rows: its kind from a row of pictures, the colour, opacity and
- * weight of its strokes, and how far apart and how turned they are. The Hatch page of the fill
- * window, and a material's pattern. After the patterns that ship come the drawing's own, and a
- * button to make one in the pattern creator, which `close`s the window this is in first.
+ * The settings of a pattern, as rows: which it is, from a list showing each by its picture and its
+ * name (the drawing's own, then those that ship, then a new one, made and shown in the Patterns
+ * panel, after `close` has closed the window this is in), the colour, opacity and weight of its
+ * strokes, and how far apart and how turned they are. The Hatch page of the fill window, and the
+ * pattern of a material, which may have none (`none`): the other rows are then left out.
  */
-export function HatchRows({ value, onChange, layer, close }: { value: Pattern; onChange: (next: Pattern) => void; layer?: LayerOption; close?: () => void }) {
+export function HatchRows({ value, onChange, layer, close, none }: { value: Pattern | undefined; onChange: (next: Pattern | undefined) => void; layer?: LayerOption; close?: () => void; none?: boolean }) {
   const own = useStore((s) => s.doc.patterns)
-  const definition = patternDefinition(value.kind, own)
+  const kind = value && value.kind !== 'None' ? value.kind : undefined
+  const definition = kind ? patternDefinition(kind, own) : undefined
   const usual = definition ?? { spacing: 100, angle: 0 }
   const finest = definition ? finestOf(definition) : 5
-  const choose = (kind: string) => onChange(withSetting(withSetting({ ...value, kind }, 'spacing', undefined), 'angle', undefined))
-  const create = (id?: string) => {
+  // Its own spacing and angle suit each pattern; choosing another starts from those again.
+  const choose = (next: string) => onChange(withSetting(withSetting({ ...(value ?? {}), kind: next }, 'spacing', undefined), 'angle', undefined))
+  const option = (one: string): SelectOption => ({ value: one, label: nameOf(one), picture: <PatternPicture kind={one} /> })
+  const ownKinds = Object.keys(own ?? {})
+  const options: SelectItem[] = [
+    ...(none ? [{ value: 'None', label: t('None') }] : []),
+    ...(ownKinds.length > 0 ? [{ group: t('This drawing'), options: ownKinds.map(option) }] : []),
+    { group: t('Built in'), options: HATCH_PATTERNS.map(option) },
+    { value: NEW_PATTERN, label: t('New pattern'), picture: <Plus size={14} /> },
+  ]
+  const pick = (next: string) => {
+    if (next === 'None') return onChange(undefined)
+    if (next !== NEW_PATTERN) return choose(next)
     close?.()
-    useWindows.setState({ patternCreator: id ? { id } : { onSaved: (made) => choose(made) } })
+    const id = addPattern()
+    choose(id)
+    openPattern(id)
   }
-  const kinds = [...HATCH_PATTERNS, ...Object.keys(own ?? {})]
   return (
     <div className="pattern-rows">
-      {/* Not a label: a label would hand every click to the first button in it. */}
-      <div className="field">
+      <label className="field">
         <span>{t('Pattern')}</span>
-        <div className="end-picker pattern-picker" role="radiogroup" aria-label={t('Pattern')}>
-          {kinds.map((kind) => (
-            // Its own spacing and angle suit each pattern; choosing another starts from those again.
-            <button
-              key={kind}
-              type="button"
-              role="radio"
-              aria-checked={kind === value.kind}
-              className={kind === value.kind ? 'active' : ''}
-              title={nameOf(kind)}
-              aria-label={nameOf(kind)}
-              onClick={() => choose(kind)}
-            >
-              <svg width="28" height="18" viewBox="0 0 28 18" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round">
-                <path d={pictureOf(kind)} />
-              </svg>
-            </button>
-          ))}
-          <button type="button" className="pattern-new" title={t('New pattern')} aria-label={t('New pattern')} onClick={() => create()}>
-            <Plus size={14} />
-          </button>
-        </div>
-      </div>
-      {own && Object.hasOwn(own, value.kind) && (
+        <Select className="pattern-choice" aria-label={t('Pattern')} named value={kind ?? 'None'} options={options} onChange={pick} search={t('Find a pattern')} />
+      </label>
+      {kind && own && Object.hasOwn(own, kind) && (
         <div className="field">
           <span />
-          <button type="button" className="text-button pattern-edit" onClick={() => create(value.kind)}>
+          <button
+            type="button"
+            className="text-button pattern-edit"
+            onClick={() => {
+              close?.()
+              openPattern(kind)
+            }}
+          >
             <Pencil size={12} /> {t('Edit pattern')}
           </button>
         </div>
       )}
+      {value && kind && (
+        <>
       <div className="field">
         <span>{t('Color')}</span>
         <ColorChoice stored={value.stroke} fallback={HATCH_INK} unset={msg('default')} layer={layer && { ...layer, byDefault: false }} commit={(stroke) => onChange(withSetting(value, 'stroke', stroke as string | undefined))} />
@@ -152,6 +166,8 @@ export function HatchRows({ value, onChange, layer, close }: { value: Pattern; o
       {/* No finer than the pattern is drawn: what shows is what is drawn. */}
       <Field label={t('Spacing')} numeric length min={finest} value={Math.max(finest, value.spacing ?? usual.spacing)} onCommit={(spacing: number) => spacing > 0 && onChange({ ...value, spacing: Math.max(finest, spacing) })} />
       <Field label={t('Angle')} numeric suffix="°" value={value.angle ?? usual.angle ?? 0} onCommit={(angle: number) => onChange({ ...value, angle })} />
+        </>
+      )}
     </div>
   )
 }

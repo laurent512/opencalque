@@ -55,15 +55,25 @@ test('gives walls a material picked from the list of those of the drawing, each 
   const rows = page.locator('[data-panel="materials"] .row.material')
   await expect(rows).toHaveCount(2)
   await expect(rows.first()).toContainText('Default')
-  // A click anywhere on a material's row opens how it is drawn, not only one on its swatch; another closes it.
-  const fill = page.getByRole('dialog', { name: 'Fill' })
+  // A click anywhere on a material's row shows its settings in the panel, in place of the list: its name, colour and pattern.
+  const panel = page.locator('[data-panel="materials"]')
   await rows.nth(1).locator('.uses').click()
-  await expect(fill).toBeVisible()
-  await rows.nth(1).locator('.uses').click()
-  await expect(fill).toHaveCount(0)
-  // Its name is renamed by a double-click, as before.
-  await rows.nth(1).locator('.editable').dblclick()
-  await expect(rows.nth(1).locator('input.inline-input')).toBeFocused()
+  await expect(panel.locator('.drill-title')).toHaveText('Brick')
+  await expect(rows).toHaveCount(0)
+  await panel.locator('.field', { hasText: 'Name' }).locator('input').fill('Clay brick')
+  await panel.locator('.field', { hasText: 'Name' }).locator('input').press('Enter')
+  await expect(panel.locator('.drill-title')).toHaveText('Clay brick')
+  // Its pattern is chosen from a list showing each by its picture and its name; None takes it away.
+  const pattern = panel.locator('.field', { hasText: 'Pattern' }).locator('.select')
+  await pickIn(page, pattern, 'Gravel')
+  await expect(pattern).toContainText('Gravel')
+  await expect(panel.locator('.field', { hasText: 'Spacing' })).toHaveCount(1)
+  await pickIn(page, pattern, 'None')
+  await expect(panel.locator('.field', { hasText: 'Spacing' })).toHaveCount(0)
+  // The arrow at the top goes back to the list.
+  await panel.locator('.drill-back').click()
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(1)).toContainText('Clay brick')
 })
 
 test('gives a floor a material, and places a table of quantities that counts the floors and follows the drawing', async ({ page }) => {

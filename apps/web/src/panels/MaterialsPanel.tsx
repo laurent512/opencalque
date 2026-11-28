@@ -1,20 +1,22 @@
-import type { MouseEvent } from 'react'
-import { Plus, Sparkles, Trash2 } from 'lucide-react'
-import { DEFAULT_MATERIAL, newId, WALL_FILL, type Document, type Material } from '@opencalque/core'
-import { FillChoice } from '../FillChoice'
+import { ChevronLeft, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { DEFAULT_MATERIAL, newId, WALL_FILL, type Document, type Material, type Op } from '@opencalque/core'
+import { ColorChoice } from '../ColorChoice'
+import { FillSwatch, HatchRows } from '../FillChoice'
 import { t, tn } from '../i18n'
 import { addCommon } from '../materials'
 import { MoreMenu } from '../MoreMenu'
 import { apply, useSettledDoc, useStore } from '../store'
-import { EditableText, IconButton } from '../ui'
+import { Field, IconButton } from '../ui'
 import { ask } from '../windows'
 import { PanelActions } from '../panelHead'
+import { openMaterial, useDrill } from './drill'
 
 /*
- * The drawing's materials: what its walls and floors are made of. Walls and the
- * floors of rooms refer to one, are drawn in its colour and pattern, and are counted
- * under its name in the tables of quantities. First comes the default material, what walls are
- * made of until they are given another, which is always there.
+ * The drawing's materials: what its walls and floors are made of. Walls and the floors of rooms
+ * refer to one, are drawn in its colour and pattern, and are counted under its name in the tables
+ * of quantities. First comes the default material, what walls are made of until they are given
+ * another, which is always there. A click on a material shows its settings in the panel, in place
+ * of the list: its name, its colour, and its pattern with how the pattern is drawn.
  */
 
 /** How many walls, and floors of rooms, are made of a material. */
@@ -29,10 +31,11 @@ function usesOf(doc: Document, id: string): { walls: number; floors: number } {
 }
 
 /** Takes a material away, asking first when something is made of it: its walls are of the default material after, its floors keep its look. */
-function remove(doc: Document, material: Material): void {
+function remove(doc: Document, material: Material, then?: () => void): void {
   const { walls, floors } = usesOf(doc, material.id)
   const run = () => {
     apply([{ op: 'remove_material', id: material.id }])
+    then?.()
   }
   if (walls + floors === 0) return run()
   ask({
@@ -49,68 +52,63 @@ function remove(doc: Document, material: Material): void {
 }
 
 /**
- * A click anywhere on a material's row opens the window of its fill and pattern, under its
- * swatch: they are what there is to change in a material, and the swatch alone is a small target.
- * Its buttons, and its name while it is renamed, keep their clicks.
+ * Changes a material, each key given set and each given as undefined taken away. The default
+ * material is put in the drawing by its first change, where it was not yet (without it, walls are white).
  */
-function opensFill(e: MouseEvent<HTMLDivElement>): void {
-  if (e.target instanceof Element && e.target.closest('button, input')) return
-  e.currentTarget.querySelector<HTMLButtonElement>('.fill-now')?.click()
+function change(id: string, patch: Record<string, unknown>): void {
+  const material = useStore.getState().doc.materials?.[id]
+  const op: Op = material
+    ? { op: 'update_material', id, patch: Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value ?? null])) }
+    : { op: 'add_material', material: { id, name: 'Default', ...Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) } }
+  apply([op])
 }
 
-/** A material, on one row: how it is drawn, as a swatch, then its name and how many things are made of it. A click on the row changes how it is drawn, a double-click on its name renames it. */
-function MaterialRow({ material }: { material: Material }) {
+/** A material, on one row: how it is drawn, as a swatch, then its name and how many things are made of it. A click shows its settings. */
+function MaterialRow({ material, id, name, note }: { material: Material | undefined; id: string; name: string; note?: string }) {
   const doc = useSettledDoc()
-  const set = (patch: Record<string, unknown>) => apply([{ op: 'update_material', id: material.id, patch }])
-  const { walls, floors } = usesOf(doc, material.id)
+  const { walls, floors } = usesOf(doc, id)
   return (
-    <div className="row material" onClick={opensFill}>
-      <FillChoice
-        compact
-        fill={material.fill}
-        pattern={material.pattern}
-        fallback="#ffffff"
-        filled
-        title={t('Fill')}
-        commit={(change) => set(Object.fromEntries(Object.entries(change).map(([key, value]) => [key, value ?? null])))}
-      />
-      <EditableText value={material.name} onChange={(name) => name && set({ name })} />
-      <span className="faint uses" title={t('Walls and floors made of it')}>
-        {walls + floors}
-      </span>
-      <IconButton title={t('Delete this material')} onClick={() => remove(doc, material)}>
-        <Trash2 size={13} />
-      </IconButton>
-    </div>
-  )
-}
-
-/**
- * The default material: what walls are made of until they are given a
- * material. It cannot be renamed or deleted; its look is changed as any other's, which puts it in
- * the drawing where it was not yet (without it, walls are white).
- */
-function DefaultRow() {
-  const material = useStore((s) => s.doc.materials?.[DEFAULT_MATERIAL])
-  const set = (change: Record<string, unknown>) =>
-    apply([
-      material
-        ? { op: 'update_material', id: DEFAULT_MATERIAL, patch: Object.fromEntries(Object.entries(change).map(([key, value]) => [key, value ?? null])) }
-        : { op: 'add_material', material: { id: DEFAULT_MATERIAL, name: 'Default', ...Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined)) } },
-    ])
-  return (
-    <div className="row material" title={t('What walls are made of until they are given a material. It cannot be deleted.')} onClick={opensFill}>
-      <FillChoice compact fill={material?.fill} pattern={material?.pattern} fallback={WALL_FILL} filled title={t('Fill')} commit={set} />
-      <span className="editable">{t('Default')}</span>
-      <em className="faint uses">{t('walls of no material')}</em>
+    <div
+      className="row material"
+      role="button"
+      tabIndex={0}
+      title={id === DEFAULT_MATERIAL ? t('What walls are made of until they are given a material. It cannot be deleted.') : undefined}
+      onClick={(e) => !(e.target instanceof Element && e.target.closest('button')) && openMaterial(id)}
+      onKeyDown={(e) => e.key === 'Enter' && openMaterial(id)}
+    >
+      <FillSwatch fill={material?.fill ?? WALL_FILL} pattern={material?.pattern} />
+      <span className="material-name">{name}</span>
+      {note ? (
+        <em className="faint uses">{note}</em>
+      ) : (
+        <span className="faint uses" title={t('Walls and floors made of it')}>
+          {walls + floors}
+        </span>
+      )}
+      {material && id !== DEFAULT_MATERIAL && (
+        <IconButton title={t('Delete this material')} onClick={() => remove(doc, material)}>
+          <Trash2 size={13} />
+        </IconButton>
+      )}
     </div>
   )
 }
 
 export function Materials() {
+  const shown = useDrill((s) => s.material)
+  const materials = useStore((s) => s.doc.materials)
+  if (shown && (shown === DEFAULT_MATERIAL || (materials && Object.hasOwn(materials, shown)))) return <MaterialSettings key={shown} id={shown} />
+  return <MaterialList />
+}
+
+function MaterialList() {
   const doc = useSettledDoc()
   const materials = Object.values(doc.materials ?? {}).filter((material) => material.id !== DEFAULT_MATERIAL)
-  const add = () => apply([{ op: 'add_material', material: { id: newId('material'), name: t('Material {n}', { n: materials.length + 1 }), fill: '#e7e5e4' } }])
+  const add = () => {
+    const id = newId('material')
+    apply([{ op: 'add_material', material: { id, name: t('Material {n}', { n: materials.length + 1 }), fill: '#e7e5e4' } }])
+    openMaterial(id)
+  }
   const actions = (
     <span className="section-actions">
       <IconButton title={t('Add a material')} onClick={add}>
@@ -122,7 +120,7 @@ export function Materials() {
   return (
     <section className="section untitled">
       <PanelActions>{actions}</PanelActions>
-      <DefaultRow />
+      <MaterialRow material={doc.materials?.[DEFAULT_MATERIAL]} id={DEFAULT_MATERIAL} name={t('Default')} note={t('walls of no material')} />
       {materials.length === 0 && (
         <>
           <p className="hint">{t('No materials yet')}</p>
@@ -132,8 +130,46 @@ export function Materials() {
         </>
       )}
       {materials.map((material) => (
-        <MaterialRow key={material.id} material={material} />
+        <MaterialRow key={material.id} material={material} id={material.id} name={material.name} />
       ))}
+    </section>
+  )
+}
+
+/** The settings of a material, each change applied at once: its name, its colour, and its pattern with how it is drawn. */
+function MaterialSettings({ id }: { id: string }) {
+  const material = useStore((s) => s.doc.materials?.[id])
+  const doc = useSettledDoc()
+  const isDefault = id === DEFAULT_MATERIAL
+  const { walls, floors } = usesOf(doc, id)
+  const back = () => useDrill.setState({ material: null })
+  return (
+    <section className="section untitled material-settings">
+      <div className="drill-head">
+        <button className="drill-back" title={t('Back to the list')} aria-label={t('Back to the list')} onClick={back}>
+          <ChevronLeft size={15} />
+        </button>
+        <FillSwatch fill={material?.fill ?? WALL_FILL} pattern={material?.pattern} />
+        <span className="drill-title">{isDefault ? t('Default') : material?.name}</span>
+      </div>
+      {!isDefault && material && <Field label={t('Name')} value={material.name} onCommit={(name: string) => name.trim() && change(id, { name: name.trim() })} />}
+      <div className="field">
+        <span>{t('Fill')}</span>
+        <ColorChoice stored={material?.fill} fallback={WALL_FILL} unset={t('white')} commit={(fill) => change(id, { fill: fill as string | undefined })} />
+      </div>
+      <HatchRows none value={material?.pattern} onChange={(pattern) => change(id, { pattern })} />
+      <p className="hint">
+        {isDefault
+          ? t('What walls are made of until they are given a material. It cannot be deleted.')
+          : t('Made of it: {walls} walls and {floors} floors.', { walls, floors })}
+      </p>
+      {!isDefault && material && (
+        <div className="drill-actions">
+          <button className="text-button drill-action" onClick={() => remove(doc, material, back)}>
+            <Trash2 size={13} /> {t('Delete')}
+          </button>
+        </div>
+      )}
     </section>
   )
 }

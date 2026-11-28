@@ -1,53 +1,48 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { ChevronLeft, Copy, FileInput, Plus, Trash2 } from 'lucide-react'
 import {
   BOND_OFFSETS,
   FAMILY_STARTS,
   familyOf,
   familyPattern,
+  familyToCopy,
   hatchStrokes,
-  newId,
+  HATCH_PATTERNS,
   nodePrimitives,
-  primitiveOutlines,
-  shapesFamily,
   patternOps,
+  PATTERNS,
+  primitiveOutlines,
   readPat,
   removePatternOps,
   SCATTER_SHAPES,
+  shapesFamily,
+  type Document,
+  type DrawingPattern,
+  type FamilyPattern,
   type MillimetreLines,
-  type PatFilePattern,
   type PatternFamily,
 } from '@opencalque/core'
-import { registry } from './extensions'
-import { msg, t } from './i18n'
-import { platform } from './platform'
-import { Select } from './Select'
-import { apply, useStore } from './store'
-import { Field, YesNo } from './ui'
-import { formatAngle, formatLength, formatNumber, parseLength } from './units'
-import { ask, toast, useWindows, type PatternCreatorStart } from './windows'
+import { registry } from '../extensions'
+import { nameOf, PatternPicture } from '../FillChoice'
+import { msg, t } from '../i18n'
+import { MoreMenu } from '../MoreMenu'
+import { PanelActions } from '../panelHead'
+import { platform } from '../platform'
+import { Select } from '../Select'
+import { apply, useSettledDoc, useStore } from '../store'
+import { Field, IconButton, YesNo } from '../ui'
+import { formatAngle, formatLength, formatNumber, parseLength } from '../units'
+import { ask, toast } from '../windows'
+import { addPattern, openPattern, useDrill, type PatFile } from './drill'
 
 /*
- * The pattern creator: a pattern of the drawing's own, made of a family with its sizes (bricks,
- * herringbone, a scatter of stones…), of shapes drawn on the plan (Object › Make into a pattern),
- * or of the lines of a .pat file of CAD programs. On the right, the pattern as it will be drawn,
- * with the tile it repeats and the two steps it repeats by. Saved, it is one of the drawing's
- * `patterns`, offered in the fill window after those that ship.
+ * The Patterns panel: the patterns a fill can be hatched with, the drawing's own first, then those
+ * that ship. A click on one shows its settings in the panel, in place of the list: those of the
+ * drawing are made of a family with its sizes (bricks, herringbone, a scatter of stones…), of
+ * shapes drawn on the plan (Object › Make into a pattern), or of the lines of a .pat file of CAD
+ * programs, each change applied at once; one that ships is shown, to be copied and changed. Under
+ * the settings, the pattern as it will be drawn, with the tile it repeats and its two steps.
  */
-
-const close = () => useWindows.setState({ patternCreator: null })
-
-/**
- * Opens the creator on a pattern of what is selected: its lines and shapes, one tile being the box
- * round them, to be laid in rows as they are or each row moved along.
- */
-export function patternFromSelection(): void {
-  const { doc, selection } = useStore.getState()
-  const ctx = { doc, registry, depth: 0 }
-  const family = shapesFamily(primitiveOutlines(selection.flatMap((id) => (doc.nodes[id] ? nodePrimitives(doc.nodes[id], ctx) : []))))
-  if (!family) return toast(t('Select lines or shapes to make a pattern of them'))
-  useWindows.setState({ patternCreator: { family, name: t('Pattern from the plan') } })
-}
 
 /** The families offered, by what they make. 'shapes' is offered only for a pattern made of shapes. */
 const FAMILIES: [type: PatternFamily['type'], name: string][] = [
@@ -77,143 +72,232 @@ const SHAPES: Record<(typeof SCATTER_SHAPES)[number], string> = {
 
 const INCH = 25.4
 
-export function PatternCreator() {
-  const start = useWindows((s) => s.patternCreator)
-  if (!start) return null
-  return <CreatorWindow key={start.id ?? 'new'} start={start} />
+/** How many fills and materials of the drawing are hatched with a pattern. */
+function usesOf(doc: Document, id: string): number {
+  let uses = 0
+  for (const node of Object.values(doc.nodes)) if (node.style?.pattern?.kind === id) uses++
+  for (const material of Object.values(doc.materials ?? {})) if (material.pattern?.kind === id) uses++
+  return uses
 }
 
-function CreatorWindow({ start }: { start: PatternCreatorStart }) {
-  const doc = useStore((s) => s.doc)
-  const existing = start.id ? doc.patterns?.[start.id] : undefined
-  const [name, setName] = useState(existing?.name ?? start.name ?? t('New pattern'))
-  const [family, setFamily] = useState<PatternFamily>(() => start.family ?? (existing ? familyOf(existing) : FAMILY_STARTS.bond))
-  // A .pat file read: its patterns, the one taken, and the unit its numbers are in.
-  const [file, setFile] = useState<{ patterns: PatFilePattern[]; picked: number; unit: 'mm' | 'inch' } | null>(null)
-  const made = useMemo(() => familyPattern(family), [family])
-  const set = (patch: Partial<PatternFamily>) => setFamily({ ...family, ...patch } as PatternFamily)
+/**
+ * Makes a pattern of what is selected: its lines and shapes, one tile being the box round them,
+ * laid in rows as they are; then shows it in the Patterns panel, where each row may be moved along.
+ */
+export function patternFromSelection(): void {
+  const { doc, selection } = useStore.getState()
+  const ctx = { doc, registry, depth: 0 }
+  const family = shapesFamily(primitiveOutlines(selection.flatMap((id) => (doc.nodes[id] ? nodePrimitives(doc.nodes[id], ctx) : []))))
+  if (!family) return toast(t('Select lines or shapes to make a pattern of them'))
+  openPattern(addPattern(family, t('Pattern from the plan')))
+}
 
-  const takeFromFile = (patterns: PatFilePattern[], picked: number, unit: 'mm' | 'inch') => {
-    const scale = unit === 'inch' ? INCH : 1
-    const pattern = patterns[picked]
-    const lines = pattern.lines.map((line): MillimetreLines => ({
-      angle: line.angle,
-      gap: line.gap * scale,
-      ...(line.origin ? { origin: [line.origin[0] * scale, line.origin[1] * scale] } : {}),
-      ...(line.shift ? { shift: line.shift * scale } : {}),
-      ...(line.dashes ? { dashes: line.dashes.map((length) => length * scale) } : {}),
-    }))
-    setFile({ patterns, picked, unit })
-    setFamily({ type: 'lineset', angle: 0, lines })
-    setName(pattern.name.charAt(0) + pattern.name.slice(1).toLowerCase().replace(/[_-]+/g, ' '))
+/** The name a pattern of a .pat file is given: its own, in lower case after the first letter. */
+const patName = (name: string) => name.charAt(0) + name.slice(1).toLowerCase().replace(/[_-]+/g, ' ')
+
+/** The lines of the pattern taken from a .pat file, in mm. */
+function linesOf(file: PatFile): MillimetreLines[] {
+  const scale = file.unit === 'inch' ? INCH : 1
+  return file.patterns[file.picked].lines.map((line) => ({
+    angle: line.angle,
+    gap: line.gap * scale,
+    ...(line.origin ? { origin: [line.origin[0] * scale, line.origin[1] * scale] } : {}),
+    ...(line.shift ? { shift: line.shift * scale } : {}),
+    ...(line.dashes ? { dashes: line.dashes.map((length) => length * scale) } : {}),
+  }))
+}
+
+/** Reads a .pat file the user picks: its patterns, the first taken, in the unit it says. Null when none was picked or none found. */
+async function pickPat(): Promise<PatFile | null> {
+  const opened = await platform.open(['pat'])
+  if (!opened) return null
+  const { patterns, unit } = readPat(opened.content)
+  if (patterns.length === 0) {
+    toast(t('No pattern found in {name}', { name: opened.name }))
+    return null
   }
+  return { patterns, picked: 0, unit: unit ?? 'mm' }
+}
 
-  const importPat = async () => {
-    const opened = await platform.open(['pat'])
-    if (!opened) return
-    const { patterns, unit } = readPat(opened.content)
-    if (patterns.length === 0) return toast(t('No pattern found in {name}', { name: opened.name }))
-    takeFromFile(patterns, 0, unit ?? 'mm')
-  }
+/** Adds a pattern taken from a .pat file and shows it, with the other patterns of the file to choose from. */
+async function importPat(): Promise<void> {
+  const file = await pickPat()
+  if (file) openPattern(addPattern({ type: 'lineset', angle: 0, lines: linesOf(file) }, patName(file.patterns[0].name)), file)
+}
 
-  const save = () => {
-    const id = start.id ?? newId('pattern')
-    apply(patternOps(doc, name.trim() || t('New pattern'), family, id))
-    close()
-    start.onSaved?.(id)
-  }
+export function Patterns() {
+  const shown = useDrill((s) => s.pattern)
+  const own = useStore((s) => s.doc.patterns)
+  if (shown && own && Object.hasOwn(own, shown)) return <PatternSettings key={shown} pattern={own[shown]} />
+  if (shown && Object.hasOwn(PATTERNS, shown)) return <ShippedPattern key={shown} kind={shown} />
+  return <PatternList />
+}
 
-  const remove = () =>
-    existing &&
-    ask({
-      title: t('Delete the pattern {name}?', { name: existing.name }),
-      message: t('What is hatched with it keeps its colour, without a pattern.'),
-      action: t('Delete'),
-      run: () => {
-        apply(removePatternOps(useStore.getState().doc, existing.id))
-        close()
-      },
-    })
-
+/** A pattern on one row: its picture and its name, and for one of the drawing's, how much is hatched with it. A click shows its settings. */
+function PatternRow({ kind, uses, onDelete }: { kind: string; uses?: number; onDelete?: () => void }) {
   return (
-    <div
-      className="palette-backdrop"
-      onMouseDown={close}
-      onKeyDown={(e) => {
-        // Keys go no further than the window: not to the drawing behind it.
-        e.stopPropagation()
-        if (e.key === 'Escape') close()
-      }}
-    >
-      <div className="dialog pattern-creator" role="dialog" aria-label={existing ? t('Edit pattern') : t('New pattern')} onMouseDown={(e) => e.stopPropagation()}>
-        <header>
-          <h2>{existing ? t('Edit pattern') : t('New pattern')}</h2>
-        </header>
-        <div className="pattern-creator-body">
-          <div className="pattern-creator-settings">
-            <Field label={t('Name')} value={name} onCommit={(value: string) => setName(value)} />
-            <label className="field">
-              <span>{t('Made of')}</span>
-              <Select
-                aria-label={t('Made of')}
-                value={family.type}
-                options={FAMILIES.filter(([type]) => type !== 'shapes' || family.type === 'shapes').map(([type, label]) => ({ value: type, label: t(label) }))}
-                onChange={(type) => {
-                  setFile(null)
-                  setFamily({ ...(FAMILY_STARTS as Record<string, PatternFamily>)[type], angle: family.angle } as PatternFamily)
-                }}
-              />
-            </label>
-            {file && (
-              <>
-                <label className="field">
-                  <span>{t('Pattern')}</span>
-                  <Select
-                    aria-label={t('Pattern of the file')}
-                    value={String(file.picked)}
-                    search={file.patterns.length > 12 ? t('Find a pattern') : undefined}
-                    options={file.patterns.map((pattern, i) => ({ value: String(i), label: pattern.name, title: pattern.description || undefined }))}
-                    onChange={(picked) => takeFromFile(file.patterns, Number(picked), file.unit)}
-                  />
-                </label>
-                <label className="field">
-                  <span>{t('File in')}</span>
-                  <Select
-                    aria-label={t('Unit of the file')}
-                    value={file.unit}
-                    options={[
-                      { value: 'mm', label: t('Millimetres') },
-                      { value: 'inch', label: t('Inches') },
-                    ]}
-                    onChange={(unit) => takeFromFile(file.patterns, file.picked, unit as 'mm' | 'inch')}
-                  />
-                </label>
-              </>
-            )}
-            <FamilyFields family={family} set={set} />
-            <Field label={t('Angle')} numeric suffix="°" value={family.angle} onCommit={(angle: number) => set({ angle })} />
-          </div>
-          <PatternPreview family={family} />
-        </div>
-        <footer>
-          <button className="pill" onClick={importPat} title={t('Take a pattern from a .pat file, as AutoCAD and Revit write them')}>
-            {t('Import .pat…')}
-          </button>
-          {existing && (
-            <button className="pill" onClick={remove}>
-              {t('Delete')}
-            </button>
-          )}
-          <span className="grow" />
-          <button className="pill" onClick={close}>
-            {t('Cancel')}
-          </button>
-          <button className="pill active" onClick={save} disabled={!made.lines?.length && !made.tile?.strokes.length}>
-            {existing ? t('Save') : t('Add pattern')}
-          </button>
-        </footer>
-      </div>
+    <div className="row pattern-row" role="button" tabIndex={0} onClick={(e) => !(e.target instanceof Element && e.target.closest('button')) && openPattern(kind)} onKeyDown={(e) => e.key === 'Enter' && openPattern(kind)}>
+      <PatternPicture kind={kind} />
+      <span className="pattern-row-name">{nameOf(kind)}</span>
+      {uses !== undefined && (
+        <span className="faint uses" title={t('Fills and materials hatched with it')}>
+          {uses}
+        </span>
+      )}
+      {onDelete && (
+        <IconButton title={t('Delete this pattern')} onClick={onDelete}>
+          <Trash2 size={13} />
+        </IconButton>
+      )}
     </div>
+  )
+}
+
+/** Takes a pattern of the drawing away, asking first when something is hatched with it. */
+function remove(doc: Document, pattern: DrawingPattern, then?: () => void): void {
+  const run = () => {
+    apply(removePatternOps(useStore.getState().doc, pattern.id))
+    then?.()
+  }
+  if (usesOf(doc, pattern.id) === 0) return run()
+  ask({ title: t('Delete the pattern {name}?', { name: pattern.name }), message: t('What is hatched with it keeps its colour, without a pattern.'), action: t('Delete'), run })
+}
+
+function PatternList() {
+  const doc = useSettledDoc()
+  const own = Object.values(doc.patterns ?? {})
+  const add = () => openPattern(addPattern())
+  return (
+    <section className="section untitled patterns-panel">
+      <PanelActions>
+        <span className="section-actions">
+          <IconButton title={t('New pattern')} onClick={add}>
+            <Plus size={14} />
+          </IconButton>
+          <MoreMenu title={t('More actions')} actions={[{ label: t('Import .pat…'), icon: <FileInput size={14} />, run: importPat }]} />
+        </span>
+      </PanelActions>
+      <h4 className="pattern-group">{t('This drawing')}</h4>
+      {own.length === 0 && (
+        <>
+          <p className="hint">{t('No patterns of its own yet: make one of bricks, tiles, stones or lines, or take one from a .pat file.')}</p>
+          <button className="text-button" onClick={add}>
+            {t('New pattern')}
+          </button>
+        </>
+      )}
+      {own.map((pattern) => (
+        <PatternRow key={pattern.id} kind={pattern.id} uses={usesOf(doc, pattern.id)} onDelete={() => remove(doc, pattern)} />
+      ))}
+      <h4 className="pattern-group">{t('Built in')}</h4>
+      {HATCH_PATTERNS.map((kind) => (
+        <PatternRow key={kind} kind={kind} />
+      ))}
+    </section>
+  )
+}
+
+/** The row at the top of a pattern's settings: back to the list, and the pattern's name. */
+function Back({ title }: { title: string }) {
+  return (
+    <div className="drill-head">
+      <button className="drill-back" title={t('Back to the list')} aria-label={t('Back to the list')} onClick={() => useDrill.setState({ pattern: null, file: null })}>
+        <ChevronLeft size={15} />
+      </button>
+      <span className="drill-title">{title}</span>
+    </div>
+  )
+}
+
+/** A pattern that ships: shown as it is drawn, and copied into the drawing to be changed. */
+function ShippedPattern({ kind }: { kind: string }) {
+  const definition = PATTERNS[kind]
+  const family = familyToCopy(kind, definition)
+  const copy = () => family && openPattern(addPattern(family, t('{name} (copy)', { name: nameOf(kind) })))
+  return (
+    <section className="section untitled pattern-settings">
+      <Back title={nameOf(kind)} />
+      <PatternPreview made={{ ...definition, angle: definition.angle ?? 0 }} />
+      <p className="hint">{t('This pattern comes with OpenCalque. Make a copy of it to change its sizes.')}</p>
+      {family && (
+        <button className="text-button drill-action" onClick={copy}>
+          <Copy size={13} /> {t('Make a copy')}
+        </button>
+      )}
+    </section>
+  )
+}
+
+/** The settings of a pattern of the drawing, each change applied at once. */
+function PatternSettings({ pattern }: { pattern: DrawingPattern }) {
+  const file = useDrill((s) => s.file)
+  const doc = useSettledDoc()
+  const family = useMemo(() => familyOf(pattern), [pattern])
+  const commit = (next: PatternFamily, name = pattern.name) => apply(patternOps(useStore.getState().doc, name, next, pattern.id))
+  const set = (patch: Partial<PatternFamily>) => commit({ ...family, ...patch } as PatternFamily)
+  const take = (next: PatFile) => {
+    useDrill.setState({ file: next })
+    commit({ type: 'lineset', angle: family.angle, lines: linesOf(next) }, patName(next.patterns[next.picked].name))
+  }
+  const replaceFromFile = async () => {
+    const next = await pickPat()
+    if (next) take(next)
+  }
+  return (
+    <section className="section untitled pattern-settings">
+      <Back title={pattern.name} />
+      <Field label={t('Name')} value={pattern.name} onCommit={(name: string) => name.trim() && apply([{ op: 'update_pattern', id: pattern.id, patch: { name: name.trim() } }])} />
+      <label className="field">
+        <span>{t('Made of')}</span>
+        <Select
+          aria-label={t('Made of')}
+          value={family.type}
+          options={FAMILIES.filter(([type]) => type !== 'shapes' || family.type === 'shapes').map(([type, label]) => ({ value: type, label: t(label) }))}
+          onChange={(type) => {
+            useDrill.setState({ file: null })
+            commit({ ...(FAMILY_STARTS as Record<string, PatternFamily>)[type], angle: family.angle } as PatternFamily)
+          }}
+        />
+      </label>
+      {file && family.type === 'lineset' && (
+        <>
+          <label className="field">
+            <span>{t('Pattern')}</span>
+            <Select
+              aria-label={t('Pattern of the file')}
+              value={String(file.picked)}
+              search={file.patterns.length > 12 ? t('Find a pattern') : undefined}
+              options={file.patterns.map((one, i) => ({ value: String(i), label: one.name, title: one.description || undefined }))}
+              onChange={(picked) => take({ ...file, picked: Number(picked) })}
+            />
+          </label>
+          <label className="field">
+            <span>{t('File in')}</span>
+            <Select
+              aria-label={t('Unit of the file')}
+              value={file.unit}
+              options={[
+                { value: 'mm', label: t('Millimetres') },
+                { value: 'inch', label: t('Inches') },
+              ]}
+              onChange={(unit) => take({ ...file, unit: unit as 'mm' | 'inch' })}
+            />
+          </label>
+        </>
+      )}
+      <FamilyFields family={family} set={set} />
+      <Field label={t('Angle')} numeric suffix="°" value={family.angle} onCommit={(angle: number) => set({ angle })} />
+      <PatternPreview made={familyPattern(family)} />
+      <p className="hint pattern-uses">{t('Fills and materials hatched with it: {n}', { n: usesOf(doc, pattern.id) })}</p>
+      <div className="drill-actions">
+        <button className="text-button drill-action" onClick={replaceFromFile} title={t('Take a pattern from a .pat file, as AutoCAD and Revit write them')}>
+          <FileInput size={13} /> {t('Import .pat…')}
+        </button>
+        <button className="text-button drill-action" onClick={() => remove(doc, pattern, () => useDrill.setState({ pattern: null, file: null }))}>
+          <Trash2 size={13} /> {t('Delete')}
+        </button>
+      </div>
+    </section>
   )
 }
 
@@ -375,14 +459,13 @@ function LineRows({ lines, onChange }: { lines: MillimetreLines[]; onChange: (li
   )
 }
 
-const VIEW = { width: 440, height: 320 }
+const VIEW = { width: 300, height: 210 }
 
 /**
  * The pattern as it will be drawn, a few of its tiles across, with one tile outlined and the two
  * steps it repeats by, U along a row and V from one row to the next; for lines alone, the gap.
  */
-function PatternPreview({ family }: { family: PatternFamily }) {
-  const made = useMemo(() => familyPattern(family), [family])
+function PatternPreview({ made }: { made: FamilyPattern }) {
   const { span, strokes, tile } = useMemo(() => {
     const unit = made.spacing
     // Three tiles across, or eight of the widest gap between lines.
@@ -411,7 +494,7 @@ function PatternPreview({ family }: { family: PatternFamily }) {
   const bar = roundLength(span / 5)
   return (
     <div className="pattern-creator-preview">
-      <svg width={VIEW.width} height={VIEW.height} viewBox={`0 0 ${VIEW.width} ${VIEW.height}`} role="img" aria-label={t('Preview')}>
+      <svg viewBox={`0 0 ${VIEW.width} ${VIEW.height}`} role="img" aria-label={t('Preview')}>
         <defs>
           <marker id="pattern-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M0 0 8 4 0 8z" fill="var(--accent)" />

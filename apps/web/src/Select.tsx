@@ -71,6 +71,8 @@ export function Select(props: {
   style?: CSSProperties
   /** A box at the top of the list to find an option by what is typed in it, this its hint: for a long list. */
   search?: string
+  /** The chosen option's picture and its name, both on the button, where the picture alone would not say enough (a pattern). */
+  named?: boolean
 }) {
   const { value, onChange } = props
   const [open, setOpen] = useState(false)
@@ -197,7 +199,12 @@ export function Select(props: {
         }}
         onKeyDown={onKeyDown}
       >
-        {current?.picture ? (
+        {current?.picture && props.named ? (
+          <span className="select-value select-named">
+            <span className="select-picture">{current.picture}</span>
+            <span className="select-label">{current.label}</span>
+          </span>
+        ) : current?.picture ? (
           <span className="select-value select-picture" title={current.label}>
             {current.picture}
           </span>

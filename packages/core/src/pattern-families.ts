@@ -338,3 +338,32 @@ export function primitiveOutlines(prims: Primitive[]): Vec2[][] {
     return []
   })
 }
+
+/** The shipped patterns that a family of the creator draws, with the sizes that make them. */
+const SHIPPED_FAMILIES: Record<string, PatternFamily> = {
+  Lines: { type: 'lines', gap: 100, angle: 45 },
+  Cross: { type: 'lines', gap: 150, angle: 45, crossed: true },
+  Tiles: { type: 'lines', gap: 300, angle: 0, crossed: true },
+  Planks: { type: 'bond', length: 1200, height: 150, offset: 1 / 3, angle: 0 },
+  Bricks: { type: 'bond', length: 225, height: 75, offset: 1 / 2, angle: 0 },
+  Herringbone: { type: 'herringbone', length: 320, width: 80, angle: 45 },
+  Basketweave: { type: 'basketweave', size: 200, pieces: 2, angle: 0 },
+  Hexagons: { type: 'hexagons', size: 100, angle: 0 },
+}
+
+/**
+ * A family that draws a pattern as it is, for a copy of it to change in the creator: the family
+ * that makes it, else its lines as a .pat file gives them, else its tile as shapes laid in rows
+ * (the scattered patterns, insulation, glass). Null for a pattern neither describes.
+ */
+export function familyToCopy(kind: string, definition: PatternDefinition): PatternFamily | null {
+  if (Object.hasOwn(SHIPPED_FAMILIES, kind)) return SHIPPED_FAMILIES[kind]
+  const angle = definition.angle ?? 0
+  const unit = definition.spacing
+  const tile = definition.tile
+  if (!tile && definition.lines?.length) return { type: 'lineset', angle, lines: definition.lines.map((line) => millimetres(line, unit)) }
+  if (tile && !definition.lines?.length && tile.u[1] === 0 && tile.u[0] > 0 && tile.v[1] > 0) {
+    return { type: 'shapes', width: round(tile.u[0] * unit), height: round(tile.v[1] * unit), offset: round(tile.v[0] / tile.u[0]), angle, strokes: tile.strokes.map((stroke) => stroke.map((value) => round(value * unit))) }
+  }
+  return null
+}

@@ -1,4 +1,3 @@
-import type { PatternFamily } from '@opencalque/core'
 import { create } from 'zustand'
 
 /**
@@ -26,18 +25,8 @@ interface Windows {
   /** What is asked before it is done (`ask`), while its window is open. */
   question: Question | null
   toast: string | null
-  /** The pattern creator, while it is open (`PatternCreator.tsx`). */
-  patternCreator: PatternCreatorStart | null
   /** The placements of an entry of the Components panel (a component, or a model of parametric objects: `entries.ts`) being gone through one by one (`InstanceBar`), and the one shown. */
   browsing: { entry: string; current: string } | null
-}
-
-/** What the pattern creator opens on: a pattern of the drawing to change, or a new one, made of a family or of shapes, given to `onSaved` once added. */
-export interface PatternCreatorStart {
-  id?: string
-  name?: string
-  family?: PatternFamily
-  onSaved?: (id: string) => void
 }
 
 /** Something to be done once the user says yes: what the window says, and the button that does it. */
@@ -49,7 +38,7 @@ export interface Question {
   run: () => void
 }
 
-const CLOSED: Windows = { welcomeOpen: false, preferencesOpen: false, preferencesPage: null, exportOpen: false, exportSelection: false, drawingSettingsOpen: false, aboutOpen: false, feedbackOpen: false, feedbackReport: null, warehouse: null, question: null, toast: null, browsing: null, patternCreator: null }
+const CLOSED: Windows = { welcomeOpen: false, preferencesOpen: false, preferencesPage: null, exportOpen: false, exportSelection: false, drawingSettingsOpen: false, aboutOpen: false, feedbackOpen: false, feedbackReport: null, warehouse: null, question: null, toast: null, browsing: null }
 
 export const useWindows = create<Windows>(() => CLOSED)
 
