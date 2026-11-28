@@ -4,7 +4,11 @@ import {
   alikeTo,
   applyOps,
   buildScene,
+  canExplode,
+  canJoin,
   childrenOf,
+  explodeOps,
+  joinOps,
   cloneOps,
   componentsOf,
   createComponent,
@@ -150,6 +154,31 @@ export const canStraightenPolylines = () => selectedPolylines().some((n) => !!n.
 /** Closes or opens the selected polylines, or curves or straightens them; null takes the property away. */
 export function setPolylines(patch: { closed?: true | null; smooth?: true | 'spline' | null }): void {
   apply(selectedPolylines().map((n): Op => ({ op: 'update_node', id: n.id, patch })))
+}
+
+/** Whether two of the selected lines and polylines can be joined (whether their ends meet is found on joining). */
+export const canJoinSelection = () => {
+  const { doc, selection } = get()
+  return selection.filter((id) => canJoin(doc.nodes[id])).length >= 2
+}
+export const canExplodeSelection = () => {
+  const { doc, selection } = get()
+  return selection.some((id) => canExplode(doc.nodes[id]))
+}
+
+/** Joins the selected lines and polylines whose ends meet into one polyline for each run they make (`joinOps`), and selects what they became with what was left. */
+export function joinSelection(): void {
+  const { doc, selection } = get()
+  const made = joinOps(doc, selection)
+  if (!made) return void toast(t('None of the selected lines meet end to end.'))
+  if (apply(made.ops)) select([...made.ids, ...selection.filter((id) => get().doc.nodes[id] && !made.ids.includes(id))])
+}
+
+/** Takes the selected polylines, polygons and rectangles apart into their lines (`explodeOps`), and selects the lines with the rest of the selection. */
+export function explodeSelection(): void {
+  const { doc, selection } = get()
+  const made = explodeOps(doc, selection)
+  if (made && apply(made.ops)) select([...made.ids, ...selection.filter((id) => get().doc.nodes[id])])
 }
 
 /** Adds an empty page after the others and shows it. */

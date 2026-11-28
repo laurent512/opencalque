@@ -54,7 +54,8 @@ export function ContextMenu() {
   // A picture that was brought in can have its scale set again, from here as well as from its properties.
   const onPicture = useStore((s) => s.selection.length === 1 && s.doc.nodes[s.selection[0]]?.type === 'image')
   // A polyline or a polygon can be closed or opened, curved or straightened.
-  const onPolyline = useStore((s) => s.selection.some((id) => s.doc.nodes[id]?.type === 'polyline'))
+  // What is drawn of lines, to close, curve, join or take apart: each command says whether it applies.
+  const onPolyline = useStore((s) => s.selection.some((id) => ['polyline', 'line', 'rect'].includes(s.doc.nodes[id]?.type ?? '')))
   // A switch can be linked to the lights it controls, and a light to its switches: the Connect tool starts from it.
   const onDevice = useStore((s) => s.selection.length === 1 && controlSide(s.doc.nodes[s.selection[0]], registry) !== null)
   // A view (3D, elevation, section) can be moved to another page, still looking at its plan.
@@ -108,7 +109,7 @@ export function ContextMenu() {
   // and are greyed, this menu leaves out what does not apply (Ungroup on a wall, Make into a component
   // on a component), and the separators left doubled or at an end.
   const items: (Command | null | typeof PAGES)[] = []
-  for (const id of [...(hasSelection ? ON_SELECTION : ON_NOTHING), ...(onPicture ? [null, 'tool.calibrate'] : []), ...(onPolyline ? [null, 'shape.close', 'shape.open', 'shape.curve', 'shape.straighten'] : []), ...(onDevice ? [null, 'tool.connect'] : [])]) {
+  for (const id of [...(hasSelection ? ON_SELECTION : ON_NOTHING), ...(onPicture ? [null, 'tool.calibrate'] : []), ...(onPolyline ? [null, 'shape.close', 'shape.open', 'shape.curve', 'shape.straighten', 'shape.join', 'shape.explode'] : []), ...(onDevice ? [null, 'tool.connect'] : [])]) {
     const command = id === null ? null : commands.find((c) => c.id === id)
     if (command === undefined || (command && command.when && !command.when())) continue
     if (onView && id === 'view.zoomToSelection') continue
