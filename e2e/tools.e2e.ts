@@ -467,6 +467,20 @@ test('extends a line from the end clicked to what is in its way, then on to the 
   expect((await saved(page)).find((n) => n.type === 'line' && n.a.y === 0)).toMatchObject({ b: { x: 3000, y: 0 } })
 })
 
+test('snaps a point of the line being drawn to the lines it has drawn so far', async ({ page }) => {
+  const at = await blank(page)
+  await page.keyboard.press('l')
+  await click(page, at(0, 0))
+  await click(page, at(1000, 300))
+  await click(page, at(2000, 1000))
+  // Near the middle of its own first stretch, which the grid alone would round to (500, 200).
+  await page.mouse.move(at(510, 160).x, at(510, 160).y)
+  await click(page, at(510, 160))
+  await page.keyboard.press('Escape')
+  const polyline = (await saved(page)).find((n) => n.type === 'polyline')!
+  expect(polyline.points.at(-1)).toEqual({ x: 500, y: 150 })
+})
+
 test('fillets two lines into a corner, and with a radius typed into a rounded one', async ({ page }) => {
   const at = await blank(page)
   await line(page, at(0, 0), at(2000, 0))

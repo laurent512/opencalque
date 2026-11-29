@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Fixed
+- While a line, a curve or a spline is drawn, the point being placed shows what it snaps to, as before the first click, and snaps to the points the line has placed so far (and the stretches between them, for a straight line): it snapped without showing it, and never to the line itself.
+
 ## 2.5.0 — 2026-11-29
 
 ### New

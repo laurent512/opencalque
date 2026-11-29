@@ -1,4 +1,4 @@
-import { arcMiddleOfRadius, dist, len, newId, nextGridLabel, norm, paperSize, perp, sub, type NodeInput, type Vec2 } from '@opencalque/core'
+import { arcMiddleOfRadius, boundsOfPoints, dist, len, newId, nextGridLabel, norm, paperSize, perp, sub, type Node, type NodeInput, type Primitive, type SceneItem, type Vec2 } from '@opencalque/core'
 import { t } from '../../i18n'
 import { apply, cancel, commit, layerHere, preview, select, setTool, useStore } from '../../store'
 import { showPanel } from '../../dock'
@@ -104,11 +104,38 @@ export function finishShape(c: Canvas, g: GestureOf<'draw'>, end: Vec2, chain: b
   c.gesture = continues ? { kind: 'draw', id: newId(), start: p, press: null, origin: g.origin, segments: g.segments + 1, since: performance.now() } : { kind: 'idle' }
 }
 
-/** Where the next point of a polyline goes: on its own first point when the pointer is near it (to close), else snapped and constrained. */
-export function polyPoint(c: Canvas, g: GestureOf<'poly'>, world: Vec2, e: Keys): Vec2 {
+/**
+ * The points of the line being drawn, placed before the last, to snap to: the line itself is left
+ * out of the scene while it is drawn, as its last stretch follows the pointer. A straight line also
+ * gives the stretches between them; a curve or a spline only its points, as the stretches between
+ * them are not what it draws. The last point is left out: snapped onto, it would end the line.
+ */
+function placedSoFar(g: GestureOf<'poly'>): SceneItem | null {
+  const points = g.points.slice(0, -1)
+  if (points.length === 0) return null
+  const prims: Primitive[] = get().tool === 'line' ? [{ kind: 'path', points }] : points.map((p) => ({ kind: 'path', points: [p] }))
+  return { id: `${g.id}:placed`, node: { id: `${g.id}:placed`, type: 'polyline', parent: null, points } as unknown as Node, prims, bounds: boundsOfPoints(points), locked: false }
+}
+
+/**
+ * Where the next point of a polyline goes, and what it snapped to: on its own first point when the
+ * pointer is near it (to close), else snapped (to what is drawn, its own points placed so far
+ * included) and constrained.
+ */
+export function polyPoint(c: Canvas, g: GestureOf<'poly'>, world: Vec2, e: Keys): Target {
   const last = g.points[g.points.length - 1]
-  if (g.points.length >= 3 && dist(world, g.points[0]) * get().view.zoom < 10) return g.points[0]
-  return constrain('line', last, lineEnd(c, world, e, [g.id], last).p)
+  if (g.points.length >= 3 && dist(world, g.points[0]) * get().view.zoom < 10) return { p: g.points[0], marker: { p: g.points[0], kind: 'point' } }
+  const own = placedSoFar(g)
+  const scene = c.snappable
+  if (own) c.snappable = [...scene, own]
+  try {
+    const target = lineEnd(c, world, e, [g.id], last)
+    const p = constrain('line', last, target.p)
+    // A length or an angle typed takes the point off what it snapped to.
+    return p === target.p ? target : { p, marker: null }
+  } finally {
+    c.snappable = scene
+  }
 }
 
 /**
@@ -142,7 +169,7 @@ export const lineDown: Press = (c, e, at, world) => {
     c.gesture = { kind: 'poly', id: newId(), points: [snap(c, world, e, []).p], since: performance.now(), press: { ...at, time: performance.now() } }
     return
   }
-  const p = polyPoint(c, g, world, e)
+  const { p } = polyPoint(c, g, world, e)
   const last = g.points[g.points.length - 1]
   // Clicking the last point again, give or take the wobble of a double-click, ends the line; as a
   // double-click it closes the shape, when it has two segments to close. Coming back to the first point closes it too.
@@ -220,13 +247,12 @@ export const drawMove: Move<'draw'> = (c, g, e, _at, world, out) => {
 export const polyMove: Move<'poly'> = (c, g, e, _at, world, out) => {
   const s = get()
   const last = g.points[g.points.length - 1]
-  const end = polyPoint(c, g, world, e)
-  if (s.axisLock) {
-    const target = lineEnd(c, world, e, [g.id], last)
-    out.marker = target.marker
-    out.link = target.link
-    out.guide = { at: last, angle: s.axisLock === 'x' ? 0 : Math.PI / 2 }
-  }
+  const target = polyPoint(c, g, world, e)
+  const end = target.p
+  // What the point snapped to is shown, as it is before the first click and for the other tools.
+  out.marker = target.marker
+  out.link = target.link
+  if (s.axisLock) out.guide = { at: last, angle: s.axisLock === 'x' ? 0 : Math.PI / 2 }
   out.previewed = preview([{ op: 'add_node', node: polyline(g.id, [...g.points, end], false) }])
   out.status = t('Length {value}', { value: formatLength(dist(last, end)) })
   out.axis = axisOf(last, end)
@@ -255,7 +281,7 @@ export const arcMove: Move<'arc'> = (c, g, e, _at, world, out) => {
 /** A line can be drawn by dragging from its first point to its second, and is then done. */
 export const polyUp: Release<'poly'> = (c, g, e, at, world) => {
   if (g.points.length === 1 && g.press && dist(at, g.press) > DRAG_DISTANCE && performance.now() - g.press.time > DRAG_TIME) {
-    g.points.push(polyPoint(c, g, world, e))
+    g.points.push(polyPoint(c, g, world, e).p)
     finishPoly(c, g, false)
   } else g.press = undefined
 }
