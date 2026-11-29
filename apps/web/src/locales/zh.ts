@@ -704,6 +704,7 @@ export const zh: Record<string, string> = {
   "Tufts": "草丛",
   "Close the panel": "关闭面板",
   "Search the materials…": "搜索材料…",
+  "No material": "无材料",
   "Click a wall or a floor to take its material": "点击墙或地面以获取其材料",
   "Material given to {n} object": "已为 {n} 个对象设置材料",
   "Material given to {n} objects": "已为 {n} 个对象设置材料",

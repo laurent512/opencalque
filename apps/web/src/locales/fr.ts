@@ -704,6 +704,7 @@ export const fr: Record<string, string> = {
   "Tufts": "Touffes",
   "Close the panel": "Fermer le panneau",
   "Search the materials…": "Chercher un matériau…",
+  "No material": "Aucun matériau",
   "Click a wall or a floor to take its material": "Cliquez sur un mur ou un sol pour prendre son matériau",
   "Material given to {n} object": "Matériau donné à {n} objet",
   "Material given to {n} objects": "Matériau donné à {n} objets",

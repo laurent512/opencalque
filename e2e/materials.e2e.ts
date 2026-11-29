@@ -339,7 +339,17 @@ test('takes a material for a floor from a wall with the eyedropper beside its ch
   await choice.getByRole('button', { name: /Take the material of another wall or floor/ }).click()
   const at = await drawingOnScreen(page)
   const [x, y] = at(2500, 0)
+  // Over a wall, it says which material it would take, above the pointer; over nothing, nothing.
+  await page.mouse.move(x, y)
+  await expect(page.locator('.eyedropped')).toHaveText('Clay')
+  expect((await page.locator('.eyedropped').boundingBox())!.y).toBeLessThan(y)
+  const stage = (await page.locator('.stage canvas.canvas').boundingBox())!
+  await page.mouse.move(stage.x + 12, stage.y + stage.height - 120)
+  await expect(page.locator('.eyedropped')).toHaveCount(0)
+  await page.mouse.move(x, y)
   await page.mouse.click(x, y)
+  // Gone with the tool.
+  await expect(page.locator('.eyedropped')).toHaveCount(0)
   let doc = await saved(page)
   expect(doc.nodes.r.material).toBe('clay')
   // Deleting Clay asks what is made of it is made of instead: Lime, and nothing keeps a copy of Clay.

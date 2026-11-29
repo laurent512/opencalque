@@ -4,7 +4,8 @@ import { create } from 'zustand'
 import { arcOf, buildScene, DEFAULT_MATERIAL, hitTest, leavesOf, pointInPolygon, WALL_FILL, type Vec2, type Document, type Node, type Op, type SceneItem } from '@opencalque/core'
 import { registry } from './extensions'
 import { FillSwatch } from './FillChoice'
-import { materialInOps, materialLook, unfilledPatch } from './materials'
+import { t } from './i18n'
+import { materialInOps, materialLook, materialName, unfilledPatch } from './materials'
 import { cancel, commit, preview, useStore } from './store'
 import { toWorld } from './view'
 
@@ -169,6 +170,44 @@ export function pressMaterial(e: ReactPointerEvent, material: string, name: stri
   window.addEventListener('pointermove', move, true)
   window.addEventListener('pointerup', up, true)
   window.addEventListener('keydown', key, true)
+}
+
+/**
+ * What the eyedropper of a material would take, over the wall or floor under the pointer: its
+ * material's id ('' for none), and where the pointer is on the screen. Null over nothing that has one.
+ */
+const useEyedropped = create<{ eyed: { material: string; x: number; y: number } | null }>(() => ({ eyed: null }))
+
+/** Shows, over the pointer, the material the eyedropper would take there; `material` undefined over nothing that has one. */
+export function showEyedropped(material: string | undefined, x: number, y: number): void {
+  useEyedropped.setState({ eyed: material === undefined ? null : { material, x, y } })
+}
+
+/**
+ * Above the pointer while the eyedropper takes a material: the material of the wall or floor under
+ * it, its thumbnail and its name (the default for a wall of none), or that a floor has none. Gone
+ * with the tool, and when the pointer leaves the plan.
+ */
+export function EyedroppedMaterial() {
+  const eyed = useEyedropped((s) => s.eyed)
+  const taking = useStore((s) => s.tool === 'eyedropper' && s.eyedropMaterial)
+  const doc = useStore((s) => s.base ?? s.doc)
+  useEffect(() => {
+    if (!taking) return showEyedropped(undefined, 0, 0)
+    const leave = (e: PointerEvent) => !(e.target instanceof Element && e.target.closest('.stage canvas.canvas')) && showEyedropped(undefined, 0, 0)
+    window.addEventListener('pointermove', leave, true)
+    return () => window.removeEventListener('pointermove', leave, true)
+  }, [taking])
+  if (!eyed || !taking) return null
+  const look = eyed.material ? materialLook(doc, eyed.material) : undefined
+  const name = eyed.material === DEFAULT_MATERIAL ? t('Default') : look ? materialName({ id: eyed.material, name: look.name }) : t('No material')
+  return createPortal(
+    <div className="carried-material eyedropped" style={{ left: eyed.x + 10, top: eyed.y - 36 }} aria-hidden>
+      {eyed.material ? <FillSwatch wide fill={(eyed.material === DEFAULT_MATERIAL ? doc.materials?.[DEFAULT_MATERIAL]?.fill : look?.fill) ?? WALL_FILL} pattern={eyed.material === DEFAULT_MATERIAL ? doc.materials?.[DEFAULT_MATERIAL]?.pattern : look?.pattern} /> : null}
+      <span>{name}</span>
+    </div>,
+    document.body,
+  )
 }
 
 /** What follows the pointer while a material is dragged: its thumbnail and its name. */

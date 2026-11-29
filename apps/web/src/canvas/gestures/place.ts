@@ -1,6 +1,6 @@
-import { canSplit, DEFAULT_SITE, hitTest, newId, rootOf, outerFaces, outerSide, roomAt, roomFaces, roomViews, snapMountToWall, snapOpeningToWall, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
+import { canSplit, DEFAULT_MATERIAL, DEFAULT_SITE, hitTest, newId, rootOf, outerFaces, outerSide, roomAt, roomFaces, roomViews, snapMountToWall, snapOpeningToWall, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
 import { libraryOps, pickMaterial, pickStyle } from '../../actions'
-import { floorAt } from '../../materialDrag'
+import { floorAt, showEyedropped } from '../../materialDrag'
 import { toast } from '../../windows'
 import { elevateSides, roomViewsName } from '../../actions/walls'
 import { registry } from '../../extensions'
@@ -24,11 +24,17 @@ import { connectHover } from './connect'
  */
 
 /** The look of what is clicked goes to the selection, or to what is drawn next. */
+/** The wall under the pointer, else the room whose floor it is on: what has a material to take. A floor is under what the pointer finds, and found where it is. */
+function materialUnder(c: Canvas, world: Vec2): Extract<Node, { type: 'wall' | 'room' }> | undefined {
+  const source = hitTest(c.scene, world, 5 / get().view.zoom)
+  const node = source && (source.node.type === 'wall' || source.node.type === 'room') ? source.node : floorAt(c.scene, world, get().doc, new Map())?.node
+  return node && (node.type === 'wall' || node.type === 'room') ? node : undefined
+}
+
 export const eyedropperDown: Press = (c, _e, _at, world) => {
   const source = hitTest(c.scene, world, 5 / get().view.zoom)
-  // For a material, a wall or a floor: a floor is under what the pointer finds, found where it is.
   if (get().eyedropMaterial) {
-    const taken = source && (source.node.type === 'wall' || source.node.type === 'room') ? source.node : floorAt(c.scene, world, get().doc, new Map())?.node
+    const taken = materialUnder(c, world)
     if (taken) pickMaterial(taken)
     else toast(t('Click a wall or a floor to take its material'))
     return
@@ -207,7 +213,11 @@ function fromLibrary(doc: Document, placing: Extract<Placing, { type: 'library' 
 /** With nothing in progress: what the tool in use would do where the pointer is, shown before any click. */
 export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
   const s = get()
-  if (s.tool === 'room') {
+  if (s.tool === 'eyedropper' && s.eyedropMaterial) {
+    // The material that a click would take, over the pointer: of a wall (the default when it has none) or of the floor under it.
+    const taken = materialUnder(c, world)
+    showEyedropped(taken && (taken.type === 'wall' ? (taken.material ?? DEFAULT_MATERIAL) : (taken.material ?? '')), e.clientX, e.clientY)
+  } else if (s.tool === 'room') {
     // A room is offered wherever the pointer is inside closed walls, as it would be: floor, name and area.
     const before = s.base ?? s.doc
     if (roomAt(before, s.scope, world)) {

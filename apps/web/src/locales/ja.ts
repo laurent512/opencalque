@@ -704,6 +704,7 @@ export const ja: Record<string, string> = {
   "Tufts": "草むら",
   "Close the panel": "パネルを閉じる",
   "Search the materials…": "材料を検索…",
+  "No material": "素材なし",
   "Click a wall or a floor to take its material": "壁か床をクリックして素材を取得",
   "Material given to {n} object": "{n} 個のオブジェクトに素材を設定しました",
   "Material given to {n} objects": "{n} 個のオブジェクトに素材を設定しました",

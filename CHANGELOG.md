@@ -33,7 +33,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - A material of the library has no Delete (it read as deleting it from the library), and goes by its name in your language, whatever language the drawing was made in.
 - The list of materials, in the Properties of a wall or a floor, is no taller than 360 pixels and scrolls, its box to find one staying at its top.
 - Deleting a material that walls or floors are made of asks what they should be made of instead, another material or none, and gives it to them: a floor no longer keeps a copy of the deleted material's look as a fill of its own.
-- The eyedropper of a wall's or a floor's material is beside its Material choice, and takes only the material of the wall or floor clicked, a floor anywhere on it. The Floor section no longer has an eyedropper of its own.
+- The eyedropper of a wall's or a floor's material is beside its Material choice, and takes only the material of the wall or floor clicked, a floor anywhere on it; above the pointer, it shows which material it would take there. The Floor section no longer has an eyedropper of its own.
 
 ### Fixed
 - The list of materials of a wall or a floor opens against its field: with many materials, it went to the top of the window.

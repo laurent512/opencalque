@@ -704,6 +704,7 @@ export const tr: Record<string, string> = {
   "Tufts": "Tutam",
   "Close the panel": "Paneli kapat",
   "Search the materials…": "Malzeme ara…",
+  "No material": "Malzeme yok",
   "Click a wall or a floor to take its material": "Malzemesini almak için bir duvara veya zemine tıklayın",
   "Material given to {n} object": "{n} nesneye malzeme verildi",
   "Material given to {n} objects": "{n} nesneye malzeme verildi",

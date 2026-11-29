@@ -704,6 +704,7 @@ export const ko: Record<string, string> = {
   "Tufts": "풀포기",
   "Close the panel": "패널 닫기",
   "Search the materials…": "재료 검색…",
+  "No material": "재료 없음",
   "Click a wall or a floor to take its material": "벽이나 바닥을 클릭해 재료를 가져오세요",
   "Material given to {n} object": "{n}개 객체에 재료를 지정했습니다",
   "Material given to {n} objects": "{n}개 객체에 재료를 지정했습니다",
