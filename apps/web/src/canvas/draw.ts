@@ -372,9 +372,10 @@ const shownApart = (pitch: number, zoom: number) => Math.min(1, Math.max(0, (pit
 /**
  * The sides, in pixels of the canvas, between which the tile of a hatch is painted as a picture
  * repeated over its shape. Larger (zoomed in), its strokes are laid over the part of the shape in
- * view; smaller, they are those laid with the shape, which are then about faded out.
+ * view. A tile of a pixel is still painted: the strokes laid with a large shape are widened, and a
+ * hatch switching to them as it got finer jumped to another spacing under an Alt drag.
  */
-const TILE_PIXELS = [3, 2048]
+const TILE_PIXELS = [1, 2048]
 
 /** The pictures of tiles, by pattern, then by size, turn, colour and weight: a zoom makes new ones, so few are kept. */
 const tiles = new WeakMap<object, Map<string, CanvasPattern | null>>()

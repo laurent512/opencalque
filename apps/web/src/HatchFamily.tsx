@@ -121,10 +121,16 @@ export function HatchFamily({ family, onChange, file, take }: { family: PatternF
   )
 }
 
+/**
+ * How many mm a size of a hatch changes by for each pixel it is dragged with Alt: a fortieth of it,
+ * from a tenth of a mm to a centimetre, so that a fine gap is not run down to nothing in a few pixels.
+ */
+export const sizeStep = (value: number): number => Math.min(10, Math.max(0.1, Math.round(value / 4) / 10))
+
 /** The sizes of a family, each in a field of its own. */
 function FamilyFields({ family, set }: { family: PatternFamily; set: (patch: Partial<PatternFamily>) => void }) {
   const length = (label: string, value: number, key: string) => (
-    <Field key={key} label={t(label)} numeric length min={0.5} value={value} onCommit={(next: number) => next > 0 && set({ [key]: next } as Partial<PatternFamily>)} />
+    <Field key={key} label={t(label)} numeric length min={0.5} step={sizeStep(value)} value={value} onCommit={(next: number) => next > 0 && set({ [key]: next } as Partial<PatternFamily>)} />
   )
   switch (family.type) {
     // Lines and cross-hatch are two patterns, and stay so: nothing here makes the one the other (the owner's choice).

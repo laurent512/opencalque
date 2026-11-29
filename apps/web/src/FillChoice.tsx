@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FileUp, Image as ImageIcon, Layers, Link2 } from 'lucide-react'
 import { assetUrl, fadeColor, familyOfFill, fillDefinition, pictureOfFill, pictureRows, finestOf, ownPattern as isOwnPattern, patternConcept, patternDefinition, hatchStrokes, HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern, type PatternFamily } from '@opencalque/core'
-import { HatchFamily, OFFSETS, openPat, ownName, patFamily, type PatFile } from './HatchFamily'
+import { HatchFamily, OFFSETS, openPat, ownName, patFamily, sizeStep, type PatFile } from './HatchFamily'
 import { LAID_EXTENSIONS, laidPicture } from './floorplan'
 import { platform } from './platform'
 import { toast } from './windows'
@@ -198,15 +198,15 @@ export function HatchRows({ value, onChange, layer, none }: { value: Pattern | u
       {value && kind && family && !definition?.alongWall && <HatchFamily family={family} onChange={resize} file={file} take={take} />}
       {value && kind && !family && preset && !definition?.alongWall && (
         <>
-          <Field label={t('Size')} numeric length min={finestOf(preset)} value={value.spacing ?? preset.spacing} onCommit={(spacing: number) => spacing > 0 && scale(spacing)} />
+          <Field label={t('Size')} numeric length min={finestOf(preset)} step={sizeStep(value.spacing ?? preset.spacing)} value={value.spacing ?? preset.spacing} onCommit={(spacing: number) => spacing > 0 && scale(spacing)} />
           <Field label={t('Angle')} numeric suffix="°" value={value.angle ?? preset.angle ?? 0} onCommit={turn} />
         </>
       )}
       {/* A picture: how large one is laid, its proportions kept, how far each row is moved along, its angle, and how see-through it is, a picture having no colour to say it. */}
       {value && laid && (
         <>
-          <Field label={t('Width')} numeric length min={1} value={laid.width} onCommit={(width: number) => width > 0 && relay({ width, height: Math.round(((width * laid.height) / laid.width) * 10) / 10 })} />
-          <Field label={t('Height')} numeric length min={1} value={laid.height} onCommit={(height: number) => height > 0 && relay({ height, width: Math.round(((height * laid.width) / laid.height) * 10) / 10 })} />
+          <Field label={t('Width')} numeric length min={1} step={sizeStep(laid.width)} value={laid.width} onCommit={(width: number) => width > 0 && relay({ width, height: Math.round(((width * laid.height) / laid.width) * 10) / 10 })} />
+          <Field label={t('Height')} numeric length min={1} step={sizeStep(laid.height)} value={laid.height} onCommit={(height: number) => height > 0 && relay({ height, width: Math.round(((height * laid.width) / laid.height) * 10) / 10 })} />
           <label className="field">
             <span>{t('Offset')}</span>
             <Select

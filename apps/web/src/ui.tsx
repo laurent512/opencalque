@@ -156,7 +156,7 @@ const LENGTH_STEP = 10
  * for less, Shift for ten times faster. `read` gives the number as it is now (null when there is
  * none to start from) and `write` is called with each new one. With `snap`, the number starts from
  * the nearest multiple of it, so that the steps land on whole values. However far the drag goes,
- * it is one gesture (`holdEdits`) and one step to undo.
+ * it is one gesture (`holdEdits`) and one step to undo; it is written at most once a frame.
  */
 export function scrub(read: () => number | null, write: (value: number) => void, step = 1, min = -Infinity, snap?: number) {
   return {
@@ -173,16 +173,32 @@ export function scrub(read: () => number | null, write: (value: number) => void,
       // A gesture, as a drag on the canvas: what waits for an edit to be over waits until it is let go.
       holdEdits()
       let last = now
+      // The value the pointer is at, written once a frame: however fast it moves, and however long
+      // the drawing takes to follow, the values in between are let go rather than queued, so the
+      // drawing never falls behind the pointer.
+      let pending: number | null = null
+      let frame = 0
+      const flush = () => {
+        frame = 0
+        if (pending === null) return
+        const value = pending
+        pending = null
+        write(value)
+      }
       const move = (m: PointerEvent) => {
         const next = Math.max(min, Math.round((start + Math.round(m.clientX - from) * step * (m.shiftKey ? 10 : 1)) * 1e6) / 1e6)
         if (next === last) return
         last = next
-        write(next)
+        pending = next
+        if (!frame) frame = requestAnimationFrame(flush)
       }
       const end = () => {
         input.removeEventListener('pointermove', move)
         input.removeEventListener('pointerup', end)
         input.removeEventListener('pointercancel', end)
+        // Where it was let go is written, before the gesture ends.
+        if (frame) cancelAnimationFrame(frame)
+        flush()
         releaseEdits()
       }
       input.addEventListener('pointermove', move)
