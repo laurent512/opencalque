@@ -706,6 +706,7 @@ export const fr: Record<string, string> = {
   "Tufts": "Touffes",
   "Close the panel": "Fermer le panneau",
   "Search the materials…": "Chercher un matériau…",
+  "Drag onto a wall, a floor or a shape to give it this material": "Glissez sur un mur, un sol ou une forme pour lui donner ce matériau",
   "A material of the library: duplicate it to make one of your own to change.": "Un matériau de la bibliothèque : dupliquez-le pour en faire un à vous, que vous pourrez modifier.",
   "Duplicate to edit": "Dupliquer pour modifier",
   "Put it back as it comes with the app": "Le remettre tel qu’il vient avec l’application",

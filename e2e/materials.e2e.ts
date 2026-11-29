@@ -103,9 +103,11 @@ test('gives walls a material picked from the list, those that ship among them, e
   const pattern = panel.locator('.field', { hasText: 'Pattern' }).locator('.select')
   await pickIn(page, pattern, 'Pebbles')
   await expect(pattern).toContainText('Pebbles')
-  await expect(panel.locator('.field', { hasText: 'Opacity' })).toHaveCount(1)
-  await pickIn(page, pattern, 'None')
+  // How see-through its strokes are is in their colour: no opacity apart.
+  await expect(panel.locator('.field', { hasText: 'Weight' })).toHaveCount(1)
   await expect(panel.locator('.field', { hasText: 'Opacity' })).toHaveCount(0)
+  await pickIn(page, pattern, 'None')
+  await expect(panel.locator('.field', { hasText: 'Weight' })).toHaveCount(0)
   // No family to choose: made in the drawing, it is among the custom ones.
   await expect(panel.locator('.field', { hasText: 'Family' })).toHaveCount(0)
   // The arrow at the top goes back to the list.
@@ -349,6 +351,17 @@ test('drags a material from its panel onto a wall or a shape, showing it there w
   expect(Object.values<any>(doc.nodes).find((n) => n.type === 'room').material).toBe('oak-parquet')
   // A click without moving still shows its settings.
   await row('Brick').click()
+  await expect(panel.locator('.drill-title')).toHaveText('Brick')
+  // Its picture there is dragged as its row is.
+  const preview = (await panel.locator('.material-preview').boundingBox())!
+  await page.mouse.move(preview.x + 40, preview.y + 30)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 400, box.y + 260, { steps: 10 })
+  await expect(page.locator('.carried-material')).toContainText('Brick')
+  await page.mouse.up()
+  doc = await saved(page)
+  expect(Object.values<any>(doc.nodes).find((n) => n.type === 'room').material).toBe('brick')
+  // The click that ends the drag leaves the settings shown.
   await expect(panel.locator('.drill-title')).toHaveText('Brick')
 })
 

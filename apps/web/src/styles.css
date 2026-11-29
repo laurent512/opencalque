@@ -6650,6 +6650,7 @@ input[type='search']::-webkit-search-cancel-button:hover {
 }
 
 .material-preview {
+  cursor: grab;
   margin: 4px 12px 2px var(--inset);
 }
 

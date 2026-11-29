@@ -706,6 +706,7 @@ export const ja: Record<string, string> = {
   "Tufts": "草むら",
   "Close the panel": "パネルを閉じる",
   "Search the materials…": "材料を検索…",
+  "Drag onto a wall, a floor or a shape to give it this material": "壁、床、図形にドラッグしてこの素材を設定",
   "A material of the library: duplicate it to make one of your own to change.": "ライブラリの素材です。複製すると、変更できる自分の素材になります。",
   "Duplicate to edit": "複製して編集",
   "Put it back as it comes with the app": "アプリに付属の状態に戻す",

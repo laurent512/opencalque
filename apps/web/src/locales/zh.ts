@@ -706,6 +706,7 @@ export const zh: Record<string, string> = {
   "Tufts": "草丛",
   "Close the panel": "关闭面板",
   "Search the materials…": "搜索材料…",
+  "Drag onto a wall, a floor or a shape to give it this material": "拖到墙、地面或图形上，赋予此材料",
   "A material of the library: duplicate it to make one of your own to change.": "材料库中的材料：复制后即成为您自己的材料，可以修改。",
   "Duplicate to edit": "复制以编辑",
   "Put it back as it comes with the app": "恢复为应用自带的样子",

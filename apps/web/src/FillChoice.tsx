@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FileUp, Layers, Link2 } from 'lucide-react'
-import { familyOfFill, fillDefinition, finestOf, ownPattern as isOwnPattern, patternDefinition, hatchStrokes, HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern, type PatternFamily } from '@opencalque/core'
+import { fadeColor, familyOfFill, fillDefinition, finestOf, ownPattern as isOwnPattern, patternDefinition, hatchStrokes, HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern, type PatternFamily } from '@opencalque/core'
 import { HatchFamily, openPat, ownName, patFamily, type PatFile } from './HatchFamily'
 import { WeightChoice } from './WeightChoice'
 import { Select, type SelectItem, type SelectOption } from './Select'
@@ -9,7 +9,7 @@ import { ColorChoice, ColorPanel, colorState, lastColor, swatch, type LayerOptio
 import { FLOATING, useFloating } from './floating'
 import { msg, t } from './i18n'
 import { useStore } from './store'
-import { Field, OpacitySlider, Tabs } from './ui'
+import { Field, Tabs } from './ui'
 
 /**
  * The name each pattern is offered under: what it looks like, not the material it is usually drawn
@@ -108,7 +108,7 @@ const OWN = '\u0000own'
  * the presets that ship, each by its picture and its name; then its sizes, which are its parameters
  * and leave it that pattern (the owner's choice: pebbles larger or smaller are still pebbles), those
  * of its family (`HatchFamily`) or, for a pattern with none, one size for the whole of it and its
- * angle (`spacing`, `angle`); then the colour, opacity and weight of its strokes. A .pat file gives
+ * angle (`spacing`, `angle`); then the colour of its strokes, how see-through they are with it, and their weight. A .pat file gives
  * a pattern of its own, listed under its name, from the last choice of the list. The Hatch page of the fill window, and the hatch of a
  * material, which may have none (`none`): the other rows are then left out.
  */
@@ -161,14 +161,16 @@ export function HatchRows({ value, onChange, layer, none }: { value: Pattern | u
       )}
       {value && kind && (
         <>
+          {/* How see-through its strokes are is in their colour: an opacity apart said it twice. One a drawing made before gave is shown in the colour, and goes into it once it is changed. */}
           <div className="field">
             <span>{t('Color')}</span>
-            <ColorChoice stored={value.stroke} fallback={HATCH_INK} unset={msg('default')} layer={layer && { ...layer, byDefault: false }} commit={(stroke) => onChange(withSetting(value, 'stroke', stroke as string | undefined))} />
-          </div>
-          <div className="field">
-            <span>{t('Opacity')}</span>
-            {/* Fully opaque is said by saying nothing. */}
-            <OpacitySlider value={value.opacity ?? 1} onChange={(opacity) => onChange(withSetting(value, 'opacity', opacity >= 1 ? undefined : opacity))} />
+            <ColorChoice
+              stored={value.opacity !== undefined && value.opacity < 1 && !value.stroke?.startsWith('var(') ? fadeColor(value.stroke ?? HATCH_INK, value.opacity) : value.stroke}
+              fallback={HATCH_INK}
+              unset={msg('default')}
+              layer={layer && { ...layer, byDefault: false }}
+              commit={(stroke) => onChange(withSetting(withSetting(value, 'stroke', stroke as string | undefined), 'opacity', undefined))}
+            />
           </div>
           <div className="field">
             <span>{t('Weight')}</span>

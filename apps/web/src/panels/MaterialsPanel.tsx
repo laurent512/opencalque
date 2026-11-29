@@ -222,7 +222,8 @@ function MaterialSettings({ id }: { id: string }) {
         <FillSwatch fill={material?.fill ?? WALL_FILL} pattern={material?.pattern} />
         <span className="drill-title">{isDefault ? t('Default') : material?.name}</span>
       </div>
-      <div className="material-preview">
+      {/* Dragged onto the plan, as its row is: it is shown on what is under the pointer and given to it where let go. */}
+      <div className="material-preview" title={t('Drag onto a wall, a floor or a shape to give it this material')} onPointerDown={(e) => material && pressMaterial(e, id, isDefault ? t('Default') : material.name)}>
         <HatchPreview pattern={material?.pattern && material.pattern.kind !== 'None' ? material.pattern : undefined} background={material?.fill ?? WALL_FILL} />
       </div>
       {library && material ? (
