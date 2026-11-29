@@ -111,13 +111,14 @@ const shippedById = new Map(SHIPPED_MATERIALS.map((material) => [material.id, ma
 export const shippedMaterial = (id: string): ShippedMaterial | undefined => shippedById.get(id)
 
 /**
- * The materials every drawing has, built in: the one walls are made of until the drawing makes
- * another their default (white), and the one floors are (the light tint of rooms). Each is drawn as
+ * The materials every drawing has, built in: masonry, which walls are made of until the drawing
+ * makes another their default (white), and screed, which floors are (the light tint of rooms). Each is drawn as
  * here until it is changed, which puts it in the drawing's materials; neither can be deleted.
  */
 export const BUILT_IN: Record<string, { name: string; fill: string }> = {
-  [DEFAULT_MATERIAL]: { name: msg('Wall'), fill: WALL_FILL },
-  [FLOOR_MATERIAL]: { name: msg('Floor'), fill: ROOM_FILL },
+  // Named as materials are, by what they are (the owner's choice): a wall not said is masonry, a floor not said a screed.
+  [DEFAULT_MATERIAL]: { name: msg('Masonry'), fill: WALL_FILL },
+  [FLOOR_MATERIAL]: { name: msg('Screed'), fill: ROOM_FILL },
 }
 
 /** Whether a material is one of those every drawing has (`BUILT_IN`). */
@@ -129,8 +130,8 @@ export const isBuiltIn = (id: string): boolean => Object.hasOwn(BUILT_IN, id)
  * made in another language would show it in that one); else the name it was given.
  */
 export function materialName(material: { id: string; name: string }): string {
-  // A built-in one goes by the name it was given; "Default" was what the one of walls was called before it had a name.
-  if (isBuiltIn(material.id)) return material.name && material.name !== 'Default' ? material.name : t(BUILT_IN[material.id].name)
+  // A built-in one goes by the name it was given; "Default" was what the one of walls was called before it had a name, and "Wall" and "Floor" while it was named by its role.
+  if (isBuiltIn(material.id)) return material.name && !['Default', 'Wall', 'Floor'].includes(material.name) ? material.name : t(BUILT_IN[material.id].name)
   const shipped = shippedMaterial(material.id)
   return shipped ? t(shipped.name) : material.name
 }

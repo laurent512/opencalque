@@ -704,6 +704,7 @@ export const es: Record<string, string> = {
   "Tufts": "Matas",
   "Close the panel": "Cerrar el panel",
   "Search the materials…": "Buscar un material…",
+  "Screed": "Solera",
   "The default ones: {walls} for walls, {floors} for floors": "Los predeterminados: {walls} para muros, {floors} para suelos",
   "Make another material the default instead: this one is when no other is.": "Haz predeterminado otro material: este lo es cuando ningún otro lo es.",
   "Default material of walls": "Material predeterminado de los muros",

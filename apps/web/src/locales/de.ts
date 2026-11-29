@@ -704,6 +704,7 @@ export const de: Record<string, string> = {
   "Tufts": "Büschel",
   "Close the panel": "Bereich schließen",
   "Search the materials…": "Material suchen…",
+  "Screed": "Estrich",
   "The default ones: {walls} for walls, {floors} for floors": "Die Standardmaterialien: {walls} für Wände, {floors} für Böden",
   "Make another material the default instead: this one is when no other is.": "Machen Sie stattdessen ein anderes Material zum Standard: dieses ist es, wenn kein anderes es ist.",
   "Default material of walls": "Standardmaterial der Wände",

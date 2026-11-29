@@ -704,6 +704,7 @@ export const ko: Record<string, string> = {
   "Tufts": "풀포기",
   "Close the panel": "패널 닫기",
   "Search the materials…": "재료 검색…",
+  "Screed": "스크리드",
   "The default ones: {walls} for walls, {floors} for floors": "기본 재료: 벽은 {walls}, 바닥은 {floors}",
   "Make another material the default instead: this one is when no other is.": "대신 다른 재료를 기본으로 지정하세요. 다른 재료가 없으면 이 재료가 기본입니다.",
   "Default material of walls": "벽의 기본 재료",

@@ -704,6 +704,7 @@ export const zh: Record<string, string> = {
   "Tufts": "草丛",
   "Close the panel": "关闭面板",
   "Search the materials…": "搜索材料…",
+  "Screed": "找平层",
   "The default ones: {walls} for walls, {floors} for floors": "默认材料：墙为 {walls}，地面为 {floors}",
   "Make another material the default instead: this one is when no other is.": "请改为将另一种材料设为默认：没有其他默认材料时，就是这一种。",
   "Default material of walls": "墙的默认材料",

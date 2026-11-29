@@ -704,6 +704,7 @@ export const tr: Record<string, string> = {
   "Tufts": "Tutam",
   "Close the panel": "Paneli kapat",
   "Search the materials…": "Malzeme ara…",
+  "Screed": "Şap",
   "The default ones: {walls} for walls, {floors} for floors": "Varsayılanlar: duvarlar için {walls}, zeminler için {floors}",
   "Make another material the default instead: this one is when no other is.": "Bunun yerine başka bir malzemeyi varsayılan yapın: başka biri olmadığında bu varsayılandır.",
   "Default material of walls": "Duvarların varsayılan malzemesi",

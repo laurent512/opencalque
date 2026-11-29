@@ -704,6 +704,7 @@ export const ja: Record<string, string> = {
   "Tufts": "草むら",
   "Close the panel": "パネルを閉じる",
   "Search the materials…": "材料を検索…",
+  "Screed": "モルタル下地",
   "The default ones: {walls} for walls, {floors} for floors": "既定の素材：壁は {walls}、床は {floors}",
   "Make another material the default instead: this one is when no other is.": "代わりに別の素材を既定にしてください。他にない場合はこの素材が既定です。",
   "Default material of walls": "壁の既定の素材",
