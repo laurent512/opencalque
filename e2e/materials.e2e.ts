@@ -287,6 +287,33 @@ test('shows a material of the library without changing it, and duplicates it to 
   expect(copy).toMatchObject({ fill: '#dcc095', pattern: { kind: 'Planks' } })
 })
 
+test('lays a picture as the pattern of a material, sized, its rows moved along, kept in the file', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  await page.locator('.rail-tab[title="Materials"]').click()
+  const panel = page.locator('[data-panel="materials"]')
+  await panel.getByRole('button', { name: 'Add a material' }).click()
+  // A picture is the last choice of the list of patterns: it asks for the file.
+  const chooser = page.waitForEvent('filechooser')
+  await pickIn(page, panel.locator('.pattern-choice'), 'Picture…')
+  const red = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='
+  await (await chooser).setFiles({ name: 'marble.png', mimeType: 'image/png', buffer: Buffer.from(red, 'base64') })
+  await expect(panel.locator('.pattern-choice')).toContainText('Picture')
+  // No colour nor weight of strokes: its size, kept in proportion, its rows, its angle, how see-through it is.
+  await expect(panel.locator('.field', { hasText: 'Weight' })).toHaveCount(0)
+  await panel.locator('.field', { hasText: 'Width' }).locator('input').fill('500')
+  await panel.locator('.field', { hasText: 'Width' }).locator('input').press('Enter')
+  await expect(panel.locator('.field', { hasText: 'Height' }).locator('input')).toHaveValue(/500/)
+  await pickIn(page, panel.locator('.field', { hasText: 'Offset' }).locator('.select'), 'Half')
+  const doc = await saved(page)
+  const material = Object.values<any>(doc.materials).find((one) => one.pattern?.family?.type === 'picture')
+  expect(material.pattern).toMatchObject({ kind: 'Picture', family: { type: 'picture', width: 500, height: 500, offset: 0.5, angle: 0 } })
+  // Its picture goes in the file with it, which says the version that knows pictures as patterns.
+  expect(doc.assets[material.pattern.family.asset]).toMatchObject({ mime: expect.stringMatching(/^image\//) })
+  expect(doc.version).toBe(9)
+})
+
 test('drags a material from its panel onto a wall or a shape, showing it there while it is dragged', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)

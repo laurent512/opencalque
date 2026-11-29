@@ -10,7 +10,7 @@
     },
     "version": {
       "type": "number",
-      "const": 8
+      "const": 9
     },
     "id": {
       "type": "string",
@@ -124,7 +124,7 @@
             "properties": {
               "kind": {
                 "type": "string",
-                "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
               },
               "spacing": {
                 "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -151,7 +151,7 @@
                 "maximum": 1
               },
               "family": {
-                "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                 "type": "object",
                 "properties": {
                   "type": {
@@ -523,7 +523,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -550,7 +550,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -731,7 +731,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -758,7 +758,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -955,7 +955,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -982,7 +982,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -1158,7 +1158,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -1185,7 +1185,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -1416,7 +1416,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -1443,7 +1443,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -1676,7 +1676,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -1703,7 +1703,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -1895,7 +1895,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -1922,7 +1922,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -2138,7 +2138,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -2165,7 +2165,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -2415,7 +2415,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -2442,7 +2442,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -2710,7 +2710,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -2737,7 +2737,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -2955,7 +2955,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -2982,7 +2982,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -3220,7 +3220,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -3247,7 +3247,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -3450,7 +3450,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -3477,7 +3477,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -3679,7 +3679,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -3706,7 +3706,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -3910,7 +3910,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -3937,7 +3937,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -4166,7 +4166,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -4193,7 +4193,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -4392,7 +4392,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -4419,7 +4419,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -4671,7 +4671,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -4698,7 +4698,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -4958,7 +4958,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -4985,7 +4985,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -5213,7 +5213,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -5240,7 +5240,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -5613,7 +5613,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -5640,7 +5640,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -5988,7 +5988,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -6015,7 +6015,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -6220,7 +6220,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -6247,7 +6247,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {
@@ -6458,7 +6458,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
                       },
                       "spacing": {
                         "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
@@ -6485,7 +6485,7 @@
                         "maximum": 1
                       },
                       "family": {
-                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
                         "type": "object",
                         "properties": {
                           "type": {

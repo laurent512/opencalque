@@ -403,4 +403,6 @@ export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   (doc) => doc,
   // Version 8 brings the sun (the `sun` node type), which casts shade on the plan. Nothing else changes.
   (doc) => doc,
+  // Version 9 brings pictures as patterns (a pattern's `family` of type 'picture', its picture an asset). Nothing else changes.
+  (doc) => doc,
 ]

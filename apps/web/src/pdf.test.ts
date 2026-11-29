@@ -113,6 +113,18 @@ describe('PDF export', () => {
     expect(text).toMatch(/ c /)
   })
 
+  it('lays a picture used as a pattern tile by tile, cut to its shape, embedding it once', async () => {
+    // A floor of 3 by 2 m in pictures of 1 m by 50 cm, its rows moved half along: 4 rows of 3 or 4.
+    const laid = applyOps(doc, [add({ type: 'rect', id: 'floor', x: 2000, y: 8000, width: 3000, height: 2000, style: { fill: '#ffffff', pattern: { kind: 'Picture', family: { type: 'picture', asset: 'scan', width: 1000, height: 500, offset: 0.5, angle: 0 } } } })])
+    const before = new TextDecoder('latin1').decode(toPDF(doc, registry, ['a3']))
+    const text = new TextDecoder('latin1').decode(toPDF(laid, registry, ['a3']))
+    // The same picture: embedded once, as the picture on the sheet already is.
+    expect(text.match(/\/Filter \/DCTDecode/g)).toHaveLength(before.match(/\/Filter \/DCTDecode/g)!.length)
+    const drawn = (pdf: string) => pdf.match(/ Do/g)?.length ?? 0
+    expect(drawn(text) - drawn(before)).toBe(14)
+    expect((await open(toPDF(laid, registry, ['a3']))).numPages).toBe(1)
+  })
+
   it('prints letters the standard fonts lack in the fonts the app ships, and keeps them as text', async () => {
     const font = (name: string) => new Uint8Array(readFileSync(resolve(__dirname, '../../../fonts', name)))
     const sheet = applyOps(createDocument('房子'), [

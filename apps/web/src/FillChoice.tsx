@@ -1,15 +1,18 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { FileUp, Layers, Link2 } from 'lucide-react'
-import { fadeColor, familyOfFill, fillDefinition, finestOf, ownPattern as isOwnPattern, patternDefinition, hatchStrokes, HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern, type PatternFamily } from '@opencalque/core'
-import { HatchFamily, openPat, ownName, patFamily, type PatFile } from './HatchFamily'
+import { FileUp, Image as ImageIcon, Layers, Link2 } from 'lucide-react'
+import { assetUrl, fadeColor, familyOfFill, fillDefinition, pictureOfFill, pictureRows, finestOf, ownPattern as isOwnPattern, patternDefinition, hatchStrokes, HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern, type PatternFamily } from '@opencalque/core'
+import { HatchFamily, OFFSETS, openPat, ownName, patFamily, type PatFile } from './HatchFamily'
+import { LAID_EXTENSIONS, laidPicture } from './floorplan'
+import { platform } from './platform'
+import { toast } from './windows'
 import { WeightChoice } from './WeightChoice'
 import { Select, type SelectItem, type SelectOption } from './Select'
 import { ColorChoice, ColorPanel, colorState, lastColor, swatch, type LayerOption } from './ColorChoice'
 import { FLOATING, useFloating } from './floating'
 import { msg, t } from './i18n'
-import { useStore } from './store'
-import { Field, Tabs } from './ui'
+import { apply, useStore } from './store'
+import { Field, OpacitySlider, Tabs } from './ui'
 
 /**
  * The name each pattern is offered under: what it looks like, not the material it is usually drawn
@@ -37,10 +40,12 @@ const NAMES: Record<string, string> = {
   Basketweave: msg('Basketweave'),
   Hexagons: msg('Hexagons'),
   Grass: msg('Tufts'),
+  Marble: msg('Veins'),
 }
 
 /** The name of a fill's pattern: that of the preset it names, whatever its sizes, or of a pattern of its own (a .pat file, shapes of the plan). */
 export function hatchName(pattern: Pattern): string {
+  if (pictureOfFill(pattern)) return t('Picture')
   const family = isOwnPattern(pattern) ? familyOfFill(pattern) : null
   return family ? ownName(family) : nameOf(pattern.kind)
 }
@@ -76,8 +81,23 @@ function pictureOf(pattern: Pattern): string {
   return picture
 }
 
-/** A small picture of a pattern (a preset by its name, or one with sizes of its own), in the colour of the text around it. */
+/** The picture a pattern is, as a data: URL, when it is one the drawing has. */
+function laidHref(pattern: Pattern | undefined): string | undefined {
+  const picture = pictureOfFill(pattern)
+  const asset = picture ? useStore.getState().doc.assets?.[picture.asset] : undefined
+  return asset && assetUrl(asset)
+}
+
+/** A small picture of a pattern (a preset by its name, or one with sizes of its own), in the colour of the text around it; a picture laid as one, that picture. */
 export function PatternPicture({ pattern }: { pattern: Pattern }) {
+  const href = laidHref(pattern)
+  if (href) {
+    return (
+      <svg className="pattern-picture" width="28" height="18" viewBox="0 0 28 18" aria-hidden>
+        <image href={href} width="28" height="18" preserveAspectRatio="xMidYMid slice" />
+      </svg>
+    )
+  }
   return (
     <svg className="pattern-picture" width="28" height="18" viewBox="0 0 28 18" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" aria-hidden>
       <path d={pictureOf(pattern)} />
@@ -95,6 +115,9 @@ function withSetting<K extends keyof Pattern>(pattern: Pattern, key: K, value: P
   else next[key] = value
   return next
 }
+
+/** The choice in the list of patterns that lays a picture as one. */
+const LAY_PICTURE = '\u0000picture'
 
 /** The choice in the list of patterns that reads one from a .pat file. */
 const PAT = '\u0000pat'
@@ -116,7 +139,8 @@ export function HatchRows({ value, onChange, layer, none }: { value: Pattern | u
   // A .pat file just read: another of its patterns may be taken, or its unit said, while this is open.
   const [file, setFile] = useState<PatFile | null>(null)
   const kind = value && value.kind !== 'None' ? value.kind : undefined
-  const own = !!value && isOwnPattern(value)
+  const laid = pictureOfFill(value)
+  const own = !!value && (isOwnPattern(value) || !!laid)
   const family = value && kind ? familyOfFill(value) : null
   const definition = value && kind ? fillDefinition(value) : undefined
   const preset = kind ? patternDefinition(kind) : undefined
@@ -133,11 +157,30 @@ export function HatchRows({ value, onChange, layer, none }: { value: Pattern | u
   const option = (one: string): SelectOption => ({ value: one, label: nameOf(one), picture: <PatternPicture pattern={{ kind: one }} /> })
   const options: SelectItem[] = [
     ...(none ? [{ value: 'None', label: t('None') }] : []),
-    ...(own && value && family ? [{ value: OWN, label: ownName(family), picture: <PatternPicture pattern={value} /> }] : []),
+    ...(own && value && laid ? [{ value: OWN, label: t('Picture'), picture: <PatternPicture pattern={value} /> }] : own && value && family ? [{ value: OWN, label: ownName(family), picture: <PatternPicture pattern={value} /> }] : []),
     ...HATCH_PATTERNS.map(option),
     // Last, a pattern read from a file: chosen, it asks for the file, and the pattern is what it read.
     { value: PAT, label: t('Import .pat…'), picture: <FileUp size={15} strokeWidth={1.6} aria-hidden /> },
+    // And a picture laid in rows: a photograph of marble, of a carpet.
+    { value: LAY_PICTURE, label: t('Picture…'), picture: <ImageIcon size={15} strokeWidth={1.6} aria-hidden /> },
   ]
+  const importPicture = async () => {
+    const file = await platform.openBytes(LAID_EXTENSIONS)
+    if (!file) return
+    try {
+      const asset = await laidPicture(file.bytes)
+      // A metre across, as tall as the picture is for that: changed below.
+      const width = 1000
+      const height = Math.round((width * (asset.height ?? 1)) / (asset.width ?? 1))
+      apply([{ op: 'add_asset', asset }])
+      setFile(null)
+      const kept = value ? withSetting(withSetting(withSetting(value, 'spacing', undefined), 'angle', undefined), 'stroke', undefined) : {}
+      onChange({ ...kept, kind: 'Picture', family: { type: 'picture', asset: asset.id, width, height, offset: 0, angle: 0 } as unknown as Pattern['family'] })
+    } catch (error) {
+      toast((error as Error).message)
+    }
+  }
+  const relay = (patch: Partial<{ width: number; height: number; offset: number; angle: number }>) => value && laid && onChange({ ...value, family: { ...laid, ...patch } as unknown as Pattern['family'] })
   const importPat = async () => {
     const opened = await openPat()
     if (opened) take(opened)
@@ -149,7 +192,7 @@ export function HatchRows({ value, onChange, layer, none }: { value: Pattern | u
     <div className="pattern-rows">
       <label className="field">
         <span>{t('Pattern')}</span>
-        <Select className="pattern-choice" aria-label={t('Pattern')} named value={own ? OWN : (kind ?? 'None')} options={options} onChange={(next) => (next === 'None' ? onChange(undefined) : next === PAT ? void importPat() : next !== OWN && choose(next))} search={t('Find a pattern')} />
+        <Select className="pattern-choice" aria-label={t('Pattern')} named value={own ? OWN : (kind ?? 'None')} options={options} onChange={(next) => (next === 'None' ? onChange(undefined) : next === PAT ? void importPat() : next === LAY_PICTURE ? void importPicture() : next !== OWN && choose(next))} search={t('Find a pattern')} />
       </label>
       {value && kind && definition?.alongWall && <p className="hint">{t('Laid across a wall, as thick as the wall is.')}</p>}
       {value && kind && family && !definition?.alongWall && <HatchFamily family={family} onChange={resize} file={file} take={take} />}
@@ -159,7 +202,28 @@ export function HatchRows({ value, onChange, layer, none }: { value: Pattern | u
           <Field label={t('Angle')} numeric suffix="°" value={value.angle ?? preset.angle ?? 0} onCommit={turn} />
         </>
       )}
-      {value && kind && (
+      {/* A picture: how large one is laid, its proportions kept, how far each row is moved along, its angle, and how see-through it is, a picture having no colour to say it. */}
+      {value && laid && (
+        <>
+          <Field label={t('Width')} numeric length min={1} value={laid.width} onCommit={(width: number) => width > 0 && relay({ width, height: Math.round(((width * laid.height) / laid.width) * 10) / 10 })} />
+          <Field label={t('Height')} numeric length min={1} value={laid.height} onCommit={(height: number) => height > 0 && relay({ height, width: Math.round(((height * laid.width) / laid.height) * 10) / 10 })} />
+          <label className="field">
+            <span>{t('Offset')}</span>
+            <Select
+              aria-label={t('Offset')}
+              value={String(OFFSETS.find(([offset]) => Math.abs(offset - laid.offset) < 1e-6)?.[0] ?? laid.offset)}
+              options={OFFSETS.map(([offset, name]) => ({ value: String(offset), label: t(name) }))}
+              onChange={(offset) => relay({ offset: Number(offset) })}
+            />
+          </label>
+          <Field label={t('Angle')} numeric suffix="°" value={laid.angle} onCommit={(angle: number) => relay({ angle })} />
+          <div className="field">
+            <span>{t('Opacity')}</span>
+            <OpacitySlider value={value.opacity ?? 1} onChange={(opacity) => onChange(withSetting(value, 'opacity', opacity >= 1 ? undefined : opacity))} />
+          </div>
+        </>
+      )}
+      {value && kind && !laid && (
         <>
           {/* How see-through its strokes are is in their colour: an opacity apart said it twice. One a drawing made before gave is shown in the colour, and goes into it once it is changed. */}
           <div className="field">
@@ -194,6 +258,30 @@ function inkOf(pattern: Pattern, layer: LayerOption | undefined): string {
  * they will be drawn. A pattern of its own (a .pat file, shapes of the plan) shows sixteen of its units.
  */
 export function HatchPreview({ pattern, background, layer }: { pattern: Pattern | undefined; background: string; layer?: LayerOption }) {
+  const id = useId()
+  const laid = pictureOfFill(pattern)
+  const href = laidHref(pattern)
+  if (laid && href) {
+    // Four pictures across, as they are laid: in rows moved along, turned.
+    const rows = pictureRows(laid.offset)
+    const width = laid.width * 4
+    const height = width * 0.3
+    return (
+      <div className="hatch-preview" style={swatch(background === 'none' ? '#ffffff' : (resolveColor(useStore.getState().doc, background, layer?.color) ?? background))}>
+        <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid slice" aria-hidden>
+          <defs>
+            <pattern id={id} patternUnits="userSpaceOnUse" width={laid.width} height={laid.height * rows} patternTransform={laid.angle ? `rotate(${laid.angle})` : undefined}>
+              {Array.from({ length: rows }, (_, row) => {
+                const along = (row * laid.offset - Math.floor(row * laid.offset)) * laid.width
+                return [along, along > 0 ? along - laid.width : null].map((x, k) => x !== null && <image key={`${row}-${k}`} href={href} x={x} y={row * laid.height} width={laid.width} height={laid.height} preserveAspectRatio="none" />)
+              })}
+            </pattern>
+          </defs>
+          <rect width={width} height={height} fill={`url(#${id})`} opacity={pattern!.opacity ?? 1} />
+        </svg>
+      </div>
+    )
+  }
   const definition = pattern && fillDefinition(pattern)
   const shipped = pattern && !isOwnPattern(pattern) ? patternDefinition(pattern.kind) : undefined
   const usual = shipped ?? definition ?? { spacing: 100, angle: 0 }
@@ -228,6 +316,9 @@ export function FillSwatch({ fill, pattern, layer, wide }: { fill: string; patte
   const doc = useStore((s) => s.doc)
   const hatch = pattern && pattern.kind !== 'None' ? pattern : undefined
   const picture = hatch && pictureOf(hatch)
+  const href = laidHref(hatch)
+  // A picture laid as a pattern shows as that picture.
+  if (href) return <i className={wide ? 'fill-swatch wide' : 'fill-swatch'} style={{ background: `center / cover no-repeat url("${href}")` }} />
   // Wide, it is a thumbnail of what it fills: as large as the pictures of the patterns, the whole of one shown.
   return (
     <i className={wide ? 'fill-swatch wide' : 'fill-swatch'} style={swatch(fill === 'none' ? 'transparent' : (resolveColor(doc, fill, layer?.color) ?? fill))}>

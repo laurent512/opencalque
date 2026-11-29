@@ -1,4 +1,19 @@
 import type { HatchLaid } from './patterns'
+
+/**
+ * A picture laid in rows over a shape: the picture (a data: URL), how large one is laid in mm, how
+ * far each row is moved along (a part of a width), how see-through it is, and the frame it is laid
+ * from, its first picture's top left corner at `origin`, turned by `angle` degrees.
+ */
+export interface PicturePaint {
+  href: string
+  width: number
+  height: number
+  offset: number
+  angle: number
+  origin: { x: number; y: number }
+  opacity?: number
+}
 import {
   applyTransform,
   boundsOfPoints,
@@ -62,6 +77,11 @@ export interface PrimStyle {
    * shape. The canvas paints the hatch from it, by its tile, rather than stroke by stroke.
    */
   hatch?: HatchLaid
+  /**
+   * A picture laid in rows over the shape, in place of strokes: painted by the canvas as one
+   * picture repeated, written by an SVG as a pattern, laid tile by tile in a PDF (`pictureTiles`).
+   */
+  picture?: PicturePaint
   /** Set on the strokes of a pattern laid on a merged shape (a wall): painted with the merged fills, under their outline, which they would otherwise cross. */
   merged?: boolean
   /**
@@ -213,6 +233,7 @@ export function transformPrimitive(p: Primitive, t: Transform): Primitive {
   // What a primitive is clipped to goes wherever the primitive goes, and so does what a hatch was
   // laid from: each once for all the strokes of a hatch, which share them.
   if (p.clip) moved.clip = onceFor(p.clip, t, () => p.clip!.map((outline) => outline.map((q) => applyTransform(q, t))))
+  if (p.picture) moved.picture = onceFor(p.picture, t, () => pictureMoved(p.picture!, t))
   if (p.hatch) {
     const hatch = onceFor(p.hatch, t, () => laidMoved(p.hatch!, t))
     if (hatch) moved.hatch = hatch
@@ -229,6 +250,68 @@ function onceFor<T>(of: object, t: Transform, make: () => T): T {
   const made = make()
   movedLast.set(of, { t, made })
   return made
+}
+
+/** A picture laid over a shape, moved, turned and scaled with it; a mirror is not followed, as a picture never is (`transformGeometry`). */
+function pictureMoved(picture: PicturePaint, t: Transform): PicturePaint {
+  const k = t.scale ?? 1
+  return { ...picture, origin: applyTransform(picture.origin, t), angle: picture.angle + (t.rotation ?? 0), width: picture.width * k * (t.scaleX ?? 1), height: picture.height * k * (t.scaleY ?? 1) }
+}
+
+/**
+ * How many rows of a picture laid as a pattern make one tile, each moved along by its offset, before
+ * a row starts again where the first did: 2 for half, 3 for a third. One for an offset that never
+ * comes back within eight rows, which is then drawn as if it had none.
+ */
+export function pictureRows(offset: number): number {
+  for (let rows = 1; rows <= 8; rows++) if (Math.abs(rows * offset - Math.round(rows * offset)) < 1e-6) return rows
+  return 1
+}
+
+/** The most pictures `pictureTiles` lays over one shape: past it, they are laid larger, as a hatch's strokes are spread. */
+export const PICTURE_TILES_MOST = 2000
+
+/**
+ * The pictures a shape filled with one is laid with, each where its row puts it and turned with
+ * it, cut to the shape (`clip`): for what draws pictures one by one (a PDF). Laid larger past
+ * `PICTURE_TILES_MOST`, so that a tiny picture over a large floor stays few.
+ */
+export function pictureTiles(prim: Primitive): ImagePrim[] {
+  const picture = prim.picture
+  if (!picture || prim.kind !== 'path' || prim.points.length < 3) return []
+  const r = (picture.angle * Math.PI) / 180
+  const [cos, sin] = [Math.cos(r), Math.sin(r)]
+  const local = prim.points.map((p) => ({ u: (p.x - picture.origin.x) * cos + (p.y - picture.origin.y) * sin, v: -(p.x - picture.origin.x) * sin + (p.y - picture.origin.y) * cos }))
+  const [u0, u1] = [Math.min(...local.map((p) => p.u)), Math.max(...local.map((p) => p.u))]
+  const [v0, v1] = [Math.min(...local.map((p) => p.v)), Math.max(...local.map((p) => p.v))]
+  let [w, h] = [picture.width, picture.height]
+  if (!(w > 0) || !(h > 0)) return []
+  for (let widened = 0; ((u1 - u0) / w + 2) * ((v1 - v0) / h + 2) > PICTURE_TILES_MOST; widened++) {
+    if (widened > 40) return []
+    w *= 2
+    h *= 2
+  }
+  const tiles: ImagePrim[] = []
+  for (let j = Math.floor(v0 / h); j * h < v1; j++) {
+    const shift = (j * picture.offset - Math.floor(j * picture.offset)) * w
+    for (let i = Math.floor((u0 - shift) / w); i * w + shift < u1; i++) {
+      const [u, v] = [i * w + shift, j * h]
+      tiles.push({
+        kind: 'image',
+        x: picture.origin.x + u * cos - v * sin,
+        y: picture.origin.y + u * sin + v * cos,
+        width: w,
+        height: h,
+        ...(picture.angle ? { rotation: picture.angle } : {}),
+        href: picture.href,
+        ...(picture.opacity !== undefined && picture.opacity < 1 ? { opacity: picture.opacity } : {}),
+        ...(prim.clip ? { clip: prim.clip } : {}),
+        ...(prim.backdrop !== undefined ? { backdrop: prim.backdrop } : {}),
+        texture: true,
+      })
+    }
+  }
+  return tiles
 }
 
 /** What a hatch was laid from, moved, turned and scaled as its strokes are: none once mirrored or stretched, which no turn and size can say. */

@@ -6,7 +6,7 @@ z.config({ jitless: true })
 export const FORMAT = 'opencalque'
 /** What `format` was before the project was renamed. Such drawings are still read. */
 export const FORMER_FORMAT = 'opencad'
-export const FORMAT_VERSION = 8
+export const FORMAT_VERSION = 9
 
 const Id = z.string().min(1)
 
@@ -17,7 +17,7 @@ export const PatternSchema = z
     kind: z
       .string()
       .describe(
-        "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass'. 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from.",
+        "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from.",
       ),
     spacing: z.number().positive().optional().describe('The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.'),
     angle: z.number().optional().describe('Degrees its strokes are turned by. Each pattern has its own when not given.'),
@@ -28,7 +28,7 @@ export const PatternSchema = z
       .looseObject({ type: z.string() })
       .optional()
       .describe(
-        "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees. \"spacing\" and \"angle\" then say nothing.",
+        "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
       ),
   })
   .describe('A pattern of strokes drawn over a fill, inside each closed shape: the hatching that tells a material, or a floor.')

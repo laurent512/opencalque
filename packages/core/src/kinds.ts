@@ -6,7 +6,7 @@ import { fillFields } from './fields'
 import { formatFeetInches } from './imperial'
 import { applyModifiers, movedModifiers, HATCH_INK, HATCH_WEIGHT, patternStrokes } from './modifiers'
 import { patternPitch, type HatchLaid } from './patterns'
-import { fillDefinition } from './pattern-families'
+import { fillDefinition, pictureOfFill } from './pattern-families'
 import { primitiveBounds, transformPrimitive, type Primitive, type TextRun } from './primitives'
 import { styledLines } from './richtext'
 import { tidy, turned, type Placing } from './similarity'
@@ -1358,6 +1358,8 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
   // The pattern's own weight; a fill of a drawing made before patterns carried one may still give its own.
   const laidDefinition = pattern ? fillDefinition(pattern) : undefined
   const weight = pattern ? (pattern.strokeWidth ?? laidDefinition?.strokeWidth ?? HATCH_WEIGHT) : HATCH_WEIGHT
+  const picture = pictureOfFill(pattern)
+  const pictureAsset = picture ? ctx.doc.assets?.[picture.asset] : undefined
   const hatching: Primitive[] = pattern
     ? styled.flatMap((p): Primitive[] => {
         // A merged shape that is only an outline (a wall whose layers fill it) is not a fill to lay a pattern on.
@@ -1366,6 +1368,12 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
         // One list of outlines for all the strokes of a shape: thousands of copies of it were garbage to collect.
         const clip = [...(p.clip ?? []), shape]
         const merged = p.kind === 'path' && p.union !== undefined ? { merged: true } : {}
+        // A picture laid in rows: one primitive over the shape, which renderers paint from the picture.
+        if (picture) {
+          if (!pictureAsset) return []
+          const opacity = pattern!.opacity !== undefined && pattern!.opacity < 1 ? { opacity: pattern!.opacity } : {}
+          return [{ kind: 'path', points: shape, closed: true, stroke: 'none', fill: 'none', own: true, texture: true, backdrop: p.backdrop, clip, ...merged, picture: { href: assetUrl(pictureAsset), width: picture.width, height: picture.height, offset: picture.offset, angle: picture.angle, origin: { x: 0, y: 0 }, ...opacity } }]
+        }
         const drawn: { step: number; laid?: HatchLaid } = { step: 0 }
         const strokes = patternStrokes(shape, laid!, frame, drawn)
         // How far apart its strokes lie as drawn (no finer than the pattern's finest, widened over a large shape), not as asked.

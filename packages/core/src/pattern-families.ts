@@ -32,6 +32,32 @@ export type PatternFamily =
 
 export type FamilyType = PatternFamily['type']
 
+/**
+ * A picture laid in rows as a pattern (a photograph of marble, of a carpet): the asset it is, how
+ * large one is laid in mm, how far each row is moved along (a part of a width, as a bond's) and the
+ * degrees it is turned by. It is drawn from the picture, not from strokes (`picture` on a primitive).
+ */
+export interface PictureFamily {
+  type: 'picture'
+  asset: string
+  width: number
+  height: number
+  offset: number
+  angle: number
+}
+
+/** The picture a fill's pattern is, when it is one: an asset and a size of more than nothing. */
+export function pictureOfFill(pattern: { family?: Record<string, unknown> } | undefined): PictureFamily | null {
+  const family = pattern?.family
+  if (!family || family.type !== 'picture' || typeof family.asset !== 'string') return null
+  const width = Number(family.width)
+  const height = Number(family.height)
+  if (!(width > 0) || !(height > 0)) return null
+  const offset = Number(family.offset)
+  const angle = Number(family.angle)
+  return { type: 'picture', asset: family.asset, width, height, offset: Number.isFinite(offset) ? offset - Math.floor(offset) : 0, angle: Number.isFinite(angle) ? angle : 0 }
+}
+
 /** Each family as the creator starts it. */
 export const FAMILY_STARTS: Record<Exclude<FamilyType, 'shapes'>, PatternFamily> = {
   lines: { type: 'lines', gap: 100, angle: 45 },

@@ -363,9 +363,9 @@ test('hatches a shape with a pattern picked from a list showing each by its pict
   await expect(choice).toContainText('Lines')
   await choice.click()
   const options = page.getByRole('listbox').getByRole('option')
-  // Twenty patterns, and reading one from a .pat file.
-  await expect(options).toHaveCount(21)
-  for (const option of (await options.all()).slice(0, 20)) expect(await option.locator('.pattern-picture path').getAttribute('d')).toMatch(/^M/)
+  // Twenty-one patterns, then reading one from a .pat file and laying a picture.
+  await expect(options).toHaveCount(23)
+  for (const option of (await options.all()).slice(0, 21)) expect(await option.locator('.pattern-picture path').getAttribute('d')).toMatch(/^M/)
   await page.getByRole('listbox').getByRole('option', { name: 'Pebbles', exact: true }).click()
   await expect(choice).toContainText('Pebbles')
   await page.keyboard.press('Escape')

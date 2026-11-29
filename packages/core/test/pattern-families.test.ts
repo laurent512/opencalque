@@ -10,6 +10,9 @@ import {
   fillDefinition,
   hatchStrokes,
   patternStrokes,
+  pictureTiles,
+  serializeDocument,
+  toSVG,
   PATTERNS,
   primitiveOutlines,
   readPat,
@@ -169,5 +172,62 @@ describe('a .pat file', () => {
     expect(readPat('*A\n1, 2\nnot numbers, 1, 2, 3, 4\n').patterns).toEqual([])
     const long = Array.from({ length: 3000 }, (_, i) => `*P${i}\n0, 0,0, 0,1`).join('\n')
     expect(readPat(long).patterns.length).toBe(2000)
+  })
+})
+
+describe('a picture as a pattern', () => {
+  const asset = { id: 'marble', mime: 'image/png', data: 'iVBORw0KGgo=', width: 100, height: 50 }
+  const picture = { kind: 'Picture', family: { type: 'picture', asset: 'marble', width: 1000, height: 500, offset: 0.5, angle: 0 } }
+  const withPicture = () => applyOps(createDocument(), [{ op: 'add_asset', asset }, rect({ fill: '#ffffff', pattern: picture })])
+
+  it('fills a shape with one primitive that carries the picture, its size, its rows and where it is laid from', () => {
+    const textures = prims(withPicture()).filter((p) => p.texture)
+    expect(textures).toHaveLength(1)
+    expect(textures[0].picture).toMatchObject({ href: 'data:image/png;base64,iVBORw0KGgo=', width: 1000, height: 500, offset: 0.5, angle: 0, origin: { x: 0, y: 0 } })
+    // No strokes: a picture is not a hatch.
+    expect(textures[0].kind === 'path' && textures[0].stroke).toBe('none')
+  })
+
+  it('draws nothing for a picture the drawing does not have', () => {
+    expect(prims(applyOps(createDocument(), [rect({ fill: '#ffffff', pattern: picture })])).filter((p) => p.texture)).toHaveLength(0)
+  })
+
+  it('is laid tile by tile over the shape, each row moved along by its offset, for what draws pictures one by one', () => {
+    const [prim] = prims(withPicture()).filter((p) => p.texture)
+    const tiles = pictureTiles(prim)
+    // The shape is 1000 by 1000 from (0, 0): two rows of pictures 500 high, the second moved half a picture along.
+    const rows = new Map<number, number[]>()
+    for (const tile of tiles) rows.set(tile.y, [...(rows.get(tile.y) ?? []), tile.x])
+    expect([...rows.keys()].sort((a, b) => a - b)).toEqual([0, 500])
+    expect(rows.get(0)!.sort((a, b) => a - b)).toEqual([0])
+    expect(rows.get(500)!.sort((a, b) => a - b)).toEqual([-500, 500])
+    expect(tiles.every((tile) => tile.width === 1000 && tile.height === 500 && tile.clip === prim.clip)).toBe(true)
+  })
+
+  it('keeps its picture in the file, and needs the version that knows pictures as patterns', () => {
+    const saved = JSON.parse(serializeDocument(withPicture()))
+    expect(saved.assets.marble).toMatchObject({ mime: 'image/png' })
+    expect(saved.version).toBe(9)
+    // In a material, too.
+    const material = applyOps(createDocument(), [{ op: 'add_asset', asset }, { op: 'add_material', material: { id: 'm', name: 'Marble', pattern: picture as never } }])
+    expect(JSON.parse(serializeDocument(material)).assets.marble).toBeDefined()
+  })
+})
+
+describe('a picture as a pattern, exported', () => {
+  it('is a pattern of an SVG, its picture written once, its rows in one tile', () => {
+    const asset = { id: 'marble', mime: 'image/png', data: 'iVBORw0KGgo=', width: 100, height: 50 }
+    const picture = { kind: 'Picture', family: { type: 'picture', asset: 'marble', width: 1000, height: 500, offset: 0.5, angle: 0 } }
+    const doc = applyOps(createDocument(), [
+      { op: 'add_asset', asset },
+      { op: 'add_node', node: { type: 'rect', id: 'a', parent: 'page_1', x: 0, y: 0, width: 3000, height: 2000, style: { fill: '#ffffff', pattern: picture } } as never },
+      { op: 'add_node', node: { type: 'rect', id: 'b', parent: 'page_1', x: 4000, y: 0, width: 3000, height: 2000, style: { fill: '#ffffff', pattern: picture } } as never },
+    ])
+    const svg = toSVG(doc, 'page_1', registry)
+    expect(svg.match(/base64,iVBORw0KGgo=/g)).toHaveLength(1)
+    expect(svg.match(/<pattern /g)).toHaveLength(1)
+    // Two rows, the second moved half a picture along: three pictures in the tile.
+    expect(svg.match(/<use href="#picture1"/g)).toHaveLength(3)
+    expect(svg.match(/fill="url\(#laid1\)"/g)).toHaveLength(2)
   })
 })

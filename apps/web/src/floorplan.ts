@@ -1,4 +1,4 @@
-import { buildScene, boundsContainPoint, childrenOf, dist, layersOf, newId, orderBefore, type Op, type Vec2 } from '@opencalque/core'
+import { buildScene, boundsContainPoint, childrenOf, dist, layersOf, newId, orderBefore, type Asset, type Op, type Vec2 } from '@opencalque/core'
 import { guarded, zoomToFit } from './actions'
 import { showPanel } from './dock'
 import { t } from './i18n'
@@ -136,6 +136,23 @@ export async function placePicture(bytes: Uint8Array, at?: Vec2): Promise<void> 
   ]
   if (apply(ops)) select([node])
 }
+
+/** The largest side of a picture laid as a pattern, in pixels: it is seen small and many times, and a drawing keeps it. */
+const LAID_PIXELS = 1024
+
+/**
+ * A picture file (a photograph of marble, of a carpet) as an asset to lay as a pattern, no larger
+ * than `LAID_PIXELS`: as JPEG, or as PNG when some of it is see-through, so that it stays so.
+ */
+export async function laidPicture(bytes: Uint8Array): Promise<Asset> {
+  const canvas = await (await fromImage(bytes, true)).draw(LAID_PIXELS)
+  if (!canvas) throw new Error(t('This picture is too large to open here.'))
+  const mime = seeThrough(canvas) ? 'image/png' : 'image/jpeg'
+  return { id: newId('asset'), mime, data: canvas.toDataURL(mime, 0.85).split(',')[1], width: canvas.width, height: canvas.height }
+}
+
+/** The kinds of file a picture to lay as a pattern may be, by extension. */
+export const LAID_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp']
 
 /** The kinds of file that can be brought in as a plan to trace, by extension. */
 export const PLAN_EXTENSIONS = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp']

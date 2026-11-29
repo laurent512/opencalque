@@ -3,6 +3,7 @@ import type { Bounds } from './geometry'
 import { buildScene, paintOrder, printedScene, sceneBounds, type PaintStep } from './scene'
 import type { Registry } from './registry'
 import type { Document } from './schema'
+import { pictureRows } from './primitives'
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const num = (n: number) => String(Math.round(n * 1000) / 1000)
@@ -76,8 +77,8 @@ export function toSVG(doc: Document, containerId: string, registry: Registry, op
   const box = [b.minX - margin, b.minY - margin, b.maxX - b.minX + 2 * margin, b.maxY - b.minY + 2 * margin]
   // Clip outlines become clip paths, each defined once; a primitive inside several is nested in them all.
   const clips = new Map<string, string>()
-  const clipped = (step: PaintStep): string => {
-    let drawn = stepToSvg(step)
+  const clipped = (step: PaintStep, shown?: string): string => {
+    let drawn = shown ?? stepToSvg(step)
     for (const outline of step.prim.clip ?? []) {
       const points = outline.map((p) => `${num(p.x)},${num(p.y)}`).join(' ')
       if (!clips.has(points)) clips.set(points, `clip${clips.size + 1}`)
@@ -85,8 +86,41 @@ export function toSVG(doc: Document, containerId: string, registry: Registry, op
     }
     return drawn
   }
-  const body = paintOrder(scene.flatMap((item) => item.prims)).map(clipped)
-  const defs = clips.size > 0 ? [`<defs>${[...clips].map(([points, id]) => `<clipPath id="${id}"><polygon points="${points}"/></clipPath>`).join('')}</defs>`] : []
+  // A picture laid as a pattern: the picture defined once, a pattern for each way it is laid, of
+  // as many rows as make it start again, and the shape filled with that pattern.
+  const images = new Map<string, string>()
+  const patterns = new Map<string, string>()
+  const laid = (step: PaintStep): string | null => {
+    const { prim } = step
+    const picture = prim.kind === 'path' ? prim.picture : undefined
+    if (!picture || prim.kind !== 'path') return null
+    if (!images.has(picture.href)) images.set(picture.href, `picture${images.size + 1}`)
+    const image = images.get(picture.href)!
+    const rows = pictureRows(picture.offset)
+    const tile = [
+      `<pattern id="@" patternUnits="userSpaceOnUse" width="${num(picture.width)}" height="${num(picture.height * rows)}" patternTransform="translate(${num(picture.origin.x)} ${num(picture.origin.y)})${picture.angle ? ` rotate(${num(picture.angle)})` : ''}">`,
+      ...Array.from({ length: rows }, (_, row) => {
+        const along = (row * picture.offset - Math.floor(row * picture.offset)) * picture.width
+        const at = (x: number) => `<use href="#${image}" transform="translate(${num(x)} ${num(row * picture.height)}) scale(${num(picture.width)} ${num(picture.height)})"/>`
+        return along > 0 ? at(along) + at(along - picture.width) : at(0)
+      }),
+      '</pattern>',
+    ].join('')
+    if (!patterns.has(tile)) patterns.set(tile, `laid${patterns.size + 1}`)
+    const d = prim.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${num(p.x)} ${num(p.y)}`).join(' ') + ' Z'
+    const opacity = picture.opacity !== undefined && picture.opacity < 1 ? ` opacity="${num(picture.opacity)}"` : ''
+    return `<path d="${d}" fill="url(#${patterns.get(tile)})"${opacity}/>`
+  }
+  const body = paintOrder(scene.flatMap((item) => item.prims)).map((step) => {
+    const picture = laid(step)
+    return picture === null ? clipped(step) : clipped({ ...step, prim: { ...step.prim, picture: undefined } }, picture)
+  })
+  const pictureDefs = [
+    ...[...images].map(([href, id]) => `<image id="${id}" width="1" height="1" preserveAspectRatio="none" href="${esc(href)}"/>`),
+    ...[...patterns].map(([tile, id]) => tile.replace('id="@"', `id="${id}"`)),
+  ]
+  const clipDefs = [...clips].map(([points, id]) => `<clipPath id="${id}"><polygon points="${points}"/></clipPath>`)
+  const defs = clipDefs.length + pictureDefs.length > 0 ? [`<defs>${[...clipDefs, ...pictureDefs].join('')}</defs>`] : []
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.map(num).join(' ')}" font-family="sans-serif">`,
     ...defs,

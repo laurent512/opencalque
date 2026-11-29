@@ -3,7 +3,7 @@ import { rotate, type Vec2 } from './geometry'
 import { decodePng } from './png'
 import { isVisible, leavesOf, rootOf } from './document'
 import { nodePrimitives } from './kinds'
-import { HELVETICA_WIDTHS, PRINT_MM_PER_PIXEL, printedPrims, runLook, textRuns, type Primitive } from './primitives'
+import { HELVETICA_WIDTHS, PRINT_MM_PER_PIXEL, pictureTiles, printedPrims, runLook, textRuns, type Primitive } from './primitives'
 import type { Registry } from './registry'
 import { buildScene, paintOrder, printedScene, type PaintStep } from './scene'
 import type { Document, NodeOf } from './schema'
@@ -300,7 +300,7 @@ function pageContent(doc: Document, paper: Paper, registry: Registry, resources:
     out.push('Q')
   }
 
-  for (const step of paintOrder(sheetPrimitives(doc, paper, registry, marks))) paint(step)
+  for (const step of paintOrder(sheetPrimitives(doc, paper, registry, marks).flatMap((prim) => (prim.picture ? pictureTiles(prim) : [prim])))) paint(step)
   return { width: paper.width * perMm, height, commands: out.join('\n') }
 }
 

@@ -1,5 +1,5 @@
 import { gridLevels, type GridSetting } from '../view'
-import { boundsFrame, boundsOfPoints, count, frameGrips, hatchStrokes, patternPeriod, span, paintOrder, type HatchLaid, primitiveBounds, rotate, sceneBounds, type Bounds, type MoveGuides, type PaintStep, type Primitive, type ResizeFrame, runLook, type TextPrim, type TextRun, type SceneItem, type Snap, type Vec2 } from '@opencalque/core'
+import { boundsFrame, boundsOfPoints, count, frameGrips, hatchStrokes, patternPeriod, pictureRows, span, paintOrder, type HatchLaid, type PicturePaint, primitiveBounds, rotate, sceneBounds, type Bounds, type MoveGuides, type PaintStep, type Primitive, type ResizeFrame, runLook, type TextPrim, type TextRun, type SceneItem, type Snap, type Vec2 } from '@opencalque/core'
 
 // Pictures decode asynchronously. Until one is ready it is simply not drawn, and the canvas is
 // told to repaint when it arrives.
@@ -346,6 +346,8 @@ const sameHatch = (a: PaintStep, b: PaintStep): boolean =>
   a.widthExtra === b.widthExtra &&
   a.prim.pitch === b.prim.pitch &&
   a.prim.hatch === b.prim.hatch &&
+  !a.prim.picture &&
+  !b.prim.picture &&
   String(a.prim.dash ?? '') === String(b.prim.dash ?? '')
 
 /**
@@ -623,7 +625,49 @@ function drawRuns(ctx: CanvasRenderingContext2D, prim: TextPrim, ink: CanvasPale
   })
 }
 
+/** The tiles pictures laid as patterns are painted with, by picture and by how many rows make one. */
+const laidTiles = new WeakMap<HTMLImageElement, Map<number, CanvasPattern | null>>()
+
+/**
+ * A shape filled with a picture laid in rows: the picture repeated over it, turned with it, from
+ * where it is laid, the rows a tile holds drawn into it once (`pictureRows`). Nothing until the
+ * picture has loaded, which paints the plan again.
+ */
+function paintPicture(ctx: CanvasRenderingContext2D, prim: Extract<Primitive, { kind: 'path' }>, picture: PicturePaint): void {
+  const image = pictureFor(picture.href)
+  if (!(image instanceof HTMLImageElement) || !(picture.width > 0) || !(picture.height > 0)) return
+  const [w, h] = [image.naturalWidth, image.naturalHeight]
+  const rows = pictureRows(picture.offset)
+  let kept = laidTiles.get(image)
+  if (!kept) laidTiles.set(image, (kept = new Map()))
+  let pattern = kept.get(rows)
+  if (pattern === undefined) {
+    const tile = document.createElement('canvas')
+    tile.width = w
+    tile.height = h * rows
+    const c = tile.getContext('2d')
+    for (let row = 0; c && row < rows; row++) {
+      const along = (row * picture.offset - Math.floor(row * picture.offset)) * w
+      c.drawImage(image, along, row * h)
+      if (along > 0) c.drawImage(image, along - w, row * h)
+    }
+    pattern = c ? ctx.createPattern(tile, 'repeat') : null
+    kept.set(rows, pattern)
+  }
+  if (!pattern) return
+  pattern.setTransform(new DOMMatrix().translateSelf(picture.origin.x, picture.origin.y).rotateSelf(picture.angle).scaleSelf(picture.width / w, picture.height / h))
+  ctx.save()
+  ctx.globalAlpha *= picture.opacity ?? 1
+  ctx.fillStyle = pattern
+  ctx.beginPath()
+  prim.points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)))
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
+}
+
 function paintWhole(ctx: CanvasRenderingContext2D, { prim, stroke, fill, widthScale, widthExtra, seam }: PaintStep, zoom: number, ink: CanvasPalette['ink']): void {
+  if (prim.kind === 'path' && prim.picture) return paintPicture(ctx, prim, prim.picture)
   if (prim.kind === 'image') {
     const picture = pictureFor(prim.href)
     if (!picture) return

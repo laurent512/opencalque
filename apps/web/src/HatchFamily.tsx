@@ -32,7 +32,7 @@ export function ownName(family: PatternFamily): string {
   return family.type === 'lineset' && family.name ? family.name : t(OWN_NAMES[family.type] ?? OWN_NAMES.lines)
 }
 
-const OFFSETS: [offset: number, name: string][] = [
+export const OFFSETS: [offset: number, name: string][] = [
   [BOND_OFFSETS[1], msg('Half')],
   [BOND_OFFSETS[2], msg('A third')],
   [BOND_OFFSETS[3], msg('A quarter')],

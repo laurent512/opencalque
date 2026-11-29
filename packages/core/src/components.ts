@@ -3,6 +3,7 @@ import { childrenOf, componentUses, componentsOf, layerIn, layersOf, leavesOf, n
 import { cloneOps } from './groups'
 import { moveOps, nodePrimitives } from './kinds'
 import { applyOps, OpError, type NodeInput, type Op } from './ops'
+import { pictureOfFill } from './pattern-families'
 import type { Registry } from './registry'
 import { boundsOf } from './scene'
 import type { Document, Node } from './schema'
@@ -204,6 +205,12 @@ export function transplantOps(
       for (const id of colorRefsIn([child, dimensionStyle, materials])) {
         const color = source.colors?.[id]
         if (color && !target.colors?.[id] && !ops.some((o) => o.op === 'add_color' && o.color.id === id)) ops.push({ op: 'add_color', color })
+      }
+      // So does the picture its pattern or its material's is, which keeps its id as a picture's does.
+      for (const pattern of [child.style?.pattern, ...materials.map((material) => material.pattern)]) {
+        const picture = pictureOfFill(pattern)
+        const file = picture ? source.assets?.[picture.asset] : undefined
+        if (file && !target.assets?.[file.id] && !ops.some((o) => o.op === 'add_asset' && o.asset.id === file.id)) ops.push({ op: 'add_asset', asset: file })
       }
       for (const material of materials) {
         if (!target.materials?.[material.id] && !ops.some((o) => o.op === 'add_material' && o.material.id === material.id)) ops.push({ op: 'add_material', material })

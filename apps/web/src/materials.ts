@@ -57,7 +57,7 @@ export interface ShippedMaterial {
   pattern?: Pattern
 }
 
-const m = (id: string, name: string, category: string, fill: string, kind?: string): ShippedMaterial => ({ id, name, category, fill, ...(kind ? { pattern: { kind } } : {}) })
+const m = (id: string, name: string, category: string, fill: string, kind?: string, stroke?: string): ShippedMaterial => ({ id, name, category, fill, ...(kind ? { pattern: { kind, ...(stroke ? { stroke } : {}) } } : {}) })
 
 /** The materials that ship, by family, each drawn as plans usually draw it. */
 export const SHIPPED_MATERIALS: ShippedMaterial[] = [
@@ -83,6 +83,12 @@ export const SHIPPED_MATERIALS: ShippedMaterial[] = [
   m('render', msg('Render'), 'plaster', '#f0f0f0'),
   m('oak-parquet', msg('Oak parquet'), 'floors', '#dcc095', 'Planks'),
   m('herringbone-parquet', msg('Herringbone parquet'), 'floors', '#d9b98a', 'Herringbone'),
+  // Marbles: the veins light on the dark ones, where the usual grey would not show.
+  m('white-marble', msg('White marble'), 'floors', '#f3f1ec', 'Marble'),
+  m('grey-marble', msg('Grey marble'), 'floors', '#cfcfcc', 'Marble', '#8d9096'),
+  m('black-marble', msg('Black marble'), 'floors', '#3a3a3d', 'Marble', '#c9c9c9'),
+  m('green-marble', msg('Green marble'), 'floors', '#5d7a68', 'Marble', '#d6e2d9'),
+  m('pink-marble', msg('Pink marble'), 'floors', '#ead3cb', 'Marble', '#b8958a'),
   m('tiles', msg('Tiles'), 'floors', '#e8ebef', 'Tiles'),
   m('hexagonal-tiles', msg('Hexagonal tiles'), 'floors', '#e6e9ec', 'Hexagons'),
   m('polished-concrete', msg('Polished concrete'), 'floors', '#d9d9d6', 'Sand'),
