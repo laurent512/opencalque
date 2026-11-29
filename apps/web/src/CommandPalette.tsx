@@ -1,21 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
-import {
-  allCommands,
-  eventKey,
-  execute,
-  formatKey,
-  isCustomised,
-  keysOf,
-  resetShortcut,
-  RESERVED_KEYS,
-  setShortcut,
-  useCommands,
-  type Command,
-} from './commands'
+import { allCommands, execute, isCustomised, resetShortcut, useCommands, type Command } from './commands'
 import { searchCommands } from './commandSearch'
 import { t } from './i18n'
-import { toast } from './windows'
+import { ShortcutKeys } from './ShortcutKeys'
 
 const close = () => useCommands.setState({ paletteOpen: false })
 
@@ -28,15 +16,12 @@ export function CommandPalette() {
   const overrides = useCommands((s) => s.overrides)
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
-  /** Id of the command whose shortcut is being recorded. */
-  const [recording, setRecording] = useState<string | null>(null)
   const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
     setQuery('')
     setIndex(0)
-    setRecording(null)
   }, [open])
 
   // `overrides` is a dependency so the shortcuts shown stay current after a change.
@@ -54,23 +39,7 @@ export function CommandPalette() {
     execute(command)
   }
 
-  const record = (e: React.KeyboardEvent, id: string) => {
-    e.preventDefault()
-    e.stopPropagation()
-    const key = eventKey(e.nativeEvent)
-    if (!key) return
-    if (key === 'Escape') return setRecording(null)
-    if (key === 'Backspace' || key === 'Delete') setShortcut(id, null)
-    else if (RESERVED_KEYS.includes(key)) return toast(t('{key} is reserved and cannot be reassigned', { key: formatKey(key) }))
-    else {
-      const taken = setShortcut(id, key)
-      if (taken.length > 0) toast(t('{key} was removed from: {commands}', { key: formatKey(key), commands: taken.map((title) => t(title)).join(', ') }))
-    }
-    setRecording(null)
-  }
-
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (recording) return record(e, recording)
     if (e.key === 'Escape') close()
     else if (e.key === 'ArrowDown') setIndex(Math.min(active + 1, commands.length - 1))
     else if (e.key === 'ArrowUp') setIndex(Math.max(active - 1, 0))
@@ -94,7 +63,6 @@ export function CommandPalette() {
         <div className="palette-list" ref={list}>
           {commands.length === 0 && <p className="hint">{t('No command matches “{query}”.', { query })}</p>}
           {commands.map((command, i) => {
-            const keys = keysOf(command, overrides)
             const unavailable = command.when ? !command.when() : false
             return (
               <div
@@ -118,16 +86,7 @@ export function CommandPalette() {
                     <RotateCcw size={12} />
                   </button>
                 )}
-                <button
-                  className={`palette-keys${recording === command.id ? ' recording' : ''}`}
-                  title={t('Click, then press the new shortcut. Backspace removes it, Esc cancels.')}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setRecording(recording === command.id ? null : command.id)
-                  }}
-                >
-                  {recording === command.id ? t('Press keys…') : keys.length > 0 ? keys.map(formatKey).join('  ') : t('Set shortcut')}
-                </button>
+                <ShortcutKeys command={command} title={t('Click, then press the new shortcut. Backspace removes it, Esc cancels.')} />
               </div>
             )
           })}

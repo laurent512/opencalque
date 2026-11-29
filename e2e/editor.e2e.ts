@@ -2343,6 +2343,36 @@ test('brings the end of a wall level with its other end exactly, whatever decima
   await expect(page.locator('[data-panel="properties"] .hint', { hasText: 'Not quite level' })).toHaveCount(0)
 })
 
+test('gives a command a second shortcut, and takes a key from another command only when it is pressed again', async ({ page }) => {
+  await startWith(page)
+  await openEditor(page)
+  await page.keyboard.press('Control+,')
+  await page.locator('.prefs-nav button', { hasText: 'Keyboard shortcuts' }).click()
+  await page.getByPlaceholder('Search a command or a key…').fill('Show all commands')
+  const row = page.locator('.shortcut-row', { hasText: 'Show all commands' })
+  const keys = row.locator('.palette-keys')
+  await row.getByRole('button', { name: 'Add another shortcut' }).click()
+  await page.keyboard.press('Alt+J')
+  await expect(keys).toHaveText(['Ctrl+K', 'Alt+J'])
+
+  // Ctrl+D duplicates: pressed once, it says so and is not taken; pressed again, it is.
+  await keys.nth(1).click()
+  await page.keyboard.press('Control+d')
+  await expect(page.getByText('Ctrl+D is used by Duplicate selection: press it again to take it')).toBeVisible()
+  await expect(row.locator('.recording')).toHaveText('Ctrl+D')
+  await expect(keys.nth(0)).toHaveText('Ctrl+K')
+  await page.keyboard.press('Control+d')
+  await expect(keys).toHaveText(['Ctrl+K', 'Ctrl+D'])
+  await expect(page.getByText('Ctrl+D was removed from: Duplicate selection')).toBeVisible()
+
+  // Backspace takes one key away and leaves the other.
+  await keys.nth(0).click()
+  await page.keyboard.press('Backspace')
+  await expect(keys).toHaveText(['Ctrl+D'])
+  await page.getByPlaceholder('Search a command or a key…').fill('Duplicate selection')
+  await expect(page.locator('.shortcut-row', { hasText: 'Duplicate selection' }).locator('.palette-keys')).toHaveText('Set shortcut')
+})
+
 test('exports the keyboard shortcuts to a file and imports them back', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)

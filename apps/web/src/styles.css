@@ -2195,6 +2195,7 @@ button.crumb.ahead:hover {
 }
 
 .palette-keys,
+.shortcut-add,
 .palette-reset {
   flex: none;
   height: 22px;
@@ -2215,12 +2216,20 @@ button.crumb.ahead:hover {
 }
 
 .palette-keys:hover,
+.shortcut-add:hover,
 .palette-reset:hover {
   border-color: var(--accent);
   color: var(--text);
 }
 
-.palette-keys.recording {
+.shortcut-keys {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.palette-keys.recording,
+.shortcut-add.recording {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);

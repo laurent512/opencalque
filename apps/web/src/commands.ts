@@ -508,21 +508,30 @@ export function keysOf(command: Command, overrides = useCommands.getState().over
 
 export const isCustomised = (id: string) => id in useCommands.getState().overrides
 
+/** The commands other than `id` that `key` runs now, to say so before it is taken from them. */
+export function keyUsedBy(key: string, id: string): Command[] {
+  return allCommands().filter((other) => other.id !== id && keysOf(other).includes(key))
+}
+
 /**
- * Binds `key` to a command (or unbinds the command when `key` is null). A key belongs to one
- * command, so it is taken away from any other that had it; their titles are returned.
+ * Gives `key` to a command, beside the keys it has, or in place of `replacing`, one of them; with
+ * `key` null, takes `replacing` away from it, or every key it has. A key belongs to one command,
+ * so it is taken away from any other that had it; their titles are returned.
  */
-export function setShortcut(id: string, key: string | null): string[] {
+export function setShortcut(id: string, key: string | null, replacing?: string): string[] {
   const overrides = { ...useCommands.getState().overrides }
+  const command = allCommands().find((c) => c.id === id)
+  const own = command ? keysOf(command) : []
   const taken: string[] = []
   if (key) {
-    for (const other of allCommands()) {
-      if (other.id === id || !keysOf(other).includes(key)) continue
+    for (const other of keyUsedBy(key, id)) {
       overrides[other.id] = keysOf(other).filter((k) => k !== key)
       taken.push(other.title)
     }
   }
-  overrides[id] = key ? [key] : []
+  const kept = replacing === undefined ? (key ? own : []) : own.filter((k) => k !== replacing)
+  const at = replacing === undefined ? kept.length : Math.max(0, own.indexOf(replacing))
+  overrides[id] = key && !kept.includes(key) ? [...kept.slice(0, at), key, ...kept.slice(at)] : kept
   storeOverrides(overrides)
   return taken
 }

@@ -2,7 +2,8 @@ import { searchable } from './search'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { PAPER_SERIES, type PaperSeries } from '@opencalque/core'
 import { Bot, ChevronUp, GripVertical, Keyboard, PanelBottom, PencilRuler, Plus, Puzzle, Settings2, X, type LucideIcon } from 'lucide-react'
-import { allCommands, eventKey, executeById, formatKey, isCustomised, keysOf, RESERVED_KEYS, resetShortcut, setShortcut, useCommands, type Command } from './commands'
+import { allCommands, executeById, formatKey, isCustomised, keysOf, resetShortcut, useCommands, type Command } from './commands'
+import { ShortcutKeys } from './ShortcutKeys'
 import { resetLayout } from './dock'
 import { LANGUAGES, msg, t } from './i18n'
 import { platform } from './platform'
@@ -649,31 +650,14 @@ function PointingSetting() {
 function ShortcutSettings() {
   const overrides = useCommands((s) => s.overrides)
   const [query, setQuery] = useState('')
-  /** Id of the command whose shortcut is being recorded. */
-  const [recording, setRecording] = useState<string | null>(null)
   // `overrides` is a dependency so that the shortcuts shown stay current after a change.
   const commands = useMemo(() => allCommands().filter((c) => matches(c, query)), [query, overrides])
-
-  const record = (e: React.KeyboardEvent, id: string) => {
-    e.preventDefault()
-    e.stopPropagation()
-    const key = eventKey(e.nativeEvent)
-    if (!key) return
-    if (key === 'Escape') return setRecording(null)
-    if (key === 'Backspace' || key === 'Delete') setShortcut(id, null)
-    else if (RESERVED_KEYS.includes(key)) return toast(t('{key} is reserved and cannot be reassigned', { key: formatKey(key) }))
-    else {
-      const taken = setShortcut(id, key)
-      if (taken.length > 0) toast(t('{key} was removed from: {commands}', { key: formatKey(key), commands: taken.map((title) => t(title)).join(', ') }))
-    }
-    setRecording(null)
-  }
 
   return (
     <>
       <PointingSetting />
       <h3 className="pref-heading">{t('Shortcuts')}</h3>
-      <p className="hint">{t('Click a shortcut, then press the keys you want for it. Backspace removes it; Esc leaves it as it is.')}</p>
+      <p className="hint">{t('Click a shortcut, then press the keys you want for it; + gives the command one more. Backspace removes it; Esc leaves it as it is.')}</p>
       <div className="shortcut-bar">
         <input placeholder={t('Search a command or a key…')} value={query} onChange={(e) => setQuery(e.target.value)} />
         <button className="text-button" onClick={() => executeById('shortcuts.reset')}>
@@ -689,7 +673,6 @@ function ShortcutSettings() {
       <div className="shortcut-list">
         {commands.length === 0 && <p className="hint">{t('Nothing matches.')}</p>}
         {commands.map((command) => {
-          const keys = keysOf(command, overrides)
           return (
             <div key={command.id} className="shortcut-row">
               <span className="faint">{t(command.category)}</span>
@@ -699,14 +682,7 @@ function ShortcutSettings() {
                   {t('Reset')}
                 </button>
               )}
-              <button
-                className={`palette-keys${recording === command.id ? ' recording' : ''}`}
-                onClick={() => setRecording(recording === command.id ? null : command.id)}
-                onKeyDown={(e) => recording === command.id && record(e, command.id)}
-                onBlur={() => recording === command.id && setRecording(null)}
-              >
-                {recording === command.id ? t('Press keys…') : keys.length > 0 ? keys.map(formatKey).join('  ') : t('Set shortcut')}
-              </button>
+              <ShortcutKeys command={command} title={t('Click, then press the new shortcut. Backspace removes it, Esc cancels.')} />
             </div>
           )
         })}

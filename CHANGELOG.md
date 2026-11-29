@@ -6,6 +6,9 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ## Unreleased
 
+### Improved
+- A command can have several keyboard shortcuts: the + beside its shortcut, in Preferences › Keyboard shortcuts or the command list, gives it one more, and Backspace on one takes only that one away. A key another command has is no longer taken from it at once: a message says which command has it, and pressing the key again takes it.
+
 ### Fixed
 - While a line, a curve or a spline is drawn, the point being placed shows what it snaps to, as before the first click, and snaps to the points the line has placed so far (and the stretches between them, for a straight line): it snapped without showing it, and never to the line itself.
 - The empty drawing the app starts with writes its areas and lengths in the unit chosen in the welcome window or the preferences: chosen there after a first guess in feet, centimetres or metres still gave rooms in ft² (a drawing begun keeps its own, in File › Drawing settings › Units).
