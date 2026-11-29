@@ -107,7 +107,19 @@ export const PATTERNS: Record<string, PatternDefinition> = {
 }
 
 /** The names of the patterns there are, in the order they are offered. */
-export const HATCH_PATTERNS: readonly string[] = Object.keys(PATTERNS)
+/**
+ * Patterns that ship which are another one with other sizes: planks are rows of a length and a
+ * course moved along, as bricks are; a grid is a cross-hatch, turned. They are that one (the owner's
+ * choice: two patterns with the same parameters are one), offered once, and still draw as they did
+ * where a drawing names them, shown as that pattern with their own sizes.
+ */
+export const PATTERN_ALIASES: Readonly<Record<string, string>> = { Planks: 'Bricks', Tiles: 'Cross' }
+
+/** The pattern a kind is shown as: itself, or the one it is with other sizes (`PATTERN_ALIASES`). */
+export const patternConcept = (kind: string): string => (Object.hasOwn(PATTERN_ALIASES, kind) ? PATTERN_ALIASES[kind] : kind)
+
+/** The patterns offered, each once: those that ship, less those that are another with other sizes. */
+export const HATCH_PATTERNS: readonly string[] = Object.keys(PATTERNS).filter((kind) => !Object.hasOwn(PATTERN_ALIASES, kind))
 
 /** The definition of a pattern that ships, by its name; none for 'None', or a name this version does not know. */
 export function patternDefinition(kind: string): PatternDefinition | undefined {

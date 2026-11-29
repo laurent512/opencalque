@@ -2,7 +2,7 @@ import { applyTransform, pointInPolygon, sub, type Transform, type Vec2 } from '
 import { transformPrimitive, type Primitive } from './primitives'
 import type { ParamDef, Registry } from './registry'
 import type { Modifier, Node } from './schema'
-import { HATCH_PATTERNS, hatchStrokes, patternDefinition, patternPitch, type HatchLaid } from './patterns'
+import { hatchStrokes, PATTERNS, patternDefinition, patternPitch, type HatchLaid } from './patterns'
 import { fillDefinition } from './pattern-families'
 
 /**
@@ -93,7 +93,7 @@ export const hatchModifier: ModifierKind = {
   label: 'Hatch',
   description: 'Covers closed shapes with a pattern: lines, materials, floor boards or tiles.',
   params: [
-    { key: 'pattern', label: 'Pattern', type: 'string', default: 'Lines', options: [...HATCH_PATTERNS] },
+    { key: 'pattern', label: 'Pattern', type: 'string', default: 'Lines', options: Object.keys(PATTERNS) },
     { key: 'spacing', label: 'Spacing', type: 'number', default: 150, unit: 'length' },
     { key: 'angle', label: 'Angle', type: 'number', default: 0, unit: 'angle' },
   ],

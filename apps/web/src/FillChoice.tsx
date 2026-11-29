@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FileUp, Image as ImageIcon, Layers, Link2 } from 'lucide-react'
-import { assetUrl, fadeColor, familyOfFill, fillDefinition, pictureOfFill, pictureRows, finestOf, ownPattern as isOwnPattern, patternDefinition, hatchStrokes, HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern, type PatternFamily } from '@opencalque/core'
+import { assetUrl, fadeColor, familyOfFill, fillDefinition, pictureOfFill, pictureRows, finestOf, ownPattern as isOwnPattern, patternConcept, patternDefinition, hatchStrokes, HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern, type PatternFamily } from '@opencalque/core'
 import { HatchFamily, OFFSETS, openPat, ownName, patFamily, type PatFile } from './HatchFamily'
 import { LAID_EXTENSIONS, laidPicture } from './floorplan'
 import { platform } from './platform'
@@ -33,9 +33,8 @@ const NAMES: Record<string, string> = {
   Wood: msg('Grain'),
   Zigzag: msg('Zigzag'),
   Dots: msg('Dots'),
-  Planks: msg('Planks'),
-  Tiles: msg('Grid'),
-  Bricks: msg('Running bond'),
+  // Planks and a grid are shown as the pattern they are with other sizes (`patternConcept`).
+  Bricks: msg('Staggered rows'),
   Herringbone: msg('Herringbone'),
   Basketweave: msg('Basketweave'),
   Hexagons: msg('Hexagons'),
@@ -52,7 +51,8 @@ export function hatchName(pattern: Pattern): string {
 
 /** The name of a preset pattern in the user's language; one this version does not know, by the name it is stored under. */
 export function nameOf(kind: string): string {
-  return t(Object.hasOwn(NAMES, kind) ? NAMES[kind] : kind)
+  const shown = patternConcept(kind)
+  return t(Object.hasOwn(NAMES, shown) ? NAMES[shown] : shown)
 }
 
 const PICTURE = { width: 28, height: 18 }
@@ -192,7 +192,7 @@ export function HatchRows({ value, onChange, layer, none }: { value: Pattern | u
     <div className="pattern-rows">
       <label className="field">
         <span>{t('Pattern')}</span>
-        <Select className="pattern-choice" aria-label={t('Pattern')} named value={own ? OWN : (kind ?? 'None')} options={options} onChange={(next) => (next === 'None' ? onChange(undefined) : next === PAT ? void importPat() : next === LAY_PICTURE ? void importPicture() : next !== OWN && choose(next))} search={t('Find a pattern')} />
+        <Select className="pattern-choice" aria-label={t('Pattern')} named value={own ? OWN : kind ? patternConcept(kind) : 'None'} options={options} onChange={(next) => (next === 'None' ? onChange(undefined) : next === PAT ? void importPat() : next === LAY_PICTURE ? void importPicture() : next !== OWN && choose(next))} search={t('Find a pattern')} />
       </label>
       {value && kind && definition?.alongWall && <p className="hint">{t('Laid across a wall, as thick as the wall is.')}</p>}
       {value && kind && family && !definition?.alongWall && <HatchFamily family={family} onChange={resize} file={file} take={take} />}

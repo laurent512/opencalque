@@ -243,7 +243,7 @@ test('shows a material of a drawing made before, whose pattern was scaled and tu
   const panel = page.locator('[data-panel="materials"]')
   await panel.locator('.row.material').filter({ has: page.locator('.material-name', { hasText: /^Oak$/ }) }).click()
   // Planks of 1200 by 150 drawn 120 mm wide: 960 long, and turned a quarter.
-  await expect(panel.locator('.pattern-choice')).toContainText('Planks')
+  await expect(panel.locator('.pattern-choice')).toContainText('Staggered rows')
   await expect(panel.locator('.field', { hasText: 'Length' }).locator('input')).toHaveValue(/960/)
   await expect(panel.locator('.field', { hasText: 'Course' }).locator('input')).toHaveValue(/120/)
   await expect(panel.locator('.field', { hasText: 'Angle' }).locator('input')).toHaveValue(/90/)
@@ -265,7 +265,7 @@ test('shows a material of the library without changing it, and duplicates it to 
   const panel = page.locator('[data-panel="materials"]')
   await panel.locator('.row.material').filter({ has: page.locator('.material-name', { hasText: /^Oak parquet$/ }) }).click()
   // Of the library: its look is shown, nothing to change it with, not even its name.
-  await expect(panel.locator('.field', { hasText: 'Pattern' })).toContainText('Planks')
+  await expect(panel.locator('.field', { hasText: 'Pattern' })).toContainText('Staggered rows')
   await expect(panel.locator('input')).toHaveCount(0)
   await expect(panel.locator('.pattern-choice')).toHaveCount(0)
   // Changed by the file, it is put back as it comes.
@@ -278,7 +278,7 @@ test('shows a material of the library without changing it, and duplicates it to 
   // The copy is the drawing's own: changed, and deleted, as any of its own.
   await expect(panel.locator('.drill-title')).toHaveText('Oak parquet (copy)')
   await expect(panel.locator('.field', { hasText: 'Name' }).locator('input')).toHaveValue('Oak parquet (copy)')
-  await expect(panel.locator('.pattern-choice')).toContainText('Planks')
+  await expect(panel.locator('.pattern-choice')).toContainText('Staggered rows')
   await expect(panel.getByRole('button', { name: 'Reset' })).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Delete' })).toHaveCount(1)
   const doc = await saved(page)
