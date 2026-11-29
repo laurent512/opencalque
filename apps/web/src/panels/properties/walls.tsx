@@ -1,7 +1,8 @@
 import { type Document, type NodeOf, type Node, type Op, applyOps, DEFAULT_MATERIAL, WALL_FILL, newId, resolveColor, autoJoinCuts, cornerJoin, cornerJoinOps, endLineOps, endLineShown, withEdge, type WallEdge, moveCornerOps, wallEndsAt, wallEndsOf, wallEndState, looseEndOps, wallArc, wallLength, wallJustifyOps } from '@opencalque/core'
 import { executeById } from '../../commands'
 import { useEffect, type ReactNode } from 'react'
-import { Link2, Undo2 } from 'lucide-react'
+import { Link2, Pipette, Undo2 } from 'lucide-react'
+import { pickMaterialTool } from '../../actions'
 import { msg, t } from '../../i18n'
 import { registry } from '../../extensions'
 import { apply, selectCorner, useStore } from '../../store'
@@ -77,7 +78,12 @@ export function WallMaterial({ walls }: { walls: NodeOf<'wall'>[] }) {
     // Not a label: a label would hand every click to the button inside, opening its list again.
     <div className="field">
       <span>{t('Material')}</span>
-      <MaterialChoice label={t('Material')} value={values.size === 1 ? [...values][0] : undefined} mixed={values.size > 1} options={options} pick={(id) => made(id || null)} create={create} />
+      <span className="material-field">
+        <MaterialChoice label={t('Material')} value={values.size === 1 ? [...values][0] : undefined} mixed={values.size > 1} options={options} pick={(id) => made(id || null)} create={create} />
+        <IconButton title={t('Take the material of another wall or floor: click it on the drawing')} onClick={pickMaterialTool}>
+          <Pipette size={13} />
+        </IconButton>
+      </span>
     </div>
   )
 }

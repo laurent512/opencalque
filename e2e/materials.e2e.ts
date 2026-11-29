@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { canvas, choose, drawing, drawWall, failOnErrors, librarySection, objectRows, openEditor, pickIn, recordSaves, startWith } from './support'
+import { canvas, choose, drawing, drawingOnScreen, drawWall, failOnErrors, librarySection, objectRows, openEditor, pickIn, recordSaves, startWith } from './support'
 
 /**
  * Materials, the walls made of them, and tables of quantities, as people use them
@@ -312,6 +312,50 @@ test('lays a picture as the pattern of a material, sized, its rows moved along, 
   // Its picture goes in the file with it, which says the version that knows pictures as patterns.
   expect(doc.assets[material.pattern.family.asset]).toMatchObject({ mime: expect.stringMatching(/^image\//) })
   expect(doc.version).toBe(9)
+})
+
+test('takes a material for a floor from a wall with the eyedropper beside its choice, and deletes a material for another', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const wall = (id: string, a: [number, number], b: [number, number]) => ({ id, type: 'wall', parent: 'page_1', layer: 'layer_1', order: `a${id}`, a: { x: a[0], y: a[1] }, b: { x: b[0], y: b[1] }, thickness: 300, material: 'clay' })
+  const plan = drawing(
+    {
+      ...Object.fromEntries([wall('1', [0, 0], [5000, 0]), wall('2', [5000, 0], [5000, 4000]), wall('3', [5000, 4000], [0, 4000]), wall('4', [0, 4000], [0, 0])].map((w) => [w.id, w])),
+      r: { id: 'r', type: 'room', parent: 'page_1', layer: 'layer_1', order: 'a5', name: 'Living room', x: 2500, y: 2000 },
+    },
+    { materials: { clay: { id: 'clay', name: 'Clay', fill: '#c98f6d' }, lime: { id: 'lime', name: 'Lime', fill: '#eeeedd' } } },
+  )
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
+  await objectRows(page).filter({ hasText: 'Living room' }).click()
+  const choice = page.locator('[data-panel="properties"] .field', { has: page.locator('span:text-is("Material")') })
+  // Its list hangs against its field, not at the top of the window.
+  await choice.locator('.material-choice > button').click()
+  const field = (await choice.locator('.material-choice > button').boundingBox())!
+  const list = (await page.locator('.material-menu').boundingBox())!
+  expect(Math.min(Math.abs(list.y - (field.y + field.height)), Math.abs(list.y + list.height - field.y))).toBeLessThan(12)
+  await page.keyboard.press('Escape')
+  // The eyedropper beside it takes the material of the wall clicked.
+  await choice.getByRole('button', { name: /Take the material of another wall or floor/ }).click()
+  const at = await drawingOnScreen(page)
+  const [x, y] = at(2500, 0)
+  await page.mouse.click(x, y)
+  let doc = await saved(page)
+  expect(doc.nodes.r.material).toBe('clay')
+  // Deleting Clay asks what is made of it is made of instead: Lime, and nothing keeps a copy of Clay.
+  await page.locator('.rail-tab[title="Materials"]').click()
+  const panel = page.locator('[data-panel="materials"]')
+  await panel.locator('.row.material').filter({ has: page.locator('.material-name', { hasText: /^Clay$/ }) }).click()
+  await panel.getByRole('button', { name: 'Delete' }).click()
+  const question = page.getByRole('alertdialog')
+  await expect(question).toContainText('4 walls are made of it. One floor is made of it.')
+  await pickIn(page, question.locator('.select'), 'Lime')
+  await question.getByRole('button', { name: 'Delete' }).click()
+  doc = await saved(page)
+  expect(doc.materials.clay).toBeUndefined()
+  expect(Object.values<any>(doc.nodes).filter((n) => n.type === 'wall').map((n) => n.material)).toEqual(['lime', 'lime', 'lime', 'lime'])
+  expect(doc.nodes.r.material).toBe('lime')
+  expect(doc.nodes.r.style).toBeUndefined()
 })
 
 test('drags a material from its panel onto a wall or a shape, showing it there while it is dragged', async ({ page }) => {

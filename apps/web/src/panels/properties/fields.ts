@@ -184,7 +184,7 @@ const UNDER_NAME = msg('Shown under the name')
 export const FLOOR = msg('Floor')
 
 /** Where the look of a selection is changed, and so where it can be taken from another object. */
-export const LOOK_SECTIONS = [STROKE, 'Style', FLOOR]
+export const LOOK_SECTIONS = [STROKE, 'Style']
 
 export const DIMENSION: FieldSpec[] = [
   ...AB,

@@ -1,10 +1,12 @@
 import { ChevronDown, ChevronLeft, Copy, Plus, RotateCcw, Trash2 } from 'lucide-react'
-import { DEFAULT_MATERIAL, newId, nodePrimitives, primitiveOutlines, shapesFamily, WALL_FILL, type Document, type Material, type Op } from '@opencalque/core'
+import { DEFAULT_MATERIAL, newId, nodePrimitives, primitiveOutlines, shapesFamily, WALL_FILL, type Document, type Material, type Node, type Op } from '@opencalque/core'
 import { registry } from '../extensions'
 import { ColorChoice } from '../ColorChoice'
 import { FillSwatch, hatchName, HatchPreview, HatchRows, PatternPicture } from '../FillChoice'
 import { t, tn } from '../i18n'
-import { CATEGORY_ORDER, categoryOf, materialInOps, materialName, shippedMaterial, shippedNotIn } from '../materials'
+import { CATEGORY_ORDER, categoryOf, materialInOps, materialName, shippedMaterial, shippedNotIn, unfilledPatch } from '../materials'
+import { Select } from '../Select'
+import { useState } from 'react'
 import { apply, useSettledDoc, useStore } from '../store'
 import { Field, IconButton, Tabs } from '../ui'
 import { ask, toast } from '../windows'
@@ -31,22 +33,53 @@ function usesOf(doc: Document, id: string): { walls: number; floors: number } {
   return { walls, floors }
 }
 
-/** Takes a material away, asking first when something is made of it: its walls are of the default material after, its floors keep its look. */
+/** What the walls and floors of a material deleted are made of after, chosen in the window that asks: none (walls of the default material) or another. */
+function Replacement({ id, onChange }: { id: string; onChange: (id: string) => void }) {
+  const doc = useStore((s) => s.doc)
+  const [chosen, setChosen] = useState('')
+  const others = [
+    ...Object.values(doc.materials ?? {}).filter((one) => one.id !== id && one.id !== DEFAULT_MATERIAL).map((one) => ({ value: one.id, label: materialName(one) })),
+    ...shippedNotIn(doc).map((one) => ({ value: one.id, label: t(one.name) })),
+  ]
+  return (
+    <div className="question-choice">
+      <Select
+        aria-label={t('Made of instead')}
+        value={chosen}
+        search={t('Find a material…')}
+        options={[{ value: '', label: t('No material (walls of the default one)') }, ...others]}
+        onChange={(next) => {
+          setChosen(next)
+          onChange(next)
+        }}
+      />
+    </div>
+  )
+}
+
+/**
+ * Takes a material away. When something is made of it, asks first, and what: its walls and its
+ * floors are made of another, chosen there, or of none (the default material, for walls): nothing
+ * keeps a copy of how it looked.
+ */
 function remove(doc: Document, material: Material, then?: () => void): void {
   const { walls, floors } = usesOf(doc, material.id)
+  let instead = ''
   const run = () => {
-    apply([{ op: 'remove_material', id: material.id }])
+    const now = useStore.getState().doc
+    const made = Object.values(now.nodes).filter((node): node is Extract<Node, { type: 'wall' | 'room' }> => (node.type === 'wall' || node.type === 'room') && node.material === material.id)
+    apply([
+      ...(instead ? materialInOps(now, instead) : []),
+      ...made.map((node): Op => ({ op: 'update_node', id: node.id, patch: { material: instead || null, ...(instead ? unfilledPatch(node) : {}) } })),
+      { op: 'remove_material', id: material.id },
+    ])
     then?.()
   }
   if (walls + floors === 0) return run()
   ask({
     title: t('Delete material'),
-    message: [
-      walls > 0 ? tn(walls, 'One wall is made of “{name}”: it will be of the default material.', '{n} walls are made of “{name}”: they will be of the default material.', { name: material.name }) : '',
-      floors > 0 ? tn(floors, 'One floor is made of it: it keeps its colour and pattern.', '{n} floors are made of it: they keep its colour and pattern.') : '',
-    ]
-      .filter(Boolean)
-      .join(' '),
+    message: [walls > 0 ? tn(walls, 'One wall is made of it.', '{n} walls are made of it.') : '', floors > 0 ? tn(floors, 'One floor is made of it.', '{n} floors are made of it.') : '', t('What should they be made of instead?')].filter(Boolean).join(' '),
+    body: <Replacement id={material.id} onChange={(id) => (instead = id)} />,
     action: t('Delete'),
     run,
   })

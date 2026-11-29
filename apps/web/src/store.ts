@@ -140,6 +140,8 @@ interface ToolSettings {
   wallJustify: 'left' | 'center' | 'right'
   /** The material the wall tool draws walls of, by its id; null for the default. Left out of a drawing that does not have it. */
   wallMaterial: string | null
+  /** The eyedropper takes only a material (started beside a Material choice), not a whole look. Any change of tool ends it. */
+  eyedropMaterial: boolean
   /** The drawing scale (the N of 1:N) given to the papers the paper tool makes, which sets how large the standard formats are. */
   paperScale: number
   /**
@@ -218,6 +220,7 @@ const SETTINGS: ToolSettings = {
   wallThickness: 200,
   wallJustify: 'center',
   wallMaterial: null,
+  eyedropMaterial: false,
   paperScale: 100,
   recentTools: ['rect', 'room', 'text', 'measure', 'split', 'rotate'],
   drawColor: null,
@@ -427,7 +430,7 @@ export function loadDocument(doc: Document, file: StoredFile | null): void {
 
 export function setTool(tool: Tool, placing: Placing | null = null): void {
   const recentTools = [tool, ...get().recentTools.filter((one) => one !== tool)]
-  set({ tool, placing, recentTools, corner: null, placingRotation: 0, calibration: null, measuring: null, drawLocks: {}, axisLock: null, drawLive: null, drawStep: 0, status: '' })
+  set({ tool, placing, recentTools, eyedropMaterial: false, corner: null, placingRotation: 0, calibration: null, measuring: null, drawLocks: {}, axisLock: null, drawLive: null, drawStep: 0, status: '' })
 }
 
 export function select(ids: string[]): void {

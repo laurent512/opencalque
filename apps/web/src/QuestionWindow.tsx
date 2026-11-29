@@ -30,6 +30,7 @@ export function QuestionWindow() {
           <h2>{question.title}</h2>
         </header>
         <p id="question-message">{question.message}</p>
+        {question.body}
         <footer>
           <button ref={no} className="pill" onClick={close}>
             {t('Cancel')}

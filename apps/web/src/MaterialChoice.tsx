@@ -19,6 +19,7 @@ export interface MaterialOption {
 
 /** How tall the list of materials is at most, in pixels, as a long list of choices is (`SEARCHED_HEIGHT` in `Select.tsx`): every material there is would run down the window. */
 const LIST_HEIGHT = 360
+// Capped from the first, while hidden: it is measured to be placed, and at the height of every material it would not fit under its field, nor over it, and went to the top of the window.
 
 /**
  * What something is made of, picked among the drawing's materials: a button with the swatch and
@@ -68,7 +69,7 @@ export function MaterialChoice(props: { label: string; value: string | undefined
       </button>
       {open &&
         createPortal(
-          <div className={`color-menu material-menu ${FLOATING}`} ref={menu} style={'maxHeight' in style ? { ...style, maxHeight: `min(${LIST_HEIGHT}px, ${style.maxHeight})` } : style} role="dialog" aria-label={label} onClick={(e) => e.stopPropagation()}>
+          <div className={`color-menu material-menu ${FLOATING}`} ref={menu} style={'maxHeight' in style ? { ...style, maxHeight: `min(${LIST_HEIGHT}px, ${style.maxHeight})` } : { ...style, maxHeight: LIST_HEIGHT }} role="dialog" aria-label={label} onClick={(e) => e.stopPropagation()}>
             <div className="material-search">
               <input
                 autoFocus

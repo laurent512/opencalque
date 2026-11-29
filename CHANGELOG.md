@@ -32,8 +32,11 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - A floor is given a material, and only that: it no longer has a fill and a hatch of its own beside its material. One given a fill by a drawing made before still shows it, to be taken off.
 - A material of the library has no Delete (it read as deleting it from the library), and goes by its name in your language, whatever language the drawing was made in.
 - The list of materials, in the Properties of a wall or a floor, is no taller than 360 pixels and scrolls, its box to find one staying at its top.
+- Deleting a material that walls or floors are made of asks what they should be made of instead, another material or none, and gives it to them: a floor no longer keeps a copy of the deleted material's look as a fill of its own.
+- The eyedropper of a wall's or a floor's material is beside its Material choice, and takes only the material of the wall or floor clicked, a floor anywhere on it. The Floor section no longer has an eyedropper of its own.
 
 ### Fixed
+- The list of materials of a wall or a floor opens against its field: with many materials, it went to the top of the window.
 - A list opened from a window over the editor no longer closes that window when it opens on a choice far down it: choosing a pattern again, after one at the bottom of the list, closed the fill window.
 - A material's pattern is the same size on a wall as on a floor, however large: over a floor of more than a few tens of square metres, its strokes were drawn further apart (bricks twice as long, a parquet's grain twice as wide) to stay few. On the screen, a hatch is now painted from the rectangle its pattern repeats by; exports and printing still draw it stroke by stroke, widened over a very large shape.
 - A material dropped on a floor, or chosen for it or a wall, takes off a hatch modifier it had, which went on drawing its pattern over the material's: the floors of the example drawing were hatched so, and are now of materials (oak parquet, herringbone parquet, tiles, hexagonal tiles).

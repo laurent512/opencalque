@@ -1,6 +1,7 @@
 import { applyOps, depthPatch, type Document, lengthOf, newId, type Node, type NodeOf, resolveColor, DEFAULT_INK, type Op, type Pattern, wallEndsOf, wallLength, turnToOps } from '@opencalque/core'
 import { Fragment, useState, type ReactNode } from 'react'
 import { Pipette, Link2, Undo2, SquareSplitHorizontal } from 'lucide-react'
+import { pickMaterialTool } from '../../actions'
 import { msg, t } from '../../i18n'
 import { registry } from '../../extensions'
 import { usePrefs } from '../../prefs'
@@ -153,7 +154,12 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
     return (
       <div className="field">
         <span>{t(field.label)}</span>
-        <MaterialChoice label={t(field.label)} value={mixed ? undefined : ((value as string | undefined) ?? '')} mixed={mixed} options={options} pick={(id) => made(id || null)} create={create} />
+        <span className="material-field">
+          <MaterialChoice label={t(field.label)} value={mixed ? undefined : ((value as string | undefined) ?? '')} mixed={mixed} options={options} pick={(id) => made(id || null)} create={create} />
+          <IconButton title={t('Take the material of another wall or floor: click it on the drawing')} onClick={pickMaterialTool}>
+            <Pipette size={13} />
+          </IconButton>
+        </span>
       </div>
     )
   }

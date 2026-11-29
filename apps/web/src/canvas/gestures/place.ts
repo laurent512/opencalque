@@ -1,5 +1,7 @@
 import { canSplit, DEFAULT_SITE, hitTest, newId, rootOf, outerFaces, outerSide, roomAt, roomFaces, roomViews, snapMountToWall, snapOpeningToWall, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
-import { libraryOps, pickStyle } from '../../actions'
+import { libraryOps, pickMaterial, pickStyle } from '../../actions'
+import { floorAt } from '../../materialDrag'
+import { toast } from '../../windows'
 import { elevateSides, roomViewsName } from '../../actions/walls'
 import { registry } from '../../extensions'
 import { t } from '../../i18n'
@@ -24,6 +26,13 @@ import { connectHover } from './connect'
 /** The look of what is clicked goes to the selection, or to what is drawn next. */
 export const eyedropperDown: Press = (c, _e, _at, world) => {
   const source = hitTest(c.scene, world, 5 / get().view.zoom)
+  // For a material, a wall or a floor: a floor is under what the pointer finds, found where it is.
+  if (get().eyedropMaterial) {
+    const taken = source && (source.node.type === 'wall' || source.node.type === 'room') ? source.node : floorAt(c.scene, world, get().doc, new Map())?.node
+    if (taken) pickMaterial(taken)
+    else toast(t('Click a wall or a floor to take its material'))
+    return
+  }
   if (source) pickStyle(source.node)
 }
 

@@ -72,7 +72,7 @@ export function materialDropOps(doc: Document, material: string, ids: string[]):
  * The room whose floor the point is on, the topmost of those, inside groups too: floors are left out
  * of what the pointer finds (`hitTest`), so that a click on one picks what lies on it.
  */
-function floorAt(scene: SceneItem[], p: Vec2, doc: Document, groupScenes: Map<string, SceneItem[]>): SceneItem | null {
+export function floorAt(scene: SceneItem[], p: Vec2, doc: Document, groupScenes: Map<string, SceneItem[]>): SceneItem | null {
   for (let i = scene.length - 1; i >= 0; i--) {
     const item = scene[i]
     const node = doc.nodes[item.id]

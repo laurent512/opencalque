@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { create } from 'zustand'
 
 /**
@@ -35,6 +36,8 @@ export interface Question {
   message: string
   /** The words on the button that does it, such as "Delete". */
   action: string
+  /** A choice to make before it is done, under the message (what is made of a material deleted is made of after). */
+  body?: ReactNode
   run: () => void
 }
 
