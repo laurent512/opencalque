@@ -2,7 +2,8 @@ import { goTo } from './instances'
 import { entryName, entryTarget, isModel, placementsOf } from '../entries'
 import {
   alikeTo,
-  DEFAULT_MATERIAL,
+  floorMaterialOf,
+  wallMaterialOf,
   applyOps,
   buildScene,
   canExplode,
@@ -44,7 +45,7 @@ import { registry } from '../extensions'
 import { t, tn } from '../i18n'
 import { showPage } from '../navigation'
 import { apply, cancel, commit, layerHere, select, setTool, useStore } from '../store'
-import { unfilledPatch, withoutFill } from '../materials'
+import { materialInOps, unfilledPatch, withoutFill } from '../materials'
 import { gridStep } from '../view'
 import { ask, toast } from '../windows'
 import { withPaperContents } from './clipboard'
@@ -262,17 +263,17 @@ export function pickMaterialTool(): void {
 }
 
 /**
- * Gives the selected walls and floors the material of `source`, a wall or a room: a wall of none
- * is of the default material, which a floor has none of. Their fill of their own goes, as when a
- * material is chosen.
+ * Gives the selected walls and floors the material of `source`, a wall or a room: the one it is
+ * made of, its default one when it has none of its own, as shown over the pointer. Their fill of
+ * their own goes, as when a material is chosen.
  */
 export function pickMaterial(source: Node): void {
   const { selection, doc } = get()
-  const material = source.type === 'wall' || source.type === 'room' ? (source.material ?? null) : undefined
+  const material = source.type === 'wall' ? wallMaterialOf(doc, source) : source.type === 'room' ? floorMaterialOf(doc, source) : undefined
   if (material === undefined) return toast(t('Click a wall or a floor to take its material'))
   const targets = selection.map((id) => doc.nodes[id]).filter((node): node is Extract<Node, { type: 'wall' | 'room' }> => !!node && node.id !== source.id && (node.type === 'wall' || node.type === 'room'))
-  const ops = targets.map((node): Op => ({ op: 'update_node', id: node.id, patch: { material: node.type === 'room' && material === DEFAULT_MATERIAL ? null : material, ...(material ? unfilledPatch(node) : {}) } }))
-  if (ops.length > 0 && apply(ops)) toast(tn(ops.length, 'Material given to {n} object', 'Material given to {n} objects'))
+  const ops = targets.map((node): Op => ({ op: 'update_node', id: node.id, patch: { material, ...unfilledPatch(node) } }))
+  if (ops.length > 0 && apply([...materialInOps(doc, material), ...ops])) toast(tn(ops.length, 'Material given to {n} object', 'Material given to {n} objects'))
   setTool('select')
 }
 

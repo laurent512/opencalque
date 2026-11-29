@@ -1,14 +1,14 @@
 import { ChevronDown, ChevronLeft, Copy, Plus, RotateCcw, Trash2 } from 'lucide-react'
-import { DEFAULT_MATERIAL, newId, nodePrimitives, primitiveOutlines, shapesFamily, WALL_FILL, type Document, type Material, type Node, type Op } from '@opencalque/core'
+import { DEFAULT_MATERIAL, floorDefault, floorMaterialOf, FLOOR_MATERIAL, newId, nodePrimitives, primitiveOutlines, shapesFamily, WALL_FILL, wallDefault, wallMaterialOf, type Document, type Material, type Node, type Op } from '@opencalque/core'
 import { registry } from '../extensions'
 import { ColorChoice } from '../ColorChoice'
 import { FillSwatch, hatchName, HatchPreview, HatchRows, PatternPicture } from '../FillChoice'
 import { t, tn } from '../i18n'
-import { CATEGORY_ORDER, categoryOf, materialInOps, materialName, shippedMaterial, shippedNotIn, unfilledPatch } from '../materials'
+import { BUILT_IN, CATEGORY_ORDER, categoryOf, isBuiltIn, materialChoices, materialInOps, materialLook, materialName, shippedMaterial, shippedNotIn, unfilledPatch } from '../materials'
 import { Select } from '../Select'
 import { useState } from 'react'
 import { apply, useSettledDoc, useStore } from '../store'
-import { Field, IconButton, Tabs } from '../ui'
+import { Field, IconButton, Tabs, YesNo } from '../ui'
 import { ask, toast } from '../windows'
 import { PanelActions, PanelSearch, SearchToggle } from '../panelHead'
 import { openMaterial, searchable, useDrill } from './drill'
@@ -22,13 +22,13 @@ import { endOfDrag, pressMaterial } from '../materialDrag'
  * of the list: its name, its colour, and its pattern with how the pattern is drawn.
  */
 
-/** How many walls, and floors of rooms, are made of a material: of the default one, the walls of none. */
+/** How many walls, and floors of rooms, are made of a material: of the defaults, those of none too. */
 function usesOf(doc: Document, id: string): { walls: number; floors: number } {
   let walls = 0
   let floors = 0
   for (const node of Object.values(doc.nodes)) {
-    if (node.type === 'wall' && (node.material ?? DEFAULT_MATERIAL) === id) walls++
-    else if (node.type === 'room' && node.material === id) floors++
+    if (node.type === 'wall' && wallMaterialOf(doc, node) === id) walls++
+    else if (node.type === 'room' && floorMaterialOf(doc, node) === id) floors++
   }
   return { walls, floors }
 }
@@ -37,17 +37,20 @@ function usesOf(doc: Document, id: string): { walls: number; floors: number } {
 function Replacement({ id, onChange }: { id: string; onChange: (id: string) => void }) {
   const doc = useStore((s) => s.doc)
   const [chosen, setChosen] = useState('')
-  const others = [
-    ...Object.values(doc.materials ?? {}).filter((one) => one.id !== id && one.id !== DEFAULT_MATERIAL).map((one) => ({ value: one.id, label: materialName(one) })),
-    ...shippedNotIn(doc).map((one) => ({ value: one.id, label: t(one.name) })),
-  ]
+  const others = materialChoices(doc)
+    .filter((one) => one.id !== id)
+    .map((one) => ({ value: one.id, label: one.name }))
+  // What is of none is of the defaults, as they will be once it is gone: a default it was gives way to the built-in one.
+  const name = (of: string) => materialName({ id: of, name: materialLook(doc, of)?.name ?? '' })
+  const walls = name(doc.settings?.defaults?.walls === id ? DEFAULT_MATERIAL : wallDefault(doc))
+  const floors = name(doc.settings?.defaults?.floors === id ? FLOOR_MATERIAL : floorDefault(doc))
   return (
     <div className="question-choice">
       <Select
         aria-label={t('Made of instead')}
         value={chosen}
         search={t('Find a material…')}
-        options={[{ value: '', label: t('No material (walls of the default one)') }, ...others]}
+        options={[{ value: '', label: t('The default ones: {walls} for walls, {floors} for floors', { walls, floors }) }, ...others]}
         onChange={(next) => {
           setChosen(next)
           onChange(next)
@@ -87,16 +90,16 @@ function remove(doc: Document, material: Material, then?: () => void): void {
 
 /**
  * Changes a material, each key given set and each given as undefined taken away. One that ships is
- * put in the drawing by its first change, and so is the default material (without it, walls are white).
+ * put in the drawing by its first change, and so is a built-in one (`materialInOps`).
  */
 function change(id: string, patch: Record<string, unknown>): void {
   const doc = useStore.getState().doc
   const given = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined))
   const taken = Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value ?? null]))
   if (doc.materials?.[id]) return void apply([{ op: 'update_material', id, patch: taken }])
-  const shipped = materialInOps(doc, id)
-  if (shipped.length > 0) return void apply([...shipped, { op: 'update_material', id, patch: taken }])
-  apply([{ op: 'add_material', material: { id, name: 'Default', ...given } }])
+  const brought = materialInOps(doc, id)
+  if (brought.length > 0) apply([...brought, { op: 'update_material', id, patch: taken }])
+  else apply([{ op: 'add_material', material: { id, name: t('Material'), ...given } }])
 }
 
 /** Makes a copy of a material, the drawing's or one that ships, as a material of the drawing's own (under Custom), and shows it. */
@@ -115,20 +118,20 @@ function factoryOf(id: string, own: Material | undefined): Record<string, unknow
   if (!own) return null
   const shipped = shippedMaterial(id)
   // Its name is not looked at: one of the library goes by its name there (`materialName`), whatever it came in under.
-  const factory = id === DEFAULT_MATERIAL ? { name: own.name, fill: undefined, pattern: undefined } : shipped ? { name: t(shipped.name), fill: shipped.fill, pattern: shipped.pattern } : null
+  const factory = isBuiltIn(id) ? { name: own.name, fill: BUILT_IN[id].fill, pattern: undefined } : shipped ? { name: t(shipped.name), fill: shipped.fill, pattern: shipped.pattern } : null
   if (!factory) return null
   const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
-  return same(own.fill, factory.fill) && same(own.pattern, factory.pattern) ? null : factory
+  // A built-in one of no colour of its own is of its built-in colour (the wall one, made so before).
+  return same(own.fill ?? (isBuiltIn(id) ? BUILT_IN[id].fill : undefined), factory.fill) && same(own.pattern, factory.pattern) ? null : factory
 }
 
 /** A material, on one row: a thumbnail of it and its name. A click shows its settings, where it is deleted; a drag gives it to what it is dropped on. */
-function MaterialRow({ material, id, name, note }: { material: Pick<Material, 'fill' | 'pattern'> | undefined; id: string; name: string; note?: string }) {
+function MaterialRow({ material, id, name }: { material: Pick<Material, 'fill' | 'pattern'> | undefined; id: string; name: string }) {
   return (
     <div
       className="row material"
       role="button"
       tabIndex={0}
-      title={id === DEFAULT_MATERIAL ? t('What walls are made of until they are given a material. It cannot be deleted.') : undefined}
       // Dragged onto the plan, it is shown on what is under the pointer and given to it where let go.
       onPointerDown={(e) => pressMaterial(e, id, name)}
       onClick={() => !endOfDrag() && openMaterial(id)}
@@ -136,8 +139,6 @@ function MaterialRow({ material, id, name, note }: { material: Pick<Material, 'f
     >
       <FillSwatch wide fill={material?.fill ?? WALL_FILL} pattern={material?.pattern} />
       <span className="material-name">{name}</span>
-      {/* Its name alone, and what the default is: how much is made of it, and deleting it, are in its settings. */}
-      {note && <em className="faint uses">{note}</em>}
     </div>
   )
 }
@@ -152,7 +153,7 @@ export function materialFromSelection(): void {
   const family = shapesFamily(primitiveOutlines(selection.flatMap((id) => (doc.nodes[id] ? nodePrimitives(doc.nodes[id], ctx) : []))))
   if (!family) return toast(t('Select lines or shapes to make a material of them'))
   const id = newId('material')
-  const count = Object.keys(doc.materials ?? {}).filter((one) => one !== DEFAULT_MATERIAL).length
+  const count = Object.keys(doc.materials ?? {}).filter((one) => !isBuiltIn(one)).length
   apply([{ op: 'add_material', material: { id, name: t('Material {n}', { n: count + 1 }), fill: '#ffffff', pattern: { kind: 'Lines', family: family as unknown as { type: string } } } }])
   openMaterial(id)
 }
@@ -160,7 +161,7 @@ export function materialFromSelection(): void {
 export function Materials() {
   const shown = useDrill((s) => s.material)
   const materials = useStore((s) => s.doc.materials)
-  if (shown && (shown === DEFAULT_MATERIAL || (materials && Object.hasOwn(materials, shown)) || shippedMaterial(shown))) return <MaterialSettings key={shown} id={shown} />
+  if (shown && (isBuiltIn(shown) || (materials && Object.hasOwn(materials, shown)) || shippedMaterial(shown))) return <MaterialSettings key={shown} id={shown} />
   return <MaterialList />
 }
 
@@ -172,7 +173,7 @@ function MaterialList() {
   const wanted = searchable(search.trim())
   const shown = (name: string) => wanted === '' || searchable(name).includes(wanted)
   const folded = useDrill((s) => s.folded)
-  const materials = Object.values(doc.materials ?? {}).filter((material) => material.id !== DEFAULT_MATERIAL)
+  const materials = Object.values(doc.materials ?? {}).filter((material) => !isBuiltIn(material.id))
   // The drawing's own and those that ship, not told apart, by family: in each, the drawing's first, as they are the ones being worked on.
   const onlyUsed = useDrill((s) => s.onlyUsed)
   const used = (id: string) => {
@@ -180,6 +181,12 @@ function MaterialList() {
     return walls + floors > 0
   }
   const listed = [...materials.map((material) => ({ ...material, name: materialName(material), category: categoryOf(material) })), ...shippedNotIn(doc).map((material) => ({ ...material, name: t(material.name) }))].filter((material) => shown(material.name) && (!onlyUsed || used(material.id)))
+  const builtIns = Object.keys(BUILT_IN)
+    .map((id) => {
+      const look = materialLook(doc, id)!
+      return { id, look, name: materialName({ id, name: look.name }) }
+    })
+    .filter(({ id, name }) => shown(name) && (!onlyUsed || used(id)))
   const groups = CATEGORY_ORDER.map(([category, title]) => ({ category, title, members: listed.filter((material) => material.category === category) })).filter((group) => group.members.length > 0)
   const fold = (category: string) => useDrill.setState({ folded: folded.includes(category) ? folded.filter((one) => one !== category) : [...folded, category] })
   const add = () => {
@@ -210,9 +217,10 @@ function MaterialList() {
         ]}
         onChange={(which) => useDrill.setState({ onlyUsed: which === 'used' })}
       />
-      {shown(t('Default')) && (!onlyUsed || used(DEFAULT_MATERIAL)) && <MaterialRow material={doc.materials?.[DEFAULT_MATERIAL]} id={DEFAULT_MATERIAL} name={t('Default')} note={t('walls of no material')} />}
-      {wanted !== '' && listed.length === 0 && !shown(t('Default')) && <p className="hint">{t('Nothing matches.')}</p>}
-      {onlyUsed && wanted === '' && listed.length === 0 && !used(DEFAULT_MATERIAL) && <p className="hint">{t('Nothing is made of a material yet.')}</p>}
+      {/* The built-in ones first, every drawing having them: the wall one and the floor one. */}
+      {builtIns.map(({ id, look, name }) => <MaterialRow key={id} material={look} id={id} name={name} />)}
+      {wanted !== '' && listed.length === 0 && builtIns.length === 0 && <p className="hint">{t('Nothing matches.')}</p>}
+      {onlyUsed && wanted === '' && listed.length === 0 && builtIns.length === 0 && <p className="hint">{t('Nothing is made of a material yet.')}</p>}
       {groups.map(({ category, title, members }) => {
         // A search shows what it finds, folded or not.
         const open = wanted !== '' || !folded.includes(category)
@@ -231,6 +239,38 @@ function MaterialList() {
 }
 
 /**
+ * Whether a material is what walls, and what floors, of none of their own are made of: a role any
+ * material may have (the owner's choice), set here, which the drawing keeps (`settings.defaults`).
+ * Another made the default of walls takes it from this one; one no longer the default leaves it to
+ * the built-in one, which cannot leave it but to another.
+ */
+function DefaultFor({ id }: { id: string }) {
+  const doc = useStore((s) => s.doc)
+  const set = (role: 'walls' | 'floors', on: boolean) => {
+    const builtIn = role === 'walls' ? DEFAULT_MATERIAL : FLOOR_MATERIAL
+    if (!on && id === builtIn) return toast(t('Make another material the default instead: this one is when no other is.'))
+    const kept = { ...doc.settings?.defaults }
+    // The built-in one is the default by saying nothing.
+    if (on && id !== builtIn) kept[role] = id
+    else delete kept[role]
+    apply([...(on ? materialInOps(doc, id) : []), { op: 'set_document', settings: { defaults: Object.keys(kept).length > 0 ? kept : null } }])
+  }
+  return (
+    <>
+      <h4 className="settings-heading">{t('Default')}</h4>
+      <div className="field">
+        <span>{t('Walls')}</span>
+        <YesNo label={t('Default material of walls')} value={wallDefault(doc) === id} onChange={(on) => set('walls', on)} />
+      </div>
+      <div className="field">
+        <span>{t('Floors')}</span>
+        <YesNo label={t('Default material of floors')} value={floorDefault(doc) === id} onChange={(on) => set('floors', on)} />
+      </div>
+    </>
+  )
+}
+
+/**
  * The settings of a material, each change applied at once: its name, its colour, and its pattern
  * with how it is drawn. One of the library, that ships, is shown and not changed (the owner's
  * choice: the library is the app's): Duplicate to edit makes a copy of the drawing's own, which is.
@@ -240,9 +280,10 @@ function MaterialSettings({ id }: { id: string }) {
   const own = useStore((s) => s.doc.materials?.[id])
   const shipped = shippedMaterial(id)
   // One that ships shows as it would come into the drawing, which its first change does.
-  const material = own ? { ...own, name: materialName(own) } : shipped && { ...shipped, name: t(shipped.name) }
+  const builtIn = isBuiltIn(id)
+  const material = own ? { ...own, name: materialName(own) } : builtIn ? { id, ...materialLook(useStore.getState().doc, id)! } : shipped && { ...shipped, name: t(shipped.name) }
   const doc = useSettledDoc()
-  const isDefault = id === DEFAULT_MATERIAL
+  const isDefault = builtIn
   const { walls, floors } = usesOf(doc, id)
   const back = () => useDrill.setState({ material: null })
   const factory = factoryOf(id, own)
@@ -254,10 +295,10 @@ function MaterialSettings({ id }: { id: string }) {
           <ChevronLeft size={15} />
         </button>
         <FillSwatch fill={material?.fill ?? WALL_FILL} pattern={material?.pattern} />
-        <span className="drill-title">{isDefault ? t('Default') : material?.name}</span>
+        <span className="drill-title">{material?.name}</span>
       </div>
       {/* Dragged onto the plan, as its row is: it is shown on what is under the pointer and given to it where let go. */}
-      <div className="material-preview" title={t('Drag onto a wall, a floor or a shape to give it this material')} onPointerDown={(e) => material && pressMaterial(e, id, isDefault ? t('Default') : material.name)}>
+      <div className="material-preview" title={t('Drag onto a wall, a floor or a shape to give it this material')} onPointerDown={(e) => material && pressMaterial(e, id, material.name)}>
         <HatchPreview pattern={material?.pattern && material.pattern.kind !== 'None' ? material.pattern : undefined} background={material?.fill ?? WALL_FILL} />
       </div>
       {library && material ? (
@@ -288,7 +329,7 @@ function MaterialSettings({ id }: { id: string }) {
         </>
       ) : (
         <>
-          {!isDefault && material && <Field label={t('Name')} value={material.name} onCommit={(name: string) => name.trim() && change(id, { name: name.trim() })} />}
+          {material && <Field label={t('Name')} value={material.name} onCommit={(name: string) => name.trim() && change(id, { name: name.trim() })} />}
           {/* What is the material's and what is its hatch's, each under its heading: an opacity after the material's colour was taken for the material's. */}
           <h4 className="settings-heading">{t('Fill')}</h4>
           <div className="field">
@@ -299,13 +340,11 @@ function MaterialSettings({ id }: { id: string }) {
           <HatchRows none value={material?.pattern} onChange={(pattern) => change(id, { pattern })} />
         </>
       )}
-      {isDefault ? (
-        <p className="hint">{t('What walls are made of until they are given a material. It cannot be deleted.')}</p>
-      ) : (
-        <p className="hint">
-          {tn(walls, 'One wall is made of it.', '{n} walls are made of it.')} {tn(floors, 'One floor is made of it.', '{n} floors are made of it.')}
-        </p>
-      )}
+      <DefaultFor id={id} />
+      <p className="hint">
+        {tn(walls, 'One wall is made of it.', '{n} walls are made of it.')} {tn(floors, 'One floor is made of it.', '{n} floors are made of it.')}
+        {builtIn && ` ${t('Every drawing has it: it cannot be deleted.')}`}
+      </p>
       {material && (
         <div className="drill-actions">
           <button className={library ? 'pill drill-action' : 'text-button drill-action'} onClick={() => duplicate(material)}>

@@ -1,4 +1,4 @@
-import { applyOps, depthPatch, type Document, lengthOf, newId, type Node, type NodeOf, resolveColor, DEFAULT_INK, type Op, type Pattern, wallEndsOf, wallLength, turnToOps } from '@opencalque/core'
+import { applyOps, depthPatch, floorMaterialOf, type Document, lengthOf, newId, type Node, type NodeOf, resolveColor, DEFAULT_INK, type Op, type Pattern, wallEndsOf, wallLength, turnToOps } from '@opencalque/core'
 import { Fragment, useState, type ReactNode } from 'react'
 import { Pipette, Link2, Undo2, SquareSplitHorizontal } from 'lucide-react'
 import { pickMaterialTool } from '../../actions'
@@ -9,7 +9,7 @@ import { apply, setTool, useStore } from '../../store'
 import { ColorChoice, type LayerOption } from '../../ColorChoice'
 import { FillChoice, type FillChange } from '../../FillChoice'
 import { MaterialChoice, type MaterialOption } from '../../MaterialChoice'
-import { materialInOps, materialName, shippedNotIn, unfilledPatch } from '../../materials'
+import { materialChoices, materialInOps, unfilledPatch } from '../../materials'
 import { showPanel } from '../../dock'
 import { WeightChoice } from '../../WeightChoice'
 import { DashPicker, Field, FieldPair, IconButton, OpacitySlider, PercentField, PictureRow, ProportionLock, Section, YesNo } from '../../ui'
@@ -80,7 +80,7 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
   if (field.type === 'number' && field.percent) {
     return <PercentField label={t(field.label)} value={typeof value === 'number' ? value : mixed ? undefined : Number(value) || 0} onChange={commit} />
   }
-  if (field.type === 'number' || (field.type === 'string' && !field.options)) {
+  if (field.type === 'number' || (field.type === 'string' && !field.options && !field.material)) {
     return (
       <Field
         label={t(field.label)}
@@ -136,14 +136,7 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
     // A floor's material, picked by its swatch; a new one is made of the floors selected. Its look is
     // then the material's, as a wall's is: a fill the floor had of its own goes.
     const made = (id: string | null, before: Op[] = []) => apply([...before, ...(id ? materialInOps(doc, id) : []), ...nodes.map((n): Op => ({ op: 'update_node', id: n.id, patch: { material: id, ...(id ? unfilledPatch(n) : {}) } }))])
-    const options = [
-      ...field.options!.map(({ value: id, label }): MaterialOption => {
-        const material = id ? doc.materials?.[id] : undefined
-        return { id, name: material ? materialName(material) : t(label), fill: material ? (material.fill ?? '#ffffff') : 'none', pattern: material?.pattern }
-      }),
-      // Those that ship too, brought into the drawing when picked.
-      ...shippedNotIn(doc).map((material): MaterialOption => ({ id: material.id, name: t(material.name), fill: material.fill, pattern: material.pattern })),
-    ]
+    const options: MaterialOption[] = materialChoices(doc)
     const create = (name: string) => {
       const id = newId('material')
       const count = Object.keys(doc.materials ?? {}).length
@@ -155,7 +148,7 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
       <div className="field">
         <span>{t(field.label)}</span>
         <span className="material-field">
-          <MaterialChoice label={t(field.label)} value={mixed ? undefined : ((value as string | undefined) ?? '')} mixed={mixed} options={options} pick={(id) => made(id || null)} create={create} />
+          <MaterialChoice label={t(field.label)} value={mixed ? undefined : floorMaterialOf(doc, { material: value as string | undefined })} mixed={mixed} options={options} pick={(id) => made(id)} create={create} />
           <IconButton title={t('Take the material of another wall or floor: click it on the drawing')} onClick={pickMaterialTool}>
             <Pipette size={13} />
           </IconButton>

@@ -412,10 +412,9 @@ export const FIELD_NAMES: Record<(typeof TEXT_FIELDS)[number], string> = {
  * to be taken off.
  */
 function roomFields(node: Extract<Node, { type: 'room' }>, doc: Document): FieldSpec[] {
-  // The default material is what walls are made of, not floors.
-  const materials = Object.values(doc.materials ?? {}).filter((m) => m.id !== DEFAULT_MATERIAL)
   const material = node.material ? doc.materials?.[node.material] : undefined
-  const choice: FieldSpec = { path: 'material', label: msg('Material'), type: 'string', section: FLOOR, material: true, options: [{ value: '', label: msg('None') }, ...materials.map((m) => ({ value: m.id, label: m.name }))] }
+  // Every material is offered (`materialChoices`), and a floor of none shows the default it is made of.
+  const choice: FieldSpec = { path: 'material', label: msg('Material'), type: 'string', section: FLOOR, material: true }
   // A floor is given a material, never a fill and a hatch of its own (the owner's choice: both at once
   // confused). One a file or a script gave it is shown, to be taken off: it says what it overrides.
   const own = !!node.style && ('fill' in node.style || 'pattern' in node.style)

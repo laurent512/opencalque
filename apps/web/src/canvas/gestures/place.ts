@@ -1,4 +1,4 @@
-import { canSplit, DEFAULT_MATERIAL, DEFAULT_SITE, hitTest, newId, rootOf, outerFaces, outerSide, roomAt, roomFaces, roomViews, snapMountToWall, snapOpeningToWall, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
+import { canSplit, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, rootOf, outerFaces, outerSide, roomAt, roomFaces, roomViews, snapMountToWall, snapOpeningToWall, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
 import { libraryOps, pickMaterial, pickStyle } from '../../actions'
 import { floorAt, showEyedropped } from '../../materialDrag'
 import { toast } from '../../windows'
@@ -214,9 +214,9 @@ function fromLibrary(doc: Document, placing: Extract<Placing, { type: 'library' 
 export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
   const s = get()
   if (s.tool === 'eyedropper' && s.eyedropMaterial) {
-    // The material that a click would take, over the pointer: of a wall (the default when it has none) or of the floor under it.
+    // The material that a click would take, over the pointer: of a wall or of the floor under it, the default one for one of none.
     const taken = materialUnder(c, world)
-    showEyedropped(taken && (taken.type === 'wall' ? (taken.material ?? DEFAULT_MATERIAL) : (taken.material ?? '')), e.clientX, e.clientY)
+    showEyedropped(taken && (taken.type === 'wall' ? wallMaterialOf(s.doc, taken) : floorMaterialOf(s.doc, taken)), e.clientX, e.clientY)
   } else if (s.tool === 'room') {
     // A room is offered wherever the pointer is inside closed walls, as it would be: floor, name and area.
     const before = s.base ?? s.doc

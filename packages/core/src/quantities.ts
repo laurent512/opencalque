@@ -1,3 +1,4 @@
+import { floorMaterialOf, wallMaterialOf } from './material-defaults'
 import { applyTransform, len, sub, type Vec2 } from './geometry'
 import type { Registry } from './registry'
 import { roomAt } from './rooms'
@@ -130,7 +131,8 @@ export function quantities(doc: Document, pageId: string, registry: Registry): Q
   const nodes = leavesOf(doc, pageId)
   const all = placedOn(doc, nodes)
 
-  // A material is told by its id: two of one name are counted apart.
+  // A material is told by its id: two of one name are counted apart. A wall or a floor of none is
+  // counted under the drawing's default for it, when the drawing has that material.
   const materialId = (id: string | undefined) => (id !== undefined && doc.materials?.[id] ? id : '')
   const materialName = (id: string | undefined) => (id === undefined ? '' : (doc.materials?.[id]?.name ?? ''))
   const rooms = all.flatMap(({ node: room, map }): RoomQuantity[] => {
@@ -138,7 +140,7 @@ export function quantities(doc: Document, pageId: string, registry: Registry): Q
     const region = roomAt(doc, room.parent, room)
     // Round the outline as it is drawn where it is placed: stretched, a side is longer.
     const perimeter = region ? region.outline.reduce((total, p, i) => total + len(apply(map, sub(region.outline[(i + 1) % region.outline.length], p))), 0) : 0
-    return [{ id: room.id, name: room.name ?? '', area: round(((region?.area ?? 0) * Math.abs(det(map))) / 1e6, 2), perimeter: round(perimeter / 1000, 2), material: materialName(room.material), materialId: materialId(room.material) }]
+    return [{ id: room.id, name: room.name ?? '', area: round(((region?.area ?? 0) * Math.abs(det(map))) / 1e6, 2), perimeter: round(perimeter / 1000, 2), material: materialName(floorMaterialOf(doc, room)), materialId: materialId(floorMaterialOf(doc, room)) }]
   })
   const floors = new Map<string, FloorQuantity>()
   for (const room of rooms) {
@@ -181,9 +183,9 @@ export function quantities(doc: Document, pageId: string, registry: Registry): Q
       const gross = height === null ? null : (length * height) / 1000
       const net = gross === null ? null : Math.max(0, gross - cut)
       // What it is made of, at its thickness, over its face.
-      const material = materialName(wall.material)
+      const material = materialName(wallMaterialOf(doc, wall))
       const thickness = round(thick, 1)
-      const key = `${materialId(wall.material)} ${thickness}`
+      const key = `${materialId(wallMaterialOf(doc, wall))} ${thickness}`
       const seen = made.get(key) ?? { material, thickness, length: 0, area: 0, volume: 0, unknown: false }
       seen.length += length
       if (net === null) seen.unknown = true
@@ -196,7 +198,7 @@ export function quantities(doc: Document, pageId: string, registry: Registry): Q
         id: wall.id,
         name: wall.name ?? '',
         material,
-        materialId: materialId(wall.material),
+        materialId: materialId(wallMaterialOf(doc, wall)),
         length: round(length),
         thickness: round(thick, 1),
         height: height === null ? null : round(height / 1000),

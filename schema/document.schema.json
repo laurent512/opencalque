@@ -6728,6 +6728,21 @@
           },
           "additionalProperties": false
         },
+        "defaults": {
+          "description": "Which of its materials the drawing gives walls and floors that have none of their own.",
+          "type": "object",
+          "properties": {
+            "walls": {
+              "description": "The id of the material walls of none are made of. Left out, the material of id \"default\".",
+              "type": "string"
+            },
+            "floors": {
+              "description": "The id of the material the floors of rooms of none are made of. Left out, the material of id \"floor\", or the light tint rooms are drawn with while the drawing has none of that id.",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
         "grid": {
           "description": "The grid the editor shows and snaps to, from the origin. Left out, the grid changes with the zoom (1, 5, 10, 50, 100 mm…), every tenth line darker. It is never printed or exported.",
           "type": "object",

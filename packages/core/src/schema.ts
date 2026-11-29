@@ -645,6 +645,13 @@ export const DrawingSettingsSchema = z.object({
     })
     .optional()
     .describe('How the title blocks of every sheet are laid out, the same throughout the set. Left out, in the corner. What each sheet shows is its own ("titleBlock" of a paper).'),
+  defaults: z
+    .object({
+      walls: z.string().optional().describe('The id of the material walls of none are made of. Left out, the material of id "default".'),
+      floors: z.string().optional().describe('The id of the material the floors of rooms of none are made of. Left out, the material of id "floor", or the light tint rooms are drawn with while the drawing has none of that id.'),
+    })
+    .optional()
+    .describe('Which of its materials the drawing gives walls and floors that have none of their own.'),
   grid: z
     .object({
       spacing: z.number().positive().describe('How far apart the main lines of the grid are, in mm: 910 for the Japanese module.'),

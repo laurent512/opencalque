@@ -1,4 +1,4 @@
-import { type Document, type NodeOf, type Node, type Op, applyOps, DEFAULT_MATERIAL, WALL_FILL, newId, resolveColor, autoJoinCuts, cornerJoin, cornerJoinOps, endLineOps, endLineShown, withEdge, type WallEdge, moveCornerOps, wallEndsAt, wallEndsOf, wallEndState, looseEndOps, wallArc, wallLength, wallJustifyOps } from '@opencalque/core'
+import { type Document, type NodeOf, type Node, type Op, applyOps, wallDefault, wallMaterialOf, newId, resolveColor, autoJoinCuts, cornerJoin, cornerJoinOps, endLineOps, endLineShown, withEdge, type WallEdge, moveCornerOps, wallEndsAt, wallEndsOf, wallEndState, looseEndOps, wallArc, wallLength, wallJustifyOps } from '@opencalque/core'
 import { executeById } from '../../commands'
 import { useEffect, type ReactNode } from 'react'
 import { Link2, Pipette, Undo2 } from 'lucide-react'
@@ -11,7 +11,7 @@ import { WeightChoice } from '../../WeightChoice'
 import { DashPicker, Field, FieldPair, IconButton, JustifyPicker, PictureRow, Section, YesNo } from '../../ui'
 import { formatLength } from '../../units'
 import { MaterialChoice, type MaterialOption } from '../../MaterialChoice'
-import { materialInOps, materialName, shippedNotIn, unfilledPatch } from '../../materials'
+import { materialChoices, materialInOps, unfilledPatch } from '../../materials'
 import { showPanel } from '../../dock'
 
 /* What the Properties panel shows of walls: their material, line and curve, their ends and lines, and a selected corner. */
@@ -65,7 +65,8 @@ export function WallMaterial({ walls }: { walls: NodeOf<'wall'>[] }) {
   const doc = useStore((s) => s.doc)
   const options = wallMaterials(doc)
   const materials = options.slice(1)
-  const values = new Set(walls.map((wall) => wall.material ?? ''))
+  // A wall of none shows the default it is made of.
+  const values = new Set(walls.map((wall) => wallMaterialOf(doc, wall)))
   // A fill a wall was given of its own, as walls had before materials, gives way to the material's.
   const made = (id: string | null, before: Op[] = []) => apply([...before, ...(id ? materialInOps(doc, id) : []), ...walls.map((wall): Op => ({ op: 'update_node', id: wall.id, patch: { material: id, ...unfilledPatch(wall) } }))])
   const create = (name: string) => {
@@ -79,7 +80,7 @@ export function WallMaterial({ walls }: { walls: NodeOf<'wall'>[] }) {
     <div className="field">
       <span>{t('Material')}</span>
       <span className="material-field">
-        <MaterialChoice label={t('Material')} value={values.size === 1 ? [...values][0] : undefined} mixed={values.size > 1} options={options} pick={(id) => made(id || null)} create={create} />
+        <MaterialChoice label={t('Material')} value={values.size === 1 ? [...values][0] : undefined} mixed={values.size > 1} options={options} pick={(id) => made(id)} create={create} />
         <IconButton title={t('Take the material of another wall or floor: click it on the drawing')} onClick={pickMaterialTool}>
           <Pipette size={13} />
         </IconButton>
@@ -88,17 +89,8 @@ export function WallMaterial({ walls }: { walls: NodeOf<'wall'>[] }) {
   )
 }
 
-/** What a wall can be made of: the default material first (id ''), then the drawing's own, then those that ship. */
-function wallMaterials(doc: Document): MaterialOption[] {
-  const usual = doc.materials?.[DEFAULT_MATERIAL]
-  return [
-    { id: '', name: t('Default'), fill: usual?.fill ?? WALL_FILL, pattern: usual?.pattern },
-    ...Object.values(doc.materials ?? {})
-      .filter((material) => material.id !== DEFAULT_MATERIAL)
-      .map((material) => ({ id: material.id, name: materialName(material), fill: material.fill ?? '#ffffff', pattern: material.pattern })),
-    ...shippedNotIn(doc).map((material) => ({ id: material.id, name: t(material.name), fill: material.fill, pattern: material.pattern })),
-  ]
-}
+/** What a wall can be made of: every material (`materialChoices`). */
+const wallMaterials = (doc: Document): MaterialOption[] => materialChoices(doc)
 
 /**
  * The material the wall tool draws the next walls of, chosen before drawing them. The setting
@@ -117,7 +109,7 @@ export function WallToolMaterial() {
   return (
     <MaterialChoice
       label={t('Material of the next walls')}
-      value={chosen && doc.materials?.[chosen] ? chosen : ''}
+      value={chosen && doc.materials?.[chosen] ? chosen : wallDefault(doc)}
       mixed={false}
       options={options}
       pick={(id) => {

@@ -51,16 +51,14 @@ function takes(node: Node | undefined): boolean {
 
 /** The operations that make `ids` of a material: a wall or a floor of it, a shape of its look. */
 export function materialDropOps(doc: Document, material: string, ids: string[]): Op[] {
-  // The default material is what walls are made of when they are of none: dropped, it takes theirs away.
-  const usual = material === DEFAULT_MATERIAL
-  const look = usual ? { fill: doc.materials?.[DEFAULT_MATERIAL]?.fill ?? WALL_FILL, pattern: doc.materials?.[DEFAULT_MATERIAL]?.pattern } : materialLook(doc, material)
+  const look = materialLook(doc, material)
   if (!look) return []
   const ops: Op[] = [...materialInOps(doc, material)]
   for (const id of ids) {
     const node = doc.nodes[id]
     if (!takes(node)) continue
     if (node.type === 'wall' || node.type === 'room') {
-      ops.push({ op: 'update_node', id, patch: { material: usual ? null : material, ...unfilledPatch(node) } })
+      ops.push({ op: 'update_node', id, patch: { material, ...unfilledPatch(node) } })
       continue
     }
     const { pattern: _, ...style } = node.style ?? {}
@@ -174,7 +172,7 @@ export function pressMaterial(e: ReactPointerEvent, material: string, name: stri
 
 /**
  * What the eyedropper of a material would take, over the wall or floor under the pointer: its
- * material's id ('' for none), and where the pointer is on the screen. Null over nothing that has one.
+ * material's id, and where the pointer is on the screen. Null over nothing that has one.
  */
 const useEyedropped = create<{ eyed: { material: string; x: number; y: number } | null }>(() => ({ eyed: null }))
 
@@ -185,7 +183,7 @@ export function showEyedropped(material: string | undefined, x: number, y: numbe
 
 /**
  * Above the pointer while the eyedropper takes a material: the material of the wall or floor under
- * it, its thumbnail and its name (the default for a wall of none), or that a floor has none. Gone
+ * it, its thumbnail and its name (the default one it is made of, for one of none). Gone
  * with the tool, and when the pointer leaves the plan.
  */
 export function EyedroppedMaterial() {
@@ -199,12 +197,12 @@ export function EyedroppedMaterial() {
     return () => window.removeEventListener('pointermove', leave, true)
   }, [taking])
   if (!eyed || !taking) return null
-  const look = eyed.material ? materialLook(doc, eyed.material) : undefined
-  const name = eyed.material === DEFAULT_MATERIAL ? t('Default') : look ? materialName({ id: eyed.material, name: look.name }) : t('No material')
+  const look = materialLook(doc, eyed.material)
+  if (!look) return null
   return createPortal(
     <div className="carried-material eyedropped" style={{ left: eyed.x + 10, top: eyed.y - 36 }} aria-hidden>
-      {eyed.material ? <FillSwatch wide fill={(eyed.material === DEFAULT_MATERIAL ? doc.materials?.[DEFAULT_MATERIAL]?.fill : look?.fill) ?? WALL_FILL} pattern={eyed.material === DEFAULT_MATERIAL ? doc.materials?.[DEFAULT_MATERIAL]?.pattern : look?.pattern} /> : null}
-      <span>{name}</span>
+      <FillSwatch wide fill={look.fill ?? WALL_FILL} pattern={look.pattern} />
+      <span>{materialName({ id: eyed.material, name: look.name })}</span>
     </div>,
     document.body,
   )

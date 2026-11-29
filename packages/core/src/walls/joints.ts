@@ -1,3 +1,4 @@
+import { wallMaterialOf } from '../material-defaults'
 import { add, dist, mid, norm, perp, scale, sub, type Vec2 } from '../geometry'
 import type { Op } from '../ops'
 import type { Document, WALL_JOINS } from '../schema'
@@ -219,7 +220,7 @@ function stopAgainst(doc: Document, wall: Wall, p: Vec2, away: Vec2, own: { plus
   const hosts = wallsOver(index, p, STOP_TOLERANCE).filter((other) => other.id !== wall.id && dist(other.a, other.b) > 1e-6 && wallContains(other, p, STOP_TOLERANCE))
   if (hosts.length !== 1) return null
   const host = hosts[0]
-  const madeOf = (w: Wall) => (w.material && doc.materials?.[w.material] ? w.material : '')
+  const madeOf = (w: Wall) => wallMaterialOf(doc, w)
   if (madeOf(host) !== madeOf(wall) && (index.rank.get(wall.id) ?? Infinity) > index.rank.get(host.id)!) return null
   const course = courseOf(host)
   const arc = wallArc(host)

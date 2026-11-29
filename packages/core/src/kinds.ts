@@ -7,6 +7,7 @@ import { formatFeetInches } from './imperial'
 import { applyModifiers, movedModifiers, HATCH_INK, HATCH_WEIGHT, patternStrokes } from './modifiers'
 import { patternPitch, type HatchLaid } from './patterns'
 import { fillDefinition, pictureOfFill } from './pattern-families'
+import { floorMaterialOf, wallMaterialOf } from './material-defaults'
 import { primitiveBounds, transformPrimitive, type Primitive, type TextRun } from './primitives'
 import { styledLines } from './richtext'
 import { tidy, turned, type Placing } from './similarity'
@@ -1115,7 +1116,7 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
       // Walls are painted together, those of one material as one shape; where one material meets
       // another, the line is drawn over them, and a wall over one of another material shows its
       // outline and pattern over it, as stacked (`paintOrder`, `outsideMass`).
-      const union = `wall:${node.material && ctx.doc.materials?.[node.material] ? node.material : ''}`
+      const union = `wall:${wallMaterialOf(ctx.doc, node)}`
       return [
         ...pieces.map((points): Primitive => ({ kind: 'path', closed: true, union, fill: WALL_FILL, points, ...(runs ? { stroke: 'none' } : {}) })),
         ...(runs ?? []).map(({ points, edge }): Primitive => ({ kind: 'path', union, fill: 'none', points, ...look(edge === 'opening' ? undefined : node.edges?.[edge]) })),
@@ -1319,10 +1320,10 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
   const layerColor = resolveColor(ctx.doc, node.layer === undefined ? undefined : ctx.doc.layers[node.layer]?.color)
   const paint = (value: string | undefined) => resolveColor(ctx.doc, value, layerColor ?? ctx.ink ?? DEFAULT_INK)
   // A room's floor takes the colour and pattern of its material, unless it gives its own.
-  const material = node.type === 'room' && node.material ? ctx.doc.materials?.[node.material] : undefined
+  const material = node.type === 'room' ? ctx.doc.materials?.[floorMaterialOf(ctx.doc, node)] : undefined
   const floored = material && { ...(material.fill === undefined ? {} : { fill: material.fill }), ...(material.pattern === undefined ? {} : { pattern: material.pattern }) }
   // A wall takes the look of its material, or of the default material, unless it gives its own.
-  const made = node.type === 'wall' ? ((node.material ? ctx.doc.materials?.[node.material] : undefined) ?? ctx.doc.materials?.[DEFAULT_MATERIAL]) : undefined
+  const made = node.type === 'wall' ? ctx.doc.materials?.[wallMaterialOf(ctx.doc, node)] : undefined
   const walled = made && { ...(made.fill === undefined ? {} : { fill: made.fill }), ...(made.pattern === undefined ? {} : { pattern: made.pattern }) }
   // A dimension takes from its style what the style defines, and keeps what it says for itself.
   const style = node.type === 'dimension' ? styledDimension(ctx.doc, node).style : floored ? { ...floored, ...node.style } : walled ? { ...walled, ...node.style } : node.style
