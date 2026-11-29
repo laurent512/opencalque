@@ -95,7 +95,7 @@ export const MaterialSchema = z
     pattern: PatternSchema.optional().describe('The pattern drawn over that colour: the hatching that tells the material.'),
   })
   .describe(
-    'A material the drawing is built of: concrete, brick, insulation, plaster, a floor finish. It belongs to the drawing, as a shared colour does: walls and the floors of rooms refer to it by its id, are drawn in its colour and pattern, and are counted under its name. A wall or a floor of no material is not specified yet: a wall is drawn in light grey, a floor in the light tint of rooms.',
+    'A material the drawing is built of: concrete, brick, insulation, plaster, a floor finish. It belongs to the drawing, as a shared colour does: walls and the floors of rooms refer to it by its id, are drawn in its colour and pattern, and are counted under its name. A wall or a floor of no material is not specified yet: a wall is drawn in white, a floor in the light tint of rooms.',
   )
 
 export type Material = z.infer<typeof MaterialSchema>

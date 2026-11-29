@@ -392,7 +392,7 @@ function withOfficeChairs(doc: Raw): Raw {
 /**
  * Until version 10, a wall of no material, or of one the drawing did not have, was drawn in the
  * material of id "default" when the drawing had one (a look given to every wall of none). From 10
- * such a wall is not specified, drawn in light grey: the walls that took that look are given it.
+ * such a wall is not specified, drawn in white: the walls that took that look are given it.
  */
 function withDefaultMaterialGiven(doc: Raw): Raw {
   const materials = doc.materials as Record<string, unknown> | undefined
@@ -421,6 +421,6 @@ export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   (doc) => doc,
   // Version 9 brings pictures as patterns (a pattern's `family` of type 'picture', its picture an asset). Nothing else changes.
   (doc) => doc,
-  // Version 10: a wall of no material is not specified (light grey), no longer of the material of id "default", which those walls are given.
+  // Version 10: a wall of no material is not specified (white), no longer of the material of id "default", which those walls are given.
   withDefaultMaterialGiven,
 ]
