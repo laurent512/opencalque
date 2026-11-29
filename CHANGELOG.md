@@ -23,7 +23,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Panels have no cross any more: a right-click on a panel's name, or on its icon in a rail, opens a menu that closes it (View › Panels opens it again).
 - The search of the Components and Materials panels opens from a magnifier beside their buttons, sliding a field open at the top of the list; Escape empties it, then closes it. The cross that empties a search field is a light grey one, darker under the pointer.
 - A click on a material in the Materials panel shows its settings in the panel (its name, then its fill, then its hatch, each under its heading, under a picture of it as it is drawn), in place of a small window; the arrow at the top goes back to the list.
-- A material can be duplicated, from its settings in the Materials panel: the copy is the drawing's own, listed under Custom. One of the common materials, or the default one, that was changed has Reset, which puts it back as it comes with the app.
+- The materials that come with the app are a library: their settings show what they are made of, and change nothing, not even their name. Duplicate to edit makes a copy of your own, listed under Custom, to change as you like; your own materials can be duplicated too. The default material, once changed, has Reset.
 - Import .pat… is the last choice of the list of patterns, as it chooses one.
 
 ### Fixed

@@ -6617,6 +6617,38 @@ input[type='search']::-webkit-search-cancel-button:hover {
 }
 
 /* A material as it is drawn, at the top of its settings */
+/* What a material of the library is made of, shown and not changed: its colour, its pattern */
+.material-settings .field-value {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 24px;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.material-settings .field-value .material-color {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+
+.material-settings .field-value .pattern-picture {
+  flex: none;
+}
+
+.drill-actions .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .material-preview {
   margin: 4px 12px 2px var(--inset);
 }

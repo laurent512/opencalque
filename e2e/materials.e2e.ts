@@ -113,12 +113,15 @@ test('gives walls a material picked from the list, those that ship among them, e
   const custom = panel.locator('.material-group', { has: page.locator('.material-group-head', { hasText: 'Custom' }) })
   await expect(custom.locator('.row.material').first()).toContainText('Wattle and daub')
 
-  // One that ships comes into the drawing by its first change.
+  // One of the library is not changed: duplicated, the copy is the drawing's own, to change.
   await row('Glass').click()
+  await expect(panel.locator('.field', { hasText: 'Name' })).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Duplicate to edit' }).click()
   await panel.locator('.field', { hasText: 'Name' }).locator('input').fill('Float glass')
   await panel.locator('.field', { hasText: 'Name' }).locator('input').press('Enter')
   doc = await saved(page)
-  expect(doc.materials.glass).toMatchObject({ name: 'Float glass', pattern: { kind: 'Glass' } })
+  expect(doc.materials.glass).toBeUndefined()
+  expect(Object.values<any>(doc.materials).find((material) => material.name === 'Float glass')).toMatchObject({ pattern: { kind: 'Glass' } })
 })
 
 test('gives a floor a material, and places a table of quantities that counts the floors and follows the drawing', async ({ page }) => {
@@ -241,22 +244,29 @@ test('shows a material of a drawing made before, whose pattern was scaled and tu
   expect(doc.materials.oak.pattern).toEqual({ kind: 'Planks', family: { type: 'bond', length: 1000, height: 120, offset: 1 / 3, angle: 90 } })
 })
 
-test('duplicates a material, and puts one that ships back as it comes once it was changed', async ({ page }) => {
+test('shows a material of the library without changing it, and duplicates it to make one to change', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)
   await openEditor(page)
-  // Oak parquet, made red.
+  // Oak parquet, made red by a file.
   const plan = drawing({}, { materials: { 'oak-parquet': { id: 'oak-parquet', name: 'Oak parquet', fill: '#ff0000', pattern: { kind: 'Planks' } } } })
   await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
   await page.locator('.rail-tab[title="Materials"]').click()
   const panel = page.locator('[data-panel="materials"]')
   await panel.locator('.row.material').filter({ has: page.locator('.material-name', { hasText: /^Oak parquet$/ }) }).click()
+  // Of the library: its look is shown, nothing to change it with, not even its name.
+  await expect(panel.locator('.field', { hasText: 'Pattern' })).toContainText('Planks')
+  await expect(panel.locator('input')).toHaveCount(0)
+  await expect(panel.locator('.pattern-choice')).toHaveCount(0)
+  // Changed by the file, it is put back as it comes.
   await panel.getByRole('button', { name: 'Reset' }).click()
-  // As it ships, there is nothing to put back.
   await expect(panel.getByRole('button', { name: 'Reset' })).toHaveCount(0)
-  await panel.getByRole('button', { name: 'Duplicate' }).click()
+  await expect(panel.locator('.field', { hasText: 'Color' })).toContainText('#dcc095')
+  await panel.getByRole('button', { name: 'Duplicate to edit' }).click()
+  // The copy is the drawing's own: changed, and deleted, as any of its own.
   await expect(panel.locator('.drill-title')).toHaveText('Oak parquet (copy)')
-  // A copy is the drawing's own: it has nothing to put back, and may be deleted.
+  await expect(panel.locator('.field', { hasText: 'Name' }).locator('input')).toHaveValue('Oak parquet (copy)')
+  await expect(panel.locator('.pattern-choice')).toContainText('Planks')
   await expect(panel.getByRole('button', { name: 'Reset' })).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Delete' })).toHaveCount(1)
   const doc = await saved(page)

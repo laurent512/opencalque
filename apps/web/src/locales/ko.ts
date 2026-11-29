@@ -706,6 +706,8 @@ export const ko: Record<string, string> = {
   "Tufts": "풀포기",
   "Close the panel": "패널 닫기",
   "Search the materials…": "재료 검색…",
+  "A material of the library: duplicate it to make one of your own to change.": "라이브러리의 재료입니다. 복제하면 수정할 수 있는 나만의 재료가 됩니다.",
+  "Duplicate to edit": "복제하여 편집",
   "Put it back as it comes with the app": "앱에 포함된 상태로 되돌리기",
   "Pattern of a .pat file": ".pat 파일의 패턴",
   "Shapes from the plan": "도면의 도형",

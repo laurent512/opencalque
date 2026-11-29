@@ -2,7 +2,7 @@ import { ChevronDown, ChevronLeft, Copy, Plus, RotateCcw, Trash2 } from 'lucide-
 import { DEFAULT_MATERIAL, newId, nodePrimitives, primitiveOutlines, shapesFamily, WALL_FILL, type Document, type Material, type Op } from '@opencalque/core'
 import { registry } from '../extensions'
 import { ColorChoice } from '../ColorChoice'
-import { FillSwatch, HatchPreview, HatchRows } from '../FillChoice'
+import { FillSwatch, hatchName, HatchPreview, HatchRows, PatternPicture } from '../FillChoice'
 import { t, tn } from '../i18n'
 import { CATEGORY_ORDER, categoryOf, materialInOps, shippedMaterial, shippedNotIn } from '../materials'
 import { apply, useSettledDoc, useStore } from '../store'
@@ -196,7 +196,12 @@ function MaterialList() {
   )
 }
 
-/** The settings of a material, each change applied at once: its name, its colour, and its pattern with how it is drawn. */
+/**
+ * The settings of a material, each change applied at once: its name, its colour, and its pattern
+ * with how it is drawn. One of the library, that ships, is shown and not changed (the owner's
+ * choice: the library is the app's): Duplicate to edit makes a copy of the drawing's own, which is.
+ * The default material, the drawing's own setting for walls of none, is changed in place.
+ */
 function MaterialSettings({ id }: { id: string }) {
   const own = useStore((s) => s.doc.materials?.[id])
   const shipped = shippedMaterial(id)
@@ -207,6 +212,7 @@ function MaterialSettings({ id }: { id: string }) {
   const { walls, floors } = usesOf(doc, id)
   const back = () => useDrill.setState({ material: null })
   const factory = factoryOf(id, own)
+  const library = !!shipped && !isDefault
   return (
     <section className="section untitled material-settings">
       <div className="drill-head">
@@ -219,15 +225,45 @@ function MaterialSettings({ id }: { id: string }) {
       <div className="material-preview">
         <HatchPreview pattern={material?.pattern && material.pattern.kind !== 'None' ? material.pattern : undefined} background={material?.fill ?? WALL_FILL} />
       </div>
-      {!isDefault && material && <Field label={t('Name')} value={material.name} onCommit={(name: string) => name.trim() && change(id, { name: name.trim() })} />}
-      {/* What is the material's and what is its hatch's, each under its heading: an opacity after the material's colour was taken for the material's. */}
-      <h4 className="settings-heading">{t('Fill')}</h4>
-      <div className="field">
-        <span>{t('Color')}</span>
-        <ColorChoice stored={material?.fill} fallback={WALL_FILL} unset={t('white')} commit={(fill) => change(id, { fill: fill as string | undefined })} />
-      </div>
-      <h4 className="settings-heading">{t('Hatch')}</h4>
-      <HatchRows none value={material?.pattern} onChange={(pattern) => change(id, { pattern })} />
+      {library && material ? (
+        <>
+          <p className="hint">{t('A material of the library: duplicate it to make one of your own to change.')}</p>
+          <h4 className="settings-heading">{t('Fill')}</h4>
+          <div className="field">
+            <span>{t('Color')}</span>
+            <span className="field-value">
+              <i className="material-color" style={{ background: material.fill ?? WALL_FILL }} />
+              {material.fill ?? t('white')}
+            </span>
+          </div>
+          <h4 className="settings-heading">{t('Hatch')}</h4>
+          <div className="field">
+            <span>{t('Pattern')}</span>
+            <span className="field-value">
+              {material.pattern && material.pattern.kind !== 'None' ? (
+                <>
+                  <PatternPicture pattern={material.pattern} />
+                  {hatchName(material.pattern)}
+                </>
+              ) : (
+                t('None')
+              )}
+            </span>
+          </div>
+        </>
+      ) : (
+        <>
+          {!isDefault && material && <Field label={t('Name')} value={material.name} onCommit={(name: string) => name.trim() && change(id, { name: name.trim() })} />}
+          {/* What is the material's and what is its hatch's, each under its heading: an opacity after the material's colour was taken for the material's. */}
+          <h4 className="settings-heading">{t('Fill')}</h4>
+          <div className="field">
+            <span>{t('Color')}</span>
+            <ColorChoice stored={material?.fill} fallback={WALL_FILL} unset={t('white')} commit={(fill) => change(id, { fill: fill as string | undefined })} />
+          </div>
+          <h4 className="settings-heading">{t('Hatch')}</h4>
+          <HatchRows none value={material?.pattern} onChange={(pattern) => change(id, { pattern })} />
+        </>
+      )}
       {isDefault ? (
         <p className="hint">{t('What walls are made of until they are given a material. It cannot be deleted.')}</p>
       ) : (
@@ -237,10 +273,10 @@ function MaterialSettings({ id }: { id: string }) {
       )}
       {material && (
         <div className="drill-actions">
-          <button className="text-button drill-action" onClick={() => duplicate(material)}>
-            <Copy size={13} /> {t('Duplicate')}
+          <button className={library ? 'pill drill-action' : 'text-button drill-action'} onClick={() => duplicate(material)}>
+            <Copy size={13} /> {library ? t('Duplicate to edit') : t('Duplicate')}
           </button>
-          {/* One that ships, or the default, changed since it came: put back as it was. */}
+          {/* One that ships changed by a file or an agent, or the default changed: put back as it was. */}
           {factory && (
             <button className="text-button drill-action" title={t('Put it back as it comes with the app')} onClick={() => change(id, factory)}>
               <RotateCcw size={13} /> {t('Reset')}

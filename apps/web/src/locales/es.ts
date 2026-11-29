@@ -706,6 +706,8 @@ export const es: Record<string, string> = {
   "Tufts": "Matas",
   "Close the panel": "Cerrar el panel",
   "Search the materials…": "Buscar un material…",
+  "A material of the library: duplicate it to make one of your own to change.": "Un material de la biblioteca: duplícalo para tener uno propio que puedas modificar.",
+  "Duplicate to edit": "Duplicar para modificar",
   "Put it back as it comes with the app": "Dejarlo como viene con la aplicación",
   "Pattern of a .pat file": "Patrón de un archivo .pat",
   "Shapes from the plan": "Formas del plano",

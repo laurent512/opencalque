@@ -706,6 +706,8 @@ export const tr: Record<string, string> = {
   "Tufts": "Tutam",
   "Close the panel": "Paneli kapat",
   "Search the materials…": "Malzeme ara…",
+  "A material of the library: duplicate it to make one of your own to change.": "Kütüphaneden bir malzeme: değiştirebileceğiniz kendi malzemeniz için çoğaltın.",
+  "Duplicate to edit": "Düzenlemek için çoğalt",
   "Put it back as it comes with the app": "Uygulamayla geldiği hâline döndür",
   "Pattern of a .pat file": ".pat dosyasından desen",
   "Shapes from the plan": "Plandaki şekiller",
