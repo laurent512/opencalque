@@ -231,7 +231,7 @@ test('opens a drawing that needs repairs, and says so; refuses one from a newer 
   await expect(objectRows(page)).toHaveCount(2)
 })
 
-test('pastes where one is looking: a cut thing back in place, a copy beside it, else in the middle of the view', async ({ page, context }) => {
+test('pastes where one is looking: a cut thing back in place, a copy beside it, else in the middle of the view', { tag: '@clipboard' }, async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await startWith(page)
   await openEditor(page)
@@ -267,7 +267,7 @@ test('pastes where one is looking: a cut thing back in place, a copy beside it, 
   expect(pasted).toBeLessThan(-4000)
 })
 
-test('pastes a picture copied in another program as it is, rather than what was copied here before', async ({ page, context }) => {
+test('pastes a picture copied in another program as it is, rather than what was copied here before', { tag: '@clipboard' }, async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await startWith(page)
   await recordSaves(page)
@@ -1842,7 +1842,7 @@ test('with Shift, a dimension keeps level and stops on the line it crosses', asy
   await expect(field('Y2')).toHaveValue(/^1\s?300$/)
 })
 
-test('takes a thing out of a component: cut inside it, pasted on the page where the component drew it', async ({ page, context }) => {
+test('takes a thing out of a component: cut inside it, pasted on the page where the component drew it', { tag: '@clipboard' }, async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await startWith(page)
   await openEditor(page)
@@ -1922,7 +1922,7 @@ test('shows the way into a group and a component in it, and goes back out to any
   await expect(left).toHaveText([/Group/])
 })
 
-test('puts what is cut and pasted on top of what it was under', async ({ page, context }) => {
+test('puts what is cut and pasted on top of what it was under', { tag: '@clipboard' }, async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await startWith(page)
   await openEditor(page)

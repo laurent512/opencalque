@@ -17,7 +17,12 @@ export default defineConfig({
     baseURL: 'http://localhost:4173',
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1400, height: 900 } } }],
+  projects: [
+    { name: 'chromium', grepInvert: /@clipboard/, use: { ...devices['Desktop Chrome'], viewport: { width: 1400, height: 900 } } },
+    // The tests that paste from the system clipboard, which every browser of the run shares: alone,
+    // after the others and one after the other, or a picture another test put there is pasted instead.
+    { name: 'clipboard', grep: /@clipboard/, dependencies: ['chromium'], fullyParallel: false, use: { ...devices['Desktop Chrome'], viewport: { width: 1400, height: 900 } } },
+  ],
   webServer: {
     command: 'pnpm --filter @opencalque/web preview --port 4173 --strictPort',
     url: 'http://localhost:4173',
