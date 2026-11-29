@@ -22,6 +22,29 @@ test('draws a wall, undoes and redoes it', async ({ page }) => {
   await expect(objectRows(page)).toHaveCount(1)
 })
 
+test('writes the empty first drawing in the unit chosen in the welcome window, and a drawing begun in its own', async ({ page }) => {
+  await startWith(page, { showWelcome: true, unit: 'ft-in' })
+  await recordSaves(page)
+  await openEditor(page)
+  const welcome = page.locator('.dialog.welcome')
+  const settings = async () => {
+    const count: number = await page.evaluate(() => (window as any).saves.length)
+    await page.keyboard.press('Control+s')
+    await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(count + 1)
+    return JSON.parse(await page.evaluate(() => (window as any).saves.at(-1))).settings ?? {}
+  }
+  await pickIn(page, welcome.getByRole('combobox', { name: 'Unit' }), 'Centimetres (cm)')
+  await page.keyboard.press('Escape')
+  await expect(welcome).toHaveCount(0)
+  // Saved, it is no longer a drawing nobody started: a unit chosen now leaves it as it is.
+  expect((await settings()).system).toBeUndefined()
+  await drawWall(page, [300, 300], [700, 300])
+  await page.keyboard.press('Control+,')
+  await pickIn(page, page.getByRole('combobox', { name: 'Unit' }), 'Feet (ft)')
+  await page.keyboard.press('Escape')
+  expect((await settings()).system).toBeUndefined()
+})
+
 test('saves a drawing, then saves each change by itself', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)

@@ -462,6 +462,19 @@ export function layerHere(s: Pick<State, 'doc' | 'scope' | 'activeLayer'> = get(
 export const isDirty = (s: State = get()) => (s.base ?? s.doc) !== s.saved
 
 /**
+ * Applies `ops` to a drawing nothing has been done to yet (never saved or opened from a file, no
+ * step to undo), as if it had been made so: it takes no step of undo and leaves nothing to save.
+ * False, and nothing changed, for any other drawing.
+ */
+export function amendUntouched(ops: Op[]): boolean {
+  const s = get()
+  if (ops.length === 0 || s.file || s.past.length > 0 || s.future.length > 0 || isDirty(s)) return false
+  const doc = applyOps(s.doc, ops)
+  set({ doc, saved: doc })
+  return true
+}
+
+/**
  * The drawing as it goes into its file: with the layer in use, so that it opens on it, unless that
  * is the first, on which it opens anyway. This is a copy made for writing and never the document:
  * choosing a layer is not an edit, and neither takes a step of undo nor counts as a change to save.

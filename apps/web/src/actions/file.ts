@@ -1,4 +1,4 @@
-import { applyOps, componentsOf, createDocument, dxfOps, freeComponentName, importComponents, NewerFormatError, parseDocument, pdfFontCharacters, quantities, quantitiesCsv, readDocument, serializeDocument, settingsOf, svgBox, toDXF, toPDF, toSVG, type Document, type Op, type QuantityLabels } from '@opencalque/core'
+import { applyOps, componentsOf, createDocument, drawingSettingsOps, dxfOps, freeComponentName, importComponents, NewerFormatError, parseDocument, pdfFontCharacters, quantities, quantitiesCsv, readDocument, serializeDocument, settingsOf, svgBox, toDXF, toPDF, toSVG, type Document, type Op, type QuantityLabels } from '@opencalque/core'
 import { abortable } from '../abortable'
 import { showPanel } from '../dock'
 import { registry } from '../extensions'
@@ -8,7 +8,7 @@ import { platform, type OpenedFile } from '../platform'
 import { usePrefs } from '../prefs'
 import { recoverable } from '../recovery'
 import { hideSplash } from '../splash'
-import { apply, cancel, forFile, isDirty, loadDocument, select, useStore } from '../store'
+import { amendUntouched, apply, cancel, forFile, isDirty, loadDocument, select, useStore } from '../store'
 import { newDrawingSettings } from '../units'
 import { toast, useWindows } from '../windows'
 import { baseName, guarded } from './common'
@@ -31,6 +31,21 @@ export function blankDocument(): Document {
     { op: 'update_layer', id: 'layer_1', patch: { name: t('Layer {n}', { n: 1 }) } },
     { op: 'set_document', settings: newDrawingSettings() },
   ])
+}
+
+/**
+ * Makes a drawing nobody has started yet (nothing drawn in it, never saved, nothing undone) write
+ * its numbers as the user now reads them, after the unit, the decimal mark or the language changed.
+ * The first drawing is made at start, before the welcome window asks for the unit, in the unit
+ * guessed from the system's language: chosen there, metres or feet would otherwise not reach it.
+ */
+export function followNumbers(): void {
+  const { doc } = get()
+  if (Object.values(doc.nodes).some((node) => node.type !== 'page') || Object.keys(doc.nodes).length > 1) return
+  const made = newDrawingSettings()
+  const wanted = { system: made.system ?? ('metric' as const), decimal: made.decimal ?? ('.' as const) }
+  const now = settingsOf(doc)
+  if (wanted.system !== now.system || wanted.decimal !== now.decimal) amendUntouched(drawingSettingsOps(doc, wanted))
 }
 
 export function newDocument(): void {

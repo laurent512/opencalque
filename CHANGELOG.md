@@ -8,6 +8,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ### Fixed
 - While a line, a curve or a spline is drawn, the point being placed shows what it snaps to, as before the first click, and snaps to the points the line has placed so far (and the stretches between them, for a straight line): it snapped without showing it, and never to the line itself.
+- The empty drawing the app starts with writes its areas and lengths in the unit chosen in the welcome window or the preferences: chosen there after a first guess in feet, centimetres or metres still gave rooms in ft² (a drawing begun keeps its own, in File › Drawing settings › Units).
 
 ## 2.5.0 — 2026-11-29
 

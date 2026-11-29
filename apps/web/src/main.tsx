@@ -1,7 +1,7 @@
 import './migrate'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { blankDocument } from './actions'
+import { blankDocument, followNumbers } from './actions'
 import { App } from './App'
 import { Guard } from './Guard'
 import { setLanguage } from './i18n'
@@ -28,6 +28,10 @@ startUpdates()
 startAgentBridge()
 if (platform.secrets) void keepKeysIn(platform.secrets)
 loadDocument(blankDocument(), null)
+// A unit chosen in the welcome window, or later, reaches the empty drawing made here (`followNumbers`).
+usePrefs.subscribe((now, before) => {
+  if (now.unit !== before.unit || now.decimal !== before.decimal || now.language !== before.language) followNumbers()
+})
 
 /** Rebuilds the whole interface when the language or the unit changes; drawing and settings live outside it. */
 function Root() {
