@@ -8,7 +8,7 @@ Last updated: 2026-11-11 (after 1.8.0).
 
 ### Drawing
 - Lines, rectangles, ellipses and arcs (an ellipse with a start and an end angle), polylines and polygons, straight or curved through their points, text. The Curved line tool draws the curve as its points are clicked; the Spline tool (`Shift+B`) a curve its points pull, as CAD programs draw a spline by its control points (a clamped cubic B-spline), its control polygon shown while it is selected; the Arc tool draws an arc by its two ends and a point it goes through, or a typed radius; the Circle tool a circle by its centre and a point it goes through, or a typed radius.
-- **Extend**: the end of a line, a polyline or a wall clicked runs straight on to the next thing in its way (for a wall, the next wall), and again to the one after. **Fillet**: two lines clicked meet at their corner, each cut back or carried on to it, or are joined by an arc of a typed radius.
+- **Extend**: the end of a line, a polyline or a wall clicked runs straight on to the next thing in its way (for a wall, the next wall), and again to the one after. **Fillet**: two lines, or two straight walls, clicked meet at their corner, each cut back or carried on to it, or are joined by an arc of a typed radius (between walls, a curved wall like the first). A polyline is taken apart into lines first.
 - **Join** (Object › Join lines end to end): the selected lines and polylines whose ends meet become one polyline for each run they make, whichever way each was drawn, closed when the run comes back to its start. **Explode** (Object › Explode into lines): a polyline, a polygon or a rectangle taken apart into a line for each side; groups and components are taken apart by Ungroup, parametric objects by Vectorize.
 - **Offset**: a parallel copy of a wall, a line, a polyline, a curve, a rectangle, a circle or an arc, at a typed distance or where the pointer says. A wall's copy is a wall like it, its line that far from the first, a curved one round the same centre.
 - **Selecting by a box**, as in CAD: dragged to the right it takes what is wholly inside it; dragged to the left, green and dashed, what it touches, by what is drawn rather than by the box around it.
@@ -157,7 +157,7 @@ Agreed with the owner in October 2026. The first was built straight away.
 - ~~Eyedropper~~ (done)
 - ~~Fills made of a picture~~ (done: a picture is a pattern, laid in rows, sized, moved along and turned, #49)
 - ~~A pattern builder: hatches from families with their sizes, from shapes drawn and selected, and read from .pat files~~ (done: set where a hatch is used, in the fill or the material). Next, a material's pattern where it is cut told apart from its surface (a floor seen from above, a wall in elevation); fills of colour in the cells of a tile, and joints of a width (two lines); the .pat file of a pattern written out
-- ~~Trim for lines~~ (done: the trim tool, for walls, lines and polylines); ~~extend and fillet for lines~~ (done: extend for lines, polylines and walls; fillet for straight lines, not yet polylines or walls)
+- ~~Trim for lines~~ (done: the trim tool, for walls, lines and polylines); ~~extend and fillet for lines~~ (done: extend for lines, polylines and walls; fillet for straight lines and straight walls, not yet polylines)
 - ~~Offset~~ (done: the offset tool, for walls, lines, polylines, curves, rectangles, circles and arcs; not groups or other ellipses, and a shape that would fold over itself is refused rather than trimmed)
 
 **Import and sharing**
@@ -177,7 +177,7 @@ Not ranked within an area.
 **Drawing and editing**
 - ~~Rich text~~ (done: parts of a text in other sizes, weights, slants and colours); angular and radius dimensions; dimensions that follow what they measure.
 - Dimensions written as DIN 1356-1 has them, in metres from 1 m and centimetres below, the millimetres raised (2,01⁵, 36⁵), as a unit of dimension styles; a chain of dimensions made by drawing a line across walls, through every face and opening it crosses (asked for in #38).
-- ~~Extend and fillet for plain lines~~ (done); fillet for polylines and walls; extending to circles and arcs; boolean operations on shapes.
+- ~~Extend and fillet for plain lines~~ (done), ~~fillet for walls~~ (done); fillet for polylines (they hold no arc); extending to circles and arcs; boolean operations on shapes.
 - Construction lines: endless lines through two points to draw against, never printed (asked for in #17).
 - Smart guides while drawing and resizing; snapping to tangents and the quarter points of circles.
 - ~~Select similar; select by layer or type~~ (done, and by material); find and replace text.

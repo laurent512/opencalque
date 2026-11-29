@@ -8,6 +8,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ### Improved
 - A command can have several keyboard shortcuts: the + beside its shortcut, in Preferences › Keyboard shortcuts or the command list, gives it one more, and Backspace on one takes only that one away. A key another command has is no longer taken from it at once: a message says which command has it, and pressing the key again takes it.
+- Fillet (`Shift+F`) works on walls: two straight walls clicked meet at their corner, joined, or, with a radius typed, are joined by a curved wall of that radius, of the thickness and material of the first. On a polyline, it says to take it apart into lines first (Object › Explode into lines).
 
 ### Fixed
 - While a line, a curve or a spline is drawn, the point being placed shows what it snaps to, as before the first click, and snaps to the points the line has placed so far (and the stretches between them, for a straight line): it snapped without showing it, and never to the line itself.

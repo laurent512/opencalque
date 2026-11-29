@@ -6,29 +6,36 @@ import { cross, dot, tidy } from './walls/course'
 /*
  * The fillet tool, as in CAD: two lines made to meet. With no radius, each is cut back or carried
  * on to where they cross, which makes a clean corner; with a radius, each stops where an arc of
- * that radius, added between them, takes over.
+ * that radius, added between them, takes over. Two straight walls are made to meet the same way,
+ * along their lines (`a`-`b`, a face when they have a `justify`), the arc between them a curved
+ * wall like the first.
  */
 
-/** What can be filleted: a straight line. */
-export const canFillet = (node: Node): node is NodeOf<'line'> => node.type === 'line'
+/** What can be filleted: a straight line, or a straight wall. */
+export type Filleted = NodeOf<'line'> | NodeOf<'wall'>
+
+/** What can be filleted: a straight line, or a wall that is not curved. */
+export const canFillet = (node: Node): node is Filleted => node.type === 'line' || (node.type === 'wall' && !node.bulge)
 
 const point = (p: Vec2): Vec2 => ({ x: tidy(p.x), y: tidy(p.y) })
 
 /**
  * The operations that make `first` and `second` meet, each clicked at `at` (the part of each kept
  * is the one on the side of their crossing it was clicked on), with an arc of `radius` between
- * them when it is more than 0. The arc is a node with the id given, on the first line's layer and
- * in its look. Null when they cannot meet: lines that run side by side, or too short for the radius.
+ * them when it is more than 0. The arc is a node with the id given, on the first one's layer and
+ * in its look: between two walls, a curved wall of its thickness, material, height and side.
+ * Null when they cannot meet: lines that run side by side, too short for the radius, or a line
+ * and a wall.
  */
-export function filletOps(first: NodeOf<'line'>, firstAt: Vec2, second: NodeOf<'line'>, secondAt: Vec2, radius: number, arcId: string): Op[] | null {
-  if (first.id === second.id || !(radius >= 0)) return null
+export function filletOps(first: Filleted, firstAt: Vec2, second: Filleted, secondAt: Vec2, radius: number, arcId: string): Op[] | null {
+  if (first.id === second.id || first.type !== second.type || !(radius >= 0)) return null
   const d1 = sub(first.b, first.a)
   const d2 = sub(second.b, second.a)
   const denom = cross(d1, d2)
   if (len(d1) < 1e-9 || len(d2) < 1e-9 || Math.abs(denom) < 1e-9 * len(d1) * len(d2)) return null
   const crossing = add(first.a, scale(d1, cross(sub(second.a, first.a), d2) / denom))
   // For each line: the way from the crossing to the part kept, the end that stays, and how far it is.
-  const kept = (line: NodeOf<'line'>, at: Vec2) => {
+  const kept = (line: Filleted, at: Vec2) => {
     const dir = norm(sub(line.b, line.a))
     const along = (q: Vec2) => dot(sub(q, crossing), dir)
     // Clicked on the crossing itself: the longer part is kept.
@@ -52,7 +59,9 @@ export function filletOps(first: NodeOf<'line'>, firstAt: Vec2, second: NodeOf<'
   // The arc's middle is the point of it nearest the crossing, on the line halfway between the two.
   const halfway = norm(add(one.way, two.way))
   const centre = add(crossing, scale(halfway, radius / Math.sin(angle / 2)))
-  const arc = arcThrough(ends[0], ends[1], sub(centre, scale(halfway, radius)))
+  const middle = sub(centre, scale(halfway, radius))
+  if (first.type === 'wall') return [...ops, { op: 'add_node', node: curvedWall(first, one.moves, ends[0], ends[1], middle, arcId) }]
+  const arc = arcThrough(ends[0], ends[1], middle)
   if (!arc) return null
   const node = {
     id: arcId,
@@ -68,4 +77,19 @@ export function filletOps(first: NodeOf<'line'>, firstAt: Vec2, second: NodeOf<'
     to: arc.to,
   } as NodeInput
   return [...ops, { op: 'add_node', node }]
+}
+
+/**
+ * The curved wall from `from` to `to` through `middle`, made like `wall`, which it carries on from
+ * at its end `moved`: its line on the same side, a wall drawn by a face keeping that face.
+ */
+function curvedWall(wall: NodeOf<'wall'>, moved: 'a' | 'b', from: Vec2, to: Vec2, middle: Vec2, id: string): NodeInput {
+  const chord = sub(to, from)
+  // Positive bows to the right of the way from a to b, as seen on screen (Y down).
+  const right = norm({ x: -chord.y, y: chord.x })
+  const bulge = tidy(dot(sub(middle, scale(add(from, to), 0.5)), right))
+  // Run on from the wall's b, it goes the wall's way; from its a, the other way, and its sides swap.
+  const justify = wall.justify && wall.justify !== 'center' && moved === 'a' ? (wall.justify === 'left' ? 'right' : 'left') : wall.justify
+  const { a: _a, b: _b, bulge: _bulge, joins: _joins, edges: _edges, justify: _justify, id: _id, order: _order, name: _name, ...made } = wall
+  return { ...made, id, a: from, b: to, bulge, ...(justify ? { justify } : {}) } as NodeInput
 }

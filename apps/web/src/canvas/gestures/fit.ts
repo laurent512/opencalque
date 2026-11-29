@@ -1,4 +1,4 @@
-import { canFillet, canSplit, dist, extendOps, extendPlace, filletOps, hitTest, newId, type Node, type NodeOf, type Vec2 } from '@opencalque/core'
+import { canFillet, canSplit, dist, extendOps, extendPlace, filletOps, hitTest, newId, type Filleted, type Node, type Vec2 } from '@opencalque/core'
 import { t } from '../../i18n'
 import { cancel, commit, preview } from '../../store'
 import { formatLength } from '../../units'
@@ -7,8 +7,8 @@ import { get, type Canvas, type Move, type Press, type Shown } from '../runtime'
 
 /*
  * The tools that fit lines to one another: Extend carries the end of a line, a polyline or a wall
- * on to the next thing in its way, as Trim takes a stretch away; Fillet makes two lines meet, at
- * their crossing or, with a radius typed, by an arc between them.
+ * on to the next thing in its way, as Trim takes a stretch away; Fillet makes two lines, or two
+ * walls, meet, at their crossing or, with a radius typed, by an arc (a curved wall) between them.
  */
 
 /** The node of the drawing as it is (not as shown) under the pointer, of those `which` takes. */
@@ -52,20 +52,25 @@ export const extendDown: Press = (c, _e, _at, world) => {
 /** The radius typed for the fillet, or none: the lines then meet at a sharp corner. */
 const radius = () => get().drawLocks.a ?? 0
 
-/** What a fillet with `g`'s first line would do with the line under the pointer, or why it cannot. */
+/** What a fillet with `g`'s first line or wall would do with the one under the pointer, or why it cannot. */
 function filletAim(c: Canvas, g: GestureOf<'fillet'>, world: Vec2) {
-  const second = under(c, world, (node) => canFillet(node) && node.id !== g.first.id) as NodeOf<'line'> | null
+  const second = under(c, world, (node) => canFillet(node) && node.id !== g.first.id) as Filleted | null
   if (!second) return null
+  if (second.type !== g.first.type) return { second, ops: null, why: t('A wall is filleted with a wall, and a line with a line') }
   const ops = filletOps(g.first, g.at, second, world, radius(), newId())
-  const why = ops ? '' : filletOps(g.first, g.at, second, world, 0, '') ? t('These lines are too short for this radius') : t('These lines run side by side: they never meet')
+  const walls = second.type === 'wall'
+  const short = walls ? t('These walls are too short for this radius') : t('These lines are too short for this radius')
+  const apart = walls ? t('These walls run side by side: they never meet') : t('These lines run side by side: they never meet')
+  const why = ops ? '' : filletOps(g.first, g.at, second, world, 0, '') ? short : apart
   return { second, ops, why }
 }
 
-/** With nothing in progress: the line a click would take. */
+/** With nothing in progress: the line or wall a click would take, or why what is under the pointer cannot be. */
 export function filletHover(c: Canvas, world: Vec2, out: Shown): void {
   const line = under(c, world, canFillet)
   if (line) out.lit = line.id
-  else if (under(c, world, () => true)) out.status = t('Only straight lines can be filleted')
+  else if (under(c, world, (node) => node.type === 'polyline')) out.status = t('A polyline is filleted once taken apart into lines (Object › Explode into lines)')
+  else if (under(c, world, () => true)) out.status = t('Only straight lines and walls can be filleted')
 }
 
 export const filletMove: Move<'fillet'> = (c, g, _e, _at, world, out) => {
@@ -83,12 +88,12 @@ export const filletMove: Move<'fillet'> = (c, g, _e, _at, world, out) => {
 export const filletDown: Press = (c, _e, _at, world) => {
   const g = c.gesture
   if (g.kind !== 'fillet') {
-    const first = under(c, world, canFillet) as NodeOf<'line'> | null
+    const first = under(c, world, canFillet) as Filleted | null
     if (first) c.gesture = { kind: 'fillet', first, at: world }
     return
   }
   const aim = filletAim(c, g, world)
-  // A click on nothing, or on a line that cannot meet the first, leaves the first taken.
+  // A click on nothing, or on a line or wall that cannot meet the first, leaves the first taken.
   if (!aim?.ops) return
   if (preview(aim.ops)) commit()
   else cancel()

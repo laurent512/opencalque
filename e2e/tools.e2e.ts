@@ -503,6 +503,29 @@ test('fillets two lines into a corner, and with a radius typed into a rounded on
   expect(nodes.find((n) => n.type === 'ellipse')).toMatchObject({ cx: 2500, cy: 500, rx: 500, ry: 500 })
 })
 
+test('fillets two walls into a corner, and with a radius typed joins them by a curved wall', async ({ page }) => {
+  const at = await blank(page)
+  await drawWall(page, [320, 220], [520, 220])
+  await drawWall(page, [620, 270], [620, 420])
+  await page.keyboard.press('Shift+F')
+  await click(page, at(1000, 0))
+  await page.mouse.move(at(3000, 1500).x, at(3000, 1500).y)
+  await click(page, at(3000, 1500))
+  let walls = (await saved(page)).filter((n) => n.type === 'wall')
+  expect(walls.map((w) => [w.a, w.b])).toEqual([
+    [{ x: 0, y: 0 }, { x: 3000, y: 0 }],
+    [{ x: 3000, y: 0 }, { x: 3000, y: 2000 }],
+  ])
+  await page.keyboard.press('Control+z')
+  await page.keyboard.type('500')
+  await click(page, at(1000, 0))
+  await page.mouse.move(at(3000, 1500).x, at(3000, 1500).y)
+  await click(page, at(3000, 1500))
+  walls = (await saved(page)).filter((n) => n.type === 'wall')
+  expect(walls).toHaveLength(3)
+  expect(walls.find((w) => w.bulge)).toMatchObject({ a: { x: 2500, y: 0 }, b: { x: 3000, y: 500 }, thickness: walls[0].thickness })
+})
+
 test('carries a line on past its end once the pointer rested on it, and the next point lands on that way', async ({ page }) => {
   const at = await blank(page)
   await line(page, at(0, 0), at(1000, 300))
