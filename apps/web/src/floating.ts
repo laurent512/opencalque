@@ -38,9 +38,10 @@ export function useFloating(shown: boolean, close: () => void, field: RefObject<
       setTimeout(() => (closing.current = false), 1500)
       close()
     }
-    // Placed against the field once: when what is under it scrolls, it closes.
+    // Placed against the field once: when what is under it scrolls, it closes. A window over it
+    // scrolling its own content (a list opened from it, bringing its choice into sight) is not that.
     const onScroll = (e: Event) => {
-      if (!(e.target instanceof Element) || !popup.current?.contains(e.target)) close()
+      if (!(e.target instanceof Element) || (!popup.current?.contains(e.target) && e.target.closest(`.${FLOATING}`) === null)) close()
     }
     // Escape closes the window and goes no further: the tool in use, or the window it came from, stays.
     const onKey = (e: KeyboardEvent) => {

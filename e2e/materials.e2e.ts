@@ -241,6 +241,30 @@ test('shows a material of a drawing made before, whose pattern was scaled and tu
   expect(doc.materials.oak.pattern).toEqual({ kind: 'Planks', family: { type: 'bond', length: 1000, height: 120, offset: 1 / 3, angle: 90 } })
 })
 
+test('duplicates a material, and puts one that ships back as it comes once it was changed', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  // Oak parquet, made red.
+  const plan = drawing({}, { materials: { 'oak-parquet': { id: 'oak-parquet', name: 'Oak parquet', fill: '#ff0000', pattern: { kind: 'Planks' } } } })
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
+  await page.locator('.rail-tab[title="Materials"]').click()
+  const panel = page.locator('[data-panel="materials"]')
+  await panel.locator('.row.material').filter({ has: page.locator('.material-name', { hasText: /^Oak parquet$/ }) }).click()
+  await panel.getByRole('button', { name: 'Reset' }).click()
+  // As it ships, there is nothing to put back.
+  await expect(panel.getByRole('button', { name: 'Reset' })).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Duplicate' }).click()
+  await expect(panel.locator('.drill-title')).toHaveText('Oak parquet (copy)')
+  // A copy is the drawing's own: it has nothing to put back, and may be deleted.
+  await expect(panel.getByRole('button', { name: 'Reset' })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Delete' })).toHaveCount(1)
+  const doc = await saved(page)
+  expect(doc.materials['oak-parquet']).toMatchObject({ fill: '#dcc095', pattern: { kind: 'Planks' } })
+  const copy = Object.values<any>(doc.materials).find((material) => material.name === 'Oak parquet (copy)')
+  expect(copy).toMatchObject({ fill: '#dcc095', pattern: { kind: 'Planks' } })
+})
+
 test('drags a material from its panel onto a wall or a shape, showing it there while it is dragged', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)

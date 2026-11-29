@@ -23,8 +23,11 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Panels have no cross any more: a right-click on a panel's name, or on its icon in a rail, opens a menu that closes it (View › Panels opens it again).
 - The search of the Components and Materials panels opens from a magnifier beside their buttons, sliding a field open at the top of the list; Escape empties it, then closes it. The cross that empties a search field is a light grey one, darker under the pointer.
 - A click on a material in the Materials panel shows its settings in the panel (its name, then its fill, then its hatch, each under its heading, under a picture of it as it is drawn), in place of a small window; the arrow at the top goes back to the list.
+- A material can be duplicated, from its settings in the Materials panel: the copy is the drawing's own, listed under Custom. One of the common materials, or the default one, that was changed has Reset, which puts it back as it comes with the app.
+- Import .pat… is the last choice of the list of patterns, as it chooses one.
 
 ### Fixed
+- A list opened from a window over the editor no longer closes that window when it opens on a choice far down it: choosing a pattern again, after one at the bottom of the list, closed the fill window.
 - A material's pattern is the same size on a wall as on a floor, however large: over a floor of more than a few tens of square metres, its strokes were drawn further apart (bricks twice as long, a parquet's grain twice as wide) to stay few. On the screen, a hatch is now painted from the rectangle its pattern repeats by; exports and printing still draw it stroke by stroke, widened over a very large shape.
 - A material dropped on a floor, or chosen for it or a wall, takes off a hatch modifier it had, which went on drawing its pattern over the material's: the floors of the example drawing were hatched so, and are now of materials (oak parquet, herringbone parquet, tiles, hexagonal tiles).
 

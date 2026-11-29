@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronLeft, Copy, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { DEFAULT_MATERIAL, newId, nodePrimitives, primitiveOutlines, shapesFamily, WALL_FILL, type Document, type Material, type Op } from '@opencalque/core'
 import { registry } from '../extensions'
 import { ColorChoice } from '../ColorChoice'
@@ -64,6 +64,27 @@ function change(id: string, patch: Record<string, unknown>): void {
   const shipped = materialInOps(doc, id)
   if (shipped.length > 0) return void apply([...shipped, { op: 'update_material', id, patch: taken }])
   apply([{ op: 'add_material', material: { id, name: 'Default', ...given } }])
+}
+
+/** Makes a copy of a material, the drawing's or one that ships, as a material of the drawing's own (under Custom), and shows it. */
+function duplicate(material: Pick<Material, 'name' | 'fill' | 'pattern'>): void {
+  const id = newId('material')
+  apply([{ op: 'add_material', material: { id, name: t('{name} (copy)', { name: material.name }), ...(material.fill === undefined ? {} : { fill: material.fill }), ...(material.pattern === undefined ? {} : { pattern: material.pattern }) } }])
+  openMaterial(id)
+}
+
+/**
+ * What a material that ships is as it comes into the drawing, or the default material as it is until
+ * changed (white, unhatched), when it has been changed since: what Reset puts back. None for one as
+ * it came, and for one made in the drawing.
+ */
+function factoryOf(id: string, own: Material | undefined): Record<string, unknown> | null {
+  if (!own) return null
+  const shipped = shippedMaterial(id)
+  const factory = id === DEFAULT_MATERIAL ? { name: own.name, fill: undefined, pattern: undefined } : shipped ? { name: t(shipped.name), fill: shipped.fill, pattern: shipped.pattern } : null
+  if (!factory) return null
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+  return same(own.name, factory.name) && same(own.fill, factory.fill) && same(own.pattern, factory.pattern) ? null : factory
 }
 
 /** A material, on one row: a thumbnail of it and its name. A click shows its settings, where it is deleted; a drag gives it to what it is dropped on. */
@@ -185,6 +206,7 @@ function MaterialSettings({ id }: { id: string }) {
   const isDefault = id === DEFAULT_MATERIAL
   const { walls, floors } = usesOf(doc, id)
   const back = () => useDrill.setState({ material: null })
+  const factory = factoryOf(id, own)
   return (
     <section className="section untitled material-settings">
       <div className="drill-head">
@@ -213,11 +235,22 @@ function MaterialSettings({ id }: { id: string }) {
           {tn(walls, 'One wall is made of it.', '{n} walls are made of it.')} {tn(floors, 'One floor is made of it.', '{n} floors are made of it.')}
         </p>
       )}
-      {!isDefault && own && (
+      {material && (
         <div className="drill-actions">
-          <button className="text-button drill-action" onClick={() => remove(doc, own, back)}>
-            <Trash2 size={13} /> {t('Delete')}
+          <button className="text-button drill-action" onClick={() => duplicate(material)}>
+            <Copy size={13} /> {t('Duplicate')}
           </button>
+          {/* One that ships, or the default, changed since it came: put back as it was. */}
+          {factory && (
+            <button className="text-button drill-action" title={t('Put it back as it comes with the app')} onClick={() => change(id, factory)}>
+              <RotateCcw size={13} /> {t('Reset')}
+            </button>
+          )}
+          {!isDefault && own && (
+            <button className="text-button drill-action" onClick={() => remove(doc, own, back)}>
+              <Trash2 size={13} /> {t('Delete')}
+            </button>
+          )}
         </div>
       )}
     </section>

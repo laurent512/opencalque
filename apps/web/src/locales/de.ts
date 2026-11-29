@@ -706,6 +706,7 @@ export const de: Record<string, string> = {
   "Tufts": "Büschel",
   "Close the panel": "Bereich schließen",
   "Search the materials…": "Material suchen…",
+  "Put it back as it comes with the app": "So zurücksetzen, wie es mit der App kommt",
   "Pattern of a .pat file": "Muster aus einer .pat-Datei",
   "Shapes from the plan": "Formen aus dem Plan",
   "In the file": "In der Datei",

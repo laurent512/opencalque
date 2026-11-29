@@ -706,6 +706,7 @@ export const zh: Record<string, string> = {
   "Tufts": "草丛",
   "Close the panel": "关闭面板",
   "Search the materials…": "搜索材料…",
+  "Put it back as it comes with the app": "恢复为应用自带的样子",
   "Pattern of a .pat file": ".pat 文件中的图案",
   "Shapes from the plan": "图纸中的图形",
   "In the file": "文件中",

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Layers, Link2 } from 'lucide-react'
+import { FileUp, Layers, Link2 } from 'lucide-react'
 import { familyOfFill, fillDefinition, finestOf, ownPattern as isOwnPattern, patternDefinition, hatchStrokes, HATCH_INK, HATCH_PATTERNS, HATCH_WEIGHT, LAYER_COLOR, patternStrokes, previewOf, resolveColor, type PatternDefinition, type Pattern, type PatternFamily } from '@opencalque/core'
 import { HatchFamily, openPat, ownName, patFamily, type PatFile } from './HatchFamily'
 import { WeightChoice } from './WeightChoice'
@@ -96,6 +96,9 @@ function withSetting<K extends keyof Pattern>(pattern: Pattern, key: K, value: P
   return next
 }
 
+/** The choice in the list of patterns that reads one from a .pat file. */
+const PAT = '\u0000pat'
+
 /** The choice in the list of patterns that stands for a hatch with sizes of its own. */
 const OWN = '\u0000own'
 
@@ -106,7 +109,7 @@ const OWN = '\u0000own'
  * and leave it that pattern (the owner's choice: pebbles larger or smaller are still pebbles), those
  * of its family (`HatchFamily`) or, for a pattern with none, one size for the whole of it and its
  * angle (`spacing`, `angle`); then the colour, opacity and weight of its strokes. A .pat file gives
- * a pattern of its own, listed under its name. The Hatch page of the fill window, and the hatch of a
+ * a pattern of its own, listed under its name, from the last choice of the list. The Hatch page of the fill window, and the hatch of a
  * material, which may have none (`none`): the other rows are then left out.
  */
 export function HatchRows({ value, onChange, layer, none }: { value: Pattern | undefined; onChange: (next: Pattern | undefined) => void; layer?: LayerOption; close?: () => void; none?: boolean }) {
@@ -132,7 +135,13 @@ export function HatchRows({ value, onChange, layer, none }: { value: Pattern | u
     ...(none ? [{ value: 'None', label: t('None') }] : []),
     ...(own && value && family ? [{ value: OWN, label: ownName(family), picture: <PatternPicture pattern={value} /> }] : []),
     ...HATCH_PATTERNS.map(option),
+    // Last, a pattern read from a file: chosen, it asks for the file, and the pattern is what it read.
+    { value: PAT, label: t('Import .pat…'), picture: <FileUp size={15} strokeWidth={1.6} aria-hidden /> },
   ]
+  const importPat = async () => {
+    const opened = await openPat()
+    if (opened) take(opened)
+  }
   // A pattern of no family is only made larger or smaller as a whole, and turned; what is its own default is not stored.
   const scale = (spacing: number) => value && preset && onChange(withSetting(value, 'spacing', Math.max(finestOf(preset), spacing) === preset.spacing ? undefined : Math.max(finestOf(preset), spacing)))
   const turn = (angle: number) => value && preset && onChange(withSetting(value, 'angle', angle === (preset.angle ?? 0) ? undefined : angle))
@@ -140,7 +149,7 @@ export function HatchRows({ value, onChange, layer, none }: { value: Pattern | u
     <div className="pattern-rows">
       <label className="field">
         <span>{t('Pattern')}</span>
-        <Select className="pattern-choice" aria-label={t('Pattern')} named value={own ? OWN : (kind ?? 'None')} options={options} onChange={(next) => (next === 'None' ? onChange(undefined) : next !== OWN && choose(next))} search={t('Find a pattern')} />
+        <Select className="pattern-choice" aria-label={t('Pattern')} named value={own ? OWN : (kind ?? 'None')} options={options} onChange={(next) => (next === 'None' ? onChange(undefined) : next === PAT ? void importPat() : next !== OWN && choose(next))} search={t('Find a pattern')} />
       </label>
       {value && kind && definition?.alongWall && <p className="hint">{t('Laid across a wall, as thick as the wall is.')}</p>}
       {value && kind && family && !definition?.alongWall && <HatchFamily family={family} onChange={resize} file={file} take={take} />}
@@ -167,15 +176,6 @@ export function HatchRows({ value, onChange, layer, none }: { value: Pattern | u
           </div>
         </>
       )}
-      <div className="field">
-        <span />
-        <button type="button" className="text-button pattern-import" onClick={async () => {
-          const opened = await openPat()
-          if (opened) take(opened)
-        }}>
-          {t('Import .pat…')}
-        </button>
-      </div>
     </div>
   )
 }

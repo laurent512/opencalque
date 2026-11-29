@@ -363,8 +363,9 @@ test('hatches a shape with a pattern picked from a list showing each by its pict
   await expect(choice).toContainText('Lines')
   await choice.click()
   const options = page.getByRole('listbox').getByRole('option')
-  await expect(options).toHaveCount(20)
-  for (const option of await options.all()) expect(await option.locator('.pattern-picture path').getAttribute('d')).toMatch(/^M/)
+  // Twenty patterns, and reading one from a .pat file.
+  await expect(options).toHaveCount(21)
+  for (const option of (await options.all()).slice(0, 20)) expect(await option.locator('.pattern-picture path').getAttribute('d')).toMatch(/^M/)
   await page.getByRole('listbox').getByRole('option', { name: 'Pebbles', exact: true }).click()
   await expect(choice).toContainText('Pebbles')
   await page.keyboard.press('Escape')
@@ -410,11 +411,23 @@ test('sets a hatch whole where it is used: a preset fills in its pattern and siz
   expect(saved.patterns).toBeUndefined()
 
   // A .pat file, its lines one per row; another of its patterns may be taken instead.
-  if (!(await menu.isVisible())) {
-    await fill.click()
-  }
+  // The fill window afresh: the weight's list closed it, or is closing it.
+  await expect(page.locator('.weight-option')).toHaveCount(0)
+  if (await menu.count()) await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await fill.click()
+  await expect(menu).toBeVisible()
   const file = [';%UNITS=MM', '*MYHATCH, Two ways', '45, 0,0, 0,6', '135, 0,0, 0,6, 4,-2', '*OTHER', '0, 0,0, 0,3'].join(String.fromCharCode(10))
-  await choose(page, () => menu.getByRole('button', { name: 'Import .pat…' }).click(), 'mine.pat', file)
+  // Read from a file, the last choice of the list of patterns.
+  await choose(
+    page,
+    async () => {
+      await menu.locator('.pattern-choice').click()
+      await page.getByRole('listbox').getByRole('option', { name: 'Import .pat…' }).click()
+    },
+    'mine.pat',
+    file,
+  )
   await expect(menu.locator('.pattern-line-row:not(.head)')).toHaveCount(2)
   // A pattern of its own, under the name the file gives it.
   await expect(menu.locator('.pattern-choice')).toContainText('MYHATCH')
@@ -435,6 +448,28 @@ test('sets a hatch whole where it is used: a preset fills in its pattern and siz
   await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(3)
   saved = JSON.parse(await page.evaluate(() => (window as any).saves.at(-1)))
   expect(Object.values<any>(saved.materials)[0].pattern.family).toMatchObject({ type: 'shapes' })
+})
+
+test('keeps the fill window open as its list of patterns opens on a pattern far down it, brought into sight', async ({ page }) => {
+  await startWith(page)
+  await openEditor(page)
+  const box = (await canvas(page).boundingBox())!
+  await page.keyboard.press('r')
+  await page.mouse.click(box.x + 300, box.y + 300)
+  await page.mouse.click(box.x + 500, box.y + 400)
+  await page.keyboard.press('v')
+  await objectRows(page).first().click()
+  const fill = page.locator('[data-panel="properties"] .fill-field .fill-now')
+  const menu = page.locator('.fill-menu')
+  await fill.click()
+  await page.locator('.fill-tabs button', { hasText: 'Hatch' }).click()
+  await pickIn(page, menu.locator('.pattern-choice'), 'Hexagons')
+  await page.keyboard.press('Escape')
+  await fill.click()
+  // The list scrolls itself to Hexagons: that is no scroll of what the fill window lies over.
+  await menu.locator('.pattern-choice').click()
+  await expect(page.getByRole('listbox')).toHaveCount(1)
+  await expect(menu).toHaveCount(1)
 })
 
 test('opens the window of the next field of the bar above the tools at once, closing the one that was open', async ({ page }) => {
