@@ -7,14 +7,14 @@ import { formatFeetInches } from './imperial'
 import { applyModifiers, movedModifiers, HATCH_INK, HATCH_WEIGHT, patternStrokes } from './modifiers'
 import { patternPitch, type HatchLaid } from './patterns'
 import { fillDefinition, pictureOfFill } from './pattern-families'
-import { floorMaterialOf, wallMaterialOf } from './material-defaults'
+import { floorMaterialOf, UNSPECIFIED_WALL_FILL, wallMaterialOf } from './material-defaults'
 import { primitiveBounds, transformPrimitive, type Primitive, type TextRun } from './primitives'
 import { styledLines } from './richtext'
 import { tidy, turned, type Placing } from './similarity'
 import { sheetContentOf } from './templates'
 import type { Op } from './ops'
 import type { Registry } from './registry'
-import { DEFAULT_MATERIAL, type Asset, type Document, type DrawingSettings, type Node, type NodeOf, type NodeType, type WallEdge } from './schema'
+import { DEFAULT_MATERIAL, type Asset, type Pattern, type Document, type DrawingSettings, type Node, type NodeOf, type NodeType, type WallEdge } from './schema'
 import { DEFAULT_PAPER_SCALE, paperFormat, paperSheet } from './papers'
 import { regionPerimeter, roomAt } from './rooms'
 import { autoDimensionPrimitives, drawElevationsWith, elevationPrimitives, keptViewPatch, lineHere, lookedAt, markerPrimitives, moveViewCorner, moveViewEdge, moveViewEnd, seenArea, viewMarkers, viewPlacement, type Measure } from './elevation'
@@ -1116,7 +1116,7 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
       // Walls are painted together, those of one material as one shape; where one material meets
       // another, the line is drawn over them, and a wall over one of another material shows its
       // outline and pattern over it, as stacked (`paintOrder`, `outsideMass`).
-      const union = `wall:${wallMaterialOf(ctx.doc, node)}`
+      const union = `wall:${wallMaterialOf(ctx.doc, node) ?? ''}`
       return [
         ...pieces.map((points): Primitive => ({ kind: 'path', closed: true, union, fill: WALL_FILL, points, ...(runs ? { stroke: 'none' } : {}) })),
         ...(runs ?? []).map(({ points, edge }): Primitive => ({ kind: 'path', union, fill: 'none', points, ...look(edge === 'opening' ? undefined : node.edges?.[edge]) })),
@@ -1320,10 +1320,13 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
   const layerColor = resolveColor(ctx.doc, node.layer === undefined ? undefined : ctx.doc.layers[node.layer]?.color)
   const paint = (value: string | undefined) => resolveColor(ctx.doc, value, layerColor ?? ctx.ink ?? DEFAULT_INK)
   // A room's floor takes the colour and pattern of its material, unless it gives its own.
-  const material = node.type === 'room' ? ctx.doc.materials?.[floorMaterialOf(ctx.doc, node)] : undefined
+  const floorOf = node.type === 'room' ? floorMaterialOf(ctx.doc, node) : undefined
+  const material = floorOf ? ctx.doc.materials?.[floorOf] : undefined
   const floored = material && { ...(material.fill === undefined ? {} : { fill: material.fill }), ...(material.pattern === undefined ? {} : { pattern: material.pattern }) }
   // A wall takes the look of its material, or of the default material, unless it gives its own.
-  const made = node.type === 'wall' ? ctx.doc.materials?.[wallMaterialOf(ctx.doc, node)] : undefined
+  // A wall of no material is not specified: light grey, on the screen as on paper.
+  const wallOf = node.type === 'wall' ? wallMaterialOf(ctx.doc, node) : undefined
+  const made: { fill?: string; pattern?: Pattern } | undefined = node.type === 'wall' ? (wallOf ? ctx.doc.materials?.[wallOf] : { fill: UNSPECIFIED_WALL_FILL }) : undefined
   const walled = made && { ...(made.fill === undefined ? {} : { fill: made.fill }), ...(made.pattern === undefined ? {} : { pattern: made.pattern }) }
   // A dimension takes from its style what the style defines, and keeps what it says for itself.
   const style = node.type === 'dimension' ? styledDimension(ctx.doc, node).style : floored ? { ...floored, ...node.style } : walled ? { ...walled, ...node.style } : node.style

@@ -263,17 +263,18 @@ export function pickMaterialTool(): void {
 }
 
 /**
- * Gives the selected walls and floors the material of `source`, a wall or a room: the one it is
- * made of, its default one when it has none of its own, as shown over the pointer. Their fill of
+ * Gives the selected walls and floors the material of `source`, a wall or a room, as shown over the
+ * pointer: none, for one not specified. Their fill of
  * their own goes, as when a material is chosen.
  */
 export function pickMaterial(source: Node): void {
   const { selection, doc } = get()
-  const material = source.type === 'wall' ? wallMaterialOf(doc, source) : source.type === 'room' ? floorMaterialOf(doc, source) : undefined
-  if (material === undefined) return toast(t('Click a wall or a floor to take its material'))
+  if (source.type !== 'wall' && source.type !== 'room') return toast(t('Click a wall or a floor to take its material'))
+  // One not specified gives none.
+  const material = (source.type === 'wall' ? wallMaterialOf(doc, source) : floorMaterialOf(doc, source)) ?? null
   const targets = selection.map((id) => doc.nodes[id]).filter((node): node is Extract<Node, { type: 'wall' | 'room' }> => !!node && node.id !== source.id && (node.type === 'wall' || node.type === 'room'))
-  const ops = targets.map((node): Op => ({ op: 'update_node', id: node.id, patch: { material, ...unfilledPatch(node) } }))
-  if (ops.length > 0 && apply([...materialInOps(doc, material), ...ops])) toast(tn(ops.length, 'Material given to {n} object', 'Material given to {n} objects'))
+  const ops = targets.map((node): Op => ({ op: 'update_node', id: node.id, patch: { material, ...(material ? unfilledPatch(node) : {}) } }))
+  if (ops.length > 0 && apply([...(material ? materialInOps(doc, material) : []), ...ops])) toast(tn(ops.length, 'Material given to {n} object', 'Material given to {n} objects'))
   setTool('select')
 }
 

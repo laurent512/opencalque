@@ -46,6 +46,13 @@ function withoutTyped(prims: Primitive[], bubble: number | undefined): Primitive
   return prims.filter((p) => p.kind !== 'text' || (bubble !== undefined && ++label !== bubble))
 }
 
+/**
+ * The cursor of the eyedropper: a pipette, its tip on the point taken (bottom left), drawn in black
+ * over white so that it shows on any colour.
+ */
+const PIPETTE = '<path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/>'
+const EYEDROPPER_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="white" stroke-width="4">${PIPETTE}</g><g stroke="black" stroke-width="1.6">${PIPETTE}</g></svg>`)}") 2 22, crosshair`
+
 export function CanvasView() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const doc = useStore((s) => s.doc)
@@ -588,7 +595,7 @@ export function CanvasView() {
     }
   }, [])
 
-  const cursor = tool === 'hand' ? 'grab' : tool === 'select' ? (gripCursor ?? 'default') : 'crosshair'
+  const cursor = tool === 'hand' ? 'grab' : tool === 'select' ? (gripCursor ?? 'default') : tool === 'eyedropper' ? EYEDROPPER_CURSOR : 'crosshair'
   return (
     <canvas
       ref={canvasRef}

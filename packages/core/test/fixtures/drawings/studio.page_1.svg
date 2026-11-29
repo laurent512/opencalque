@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-1106.5 -1241.5 7603 5688" font-family="sans-serif">
 <rect x="-1106.5" y="-1241.5" width="7603" height="5688" fill="white"/>
-<path d="M-100 -100 L0 0 L100 100 L1200 100 L1200 -100 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
-<path d="M2700 -100 L2700 100 L5900 100 L6000 0 L6100 -100 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
-<path d="M6100 -100 L6000 0 L5900 100 L5900 1400 L6100 1400 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
-<path d="M6100 2600 L5900 2600 L5900 3900 L6000 4000 L6100 4100 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
-<path d="M6100 4100 L6000 4000 L5900 3900 L1900 3900 L1900 4100 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
-<path d="M1000 4100 L1000 3900 L100 3900 L0 4000 L-100 4100 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
-<path d="M-100 4100 L0 4000 L100 3900 L100 100 L0 0 L-100 -100 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
-<path d="M3650 100 L3550 100 L3550 1200 L3650 1200 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
-<path d="M3650 2000 L3550 2000 L3550 3900 L3650 3900 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
+<path d="M-100 -100 L0 0 L100 100 L1200 100 L1200 -100 Z" fill="#e4e4e4" stroke="#e4e4e4" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
+<path d="M2700 -100 L2700 100 L5900 100 L6000 0 L6100 -100 Z" fill="#e4e4e4" stroke="#e4e4e4" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
+<path d="M6100 -100 L6000 0 L5900 100 L5900 1400 L6100 1400 Z" fill="#e4e4e4" stroke="#e4e4e4" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
+<path d="M6100 2600 L5900 2600 L5900 3900 L6000 4000 L6100 4100 Z" fill="#e4e4e4" stroke="#e4e4e4" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
+<path d="M6100 4100 L6000 4000 L5900 3900 L1900 3900 L1900 4100 Z" fill="#e4e4e4" stroke="#e4e4e4" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
+<path d="M1000 4100 L1000 3900 L100 3900 L0 4000 L-100 4100 Z" fill="#e4e4e4" stroke="#e4e4e4" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
+<path d="M-100 4100 L0 4000 L100 3900 L100 100 L0 0 L-100 -100 Z" fill="#e4e4e4" stroke="#e4e4e4" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
+<path d="M3650 100 L3550 100 L3550 1200 L3650 1200 Z" fill="#e4e4e4" stroke="#e4e4e4" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
+<path d="M3650 2000 L3550 2000 L3550 3900 L3650 3900 Z" fill="#e4e4e4" stroke="#e4e4e4" stroke-width="0.8" vector-effect="non-scaling-stroke"/>
 <path d="M100 100 L1200 100 L1200 -100 L-100 -100" fill="none" stroke="#1f1f1f" stroke-width="1" vector-effect="non-scaling-stroke"/>
 <path d="M6100 -100 L2700 -100 L2700 100 L3550 100" fill="none" stroke="#1f1f1f" stroke-width="1" vector-effect="non-scaling-stroke"/>
 <path d="M3650 100 L5900 100" fill="none" stroke="#1f1f1f" stroke-width="1" vector-effect="non-scaling-stroke"/>

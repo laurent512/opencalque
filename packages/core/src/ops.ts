@@ -68,7 +68,7 @@ export type Op =
   | { op: 'update_preset'; id: string; patch: Record<string, unknown> }
   | { op: 'remove_preset'; id: string }
   | { op: 'add_asset'; asset: Omit<Asset, 'id'> & { id?: string } }
-  | { op: 'set_document'; name?: string; info?: Record<string, string | null>; settings?: { system?: 'metric' | 'imperial' | null; decimal?: '.' | ',' | null; titleBlock?: { layout?: 'corner' | 'strip'; labels?: Record<string, string> } | null; grid?: { spacing: number; divisions?: number } | null; site?: { latitude: number; longitude: number; timeZone?: string } | null; defaults?: { walls?: string; floors?: string } | null } }
+  | { op: 'set_document'; name?: string; info?: Record<string, string | null>; settings?: { system?: 'metric' | 'imperial' | null; decimal?: '.' | ',' | null; titleBlock?: { layout?: 'corner' | 'strip'; labels?: Record<string, string> } | null; grid?: { spacing: number; divisions?: number } | null; site?: { latitude: number; longitude: number; timeZone?: string } | null } }
 
 const patch = z
   .record(z.string(), z.unknown())
@@ -130,12 +130,11 @@ export const OpSchema = z.discriminatedUnion('op', [
           titleBlock: z.object({ layout: z.enum(['corner', 'strip']).optional(), labels: z.record(z.string(), z.string()).optional() }).nullable().optional(),
           grid: z.object({ spacing: z.number(), divisions: z.number().int().optional() }).nullable().optional(),
           site: z.object({ latitude: z.number(), longitude: z.number(), timeZone: z.string().optional() }).nullable().optional(),
-          defaults: z.object({ walls: z.string().optional(), floors: z.string().optional() }).nullable().optional(),
         })
         .optional(),
     })
     .describe(
-      'Renames the document and/or changes what it says about itself ("info": project, client, address, author), shown in title blocks, and/or how it writes its numbers and lays out its title blocks ("settings": system, decimal, titleBlock), the grid the editor shows ("grid": spacing of its main lines in mm, and the divisions of each square) where the building stands, for the sun ("site": latitude, longitude, timeZone), and which materials walls and floors of none are made of ("defaults": walls, floors, ids of materials). In "info" and "settings" each key replaces that entry and a null or empty value removes it.',
+      'Renames the document and/or changes what it says about itself ("info": project, client, address, author), shown in title blocks, and/or how it writes its numbers and lays out its title blocks ("settings": system, decimal, titleBlock), the grid the editor shows ("grid": spacing of its main lines in mm, and the divisions of each square) where the building stands, for the sun ("site": latitude, longitude, timeZone). In "info" and "settings" each key replaces that entry and a null or empty value removes it.',
     ),
 ])
 
@@ -546,20 +545,11 @@ function applyOp(d: Document, op: Op, batch: Batch): void {
     case 'remove_material': {
       const material = d.materials?.[op.id]
       if (!material) throw new OpError(`Unknown material "${op.id}"`)
-      if (op.id === DEFAULT_MATERIAL) throw new OpError('The default material cannot be removed: it is what walls are made of until they are given another. Change its fill or pattern instead.')
       const { [op.id]: _, ...rest } = d.materials!
       d.materials = rest
       // Settings saved with it draw walls of the default material after, as its walls are.
       if (d.presets) d.presets = withoutPresetRef(d.presets, 'material', op.id)
-      // Nor is it a default any more: the built-in material is, for what it was the default of.
-      const defaults = d.settings?.defaults
-      if (defaults && (defaults.walls === op.id || defaults.floors === op.id)) {
-        const { walls, floors } = defaults
-        const kept = { ...(walls && walls !== op.id ? { walls } : {}), ...(floors && floors !== op.id ? { floors } : {}) }
-        const { defaults: _, ...settings } = d.settings!
-        d.settings = Object.keys(kept).length > 0 ? { ...settings, defaults: kept } : settings
-      }
-      // The walls made of it are of the default material after; a floor keeps how it looks: what the material gave it becomes its own.
+      // The walls made of it are of no material after; a floor keeps how it looks: what the material gave it becomes its own.
       for (const n of Object.values(d.nodes)) {
         if (n.type === 'wall' && n.material === op.id) {
           const { material: _, ...wall } = n
@@ -627,16 +617,8 @@ function applyOp(d: Document, op: Op, batch: Batch): void {
             else settings[key] = siteSetting(value)
             continue
           }
-          if (key === 'defaults') {
-            const given = (value ?? {}) as { walls?: unknown; floors?: unknown }
-            const defaults = Object.fromEntries((['walls', 'floors'] as const).flatMap((role) => (typeof given[role] === 'string' && given[role] ? [[role, given[role] as string]] : [])))
-            for (const id of Object.values(defaults)) if (!d.materials?.[id]) throw new OpError(`Unknown material "${id}": add it before making it a default.`)
-            if (Object.keys(defaults).length > 0) settings[key] = defaults
-            else delete settings[key]
-            continue
-          }
           const allowed = key === 'system' ? ['metric', 'imperial'] : key === 'decimal' ? ['.', ','] : null
-          if (!allowed) throw new OpError(`Unknown drawing setting "${key}". Use system, decimal, titleBlock, grid, site or defaults.`)
+          if (!allowed) throw new OpError(`Unknown drawing setting "${key}". Use system, decimal, titleBlock, grid or site.`)
           if (value === null || value === undefined) delete settings[key]
           else if (typeof value !== 'string' || !allowed.includes(value)) throw new OpError(`The setting "${key}" is ${allowed.map((one) => `"${one}"`).join(' or ')}, not "${String(value)}".`)
           else settings[key] = value

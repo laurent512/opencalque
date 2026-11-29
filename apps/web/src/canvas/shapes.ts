@@ -1,4 +1,4 @@
-import { add, arcThrough, DEFAULT_PAPER_SCALE, newWallMaterial, dist, len, norm, PAPER_FORMATS, paperSize, perp, rootOf, scale, sub, viewPlacement, wallArc, wallEdgeLines, wallMiddle, wallSides, type Document, type NodeInput, type NodeOf, type Op, type SnapKind, type Style, type Vec2 } from '@opencalque/core'
+import { add, arcThrough, DEFAULT_PAPER_SCALE, dist, len, norm, PAPER_FORMATS, paperSize, perp, rootOf, scale, sub, viewPlacement, wallArc, wallEdgeLines, wallMiddle, wallSides, type Document, type NodeInput, type NodeOf, type Op, type SnapKind, type Style, type Vec2 } from '@opencalque/core'
 import { dimensionToolLook } from '../actions'
 import { registry } from '../extensions'
 import { t } from '../i18n'
@@ -183,8 +183,8 @@ export function shape(tool: Tool, id: string, a: Vec2, b: Vec2, offset = 0): Nod
       return { ...common, type: 'paper', name, scale: paperScale, titleBlock: {}, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) }
     }
     case 'wall':
-      // Of the material saved settings chose, when this drawing has it; else of the drawing's default for walls.
-      return { ...common, type: 'wall', a, b, thickness: wallThickness, ...(wallMaterial && doc.materials?.[wallMaterial] ? { material: wallMaterial } : newWallMaterial(base ?? doc)) }
+      // Of the material last chosen for the tool, when this drawing has it: the choice outlives the drawing.
+      return { ...common, type: 'wall', a, b, thickness: wallThickness, ...(wallMaterial && doc.materials?.[wallMaterial] ? { material: wallMaterial } : {}) }
     case 'divider':
       return { id, parent: scope, ...layerHere(), type: 'divider', a, b }
     case 'camera': {

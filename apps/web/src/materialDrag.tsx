@@ -1,11 +1,11 @@
 import { useEffect, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
-import { arcOf, buildScene, DEFAULT_MATERIAL, hitTest, leavesOf, pointInPolygon, WALL_FILL, type Vec2, type Document, type Node, type Op, type SceneItem } from '@opencalque/core'
+import { arcOf, buildScene, hitTest, leavesOf, pointInPolygon, WALL_FILL, type Vec2, type Document, type Node, type Op, type SceneItem } from '@opencalque/core'
 import { registry } from './extensions'
 import { FillSwatch } from './FillChoice'
 import { t } from './i18n'
-import { materialInOps, materialLook, materialName, unfilledPatch } from './materials'
+import { materialChoices, materialInOps, materialLook, unfilledPatch } from './materials'
 import { cancel, commit, preview, useStore } from './store'
 import { toWorld } from './view'
 
@@ -174,11 +174,11 @@ export function pressMaterial(e: ReactPointerEvent, material: string, name: stri
  * What the eyedropper of a material would take, over the wall or floor under the pointer: its
  * material's id, and where the pointer is on the screen. Null over nothing that has one.
  */
-const useEyedropped = create<{ eyed: { material: string; x: number; y: number } | null }>(() => ({ eyed: null }))
+const useEyedropped = create<{ eyed: { material: string; of: 'walls' | 'floors'; x: number; y: number } | null }>(() => ({ eyed: null }))
 
-/** Shows, over the pointer, the material the eyedropper would take there; `material` undefined over nothing that has one. */
-export function showEyedropped(material: string | undefined, x: number, y: number): void {
-  useEyedropped.setState({ eyed: material === undefined ? null : { material, x, y } })
+/** Shows, over the pointer, the material the eyedropper would take there ('' for none, of walls or of floors); nothing over what has none. */
+export function showEyedropped(taken: { material: string; of: 'walls' | 'floors' } | undefined, x: number, y: number): void {
+  useEyedropped.setState({ eyed: taken ? { ...taken, x, y } : null })
 }
 
 /**
@@ -197,12 +197,13 @@ export function EyedroppedMaterial() {
     return () => window.removeEventListener('pointermove', leave, true)
   }, [taking])
   if (!eyed || !taking) return null
-  const look = materialLook(doc, eyed.material)
+  // Not specified, as the lists of materials show it.
+  const look = materialChoices(doc, eyed.of).find((one) => one.id === eyed.material)
   if (!look) return null
   return createPortal(
     <div className="carried-material eyedropped" style={{ left: eyed.x + 10, top: eyed.y - 36 }} aria-hidden>
-      <FillSwatch wide fill={look.fill ?? WALL_FILL} pattern={look.pattern} />
-      <span>{materialName({ id: eyed.material, name: look.name })}</span>
+      <FillSwatch wide fill={look.fill} pattern={look.pattern} />
+      <span>{look.name}</span>
     </div>,
     document.body,
   )

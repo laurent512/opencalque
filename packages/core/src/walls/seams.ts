@@ -26,7 +26,7 @@ const SKEW = MEET_SKEW
 const SHORT = 0.01
 
 /** What a wall is made of, as far as telling materials apart goes: its material, or none for the default one. */
-const madeOf = (doc: Document, wall: Wall) => wallMaterialOf(doc, wall)
+const madeOf = (doc: Document, wall: Wall) => wallMaterialOf(doc, wall) ?? ''
 
 /**
  * The stretches of a wall's outline that lie along the outline of an earlier wall of another

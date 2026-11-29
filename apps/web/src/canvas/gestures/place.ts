@@ -1,4 +1,4 @@
-import { canSplit, DEFAULT_SITE, floorMaterialOf, newFloorMaterial, wallMaterialOf, hitTest, newId, rootOf, outerFaces, outerSide, roomAt, roomFaces, roomViews, snapMountToWall, snapOpeningToWall, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
+import { canSplit, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, rootOf, outerFaces, outerSide, roomAt, roomFaces, roomViews, snapMountToWall, snapOpeningToWall, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
 import { libraryOps, pickMaterial, pickStyle } from '../../actions'
 import { floorAt, showEyedropped } from '../../materialDrag'
 import { toast } from '../../windows'
@@ -214,16 +214,16 @@ function fromLibrary(doc: Document, placing: Extract<Placing, { type: 'library' 
 export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
   const s = get()
   if (s.tool === 'eyedropper' && s.eyedropMaterial) {
-    // The material that a click would take, over the pointer: of a wall or of the floor under it, the default one for one of none.
+    // The material that a click would take, over the pointer: of a wall or of the floor under it, or that it is not specified.
     const taken = materialUnder(c, world)
-    showEyedropped(taken && (taken.type === 'wall' ? wallMaterialOf(s.doc, taken) : floorMaterialOf(s.doc, taken)), e.clientX, e.clientY)
+    showEyedropped(taken && { material: (taken.type === 'wall' ? wallMaterialOf(s.doc, taken) : floorMaterialOf(s.doc, taken)) ?? '', of: taken.type === 'wall' ? 'walls' : 'floors' }, e.clientX, e.clientY)
   } else if (s.tool === 'room') {
     // A room is offered wherever the pointer is inside closed walls, as it would be: floor, name and area.
     const before = s.base ?? s.doc
     if (roomAt(before, s.scope, world)) {
       const count = Object.values(before.nodes).filter((n) => n.type === 'room').length
       const name = t('Room {n}', { n: String(count + 1).padStart(2, '0') })
-      out.previewed = preview([{ op: 'add_node', node: { id: c.placed, type: 'room', parent: s.scope, ...layerHere(s), name, x: Math.round(world.x), y: Math.round(world.y), ...newFloorMaterial(before) } }])
+      out.previewed = preview([{ op: 'add_node', node: { id: c.placed, type: 'room', parent: s.scope, ...layerHere(s), name, x: Math.round(world.x), y: Math.round(world.y) } }])
     } else {
       cancel()
       out.status = t('No closed space here: the walls around it must meet all the way round')

@@ -238,7 +238,7 @@ describe('in a file', () => {
   it('make a drawing of version 4, which says the version before while it has none, for the versions before them', () => {
     // Version 5 came after them, with the office chair apart from the desk: a drawing without desks
     // does not need it; 6 with viewpoints, which it has none of; 7 with splines; 8 with suns; and 9 with pictures as patterns.
-    expect(FORMAT_VERSION).toBe(9)
+    expect(FORMAT_VERSION).toBe(10)
     expect(JSON.parse(serializeDocument(linked())).version).toBe(4)
     expect(JSON.parse(serializeDocument(room())).version).toBe(2)
     expect(parseDocument(JSON.parse(serializeDocument(linked()))).nodes.l1).toEqual(linked().nodes.l1)

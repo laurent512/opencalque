@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { applyEdit, applyOps, newFloorMaterial, span, createDocument, holdsChildren, layerIn, layersOf, newId, pagesOf, roomsAfterEdit, type Document, type NodeInput, type NodeOf, type Op, type Pattern, type Vec2, wallEndsAt } from '@opencalque/core'
+import { applyEdit, applyOps, span, createDocument, holdsChildren, layerIn, layersOf, newId, pagesOf, roomsAfterEdit, type Document, type NodeInput, type NodeOf, type Op, type Pattern, type Vec2, wallEndsAt } from '@opencalque/core'
 import { registry } from './extensions'
 import { t } from './i18n'
 import { usePrefs } from './prefs'
@@ -138,7 +138,7 @@ interface ToolSettings {
   wallThickness: number
   /** Where the points clicked with the wall tool lie on the wall: along its middle, or along its left or right face as it is drawn. */
   wallJustify: 'left' | 'center' | 'right'
-  /** The material saved settings of the wall tool chose, by its id; null to draw walls of the drawing's default. Left out of a drawing that does not have it. */
+  /** The material last chosen for the wall tool (in its bar, or by saved settings), by its id; null for none, walls not specified. Left out of a drawing that does not have it. */
   wallMaterial: string | null
   /** The eyedropper takes only a material (started beside a Material choice), not a whole look. Any change of tool ends it. */
   eyedropMaterial: boolean
@@ -317,7 +317,7 @@ function appliedNow(doc: Document, ops: Op[]): { doc: Document; ops: Op[] } {
   const count = Object.values(done.doc.nodes).filter((n) => n.type === 'room').length
   const layer = layerHere({ doc: done.doc, scope: s.scope, activeLayer: s.activeLayer })
   const rooms = spots.map(
-    (p, i): Op => ({ op: 'add_node', node: { id: newId(), type: 'room', parent: s.scope, ...layer, name: t('Room {n}', { n: String(count + i + 1).padStart(2, '0') }), x: p.x, y: p.y, ...newFloorMaterial(done.doc) } as NodeInput }),
+    (p, i): Op => ({ op: 'add_node', node: { id: newId(), type: 'room', parent: s.scope, ...layer, name: t('Room {n}', { n: String(count + i + 1).padStart(2, '0') }), x: p.x, y: p.y } as NodeInput }),
   )
   const follow: Op[] = [...moved.map(({ id, x, y }): Op => ({ op: 'update_node', id, patch: { x, y } })), ...rooms]
   return { doc: applyOps(done.doc, follow), ops: [...done.ops, ...follow] }

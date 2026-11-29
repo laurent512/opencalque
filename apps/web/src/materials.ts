@@ -1,4 +1,4 @@
-import { DEFAULT_MATERIAL, FLOOR_MATERIAL, ROOM_FILL, WALL_FILL, type Document, type Material, type Node, type Op, type Pattern, type Style } from '@opencalque/core'
+import { ROOM_FILL, UNSPECIFIED_WALL_FILL, type Document, type Material, type Node, type Op, type Pattern, type Style } from '@opencalque/core'
 import { msg, t } from './i18n'
 
 /*
@@ -110,19 +110,8 @@ const shippedById = new Map(SHIPPED_MATERIALS.map((material) => [material.id, ma
 /** A material that ships, by its id. */
 export const shippedMaterial = (id: string): ShippedMaterial | undefined => shippedById.get(id)
 
-/**
- * The materials every drawing has, built in: masonry, which walls are made of until the drawing
- * makes another their default (white), and screed, which floors are (the light tint of rooms). Each is drawn as
- * here until it is changed, which puts it in the drawing's materials; neither can be deleted.
- */
-export const BUILT_IN: Record<string, { name: string; fill: string }> = {
-  // Named as materials are, by what they are (the owner's choice): a wall not said is masonry, a floor not said a screed.
-  [DEFAULT_MATERIAL]: { name: msg('Masonry'), fill: WALL_FILL },
-  [FLOOR_MATERIAL]: { name: msg('Screed'), fill: ROOM_FILL },
-}
-
-/** Whether a material is one of those every drawing has (`BUILT_IN`). */
-export const isBuiltIn = (id: string): boolean => Object.hasOwn(BUILT_IN, id)
+/** What the lists of materials offer first, by this id: no material, the wall or floor not specified yet. */
+export const UNSPECIFIED = ''
 
 /**
  * The name a material goes by in the editor: one of the library, its name there in the user's
@@ -130,8 +119,6 @@ export const isBuiltIn = (id: string): boolean => Object.hasOwn(BUILT_IN, id)
  * made in another language would show it in that one); else the name it was given.
  */
 export function materialName(material: { id: string; name: string }): string {
-  // A built-in one goes by the name it was given; "Default" was what the one of walls was called before it had a name, and "Wall" and "Floor" while it was named by its role.
-  if (isBuiltIn(material.id)) return material.name && !['Default', 'Wall', 'Floor'].includes(material.name) ? material.name : t(BUILT_IN[material.id].name)
   const shipped = shippedMaterial(material.id)
   return shipped ? t(shipped.name) : material.name
 }
@@ -149,15 +136,12 @@ export function shippedNotIn(doc: Document): ShippedMaterial[] {
 export function materialLook(doc: Document, id: string): Pick<Material, 'name' | 'fill' | 'pattern'> | undefined {
   const own = doc.materials?.[id]
   if (own) return own
-  if (isBuiltIn(id)) return { name: t(BUILT_IN[id].name), fill: BUILT_IN[id].fill }
   const shipped = shippedMaterial(id)
   return shipped && { ...shipped, name: t(shipped.name) }
 }
 
 /** The operation that brings a material that ships into the drawing, the first time it is used or changed: nothing for one there already. */
 export function materialInOps(doc: Document, id: string, patch: Partial<Material> = {}): Op[] {
-  // A built-in one is put in too once something is given it by its id: else what is of it would be of the default.
-  if (isBuiltIn(id) && !doc.materials?.[id]) return [{ op: 'add_material', material: { id, name: t(BUILT_IN[id].name), fill: BUILT_IN[id].fill, ...patch } }]
   const shipped = doc.materials?.[id] ? undefined : shippedMaterial(id)
   if (!shipped) return []
   // Its family is not the drawing's to keep: it follows from its id (`categoryOf`).
@@ -179,19 +163,14 @@ export interface MaterialChoiceItem {
 }
 
 /**
- * Every material that can be chosen for a wall or a floor: the built-in ones, then the drawing's
- * own, then those that ship (brought into the drawing when chosen). There is no "none": a wall or a
- * floor of none is shown as the default it is made of (the owner's choice).
+ * What can be chosen for a wall or a floor (`of`): not specified first, in the look a wall or a floor
+ * not specified is drawn in, then the drawing's materials, then those that ship (brought into the
+ * drawing when chosen).
  */
-export function materialChoices(doc: Document): MaterialChoiceItem[] {
+export function materialChoices(doc: Document, of: 'walls' | 'floors'): MaterialChoiceItem[] {
   return [
-    ...Object.keys(BUILT_IN).map((id) => {
-      const look = materialLook(doc, id)!
-      return { id, name: materialName({ id, name: look.name }), fill: look.fill ?? WALL_FILL, pattern: look.pattern }
-    }),
-    ...Object.values(doc.materials ?? {})
-      .filter((material) => !isBuiltIn(material.id))
-      .map((material) => ({ id: material.id, name: materialName(material), fill: material.fill ?? '#ffffff', pattern: material.pattern })),
+    { id: UNSPECIFIED, name: t('Not specified'), fill: of === 'walls' ? UNSPECIFIED_WALL_FILL : ROOM_FILL },
+    ...Object.values(doc.materials ?? {}).map((material) => ({ id: material.id, name: materialName(material), fill: material.fill ?? '#ffffff', pattern: material.pattern })),
     ...shippedNotIn(doc).map((material) => ({ id: material.id, name: t(material.name), fill: material.fill, pattern: material.pattern })),
   ]
 }

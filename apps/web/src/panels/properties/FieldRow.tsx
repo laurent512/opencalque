@@ -136,7 +136,7 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
     // A floor's material, picked by its swatch; a new one is made of the floors selected. Its look is
     // then the material's, as a wall's is: a fill the floor had of its own goes.
     const made = (id: string | null, before: Op[] = []) => apply([...before, ...(id ? materialInOps(doc, id) : []), ...nodes.map((n): Op => ({ op: 'update_node', id: n.id, patch: { material: id, ...(id ? unfilledPatch(n) : {}) } }))])
-    const options: MaterialOption[] = materialChoices(doc)
+    const options: MaterialOption[] = materialChoices(doc, 'floors')
     const create = (name: string) => {
       const id = newId('material')
       const count = Object.keys(doc.materials ?? {}).length
@@ -148,7 +148,7 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
       <div className="field">
         <span>{t(field.label)}</span>
         <span className="material-field">
-          <MaterialChoice label={t(field.label)} value={mixed ? undefined : floorMaterialOf(doc, { material: value as string | undefined })} mixed={mixed} options={options} pick={(id) => made(id)} create={create} />
+          <MaterialChoice label={t(field.label)} value={mixed ? undefined : (floorMaterialOf(doc, { material: value as string | undefined }) ?? '')} mixed={mixed} options={options} pick={(id) => made(id || null)} create={create} />
           <IconButton title={t('Take the material of another wall or floor: click it on the drawing')} onClick={pickMaterialTool}>
             <Pipette size={13} />
           </IconButton>

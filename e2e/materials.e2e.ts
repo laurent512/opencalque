@@ -25,8 +25,8 @@ test('gives walls a material picked from the list, those that ship among them, e
   const list = page.locator('.material-menu')
   await thickness.fill('300')
   await thickness.press('Enter')
-  // Of the material walls are made of by default to begin with, the built-in Masonry. A name no material has: the + makes one, and gives it to the wall.
-  await expect(material).toHaveText('Masonry')
+  // Not specified to begin with. A name no material has: the + makes one, and gives it to the wall.
+  await expect(material).toHaveText('Not specified')
   await material.click()
   await page.getByPlaceholder('Find a material…').fill('Wattle')
   await expect(list.locator('.hint')).toHaveText('No material by that name: the + makes one.')
@@ -41,11 +41,10 @@ test('gives walls a material picked from the list, those that ship among them, e
   await page.keyboard.press('Control+a')
   await expect(material).toHaveText('Mixed')
   await material.click()
-  // The built-in ones first, then the drawing's own, then those that ship, each with its swatch: no "none".
-  await expect(list.locator('.color-option').nth(0)).toHaveText('Masonry')
-  await expect(list.locator('.color-option').nth(1)).toHaveText('Screed')
-  await expect(list.locator('.color-option').nth(2)).toHaveText('Wattle')
-  await expect(list.locator('.color-option').nth(3)).toHaveText('Concrete')
+  // Not specified first, then the drawing's own, then those that ship, each with its swatch.
+  await expect(list.locator('.color-option').nth(0)).toHaveText('Not specified')
+  await expect(list.locator('.color-option').nth(1)).toHaveText('Wattle')
+  await expect(list.locator('.color-option').nth(2)).toHaveText('Concrete')
   await page.getByPlaceholder('Find a material…').fill('bri')
   await page.keyboard.press('Enter')
   await expect(list).toHaveCount(0)
@@ -55,22 +54,20 @@ test('gives walls a material picked from the list, those that ship among them, e
   expect(walls.map((wall) => wall.material)).toEqual(['brick', 'brick'])
   expect(doc.materials.brick).toMatchObject({ name: 'Brick', pattern: { kind: 'Lines' } })
 
-  // In the Materials panel: the default, the drawing's own materials of no family (Custom) first, then each family, the drawing's own first in it, then those that ship.
+  // In the Materials panel: the drawing's own materials of no family (Custom) first, then each family, the drawing's own first in it, then those that ship.
   const panel = page.locator('[data-panel="materials"]')
   const rows = panel.locator('.row.material')
   const row = (name: string) => rows.filter({ has: page.locator('.material-name', { hasText: new RegExp(`^${name}$`) }) })
   const heads = panel.locator('.material-group-head')
-  await expect(rows.nth(0)).toContainText('Masonry')
-  await expect(rows.nth(1)).toContainText('Screed')
   await expect(heads.nth(0)).toContainText('Custom')
-  await expect(rows.nth(2)).toContainText('Wattle')
+  await expect(rows.nth(0)).toContainText('Wattle')
   await expect(heads.nth(1)).toContainText('Masonry')
   // Neither how many walls and floors are made of each, nor how many a family holds, nor a bin on each row: deleting one is in its settings.
   await expect(row('Brick').locator('.uses')).toHaveCount(0)
   await expect(heads.nth(1)).toHaveText('Masonry')
   await expect(rows.getByRole('button', { name: 'Delete this material' })).toHaveCount(0)
-  await expect(rows.nth(3)).toContainText('Brick')
-  await expect(rows.nth(4)).toContainText('Concrete')
+  await expect(rows.nth(1)).toContainText('Brick')
+  await expect(rows.nth(2)).toContainText('Concrete')
   // A family folds.
   await heads.nth(1).click()
   await expect(row('Brick')).toHaveCount(0)
@@ -100,7 +97,7 @@ test('gives walls a material picked from the list, those that ship among them, e
   await panel.locator('.field', { hasText: 'Name' }).locator('input').press('Enter')
   await expect(panel.locator('.drill-title')).toHaveText('Wattle and daub')
   // Its fill and its hatch, each under its heading: the opacity is the hatch's.
-  await expect(panel.locator('.settings-heading')).toHaveText(['Fill', 'Hatch', 'Default'])
+  await expect(panel.locator('.settings-heading')).toHaveText(['Fill', 'Hatch'])
   // Its pattern is chosen from a list showing each by its picture and its name, which says what it looks like; None takes it away.
   const pattern = panel.locator('.field', { hasText: 'Pattern' }).locator('.select')
   await pickIn(page, pattern, 'Pebbles')
@@ -173,27 +170,17 @@ test('gives a floor a material, and places a table of quantities that counts the
   expect(table.labels).toMatchObject({ material: 'Material', area: 'Area ({unit})', total: 'Total' })
   expect(doc.nodes.r.material).toBe('oak')
   expect(doc.nodes.r.style).toEqual({ stroke: '#333333' })
-  // There is no "none": the built-in Screed, the default of floors, is a material as any other, and a floor has no hatch of its own to set either.
+  // Not specified again: a floor has no hatch of its own to set either.
   await objectRows(page).filter({ hasText: 'Living room' }).click()
   await page.locator('.field', { has: page.locator('span:text-is("Material")') }).locator('.material-choice > button').click()
-  await expect(page.locator('.material-menu .color-option').filter({ hasText: /^None$/ })).toHaveCount(0)
-  await page.locator('.material-menu .color-option').filter({ hasText: /^Screed$/ }).click()
-  await expect(page.locator('[data-panel="properties"] .field', { has: page.locator('span:text-is("Material")') })).toContainText('Screed')
+  await page.locator('.material-menu .color-option').filter({ hasText: /^Not specified$/ }).click()
+  await expect(page.locator('[data-panel="properties"] .field', { has: page.locator('span:text-is("Material")') })).toContainText('Not specified')
   await expect(page.locator('[data-panel="properties"] .fill-field')).toHaveCount(0)
 
-  // Oak made the default of floors, in its settings: for the floors made from now on; the living room keeps its screed.
-  await page.locator('.rail-tab[title="Materials"]').click()
-  const panel = page.locator('[data-panel="materials"]')
-  await panel.locator('.row.material').filter({ has: page.locator('.material-name', { hasText: /^Oak$/ }) }).click()
-  await panel.getByRole('radiogroup', { name: 'Default material of floors' }).getByRole('radio', { name: 'Yes' }).click()
   const after = await saved(page)
-  expect(after.settings.defaults).toEqual({ floors: 'oak' })
-  expect(after.nodes.r.material).toBe('floor')
-  // The built-in Screed is no longer the default: it says so in its settings, and can be made it again.
-  await panel.locator('.drill-back').click()
-  await panel.locator('.row.material').filter({ has: page.locator('.material-name', { hasText: /^Screed$/ }) }).click()
-  await expect(panel.getByRole('radiogroup', { name: 'Default material of floors' }).getByRole('radio', { name: 'No' })).toHaveAttribute('aria-checked', 'true')
-  // The material of the wall tool is the drawing's default for walls: chosen there, the next wall is of it, those drawn before keep theirs.
+  expect(after.nodes.r.material).toBeUndefined()
+  // No default material: the wall tool draws walls of the material last chosen in its bar, those drawn before keeping theirs.
+  await expect(page.locator('[data-panel="materials"]').getByRole('radiogroup')).toHaveCount(0)
   const before = Object.values<any>(after.nodes).filter((n) => n.type === 'wall').map((n) => n.material)
   await page.keyboard.press('w')
   await page.locator('.quickbar .material-choice > button').click()
@@ -203,7 +190,7 @@ test('gives a floor a material, and places a table of quantities that counts the
   await page.mouse.click(stage.x + 450, stage.y + 650)
   await page.keyboard.press('Escape')
   const drawn = await saved(page)
-  expect(drawn.settings.defaults).toEqual({ walls: 'oak', floors: 'oak' })
+  expect(drawn.settings?.defaults).toBeUndefined()
   const walls = Object.values<any>(drawn.nodes).filter((n) => n.type === 'wall')
   expect(walls.slice(0, before.length).map((n) => n.material)).toEqual(before)
   expect(walls.at(-1).material).toBe('oak')
@@ -454,12 +441,6 @@ test('drags a material from its panel onto a wall or a shape, showing it there w
   doc = await saved(page)
   expect(Object.values<any>(doc.nodes).some((n) => n.type === 'group')).toBe(true)
   expect(wall().material).toBe('steel')
-  // The built-in Masonry too, as any other: given by its id, it comes into the drawing.
-  await drag('Masonry', [500, 300])
-  doc = await saved(page)
-  expect(wall().material).toBe('default')
-  expect(doc.materials.default).toMatchObject({ name: 'Masonry', fill: '#ffffff' })
-  await page.keyboard.press('Control+z')
   // On a room, anywhere on its floor, not only on its name.
   await page.keyboard.press('Control+a')
   await page.keyboard.press('Delete')

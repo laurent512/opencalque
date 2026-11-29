@@ -389,6 +389,22 @@ function withOfficeChairs(doc: Raw): Raw {
  */
 // Wall types go first: what one gave a wall inside a component is then the wall's own, and the
 // colour of the wall's layer can be given to it as to any other line.
+/**
+ * Until version 10, a wall of no material, or of one the drawing did not have, was drawn in the
+ * material of id "default" when the drawing had one (a look given to every wall of none). From 10
+ * such a wall is not specified, drawn in light grey: the walls that took that look are given it.
+ */
+function withDefaultMaterialGiven(doc: Raw): Raw {
+  const materials = doc.materials as Record<string, unknown> | undefined
+  if (!materials || !materials.default || typeof doc.nodes !== 'object' || doc.nodes === null) return doc
+  const nodes = Object.fromEntries(
+    Object.entries(doc.nodes as Record<string, Record<string, unknown>>).map(([id, node]) =>
+      node && node.type === 'wall' && !(typeof node.material === 'string' && materials[node.material]) ? [id, { ...node, material: 'default' }] : [id, node],
+    ),
+  )
+  return { ...doc, nodes }
+}
+
 export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   (doc) => toVersion2(withoutWallTypes(doc)),
   // Version 3 brings elevations and sections (the `viewline` and `elevation` node types) and nothing that changes what was there.
@@ -405,4 +421,6 @@ export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   (doc) => doc,
   // Version 9 brings pictures as patterns (a pattern's `family` of type 'picture', its picture an asset). Nothing else changes.
   (doc) => doc,
+  // Version 10: a wall of no material is not specified (light grey), no longer of the material of id "default", which those walls are given.
+  withDefaultMaterialGiven,
 ]

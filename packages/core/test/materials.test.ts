@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyOps, buildScene, checkIntegrity, paintOrder, copyNodes, createDocument, DEFAULT_MATERIAL, hostWall, OpError, parseOps, pasteNodes, readDocument, toDXF, toSVG, unknownProperties, endLineShown, wallEndsAt, wallEndsOf, wallPolygons, type Document, type Primitive, type Vec2 } from '../src'
+import { applyOps, buildScene, checkIntegrity, paintOrder, copyNodes, createDocument, DEFAULT_MATERIAL, hostWall, UNSPECIFIED_WALL_FILL, OpError, parseOps, pasteNodes, readDocument, toDXF, toSVG, unknownProperties, endLineShown, wallEndsAt, wallEndsOf, wallPolygons, type Document, type Primitive, type Vec2 } from '../src'
 import { houseDoc, registry, wall } from './support/house'
 
 const room = (extra: Record<string, unknown> = {}) => ({ type: 'room', id: 'r', name: 'Kitchen', x: 2000, y: 1500, ...extra })
@@ -78,16 +78,23 @@ describe('materials', () => {
     expect(checkIntegrity(repaired)).toEqual([])
   })
 
-  it('of the walls, by default, gives its look to walls of no material, and cannot be taken away', () => {
+  it('leaves a wall of no material not specified, light grey, whatever material is of id "default", which may be taken away', () => {
     const doc = withFloor()
-    // Without it, white.
-    expect(fills(doc, 'r1')).toEqual(['#ffffff'])
+    expect(fills(doc, 'r1')).toEqual([UNSPECIFIED_WALL_FILL])
     const grey = applyOps(doc, [{ op: 'add_material', material: { id: DEFAULT_MATERIAL, name: 'Default', fill: '#dddddd', pattern: { kind: 'Cross' } } }])
-    expect(fills(grey, 'r1')).toEqual(['#dddddd'])
-    expect(prims(grey, 'r1').some((p) => p.texture)).toBe(true)
+    expect(fills(grey, 'r1')).toEqual([UNSPECIFIED_WALL_FILL])
     // A wall of a material keeps its own.
     expect(fills(grey, 't')).toEqual(['#efc7b4'])
-    expect(() => applyOps(grey, [{ op: 'remove_material', id: DEFAULT_MATERIAL }])).toThrow(/default material cannot be removed/)
+    expect(applyOps(grey, [{ op: 'remove_material', id: DEFAULT_MATERIAL }]).materials?.[DEFAULT_MATERIAL]).toBeUndefined()
+  })
+
+  it('gives the walls of none of a drawing made before the material of id "default" whose look they took', () => {
+    const before = { ...withFloor(), version: 9, materials: { ...withFloor().materials, [DEFAULT_MATERIAL]: { id: DEFAULT_MATERIAL, name: 'Default', fill: '#dddddd' } } }
+    const { doc } = readDocument(JSON.parse(JSON.stringify(before)))
+    expect((doc.nodes.r1 as { material?: string }).material).toBe(DEFAULT_MATERIAL)
+    expect(fills(doc, 'r1')).toEqual(['#dddddd'])
+    // A wall of a material of its own keeps it.
+    expect((doc.nodes.t as { material?: string }).material).toBe('brick')
   })
 })
 

@@ -6,7 +6,7 @@ z.config({ jitless: true })
 export const FORMAT = 'opencalque'
 /** What `format` was before the project was renamed. Such drawings are still read. */
 export const FORMER_FORMAT = 'opencad'
-export const FORMAT_VERSION = 9
+export const FORMAT_VERSION = 10
 
 const Id = z.string().min(1)
 
@@ -95,7 +95,7 @@ export const MaterialSchema = z
     pattern: PatternSchema.optional().describe('The pattern drawn over that colour: the hatching that tells the material.'),
   })
   .describe(
-    'A material the drawing is built of: concrete, brick, insulation, plaster, a floor finish. It belongs to the drawing, as a shared colour does: walls and the floors of rooms refer to it by its id, are drawn in its colour and pattern, and are counted under its name. The material of id "default" is what walls are made of until given another: walls of no material take its fill and pattern, unless they give their own; it cannot be removed.',
+    'A material the drawing is built of: concrete, brick, insulation, plaster, a floor finish. It belongs to the drawing, as a shared colour does: walls and the floors of rooms refer to it by its id, are drawn in its colour and pattern, and are counted under its name. A wall or a floor of no material is not specified yet: a wall is drawn in light grey, a floor in the light tint of rooms.',
   )
 
 export type Material = z.infer<typeof MaterialSchema>
@@ -645,13 +645,6 @@ export const DrawingSettingsSchema = z.object({
     })
     .optional()
     .describe('How the title blocks of every sheet are laid out, the same throughout the set. Left out, in the corner. What each sheet shows is its own ("titleBlock" of a paper).'),
-  defaults: z
-    .object({
-      walls: z.string().optional().describe('The id of the material the editor gives walls drawn from then on. Left out, none: they are of the material of id "default". Walls drawn already keep theirs.'),
-      floors: z.string().optional().describe('The id of the material the editor gives the floors of rooms made from then on. Left out, none: they are of the material of id "floor", the light tint rooms are drawn with.'),
-    })
-    .optional()
-    .describe('Which of its materials the walls and floors drawn next are made of.'),
   grid: z
     .object({
       spacing: z.number().positive().describe('How far apart the main lines of the grid are, in mm: 910 for the Japanese module.'),
