@@ -40,17 +40,17 @@ function Replacement({ id, onChange }: { id: string; onChange: (id: string) => v
   const others = materialChoices(doc)
     .filter((one) => one.id !== id)
     .map((one) => ({ value: one.id, label: one.name }))
-  // What is of none is of the defaults, as they will be once it is gone: a default it was gives way to the built-in one.
+  // What is of none is of the built-in ones.
   const name = (of: string) => materialName({ id: of, name: materialLook(doc, of)?.name ?? '' })
-  const walls = name(doc.settings?.defaults?.walls === id ? DEFAULT_MATERIAL : wallDefault(doc))
-  const floors = name(doc.settings?.defaults?.floors === id ? FLOOR_MATERIAL : floorDefault(doc))
+  const walls = name(DEFAULT_MATERIAL)
+  const floors = name(FLOOR_MATERIAL)
   return (
     <div className="question-choice">
       <Select
         aria-label={t('Made of instead')}
         value={chosen}
         search={t('Find a material…')}
-        options={[{ value: '', label: t('The default ones: {walls} for walls, {floors} for floors', { walls, floors }) }, ...others]}
+        options={[{ value: '', label: t('{walls} for walls, {floors} for floors', { walls, floors }) }, ...others]}
         onChange={(next) => {
           setChosen(next)
           onChange(next)
@@ -239,10 +239,11 @@ function MaterialList() {
 }
 
 /**
- * Whether a material is what walls, and what floors, of none of their own are made of: a role any
- * material may have (the owner's choice), set here, which the drawing keeps (`settings.defaults`).
- * Another made the default of walls takes it from this one; one no longer the default leaves it to
- * the built-in one, which cannot leave it but to another.
+ * Whether a material is what the walls, and the floors, drawn next are made of: a role any material
+ * may have, for what is drawn from then on, which changes nothing drawn already (the owner's
+ * choice), kept by the drawing (`settings.defaults`). Another made the default of walls takes it
+ * from this one; one no longer the default leaves it to the built-in one, which cannot leave it but
+ * to another.
  */
 function DefaultFor({ id }: { id: string }) {
   const doc = useStore((s) => s.doc)
@@ -258,6 +259,7 @@ function DefaultFor({ id }: { id: string }) {
   return (
     <>
       <h4 className="settings-heading">{t('Default')}</h4>
+      <p className="hint">{t('Given to the walls and floors drawn from now on: those drawn already keep theirs.')}</p>
       <div className="field">
         <span>{t('Walls')}</span>
         <YesNo label={t('Default material of walls')} value={wallDefault(doc) === id} onChange={(on) => set('walls', on)} />

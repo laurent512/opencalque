@@ -181,17 +181,32 @@ test('gives a floor a material, and places a table of quantities that counts the
   await expect(page.locator('[data-panel="properties"] .field', { has: page.locator('span:text-is("Material")') })).toContainText('Screed')
   await expect(page.locator('[data-panel="properties"] .fill-field')).toHaveCount(0)
 
-  // Oak made the default of floors, in its settings: a floor of none is of oak, and is counted so.
+  // Oak made the default of floors, in its settings: for the floors made from now on; the living room keeps its screed.
   await page.locator('.rail-tab[title="Materials"]').click()
   const panel = page.locator('[data-panel="materials"]')
   await panel.locator('.row.material').filter({ has: page.locator('.material-name', { hasText: /^Oak$/ }) }).click()
   await panel.getByRole('radiogroup', { name: 'Default material of floors' }).getByRole('radio', { name: 'Yes' }).click()
   const after = await saved(page)
   expect(after.settings.defaults).toEqual({ floors: 'oak' })
+  expect(after.nodes.r.material).toBe('floor')
   // The built-in Screed is no longer the default: it says so in its settings, and can be made it again.
   await panel.locator('.drill-back').click()
   await panel.locator('.row.material').filter({ has: page.locator('.material-name', { hasText: /^Screed$/ }) }).click()
   await expect(panel.getByRole('radiogroup', { name: 'Default material of floors' }).getByRole('radio', { name: 'No' })).toHaveAttribute('aria-checked', 'true')
+  // The material of the wall tool is the drawing's default for walls: chosen there, the next wall is of it, those drawn before keep theirs.
+  const before = Object.values<any>(after.nodes).filter((n) => n.type === 'wall').map((n) => n.material)
+  await page.keyboard.press('w')
+  await page.locator('.quickbar .material-choice > button').click()
+  await page.locator('.material-menu .color-option').filter({ hasText: /^Oak$/ }).click()
+  const stage = (await canvas(page).boundingBox())!
+  await page.mouse.click(stage.x + 150, stage.y + 650)
+  await page.mouse.click(stage.x + 450, stage.y + 650)
+  await page.keyboard.press('Escape')
+  const drawn = await saved(page)
+  expect(drawn.settings.defaults).toEqual({ walls: 'oak', floors: 'oak' })
+  const walls = Object.values<any>(drawn.nodes).filter((n) => n.type === 'wall')
+  expect(walls.slice(0, before.length).map((n) => n.material)).toEqual(before)
+  expect(walls.at(-1).material).toBe('oak')
 })
 
 test('writes the numbers of a whole drawing as its settings say, the rooms and tables placed before following them', async ({ page }) => {

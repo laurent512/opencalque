@@ -6729,15 +6729,15 @@
           "additionalProperties": false
         },
         "defaults": {
-          "description": "Which of its materials the drawing gives walls and floors that have none of their own.",
+          "description": "Which of its materials the walls and floors drawn next are made of.",
           "type": "object",
           "properties": {
             "walls": {
-              "description": "The id of the material walls of none are made of. Left out, the material of id \"default\".",
+              "description": "The id of the material the editor gives walls drawn from then on. Left out, none: they are of the material of id \"default\". Walls drawn already keep theirs.",
               "type": "string"
             },
             "floors": {
-              "description": "The id of the material the floors of rooms of none are made of. Left out, the material of id \"floor\", or the light tint rooms are drawn with while the drawing has none of that id.",
+              "description": "The id of the material the editor gives the floors of rooms made from then on. Left out, none: they are of the material of id \"floor\", the light tint rooms are drawn with.",
               "type": "string"
             }
           },

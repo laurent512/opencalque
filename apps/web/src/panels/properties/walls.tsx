@@ -1,4 +1,4 @@
-import { type Document, type NodeOf, type Node, type Op, applyOps, wallDefault, wallMaterialOf, newId, resolveColor, autoJoinCuts, cornerJoin, cornerJoinOps, endLineOps, endLineShown, withEdge, type WallEdge, moveCornerOps, wallEndsAt, wallEndsOf, wallEndState, looseEndOps, wallArc, wallLength, wallJustifyOps } from '@opencalque/core'
+import { type Document, type NodeOf, type Node, type Op, applyOps, DEFAULT_MATERIAL, wallDefault, wallMaterialOf, newId, resolveColor, autoJoinCuts, cornerJoin, cornerJoinOps, endLineOps, endLineShown, withEdge, type WallEdge, moveCornerOps, wallEndsAt, wallEndsOf, wallEndState, looseEndOps, wallArc, wallLength, wallJustifyOps } from '@opencalque/core'
 import { executeById } from '../../commands'
 import { useEffect, type ReactNode } from 'react'
 import { Link2, Pipette, Undo2 } from 'lucide-react'
@@ -93,17 +93,25 @@ export function WallMaterial({ walls }: { walls: NodeOf<'wall'>[] }) {
 const wallMaterials = (doc: Document): MaterialOption[] => materialChoices(doc)
 
 /**
- * The material the wall tool draws the next walls of, chosen before drawing them. The setting
- * belongs to the session; in a drawing without that material, walls are of the default one.
+ * The material the wall tool draws the next walls of, chosen before drawing them: the drawing's
+ * default for walls (`settings.defaults`), which the Materials panel sets too, unless saved settings
+ * of the tool chose another. Walls drawn already keep theirs.
  */
 export function WallToolMaterial() {
   const doc = useStore((s) => s.doc)
   const chosen = useStore((s) => s.wallMaterial)
   const options = wallMaterials(doc)
+  const choose = (id: string, before: Op[] = []) => {
+    const now = applyOps(doc, before)
+    const defaults = { ...now.settings?.defaults }
+    if (id === DEFAULT_MATERIAL) delete defaults.walls
+    else defaults.walls = id
+    apply([...before, ...materialInOps(now, id), { op: 'set_document', settings: { defaults: Object.keys(defaults).length > 0 ? defaults : null } }])
+    useStore.setState({ wallMaterial: null })
+  }
   const create = (name: string) => {
     const id = newId('material')
-    apply([{ op: 'add_material', material: { id, name: name || t('Material {n}', { n: options.length }), fill: '#e7e5e4' } }])
-    useStore.setState({ wallMaterial: id })
+    choose(id, [{ op: 'add_material', material: { id, name: name || t('Material {n}', { n: options.length }), fill: '#e7e5e4' } }])
     showPanel('materials')
   }
   return (
@@ -112,12 +120,7 @@ export function WallToolMaterial() {
       value={chosen && doc.materials?.[chosen] ? chosen : wallDefault(doc)}
       mixed={false}
       options={options}
-      pick={(id) => {
-        // One that ships comes into the drawing now: the walls drawn next are of it.
-        const bring = id ? materialInOps(doc, id) : []
-        if (bring.length > 0) apply(bring)
-        useStore.setState({ wallMaterial: id || null })
-      }}
+      pick={(id) => choose(id)}
       create={create}
     />
   )

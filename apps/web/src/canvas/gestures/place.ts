@@ -1,4 +1,4 @@
-import { canSplit, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, rootOf, outerFaces, outerSide, roomAt, roomFaces, roomViews, snapMountToWall, snapOpeningToWall, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
+import { canSplit, DEFAULT_SITE, floorMaterialOf, newFloorMaterial, wallMaterialOf, hitTest, newId, rootOf, outerFaces, outerSide, roomAt, roomFaces, roomViews, snapMountToWall, snapOpeningToWall, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
 import { libraryOps, pickMaterial, pickStyle } from '../../actions'
 import { floorAt, showEyedropped } from '../../materialDrag'
 import { toast } from '../../windows'
@@ -223,7 +223,7 @@ export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
     if (roomAt(before, s.scope, world)) {
       const count = Object.values(before.nodes).filter((n) => n.type === 'room').length
       const name = t('Room {n}', { n: String(count + 1).padStart(2, '0') })
-      out.previewed = preview([{ op: 'add_node', node: { id: c.placed, type: 'room', parent: s.scope, ...layerHere(s), name, x: Math.round(world.x), y: Math.round(world.y) } }])
+      out.previewed = preview([{ op: 'add_node', node: { id: c.placed, type: 'room', parent: s.scope, ...layerHere(s), name, x: Math.round(world.x), y: Math.round(world.y), ...newFloorMaterial(before) } }])
     } else {
       cancel()
       out.status = t('No closed space here: the walls around it must meet all the way round')
