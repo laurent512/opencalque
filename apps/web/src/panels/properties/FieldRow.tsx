@@ -8,7 +8,7 @@ import { apply, setTool, useStore } from '../../store'
 import { ColorChoice, type LayerOption } from '../../ColorChoice'
 import { FillChoice, type FillChange } from '../../FillChoice'
 import { MaterialChoice, type MaterialOption } from '../../MaterialChoice'
-import { materialInOps, shippedNotIn, unfilledPatch } from '../../materials'
+import { materialInOps, materialName, shippedNotIn, unfilledPatch } from '../../materials'
 import { showPanel } from '../../dock'
 import { WeightChoice } from '../../WeightChoice'
 import { DashPicker, Field, FieldPair, IconButton, OpacitySlider, PercentField, PictureRow, ProportionLock, Section, YesNo } from '../../ui'
@@ -138,7 +138,7 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
     const options = [
       ...field.options!.map(({ value: id, label }): MaterialOption => {
         const material = id ? doc.materials?.[id] : undefined
-        return { id, name: material ? material.name : t(label), fill: material ? (material.fill ?? '#ffffff') : 'none', pattern: material?.pattern }
+        return { id, name: material ? materialName(material) : t(label), fill: material ? (material.fill ?? '#ffffff') : 'none', pattern: material?.pattern }
       }),
       // Those that ship too, brought into the drawing when picked.
       ...shippedNotIn(doc).map((material): MaterialOption => ({ id: material.id, name: t(material.name), fill: material.fill, pattern: material.pattern })),

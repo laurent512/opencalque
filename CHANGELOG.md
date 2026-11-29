@@ -26,6 +26,9 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - The materials that come with the app are a library: their settings show what they are made of, and change nothing, not even their name. Duplicate to edit makes a copy of your own, listed under Custom, to change as you like; your own materials can be duplicated too. The default material, once changed, has Reset.
 - Import .pat… is the last choice of the list of patterns, as it chooses one.
 - The picture at the top of a material's settings in the Materials panel is dragged onto the plan as its row is.
+- A floor is given a material, and only that: it no longer has a fill and a hatch of its own beside its material. One given a fill by a drawing made before still shows it, to be taken off.
+- A material of the library has no Delete (it read as deleting it from the library), and goes by its name in your language, whatever language the drawing was made in.
+- The list of materials, in the Properties of a wall or a floor, is no taller than 360 pixels and scrolls, its box to find one staying at its top.
 
 ### Fixed
 - A list opened from a window over the editor no longer closes that window when it opens on a choice far down it: choosing a pattern again, after one at the bottom of the list, closed the fill window.

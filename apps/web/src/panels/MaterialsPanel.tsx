@@ -4,7 +4,7 @@ import { registry } from '../extensions'
 import { ColorChoice } from '../ColorChoice'
 import { FillSwatch, hatchName, HatchPreview, HatchRows, PatternPicture } from '../FillChoice'
 import { t, tn } from '../i18n'
-import { CATEGORY_ORDER, categoryOf, materialInOps, shippedMaterial, shippedNotIn } from '../materials'
+import { CATEGORY_ORDER, categoryOf, materialInOps, materialName, shippedMaterial, shippedNotIn } from '../materials'
 import { apply, useSettledDoc, useStore } from '../store'
 import { Field, IconButton, Tabs } from '../ui'
 import { ask, toast } from '../windows'
@@ -81,10 +81,11 @@ function duplicate(material: Pick<Material, 'name' | 'fill' | 'pattern'>): void 
 function factoryOf(id: string, own: Material | undefined): Record<string, unknown> | null {
   if (!own) return null
   const shipped = shippedMaterial(id)
+  // Its name is not looked at: one of the library goes by its name there (`materialName`), whatever it came in under.
   const factory = id === DEFAULT_MATERIAL ? { name: own.name, fill: undefined, pattern: undefined } : shipped ? { name: t(shipped.name), fill: shipped.fill, pattern: shipped.pattern } : null
   if (!factory) return null
   const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
-  return same(own.name, factory.name) && same(own.fill, factory.fill) && same(own.pattern, factory.pattern) ? null : factory
+  return same(own.fill, factory.fill) && same(own.pattern, factory.pattern) ? null : factory
 }
 
 /** A material, on one row: a thumbnail of it and its name. A click shows its settings, where it is deleted; a drag gives it to what it is dropped on. */
@@ -145,7 +146,7 @@ function MaterialList() {
     const { walls, floors } = usesOf(doc, id)
     return walls + floors > 0
   }
-  const listed = [...materials.map((material) => ({ ...material, category: categoryOf(material) })), ...shippedNotIn(doc).map((material) => ({ ...material, name: t(material.name) }))].filter((material) => shown(material.name) && (!onlyUsed || used(material.id)))
+  const listed = [...materials.map((material) => ({ ...material, name: materialName(material), category: categoryOf(material) })), ...shippedNotIn(doc).map((material) => ({ ...material, name: t(material.name) }))].filter((material) => shown(material.name) && (!onlyUsed || used(material.id)))
   const groups = CATEGORY_ORDER.map(([category, title]) => ({ category, title, members: listed.filter((material) => material.category === category) })).filter((group) => group.members.length > 0)
   const fold = (category: string) => useDrill.setState({ folded: folded.includes(category) ? folded.filter((one) => one !== category) : [...folded, category] })
   const add = () => {
@@ -206,7 +207,7 @@ function MaterialSettings({ id }: { id: string }) {
   const own = useStore((s) => s.doc.materials?.[id])
   const shipped = shippedMaterial(id)
   // One that ships shows as it would come into the drawing, which its first change does.
-  const material = own ?? (shipped && { ...shipped, name: t(shipped.name) })
+  const material = own ? { ...own, name: materialName(own) } : shipped && { ...shipped, name: t(shipped.name) }
   const doc = useSettledDoc()
   const isDefault = id === DEFAULT_MATERIAL
   const { walls, floors } = usesOf(doc, id)
@@ -283,7 +284,8 @@ function MaterialSettings({ id }: { id: string }) {
               <RotateCcw size={13} /> {t('Reset')}
             </button>
           )}
-          {!isDefault && own && (
+          {/* One of the library is not the drawing's to delete: what is made of it is changed where it is. */}
+          {!isDefault && !library && own && (
             <button className="text-button drill-action" onClick={() => remove(doc, own, back)}>
               <Trash2 size={13} /> {t('Delete')}
             </button>

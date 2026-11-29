@@ -146,6 +146,8 @@ test('gives a floor a material, and places a table of quantities that counts the
   await objectRows(page).filter({ hasText: 'Living room' }).click()
   await expect(page.locator('[data-panel="properties"] .fill-field')).toHaveCount(1)
   await page.locator('.field', { has: page.locator('span:text-is("Material")') }).locator('.material-choice > button').click()
+  // Every material there is, the library's too, in a list no taller than a long list of choices, which scrolls.
+  expect((await page.locator('.material-menu').boundingBox())!.height).toBeLessThanOrEqual(362)
   await page.locator('.material-menu .color-option').filter({ hasText: /^Oak$/ }).click()
   // Its look is now the material's, as a wall's is: its own fill went, and there is none to set.
   await expect(page.locator('[data-panel="properties"] .fill-field')).toHaveCount(0)
@@ -169,6 +171,12 @@ test('gives a floor a material, and places a table of quantities that counts the
   expect(table.labels).toMatchObject({ material: 'Material', area: 'Area ({unit})', total: 'Total' })
   expect(doc.nodes.r.material).toBe('oak')
   expect(doc.nodes.r.style).toEqual({ stroke: '#333333' })
+  // Of no material, a floor has none to set either: a floor is given a material, never a hatch of its own.
+  await objectRows(page).filter({ hasText: 'Living room' }).click()
+  await page.locator('.field', { has: page.locator('span:text-is("Material")') }).locator('.material-choice > button').click()
+  await page.locator('.material-menu .color-option').filter({ hasText: /^None$/ }).click()
+  await expect(page.locator('[data-panel="properties"] .field', { has: page.locator('span:text-is("Material")') })).toContainText('None')
+  await expect(page.locator('[data-panel="properties"] .fill-field')).toHaveCount(0)
 })
 
 test('writes the numbers of a whole drawing as its settings say, the rooms and tables placed before following them', async ({ page }) => {
@@ -264,6 +272,8 @@ test('shows a material of the library without changing it, and duplicates it to 
   await panel.getByRole('button', { name: 'Reset' }).click()
   await expect(panel.getByRole('button', { name: 'Reset' })).toHaveCount(0)
   await expect(panel.locator('.field', { hasText: 'Color' })).toContainText('#dcc095')
+  // In the drawing, it is still the library's: nothing to delete, which would read as deleting it from the library.
+  await expect(panel.getByRole('button', { name: 'Delete' })).toHaveCount(0)
   await panel.getByRole('button', { name: 'Duplicate to edit' }).click()
   // The copy is the drawing's own: changed, and deleted, as any of its own.
   await expect(panel.locator('.drill-title')).toHaveText('Oak parquet (copy)')

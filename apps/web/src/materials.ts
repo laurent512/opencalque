@@ -105,6 +105,16 @@ const shippedById = new Map(SHIPPED_MATERIALS.map((material) => [material.id, ma
 export const shippedMaterial = (id: string): ShippedMaterial | undefined => shippedById.get(id)
 
 /**
+ * The name a material goes by in the editor: one of the library, its name there in the user's
+ * language, whatever name it came into the drawing under (the library is the app's, and a drawing
+ * made in another language would show it in that one); else the name it was given.
+ */
+export function materialName(material: { id: string; name: string }): string {
+  const shipped = shippedMaterial(material.id)
+  return shipped ? t(shipped.name) : material.name
+}
+
+/**
  * The materials that ship and are not in the drawing: neither under their own id, nor as one of the
  * same name (added before they were offered this way), which would show twice.
  */

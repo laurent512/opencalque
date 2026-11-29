@@ -3639,7 +3639,7 @@ button.feedback-thumb:focus-visible {
   flex-direction: column;
   gap: 1px;
   margin-top: auto;
-  padding-top: 8px;
+  padding: 8px 2px 4px;
 }
 
 .warehouse-more svg {
@@ -4881,7 +4881,7 @@ button.feedback-thumb:focus-visible {
 /* What goes in the file, then how: each under its heading, a line between them. */
 .export-section + .export-section {
   margin-top: 10px;
-  padding-top: 8px;
+  padding: 8px 2px 4px;
   border-top: 1px solid var(--border);
 }
 
@@ -5039,6 +5039,16 @@ button.feedback-thumb:focus-visible {
 }
 
 /* The list a component is picked from: its picture beside its name */
+/* The list of materials, no taller than a long list of choices (`LIST_HEIGHT`): its box to find one stays at the top */
+.material-menu .material-search {
+  position: sticky;
+  z-index: 1;
+  top: -8px;
+  margin-top: -8px;
+  padding: 8px 2px 4px;
+  background: var(--bg);
+}
+
 .material-menu .color-option > .thumb {
   width: 22px;
   height: 22px;

@@ -10,7 +10,7 @@ import { WeightChoice } from '../../WeightChoice'
 import { DashPicker, Field, FieldPair, IconButton, JustifyPicker, PictureRow, Section, YesNo } from '../../ui'
 import { formatLength } from '../../units'
 import { MaterialChoice, type MaterialOption } from '../../MaterialChoice'
-import { materialInOps, shippedNotIn, unfilledPatch } from '../../materials'
+import { materialInOps, materialName, shippedNotIn, unfilledPatch } from '../../materials'
 import { showPanel } from '../../dock'
 
 /* What the Properties panel shows of walls: their material, line and curve, their ends and lines, and a selected corner. */
@@ -89,7 +89,7 @@ function wallMaterials(doc: Document): MaterialOption[] {
     { id: '', name: t('Default'), fill: usual?.fill ?? WALL_FILL, pattern: usual?.pattern },
     ...Object.values(doc.materials ?? {})
       .filter((material) => material.id !== DEFAULT_MATERIAL)
-      .map((material) => ({ id: material.id, name: material.name, fill: material.fill ?? '#ffffff', pattern: material.pattern })),
+      .map((material) => ({ id: material.id, name: materialName(material), fill: material.fill ?? '#ffffff', pattern: material.pattern })),
     ...shippedNotIn(doc).map((material) => ({ id: material.id, name: t(material.name), fill: material.fill, pattern: material.pattern })),
   ]
 }
