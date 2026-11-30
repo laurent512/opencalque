@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.6.0 — 2026-11-30
 
 ### Improved
 - A command can have several keyboard shortcuts: the + beside its shortcut, in Preferences › Keyboard shortcuts or the command list, gives it one more, and Backspace on one takes only that one away. A key another command has is no longer taken from it at once: a message says which command has it, and pressing the key again takes it.
