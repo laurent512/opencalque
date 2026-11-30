@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyOps, arcOf, canFillet, createDocument, extendOps, extendPlace, filletOps, wallMiddle, type Document, type Filleted, type NodeOf, type Op } from '../src'
+import { applyOps, arcOf, canFillet, createDocument, extendOps, extendPlace, filletLimit, filletOps, wallMiddle, type Document, type Filleted, type NodeOf, type Op } from '../src'
 
 const add = (node: Record<string, unknown>): Op => ({ op: 'add_node', node: { parent: 'page_1', ...node } }) as Op
 const line = (id: string, ax: number, ay: number, bx: number, by: number, more: Record<string, unknown> = {}) => add({ type: 'line', id, a: { x: ax, y: ay }, b: { x: bx, y: by }, ...more })
@@ -120,6 +120,14 @@ describe('filleting walls', () => {
     const out = filleted(faced, 'across', [1500, 0], 'up', [4000, 2000], 500)!
     // The first wall runs away from the corner: carried on from its a, its left is the curved wall's right.
     expect(out.nodes.arc).toMatchObject({ a: { x: 3500, y: 0 }, justify: 'right' })
+  })
+
+  it('says the largest radius what is kept of them can hold, which then fits', () => {
+    const [across, up] = [doc.nodes.across as Filleted, doc.nodes.up as Filleted]
+    // Kept: 4000 of the first from the crossing at (4000, 0), 3000 of the second; at a right angle the shorter decides.
+    expect(filletLimit(across, { x: 1500, y: 0 }, up, { x: 4000, y: 2000 })).toBe(2999)
+    expect(filleted(doc, 'across', [1500, 0], 'up', [4000, 2000], 2999)).not.toBeNull()
+    expect(filleted(doc, 'across', [1500, 0], 'up', [4000, 2000], 3000)).toBeNull()
   })
 
   it('refuses a wall with a line, and a curved wall', () => {

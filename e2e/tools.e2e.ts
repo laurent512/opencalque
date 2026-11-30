@@ -501,6 +501,14 @@ test('fillets two lines into a corner, and with a radius typed into a rounded on
   lines = nodes.filter((n) => n.type === 'line')
   expect(lines).toEqual([expect.objectContaining({ b: { x: 2500, y: 0 } }), expect.objectContaining({ a: { x: 3000, y: 500 } })])
   expect(nodes.find((n) => n.type === 'ellipse')).toMatchObject({ cx: 2500, cy: 500, rx: 500, ry: 500 })
+  // A radius more than they can hold rounds the corner with the largest that fits, and says so.
+  await page.keyboard.press('Control+z')
+  await page.keyboard.type('9000')
+  await click(page, at(1000, 0))
+  await page.mouse.move(at(3000, 1500).x, at(3000, 1500).y)
+  await expect(status(page)).toHaveText('Radius 1999 mm at most here: the corner is rounded with that')
+  await click(page, at(3000, 1500))
+  expect((await saved(page)).find((n) => n.type === 'ellipse')).toMatchObject({ rx: 1999, ry: 1999 })
 })
 
 test('fillets two walls into a corner, and with a radius typed joins them by a curved wall', async ({ page }) => {

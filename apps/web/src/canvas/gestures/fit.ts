@@ -1,4 +1,4 @@
-import { canFillet, canSplit, dist, extendOps, extendPlace, filletOps, hitTest, newId, type Filleted, type Node, type Vec2 } from '@opencalque/core'
+import { canFillet, canSplit, dist, extendOps, extendPlace, filletLimit, filletOps, hitTest, newId, type Filleted, type Node, type Vec2 } from '@opencalque/core'
 import { t } from '../../i18n'
 import { cancel, commit, preview } from '../../store'
 import { formatLength } from '../../units'
@@ -52,17 +52,21 @@ export const extendDown: Press = (c, _e, _at, world) => {
 /** The radius typed for the fillet, or none: the lines then meet at a sharp corner. */
 const radius = () => get().drawLocks.a ?? 0
 
-/** What a fillet with `g`'s first line or wall would do with the one under the pointer, or why it cannot. */
+/**
+ * What a fillet with `g`'s first line or wall would do with the one under the pointer, or why it
+ * cannot, and the radius it rounds the corner with: the one typed, or, when that is more than what
+ * is kept of them can hold, the largest that fits (a radius typed in metres is soon too large).
+ */
 function filletAim(c: Canvas, g: GestureOf<'fillet'>, world: Vec2) {
   const second = under(c, world, (node) => canFillet(node) && node.id !== g.first.id) as Filleted | null
   if (!second) return null
-  if (second.type !== g.first.type) return { second, ops: null, why: t('A wall is filleted with a wall, and a line with a line') }
-  const ops = filletOps(g.first, g.at, second, world, radius(), newId())
-  const walls = second.type === 'wall'
-  const short = walls ? t('These walls are too short for this radius') : t('These lines are too short for this radius')
-  const apart = walls ? t('These walls run side by side: they never meet') : t('These lines run side by side: they never meet')
-  const why = ops ? '' : filletOps(g.first, g.at, second, world, 0, '') ? short : apart
-  return { second, ops, why }
+  if (second.type !== g.first.type) return { second, ops: null, used: 0, why: t('A wall is filleted with a wall, and a line with a line') }
+  const apart = second.type === 'wall' ? t('These walls run side by side: they never meet') : t('These lines run side by side: they never meet')
+  const limit = filletLimit(g.first, g.at, second, world)
+  if (limit === null) return { second, ops: null, used: 0, why: apart }
+  const used = Math.min(radius(), limit)
+  const ops = filletOps(g.first, g.at, second, world, used, newId())
+  return { second, ops, used, why: ops ? '' : apart }
 }
 
 /** With nothing in progress: the line or wall a click would take, or why what is under the pointer cannot be. */
@@ -82,7 +86,8 @@ export const filletMove: Move<'fillet'> = (c, g, _e, _at, world, out) => {
     return
   }
   out.previewed = preview(aim.ops)
-  if (radius() > 0) out.status = t('Radius {value}', { value: formatLength(radius()) })
+  if (aim.used < radius()) out.status = t('Radius {value} at most here: the corner is rounded with that', { value: formatLength(aim.used) })
+  else if (radius() > 0) out.status = t('Radius {value}', { value: formatLength(radius()) })
 }
 
 export const filletDown: Press = (c, _e, _at, world) => {

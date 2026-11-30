@@ -20,15 +20,12 @@ export const canFillet = (node: Node): node is Filleted => node.type === 'line' 
 const point = (p: Vec2): Vec2 => ({ x: tidy(p.x), y: tidy(p.y) })
 
 /**
- * The operations that make `first` and `second` meet, each clicked at `at` (the part of each kept
- * is the one on the side of their crossing it was clicked on), with an arc of `radius` between
- * them when it is more than 0. The arc is a node with the id given, on the first one's layer and
- * in its look: between two walls, a curved wall of its thickness, material, height and side.
- * Null when they cannot meet: lines that run side by side, too short for the radius, or a line
- * and a wall.
+ * Where `first` and `second`, each clicked at `at`, would meet: their crossing, and for each the
+ * way from it to the part kept, the end that moves and how far the end kept is; with the angle
+ * between them. Null when they cannot meet: lines that run side by side, or a line and a wall.
  */
-export function filletOps(first: Filleted, firstAt: Vec2, second: Filleted, secondAt: Vec2, radius: number, arcId: string): Op[] | null {
-  if (first.id === second.id || first.type !== second.type || !(radius >= 0)) return null
+function corner(first: Filleted, firstAt: Vec2, second: Filleted, secondAt: Vec2) {
+  if (first.id === second.id || first.type !== second.type) return null
   const d1 = sub(first.b, first.a)
   const d2 = sub(second.b, second.a)
   const denom = cross(d1, d2)
@@ -47,6 +44,35 @@ export function filletOps(first: Filleted, firstAt: Vec2, second: Filleted, seco
   const two = kept(second, secondAt)
   const angle = Math.acos(Math.max(-1, Math.min(1, dot(one.way, two.way))))
   if (angle < 1e-6 || Math.PI - angle < 1e-6) return null
+  return { crossing, one, two, angle }
+}
+
+/**
+ * The largest radius, in whole millimetres, that rounds the corner of `first` and `second` (each
+ * clicked at `at`) with what is kept of them long enough to hold it: the arc may take all of the
+ * shorter. Null when they cannot meet at all.
+ */
+export function filletLimit(first: Filleted, firstAt: Vec2, second: Filleted, secondAt: Vec2): number | null {
+  const met = corner(first, firstAt, second, secondAt)
+  if (!met) return null
+  const reach = Math.min(met.one.reach, met.two.reach)
+  // Half a millimetre short of the whole, so that what is kept of the shorter is never nothing.
+  return reach > 0 ? Math.max(0, Math.floor(reach * Math.tan(met.angle / 2) - 0.5)) : null
+}
+
+/**
+ * The operations that make `first` and `second` meet, each clicked at `at` (the part of each kept
+ * is the one on the side of their crossing it was clicked on), with an arc of `radius` between
+ * them when it is more than 0. The arc is a node with the id given, on the first one's layer and
+ * in its look: between two walls, a curved wall of its thickness, material, height and side.
+ * Null when they cannot meet: lines that run side by side, too short for the radius (see
+ * `filletLimit`), or a line and a wall.
+ */
+export function filletOps(first: Filleted, firstAt: Vec2, second: Filleted, secondAt: Vec2, radius: number, arcId: string): Op[] | null {
+  if (!(radius >= 0)) return null
+  const met = corner(first, firstAt, second, secondAt)
+  if (!met) return null
+  const { crossing, one, two, angle } = met
   // How far back from the crossing each line stops, for the arc to touch it there.
   const back = radius / Math.tan(angle / 2)
   if (one.reach <= back + 1e-6 || two.reach <= back + 1e-6) return null

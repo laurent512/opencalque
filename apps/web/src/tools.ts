@@ -97,8 +97,8 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
     case 'extend':
       return [['', t('Click a line or a wall near the end to carry on, to the next thing in its way')], ['', t('click again to go on to the one after')]]
     case 'fillet':
-      if (step === 0) return [['', t('Click the first of two lines to make meet')], ['0-9', t('type a radius to round the corner')]]
-      return [['', t('Click the second line, on the side to keep')], ['0-9', t('type a radius to round the corner')], ['Esc', t('cancels')]]
+      if (step === 0) return [['', t('Click a line or a wall, on the side to keep')], ['0-9', t('type a radius to round the corner')]]
+      return [['', t('Click the second line or wall, on the side to keep')], ['0-9', t('type a radius to round the corner')], ['Esc', t('cancels')]]
     case 'offset':
       if (step === 0) return [['', t('Click a wall, a line or a shape to offset')], ['0-9', t('type the distance first')]]
       return [['', t('Click where the copy goes')], ['0-9', t('type an exact distance')], free, ['Esc', t('cancels')]]

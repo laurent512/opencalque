@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Improved
+- Fillet rounds a corner even when the radius typed is too large for the two lines or walls clicked: it uses the largest that fits and says how large (a radius typed in metres was soon too large, and nothing happened). Its hints name walls as well as lines.
+
 ## 2.6.0 — 2026-11-30
 
 ### Improved
