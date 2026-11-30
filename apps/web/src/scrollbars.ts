@@ -50,24 +50,43 @@ export function startScrollbars(): () => void {
   let frame = 0
   let sleep: ReturnType<typeof setTimeout> | null = null
 
+  /**
+   * Whether something laid over the area (a menu, a window, the backdrop of either) covers the
+   * thumb's bar: the thumbs are above everything, so they would show through it. Tried at both ends
+   * of the bar and its middle.
+   */
+  const covered = (area: HTMLElement, points: [number, number][]) =>
+    points.some(([x, y]) => {
+      const top = document.elementsFromPoint(x, y).find((el) => el !== thumbs.y && el !== thumbs.x)
+      return top !== undefined && !area.contains(top)
+    })
+
   const place = (axis: Axis) => {
     const thumb = thumbs[axis]
     if (!target || !target.isConnected || !scrolls(target, axis)) return void (thumb.style.display = 'none')
     const box = target.getBoundingClientRect()
     const left = box.left + target.clientLeft
     const top = box.top + target.clientTop
-    thumb.style.display = ''
+    // The middle of the bar across the strip (it is 6 pixels thick, 2 from the edge: styles.css).
+    const across = STRIP - 5
+    let rect: { left: number; top: number; width: number; height: number }
+    let ends: [number, number][]
     if (axis === 'y') {
       const seen = target.clientHeight
       const length = Math.max(SHORTEST, (seen * seen) / target.scrollHeight)
       const at = (target.scrollTop / (target.scrollHeight - seen)) * (seen - length)
-      Object.assign(thumb.style, { left: `${left + target.clientWidth - STRIP}px`, top: `${top + at}px`, width: `${STRIP}px`, height: `${length}px` })
+      rect = { left: left + target.clientWidth - STRIP, top: top + at, width: STRIP, height: length }
+      ends = [1, length / 2, length - 1].map((d) => [rect.left + across, rect.top + d])
     } else {
       const seen = target.clientWidth
       const length = Math.max(SHORTEST, (seen * seen) / target.scrollWidth)
       const at = (Math.abs(target.scrollLeft) / (target.scrollWidth - seen)) * (seen - length)
-      Object.assign(thumb.style, { left: `${left + at}px`, top: `${top + target.clientHeight - STRIP}px`, width: `${length}px`, height: `${STRIP}px` })
+      rect = { left: left + at, top: top + target.clientHeight - STRIP, width: length, height: STRIP }
+      ends = [1, length / 2, length - 1].map((d) => [rect.left + d, rect.top + across])
     }
+    if (covered(target, ends)) return void (thumb.style.display = 'none')
+    thumb.style.display = ''
+    Object.assign(thumb.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` })
   }
 
   // While awake, the thumbs follow the area every frame: it scrolls, grows as rows come, moves with its window.
