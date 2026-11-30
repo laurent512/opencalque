@@ -80,7 +80,11 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
     case 'paper':
       return step === 0 ? [['', t('Click a corner of the sheet')]] : [['', t('Pull towards a format to take it, or click anywhere for a size of your own')], ['Alt', t('any size')]]
     case 'dimension':
-      return step === 0 ? [['', t('Click the first point to measure from')], onDrawing] : step === 1 ? [['', t('Click the second point')], onDrawing, heldStraight, unsnapped] : [['', t('Click where the dimension line should sit')], free]
+      if (step === 0) return [['', t('Click the first point to measure from')], onDrawing]
+      if (step === 1) return [['', t('Click the second point')], onDrawing, heldStraight, unsnapped]
+      if (step === 2) return [['', t('Click where the dimension line should sit')], free]
+      // Each click after that adds the next dimension of a chain (`chain` in canvas/gesture.ts).
+      return [['', t('Click the next point: the chain goes on along the same line')], onDrawing, unsnapped, ['', t('click the last point again to end it')], ['Esc', t('finishes')]]
     case 'rotate':
       if (!selected) return [['', t('Select what to turn first: click it')]]
       if (step === 0) return [['', t('Click the point to turn it about')]]
@@ -97,8 +101,8 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
     case 'extend':
       return [['', t('Click a line or a wall near the end to carry on, to the next thing in its way')], ['', t('click again to go on to the one after')]]
     case 'fillet':
-      if (step === 0) return [['', t('Click a line or a wall, on the side to keep')], ['0-9', t('type a radius to round the corner')]]
-      return [['', t('Click the second line or wall, on the side to keep')], ['0-9', t('type a radius to round the corner')], ['Esc', t('cancels')]]
+      if (step === 0) return [['', t('Click a line or a wall near the end to join')], ['0-9', t('type a radius to round the corner')]]
+      return [['', t('Click the second line or wall near the end to join to it')], ['0-9', t('type a radius to round the corner')], ['Esc', t('cancels')]]
     case 'offset':
       if (step === 0) return [['', t('Click a wall, a line or a shape to offset')], ['0-9', t('type the distance first')]]
       return [['', t('Click where the copy goes')], ['0-9', t('type an exact distance')], free, ['Esc', t('cancels')]]

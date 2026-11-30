@@ -52,6 +52,8 @@ export interface Prefs {
   foldedSections: string[]
   /** In the Properties panel, a width or height typed changes the other in proportion. */
   keepProportions: boolean
+  /** The radius typed for Fillet is a share of the largest that fits at each corner, in percent, rather than a length. */
+  filletPercent: boolean
   /** Whether exports and prints carry the marks drawn on the plan to work with (the eyes of viewpoints, the lines of views): the export window's Viewpoints and view lines. */
   exportMarks: boolean
   /**
@@ -133,6 +135,7 @@ const DEFAULTS: Prefs = {
   componentsView: 'list',
   foldedSections: [],
   keepProportions: false,
+  filletPercent: true,
   exportMarks: false,
   perspective: { look: 'clay', preset: '', style: '', light: '' },
   scroll: 'auto',

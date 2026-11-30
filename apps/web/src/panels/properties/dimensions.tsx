@@ -84,7 +84,7 @@ export function DimensionTool() {
   return (
     <>
       <Section title={t('Dimension tool')}>
-        <p className="hint">{t('Click two points, then click again to set how far the dimension line stands off. These settings apply to the dimensions you draw next.')}</p>
+        <p className="hint">{t('Click two points, then click again to set how far the dimension line stands off. Each click after that adds the next dimension of a chain on the same line, until you click the last point again or press Esc. These settings apply to the dimensions you draw next.')}</p>
         <DimensionStyleChoice value={style} label={t('Dimension style')} onChange={give} />
       </Section>
       {/* What the tool does to the whole plan at once, beside what it draws one at a time. */}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { DEFAULT_INK, PAPER_SERIES, resolveColor, type PaperSeries } from '@opencalque/core'
 import { drawing } from './canvas/drawing'
+import { filletReach } from './canvas/gestures/fit'
 import { ColorChoice } from './ColorChoice'
 import { FillChoice } from './FillChoice'
 import { msg, t } from './i18n'
@@ -9,8 +10,8 @@ import { useStore } from './store'
 import { type Tool } from './tools'
 import { WallToolMaterial } from './panels/properties/walls'
 import { WallToolPresets } from './panels/properties/presets'
-import { JustifyPicker, scrub } from './ui'
-import { formatNumber, parseLength, parseNumber, unitSuffix } from './units'
+import { JustifyPicker, scrub, YesNo } from './ui'
+import { formatNumber, parseLength, parseNumber, unit, unitSuffix } from './units'
 import { Select } from './Select'
 
 /** Where the clicked points can lie on a wall, as it is drawn: they are its corners, and the line it keeps. */
@@ -20,7 +21,7 @@ const JUSTIFY = {
   right: msg('Points along the right face of the wall'),
 }
 
-type Kind = 'length' | 'angle'
+type Kind = 'length' | 'angle' | 'percent'
 type Size = { which: 'a' | 'b'; label: string; kind: Kind }
 const box: Size[] = [
   { which: 'a', label: msg('Width'), kind: 'length' },
@@ -64,8 +65,9 @@ const FILLED: Tool[] = ['rect', 'ellipse', 'circle', 'line', 'curve', 'spline']
  * typed value then holds, and Enter finishes the shape with it. Lengths are typed in the unit set
  * in Preferences (or with a unit written after them) and kept in millimetres.
  */
-function SizeField({ which, label, kind }: Size) {
-  const angle = kind !== 'length'
+/** `suggest`: what follows the pointer is only offered, faint, as the most it can be (a fillet's radius: none typed is a sharp corner). */
+function SizeField({ which, label, kind, bare, suggest }: Size & { bare?: boolean; suggest?: boolean }) {
+  const angle = kind === 'angle'
   const locked = useStore((s) => s.drawLocks[which])
   const live = useStore((s) => s.drawLive?.[which])
   /** What is being typed, or null while the field just reflects the drawing. */
@@ -77,7 +79,9 @@ function SizeField({ which, label, kind }: Size) {
     useStore.setState({ drawLocks: next === undefined ? rest : { ...rest, [which]: next } })
     drawing.refresh?.()
   }
-  const shown = value === undefined ? '' : angle ? String(Math.round(value * 10) / 10) : formatNumber(value)
+  const written = (n: number | undefined) => (n === undefined ? '' : kind === 'length' ? formatNumber(n) : String(Math.round(n * 10) / 10))
+  const shown = suggest && locked === undefined ? '' : written(value)
+  const offered = suggest && locked === undefined && live !== undefined ? t('max {value}', { value: written(live) }) : shown
   return (
     <label className={`quick-field quick-size${locked !== undefined ? ' locked' : ''}`} title={t('Type a value to fix it, then press Enter to draw. Esc lets it follow the pointer again.')}>
       <span>{label}</span>
@@ -87,16 +91,16 @@ function SizeField({ which, label, kind }: Size) {
         // behind it as a hint: whatever is typed then starts from nothing, never added to a
         // number that changed under the caret.
         value={typed ?? (focused && locked === undefined ? '' : shown)}
-        placeholder={shown}
+        placeholder={offered}
         onFocus={(e) => {
           setFocused(true)
           e.target.select()
         }}
         onChange={(e) => {
           setTyped(e.target.value)
-          // A length must be positive; an angle can be anything.
-          const n = angle ? parseNumber(e.target.value) : parseLength(e.target.value)
-          setLock(n !== null && Number.isFinite(n) && (kind === 'angle' || n > 0) ? n : undefined)
+          // A length must be positive, a percentage too and no more than 100; an angle can be anything.
+          const n = kind === 'length' ? parseLength(e.target.value) : parseNumber(e.target.value)
+          setLock(n !== null && Number.isFinite(n) && (angle || n > 0) ? (kind === 'percent' ? Math.min(n, 100) : n) : undefined)
         }}
         onBlur={() => {
           setFocused(false)
@@ -114,8 +118,39 @@ function SizeField({ which, label, kind }: Size) {
           }
         }}
       />
-      <em>{kind === 'angle' ? '°' : unitSuffix()}</em>
+      {!bare && <em>{kind === 'angle' ? '°' : kind === 'percent' ? '%' : unitSuffix()}</em>}
     </label>
+  )
+}
+
+/**
+ * The radius of Fillet: by default a share of the largest radius that fits at each corner, so 100%
+ * rounds it as much as it can be whatever its size, or a length. Switching from one to the other
+ * turns what was typed into the other, at the corner last pointed at; with none yet, it is left out.
+ */
+function FilletRadius() {
+  const percent = usePrefs((prefs) => prefs.filletPercent)
+  usePrefs((prefs) => prefs.unit)
+  const switchTo = (next: boolean) => {
+    const { drawLocks } = useStore.getState()
+    const { a, ...rest } = drawLocks
+    const reach = filletReach()
+    setPrefs({ filletPercent: next })
+    const turned = a === undefined || reach === null || !(reach > 0) ? undefined : next ? Math.min(100, Math.round((a / reach) * 1000) / 10) : Math.round((Math.min(a, 100) / 100) * reach)
+    useStore.setState({ drawLocks: turned === undefined || !(turned > 0) ? rest : { ...rest, a: turned } })
+    drawing.refresh?.()
+  }
+  return (
+    <>
+      <SizeField which="a" label={t('Radius')} kind={percent ? 'percent' : 'length'} bare suggest />
+      <YesNo
+        label={t('Radius in')}
+        value={percent}
+        onChange={switchTo}
+        words={['%', unitSuffix() || unit()]}
+        titles={[t('In percent of the largest radius that fits at each corner'), t('As a length')]}
+      />
+    </>
   )
 }
 
@@ -151,7 +186,8 @@ export function QuickBar() {
   return (
     <div className="quickbar">
       <div className="quick-group">
-        {measurable && sizes.map((size) => <SizeField key={size.which} {...size} label={t(size.label)} />)}
+        {measurable && tool !== 'fillet' && sizes.map((size) => <SizeField key={size.which} {...size} label={t(size.label)} />)}
+        {tool === 'fillet' && <FilletRadius />}
         {tool === 'wall' && (
           <label className="quick-field locked">
             <span>{t('Thickness')}</span>

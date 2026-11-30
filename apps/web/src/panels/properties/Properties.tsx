@@ -1,4 +1,4 @@
-import { type Bounds, type NodeOf, applyOps, lookedAt, pagesOf, controlSide, linksAt, boundsOf, dist, mountedOn, mountOf, stretchOps, wallAxesBounds, childrenOf, nodePrimitives, rootOf, type Node, type Op, roomAt, wallEndsAt, TEXT_FIELDS } from '@opencalque/core'
+import { type Bounds, type NodeOf, applyOps, lookedAt, pagesOf, controlSide, linksAt, boundsOf, dist, mountedOn, mountOf, stretchOps, wallAxesBounds, childrenOf, nodePrimitives, rootOf, type Node, type Op, roomAt, enclosedMeasure, wallEndsAt, TEXT_FIELDS } from '@opencalque/core'
 import { executeById } from '../../commands'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, EyeOff, Lock, LockOpen } from 'lucide-react'
@@ -11,7 +11,7 @@ import { registry } from '../../extensions'
 import { apply, select, useStore } from '../../store'
 import { toast } from '../../windows'
 import { Field, FieldPair, FocusedSections, FoldingSections, labelOf, ProportionLock, Section, TypeIcon, YesNo } from '../../ui'
-import { formatLength, parseLength, unit, unitSuffix } from '../../units'
+import { formatArea, formatLength, parseLength, unit, unitSuffix } from '../../units'
 import { Sections, type SectionExtra, type Update } from './FieldRow'
 import { AnnotationTool, DimensionTool, GridlineTool, SelectedDimensionStyle } from './dimensions'
 import { CAMERA, commonFields, FIELD_NAMES, fieldsOf, FLOOR, GEOMETRY, REPRESENTATION, SHEET_FIELDS, VIEW_SEES } from './fields'
@@ -131,6 +131,30 @@ function SelectionSize({ nodes }: { nodes: Node[] }) {
   )
 }
 
+/** What can enclose an area: lines and polylines (closed, or meeting end to end), rectangles, circles and ellipses. */
+const OUTLINES = new Set<Node['type']>(['line', 'polyline', 'rect', 'ellipse'])
+
+/**
+ * The area the selected shapes enclose and how far it is round them (`enclosedMeasure`), lines
+ * meeting end to end counted as the shape they close: in m², or ft² for a unit of feet or inches,
+ * the perimeter in the user's unit. Nothing when what is selected is not only shapes, or none closes.
+ */
+function EnclosedArea({ nodes }: { nodes: Node[] }) {
+  const doc = useStore((s) => s.doc)
+  usePrefs((prefs) => prefs.unit)
+  const ids = nodes.map((node) => node.id).join()
+  const measure = useMemo(() => (nodes.every((node) => OUTLINES.has(node.type)) ? enclosedMeasure(doc, nodes.map((node) => node.id)) : null), [doc, ids])
+  if (!measure) return null
+  const several = nodes.length > 1
+  return (
+    <>
+      <Field label={t('Area')} readOnly value={formatArea(measure.area)} onCommit={() => {}} />
+      <Field label={t('Perimeter')} readOnly value={formatLength(measure.perimeter)} onCommit={() => {}} />
+      {several && <p className="hint">{t('Lines that meet end to end count as the shape they close, and the areas of several shapes are added up.')}</p>}
+    </>
+  )
+}
+
 /**
  * Whether the selected objects can be picked on the drawing and whether they are drawn, as the
  * Structure panel's two buttons say it for a row. Objects that disagree light neither side.
@@ -184,6 +208,7 @@ function Selection({ nodes }: { nodes: Node[] }) {
   const geometry = [
     walls && <WallLine key="line" walls={walls} />,
     single && node.type === 'wall' && <WallCurve key="curve" wall={node} />,
+    single && OUTLINES.has(node.type) && <EnclosedArea key="area" nodes={nodes} />,
     single && node.type === 'image' && (
       <Fragment key="scale">
         <button className="text-button" onClick={() => executeById('tool.calibrate')}>
@@ -289,6 +314,7 @@ function Selection({ nodes }: { nodes: Node[] }) {
         <SelectionStatus nodes={nodes} />
         {/* The box round several objects: what they are together, which no field of theirs says. */}
         {!single && <SelectionSize nodes={nodes} />}
+        {!single && <EnclosedArea nodes={nodes} />}
         {/* Stacking, aligning and spacing are in the toolbar's Arrange menu, not here. */}
       </Section>
       <Sections node={node} nodes={nodes} fields={single ? fieldsOf(node, doc) : commonFields(nodes, doc)} update={update} pick extras={extras.filter((extra): extra is SectionExtra => !!extra)} />

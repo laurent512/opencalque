@@ -54,6 +54,8 @@ import { formatAngle, formatLength, formatNumber } from '../units'
 const ACCENT = '#0d99ff'
 /** What the connect tool marks as left unconnected: amber, apart from the selection's blue. */
 const LOOSE = '#e8590c'
+/** An end that cannot be joined (Fillet), crossed out. */
+const BLOCKED = '#e5484d'
 const CROSSING = '#16a34a'
 /** The colour of what the pointer snaps to and of the guides shown while something is moved. */
 const SNAP = '#e5008a'
@@ -202,6 +204,12 @@ export interface Overlay {
   frames?: { outline: Vec2[]; handles: boolean }[]
   /** The selected wall corner: a point, drawn as a filled dot so it reads as a thing that is selected. */
   corner?: Vec2 | null
+  /** The ends Fillet joins: the one picked, then the two that meet, as they are before the click. */
+  ends?: Vec2[]
+  /** The ends Fillet cannot join: nodes crossed out, their reason said when the pointer is on one (`note`). */
+  blocked?: Vec2[]
+  /** A word beside the pointer: why what it points at cannot be done. */
+  note?: { at: Vec2; text: string }
   /** The flip controls of the one selected door or window (`flipArrows`), in screen pixels: double-headed arrows, clicked to turn it over. */
   flips?: { from: Vec2; to: Vec2 }[]
   /** Whether the box around the selection gets its grips: corners to scale by, a knob to turn by. */
@@ -1223,6 +1231,43 @@ export function drawScene(
     ctx.strokeStyle = ACCENT
     ctx.setLineDash([])
   }
+  for (const end of overlay.ends ?? []) {
+    const p = toScreen(end)
+    ctx.setLineDash([])
+    ctx.fillStyle = 'rgb(13 153 255 / 18%)'
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, 9, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = ACCENT
+    ctx.strokeStyle = '#ffffff'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+  }
+  for (const end of overlay.blocked ?? []) {
+    const p = toScreen(end)
+    ctx.setLineDash([])
+    ctx.fillStyle = 'rgb(229 72 77 / 18%)'
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, 10, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = BLOCKED
+    ctx.strokeStyle = '#ffffff'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, 6, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(p.x - 2.5, p.y - 2.5)
+    ctx.lineTo(p.x + 2.5, p.y + 2.5)
+    ctx.moveTo(p.x + 2.5, p.y - 2.5)
+    ctx.lineTo(p.x - 2.5, p.y + 2.5)
+    ctx.stroke()
+  }
   if (overlay.corner) {
     const p = toScreen(overlay.corner)
     ctx.setLineDash([])
@@ -1831,5 +1876,24 @@ export function drawScene(
       ctx.fillStyle = SNAP
       ctx.fillText(overlay.marker.label, p.x + 11, p.y + 17)
     }
+  }
+  if (overlay.note) {
+    // Said beside the pointer, on a label of its own, where the eye is: why a click there does nothing.
+    const p = toScreen(overlay.note.at)
+    ctx.font = `500 11px ${FONT}`
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    const width = ctx.measureText(overlay.note.text).width + 14
+    ctx.setLineDash([])
+    ctx.fillStyle = 'rgb(255 255 255 / 94%)'
+    ctx.strokeStyle = 'rgb(0 0 0 / 18%)'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.roundRect(p.x + 14, p.y + 14, width, 22, 5)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#333333'
+    ctx.fillText(overlay.note.text, p.x + 21, p.y + 25)
+    ctx.textBaseline = 'alphabetic'
   }
 }

@@ -1,4 +1,4 @@
-import type { Alignable, Bounds, ElevationItem, ElevationSide, Filleted, Node, NodeOf, ResizeFrame, Vec2 } from '@opencalque/core'
+import type { Alignable, Bounds, ElevationItem, ElevationSide, Filleted, Node, NodeOf, Op, ResizeFrame, Vec2 } from '@opencalque/core'
 
 /** What something dragged in an elevation lines up with (`elevationEdges`). */
 export type ElevationEdges = { xs: number[]; ys: number[]; middles: number[] }
@@ -49,10 +49,21 @@ export type Gesture =
   | { kind: 'draw'; id: string; start: Vec2; press: (Vec2 & { time: number }) | null; origin: Vec2; segments: number; since: number }
   /** A dimension whose two points are set; the pointer now chooses how far its line stands off. */
   | { kind: 'offset'; id: string; a: Vec2; b: Vec2 }
+  /**
+   * A chain of dimensions going on from the last one placed: each click adds the next, from `last`
+   * (the point it ended on) to the point clicked, along `dir`, its line where the first one's is:
+   * `line` is that line's distance from `from`, a point of the first one, across `dir`.
+   */
+  | { kind: 'chain'; id: string; last: Vec2; from: Vec2; dir: Vec2; line: number }
   /** An arc whose two ends are set; the pointer now chooses a point it goes through. */
   | { kind: 'arc'; id: string; a: Vec2; b: Vec2 }
   /** The fillet tool has taken its first line or wall, clicked at `at` (the side of it kept); the pointer now chooses the second. */
-  | { kind: 'fillet'; first: Filleted; at: Vec2 }
+  /**
+   * Fillet has taken its first line or wall by its end `end`, the one it joins. `shown`: the corner
+   * previewed, what it changes and makes (`ids`) and the two ends that meet, kept while the pointer stays on it.
+   * `refused`: the ends last crossed out and why, kept while the pointer is on one of them.
+   */
+  | { kind: 'fillet'; first: Filleted; end: 'a' | 'b'; shown?: { ops: Op[]; ids: string[]; ends: Vec2[] }; refused?: { blocked: Vec2[]; why: string } }
   /** The offset tool has taken `node`; the pointer now chooses how far from it the copy goes. `copy` is the copy being shown. */
   | { kind: 'parallel'; node: Node; copy?: string }
   /** A live reading from `start`. Nothing is added to the drawing. */

@@ -151,6 +151,43 @@ test('draws grid lines by two clicks, each labelled after the one before', async
   expect(lines.find((n) => n.label === 'B')).toMatchObject({ a: { x: 3000, y: 0 }, b: { x: 3000, y: 4000 } })
 })
 
+test('chains dimensions on the line of the first, each from where the last ended, until the last point is clicked again or Esc', async ({ page }) => {
+  const at = await blank(page)
+  await page.keyboard.press('d')
+  // The first: two points, then its line, 500 mm above.
+  await click(page, at(0, 0))
+  await click(page, at(1500, 0))
+  await click(page, at(1500, -500))
+  await expect(page.locator('.hint-bar')).toContainText('the chain goes on along the same line')
+  // Then each click is the next: a point further from the line stays on the line of the one before;
+  // one nearer takes it, the line of the dimensions staying where it is.
+  await click(page, at(2500, 0))
+  await click(page, at(3200, 300))
+  await click(page, at(4000, -200))
+  // The last point clicked again ends the chain.
+  await page.waitForTimeout(600)
+  await click(page, at(4000, -200))
+  await expect(page.locator('.hint-bar')).toContainText('Click the first point to measure from')
+  const chain = (await saved(page)).filter((n) => n.type === 'dimension').sort((p, q) => p.a.x - q.a.x)
+  expect(chain.map((n) => [n.a, n.b])).toEqual([
+    [{ x: 0, y: 0 }, { x: 1500, y: 0 }],
+    [{ x: 1500, y: 0 }, { x: 2500, y: 0 }],
+    [{ x: 2500, y: 0 }, { x: 3200, y: 0 }],
+    [{ x: 3200, y: -200 }, { x: 4000, y: -200 }],
+  ])
+  const offset = chain[0].offset
+  expect(Math.abs(offset)).toBe(500)
+  expect(chain.map((n) => n.offset)).toEqual([offset, offset, offset, offset * 0.6])
+
+  // Esc ends one too, keeping what was placed.
+  await click(page, at(0, 2000))
+  await click(page, at(1000, 2000))
+  await click(page, at(1000, 2500))
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.hint-bar')).toContainText('Click the first point to measure from')
+  expect((await saved(page)).filter((n) => n.type === 'dimension')).toHaveLength(5)
+})
+
 test('changes the label of a grid line by double-clicking its bubble', async ({ page }) => {
   const at = await blank(page)
   await page.keyboard.press('g')
@@ -481,22 +518,33 @@ test('snaps a point of the line being drawn to the lines it has drawn so far', a
   expect(polyline.points.at(-1)).toEqual({ x: 500, y: 150 })
 })
 
-test('fillets two lines into a corner, and with a radius typed into a rounded one', async ({ page }) => {
+test('fillets two lines into a corner, and with a radius typed, in percent or as a length, into a rounded one', async ({ page }) => {
   const at = await blank(page)
   await line(page, at(0, 0), at(2000, 0))
   await line(page, at(3000, 500), at(3000, 2000))
   await page.keyboard.press('Shift+F')
-  await click(page, at(1000, 0))
-  await page.mouse.move(at(3000, 1500).x, at(3000, 1500).y)
-  await click(page, at(3000, 1500))
+  await click(page, at(1800, 0))
+  await page.mouse.move(at(3000, 700).x, at(3000, 700).y)
+  await click(page, at(3000, 700))
   let lines = (await saved(page)).filter((n) => n.type === 'line')
   expect(lines).toEqual([expect.objectContaining({ a: { x: 0, y: 0 }, b: { x: 3000, y: 0 } }), expect.objectContaining({ a: { x: 3000, y: 0 }, b: { x: 3000, y: 2000 } })])
-  // Undone, then again with a radius: each line stops where the arc takes over.
+  // A radius is typed in percent of the largest that fits: 100% rounds the corner as much as it can be.
   await page.keyboard.press('Control+z')
+  await page.keyboard.type('100')
+  await click(page, at(1800, 0))
+  await page.mouse.move(at(3000, 700).x, at(3000, 700).y)
+  await expect(status(page)).toHaveText('Radius 1999 mm: 100% of the largest that fits here')
+  await click(page, at(3000, 700))
+  expect((await saved(page)).find((n) => n.type === 'ellipse')).toMatchObject({ rx: 1999, ry: 1999 })
+  // As a length, what was typed is turned into the length it came to at that corner.
+  await page.keyboard.press('Control+z')
+  await page.locator('.quickbar [role="radio"][title="As a length"]').click()
+  await expect(page.locator('.quickbar .quick-size input')).toHaveValue(/^1\s?999$/)
+  // Then with a radius of its own: each line stops where the arc takes over.
   await page.keyboard.type('500')
-  await click(page, at(1000, 0))
-  await page.mouse.move(at(3000, 1500).x, at(3000, 1500).y)
-  await click(page, at(3000, 1500))
+  await click(page, at(1800, 0))
+  await page.mouse.move(at(3000, 700).x, at(3000, 700).y)
+  await click(page, at(3000, 700))
   const nodes = await saved(page)
   lines = nodes.filter((n) => n.type === 'line')
   expect(lines).toEqual([expect.objectContaining({ b: { x: 2500, y: 0 } }), expect.objectContaining({ a: { x: 3000, y: 500 } })])
@@ -504,11 +552,91 @@ test('fillets two lines into a corner, and with a radius typed into a rounded on
   // A radius more than they can hold rounds the corner with the largest that fits, and says so.
   await page.keyboard.press('Control+z')
   await page.keyboard.type('9000')
-  await click(page, at(1000, 0))
-  await page.mouse.move(at(3000, 1500).x, at(3000, 1500).y)
+  await click(page, at(1800, 0))
+  await page.mouse.move(at(3000, 700).x, at(3000, 700).y)
   await expect(status(page)).toHaveText('Radius 1999 mm at most here: the corner is rounded with that')
-  await click(page, at(3000, 1500))
+  await click(page, at(3000, 700))
   expect((await saved(page)).find((n) => n.type === 'ellipse')).toMatchObject({ rx: 1999, ry: 1999 })
+})
+
+test('fillets two lines that cross by the ends clicked near: those ends meet, what is past the corner is cut', async ({ page }) => {
+  const at = await blank(page)
+  await line(page, at(0, 0), at(3000, 0))
+  await line(page, at(1000, -1000), at(1000, 2000))
+  await page.keyboard.press('Shift+F')
+  // Near the left end of the first, then near the bottom end of the second: both are cut back to the corner.
+  await click(page, at(300, 0))
+  await page.mouse.move(at(1000, 1700).x, at(1000, 1700).y)
+  await click(page, at(1000, 1700))
+  expect((await saved(page)).filter((n) => n.type === 'line').map((n) => [n.a, n.b])).toEqual([
+    [{ x: 1000, y: 0 }, { x: 3000, y: 0 }],
+    [{ x: 1000, y: -1000 }, { x: 1000, y: 0 }],
+  ])
+})
+
+test('fillets two lines side by side into a half circle at the ends picked, and says why ends facing away cannot be', async ({ page }) => {
+  const at = await blank(page)
+  await line(page, at(0, 0), at(3000, 0))
+  await line(page, at(0, 1000), at(2000, 1000))
+  await page.keyboard.press('Shift+F')
+  await click(page, at(2700, 0))
+  // The left end of the other faces away from the right end picked.
+  await page.mouse.move(at(300, 1000).x, at(300, 1000).y)
+  await expect(status(page)).toHaveText('These ends face away from each other')
+  await page.mouse.move(at(1700, 1000).x, at(1700, 1000).y, { steps: 4 })
+  await expect(status(page)).toHaveText('Joined by a half circle of radius 500 mm, the only one that joins them')
+  await click(page, at(1700, 1000))
+  const nodes = await saved(page)
+  expect(nodes.filter((n) => n.type === 'line').map((n) => n.b)).toEqual([{ x: 3000, y: 0 }, { x: 3000, y: 1000 }])
+  expect(nodes.find((n) => n.type === 'ellipse')).toMatchObject({ cx: 3000, cy: 500, rx: 500, ry: 500 })
+})
+
+test('refuses to fillet by ends that point away from where the lines would meet, and changes nothing on a click', async ({ page }) => {
+  const at = await blank(page)
+  // Spreading apart downwards: they meet only above their top ends.
+  await line(page, at(0, 0), at(200, 3000))
+  await line(page, at(1000, 0), at(1400, 3000))
+  await page.keyboard.press('Shift+F')
+  await click(page, at(190, 2900))
+  await page.mouse.move(at(1390, 2900).x, at(1390, 2900).y, { steps: 4 })
+  await expect(status(page)).toHaveText('This end points away from where they would meet')
+  await click(page, at(1390, 2900))
+  expect((await saved(page)).filter((n) => n.type === 'line').map((n) => [n.a, n.b])).toEqual([
+    [{ x: 0, y: 0 }, { x: 200, y: 3000 }],
+    [{ x: 1000, y: 0 }, { x: 1400, y: 3000 }],
+  ])
+})
+
+test('rounds two lines nearly parallel at their ends, their corner being far out of sight', async ({ page }) => {
+  const at = await blank(page)
+  await line(page, at(0, 0), at(0, 1500))
+  await line(page, at(1000, 0), at(1200, 1500))
+  await page.keyboard.press('Shift+F')
+  await click(page, at(0, 100))
+  await page.mouse.move(at(1010, 100).x, at(1010, 100).y, { steps: 4 })
+  await expect(status(page)).toContainText('Rounded at their ends')
+  await click(page, at(1010, 100))
+  const nodes = await saved(page)
+  // The upright one keeps its top end, where the arc starts.
+  expect(nodes.find((n) => n.type === 'line' && n.b.x === 0)).toMatchObject({ a: { x: 0, y: 0 } })
+  expect(nodes.find((n) => n.type === 'ellipse')).toBeDefined()
+})
+
+test('keeps the corner a fillet shows while the pointer is on it, off the line it came from, and makes it on a click there', async ({ page }) => {
+  const at = await blank(page)
+  await line(page, at(0, 0), at(2000, 0))
+  await line(page, at(3000, 500), at(3000, 2000))
+  await page.keyboard.press('Shift+F')
+  await click(page, at(1800, 0))
+  await page.mouse.move(at(3000, 700).x, at(3000, 700).y)
+  // Along the second line onto what the corner lengthened, where nothing was drawn, round the
+  // corner and along what it lengthened of the first.
+  await page.mouse.move(at(3000, 250).x, at(3000, 250).y, { steps: 12 })
+  await page.mouse.move(at(3000, 0).x, at(3000, 0).y, { steps: 3 })
+  await page.mouse.move(at(2500, 0).x, at(2500, 0).y, { steps: 5 })
+  await click(page, at(2500, 0))
+  const lines = (await saved(page)).filter((n) => n.type === 'line')
+  expect(lines).toEqual([expect.objectContaining({ a: { x: 0, y: 0 }, b: { x: 3000, y: 0 } }), expect.objectContaining({ a: { x: 3000, y: 0 }, b: { x: 3000, y: 2000 } })])
 })
 
 test('fillets two walls into a corner, and with a radius typed joins them by a curved wall', async ({ page }) => {
@@ -516,19 +644,20 @@ test('fillets two walls into a corner, and with a radius typed joins them by a c
   await drawWall(page, [320, 220], [520, 220])
   await drawWall(page, [620, 270], [620, 420])
   await page.keyboard.press('Shift+F')
-  await click(page, at(1000, 0))
-  await page.mouse.move(at(3000, 1500).x, at(3000, 1500).y)
-  await click(page, at(3000, 1500))
+  await click(page, at(1800, 0))
+  await page.mouse.move(at(3000, 700).x, at(3000, 700).y)
+  await click(page, at(3000, 700))
   let walls = (await saved(page)).filter((n) => n.type === 'wall')
   expect(walls.map((w) => [w.a, w.b])).toEqual([
     [{ x: 0, y: 0 }, { x: 3000, y: 0 }],
     [{ x: 3000, y: 0 }, { x: 3000, y: 2000 }],
   ])
   await page.keyboard.press('Control+z')
+  await page.locator('.quickbar [role="radio"][title="As a length"]').click()
   await page.keyboard.type('500')
-  await click(page, at(1000, 0))
-  await page.mouse.move(at(3000, 1500).x, at(3000, 1500).y)
-  await click(page, at(3000, 1500))
+  await click(page, at(1800, 0))
+  await page.mouse.move(at(3000, 700).x, at(3000, 700).y)
+  await click(page, at(3000, 700))
   walls = (await saved(page)).filter((n) => n.type === 'wall')
   expect(walls).toHaveLength(3)
   expect(walls.find((w) => w.bulge)).toMatchObject({ a: { x: 2500, y: 0 }, b: { x: 3000, y: 500 }, thickness: walls[0].thickness })

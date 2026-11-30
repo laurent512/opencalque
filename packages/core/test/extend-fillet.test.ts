@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyOps, arcOf, canFillet, createDocument, extendOps, extendPlace, filletLimit, filletOps, wallMiddle, type Document, type Filleted, type NodeOf, type Op } from '../src'
+import { applyOps, arcOf, canFillet, createDocument, extendOps, extendPlace, filletLimit, filletEnds, filletOps, keptFor, nearerEnd, wallMiddle, type Document, type Filleted, type NodeOf, type Op } from '../src'
 
 const add = (node: Record<string, unknown>): Op => ({ op: 'add_node', node: { parent: 'page_1', ...node } }) as Op
 const line = (id: string, ax: number, ay: number, bx: number, by: number, more: Record<string, unknown> = {}) => add({ type: 'line', id, a: { x: ax, y: ay }, b: { x: bx, y: by }, ...more })
@@ -81,6 +81,27 @@ describe('filleting', () => {
     expect(sweep).toBeCloseTo(90)
   })
 
+  it('joins the ends picked: the one nearer the pointer, cut back to the corner or carried on to it', () => {
+    // across (0,0)-(3000,0) and past, from (1000,-1000) to (1000,2000), crossing at (1000,0).
+    const [across, past] = [doc.nodes.across as Filleted, doc.nodes.past as Filleted]
+    const join = (end1: 'a' | 'b', end2: 'a' | 'b') => applyOps(doc, filletOps(across, keptFor(across, end1, past), past, keptFor(past, end2, across), 0, 'arc')!)
+    expect(nearerEnd(across, { x: 200, y: 300 })).toBe('a')
+    expect(nearerEnd(past, { x: 1000, y: 1800 })).toBe('b')
+    // The end of across at 0 is cut back to the corner, and so is the end of past at 2000.
+    let out = join('a', 'b')
+    expect(out.nodes.across).toMatchObject({ a: { x: 1000, y: 0 }, b: { x: 3000, y: 0 } })
+    expect(out.nodes.past).toMatchObject({ a: { x: 1000, y: -1000 }, b: { x: 1000, y: 0 } })
+    // The other ends: the other parts kept.
+    out = join('b', 'a')
+    expect(out.nodes.across).toMatchObject({ a: { x: 0, y: 0 }, b: { x: 1000, y: 0 } })
+    expect(out.nodes.past).toMatchObject({ a: { x: 1000, y: 0 }, b: { x: 1000, y: 2000 } })
+    // Lines that do not reach each other: the end picked, nearer the corner, is carried on to it.
+    const up = doc.nodes.up as Filleted
+    const carried = applyOps(doc, filletOps(across, keptFor(across, 'b', up), up, keptFor(up, 'a', across), 0, 'arc')!)
+    expect(carried.nodes.across).toMatchObject({ a: { x: 0, y: 0 }, b: { x: 4000, y: 0 } })
+    expect(carried.nodes.up).toMatchObject({ a: { x: 4000, y: 0 }, b: { x: 4000, y: 3000 } })
+  })
+
   it('refuses lines side by side, and a radius the lines are too short for', () => {
     const parallel = applyOps(doc, [line('beside', 0, 500, 3000, 500)])
     expect(filleted(parallel, 'across', [1000, 0], 'beside', [1000, 500], 0)).toBeNull()
@@ -136,5 +157,80 @@ describe('filleting walls', () => {
     const bowed = applyOps(doc, [{ op: 'update_node', id: 'up', patch: { bulge: 300 } }])
     expect(canFillet(bowed.nodes.up)).toBe(false)
     expect(canFillet(doc.nodes.up)).toBe(true)
+  })
+})
+
+describe('joining two ends, as the fillet tool does', () => {
+  const doc = applyOps(createDocument(), [
+    line('low', 0, 0, 3000, 0),
+    line('high', 0, 1000, 2000, 1000),
+    line('on', 4000, 0, 5000, 0),
+    line('almost', 0, 301, 3000, 300),
+    add({ type: 'wall', id: 'w1', a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, thickness: 200 }),
+    add({ type: 'wall', id: 'w2', a: { x: 0, y: 1000 }, b: { x: 2000, y: 1000 }, thickness: 200 }),
+    add({ type: 'wall', id: 'w3', a: { x: 0, y: 150 }, b: { x: 2000, y: 150 }, thickness: 200 }),
+  ])
+  const node = (id: string) => doc.nodes[id] as Filleted
+  const none = () => 0
+
+  it('joins two lines side by side by a half circle at the ends picked, the shorter carried on level with the longer', () => {
+    const join = filletEnds(node('low'), 'b', node('high'), 'b', () => 9999, 'arc')
+    expect(join).toMatchObject({ turn: 'half', radius: 500 })
+    if (!('ops' in join)) throw new Error('refused')
+    const out = applyOps(doc, join.ops)
+    expect(out.nodes.high).toMatchObject({ b: { x: 3000, y: 1000 } })
+    const arc = out.nodes.arc as NodeOf<'ellipse'>
+    expect(arc).toMatchObject({ cx: 3000, cy: 500, rx: 500, ry: 500 })
+    expect((((arc.to! - arc.from!) % 360) + 360) % 360).toBeCloseTo(180)
+  })
+
+  it('refuses ends facing away from each other, lines in line, and walls too close for a turn between them', () => {
+    expect(filletEnds(node('low'), 'b', node('high'), 'a', none, 'arc')).toEqual({ refused: 'away' })
+    expect(filletEnds(node('low'), 'b', node('on'), 'a', none, 'arc')).toEqual({ refused: 'inline' })
+    expect(filletEnds(node('w1'), 'b', node('w3'), 'b', none, 'arc')).toEqual({ refused: 'tight' })
+  })
+
+  it('joins two walls side by side by a curved wall of a half circle', () => {
+    const join = filletEnds(node('w1'), 'b', node('w2'), 'b', none, 'arc')
+    if (!('ops' in join)) throw new Error('refused')
+    const curved = applyOps(doc, join.ops).nodes.arc as NodeOf<'wall'>
+    expect(curved).toMatchObject({ type: 'wall', a: { x: 3000, y: 0 }, b: { x: 3000, y: 1000 }, thickness: 200 })
+    expect(Math.abs(curved.bulge!)).toBeCloseTo(500)
+  })
+
+  it('rounds lines so nearly parallel that their corner would be out of sight at their ends, as a half circle does', () => {
+    const join = filletEnds(node('low'), 'b', node('almost'), 'b', () => 9999, 'arc')
+    if (!('ops' in join)) throw new Error('refused')
+    expect(join.turn).toBe('ends')
+    expect(join.distance).toBeGreaterThan(100000)
+    // About half the gap of 300 between them there, whatever radius was asked.
+    expect(join.radius).toBeCloseTo(150, 0)
+    const out = applyOps(doc, join.ops)
+    // The arc starts where the end further on is, which stays; the other is carried on to the arc's other end.
+    expect(out.nodes.low).toMatchObject({ b: { x: 3000, y: 0 } })
+    const arc = out.nodes.arc as NodeOf<'ellipse'>
+    expect(arc.cx).toBeCloseTo(3000, 0)
+    expect(arc.cy).toBeCloseTo(150, 0)
+  })
+
+  it('makes a corner of ends that meet, saying the largest radius that fits and which ends move', () => {
+    const up = applyOps(doc, [line('up', 4000, 1000, 4000, 3000)]).nodes.up as Filleted
+    const join = filletEnds(node('low'), 'b', up, 'a', (limit) => limit / 2, 'arc')
+    expect(join).toMatchObject({ turn: false, limit: 2999, radius: 1499.5, ends: [{ x: 3000, y: 0 }, { x: 4000, y: 1000 }] })
+  })
+})
+
+describe('ends that point away from the corner', () => {
+  // Two lines spreading apart downwards: they meet only above their top ends.
+  const doc = applyOps(createDocument(), [line('left', 0, 0, 200, 3000), line('right', 1000, 0, 1400, 3000)])
+  const [left, right] = [doc.nodes.left as Filleted, doc.nodes.right as Filleted]
+
+  it('refuses an end picked past which the lines spread apart, saying which', () => {
+    expect(filletEnds(left, 'b', right, 'b', () => 0, 'arc')).toEqual({ refused: 'beyond', ends: ['first', 'second'] })
+    expect(filletEnds(left, 'a', right, 'b', () => 0, 'arc')).toEqual({ refused: 'beyond', ends: ['second'] })
+  })
+
+  it('rounds the top ends, their corner more than FILLET_FAR times the longer away', () => {
+    expect(filletEnds(left, 'a', right, 'a', () => 0, 'arc')).toMatchObject({ turn: 'ends' })
   })
 })
