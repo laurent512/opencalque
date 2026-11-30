@@ -4,15 +4,15 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.7.0 — 2026-11-30
 
 ### New
 - Areas of drawn shapes: a rectangle, a polygon, a circle or an ellipse selected shows its area and perimeter in the Properties panel, and so do lines meeting end to end all round, as the shape they close, without joining them; several shapes selected are added up. Areas are in m², or ft² when working in feet or inches (#54).
 - Chains of dimensions: once a dimension's line is placed, the Dimension tool goes on, each click adding the next dimension from where the last one ended, on the same line, as Rayon and other CAD programs do; clicking the last point again, a double-click or Esc ends the chain (#53).
 
 ### Improved
-- Fillet joins two walls or lines side by side by a half circle at the ends picked, the shorter carried on level with the longer, and two nearly parallel, whose corner would be far away, by the arc that rounds them at their ends. An end it cannot join is crossed out, and the pointer on it says why: an end pointing away from where the walls would meet, ends facing away, walls too close to turn between. The radius field offers the largest that fits at the corner pointed at.
 - Fillet joins the ends of the lines or walls clicked near, marked with a dot before each click, the two ends that will meet shown with the corner: it kept the side clicked, as in other CAD programs, which on walls that cross joined the other ends.
+- Fillet joins two walls or lines side by side by a half circle at the ends picked, the shorter carried on level with the longer, and two nearly parallel, whose corner would be far away, by the arc that rounds them at their ends. An end it cannot join is crossed out, and the pointer on it says why: an end pointing away from where the walls would meet, ends facing away, walls too close to turn between. The radius field offers the largest that fits at the corner pointed at.
 - The radius of Fillet is typed in percent of the largest that fits at the corner, so 100% rounds it as much as it can be, whatever its size; the unit beside it switches to a length, and back, turning the value typed into the other.
 - Fillet rounds a corner even when the radius typed is too large for the two lines or walls clicked: it uses the largest that fits and says how large (a radius typed in metres was soon too large, and nothing happened). Its hints name walls as well as lines.
 
