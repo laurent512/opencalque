@@ -42,6 +42,7 @@ const WORDS: Record<keyof typeof TABLE_WORDS, string> = {
   length: msg('Length ({unit})'),
   volume: msg('Volume ({unit})'),
   kind: msg('Kind'),
+  mark: msg('Mark'),
   width: msg('Width ({unit})'),
   height: msg('Height ({unit})'),
   'walls.area': msg('Face area ({unit})'),
@@ -64,7 +65,9 @@ export function newTable(schedule: Schedule): Omit<NodeOf<'table'>, 'id' | 'pare
   // As large on paper as a room's name, at the scale papers are drawn at.
   const size = Math.round(2 * useStore.getState().paperScale)
   // A table of the objects placed draws each beside its name: a legend of the plan that keeps up with it.
-  const columns = schedule === 'objects' ? { columns: ['symbol', 'name', 'count'] } : {}
+  // One of the doors and windows lists their marks first, once some have one.
+  const marked = schedule === 'openings' && Object.values(useStore.getState().doc.nodes).some((node) => node.type === 'parametric' && node.mark?.trim())
+  const columns = schedule === 'objects' ? { columns: ['symbol', 'name', 'count'] } : marked ? { columns: ['mark', ...SCHEDULE_COLUMNS.openings] } : {}
   return { type: 'table', schedule, title: t(SCHEDULE_NAMES[schedule]), labels: tableLabels(schedule), language: language(), size, ...columns }
 }
 

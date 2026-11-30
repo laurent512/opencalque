@@ -1,4 +1,4 @@
-import { applyOps, dimensionChainOps, extendWallOps, flipWallOps, newId, planDimensions, roomAt, sideViews, splitWallOps, trimWallOps, wallContains, wallEndsAt, wallMiddle, wallsIn, type BuildingSide, type Node, type NodeInput, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
+import { applyOps, dimensionChainOps, extendWallOps, flipWallOps, leavesOf, newId, openingSpan, planDimensions, roomAt, rootOf, sideViews, splitWallOps, trimWallOps, wallContains, wallEndsAt, wallMiddle, wallsIn, type BuildingSide, type Node, type NodeInput, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
 import { drawing } from '../canvas/drawing'
 import { flipPatch } from '../canvas/flips'
 import { registry } from '../extensions'
@@ -157,6 +157,59 @@ export function openOtherSide(): void {
     return props ? [{ op: 'update_node' as const, id: node.id, patch: { props } }] : []
   })
   if (ops.length > 0) apply(ops)
+}
+
+/** Whether a node is a door or a window: what cuts a wall. */
+const isOpening = (node: Node | undefined): node is NodeOf<'parametric'> => node?.type === 'parametric' && registry.parametric.get(node.kind)?.opening !== undefined
+
+/** The doors and windows of the plan being edited, wherever they are among its groups. */
+function openingsHere(): NodeOf<'parametric'>[] {
+  const { doc, scope } = get()
+  const root = rootOf(doc, scope)
+  return root ? leavesOf(doc, root.id).filter(isOpening) : []
+}
+
+/** The doors and windows to number: those selected, or else, with nothing selected, all those of the plan being edited. */
+function toNumber(): NodeOf<'parametric'>[] {
+  const { doc, selection, tool } = get()
+  if (tool !== 'select') return []
+  return selection.length > 0 ? selection.map((id) => doc.nodes[id]).filter(isOpening) : openingsHere()
+}
+
+export const canNumberOpenings = () => toNumber().length > 0
+
+/** How far apart, in mm, two openings may be up the plan and still be numbered as one row, from left to right. */
+const NUMBERED_ROW = 1000
+
+/**
+ * Gives the selected doors and windows, or all those of the plan when nothing is selected, a mark
+ * each and shows it in a tag beside them: each kind numbered apart, after the first letter of its
+ * name in the user's language (D01, D02… and W01… in English; T and F in German), down the plan in
+ * rows and along each row from left to right, after the highest number of that letter the others of
+ * the plan already have. One step of undo.
+ */
+export function numberOpenings(): void {
+  const chosen = toNumber()
+  if (chosen.length === 0) return
+  const ids = new Set(chosen.map((node) => node.id))
+  const others = openingsHere().filter((node) => !ids.has(node.id))
+  const byKind = new Map<string, NodeOf<'parametric'>[]>()
+  for (const node of chosen) byKind.set(node.kind, [...(byKind.get(node.kind) ?? []), node])
+  const where = (node: NodeOf<'parametric'>) => {
+    const span = openingSpan(node, registry)
+    return span ? { x: (span[0].x + span[1].x) / 2, y: (span[0].y + span[1].y) / 2 } : { x: node.x, y: node.y }
+  }
+  const ops: Op[] = []
+  for (const [kind, nodes] of byKind) {
+    const letter = t(registry.parametric.get(kind)?.label ?? kind).trim().charAt(0).toLocaleUpperCase() || '#'
+    const numbered = new RegExp(`^${letter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\d+)$`)
+    const highest = Math.max(0, ...others.map((node) => Number(numbered.exec(node.mark?.trim() ?? '')?.[1] ?? 0)))
+    const ordered = nodes
+      .map((node) => ({ node, at: where(node) }))
+      .sort((p, q) => Math.round(p.at.y / NUMBERED_ROW) - Math.round(q.at.y / NUMBERED_ROW) || p.at.x - q.at.x || p.at.y - q.at.y)
+    ordered.forEach(({ node }, i) => ops.push({ op: 'update_node', id: node.id, patch: { mark: `${letter}${String(highest + i + 1).padStart(2, '0')}`, tag: true } }))
+  }
+  apply(ops)
 }
 
 /**

@@ -181,6 +181,10 @@ const dimensionLook = {
   decimals: z.number().int().min(0).max(6).optional().describe('Decimal places. Defaults to 0 for mm, 1 for cm and in, 2 for m and ft.'),
   showUnit: z.boolean().optional().describe('Append the unit to the value.'),
   decimal: z.enum(['.', ',']).optional().describe("The decimal separator of the value, in place of the drawing's (\"settings\"). Left out, the drawing's."),
+  openingHeight: z
+    .boolean()
+    .optional()
+    .describe('When it measures a door or a window across its width (its ends on the two sides of the opening), the height of the opening is written on the other side of the line, in the same unit: 1,01 over 2,11, as DIN 1356-1 has it. Defaults to false.'),
 }
 
 export const DimensionStyleSchema = z
@@ -618,6 +622,11 @@ export const NodeSchema = z
           .optional()
           .describe("How high above the floor it is, in mm: for an object fixed on a wall, to its centre (a socket's or a switch's height) unless its kind measures it to its underside; for anything else, to its underside (a raised unit, a shelf). Left out, its kind's usual height for an object fixed on a wall, else on the floor. The plan writes it only with showHeight."),
         showHeight: z.boolean().optional().describe('For an object fixed on a wall: its height above the floor is written beside it on the plan, as electrical plans do.'),
+        mark: z.string().optional().describe("For a door or a window: what it is called on the plan and in the tables of doors and windows, as 'D01' or 'T-001'. Written in its tag."),
+        tag: z
+          .boolean()
+          .optional()
+          .describe('For a door or a window: a tag is drawn beside it on the plan, upright, on the side of its wall it does not open to (a window\'s outside): a box with its mark, when it has one, over its width × height.'),
       })
       .describe('An object generated from parameters by an extension. Unknown kinds are preserved and drawn as a placeholder.'),
   ])

@@ -89,8 +89,10 @@ export interface WallQuantity {
   volume: number | null
 }
 
-/** A kind and size of door or window, and how many there are of it. */
+/** A kind and size of door or window, with its mark when it has one, and how many there are of it. */
 export interface OpeningQuantity {
+  /** What the doors or windows of this row are called on the plan (`mark`), when they are. */
+  mark?: string
   kind: string
   label: string
   width: number
@@ -175,10 +177,12 @@ export function quantities(doc: Document, pageId: string, registry: Registry): Q
         const width = ((to - from) * stretch) / 1000
         // An opening taller than its wall takes no more than the wall has.
         if (height !== null) cut += width * Math.min(own ?? height / 1000, height / 1000)
-        const key = `${node.kind} ${round(width)} ${own ?? ''}`
+        // Doors of one mark are one row; doors of one kind and size marked apart are rows apart.
+        const mark = node.mark?.trim() || undefined
+        const key = `${node.kind} ${round(width)} ${own ?? ''}${mark === undefined ? '' : ` ${mark}`}`
         const seen = kinds.get(key)
         if (seen) seen.count++
-        else kinds.set(key, { kind: node.kind, label: kind?.label ?? node.kind, width: round(width), height: own === null ? null : round(own), count: 1 })
+        else kinds.set(key, { ...(mark === undefined ? {} : { mark }), kind: node.kind, label: kind?.label ?? node.kind, width: round(width), height: own === null ? null : round(own), count: 1 })
       }
       const gross = height === null ? null : (length * height) / 1000
       const net = gross === null ? null : Math.max(0, gross - cut)
@@ -218,7 +222,10 @@ export function quantities(doc: Document, pageId: string, registry: Registry): Q
   return {
     rooms,
     walls,
-    openings: [...kinds.values()].sort((a, b) => a.label.localeCompare(b.label) || a.width - b.width),
+    // Those marked first, by their marks (D2 before D10), then by kind and size.
+    openings: [...kinds.values()].sort(
+      (a, b) => Number(a.mark === undefined) - Number(b.mark === undefined) || (a.mark ?? '').localeCompare(b.mark ?? '', 'en', { numeric: true }) || a.label.localeCompare(b.label) || a.width - b.width,
+    ),
     floors: [...floors.values()].sort((a, b) => a.material.localeCompare(b.material)),
     materials,
     objects: objectsOn(doc, nodes, registry),

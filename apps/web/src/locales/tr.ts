@@ -1499,4 +1499,9 @@ export const tr: Record<string, string> = {
   "max {value}": "en fazla {value}",
   "This end points away from where they would meet": "Bu uç birleşecekleri yerin tersini gösteriyor",
   "Rounded at their ends, radius {value}: nearly parallel, they would meet {distance} away": "Uçlarından yuvarlatıldı, yarıçap {value}: neredeyse paralel, {distance} ötede birleşirler",
+  "Opening height": "Açıklık yüksekliği",
+  "Mark": "Poz no.",
+  "Tag": "Etiket",
+  "Tag on plan": "Planda etiket",
+  "Number the doors and windows": "Kapı ve pencereleri numaralandır",
 }

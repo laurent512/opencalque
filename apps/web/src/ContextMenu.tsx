@@ -27,6 +27,7 @@ const ON_SELECTION = [
   'edit.delete',
   null,
   'edit.selectSimilar',
+  'opening.number',
   null,
   'edit.group',
   'edit.ungroup',

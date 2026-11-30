@@ -1499,4 +1499,9 @@ export const fr: Record<string, string> = {
   "max {value}": "max {value}",
   "This end points away from where they would meet": "Cette extrémité est tournée à l'opposé de là où ils se rejoindraient",
   "Rounded at their ends, radius {value}: nearly parallel, they would meet {distance} away": "Arrondis à leurs extrémités, rayon {value} : presque parallèles, ils se rejoindraient à {distance}",
+  "Opening height": "Hauteur de l’ouverture",
+  "Mark": "Repère",
+  "Tag": "Étiquette",
+  "Tag on plan": "Étiquette sur le plan",
+  "Number the doors and windows": "Numéroter les portes et fenêtres",
 }

@@ -1499,4 +1499,9 @@ export const ja: Record<string, string> = {
   "max {value}": "最大 {value}",
   "This end points away from where they would meet": "この端は交わる位置と反対を向いています",
   "Rounded at their ends, radius {value}: nearly parallel, they would meet {distance} away": "端で丸めました（半径 {value}）：ほぼ平行で、交わるのは {distance} 先です",
+  "Opening height": "開口部の高さ",
+  "Mark": "符号",
+  "Tag": "タグ",
+  "Tag on plan": "平面図にタグを表示",
+  "Number the doors and windows": "ドアと窓に番号を付ける",
 }

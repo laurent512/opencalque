@@ -175,7 +175,7 @@
           "name"
         ],
         "additionalProperties": false,
-        "description": "A material the drawing is built of: concrete, brick, insulation, plaster, a floor finish. It belongs to the drawing, as a shared colour does: walls and the floors of rooms refer to it by its id, are drawn in its colour and pattern, and are counted under its name. A wall or a floor of no material is not specified yet: a wall is drawn in light grey, a floor in the light tint of rooms."
+        "description": "A material the drawing is built of: concrete, brick, insulation, plaster, a floor finish. It belongs to the drawing, as a shared colour does: walls and the floors of rooms refer to it by its id, are drawn in its colour and pattern, and are counted under its name. A wall or a floor of no material is not specified yet: a wall is drawn in white, a floor in the light tint of rooms."
       }
     },
     "dimensionStyles": {
@@ -348,6 +348,10 @@
               ".",
               ","
             ]
+          },
+          "openingHeight": {
+            "description": "When it measures a door or a window across its width (its ends on the two sides of the opening), the height of the opening is written on the other side of the line, in the same unit: 1,01 over 2,11, as DIN 1356-1 has it. Defaults to false.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -5913,6 +5917,10 @@
                   ".",
                   ","
                 ]
+              },
+              "openingHeight": {
+                "description": "When it measures a door or a window across its width (its ends on the two sides of the opening), the height of the opening is written on the other side of the line, in the same unit: 1,01 over 2,11, as DIN 1356-1 has it. Defaults to false.",
+                "type": "boolean"
               }
             },
             "required": [
@@ -6616,6 +6624,14 @@
               },
               "showHeight": {
                 "description": "For an object fixed on a wall: its height above the floor is written beside it on the plan, as electrical plans do.",
+                "type": "boolean"
+              },
+              "mark": {
+                "description": "For a door or a window: what it is called on the plan and in the tables of doors and windows, as 'D01' or 'T-001'. Written in its tag.",
+                "type": "string"
+              },
+              "tag": {
+                "description": "For a door or a window: a tag is drawn beside it on the plan, upright, on the side of its wall it does not open to (a window's outside): a box with its mark, when it has one, over its width × height.",
                 "type": "boolean"
               }
             },

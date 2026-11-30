@@ -169,6 +169,34 @@ export function wallOpenings(doc: Document, wall: Wall, registry: Registry): { n
     .sort((p, q) => p.from - q.from)
 }
 
+/** How near the sides of an opening, in mm along its wall, the ends of a dimension must be to measure its width. */
+const ON_SIDE = 1
+
+/**
+ * The door or window that a dimension from `a` to `b`, in the page or component of `parentId`,
+ * measures across its width: its ends on the two sides of the opening, anywhere across its wall
+ * and the walls laid against it (as the chains along walls and round the plan put them, on a face).
+ * Found by position, as dimensions follow what they measure; null when it measures none.
+ */
+export function openingMeasured(doc: Document, parentId: string | null, a: Vec2, b: Vec2, registry: Registry): NodeOf<'parametric'> | null {
+  const length = dist(a, b)
+  if (length < 1) return null
+  for (const id of openingIndex(doc, parentId, registry).hosts.keys()) {
+    const node = doc.nodes[id]
+    if (node?.type !== 'parametric' || !isVisible(doc, node)) continue
+    const span = openingSpan(node, registry)
+    if (!span) continue
+    const width = dist(span[0], span[1])
+    if (Math.abs(width - length) > ON_SIDE || width < 1e-6) continue
+    const along = scale(sub(span[1], span[0]), 1 / width)
+    const across = perp(along)
+    const [ta, tb] = [dot(sub(a, span[0]), along), dot(sub(b, span[0]), along)]
+    const onSides = (Math.abs(ta) <= ON_SIDE && Math.abs(tb - width) <= ON_SIDE) || (Math.abs(tb) <= ON_SIDE && Math.abs(ta - width) <= ON_SIDE)
+    if (onSides && Math.abs(dot(sub(a, span[0]), across)) <= STACK_REACH && Math.abs(dot(sub(b, span[0]), across)) <= STACK_REACH) return node
+  }
+  return null
+}
+
 /** The wall an opening sits in, if any. */
 export function hostWall(doc: Document, node: Node, registry: Registry): Wall | null {
   if (current(doc, node)) return openingIndex(doc, node.parent, registry).hosts.get(node.id) ?? null

@@ -33,7 +33,7 @@ export function tableItems(node: NodeOf<'table'>, doc: Document, registry: Regis
   const name = (label: string) => translations?.[label] ?? label
   const rows = node.schedule === 'controls' ? controlRows(doc, registry, source, name, none) : rowsOf(node.schedule, metric, quantitiesIn(metric, system), name, none)
   const label = (row: Row) =>
-    node.schedule === 'walls' ? `${row.material} ${row.thickness}` : node.schedule === 'openings' ? `${row.kind} ${row.width} × ${row.height ?? '—'}` : String(row.name ?? row.material ?? row.kind ?? row.key)
+    node.schedule === 'walls' ? `${row.material} ${row.thickness}` : node.schedule === 'openings' ? `${row.mark === none ? '' : `${row.mark} `}${row.kind} ${row.width} × ${row.height ?? '—'}` : String(row.name ?? row.material ?? row.kind ?? row.key)
   // A room placed several times is one row to choose; two rooms of one name are told apart by their area.
   const items = new Map<string, { key: string; label: string; area?: unknown }>()
   for (const row of rows) if (!items.has(row.key)) items.set(row.key, { key: row.key, label: label(row), area: row.area })
@@ -56,7 +56,7 @@ export const SCHEDULE_FIELDS: Record<Schedule, Record<string, { unit: Unit; tota
   floors: { material: { unit: 'text' }, rooms: { unit: 'count', total: true }, area: { unit: 'area', total: true } },
   rooms: { name: { unit: 'text' }, material: { unit: 'text' }, area: { unit: 'area', total: true }, perimeter: { unit: 'length', total: true } },
   walls: { material: { unit: 'text' }, thickness: { unit: 'thickness' }, count: { unit: 'count', total: true }, length: { unit: 'length', total: true }, area: { unit: 'area', total: true }, volume: { unit: 'volume', total: true } },
-  openings: { kind: { unit: 'text' }, width: { unit: 'length' }, height: { unit: 'length' }, count: { unit: 'count', total: true } },
+  openings: { mark: { unit: 'text' }, kind: { unit: 'text' }, width: { unit: 'length' }, height: { unit: 'length' }, count: { unit: 'count', total: true } },
   controls: { symbol: { unit: 'symbol' }, name: { unit: 'text' }, controls: { unit: 'text' } },
 }
 
@@ -100,6 +100,7 @@ export const TABLE_WORDS: Record<string, string> = {
   length: 'Length ({unit})',
   volume: 'Volume ({unit})',
   kind: 'Kind',
+  mark: 'Mark',
   width: 'Width ({unit})',
   height: 'Height ({unit})',
   'walls.area': 'Face area ({unit})',
@@ -169,7 +170,8 @@ function rowsOf(schedule: Schedule, metric: Quantities, q: Quantities, name: (la
     case 'openings':
       return q.openings.map((o, i) => {
         const m = metric.openings[i]
-        return { key: `${m.kind} ${m.width} ${m.height ?? ''}`.trim(), kind: name(o.label), width: o.width, height: o.height, count: o.count }
+        // A row of no mark keeps the key it had before marks, so that a table keeps the rows chosen.
+        return { key: `${m.kind} ${m.width} ${m.height ?? ''}`.trim() + (m.mark === undefined ? '' : ` mark:${m.mark}`), mark: o.mark ?? none, kind: name(o.label), width: o.width, height: o.height, count: o.count }
       })
     case 'walls': {
       // One row per material and thickness: an insulation of 100 mm apart from one of 160.

@@ -9,6 +9,7 @@ import { patternPitch, type HatchLaid } from './patterns'
 import { fillDefinition, pictureOfFill } from './pattern-families'
 import { floorMaterialOf, wallMaterialOf } from './material-defaults'
 import { primitiveBounds, transformPrimitive, type Primitive, type TextRun } from './primitives'
+import { span } from './perf'
 import { styledLines } from './richtext'
 import { tidy, turned, type Placing } from './similarity'
 import { sheetContentOf } from './templates'
@@ -22,7 +23,7 @@ import { tablePrimitives } from './tables'
 import { cameraEdges, cameraPrimitives, fovThrough, frameHeight, markTip } from './camera'
 import { sunPrimitives, sunSpot, timeNear } from './sunmark'
 import { bendThrough, linkMiddle, linkPrimitives } from './networks'
-import { bulgeThrough, heightAboveFloor, hostWall, materialSeams, mountOf, wallArc, wallMiddle, wallParallel, wallPoints, wallPolygons, wallSeams, wallOutlineRuns, wallSides, wallSpot } from './walls'
+import { bulgeThrough, heightAboveFloor, hostWall, materialSeams, mountOf, openingMeasured, wallArc, wallMiddle, wallParallel, wallPoints, wallPolygons, wallSeams, wallOutlineRuns, wallSides, wallSpot } from './walls'
 
 export const DEFAULT_INK = '#1f1f1f'
 export const WALL_FILL = '#ffffff'
@@ -238,6 +239,54 @@ function heightLabel(node: NodeOf<'parametric'>, own: Primitive[], ctx: KindCont
   const local = { x: box ? (box.minX + box.maxX) / 2 : 0, y: up ? (box?.minY ?? 0) - HEIGHT_LABEL * 0.9 : (box?.maxY ?? 0) + HEIGHT_LABEL * 0.9 }
   const at = applyTransform(local, node)
   return [{ kind: 'text', x: at.x, y: at.y + HEIGHT_LABEL * 0.35, text: heightText(z, ctx.doc.settings), size: HEIGHT_LABEL, align: 'center' }]
+}
+
+/** A length as the tag of a door or a window writes it: in metres, or in feet and inches for a drawing in feet. */
+export function tagLength(mm: number, drawing: DrawingSettings = {}): string {
+  return drawing.system === 'imperial' ? formatFeetInches(mm, 2) : (mm / 1000).toFixed(2).replace('.', drawing.decimal ?? '.')
+}
+
+/** What the tag of a door or a window says, line by line: its mark when it has one, then its width × height. */
+export function tagLines(node: NodeOf<'parametric'>, registry: Registry, drawing: DrawingSettings = {}): string[] {
+  const kind = registry.parametric.get(node.kind)
+  const props = kind ? registry.resolveProps(kind, node.props) : undefined
+  const opening = props && kind?.opening?.(props)
+  if (!opening) return []
+  const height = Number(props.height)
+  const size = [Math.abs(opening.to - opening.from), ...(height > 0 ? [height] : [])].map((v) => tagLength(v, drawing)).join(' × ')
+  const mark = node.mark?.trim()
+  return mark ? [mark, size] : [size]
+}
+
+/** How tall the words of a door's or a window's tag are, in mm: as a dimension's. */
+const TAG_TEXT = DIMENSION_TEXT_SIZE
+
+/**
+ * The tag of a door or a window, when it has one (`tag`): a box, upright whichever way the opening
+ * is turned, holding its mark over its width × height, a line between them. It stands past what the
+ * opening draws on the side of its wall it does not open to (its own -Y, or +Y when `flip`ped), which
+ * is a window's outside, over its middle. `own` is what it draws, in its own coordinates.
+ */
+function openingTag(node: NodeOf<'parametric'>, own: Primitive[], ctx: KindContext): Primitive[] {
+  const lines = node.tag ? tagLines(node, ctx.registry, ctx.doc.settings) : []
+  if (lines.length === 0) return []
+  const kind = ctx.registry.parametric.get(node.kind)!
+  const props = ctx.registry.resolveProps(kind, node.props)
+  const opening = kind.opening!(props)
+  const box = own.map(primitiveBounds).reduce<Bounds | null>((all, one) => unionBounds(all, one), null)
+  const out = props.flip ? 1 : -1
+  const middle = (opening.from + opening.to) / 2
+  const edge = applyTransform({ x: middle, y: out > 0 ? (box?.maxY ?? 0) : (box?.minY ?? 0) }, node)
+  const away = norm(sub(applyTransform({ x: middle, y: out }, node), applyTransform({ x: middle, y: 0 }, node)))
+  const row = TAG_TEXT * 1.6
+  const wide = Math.max(...lines.map((line) => line.length)) * TAG_TEXT * 0.55 + TAG_TEXT
+  const tall = lines.length * row
+  const centre = add(edge, scale(away, TAG_TEXT * 0.8 + (Math.abs(away.x) * wide) / 2 + (Math.abs(away.y) * tall) / 2))
+  const [left, top, right] = [centre.x - wide / 2, centre.y - tall / 2, centre.x + wide / 2]
+  const frame: Primitive = { kind: 'path', points: [{ x: left, y: top }, { x: right, y: top }, { x: right, y: top + tall }, { x: left, y: top + tall }], closed: true }
+  const between = lines.slice(1).map((_, i): Primitive => ({ kind: 'path', points: [{ x: left, y: top + (i + 1) * row }, { x: right, y: top + (i + 1) * row }] }))
+  const words = lines.map((text, i): Primitive => ({ kind: 'text', x: centre.x, y: top + (i + 0.5) * row + TAG_TEXT * 0.35, text, size: TAG_TEXT, align: 'center' }))
+  return [frame, ...between, ...words]
 }
 
 export function roomPerimeter(node: Pick<NodeOf<'room'>, 'system' | 'decimal'>, perimeter: number, drawing: DrawingSettings = {}): string {
@@ -684,7 +733,12 @@ export function nextGridLabel(label: string): string {
   return letters[1] + chars.join('')
 }
 
-function dimensionPrimitives(node: NodeOf<'dimension'>, drawing?: DrawingSettings): Primitive[] {
+/**
+ * A dimension as it is drawn. `under`, when given, is a length written on the other side of the line
+ * from the measured value, in the same unit: the height of the door or window it measures across
+ * (`openingHeight`), 1,01 over 2,11.
+ */
+function dimensionPrimitives(node: NodeOf<'dimension'>, drawing?: DrawingSettings, under?: number): Primitive[] {
   const length = dist(node.a, node.b)
   if (length < 1e-6) return []
   const size = node.size ?? DIMENSION_TEXT_SIZE
@@ -709,30 +763,44 @@ function dimensionPrimitives(node: NodeOf<'dimension'>, drawing?: DrawingSetting
   const overshoot = scale(n, side * size * 0.4)
 
   const label = dimensionLabel(node, length, drawing)
-  const width = label.length * size * 0.55
+  const textWidth = (text: string) => text.length * size * 0.55
+  const width = textWidth(label)
   const position = node.textPosition ?? 'above'
+  const horizontal = node.textRotation === 'horizontal'
+  // Horizontal text is pushed off the line along the normal that points up the sheet (or left for a vertical line).
+  const up = n.y > 0 || (n.y === 0 && n.x > 0) ? scale(n, -1) : n
+  // Text along the line is turned to read from below. On a vertical line it reads from bottom to
+  // top or from top to bottom, as the dimension says; one that leans a little reads the same way.
   let angle = 0
-  let anchor: Vec2
-  // How much of the dimension line the text covers on each side of the middle when it sits on it.
-  let cover: number
-  if (node.textRotation === 'horizontal') {
-    // Push the text off the line along the normal that points up the sheet (or left for a vertical line).
-    const up = n.y > 0 || (n.y === 0 && n.x > 0) ? scale(n, -1) : n
-    const away = position === 'center' ? 0 : (size * 0.3 + (Math.abs(up.x) * width) / 2 + Math.abs(up.y) * size * 0.5) * (position === 'below' ? -1 : 1)
-    const centre = add(middle, scale(up, away))
-    anchor = { x: centre.x, y: centre.y + size * 0.35 }
-    cover = (Math.abs(dir.x) * width) / 2 + Math.abs(dir.y) * size * 0.6 + size * 0.2
-  } else {
-    // Along the line, turned to read from below. On a vertical line it reads from bottom to top
-    // or from top to bottom, as the dimension says; one that leans a little reads the same way.
+  if (!horizontal) {
     angle = ((((Math.atan2(dir.y, dir.x) * 180) / Math.PI) % 180) + 180) % 180
     if (Math.abs(angle - 90) <= VERTICAL_TEXT_TOLERANCE) {
       if (node.verticalText === 'up') angle -= 180
     } else if (angle > 90) angle -= 180
-    const lift = position === 'above' ? size * 0.3 : position === 'below' ? -size : -size * 0.35
-    anchor = add(middle, scale(rotate({ x: 0, y: -1 }, angle), lift))
-    cover = width / 2 + size * 0.3
   }
+  // Where the baseline of a text `wide` mm long goes, `at` the line.
+  const textAt = (at: 'above' | 'center' | 'below', wide: number): Vec2 => {
+    if (horizontal) {
+      const away = at === 'center' ? 0 : (size * 0.3 + (Math.abs(up.x) * wide) / 2 + Math.abs(up.y) * size * 0.5) * (at === 'below' ? -1 : 1)
+      const centre = add(middle, scale(up, away))
+      return { x: centre.x, y: centre.y + size * 0.35 }
+    }
+    const lift = at === 'above' ? size * 0.3 : at === 'below' ? -size : -size * 0.35
+    return add(middle, scale(rotate({ x: 0, y: -1 }, angle), lift))
+  }
+  const anchor = textAt(position, width)
+  // How much of the dimension line the text covers on each side of the middle when it sits on it.
+  const cover = horizontal ? (Math.abs(dir.x) * width) / 2 + Math.abs(dir.y) * size * 0.6 + size * 0.2 : width / 2 + size * 0.3
+  // The height of what it measures goes on the other side of the line, or under the value written on it.
+  const second = under === undefined ? undefined : dimensionLabel({ ...node, text: undefined }, under, drawing)
+  const secondAt =
+    second === undefined
+      ? anchor
+      : position !== 'center'
+        ? textAt(position === 'above' ? 'below' : 'above', textWidth(second))
+        : horizontal
+          ? { x: anchor.x, y: anchor.y + size * 1.2 }
+          : add(anchor, scale(rotate({ x: 0, y: -1 }, angle), -size * 1.2))
   const broken = position === 'center' && length > 2 * cover
   const lines: Vec2[][] = broken ? [[a, sub(middle, scale(dir, cover))], [add(middle, scale(dir, cover)), b]] : [[a, b]]
   const markerSize = node.markerSize ?? DIMENSION_MARKER_SIZE
@@ -755,7 +823,29 @@ function dimensionPrimitives(node: NodeOf<'dimension'>, drawing?: DrawingSetting
       own: true,
       stroke: node.textColor ?? line?.stroke,
     },
+    ...(second === undefined
+      ? []
+      : [{ kind: 'text' as const, x: secondAt.x, y: secondAt.y, text: second, size, rotation: angle, align: 'center' as const, font: node.font, own: true, stroke: node.textColor ?? line?.stroke }]),
   ]
+}
+
+/**
+ * The height of the door or window a dimension measures across its width (`openingMeasured`), or
+ * undefined when it measures none, or one of no height. A dimension drawn on a view is in the view's
+ * coordinates, not the plan's: it measures no opening of the plan.
+ */
+function measuredOpeningHeight(node: NodeOf<'dimension'>, ctx: KindContext): number | undefined {
+  for (let parent = node.parent, depth = 0; parent !== null && depth < 64; depth++) {
+    const above = ctx.doc.nodes[parent]
+    if (!above || above.type === 'elevation') return undefined
+    parent = above.parent
+  }
+  return span('openingHeight', () => {
+    const opening = openingMeasured(ctx.doc, node.parent, node.a, node.b, ctx.registry)
+    const kind = opening ? ctx.registry.parametric.get(opening.kind) : undefined
+    const height = kind && opening ? Number(ctx.registry.resolveProps(kind, opening.props).height) : NaN
+    return height > 0 ? height : undefined
+  })
 }
 
 // Building a data: URL copies megabytes, so it is done once per asset, not once per redraw.
@@ -1155,7 +1245,10 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
     },
   },
   dimension: {
-    primitives: (node, ctx) => dimensionPrimitives(styledDimension(ctx.doc, node), ctx.doc.settings),
+    primitives: (node, ctx) => {
+      const styled = styledDimension(ctx.doc, node)
+      return dimensionPrimitives(styled, ctx.doc.settings, styled.openingHeight ? measuredOpeningHeight(node, ctx) : undefined)
+    },
     move: moveAB,
     // The third handle sits on the dimension line and sets how far it stands off.
     handles: (node) => [node.a, node.b, add(mid(node.a, node.b), scale(perp(norm(sub(node.b, node.a))), node.offset))],
@@ -1208,7 +1301,7 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
   parametric: {
     primitives: (node, ctx) => {
       const own = parametricPrimitives(node, ctx)
-      return [...own.map((p) => transformPrimitive(p, node)), ...heightLabel(node, own, ctx)]
+      return [...own.map((p) => transformPrimitive(p, node)), ...heightLabel(node, own, ctx), ...openingTag(node, own, ctx)]
     },
     move: moveXY,
     // One whose kind says which of its lengths is its size along its X axis (a door's or a window's

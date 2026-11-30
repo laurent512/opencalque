@@ -1499,4 +1499,9 @@ export const ko: Record<string, string> = {
   "max {value}": "최대 {value}",
   "This end points away from where they would meet": "이 끝은 만나는 곳의 반대쪽을 향합니다",
   "Rounded at their ends, radius {value}: nearly parallel, they would meet {distance} away": "끝에서 둥글게 처리했습니다(반지름 {value}): 거의 평행해 {distance} 떨어진 곳에서 만납니다",
+  "Opening height": "개구부 높이",
+  "Mark": "부호",
+  "Tag": "태그",
+  "Tag on plan": "평면도에 태그 표시",
+  "Number the doors and windows": "문과 창에 번호 매기기",
 }

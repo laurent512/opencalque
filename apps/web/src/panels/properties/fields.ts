@@ -215,6 +215,8 @@ export const DIMENSION: FieldSpec[] = [
   { path: 'unit', label: msg('Unit'), type: 'string', section: msg('Text'), fallback: 'mm', options: options(['mm', 'mm'], ['cm', 'cm'], ['m', 'm'], ['in', 'in'], ['ft', 'ft'], ['ft-in', msg('ft and in')]) },
   { ...num('decimals', msg('Decimals'), undefined, msg('Text')), optional: true },
   { path: 'showUnit', label: msg('Show unit'), type: 'boolean', section: msg('Text'), fallback: false },
+  // 1,01 over 2,11: across a door or a window, its height on the other side of the line.
+  { path: 'openingHeight', label: msg('Opening height'), type: 'boolean', section: msg('Text'), fallback: false },
 ]
 
 /** The symbols an annotation's leader can end in. A bullet is the dot. */
@@ -587,6 +589,13 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
       : []
     : [aboveFloor(kind?.mount)]
   const shown = kind?.mount?.on === 'wall' ? [{ path: 'showHeight', label: msg('Height on plan'), type: 'boolean' as const, fallback: false }] : []
+  // A door or a window may be called by a mark, written with its size in a tag beside it.
+  const tag: FieldSpec[] = kind?.opening
+    ? [
+        { path: 'mark', label: msg('Mark'), type: 'string', optional: true, section: msg('Tag') },
+        { path: 'tag', label: msg('Tag on plan'), type: 'boolean', fallback: false, section: msg('Tag') },
+      ]
+    : []
   const props = kind ? registry.resolveProps(kind, node.props) : {}
   const keys = kind ? sizeKeys(kind, props) : {}
   const sized = (['W', 'D', 'H'] as const).flatMap((name): FieldSpec[] => {
@@ -597,5 +606,5 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
   })
   // The rest of its parameters, under its own name, those that mean something with the values it has.
   const own = params.filter((p) => !Object.values(keys).includes(p.key) && p !== sill && (p.shown?.(props) ?? true)).map((p): FieldSpec => ({ ...asField(p), section: kind!.label }))
-  return [x, y, ...z, rotation, ...shown, ...sized, ...own, ...STYLE]
+  return [x, y, ...z, rotation, ...shown, ...sized, ...own, ...tag, ...STYLE]
 }

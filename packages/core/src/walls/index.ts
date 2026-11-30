@@ -14,7 +14,7 @@
  */
 export { bulgeThrough, distToWall, wallArc, wallContains, wallLength, wallMiddle, wallParallel, wallPoints, wallSides, wallSpot, type WallArc } from './course'
 export { autoJoinCuts, connectedWalls, cornerJoin, cornerJoinOps, looseEndOps, moveCornerOps, NEAR_JOIN, wallEndState, wallEndsAt, wallEndsOf, type NearEnd, type WallEnd, type WallJoin } from './joints'
-export { hostWall, openingSpan, snapOpeningToWall, wallOpenings } from './openings'
+export { hostWall, openingMeasured, openingSpan, snapOpeningToWall, wallOpenings } from './openings'
 export { wallsIn } from './spatial'
 export { mountFollowOps, openingFollowOps } from './follow'
 export { faceStretch, fixedOnWall, heightAboveFloor, heightInPlace, heightOf, mountAt, mountedOn, mountOf, moveAgainstWall, propsInPlace, snapMountToWall, wallMounted, type AgainstWall, type Mounting } from './mount'

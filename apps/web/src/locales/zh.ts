@@ -1499,4 +1499,9 @@ export const zh: Record<string, string> = {
   "max {value}": "最大 {value}",
   "This end points away from where they would meet": "这个端点背离它们相交的位置",
   "Rounded at their ends, radius {value}: nearly parallel, they would meet {distance} away": "已在端点处倒圆，半径 {value}：几乎平行，它们要在 {distance} 外才相交",
+  "Opening height": "洞口高度",
+  "Mark": "编号",
+  "Tag": "标签",
+  "Tag on plan": "在平面图上显示标签",
+  "Number the doors and windows": "为门窗编号",
 }

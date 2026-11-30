@@ -39,3 +39,38 @@ test('a door turns over from the arrows shown with it, each click one step of un
   await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(3)
   expect(JSON.parse(await page.evaluate(() => (window as any).saves[2])).nodes.d.props).toEqual({ width: 900 })
 })
+
+test('doors and windows are numbered from the right-click menu, each kind apart, and tagged, in one step of undo', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const plan = drawing({
+    w: { id: 'w', type: 'wall', parent: 'page_1', layer: 'layer_1', order: 'a1', name: 'Wall', a: { x: 0, y: 0 }, b: { x: 8000, y: 0 }, thickness: 200 },
+    d2: { id: 'd2', type: 'parametric', parent: 'page_1', layer: 'layer_1', order: 'a2', kind: 'arch.door', props: { width: 900 }, x: 5000, y: 0 },
+    d1: { id: 'd1', type: 'parametric', parent: 'page_1', layer: 'layer_1', order: 'a3', kind: 'arch.door', props: { width: 900 }, x: 1000, y: 0 },
+    win: { id: 'win', type: 'parametric', parent: 'page_1', layer: 'layer_1', order: 'a4', kind: 'arch.window', props: { width: 1200 }, x: 2500, y: 0 },
+  })
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
+  await expect(objectRows(page)).toHaveCount(4)
+  // All of it selected, the wall with them: only the doors and the windows are numbered.
+  await objectRows(page).first().click()
+  await objectRows(page).last().click({ modifiers: ['Shift'] })
+  await objectRows(page).filter({ hasText: 'Window' }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Number the doors and windows' }).click()
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
+  const nodes = JSON.parse(await page.evaluate(() => (window as any).saves[0])).nodes
+  // From left to right along the wall, the doors and the window each counted from 1.
+  expect([nodes.d1.mark, nodes.d2.mark, nodes.win.mark, nodes.w.mark]).toEqual(['D01', 'D02', 'W01', undefined])
+  expect([nodes.d1.tag, nodes.d2.tag, nodes.win.tag]).toEqual([true, true, true])
+  await canvas(page).screenshot({ path: test.info().outputPath('tags.png') })
+  // The mark of one, in its properties, under its tag.
+  await objectRows(page).filter({ hasText: 'Window' }).click()
+  await expect(page.locator('.field', { has: page.locator('span:text-is("Mark")') }).locator('input')).toHaveValue('W01')
+  // One step of undo takes them all away.
+  await page.keyboard.press('Control+z')
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(2)
+  const undone = JSON.parse(await page.evaluate(() => (window as any).saves[1])).nodes
+  expect([undone.d1.mark, undone.d2.mark, undone.win.mark]).toEqual([undefined, undefined, undefined])
+})
