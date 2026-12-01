@@ -6401,6 +6401,53 @@
                 "description": "For a tag: an arrow is drawn from the edge of the tag to the object it is the tag of, a door's or a window's middle. Defaults to false.",
                 "type": "boolean"
               },
+              "leaderPath": {
+                "description": "For a tag's arrow: its path, 'straight' (the default), 'curve' (see leaderBend) or 'elbow', level from the tag and then square to the object.",
+                "type": "string",
+                "enum": [
+                  "curve",
+                  "straight",
+                  "elbow"
+                ]
+              },
+              "leaderBend": {
+                "description": "For a tag's curved arrow: how much it bows, as a fraction of its length, one way or the other. Defaults to 0.2.",
+                "type": "number"
+              },
+              "leaderEnd": {
+                "description": "For a tag's arrow: the symbol at the object. Defaults to 'arrow'.",
+                "type": "string",
+                "enum": [
+                  "tick",
+                  "arrow",
+                  "open-arrow",
+                  "dot",
+                  "none"
+                ]
+              },
+              "leaderSize": {
+                "description": "For a tag's arrow: how long that symbol is, in mm. Defaults to 120.",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "unit": {
+                "description": "For a tag: the unit {width}, {height} and {sill} are written in. Defaults to 'm', or 'ft-in' in an imperial drawing.",
+                "type": "string",
+                "enum": [
+                  "mm",
+                  "cm",
+                  "m",
+                  "in",
+                  "ft",
+                  "ft-in"
+                ]
+              },
+              "decimals": {
+                "description": "For a tag: decimal places of the sizes it writes. Defaults to 0 for mm, 1 for cm and in, 2 for m and ft.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6
+              },
               "language": {
                 "description": "For a tag: the language code it names an object of no name of its own in, by its kind (as \"fr\": \"Porte\"), as the person who made it reads. Left out, in English.",
                 "type": "string"

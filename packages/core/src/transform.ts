@@ -89,7 +89,10 @@ export function turnedBox(doc: Document, node: Node, registry: Registry): Resize
       }
     }
   }
-  const box = boundsOf(nodePrimitives(upright as Node, { doc, registry, depth: 0 }))
+  // What it draws aside (a tag's arrow, a view's mark) is not part of its box, as in the scene.
+  const drawn = nodePrimitives(upright as Node, { doc, registry, depth: 0 })
+  const own = drawn.filter((p) => !p.aside && !p.screen)
+  const box = boundsOf(own.length > 0 ? own : drawn)
   if (!box) return null
   return { origin: rotate({ x: box.minX, y: box.minY }, now), rotation: now, width: box.maxX - box.minX, height: box.maxY - box.minY }
 }

@@ -1521,5 +1521,4 @@ export const ja: Record<string, string> = {
   "Tag: click a door or a window to show its mark and size beside it": "タグ：ドアまたは窓をクリックして、その横に記号と寸法を表示します",
   "{name} has a tag already: drag it with the select tool to move it": "{name} にはすでにタグがあります：選択ツールでドラッグして移動します",
   "Click to tag {name}": "クリックして {name} にタグを付けます",
-  "Arrow to it": "対象への矢印",
 }

@@ -20,9 +20,19 @@ import { hostWall, openingSpan } from './walls'
 export const TAG_FIELDS = ['name', 'width', 'height', 'sill'] as const
 export type TagField = (typeof TAG_FIELDS)[number]
 
-/** A length as a tag writes it: in metres, or in feet and inches for a drawing in feet. */
-export function tagLength(mm: number, drawing: DrawingSettings = {}): string {
-  return drawing.system === 'imperial' ? formatFeetInches(mm, 2) : (mm / 1000).toFixed(2).replace('.', drawing.decimal ?? '.')
+/** The units a tag may write its sizes in, as a dimension's value. */
+export type TagUnit = 'mm' | 'cm' | 'm' | 'in' | 'ft' | 'ft-in'
+
+/**
+ * A length as a tag writes it: in its `unit` (metres unless it says, or feet and inches for a drawing
+ * in feet) to its `decimals` (as a dimension: 2 for metres), with the drawing's decimal mark.
+ */
+export function tagLength(mm: number, drawing: DrawingSettings = {}, unit?: TagUnit, decimals?: number): string {
+  const shown = unit ?? (drawing.system === 'imperial' ? 'ft-in' : 'm')
+  if (shown === 'ft-in') return formatFeetInches(mm, 2)
+  const per = { mm: 1, cm: 10, m: 1000, in: 25.4, ft: 304.8 }[shown]
+  const places = Math.min(6, Math.max(0, Math.round(decimals ?? { mm: 0, cm: 1, m: 2, in: 1, ft: 2 }[shown])))
+  return (mm / per).toFixed(places).replace('.', drawing.decimal ?? '.')
 }
 
 /**
@@ -31,7 +41,7 @@ export function tagLength(mm: number, drawing: DrawingSettings = {}): string {
  * height and its sill (a window's height above the floor), in the drawing's way of writing lengths.
  * A field it has nothing for is empty.
  */
-export function tagValues(doc: Document, node: Node, registry: Registry, language?: string): Record<TagField, string> {
+export function tagValues(doc: Document, node: Node, registry: Registry, language?: string, unit?: TagUnit, decimals?: number): Record<TagField, string> {
   const values: Record<TagField, string> = { name: node.name?.trim() ?? '', width: '', height: '', sill: '' }
   if (node.type !== 'parametric') return values
   const kind = registry.parametric.get(node.kind)
@@ -43,7 +53,7 @@ export function tagValues(doc: Document, node: Node, registry: Registry, languag
   } catch {
     return values
   }
-  const length = (mm: unknown) => (typeof mm === 'number' && Number.isFinite(mm) && mm > 0 ? tagLength(mm, doc.settings) : '')
+  const length = (mm: unknown) => (typeof mm === 'number' && Number.isFinite(mm) && mm > 0 ? tagLength(mm, doc.settings, unit, decimals) : '')
   const opening = kind.opening?.(props)
   const box = kind.box?.bounds(props)
   values.width = opening ? length(Math.abs(opening.to - opening.from)) : box ? length(box.right - box.left) : ''
@@ -55,13 +65,52 @@ export function tagValues(doc: Document, node: Node, registry: Registry, languag
 /** What a tag writes: what the object it is the tag of says, in its language; nothing for one whose object is gone. */
 export function tagOfValues(doc: Document, tag: NodeOf<'instance'>, registry: Registry): Record<TagField, string> {
   const object = tag.of ? doc.nodes[tag.of] : undefined
-  return object ? tagValues(doc, object, registry, tag.language) : { name: '', width: '', height: '', sill: '' }
+  return object ? tagValues(doc, object, registry, tag.language, tag.unit, tag.decimals) : { name: '', width: '', height: '', sill: '' }
+}
+
+/** The way a tag's arrow goes from `from` (on the edge of the tag) to `to` (its object), as a note's leader does: straight, curved by `bend`, or level then square. */
+function leaderWay(from: Vec2, to: Vec2, path: NodeOf<'instance'>['leaderPath'], bend: number): Vec2[] {
+  if (path === 'elbow') {
+    const corner = { x: to.x, y: from.y }
+    return dist(corner, from) < 1e-6 || dist(corner, to) < 1e-6 ? [from, to] : [from, corner, to]
+  }
+  const length = dist(from, to)
+  if (path !== 'curve' || Math.abs(bend) < 1e-6) return [from, to]
+  const way = norm(sub(to, from))
+  const control = add(scale(add(from, to), 0.5), scale({ x: -way.y, y: way.x }, bend * length))
+  return Array.from({ length: 21 }, (_, i) => {
+    const t = i / 20
+    const [p, q, r] = [(1 - t) ** 2, 2 * t * (1 - t), t ** 2]
+    return { x: p * from.x + q * control.x + r * to.x, y: p * from.y + q * control.y + r * to.y }
+  })
+}
+
+/** The symbol at the tip of a tag's arrow, `at`, pointing `out` (the way it arrives), `size` long, as a dimension's ends are drawn. */
+function leaderTip(end: NodeOf<'instance'>['leaderEnd'], at: Vec2, out: Vec2, size: number): Primitive[] {
+  const back = sub(at, scale(out, size))
+  const wing = scale({ x: -out.y, y: out.x }, size * 0.3)
+  switch (end ?? 'arrow') {
+    case 'arrow':
+      return [{ kind: 'path', closed: true, fill: 'stroke', points: [at, add(back, wing), sub(back, wing)] }]
+    case 'open-arrow':
+      return [{ kind: 'path', points: [add(back, wing), at, sub(back, wing)] }]
+    case 'dot':
+      return [{ kind: 'ellipse', cx: at.x, cy: at.y, rx: size / 4, ry: size / 4, fill: 'stroke' }]
+    case 'tick': {
+      const half = scale(norm(add(out, { x: -out.y, y: out.x })), size / 2)
+      return [{ kind: 'path', points: [sub(at, half), add(at, half)] }]
+    }
+    default:
+      return []
+  }
 }
 
 /**
  * The arrow of a tag that has one (`leader`), in the drawing's coordinates: from the edge of what
  * the tag draws (`drawn`, placed) to its object's anchor, the middle of a door's or a window's
- * opening, an arrowhead there as a note's leader has. None when the object is under the tag.
+ * opening, along its path (`leaderPath`, `leaderBend`), its symbol there (`leaderEnd`, `leaderSize`).
+ * It is drawn aside of the tag (`aside`): not part of its box, which stays the tag's own. None when
+ * the object is under the tag.
  */
 export function tagLeader(doc: Document, tag: NodeOf<'instance'>, drawn: Primitive[], registry: Registry): Primitive[] {
   const object = tag.leader && tag.of ? doc.nodes[tag.of] : undefined
@@ -69,19 +118,18 @@ export function tagLeader(doc: Document, tag: NodeOf<'instance'>, drawn: Primiti
   const box = drawn.map(primitiveBounds).reduce<Bounds | null>((all, one) => (one ? (all ? unionBounds(all, one) : one) : all), null)
   if (!to || !box || (to.x > box.minX && to.x < box.maxX && to.y > box.minY && to.y < box.maxY)) return []
   const centre = { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 }
+  // From the middle of the side facing the object for one that turns square, else where the way to it leaves the box.
+  const elbow = tag.leaderPath === 'elbow' && (to.x < box.minX || to.x > box.maxX)
   const d = sub(to, centre)
-  // Where the way from its middle to the object leaves the box.
   const reach = Math.min(d.x === 0 ? Infinity : (box.maxX - box.minX) / 2 / Math.abs(d.x), d.y === 0 ? Infinity : (box.maxY - box.minY) / 2 / Math.abs(d.y))
-  const from = add(centre, scale(d, reach))
+  const from = elbow ? { x: to.x < box.minX ? box.minX : box.maxX, y: centre.y } : add(centre, scale(d, reach))
   if (dist(from, to) < TAG_TEXT) return []
-  const way = norm(sub(to, from))
-  const size = TAG_TEXT * 0.8
-  const back = sub(to, scale(way, size))
-  const wing = scale({ x: -way.y, y: way.x }, size * 0.3)
-  return [
-    { kind: 'path', points: [from, back] },
-    { kind: 'path', closed: true, fill: 'stroke', points: [to, add(back, wing), sub(back, wing)] },
-  ]
+  const way = leaderWay(from, to, elbow ? 'elbow' : tag.leaderPath === 'elbow' ? 'straight' : tag.leaderPath, tag.leaderBend ?? 0.2)
+  const out = norm(sub(way[way.length - 1], way[way.length - 2]))
+  const size = tag.leaderSize ?? TAG_TEXT * 0.8
+  // The line stops at the back of a filled arrow, so that its tip stays sharp.
+  const line = (tag.leaderEnd ?? 'arrow') === 'arrow' ? [...way.slice(0, -1), sub(to, scale(out, size))] : way
+  return [{ kind: 'path' as const, points: line }, ...leaderTip(tag.leaderEnd, to, out, size)].map((p): Primitive => ({ ...p, aside: true }))
 }
 
 /** How large the tag that ships is drawn, in mm of the drawing: its box, two rows, and its words. */

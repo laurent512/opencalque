@@ -1521,5 +1521,4 @@ export const fr: Record<string, string> = {
   "Tag: click a door or a window to show its mark and size beside it": "Étiquette : cliquez une porte ou une fenêtre pour afficher son repère et ses dimensions à côté",
   "{name} has a tag already: drag it with the select tool to move it": "{name} a déjà une étiquette : faites-la glisser avec l’outil de sélection pour la déplacer",
   "Click to tag {name}": "Cliquez pour étiqueter {name}",
-  "Arrow to it": "Flèche vers l’objet",
 }

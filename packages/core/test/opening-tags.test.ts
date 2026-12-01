@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyEdit, applyOps, clonesOps, copyNodes, createDocument, dimensionChainOps, nodePrimitives, pasteNodes, quantities, readDocument, Registry, removeOps, serializeDocument, tableItems, tagOps, tagsOf, tagValues, type Document, type Extension, type NodeInput, type NodeOf, type Op, type Primitive } from '../src'
+import { applyEdit, applyOps, buildScene, clonesOps, copyNodes, createDocument, dimensionChainOps, nodePrimitives, pasteNodes, quantities, readDocument, Registry, removeOps, serializeDocument, tableItems, tagOps, tagsOf, tagValues, turnedBox, type Document, type Extension, type NodeInput, type NodeOf, type Op, type Primitive } from '../src'
 
 // A stand-in for doors and windows: it cuts a wall over its width, draws the wall's two faces
 // across it, and opens to its own +Y unless flipped.
@@ -119,6 +119,40 @@ describe('the tag of a door or a window', () => {
     expect(prims.length).toBe(plain.length + 2)
     const head = prims[prims.length - 1]
     expect(head.kind === 'path' && head.closed && head.points[0]).toMatchObject({ x: 1505, y: 0 })
+    // Drawn aside: the tag's box, and the turned box a pointer outlines, are the tag's own.
+    expect(prims.slice(-2).every((p) => p.aside)).toBe(true)
+    const item = (d: Document) => buildScene(d, 'page_1', registry).find((it) => it.id === tag)!
+    expect(item(pointing).bounds).toEqual(item(doc).bounds)
+    const turned = applyOps(pointing, [{ op: 'update_node', id: tag, patch: { rotation: 10 } }])
+    expect(turnedBox(turned, turned.nodes[tag], registry)!.height).toBeCloseTo(480, 0)
+  })
+
+  it('takes the path, the end and the size of a genuine arrow', () => {
+    const { doc, tag } = tagged()
+    const arrow = (patch: Record<string, unknown>) => {
+      const d = applyOps(doc, [{ op: 'update_node', id: tag, patch: { leader: true, x: -1000, y: -2000, ...patch } }])
+      return nodePrimitives(d.nodes[tag], { doc: d, registry, depth: 0 }).filter((p) => p.aside)
+    }
+    const line = (prims: Primitive[]) => prims[0] as Extract<Primitive, { kind: 'path' }>
+    expect(line(arrow({})).points).toHaveLength(2)
+    expect(line(arrow({ leaderPath: 'curve' })).points.length).toBeGreaterThan(2)
+    // Level from the side of the tag facing the door, then square down to it.
+    const elbow = line(arrow({ leaderPath: 'elbow', leaderEnd: 'dot' })).points
+    expect(elbow).toHaveLength(3)
+    expect(elbow[1]).toMatchObject({ x: 1505, y: elbow[0].y })
+    expect(arrow({ leaderEnd: 'dot' })[1].kind).toBe('ellipse')
+    expect(arrow({ leaderEnd: 'none' })).toHaveLength(1)
+    const big = arrow({ leaderSize: 400 })[1] as Extract<Primitive, { kind: 'path' }>
+    expect(Math.hypot(big.points[0].x - big.points[1].x, big.points[0].y - big.points[1].y)).toBeGreaterThan(400)
+  })
+
+  it('writes its sizes in its own unit and decimals', () => {
+    const { doc, tag } = tagged()
+    const said = (patch: Record<string, unknown>) => texts(applyOps(doc, [{ op: 'update_node', id: tag, patch }]), tag)[1].text
+    expect(said({ unit: 'cm' })).toBe('101.0 × 211.0')
+    expect(said({ unit: 'cm', decimals: 0 })).toBe('101 × 211')
+    expect(said({ unit: 'mm' })).toBe('1010 × 2110')
+    expect(said({ unit: 'ft-in' })).toMatch(/'/)
   })
 
   it('goes past the wall on the side the door does not open to, upright, and one component serves every tag', () => {

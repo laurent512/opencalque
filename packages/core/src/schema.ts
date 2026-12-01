@@ -608,6 +608,12 @@ export const NodeSchema = z
           "Makes it a tag: the id of the object it is the tag of (a door, a window), on the same page or in the same component. The texts of its component write that object's {name} (a door's or a window's name is its mark, as 'D01'), {width}, {height} and {sill} (metres, or feet and inches) where they say so. It follows the object when the object moves, and goes when it is removed. Version 11.",
         ),
         leader: z.boolean().optional().describe('For a tag: an arrow is drawn from the edge of the tag to the object it is the tag of, a door\'s or a window\'s middle. Defaults to false.'),
+        leaderPath: z.enum(LEADER_SHAPES).optional().describe("For a tag's arrow: its path, 'straight' (the default), 'curve' (see leaderBend) or 'elbow', level from the tag and then square to the object."),
+        leaderBend: z.number().optional().describe("For a tag's curved arrow: how much it bows, as a fraction of its length, one way or the other. Defaults to 0.2."),
+        leaderEnd: tip.describe("For a tag's arrow: the symbol at the object. Defaults to 'arrow'."),
+        leaderSize: z.number().positive().optional().describe("For a tag's arrow: how long that symbol is, in mm. Defaults to 120."),
+        unit: z.enum(['mm', 'cm', 'm', 'in', 'ft', 'ft-in']).optional().describe("For a tag: the unit {width}, {height} and {sill} are written in. Defaults to 'm', or 'ft-in' in an imperial drawing."),
+        decimals: z.number().int().min(0).max(6).optional().describe('For a tag: decimal places of the sizes it writes. Defaults to 0 for mm, 1 for cm and in, 2 for m and ft.'),
         language: z.string().optional().describe('For a tag: the language code it names an object of no name of its own in, by its kind (as "fr": "Porte"), as the person who made it reads. Left out, in English.'),
       })
       .describe('A placement of a component. Editing the component updates every instance.'),

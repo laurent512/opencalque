@@ -222,6 +222,26 @@ export const DIMENSION: FieldSpec[] = [
 /** The symbols an annotation's leader can end in. A bullet is the dot. */
 const TIPS = options(['arrow', msg('Arrow')], ['open-arrow', msg('Open arrow')], ['dot', msg('Dot')], ['tick', msg('Tick')], ['none', msg('None')])
 
+/** What a tag's own settings are under, in Properties. */
+export const TAG = msg('Tag')
+/** What the arrow of a tag is under, in Properties. */
+const ARROW = msg('Arrow')
+const arrowShown = (node: Node) => node.type === 'instance' && node.leader === true
+/**
+ * A tag's own settings: the unit and decimals of the sizes it writes, and its arrow to its object,
+ * set as a genuine arrow is: whether it is shown, its path, its curve, the symbol at the object and
+ * its size, the rest shown once it is.
+ */
+const TAG_FIELDS_OF: FieldSpec[] = [
+  { path: 'unit', label: msg('Unit'), type: 'string', section: TAG, fallback: 'm', options: options(['mm', 'mm'], ['cm', 'cm'], ['m', 'm'], ['in', 'in'], ['ft', 'ft'], ['ft-in', msg('ft and in')]) },
+  { path: 'decimals', label: msg('Decimals'), type: 'number', section: TAG, optional: true, empty: '2', when: (node) => node.type === 'instance' && node.unit !== 'ft-in' },
+  { path: 'leader', label: msg('Show'), type: 'boolean', section: ARROW, fallback: false },
+  { path: 'leaderPath', label: msg('Path'), type: 'string', section: ARROW, fallback: 'straight', options: options(['straight', msg('Straight')], ['curve', msg('Curved')], ['elbow', msg('Elbow (square turn)')]), when: arrowShown },
+  { ...num('leaderBend', msg('Curve'), 0.2, ARROW), when: (node) => arrowShown(node) && node.type === 'instance' && node.leaderPath === 'curve' },
+  { path: 'leaderEnd', label: msg('At the tip'), type: 'string', section: ARROW, fallback: 'arrow', options: TIPS, ends: 'start', when: arrowShown },
+  { ...len('leaderSize', msg('Size'), 120, ARROW), when: arrowShown },
+]
+
 export const ANNOTATION: FieldSpec[] = [
   { path: 'text', label: msg('Text'), type: 'string', multiline: true },
   ...AB,
@@ -392,8 +412,6 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
 export const SHEET_FIELDS: string[] = ['sheet', 'scale', 'format']
 /** The fields only a tag can fill in, from the object it is the tag of: offered for the texts of components, any of which may be placed as a tag. */
 export const TAG_ONLY: string[] = [...TAG_FIELDS]
-/** What a door's or a window's mark and its tags are under, in Properties. */
-export const TAG = msg('Tag')
 
 /** What each field of a text is called. */
 export const FIELD_NAMES: Record<(typeof TEXT_FIELDS)[number], string> = {
@@ -572,7 +590,7 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
   const [x, y, rotation] = PLACEMENT
   // A placement looks as its component is drawn: it has no look of its own to set.
   // A tag may point at what it is the tag of.
-  if (node.type === 'instance') return [x, y, aboveFloor(), rotation, ...PLACEMENT_SIZE, ...(node.of ? [{ path: 'leader', label: msg('Arrow to it'), type: 'boolean' as const, fallback: false, section: TAG }] : [])]
+  if (node.type === 'instance') return [x, y, aboveFloor(), rotation, ...PLACEMENT_SIZE, ...(node.of ? TAG_FIELDS_OF : [])]
   if (node.type !== 'parametric') return drawnSolid(doc, node.parent) ? fields.map(placedFill) : fields
   const kind = registry.parametric.get(node.kind)
   const params = kind?.params ?? []

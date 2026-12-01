@@ -39,7 +39,10 @@ test('a door is tagged with the tag tool, its tag shown before the click, and th
   // Selected, it may point at its door with an arrow.
   await page.keyboard.press('v')
   await objectRows(page).filter({ hasText: 'Tag' }).click()
-  await page.getByRole('radiogroup', { name: 'Arrow to it' }).getByRole('radio', { name: 'Yes' }).click()
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Yes' }).click()
+  // Its path and its end are offered once it is shown.
+  await expect(page.locator('.field', { has: page.locator('span:text-is("Path")') })).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('tag-properties.png') })
   expect(tagsIn(await saved(page, 2))[0].leader).toBe(true)
   // Moved away from it, up the plan, the arrow shows the way back to it.
   for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowUp')

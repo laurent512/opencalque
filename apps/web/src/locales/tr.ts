@@ -1521,5 +1521,4 @@ export const tr: Record<string, string> = {
   "Tag: click a door or a window to show its mark and size beside it": "Etiket: bir kapıya ya da pencereye tıklayarak işaretini ve boyutunu yanında gösterin",
   "{name} has a tag already: drag it with the select tool to move it": "{name} zaten bir etikete sahip: taşımak için seçim aracıyla sürükleyin",
   "Click to tag {name}": "{name} öğesini etiketlemek için tıklayın",
-  "Arrow to it": "Nesneye ok",
 }
