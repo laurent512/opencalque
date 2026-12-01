@@ -203,6 +203,7 @@ export const es: Record<string, string> = {
   "Dimension": "Cota",
   "Measure": "Medir",
   "Set the scale of an imported plan": "Definir la escala de un plano importado",
+  "Repeat the last tool": "Repetir la última herramienta",
   "Add page": "Añadir una página",
   "Add layer": "Añadir una capa",
   "Place: {name}": "Colocar: {name}",

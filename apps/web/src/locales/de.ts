@@ -203,6 +203,7 @@ export const de: Record<string, string> = {
   "Dimension": "Bemaßung",
   "Measure": "Messen",
   "Set the scale of an imported plan": "Maßstab eines importierten Plans festlegen",
+  "Repeat the last tool": "Letztes Werkzeug wiederholen",
   "Add page": "Seite hinzufügen",
   "Add layer": "Ebene hinzufügen",
   "Place: {name}": "Platzieren: {name}",

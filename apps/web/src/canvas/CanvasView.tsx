@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { type NodeOf, type Primitive, type SceneItem, depthOf, dist, elevationItemsOf, elevationSides, elevationSplits, lookedAt, viewScale, rootOf, seenArea, shownInElevations, gridlineBubbles, wallEndState, boundsFrame, buildScene, connectedWalls, roomBounds, frameContains, frameGrips, hitTest, kindOf, modifierKind, modifierParams, newId, placedScene, resizeFrame, sceneAfterViewpoints, rotate, sceneBounds, turnedBox, wallEdgeLines, wallLength, wallMiddle } from '@opencalque/core'
 import { t } from '../i18n'
 import { finishTextEdit, zoomToFit } from '../actions'
-import { commandFor, onCommand } from '../commands'
+import { commandFor, executeById, onCommand } from '../commands'
 import { registry, useExtensions } from '../extensions'
 import { editComponent, forgetTrail } from '../navigation'
 import { usePrefs } from '../prefs'
@@ -564,7 +564,8 @@ export function CanvasView() {
 
   // Rebindable shortcuts are handled by the command registry. These three stay with the canvas
   // because what they do depends on the gesture in progress. Space held moves the view; a tap on
-  // it puts the drawing down and goes back to selecting, which is what usually follows.
+  // it puts the drawing down and goes back to selecting, which is what usually follows, and in the
+  // Select tool goes back to the last tool, as Enter does (`tool.repeat`).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select, .select')) return
@@ -594,7 +595,12 @@ export function CanvasView() {
         else if (s.scope !== s.page) editComponent(null)
         // Out on the page with nothing to let go of but the places just left.
         else if (s.trail) forgetTrail()
-      } else if (e.key === 'Enter') reset(c)
+      } else if (e.key === 'Enter') {
+        // In the Select tool with nothing under way, Enter goes back to the last tool, as in AutoCAD;
+        // not on a button, which Enter presses.
+        if (s.tool === 'select' && c.gesture.kind === 'idle' && !e.repeat && !(e.target as HTMLElement).closest('button, a')) executeById('tool.repeat')
+        else reset(c)
+      }
     }
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key !== ' ') return
@@ -605,6 +611,9 @@ export function CanvasView() {
       if ((e.target as HTMLElement).closest('input, textarea, select, .select')) return
       // Not in the middle of dragging something: only a drawing being made is put down, as Esc does.
       const g = c.gesture
+      // Already selecting, with nothing under way: back to the last tool, as Enter (so two taps
+      // after drawing put it down and take the tool up again).
+      if (get().tool === 'select' && g.kind === 'idle') return executeById('tool.repeat')
       if (g.kind === 'poly') finishPoly(c, g, false)
       else if (['draw', 'offset', 'arc', 'parallel', 'fillet', 'measure', 'angle', 'turn', 'displace'].includes(g.kind)) reset(c)
       else if (g.kind !== 'idle') return

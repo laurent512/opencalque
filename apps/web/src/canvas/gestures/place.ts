@@ -65,7 +65,8 @@ export const placeDown: Press = (c) => {
   }
   const brought = placing?.type === 'library' ? fromLibrary(base, placing).id : null
   commit()
-  if (brought) useStore.setState({ placing: { type: 'instance', component: brought, carried: placing?.carried } })
+  // Placing it again later (Enter in the Select tool) takes the one brought in, not another copy.
+  if (brought) useStore.setState({ placing: { type: 'instance', component: brought, carried: placing?.carried }, lastTool: { tool: 'place', placing: { type: 'instance', component: brought } } })
   c.placed = newId()
 }
 

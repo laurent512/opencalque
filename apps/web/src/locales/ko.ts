@@ -203,6 +203,7 @@ export const ko: Record<string, string> = {
   "Dimension": "치수",
   "Measure": "측정",
   "Set the scale of an imported plan": "가져온 도면의 축척 설정",
+  "Repeat the last tool": "마지막 도구 다시 사용",
   "Add page": "페이지 추가",
   "Add layer": "레이어 추가",
   "Place: {name}": "배치: {name}",

@@ -203,6 +203,7 @@ export const tr: Record<string, string> = {
   "Dimension": "Ölçü",
   "Measure": "Ölç",
   "Set the scale of an imported plan": "İçe aktarılan planın ölçeğini ayarla",
+  "Repeat the last tool": "Son aracı yinele",
   "Add page": "Sayfa ekle",
   "Add layer": "Katman ekle",
   "Place: {name}": "Yerleştir: {name}",

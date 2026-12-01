@@ -68,7 +68,7 @@ import {
 } from './actions'
 import { registry } from './extensions'
 import { editComponent, showPage } from './navigation'
-import { apply, layerHere, redo, select, setTool, undo, useStore } from './store'
+import { apply, layerHere, redo, repeatTool, select, setTool, undo, useStore } from './store'
 import { unit } from './units'
 import { type Tool } from './tools'
 import { toast, useWindows } from './windows'
@@ -444,6 +444,8 @@ const STATIC: Command[] = [
   tool('sun', msg('Sun'), 'Shift+S', msg('shade shadow sunlight')),
   tool('connect', msg('Connect switches to lights'), 'Shift+C'),
   { id: 'tool.calibrate', title: msg('Set the scale of an imported plan'), category: 'Tools', run: () => setTool('calibrate') },
+  // Run by Enter or a tap of Space in the Select tool (the canvas keeps those keys), as in AutoCAD.
+  { id: 'tool.repeat', title: msg('Repeat the last tool'), category: 'Tools', keywords: 'again previous last command', when: () => get().lastTool !== null, run: repeatTool },
 
   { id: 'warehouse.components', title: msg('Object library'), category: 'Insert', global: true, run: () => useWindows.setState({ warehouse: 'components' }) },
   { id: 'prefs.toolbar', title: msg('Customise the toolbar'), category: 'General', global: true, run: () => useWindows.setState({ preferencesOpen: true, preferencesPage: 'toolbar' }) },

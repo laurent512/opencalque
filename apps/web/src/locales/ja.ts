@@ -203,6 +203,7 @@ export const ja: Record<string, string> = {
   "Dimension": "寸法",
   "Measure": "計測",
   "Set the scale of an imported plan": "読み込んだ図面の縮尺を設定",
+  "Repeat the last tool": "直前のツールを繰り返す",
   "Add page": "ページを追加",
   "Add layer": "レイヤーを追加",
   "Place: {name}": "配置：{name}",

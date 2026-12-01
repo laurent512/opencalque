@@ -83,6 +83,12 @@ interface Session {
 interface Interaction {
   tool: Tool
   placing: Placing | null
+  /**
+   * The last tool chosen other than Select, with what it placed: Enter or a tap of Space in the
+   * Select tool goes back to it (`repeatTool`), as in AutoCAD. Forgotten when another drawing opens,
+   * whose components are not the same.
+   */
+  lastTool: { tool: Tool; placing: Placing | null } | null
   /** Rotation, in degrees, of the object following the cursor in the place tool. */
   placingRotation: number
   /**
@@ -206,6 +212,7 @@ function session(doc: Document, file: StoredFile | null): Session {
 const IDLE: Interaction = {
   tool: 'select',
   placing: null,
+  lastTool: null,
   placingRotation: 0,
   drawLocks: {},
   axisLock: null,
@@ -467,7 +474,25 @@ export function restate(opsFor: (doc: Document) => Op[]): void {
 
 export function setTool(tool: Tool, placing: Placing | null = null): void {
   const recentTools = [tool, ...get().recentTools.filter((one) => one !== tool)]
-  set({ tool, placing, recentTools, eyedropMaterial: false, brush: null, corner: null, placingRotation: 0, calibration: null, measuring: null, drawLocks: {}, axisLock: null, drawLive: null, drawStep: 0, status: '' })
+  const lastTool = repeatable(tool, placing) ? { tool, placing: placing && { ...placing, carried: false } } : get().lastTool
+  set({ tool, placing, lastTool, recentTools, eyedropMaterial: false, brush: null, corner: null, placingRotation: 0, calibration: null, measuring: null, drawLocks: {}, axisLock: null, drawLive: null, drawStep: 0, status: '' })
+}
+
+/**
+ * Whether going back to a tool is worth remembering: not to Select or the hand, nor to what is set
+ * up from where it was asked for (the scale of an imported plan, the views of a wall or a room).
+ */
+function repeatable(tool: Tool, placing: Placing | null): boolean {
+  if (tool === 'select' || tool === 'hand' || tool === 'calibrate') return false
+  return placing?.type !== 'elevation' && placing?.type !== 'views'
+}
+
+/** Goes back to the last tool chosen (`lastTool`), placing again what it placed if that is still in the drawing. */
+export function repeatTool(): void {
+  const last = get().lastTool
+  if (!last) return
+  if (last.placing?.type === 'instance' && !get().doc.nodes[last.placing.component]) return set({ lastTool: null })
+  setTool(last.tool, last.placing)
 }
 
 export function select(ids: string[]): void {

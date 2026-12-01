@@ -203,6 +203,7 @@ export const zh: Record<string, string> = {
   "Dimension": "尺寸标注",
   "Measure": "测量",
   "Set the scale of an imported plan": "设置导入平面图的比例",
+  "Repeat the last tool": "重复上一个工具",
   "Add page": "添加页面",
   "Add layer": "添加图层",
   "Place: {name}": "放置：{name}",
