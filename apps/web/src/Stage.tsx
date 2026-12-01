@@ -32,6 +32,7 @@ import {
   Crosshair,
   Grid3x3,
   Magnet,
+  Move,
   Plus,
   SlidersHorizontal,
 } from 'lucide-react'
@@ -396,6 +397,7 @@ const VIEW_TOGGLES: [command: string, title: string, pref: keyof Prefs, icon: Lu
   ['view.toggleGrid', msg('Show grid'), 'showGrid', Grid3x3],
   ['view.toggleSnapGrid', msg('Snap to grid'), 'snapToGrid', Magnet],
   ['view.toggleSnapObjects', msg('Snap to objects'), 'snapToObjects', Crosshair],
+  ['view.toggleOrtho', msg('Ortho'), 'ortho', Move],
   ['view.toggleClearances', msg('Show temporary dimensions'), 'showClearances', RulerDimensionLine],
 ]
 

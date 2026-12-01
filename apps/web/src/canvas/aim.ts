@@ -257,14 +257,24 @@ export function heldNearest(c: Canvas, world: Vec2, lines: Held[], exclude: stri
 }
 
 /**
+ * The axis what goes from `from` to `to` is held to: the one an arrow key chose, else with Ortho
+ * (F8) on, level or upright, whichever way the pointer has gone further.
+ */
+export function heldAxis(from: Vec2, to: Vec2): 'x' | 'y' | null {
+  const lock = get().axisLock
+  if (lock || !usePrefs.getState().ortho) return lock
+  return Math.abs(to.x - from.x) >= Math.abs(to.y - from.y) ? 'x' : 'y'
+}
+
+/**
  * Where the end of a line being drawn from `from` goes. Usually that is `snap`. With the
- * direction held level or upright by an arrow key, the end stays on that line through `from`
+ * direction held level or upright (`heldAxis`), the end stays on that line through `from`
  * and the pointer only says how far: by pointing at something elsewhere, in which case the end
  * comes level with it (`link` joins the two, to show what it was taken from), or else by grid
  * steps, stopping on a wall the line crosses.
  */
 export function lineEnd(c: Canvas, world: Vec2, e: Keys, exclude: string[], from: Vec2): Target {
-  const lock = get().axisLock
+  const lock = heldAxis(from, world)
   if (!lock) return snap(c, world, e, exclude, from)
   if (e.altKey) return { p: lock === 'x' ? { x: world.x, y: from.y } : { x: from.x, y: world.y }, marker: null }
   return heldLine(c, world, from, lock === 'x' ? 0 : Math.PI / 2, exclude)

@@ -1,5 +1,6 @@
 /** Turkish. Keys are the English texts used in the source; see i18n.ts. */
 export const tr: Record<string, string> = {
+  "Ortho": "Orto",
   "Preparing PDF fonts…": "PDF yazı tipleri hazırlanıyor…",
   "Generating PDF…": "PDF oluşturuluyor…",
   "Saving file…": "Dosya kaydediliyor…",

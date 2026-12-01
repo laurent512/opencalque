@@ -339,6 +339,18 @@ const STATIC: Command[] = [
     checked: () => prefs().snapToObjects,
     run: () => setPrefs({ snapToObjects: !prefs().snapToObjects }),
   },
+  {
+    id: 'view.toggleOrtho',
+    title: msg('Ortho'),
+    category: 'View',
+    keys: ['F8'],
+    keywords: 'orthogonal level upright horizontal vertical axis',
+    checked: () => prefs().ortho,
+    run: () => {
+      setPrefs({ ortho: !prefs().ortho })
+      drawing.refresh?.()
+    },
+  },
   panel('pages'),
   panel('layers'),
   panel('components'),

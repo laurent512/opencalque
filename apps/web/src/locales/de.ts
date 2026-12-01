@@ -1,5 +1,6 @@
 /** German. Keys are the English texts used in the source; see i18n.ts. */
 export const de: Record<string, string> = {
+  "Ortho": "Ortho",
   "Preparing PDF fonts…": "PDF-Schriften werden vorbereitet…",
   "Generating PDF…": "PDF wird erstellt…",
   "Saving file…": "Datei wird gespeichert…",

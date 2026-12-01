@@ -1,5 +1,6 @@
 /** Chinese (Simplified). Keys are the English texts used in the source; see i18n.ts. */
 export const zh: Record<string, string> = {
+  "Ortho": "正交",
   "Preparing PDF fonts…": "正在准备 PDF 字体…",
   "Generating PDF…": "正在生成 PDF…",
   "Saving file…": "正在保存文件…",

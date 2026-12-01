@@ -34,6 +34,8 @@ export interface Prefs {
   showGrid: boolean
   snapToGrid: boolean
   snapToObjects: boolean
+  /** Ortho (F8): what is drawn, moved or dragged goes only level or upright, along whichever the pointer has gone further. */
+  ortho: boolean
   /** Show how far the one object selected stands from the walls around it, as dimensions to type into. */
   showClearances: boolean
   /** Put a room, with its name and area, in each space walls close as they are drawn (`roomsAfterEdit`). */
@@ -128,6 +130,7 @@ const DEFAULTS: Prefs = {
   showGrid: true,
   snapToGrid: true,
   snapToObjects: true,
+  ortho: false,
   showClearances: true,
   autoRooms: true,
   perfMonitor: false,

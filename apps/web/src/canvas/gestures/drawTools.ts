@@ -4,7 +4,7 @@ import { apply, cancel, commit, layerHere, preview, select, setTool, useStore } 
 import { showPanel } from '../../dock'
 import { formatLength, formatNumber } from '../../units'
 import { gridStep } from '../../view'
-import { lineEnd, snap, type Target } from '../aim'
+import { heldAxis, lineEnd, snap, type Target } from '../aim'
 import { BOXES, CHAINED, DRAG_DISTANCE, DRAG_TIME, SAME_POINT, type DimensionChain, type GestureOf, type Keys } from '../gesture'
 import { get, reset, syncStep, type Canvas, type Move, type Press, type Release } from '../runtime'
 import { usePrefs } from '../../prefs'
@@ -21,7 +21,8 @@ import { arcNode, axisOf, constrain, currentStyle, paperFormats, polyline, shape
 /** Where the second point of the two-point shape being drawn goes, for the pointer where it is. */
 export function aim(c: Canvas, g: GestureOf<'draw'>, world: Vec2, e: Keys): Target {
   const { tool } = get()
-  if (CHAINED.includes(tool)) return lineEnd(c, world, e, [g.id], g.start)
+  // Ortho holds the lines that are not chained as well: a dimension, an axis of the grid.
+  if (CHAINED.includes(tool) || (usePrefs.getState().ortho && (tool === 'dimension' || tool === 'gridline'))) return lineEnd(c, world, e, [g.id], g.start)
   // From a circle's centre, the foot of a perpendicular onto a line is where a circle touching it goes through.
   return snap(c, world, e, [g.id], tool === 'dimension' || tool === 'gridline' || tool === 'arc' || tool === 'circle' ? g.start : undefined)
 }
@@ -256,7 +257,8 @@ export const drawMove: Move<'draw'> = (c, g, e, _at, world, out) => {
   out.marker = target.marker
   out.link = target.link
   // The line it is held to is shown across the view, as when Shift holds a wall end on its line.
-  if (s.axisLock && CHAINED.includes(s.tool)) out.guide = { at: g.start, angle: s.axisLock === 'x' ? 0 : Math.PI / 2 }
+  const lock = heldAxis(g.start, world)
+  if (lock && CHAINED.includes(s.tool)) out.guide = { at: g.start, angle: lock === 'x' ? 0 : Math.PI / 2 }
   const end = constrain(s.tool, g.start, target.p, e.altKey)
   // The formats on offer follow the pointer itself, so one stays lit while the paper is held on it.
   if (s.tool === 'paper' && s.drawLocks.a === undefined && s.drawLocks.b === undefined && !e.altKey) out.ghosts = paperFormats(g.start, target.p)
@@ -275,7 +277,8 @@ export const polyMove: Move<'poly'> = (c, g, e, _at, world, out) => {
   // What the point snapped to is shown, as it is before the first click and for the other tools.
   out.marker = target.marker
   out.link = target.link
-  if (s.axisLock) out.guide = { at: last, angle: s.axisLock === 'x' ? 0 : Math.PI / 2 }
+  const lock = heldAxis(last, world)
+  if (lock) out.guide = { at: last, angle: lock === 'x' ? 0 : Math.PI / 2 }
   out.previewed = preview([{ op: 'add_node', node: polyline(g.id, [...g.points, end], false) }])
   out.status = t('Length {value}', { value: formatLength(dist(last, end)) })
   out.axis = axisOf(last, end)

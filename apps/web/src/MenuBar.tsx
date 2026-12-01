@@ -26,7 +26,7 @@ const MENUS: [string, (string | null)[]][] = [
     msg('Object'),
     ['edit.group', 'edit.ungroup', null, 'shape.close', 'shape.open', 'shape.curve', 'shape.straighten', 'shape.join', 'shape.explode', null, 'wall.split', 'wall.extend', 'wall.trim', 'wall.dimension', 'wall.roof', 'opening.number', null, 'tool.connect', null, 'modifier.crop', 'modifier.array', null, 'component.create', 'component.vectorize'],
   ],
-  [msg('View'), ['view.zoomToFit', 'view.zoomIn', 'view.zoomOut', null, 'view.toggleGrid', 'view.toggleClearances', 'view.toggleSnapGrid', 'view.toggleSnapObjects', null, '@Panels', null, 'view.toggleTheme', 'view.resetLayout']],
+  [msg('View'), ['view.zoomToFit', 'view.zoomIn', 'view.zoomOut', null, 'view.toggleGrid', 'view.toggleClearances', 'view.toggleSnapGrid', 'view.toggleSnapObjects', 'view.toggleOrtho', null, '@Panels', null, 'view.toggleTheme', 'view.resetLayout']],
   // There is no Insert or Tools menu: the toolbar holds the tools and the object library, and pages
   // and layers are added from their panels. Every command stays in the command list (Ctrl+K). The
   // Connect tool, used now and then, is in the Object menu and the right-click menu of a switch or

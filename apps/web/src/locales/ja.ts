@@ -1,5 +1,6 @@
 /** Japanese. Keys are the English texts used in the source; see i18n.ts. */
 export const ja: Record<string, string> = {
+  "Ortho": "直交モード",
   "Preparing PDF fonts…": "PDF のフォントを準備中…",
   "Generating PDF…": "PDF を生成中…",
   "Saving file…": "ファイルを保存中…",

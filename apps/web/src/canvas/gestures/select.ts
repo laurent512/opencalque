@@ -62,7 +62,7 @@ import { usePrefs } from '../../prefs'
 import { commit, preview, select, selectCorner, useStore, cancel } from '../../store'
 import { gridStep } from '../../view'
 import { formatLength, formatNumber } from '../../units'
-import { heldNearest, lineEnd, snap, squareFrom, type Target } from '../aim'
+import { heldAxis, heldNearest, lineEnd, snap, squareFrom, type Target } from '../aim'
 import { ALIGN_REACH, MOUNT_REACH, SNAP_REACH, TOUCH_REACH, type ElevationEdges, type GestureOf } from '../gesture'
 import { clearanceAt, cornerAt, endAt, faceAt, flipAt, looseEndAt, frameCornerAt, frameCursor, frameGripAt, gripAt, gripBox, handleAt, inViewGripAt, inViewSplitAt, lineUp, pointedAt, titleAt, viewEdgeAt, viewLineHandleAt } from '../picking'
 import { get, type Canvas, type Move, type Press, type Release } from '../runtime'
@@ -295,15 +295,16 @@ export const moveMove: Move<'move'> = (_c, g, e, _at, world, out) => {
     fit = alignMove(g.moving, g.others, sub(world, g.start), ALIGN_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom)
     d = { x: fit.x ? round(fit.d.x) : d.x, y: fit.y ? round(fit.d.y) : d.y }
   }
-  // Held level or upright by an arrow key, it only moves that way; lining up still decides how far.
-  if (s.axisLock) {
-    d = s.axisLock === 'x' ? { x: d.x, y: 0 } : { x: 0, y: d.y }
-    out.guide = { at: g.start, angle: s.axisLock === 'x' ? 0 : Math.PI / 2 }
+  // Held level or upright by an arrow key or Ortho, it only moves that way; lining up still decides how far.
+  const lock = heldAxis(g.start, world)
+  if (lock) {
+    d = lock === 'x' ? { x: d.x, y: 0 } : { x: 0, y: d.y }
+    out.guide = { at: g.start, angle: lock === 'x' ? 0 : Math.PI / 2 }
   }
   if (g.moving && !e.altKey && usePrefs.getState().snapToObjects) out.smart = moveGuides(g.moving, g.others, d)
   const before = s.base ?? s.doc
   const how = e.altKey ? 'Alt held: no lining up' : !usePrefs.getState().snapToObjects ? 'snapping to objects is off' : !g.moving ? 'nothing to line up by' : `lined up${step >= 1 ? `, else by grid steps of ${step} mm` : ', else free'}`
-  logMoveStep(before, g.others, sub(world, g.start), d, s.axisLock ? `${how}; held along ${s.axisLock} by an arrow key` : how, fit)
+  logMoveStep(before, g.others, sub(world, g.start), d, lock ? `${how}; held along ${lock} by ${s.axisLock ? 'an arrow key' : 'Ortho'}` : how, fit)
   // Walls joined to the ones being moved stretch to stay joined, and openings follow their wall. Alt moves only what was picked.
   out.previewed = preview([...g.nodes.flatMap((n) => moveOps(before, n, d)), ...(e.altKey ? [] : wallFollowOps(before, g.nodes, d, registry))])
 }
@@ -339,7 +340,9 @@ export const handleMove: Move<'handle'> = (c, g, e, _at, world, out) => {
   // The points beside it are where a perpendicular onto another line would be dropped from.
   // Held level or upright by an arrow key, the point stays on that line through where it was,
   // and may be brought level with something pointed at elsewhere.
-  const was = s.axisLock ? kindOf(g.node).handles?.(g.node, registry, s.base ?? s.doc)[g.index] : undefined
+  const point = s.axisLock || usePrefs.getState().ortho ? kindOf(g.node).handles?.(g.node, registry, s.base ?? s.doc)[g.index] : undefined
+  const lock = point && heldAxis(point, world)
+  const was = lock ? point : undefined
   // Taken by an arrow away from its point, it goes by the grid (Alt: exactly where the pointer says).
   const step = e.altKey || !usePrefs.getState().snapToGrid ? 0 : gridStep(s.view.zoom, s.doc.settings?.grid)
   const grabbed = g.grab && sub(world, g.grab)
@@ -350,7 +353,7 @@ export const handleMove: Move<'handle'> = (c, g, e, _at, world, out) => {
       : held
         ? held.target
         : snap(c, world, { altKey: e.altKey, shiftKey: false }, [g.node.id], beside?.fixed, carriedOn)
-  if (was && s.axisLock) out.guide = { at: was, angle: s.axisLock === 'x' ? 0 : Math.PI / 2 }
+  if (was && lock) out.guide = { at: was, angle: lock === 'x' ? 0 : Math.PI / 2 }
   else if (held) out.guide = held.line
   out.link = target.link
   out.marker = target.marker
@@ -371,9 +374,10 @@ export const cornerMove: Move<'corner'> = (c, g, e, _at, world, out) => {
   // a free end), or to a level, upright or 45° line through the other end of one of them, so that
   // the wall comes level or upright: whichever line the pointer is nearest to, shown across the view.
   const lines = ends.flatMap(({ wall, end }) => [{ at: g.from, angle: Math.atan2(wall.b.y - wall.a.y, wall.b.x - wall.a.x) }, ...squareFrom(end === 'a' ? wall.b : wall.a)])
-  const held = e.shiftKey && !s.axisLock && lines.length > 0 ? heldNearest(c, world, lines, ends.map((end) => end.wall.id)) : null
-  const target: Target = s.axisLock ? lineEnd(c, world, e, ends.map((end) => end.wall.id), g.from) : held ? held.target : snap(c, world, e, ends.map((end) => end.wall.id))
-  if (s.axisLock) out.guide = { at: g.from, angle: s.axisLock === 'x' ? 0 : Math.PI / 2 }
+  const lock = heldAxis(g.from, world)
+  const held = e.shiftKey && !lock && lines.length > 0 ? heldNearest(c, world, lines, ends.map((end) => end.wall.id)) : null
+  const target: Target = lock ? lineEnd(c, world, e, ends.map((end) => end.wall.id), g.from) : held ? held.target : snap(c, world, e, ends.map((end) => end.wall.id))
+  if (lock) out.guide = { at: g.from, angle: lock === 'x' ? 0 : Math.PI / 2 }
   else if (held) out.guide = held.line
   out.link = target.link
   out.marker = target.marker

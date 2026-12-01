@@ -1,5 +1,6 @@
 /** Korean. Keys are the English texts used in the source; see i18n.ts. */
 export const ko: Record<string, string> = {
+  "Ortho": "직교 모드",
   "Preparing PDF fonts…": "PDF 글꼴 준비 중…",
   "Generating PDF…": "PDF 생성 중…",
   "Saving file…": "파일 저장 중…",
