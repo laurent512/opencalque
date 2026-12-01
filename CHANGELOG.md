@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.8.1 — 2026-12-01
 
 ### Improved
 - The Dimension tool draws one dimension at a time or in a chain, chosen in the bar above the tools. In a chain, each dimension starts where the last one ended and is placed as the first was: a click for its end, then one for where its line goes, so each takes its own direction and distance; Shift holds it level, upright or at 45°. A chain is one group, Dimension chain, to move or delete as one. They all went on the line of the first, which did not follow a plan that turns (#53).
