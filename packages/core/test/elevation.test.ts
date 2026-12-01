@@ -259,7 +259,9 @@ describe('what an elevation shows is the plan', () => {
   it('says where the elevations show what is selected, and nothing for what they do not show', () => {
     const doc = plan()
     expect(shownInElevations(doc, registry, ['socket'])).toEqual([{ view: elevation(doc), box: { minX: 2960, minY: 9510, maxX: 3040, maxY: 9590 } }])
-    expect(shownInElevations(doc, registry, ['w', 'side'])).toEqual([])
+    // A selected wall is outlined by the face the view sees of it; one it neither sees nor cuts is not.
+    expect(shownInElevations(doc, registry, ['w'])).toEqual([{ view: elevation(doc), box: { minX: 100, minY: 7500, maxX: 6000, maxY: 10000 } }])
+    expect(shownInElevations(doc, registry, ['side'])).toEqual([])
     expect(shownInElevations(doc, registry, [])).toEqual([])
   })
 
