@@ -13,6 +13,7 @@ Last updated: 2026-11-11 (after 1.8.0).
 - **Areas of shapes**: a rectangle, a polygon, a circle or an ellipse selected shows its area and perimeter in the Properties panel; lines and polylines meeting end to end all round show the area they close, without being joined; several shapes selected are added up.
 - **Offset**: a parallel copy of a wall, a line, a polyline, a curve, a rectangle, a circle or an arc, at a typed distance or where the pointer says. A wall's copy is a wall like it, its line that far from the first, a curved one round the same centre.
 - **Selecting by a box**, as in CAD: dragged to the right it takes what is wholly inside it; dragged to the left, green and dashed, what it touches, by what is drawn rather than by the box around it.
+- **Drafting aids**: Ortho (F8) holds what is drawn, moved or dragged level or upright; construction lines, endless guides never printed; a grip in the middle of each edge of a polygon moves the edge as it is; the Eyedropper paints a look taken onto each object clicked. On a touch screen two fingers zoom and pan, a held finger opens the menu, a stylus's hand is ignored and its eraser erases; installed from the browser, the app opens with no network.
 - Exact sizes while drawing: a bar above the tools takes typed lengths, angles, widths and heights, and the shape shows its sizes as you draw.
 - Walls defined by a line and a thickness, joined cleanly at any angle where their ends meet. The line is the wall's middle, or one of its faces: walls drawn by their inner face keep it flush whatever their thicknesses, and grow outwards when made thicker. A run of walls closes with a double-click.
 - **Thicker or thinner from one side**: drag a face of the selected wall and only that face moves; the other stays, joined walls stay joined, walls that stop against it keep reaching it, and its doors and windows stay in its middle. Ctrl (⌘) moves both faces; Alt ignores snapping, as everywhere. **Longer or shorter** by the line across a free end, the wall keeping its direction.
@@ -180,7 +181,7 @@ Agreed with the owner in October 2026. The first was built straight away.
 Not ranked within an area.
 
 **Drawing and editing**
-- ~~Rich text~~ (done: parts of a text in other sizes, weights, slants and colours); angular and radius dimensions; dimensions that follow what they measure.
+- ~~Rich text~~ (done: parts of a text in other sizes, weights, slants and colours); ~~angular and radius dimensions~~ (done: U and Shift+U, with construction lines, Q); dimensions that follow what they measure.
 - Dimensions written as DIN 1356-1 has them, in metres from 1 m and centimetres below, the millimetres raised (2,01⁵, 36⁵), as a unit of dimension styles; a chain of dimensions made by drawing a line across walls, through every face and opening it crosses (asked for in #38).
 - ~~Extend and fillet for plain lines~~ (done), ~~fillet for walls~~ (done); fillet for polylines (they hold no arc); extending to circles and arcs; boolean operations on shapes.
 - Construction lines: endless lines through two points to draw against, never printed (asked for in #17).
