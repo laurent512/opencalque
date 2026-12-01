@@ -59,7 +59,7 @@ Last updated: 2026-11-11 (after 1.8.0).
 - **Dimension chains** along a wall through its doors and windows, made on demand.
 - **Heights of openings under their widths** (asked for in #60): a dimension across a door or a window may write its height on the other side of the line, 1,01 over 2,11, as DIN 1356-1 has it; a setting of dimensions and their styles, found by where the dimension's ends are.
 - **Marks and tags of doors and windows** (asked for in #60): each may be called by a mark (D01, T-001) and show a tag beside it on the plan with its mark and its width × height; a command numbers them, each kind apart, and the table of doors and windows lists them by mark.
-- **Chains of dimensions drawn by hand**: after the first dimension, each click of the Dimension tool adds the next from where the last ended, on the same line, until the last point is clicked again or Esc.
+- **Chains of dimensions drawn by hand**: with Chain chosen in the Dimension tool's bar, each dimension starts where the last one ended, then takes a click for its end and one for where its line goes, until the last point is clicked again or Esc; Single draws one at a time.
 - **Dimensions that follow** what they measure: an end on a corner of a wall, an end of one, a side of a door or window or a point of an object moves with it.
 - **Dimensions of the plan** (Dimension the whole plan, in the Properties of the Dimension tool): round the building, in a group, the whole above and on the left, the outer walls piece by piece with their doors and windows below and on the right.
 - **Quantities** exported as CSV: room areas, wall lengths, faces less openings and volumes, doors and windows by kind, floors and walls by material, the objects placed.

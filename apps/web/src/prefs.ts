@@ -54,6 +54,8 @@ export interface Prefs {
   keepProportions: boolean
   /** The radius typed for Fillet is a share of the largest that fits at each corner, in percent, rather than a length. */
   filletPercent: boolean
+  /** The Dimension tool chains its dimensions, each starting where the last one ended, rather than drawing one at a time. */
+  dimensionChain: boolean
   /** Whether exports and prints carry the marks drawn on the plan to work with (the eyes of viewpoints, the lines of views): the export window's Viewpoints and view lines. */
   exportMarks: boolean
   /**
@@ -136,6 +138,7 @@ const DEFAULTS: Prefs = {
   foldedSections: [],
   keepProportions: false,
   filletPercent: true,
+  dimensionChain: true,
   exportMarks: false,
   perspective: { look: 'clay', preset: '', style: '', light: '' },
   scroll: 'auto',

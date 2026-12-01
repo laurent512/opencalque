@@ -1973,7 +1973,8 @@ button.crumb.ahead:hover {
   font-weight: 600;
 }
 
-.quick-group:empty {
+.quick-group:empty,
+.quick-group[hidden] {
   display: none;
 }
 

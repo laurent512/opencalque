@@ -5,6 +5,9 @@ export type ElevationEdges = { xs: number[]; ys: number[]; middles: number[] }
 import type { Tool } from '../tools'
 
 /** The interaction in progress on the canvas. Each kind is handled by its gesture module (`gestures/`). */
+/** A chain of dimensions being drawn: its first dimension, and once there is a second, the group that holds them. */
+export type DimensionChain = { first: string; group?: string }
+
 export type Gesture =
   | { kind: 'idle' }
   /** Button down on an object: becomes a move once the pointer travels far enough. */
@@ -46,15 +49,9 @@ export type Gesture =
    * until it is released. `origin`, `segments` and `since` describe the run of chained shapes this
    * one continues: where it began, how many are drawn, and when the last one was finished.
    */
-  | { kind: 'draw'; id: string; start: Vec2; press: (Vec2 & { time: number }) | null; origin: Vec2; segments: number; since: number }
-  /** A dimension whose two points are set; the pointer now chooses how far its line stands off. */
-  | { kind: 'offset'; id: string; a: Vec2; b: Vec2 }
-  /**
-   * A chain of dimensions going on from the last one placed: each click adds the next, from `last`
-   * (the point it ended on) to the point clicked, along `dir`, its line where the first one's is:
-   * `line` is that line's distance from `from`, a point of the first one, across `dir`.
-   */
-  | { kind: 'chain'; id: string; last: Vec2; from: Vec2; dir: Vec2; line: number }
+  | { kind: 'draw'; id: string; start: Vec2; press: (Vec2 & { time: number }) | null; origin: Vec2; segments: number; since: number; chain?: DimensionChain }
+  /** A dimension whose two points are set; the pointer now chooses how far its line stands off. `segments`: the dimensions of its chain placed before it. */
+  | { kind: 'offset'; id: string; a: Vec2; b: Vec2; segments: number; chain?: DimensionChain }
   /** An arc whose two ends are set; the pointer now chooses a point it goes through. */
   | { kind: 'arc'; id: string; a: Vec2; b: Vec2 }
   /** The fillet tool has taken its first line or wall, clicked at `at` (the side of it kept); the pointer now chooses the second. */

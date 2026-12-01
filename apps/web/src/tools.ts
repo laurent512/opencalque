@@ -83,8 +83,8 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
       if (step === 0) return [['', t('Click the first point to measure from')], onDrawing]
       if (step === 1) return [['', t('Click the second point')], onDrawing, heldStraight, unsnapped]
       if (step === 2) return [['', t('Click where the dimension line should sit')], free]
-      // Each click after that adds the next dimension of a chain (`chain` in canvas/gesture.ts).
-      return [['', t('Click the next point: the chain goes on along the same line')], onDrawing, unsnapped, ['', t('click the last point again to end it')], ['Esc', t('finishes')]]
+      // In a chain (the tool's bar), the next dimension starts where the last one ended.
+      return [['', t('Click where the next dimension ends: it starts where the last one ended')], onDrawing, heldStraight, unsnapped, ['', t('click the last point again to end the chain')], ['Esc', t('finishes')]]
     case 'rotate':
       if (!selected) return [['', t('Select what to turn first: click it')]]
       if (step === 0) return [['', t('Click the point to turn it about')]]

@@ -583,7 +583,7 @@ export function CanvasView() {
       // Not in the middle of dragging something: only a drawing being made is put down, as Esc does.
       const g = c.gesture
       if (g.kind === 'poly') finishPoly(c, g, false)
-      else if (['draw', 'offset', 'chain', 'arc', 'parallel', 'fillet', 'measure', 'angle', 'turn', 'displace'].includes(g.kind)) reset(c)
+      else if (['draw', 'offset', 'arc', 'parallel', 'fillet', 'measure', 'angle', 'turn', 'displace'].includes(g.kind)) reset(c)
       else if (g.kind !== 'idle') return
       if (get().tool !== 'select') setTool('select')
     }

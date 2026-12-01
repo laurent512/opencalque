@@ -151,41 +151,52 @@ test('draws grid lines by two clicks, each labelled after the one before', async
   expect(lines.find((n) => n.label === 'B')).toMatchObject({ a: { x: 3000, y: 0 }, b: { x: 3000, y: 4000 } })
 })
 
-test('chains dimensions on the line of the first, each from where the last ended, until the last point is clicked again or Esc', async ({ page }) => {
+test('chains dimensions, each from where the last ended, its end and its line clicked, until the last point is clicked again or Esc', async ({ page }) => {
   const at = await blank(page)
   await page.keyboard.press('d')
+  await page.getByRole('radio', { name: /^Each dimension starts/ }).click()
   // The first: two points, then its line, 500 mm above.
   await click(page, at(0, 0))
   await click(page, at(1500, 0))
   await click(page, at(1500, -500))
-  await expect(page.locator('.hint-bar')).toContainText('the chain goes on along the same line')
-  // Then each click is the next: a point further from the line stays on the line of the one before;
-  // one nearer takes it, the line of the dimensions staying where it is.
-  await click(page, at(2500, 0))
-  await click(page, at(3200, 300))
-  await click(page, at(4000, -200))
+  await expect(page.locator('.hint-bar')).toContainText('it starts where the last one ended')
+  // The next starts where the first ended: its end, then its own line, here turning down a side.
+  await click(page, at(1500, 2000))
+  await click(page, at(2000, 2000))
+  await click(page, at(3000, 2000))
+  await click(page, at(3000, 1500))
   // The last point clicked again ends the chain.
   await page.waitForTimeout(600)
-  await click(page, at(4000, -200))
+  await click(page, at(3000, 2000))
   await expect(page.locator('.hint-bar')).toContainText('Click the first point to measure from')
-  const chain = (await saved(page)).filter((n) => n.type === 'dimension').sort((p, q) => p.a.x - q.a.x)
-  expect(chain.map((n) => [n.a, n.b])).toEqual([
-    [{ x: 0, y: 0 }, { x: 1500, y: 0 }],
-    [{ x: 1500, y: 0 }, { x: 2500, y: 0 }],
-    [{ x: 2500, y: 0 }, { x: 3200, y: 0 }],
-    [{ x: 3200, y: -200 }, { x: 4000, y: -200 }],
+  const chain = (await saved(page)).filter((n) => n.type === 'dimension').sort((p, q) => p.a.x - q.a.x || p.a.y - q.a.y)
+  expect(chain.map((n) => [n.a, n.b, Math.abs(n.offset)])).toEqual([
+    [{ x: 0, y: 0 }, { x: 1500, y: 0 }, 500],
+    [{ x: 1500, y: 0 }, { x: 1500, y: 2000 }, 500],
+    [{ x: 1500, y: 2000 }, { x: 3000, y: 2000 }, 500],
   ])
-  const offset = chain[0].offset
-  expect(Math.abs(offset)).toBe(500)
-  expect(chain.map((n) => n.offset)).toEqual([offset, offset, offset, offset * 0.6])
+  // A chain is one group, moved or deleted as one.
+  const group = (await saved(page)).find((n) => n.type === 'group')!
+  expect(group.name).toBe('Dimension chain')
+  expect(chain.every((n) => n.parent === group.id)).toBe(true)
 
-  // Esc ends one too, keeping what was placed.
-  await click(page, at(0, 2000))
-  await click(page, at(1000, 2000))
-  await click(page, at(1000, 2500))
+  // Esc ends one too, keeping what was placed: one dimension alone, in no group.
+  await click(page, at(0, 4000))
+  await click(page, at(1000, 4000))
+  await click(page, at(1000, 4500))
   await page.keyboard.press('Escape')
   await expect(page.locator('.hint-bar')).toContainText('Click the first point to measure from')
+  expect((await saved(page)).filter((n) => n.type === 'dimension')).toHaveLength(4)
+  expect((await saved(page)).filter((n) => n.type === 'dimension' && n.parent === 'page_1')).toHaveLength(1)
+
+  // Single: one at a time, the tool ready for the next.
+  await page.getByRole('radio', { name: /^One dimension at a time/ }).click()
+  await click(page, at(2000, 3000))
+  await click(page, at(3500, 3000))
+  await click(page, at(3500, 3500))
+  await expect(page.locator('.hint-bar')).toContainText('Click the first point to measure from')
   expect((await saved(page)).filter((n) => n.type === 'dimension')).toHaveLength(5)
+  expect((await saved(page)).filter((n) => n.type === 'group')).toHaveLength(1)
 })
 
 test('changes the label of a grid line by double-clicking its bubble', async ({ page }) => {

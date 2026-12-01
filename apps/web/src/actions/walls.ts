@@ -17,7 +17,7 @@ export function dimensionWalls(): void {
   const { doc, selection } = get()
   const walls = selection.flatMap((id) => (doc.nodes[id]?.type === 'wall' ? [doc.nodes[id] as Extract<Node, { type: 'wall' }>] : []))
   if (walls.length === 0) return toast(t('Select the walls to dimension first.'))
-  apply(dimensionChainOps(doc, walls, registry, dimensionToolLook(), t('Dimensions')))
+  apply(dimensionChainOps(doc, walls, registry, dimensionToolLook(), t('Dimension chain')))
 }
 
 /**

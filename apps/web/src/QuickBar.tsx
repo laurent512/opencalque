@@ -51,6 +51,8 @@ const SIZES: Partial<Record<Tool, Size[]>> = {
   gridline: run,
   rotate: [{ which: 'b', label: msg('Angle'), kind: 'angle' }],
   move: run,
+  // Nothing to type: the bar holds the choice of drawing dimensions one by one or in a chain.
+  dimension: [],
 }
 /**
  * The tools whose shapes take the colour of lines chosen in the bar, and of those the ones that
@@ -169,6 +171,7 @@ export function QuickBar() {
   const wallJustify = useStore((s) => s.wallJustify)
   const paperScale = useStore((s) => s.paperScale)
   const paperSeries = usePrefs((p) => p.paperSeries)
+  const dimensionChain = usePrefs((p) => p.dimensionChain)
   // The rotate tool takes an angle once its base line is set, at its second step.
   const started = useStore((s) => s.drawStep > (s.tool === 'rotate' ? 1 : 0))
   const bending = useStore((s) => s.tool === 'arc' && s.drawStep >= 2)
@@ -188,6 +191,15 @@ export function QuickBar() {
       <div className="quick-group">
         {measurable && tool !== 'fillet' && sizes.map((size) => <SizeField key={size.which} {...size} label={t(size.label)} />)}
         {tool === 'fillet' && <FilletRadius />}
+        {tool === 'dimension' && (
+          <YesNo
+            label={t('Dimensions')}
+            value={!dimensionChain}
+            onChange={(single) => setPrefs({ dimensionChain: !single })}
+            words={[t('Single'), t('Chain')]}
+            titles={[t('One dimension at a time: two points, then where its line goes'), t('Each dimension starts where the last one ended: its end, then where its line goes, until you click the last point again or press Esc')]}
+          />
+        )}
         {tool === 'wall' && (
           <label className="quick-field locked">
             <span>{t('Thickness')}</span>

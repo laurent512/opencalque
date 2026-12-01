@@ -20,7 +20,7 @@ const BETWEEN = 450
  * group and make it again. `look` is given to each of them (text size, ends, unit…). A curved
  * wall gets none: these dimensions measure along a straight line.
  */
-export function dimensionChainOps(doc: Document, walls: NodeOf<'wall'>[], registry: Registry, look: Record<string, unknown> = {}, groupName = 'Dimensions'): Op[] {
+export function dimensionChainOps(doc: Document, walls: NodeOf<'wall'>[], registry: Registry, look: Record<string, unknown> = {}, groupName = 'Dimension chain'): Op[] {
   const all = Object.values(doc.nodes).filter((node): node is NodeOf<'wall'> => node.type === 'wall' && walls.some((wall) => wall.parent === node.parent))
   const ends = all.flatMap((wall) => [wall.a, wall.b])
   const middle = ends.length > 0 ? { x: ends.reduce((total, p) => total + p.x, 0) / ends.length, y: ends.reduce((total, p) => total + p.y, 0) / ends.length } : { x: 0, y: 0 }
