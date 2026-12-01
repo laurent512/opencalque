@@ -24,7 +24,7 @@ import { tablePrimitives } from './tables'
 import { cameraEdges, cameraPrimitives, fovThrough, frameHeight, markTip } from './camera'
 import { sunPrimitives, sunSpot, timeNear } from './sunmark'
 import { bendThrough, linkMiddle, linkPrimitives } from './networks'
-import { bulgeThrough, heightAboveFloor, hostWall, materialSeams, mountOf, openingMeasured, wallArc, wallMiddle, wallParallel, wallPoints, wallPolygons, wallSeams, wallOutlineRuns, wallSides, wallSpot } from './walls'
+import { bentOpening, bulgeThrough, heightAboveFloor, hostWall, materialSeams, mountOf, openingMeasured, wallArc, wallMiddle, wallParallel, wallPoints, wallPolygons, wallSeams, wallOutlineRuns, wallSides, wallSpot } from './walls'
 
 export const DEFAULT_INK = '#1f1f1f'
 export const WALL_FILL = '#ffffff'
@@ -180,8 +180,10 @@ export function parametricPrimitives(node: NodeOf<'parametric'>, ctx: KindContex
   const kind = ctx.registry.parametric.get(node.kind)
   if (!kind) return placeholder(node.kind)
   try {
-    const env = kind.opening ? { wallThickness: hostWall(ctx.doc, node, ctx.registry)?.thickness } : {}
-    return kind.build(ctx.registry.resolveProps(kind, node.props), env)
+    const host = kind.opening ? hostWall(ctx.doc, node, ctx.registry) : null
+    const built = kind.build(ctx.registry.resolveProps(kind, node.props), host ? { wallThickness: host.thickness } : {})
+    // A door or a window in a curved wall follows its curve.
+    return host ? bentOpening(built, node, ctx.registry, host) : built
   } catch {
     // A faulty extension must not take the whole drawing down with it.
     return placeholder(node.kind)

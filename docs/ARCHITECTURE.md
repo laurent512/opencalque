@@ -530,6 +530,8 @@ A curved wall is a wall with a `bulge`: how far, in mm, the middle of its line s
 - In the editor the wall kind has a third handle, at the middle of its line, which sets `bulge` (`bulgeThrough`; under 1 mm the wall is straight again and the property is removed), and the panel has a Curve field. `transformOps` scales the bulge and a mirror changes its sign.
 - Not done for curved walls: drawing one directly with the wall tool, `extendWallOps` / `trimWallOps` (a curved wall is left alone, though straight walls are extended to it and trimmed against it), and `dimensionChainOps` (no chain is made). A wall cannot be more than a half circle; make two.
 
+**Doors and windows in a curved wall** (`walls/bend.ts`): the wall's gap is cut along its course, so its ends are square to the curve; what the opening draws, straight in its own frame, is bent onto the arc its two ends lie on (`bentOpening`, in `parametricPrimitives`): a point goes as far round the arc as it was along the opening, between its two ends, and as far out from it as it was across, so the frame, the glass and the sill follow the wall and the jambs stand square at the ends of the gap. Lines along the opening are cut into sixteenths of its width first, an ellipse becomes the line round it, a text turns with the curve. Its width stays its chord, which is what the gap is cut by. Extensions draw openings straight; they need not know.
+
 ### Corners and joints
 
 A corner is the point where wall ends meet. **It is not a node**: like everything else about walls it is known by position, so it cannot fall out of step with the walls. `wallEndsAt(doc, parent, point)` gives the ends there, `moveCornerOps` moves them together, and `splitWallOps` puts a corner in the middle of a wall by making it two.
