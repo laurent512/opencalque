@@ -3,7 +3,8 @@ import { atLeast, pt } from './shared'
 
 /*
  * A lintel: over an opening made in a wall, or a beam under the ceiling, often hidden in a false
- * ceiling. Of steel, an IPN, an IPE, a HEA, or two UPN back to back (seen from their end, ][); or of
+ * ceiling. Of steel, an IPN, an IPE, a HEA, or two UPN back to back, bolted into one piece that is an
+ * I seen from its end, as wide as their two flanges, its web the two webs together; or of
  * wood or concrete, a rectangle of its width and height. It is drawn like a wall, by its two ends
  * (the Lintel tool), and each end is dragged anywhere. Its insertion point is one end, its length runs along its own X, its width
  * is across, about its own X axis; it is as high above the floor as the object's `z`, to its
@@ -29,9 +30,6 @@ const TABLES: Record<string, { widths: Record<number, number>; flange: number; w
   '2 UPN': { widths: { 80: 45, 100: 50, 120: 55, 140: 60, 160: 65, 180: 70, 200: 75, 220: 80, 240: 85, 260: 90, 280: 95, 300: 100 }, flange: 0.058, web: 0.043 },
 }
 
-/** The gap left between two UPN back to back, for the bolts and the spacers that hold them, in mm. */
-const UPN_GAP = 10
-
 /** A beam's section from its parameters: its height, the width of one flange, the whole width, and its flange and web thicknesses. */
 export function beamSection(props: Record<string, any>): { profile: string; h: number; b: number; width: number; tf: number; tw: number } {
   const profile = PROFILES.includes(props.profile) ? props.profile : '2 UPN'
@@ -46,8 +44,10 @@ export function beamSection(props: Record<string, any>): { profile: string; h: n
   const below = sizes.filter((s) => s <= h).pop() ?? sizes[0]
   const above = sizes.find((s) => s >= h) ?? sizes[sizes.length - 1]
   const b = below === above ? (table.widths[below] * h) / below : table.widths[below] + ((table.widths[above] - table.widths[below]) * (h - below)) / (above - below)
-  const width = profile === '2 UPN' ? 2 * b + UPN_GAP : b
-  return { profile, h, b, width, tf: Math.max(3, h * table.flange), tw: Math.max(3, h * table.web) }
+  const [tf, tw] = [Math.max(3, h * table.flange), Math.max(3, h * table.web)]
+  // Two UPN back to back are one piece: an I as wide as their two flanges, its web both their webs.
+  if (profile === '2 UPN') return { profile, h, b: 2 * b, width: 2 * b, tf, tw: 2 * tw }
+  return { profile, h, b, width: b, tf, tw }
 }
 
 /** The name written along it: a steel profile and its height, as "2 UPN 200"; a rectangle's width and height, as "200 × 200". */
@@ -60,12 +60,11 @@ const closed = (points: Vec2[], look: object = {}): Primitive => ({ kind: 'path'
 
 /** On the plan, from above: its outline dashed, the joint of two UPN down its middle, and its name along it. */
 function plan(props: Record<string, any>): Primitive[] {
-  const { width, profile } = beamSection(props)
+  const { width } = beamSection(props)
   const length = atLeast(100, Number(props.length) || 0)
   const half = width / 2
   // See-through, as what is overhead is: it hides nothing under it, the wall it spans nor the room.
   const prims: Primitive[] = [closed([pt(0, -half), pt(length, -half), pt(length, half), pt(0, half)], { ...OVERHEAD, fill: 'none' })]
-  if (profile === '2 UPN') prims.push({ kind: 'path', points: [pt(0, 0), pt(length, 0)], ...OVERHEAD })
   if (props.label !== false) {
     const size = Math.min(120, Math.max(60, width * 0.8))
     prims.push({ kind: 'text', x: length / 2, y: -half - size * 0.35, text: beamName(props), size, align: 'center' })
@@ -87,35 +86,23 @@ function front(props: Record<string, any>): Primitive[] {
 
 /**
  * The outline of its section, seen from its end, X across it and Y up (negative) from its
- * underside: an I, or two U back to back, ][, the flanges of each pointing out.
+ * underside: an I for steel (two UPN back to back included, one piece), a rectangle for wood or concrete.
  */
 export function beamProfile(props: Record<string, any>): Vec2[][] {
   const { profile, h, b, tf, tw } = beamSection(props)
   if (RECTANGLES.includes(profile)) return [[pt(-b / 2, 0), pt(b / 2, 0), pt(b / 2, -h), pt(-b / 2, -h)]]
-  if (profile !== '2 UPN') {
-    const [x0, x1, w0, w1] = [-b / 2, b / 2, -tw / 2, tw / 2]
-    return [[pt(x0, 0), pt(x1, 0), pt(x1, -tf), pt(w1, -tf), pt(w1, -h + tf), pt(x1, -h + tf), pt(x1, -h), pt(x0, -h), pt(x0, -h + tf), pt(w0, -h + tf), pt(w0, -tf), pt(x0, -tf)]]
-  }
-  // Each channel's web against the gap in the middle, its flanges reaching out from it.
-  const channel = (side: 1 | -1): Vec2[] => {
-    const web = (side * UPN_GAP) / 2
-    const out = web + side * b
-    const inner = web + side * tw
-    return [pt(web, 0), pt(out, 0), pt(out, -tf), pt(inner, -tf), pt(inner, -h + tf), pt(out, -h + tf), pt(out, -h), pt(web, -h)]
-  }
-  return [channel(-1), channel(1)]
+  const [x0, x1, w0, w1] = [-b / 2, b / 2, -tw / 2, tw / 2]
+  return [[pt(x0, 0), pt(x1, 0), pt(x1, -tf), pt(w1, -tf), pt(w1, -h + tf), pt(x1, -h + tf), pt(x1, -h), pt(x0, -h), pt(x0, -h + tf), pt(w0, -h + tf), pt(w0, -tf), pt(x0, -tf)]]
 }
 
-/** In 3D: its flanges and its web (each channel's for two UPN) as slabs along its length. */
+/** In 3D: its flanges and its web as slabs along its length, one piece. */
 function solids(props: Record<string, any>): KindSolid[] {
   const { profile, h, b, tf, tw } = beamSection(props)
   const length = atLeast(100, Number(props.length) || 0)
   const slab = (y0: number, y1: number, bottom: number, top: number): KindSolid => ({ outline: [pt(0, y0), pt(length, y0), pt(length, y1), pt(0, y1)], bottom, top, ...(RECTANGLES.includes(profile) ? {} : { finish: 'metal' as const }) })
   if (RECTANGLES.includes(profile)) return [slab(-b / 2, b / 2, 0, h)]
   const plates = (y0: number, y1: number, web0: number, web1: number): KindSolid[] => [slab(y0, y1, 0, tf), slab(web0, web1, tf, h - tf), slab(y0, y1, h - tf, h)]
-  if (profile !== '2 UPN') return plates(-b / 2, b / 2, -tw / 2, tw / 2)
-  const g = UPN_GAP / 2
-  return [...plates(-g - b, -g, -g - tw, -g), ...plates(g, g + b, g, g + tw)]
+  return plates(-b / 2, b / 2, -tw / 2, tw / 2)
 }
 
 export const lintel: ParametricKind = {
@@ -137,7 +124,7 @@ export const lintel: ParametricKind = {
   build: plan,
   front,
   back: front,
-  // From its end: its profile, I or ][.
+  // From its end: its profile, an I (a rectangle for wood or concrete).
   side: (props) => beamProfile(props).map((outline) => closed(outline)),
   solids,
 }
