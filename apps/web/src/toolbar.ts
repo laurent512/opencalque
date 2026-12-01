@@ -36,7 +36,7 @@ import {
   Waypoints,
   type LucideIcon,
 } from 'lucide-react'
-import { Arc, GridLine, Offset } from './icons'
+import { AngleDimension, Arc, ConstructionLine, GridLine, Offset, RadiusDimension } from './icons'
 import { msg } from './i18n'
 import { CUT_TOOLS, MEASURE_TOOLS, ROOM_TOOLS, SHAPE_TOOLS, TEXT_TOOLS, TRANSFORM_TOOLS, type Tool } from './tools'
 
@@ -62,6 +62,9 @@ export const ICONS: Record<Exclude<Tool, 'calibrate' | 'place'>, [title: string,
   circle: [msg('Circle: click its centre, then a point it goes through'), CircleDot],
   wall: [msg('Wall'), BrickWall],
   dimension: [msg('Dimension: annotate a distance on the drawing'), RulerDimensionLine],
+  radial: [msg('Radius dimension: click an arc, a circle or a curved wall, then where its words go'), RadiusDimension],
+  angular: [msg('Angle dimension: click two lines, then where its arc goes'), AngleDimension],
+  construction: [msg('Construction line: an endless guide through two points, to draw against, never printed'), ConstructionLine],
   measure: [msg('Measure: read a distance without drawing anything'), Ruler],
   split: [msg('Split: cut a wall, a line or a polyline in two where you click'), Slice],
   trim: [msg('Trim: take away the stretch of a wall or a line you click, up to what crosses it'), Scissors],

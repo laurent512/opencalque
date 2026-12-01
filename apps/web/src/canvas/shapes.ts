@@ -187,6 +187,9 @@ export function shape(tool: Tool, id: string, a: Vec2, b: Vec2, offset = 0): Nod
       return { ...common, type: 'wall', a, b, thickness: wallThickness, ...(wallMaterial && doc.materials?.[wallMaterial] ? { material: wallMaterial } : {}) }
     case 'divider':
       return { id, parent: scope, ...layerHere(), type: 'divider', a, b }
+    case 'construction':
+      // Dashed in the colour of its layer, unless given a look of its own afterwards.
+      return { id, parent: scope, ...layerHere(), type: 'construction', a, b }
     case 'camera': {
       // Named in the order they are drawn, as papers are: the Perspective panel lists them by name.
       const count = Object.values((base ?? doc).nodes).filter((n) => n.type === 'camera').length

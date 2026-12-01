@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { BrickWall, Cable, Camera, ChevronDown, Link2, Link2Off, ScanEye, Circle, Hexagon, Component, File, Group, Image, Lock, LockOpen, MessageSquare, Minus, RulerDimensionLine, Shapes, SeparatorVertical, Spline, Square, SquareDashed, StickyNote, Sun, Table, Type, type LucideIcon } from 'lucide-react'
 import type { Document, Node } from '@opencalque/core'
-import { GridLine } from './icons'
+import { AngleDimension, ConstructionLine, GridLine, RadiusDimension } from './icons'
 import { msg, t } from './i18n'
 import { registry } from './extensions'
 import { setPrefs, usePrefs } from './prefs'
@@ -32,6 +32,9 @@ const TYPE_LABELS: Record<Node['type'], string> = {
   text: msg('Text'),
   wall: msg('Wall'),
   dimension: msg('Dimension'),
+  radialDimension: msg('Radius dimension'),
+  angleDimension: msg('Angle dimension'),
+  construction: msg('Construction line'),
   image: msg('Picture'),
   instance: msg('Instance'),
   parametric: msg('Parametric object'),
@@ -59,6 +62,9 @@ const TYPE_ICONS: Record<Node['type'], LucideIcon> = {
   text: Type,
   wall: BrickWall,
   dimension: RulerDimensionLine,
+  radialDimension: RadiusDimension,
+  angleDimension: AngleDimension,
+  construction: ConstructionLine,
   image: Image,
   instance: Component,
   parametric: Shapes,

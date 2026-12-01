@@ -11,6 +11,7 @@ import { displaceMove, moveToolDown } from './move'
 import { connectDown, connectMove } from './connect'
 import { tagDown } from './tag'
 import { edgeMove } from './edge'
+import { angularDown, angularMove, radialDown, radialMove } from './arcdims'
 import { rotateDown, turnMove } from './turn'
 
 /*
@@ -30,6 +31,8 @@ export const PRESSES: Partial<Record<Tool, Press>> = {
   elevation: elevationDown,
   connect: connectDown,
   tag: tagDown,
+  radial: radialDown,
+  angular: angularDown,
   split: splitDown,
   trim: trimDown,
   extend: extendDown,
@@ -81,6 +84,8 @@ export const MOVES: { [K in Gesture['kind']]: Move<K> } = {
   face: faceMove,
   end: endMove,
   edge: edgeMove,
+  radial: radialMove,
+  angular: angularMove,
 }
 
 /** What letting go of the button does during each gesture that cares. */

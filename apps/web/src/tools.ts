@@ -5,15 +5,15 @@ import { t } from './i18n'
  * each step of using one (`hintsFor`). What a tool does on the drawing is in `canvas/gestures/`
  * (`PRESSES`, and the gestures it starts); its command and shortcut are in `commands.ts` (`tool(…)`).
  */
-export type Tool = 'select' | 'hand' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'room' | 'divider' | 'elevation' | 'camera' | 'sun' | 'connect' | 'place'
+export type Tool = 'select' | 'hand' | 'construction' | 'radial' | 'angular' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'room' | 'divider' | 'elevation' | 'camera' | 'sun' | 'connect' | 'place'
 
 /** The plain shapes, which share one toolbar button. */
 // A paper is drawn as a rectangle is, by its corners: it is offered with the shapes.
-export const SHAPE_TOOLS: Tool[] = ['line', 'curve', 'spline', 'arc', 'rect', 'ellipse', 'circle', 'paper']
+export const SHAPE_TOOLS: Tool[] = ['line', 'curve', 'spline', 'arc', 'rect', 'ellipse', 'circle', 'construction', 'paper']
 /** The tools for naming spaces, for the views of their walls, and for the sun that lights them, which share another. */
 export const ROOM_TOOLS: Tool[] = ['room', 'divider', 'elevation', 'camera', 'sun']
 /** The tools for writing on the drawing, which share a third. */
-export const TEXT_TOOLS: Tool[] = ['text', 'annotation', 'dimension', 'gridline', 'tag']
+export const TEXT_TOOLS: Tool[] = ['text', 'annotation', 'dimension', 'radial', 'angular', 'gridline', 'tag']
 /** The tools that work on the lines of what is drawn: cutting them in two or a stretch away, carrying them on, making two meet, or copying them alongside. */
 export const CUT_TOOLS: Tool[] = ['split', 'trim', 'extend', 'fillet', 'offset']
 /** The tools that turn, move or copy the selection, which share the button with the flips. */
@@ -85,6 +85,14 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
       if (step === 2) return [['', t('Click where the dimension line should sit')], free]
       // In a chain (the tool's bar), the next dimension starts where the last one ended.
       return [['', t('Click where the next dimension ends: it starts where the last one ended')], onDrawing, heldStraight, unsnapped, ['', t('click the last point again to end the chain')], ['Esc', t('finishes')]]
+    case 'construction':
+      return step === 0 ? [['', t('Click a point the guide goes through')], rested] : [['', t('Click a second point: the guide runs on through both, both ways')], heldStraight, free, ['Esc', t('cancels')]]
+    case 'radial':
+      return step === 0 ? [['', t('Click an arc, a circle or a curved wall, where the arrow goes')]] : [['', t('Click where its words go')], ['Esc', t('cancels')]]
+    case 'angular':
+      if (step === 0) return [['', t('Click the first line, or a straight wall')]]
+      if (step === 1) return [['', t('Click the second line')], ['Esc', t('cancels')]]
+      return [['', t('Click where the arc goes: on the side of the angle to measure')], ['Esc', t('cancels')]]
     case 'rotate':
       if (!selected) return [['', t('Select what to turn first: click it')]]
       if (step === 0) return [['', t('Click the point to turn it about')]]

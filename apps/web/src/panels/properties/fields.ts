@@ -219,6 +219,41 @@ export const DIMENSION: FieldSpec[] = [
   { path: 'openingHeight', label: msg('Opening height'), type: 'boolean', section: msg('Text'), fallback: false },
 ]
 
+/** The look of the words of a radius or an angle dimension, as a dimension's. */
+const MEASURE_TEXT: FieldSpec[] = [
+  { path: 'text', label: msg('Override'), type: 'string', section: msg('Text'), optional: true },
+  { path: 'font', label: msg('Font'), type: 'string', section: msg('Text'), options: FONTS },
+  len('size', msg('Size'), 150, msg('Text')),
+  { path: 'textColor', label: msg('Color'), type: 'color', section: msg('Text'), fallback: '#1f1f1f', unset: msg('from line') },
+]
+
+/** A radius dimension: its leader, the symbol on the arc, and its words, which write the radius in a unit. */
+export const RADIAL_DIMENSION: FieldSpec[] = [
+  len('leader', msg('Leader'), 300),
+  ...stroke(msg('Dimension line')),
+  { path: 'startMarker', label: msg('On the arc'), type: 'string', section: msg('Ends'), fallback: 'arrow', options: MARKERS, ends: 'start' },
+  len('markerSize', msg('Size'), 100, msg('Ends')),
+  ...MEASURE_TEXT,
+  { path: 'unit', label: msg('Unit'), type: 'string', section: msg('Text'), fallback: 'mm', options: options(['mm', 'mm'], ['cm', 'cm'], ['m', 'm'], ['in', 'in'], ['ft', 'ft'], ['ft-in', msg('ft and in')]) },
+  { ...num('decimals', msg('Decimals'), undefined, msg('Text')), optional: true },
+  { path: 'showUnit', label: msg('Show unit'), type: 'boolean', section: msg('Text'), fallback: false },
+]
+
+/** An angle dimension: how far out its arc is, its end symbols, its extension lines and its words, in degrees. */
+export const ANGLE_DIMENSION: FieldSpec[] = [
+  len('radius', msg('Radius')),
+  ...stroke(msg('Dimension line')),
+  { path: 'startMarker', label: msg('Start'), type: 'string', section: msg('Ends'), fallback: 'arrow', options: MARKERS, ends: 'start' },
+  { path: 'endMarker', label: msg('End'), type: 'string', section: msg('Ends'), fallback: 'arrow', options: MARKERS, ends: 'end' },
+  len('markerSize', msg('Size'), 100, msg('Ends')),
+  { path: 'extension.stroke', label: msg('Color'), type: 'color', section: msg('Extension lines'), fallback: '#1f1f1f', unset: msg('from line') },
+  { ...num('extension.strokeWidth', msg('Weight'), undefined, msg('Extension lines')), optional: true },
+  { path: 'extension.dash', label: msg('Dashed'), type: 'dash', section: msg('Extension lines') },
+  len('extensionGap', msg('Gap'), 0, msg('Extension lines')),
+  ...MEASURE_TEXT,
+  { ...num('decimals', msg('Decimals'), 0, msg('Text')), optional: true },
+]
+
 /** The symbols an annotation's leader can end in. A bullet is the dot. */
 const TIPS = options(['arrow', msg('Arrow')], ['open-arrow', msg('Open arrow')], ['dot', msg('Dot')], ['tick', msg('Tick')], ['none', msg('None')])
 
@@ -277,6 +312,9 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
   // A wall's fill is its material's: it has none of its own to set.
   wall: [...AB, len('bulge', msg('Curve'), 0), len('thickness', msg('Thickness')), { ...len('height', msg('Height')), optional: true }, ...stroke(STROKE)],
   dimension: DIMENSION,
+  radialDimension: RADIAL_DIMENSION,
+  angleDimension: ANGLE_DIMENSION,
+  construction: [...AB, ...stroke(STROKE)],
   annotation: ANNOTATION,
   gridline: GRIDLINE,
   rect: [len('x', msg('X')), len('y', msg('Y')), len('width', msg('W')), len('height', msg('H')), num('rotation', msg('Rotation'), 0), ...SHAPE_STYLE],

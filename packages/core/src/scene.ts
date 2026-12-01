@@ -40,8 +40,10 @@ function itemOf(node: Node, doc: Document, registry: Registry, prims: Primitive[
   const held = node.type === 'group' ? leavesOf(doc, node.id).filter((leaf) => isVisible(doc, leaf)) : [node]
   const area = held.flatMap((leaf) => openingArea(doc, leaf, registry) ?? [])
   // A view's line on the plan, drawn only to work with, and its marker there (`aside`) are not part of its box, which is its drawing: picked by them, the view is not taken by a box drawn round the plan.
-  const solid = prims.filter((p) => !p.screen && !p.aside)
-  const boxed = solid.length > 0 && solid.length < prims.length ? solid : prims
+  // Nor is a line that goes on past what it marks (`endless`): it is picked all along (`reach`).
+  const finite = prims.some((p) => p.endless) ? prims.filter((p) => !p.endless) : prims
+  const solid = finite.filter((p) => !p.screen && !p.aside)
+  const boxed = solid.length > 0 && solid.length < finite.length ? solid : finite
   const bounds = area.reduce((b, outline) => unionBounds(b, boundsOfPoints(outline)), boundsOf(boxed))
   const reach = boxed !== prims ? unionBounds(bounds, boundsOf(prims)) : null
   return { id: node.id, node, prims, bounds, ...(reach ? { reach } : {}), locked: isLocked(doc, node), ...(area.length > 0 ? { area } : {}) }
@@ -198,9 +200,13 @@ export function viewBackdrop(view: NodeOf<'elevation'>, doc: Document, registry:
  * person asked for them (Viewpoints and view lines, in the export window): kept, as on screen.
  */
 export function printedScene(scene: SceneItem[], marks = false): SceneItem[] {
-  if (marks || !scene.some((item) => item.prims.some((p) => p.screen))) return scene
+  // What draws a line on past what it marks (a construction line) is never printed, marks or not.
+  const guide = (item: SceneItem) => item.prims.some((p) => p.endless)
+  const dropped = (item: SceneItem) => (p: Primitive) => p.endless || (p.screen && (!marks || guide(item)))
+  if (!scene.some((item) => item.prims.some(dropped(item)))) return scene
   return scene.flatMap((item) => {
-    const prims = printedPrims(item.prims)
+    const drops = dropped(item)
+    const prims = item.prims.some(drops) ? item.prims.filter((p) => !drops(p)) : item.prims
     if (prims === item.prims) return [item]
     return prims.length === 0 ? [] : [{ ...item, prims, bounds: item.area ? item.area.reduce((b, outline) => unionBounds(b, boundsOfPoints(outline)), boundsOf(prims)) : boundsOf(prims) }]
   })

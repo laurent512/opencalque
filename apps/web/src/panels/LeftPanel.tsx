@@ -393,9 +393,9 @@ function isShown(doc: Document, node: Node, shown: Shown): boolean {
     case 'rooms':
       return node.type === 'room' || node.type === 'divider'
     case 'notes':
-      return ['dimension', 'autodimensions', 'annotation', 'text', 'table', 'gridline'].includes(node.type)
+      return ['dimension', 'radialDimension', 'angleDimension', 'autodimensions', 'annotation', 'text', 'table', 'gridline'].includes(node.type)
     case 'shapes':
-      return ['line', 'polyline', 'rect', 'ellipse'].includes(node.type)
+      return ['line', 'polyline', 'rect', 'ellipse', 'construction'].includes(node.type)
   }
 }
 

@@ -137,7 +137,7 @@ export function local(c: Canvas, e: { clientX: number; clientY: number }): Vec2 
 export function syncStep(c: Canvas): void {
   const g = c.gesture
   // A dimension of a chain, after the first, has its first point already: its own step, to say so.
-  const step = g.kind === 'draw' ? (get().tool === 'dimension' && g.segments > 0 ? 3 : 1 + g.segments) : g.kind === 'poly' ? g.points.length : g.kind === 'offset' || g.kind === 'arc' ? 2 : g.kind === 'measure' || g.kind === 'parallel' || g.kind === 'fillet' ? 1 : g.kind === 'angle' ? (g.a ? 2 : 1) : g.kind === 'turn' ? (g.from ? 2 : 1) : g.kind === 'displace' || g.kind === 'section' || g.kind === 'connect' ? 1 : 0
+  const step = g.kind === 'draw' ? (get().tool === 'dimension' && g.segments > 0 ? 3 : 1 + g.segments) : g.kind === 'poly' ? g.points.length : g.kind === 'offset' || g.kind === 'arc' ? 2 : g.kind === 'measure' || g.kind === 'parallel' || g.kind === 'fillet' ? 1 : g.kind === 'angle' ? (g.a ? 2 : 1) : g.kind === 'turn' ? (g.from ? 2 : 1) : g.kind === 'displace' || g.kind === 'section' || g.kind === 'connect' || g.kind === 'radial' ? 1 : g.kind === 'angular' ? (g.second ? 2 : 1) : 0
   if (get().drawStep !== step) useStore.setState({ drawStep: step })
 }
 

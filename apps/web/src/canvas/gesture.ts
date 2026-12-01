@@ -84,6 +84,10 @@ export type Gesture =
   | { kind: 'end'; wall: NodeOf<'wall'>; end: 'a' | 'b'; joined: { id: string; end: 'a' | 'b' }[] }
   /** The grip in the middle of an edge of a polyline, the one from point `index`, taken at `start`: the edge moves as it is (`gestures/edge.ts`). */
   | { kind: 'edge'; node: NodeOf<'polyline'>; index: number; start: Vec2 }
+  /** A radius dimension whose arrow is on its arc at `at`: the pointer now says where its words go (`gestures/arcdims.ts`). */
+  | { kind: 'radial'; id: string; centre: Vec2; at: Vec2 }
+  /** An angle dimension: its first line taken, then its second and where they meet; the pointer then says where its arc goes. */
+  | { kind: 'angular'; id: string; first: [Vec2, Vec2]; second?: [Vec2, Vec2]; centre?: Vec2 }
 
 export type GestureOf<K extends Gesture['kind']> = Extract<Gesture, { kind: K }>
 
@@ -103,7 +107,7 @@ export interface Keys {
   shiftKey: boolean
 }
 
-export const TWO_POINT: Tool[] = ['line', 'curve', 'spline', 'arc', 'wall', 'divider', 'camera', 'dimension', 'annotation', 'gridline', 'rect', 'ellipse', 'circle', 'paper']
+export const TWO_POINT: Tool[] = ['construction', 'line', 'curve', 'spline', 'arc', 'wall', 'divider', 'camera', 'dimension', 'annotation', 'gridline', 'rect', 'ellipse', 'circle', 'paper']
 /** The tools that measure what is drawn: their points snap to it, never to the grid. A dimension's line is still placed by grid steps. */
 export const MEASURING: Tool[] = ['dimension', 'measure', 'angle']
 /** Tools whose two typed sizes are a width and a height. */

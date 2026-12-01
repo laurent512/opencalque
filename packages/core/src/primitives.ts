@@ -100,6 +100,12 @@ export interface PrimStyle {
    * elevation on its plan, far from where the view is drawn, which its box is.
    */
   aside?: boolean
+  /**
+   * A line drawn on and on past what it marks (a construction line, which has no ends): picked and
+   * snapped to along all of it, but not part of its node's box (`buildScene`), which is what it
+   * marks, so that framing the drawing does not take in the whole of it.
+   */
+  endless?: boolean
 }
 
 /** A scene as it is printed and exported: without what is drawn only to work with (`screen`). */

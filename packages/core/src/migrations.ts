@@ -504,5 +504,6 @@ export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   // Version 10: a wall of no material is not specified (white), no longer of the material of id "default", which those walls are given.
   withDefaultMaterialGiven,
   // Version 11: a tag is an object of its own (an instance with `of`), no longer drawn by its door or window (`tag`); a mark is a name.
+  // It brings radius and angle dimensions and construction lines too (the `radialDimension`, `angleDimension` and `construction` node types), which change nothing that was there.
   withTagsPlaced,
 ]

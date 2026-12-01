@@ -581,6 +581,43 @@ export const NodeSchema = z
     z
       .object({
         ...base,
+        type: z.literal('radialDimension'),
+        centre: Vec2Schema.describe('The centre of the arc or circle measured.'),
+        at: Vec2Schema.describe('The point of the arc or circle the leader starts from: its radius is how far it is from the centre.'),
+        leader: z.number().optional().describe('How far the leader runs on from the arc, away from the centre, to the text, in mm; negative, it runs in towards the centre. Defaults to twice the text size.'),
+        text: z.string().optional().describe('Replaces the measured value when set.'),
+        dimensionStyle: Id.optional().describe('The id of the dimension style it is drawn in, as for a dimension.'),
+        ...dimensionLook,
+      })
+      .describe(
+        'A radius dimension: an arrow on an arc or a circle at "at", its leader running on from there to the text, which writes R and the radius (the distance from "centre" to "at"). "startMarker" is the symbol on the arc (an arrow when left out). The node "style" styles the leader.',
+      ),
+    z
+      .object({
+        ...base,
+        type: z.literal('angleDimension'),
+        centre: Vec2Schema.describe('Where the two lines measured meet, or would.'),
+        a: Vec2Schema.describe('A point along the first line, which the angle is measured from.'),
+        b: Vec2Schema.describe('A point along the second line, which the angle is measured to.'),
+        radius: z.number().positive().describe('How far from the centre its arc is drawn, in mm.'),
+        text: z.string().optional().describe('Replaces the measured value when set.'),
+        dimensionStyle: Id.optional().describe('The id of the dimension style it is drawn in, as for a dimension.'),
+        ...dimensionLook,
+      })
+      .describe(
+        'An angle dimension: an arc round "centre", "radius" away, from the line through "a" clockwise on screen (Y down) to the line through "b", with the angle written in degrees ("decimals" places, 0 by default) beside its middle. Where the arc lies past "a" or "b", an extension line runs out to it along that line. Its end symbols are arrows when left out.',
+      ),
+    z
+      .object({
+        ...base,
+        type: z.literal('construction'),
+        a: Vec2Schema,
+        b: Vec2Schema,
+      })
+      .describe('A construction line: an endless guide through a and b to draw against, shown and snapped to in the editor only, never printed nor exported. Its "style" is its look; it is dashed unless it says otherwise.'),
+    z
+      .object({
+        ...base,
         type: z.literal('image'),
         asset: Id.describe('Id of the asset holding the picture.'),
         x: z.number(),

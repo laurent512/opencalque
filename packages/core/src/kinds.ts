@@ -784,6 +784,112 @@ function dimensionPrimitives(node: NodeOf<'dimension'>, drawing?: DrawingSetting
   ]
 }
 
+/** How far a construction line is drawn past each of its two points, in mm: further than any drawing reaches. */
+const ENDLESS = 1e6
+
+/** Where a radius dimension's leader goes: its radius, the way out from the centre through its point, and where the leader ends. */
+export function radialGeometry(node: NodeOf<'radialDimension'>): { radius: number; dir: Vec2; end: Vec2 } {
+  const radius = dist(node.centre, node.at)
+  const dir = radius > 1e-6 ? norm(sub(node.at, node.centre)) : { x: 1, y: 0 }
+  const leader = node.leader ?? 2 * (node.size ?? DIMENSION_TEXT_SIZE)
+  return { radius, dir, end: add(node.at, scale(dir, leader)) }
+}
+
+/**
+ * A radius dimension: its symbol on the arc (an arrow unless it says otherwise), its leader on to
+ * the text, then a short level stretch under the text, which writes R and the radius.
+ */
+function radialPrimitives(node: NodeOf<'radialDimension'>, drawing?: DrawingSettings): Primitive[] {
+  const { radius, dir, end } = radialGeometry(node)
+  if (radius < 1e-6) return []
+  const size = node.size ?? DIMENSION_TEXT_SIZE
+  const line = node.style
+  const markers = { own: true, stroke: line?.stroke, strokeWidth: line?.strokeWidth }
+  const label = node.text || `R${dimensionLabel({ ...node, text: undefined }, radius, drawing)}`
+  const width = label.length * size * 0.55 + size * 0.4
+  const side = (dist(end, node.at) > 1e-6 ? end.x - node.at.x : dir.x) >= 0 ? 1 : -1
+  const shoulder = { x: end.x + side * width, y: end.y }
+  // The symbol points at the arc from the side the leader comes from.
+  const toward = dist(end, node.at) > 1e-6 ? norm(sub(node.at, end)) : scale(dir, -1)
+  return [
+    { kind: 'path', points: [node.at, end, shoulder] },
+    ...dimensionMarker(node.startMarker ?? 'arrow', node.at, toward, toward, node.markerSize ?? DIMENSION_MARKER_SIZE, markers),
+    { kind: 'text', x: (end.x + shoulder.x) / 2, y: end.y - size * 0.3, text: label, size, align: 'center', font: node.font, own: true, stroke: node.textColor ?? line?.stroke },
+  ]
+}
+
+/** Where an angle dimension's arc starts, in radians, and how far it sweeps clockwise on screen (Y down), from the line through `a` to the line through `b`. */
+export function angleSweep(node: Pick<NodeOf<'angleDimension'>, 'centre' | 'a' | 'b'>): { from: number; sweep: number } {
+  const from = Math.atan2(node.a.y - node.centre.y, node.a.x - node.centre.x)
+  const to = Math.atan2(node.b.y - node.centre.y, node.b.x - node.centre.x)
+  return { from, sweep: (((to - from) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) }
+}
+
+/** The middle of an angle dimension's arc, where its handle for the radius is. */
+export function angleArcMiddle(node: NodeOf<'angleDimension'>): Vec2 {
+  const { from, sweep } = angleSweep(node)
+  const middle = from + sweep / 2
+  return { x: node.centre.x + node.radius * Math.cos(middle), y: node.centre.y + node.radius * Math.sin(middle) }
+}
+
+/**
+ * An angle dimension: its arc with a symbol at each end (arrows unless it says otherwise), an
+ * extension line out along each line it measures where the arc lies past the point given on it,
+ * and the angle in degrees, level, just outside the middle of the arc.
+ */
+function anglePrimitives(node: NodeOf<'angleDimension'>, drawing?: DrawingSettings): Primitive[] {
+  const c = node.centre
+  if (dist(node.a, c) < 1e-6 || dist(node.b, c) < 1e-6 || node.radius <= 0) return []
+  const { from, sweep } = angleSweep(node)
+  if (sweep < 1e-6) return []
+  const size = node.size ?? DIMENSION_TEXT_SIZE
+  const r = node.radius
+  const at = (angle: number, reach = r) => ({ x: c.x + reach * Math.cos(angle), y: c.y + reach * Math.sin(angle) })
+  // A point every 5°, at least eight stretches.
+  const steps = Math.max(8, Math.ceil(sweep / (Math.PI / 36)))
+  const arc = Array.from({ length: steps + 1 }, (_, i) => at(from + (sweep * i) / steps))
+  const line = node.style
+  const markers = { own: true, stroke: line?.stroke, strokeWidth: line?.strokeWidth }
+  const extension = { own: true, stroke: node.extension?.stroke ?? line?.stroke, strokeWidth: node.extension?.strokeWidth ?? line?.strokeWidth, dash: node.extension?.dash }
+  const to = from + sweep
+  // Each end's symbol points along the arc, out of it.
+  const outStart = { x: Math.sin(from), y: -Math.cos(from) }
+  const outEnd = { x: -Math.sin(to), y: Math.cos(to) }
+  const size2 = node.markerSize ?? DIMENSION_MARKER_SIZE
+  const extensions = (
+    [
+      [from, dist(node.a, c)],
+      [to, dist(node.b, c)],
+    ] as const
+  ).flatMap(([angle, reach]): Primitive[] => (r > reach + (node.extensionGap ?? 0) ? [{ kind: 'path', points: [at(angle, reach + (node.extensionGap ?? 0)), at(angle, r + size * 0.4)], ...extension }] : []))
+  const degrees = (sweep * 180) / Math.PI
+  const label = node.text || `${degrees.toFixed(node.decimals ?? 0).replace('.', node.decimal ?? drawing?.decimal ?? '.')}°`
+  const middle = from + sweep / 2
+  const text = at(middle, r + size * 0.9)
+  return [
+    ...extensions,
+    { kind: 'path', points: arc },
+    ...dimensionMarker(node.startMarker ?? 'arrow', arc[0], outStart, outStart, size2, markers),
+    ...dimensionMarker(node.endMarker ?? 'arrow', arc[arc.length - 1], outEnd, outEnd, size2, markers),
+    { kind: 'text', x: text.x, y: text.y + size * 0.35, text: label, size, align: 'center', font: node.font, own: true, stroke: node.textColor ?? line?.stroke },
+  ]
+}
+
+/**
+ * A construction line: its two points' line drawn on and on both ways, dashed unless its style says
+ * otherwise. Between its points it is its box, which a selection box catches; past them it is endless.
+ */
+function constructionPrimitives(node: NodeOf<'construction'>): Primitive[] {
+  if (dist(node.a, node.b) < 1e-6) return []
+  const u = norm(sub(node.b, node.a))
+  const dash = [8, 6]
+  return [
+    { kind: 'path', points: [node.a, node.b], dash },
+    { kind: 'path', points: [sub(node.a, scale(u, ENDLESS)), node.a], dash, endless: true },
+    { kind: 'path', points: [node.b, add(node.b, scale(u, ENDLESS))], dash, endless: true },
+  ]
+}
+
 /**
  * The height of the door or window a dimension measures across its width (`openingMeasured`), or
  * undefined when it measures none, or one of no height. A dimension drawn on a view is in the view's
@@ -1222,6 +1328,59 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
       ...markerSize(node, t),
       ...(node.extensionGap === undefined ? {} : { extensionGap: t.length(node.extensionGap) }),
     }),
+  },
+  radialDimension: {
+    primitives: (node, ctx) => radialPrimitives(styledDimension(ctx.doc, node as never) as NodeOf<'radialDimension'>, ctx.doc.settings),
+    move: (node, d) => ({ centre: add(node.centre, d), at: add(node.at, d) }),
+    // Its point on the arc, and the end of its leader, which sets how long the leader is.
+    handles: (node) => [node.at, radialGeometry(node).end],
+    moveHandle: (node, index, p) => {
+      if (index === 0) return { at: p }
+      const { dir } = radialGeometry(node)
+      return { leader: Math.round((p.x - node.at.x) * dir.x + (p.y - node.at.y) * dir.y) }
+    },
+    snapPoints: () => [],
+    snapLines: () => [],
+    transform: (node, t) => ({
+      centre: t.point(node.centre),
+      at: t.point(node.at),
+      ...(node.leader === undefined ? {} : { leader: t.length(node.leader) }),
+      ...(node.size === undefined ? {} : { size: t.length(node.size) }),
+      ...markerSize(node, t),
+    }),
+  },
+  angleDimension: {
+    primitives: (node, ctx) => anglePrimitives(styledDimension(ctx.doc, node as never) as NodeOf<'angleDimension'>, ctx.doc.settings),
+    move: (node, d) => ({ centre: add(node.centre, d), a: add(node.a, d), b: add(node.b, d) }),
+    // Where its lines meet, a point on each, and the middle of its arc, which sets how far out the arc is.
+    handles: (node) => [node.centre, node.a, node.b, angleArcMiddle(node)],
+    moveHandle: (node, index, p) => (index === 0 ? { centre: p } : index === 1 ? { a: p } : index === 2 ? { b: p } : { radius: Math.max(1, Math.round(dist(p, node.centre))) }),
+    snapPoints: (node) => [node.centre],
+    snapLines: () => [],
+    // A mirror turns clockwise into anticlockwise: the two lines change places, so it measures the same angle.
+    transform: (node, t) => ({
+      centre: t.point(node.centre),
+      a: t.point(t.mirror ? node.b : node.a),
+      b: t.point(t.mirror ? node.a : node.b),
+      radius: t.length(node.radius),
+      ...(node.size === undefined ? {} : { size: t.length(node.size) }),
+      ...markerSize(node, t),
+      ...(node.extensionGap === undefined ? {} : { extensionGap: t.length(node.extensionGap) }),
+    }),
+  },
+  construction: {
+    primitives: constructionPrimitives,
+    screenOnly: true,
+    move: moveAB,
+    handles: handlesAB,
+    moveHandle: moveHandleAB,
+    snapPoints: (node) => [node.a, node.b],
+    transform: transformAB,
+    parallel: (node, distance) => {
+      const path = parallelPath([node.a, node.b], false, distance)
+      return path && { a: path[0], b: path[1] }
+    },
+    beside: (node, p) => besidePath([node.a, node.b], false, p),
   },
   image: {
     primitives: (node, ctx) => {
