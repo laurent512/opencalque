@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.8.0 — 2026-12-01
 
 ### New
 - Doors and windows have a mark and a tag: Mark, under Tag in their properties, is what they are called on the plan, and Tag on plan draws beside each, outside its wall on the side it does not open to, a box with its mark over its width × height (1,01 × 2,11), upright however it is turned. Object › Number the doors and windows (also in the right-click menu) marks the selected ones, or all those of the plan with nothing selected, each kind counted apart after the first letter of its name (D01, D02… and W01… in English, T and F in German) from the top of the plan down and left to right, and turns their tags on. The table of doors and windows has a Mark column, one row for each mark, the marked ones first.
