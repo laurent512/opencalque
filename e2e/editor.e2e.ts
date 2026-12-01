@@ -2801,7 +2801,8 @@ test('sets up the floating toolbar by dragging in Preferences, opened by a right
   await startWith(page)
   await openEditor(page)
   const toolbar = page.locator('.toolbar')
-  const button = (name: string) => toolbar.getByRole('button', { name: new RegExp(`^${name}`) })
+  // A tool's own button, not the arrow of a list that names it first ("Wall, Lintel").
+  const button = (name: string) => toolbar.getByRole('button', { name: new RegExp(`^${name}(?!,)`) })
   await expect(button('Wall')).toHaveCount(1)
   await toolbar.click({ button: 'right', position: { x: 10, y: 10 } })
   const row = (name: string) => page.locator('.toolbar-item-row', { has: page.locator('.toolbar-item-name', { hasText: new RegExp(`^${name}$`) }) }).first()
