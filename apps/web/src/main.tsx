@@ -13,6 +13,7 @@ import { startTheme } from './theme'
 import { startScrollbars } from './scrollbars'
 import { startAgentBridge } from './ai/bridge'
 import { startUpdates } from './updates'
+import { keepForOffline } from './offline'
 import { noteUncaughtErrors } from './feedback/errors'
 import './styles.css'
 
@@ -25,6 +26,7 @@ startTheme()
 // Before the app, so that the thumbs hear a press before the menus do (`scrollbars.ts`).
 startScrollbars()
 startUpdates()
+keepForOffline()
 startAgentBridge()
 if (platform.secrets) void keepKeysIn(platform.secrets)
 loadDocument(blankDocument(), null)

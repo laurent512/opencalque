@@ -9,3 +9,7 @@
   Access-Control-Allow-Origin: *
 /llms-full.txt
   Access-Control-Allow-Origin: *
+
+# The worker that keeps the app for offline use names the files of the build: always asked again.
+/sw.js
+  Cache-Control: no-cache
