@@ -38,3 +38,17 @@ export function drawingSettingsOps(doc: Document, next: DrawingSettings): Op[] {
   if (keys.includes('decimal')) for (const style of Object.values(doc.dimensionStyles ?? {})) if (style.decimal !== undefined) ops.push({ op: 'update_dimension_style', id: style.id, patch: { decimal: null } })
   return ops
 }
+
+/** How a drawing is to write its numbers, both said. */
+export type Numbers = Required<Pick<DrawingSettings, 'system' | 'decimal'>>
+
+/**
+ * The operations that make a drawing write its numbers as `numbers` says, everything in it with it
+ * (`drawingSettingsOps`); none when it does already, its rooms, tables, dimensions and dimension
+ * styles saying nothing of their own. The editor writes the drawing so as its user reads.
+ */
+export function numbersOps(doc: Document, numbers: Numbers): Op[] {
+  const ops = drawingSettingsOps(doc, numbers)
+  const now = settingsOf(doc)
+  return ops.length === 1 && now.system === numbers.system && now.decimal === numbers.decimal ? [] : ops
+}

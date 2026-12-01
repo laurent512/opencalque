@@ -28,7 +28,7 @@ startUpdates()
 startAgentBridge()
 if (platform.secrets) void keepKeysIn(platform.secrets)
 loadDocument(blankDocument(), null)
-// A unit chosen in the welcome window, or later, reaches the empty drawing made here (`followNumbers`).
+// The drawing open writes its numbers as the user reads them, the unit chosen in the welcome window or later (`followNumbers`).
 usePrefs.subscribe((now, before) => {
   if (now.unit !== before.unit || now.decimal !== before.decimal || now.language !== before.language) followNumbers()
 })

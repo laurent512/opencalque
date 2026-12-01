@@ -22,7 +22,7 @@ test('draws a wall, undoes and redoes it', async ({ page }) => {
   await expect(objectRows(page)).toHaveCount(1)
 })
 
-test('writes the empty first drawing in the unit chosen in the welcome window, and a drawing begun in its own', async ({ page }) => {
+test('writes the drawing in the unit chosen in the welcome window, and in the one chosen later, an undo leaving it so', async ({ page }) => {
   await startWith(page, { showWelcome: true, unit: 'ft-in' })
   await recordSaves(page)
   await openEditor(page)
@@ -36,13 +36,16 @@ test('writes the empty first drawing in the unit chosen in the welcome window, a
   await pickIn(page, welcome.getByRole('combobox', { name: 'Unit' }), 'Centimetres (cm)')
   await page.keyboard.press('Escape')
   await expect(welcome).toHaveCount(0)
-  // Saved, it is no longer a drawing nobody started: a unit chosen now leaves it as it is.
   expect((await settings()).system).toBeUndefined()
+  // Begun, the drawing still follows the unit: its rooms are written in ft² once lengths are in feet.
   await drawWall(page, [300, 300], [700, 300])
   await page.keyboard.press('Control+,')
   await pickIn(page, page.getByRole('combobox', { name: 'Unit' }), 'Feet (ft)')
   await page.keyboard.press('Escape')
-  expect((await settings()).system).toBeUndefined()
+  expect((await settings()).system).toBe('imperial')
+  // How one reads is no edit: undoing the wall leaves it in feet.
+  await page.keyboard.press('Control+z')
+  expect((await settings()).system).toBe('imperial')
 })
 
 test('saves a drawing, then saves each change by itself', async ({ page }) => {

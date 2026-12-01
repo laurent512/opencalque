@@ -1,4 +1,4 @@
-import { drawingSettingsOps, GRID_DIVISIONS, settingsOf, TITLE_FIELDS, type DrawingSettings, type TitleField } from '@opencalque/core'
+import { drawingSettingsOps, GRID_DIVISIONS, TITLE_FIELDS, type DrawingSettings, type TitleField } from '@opencalque/core'
 import { msg, t } from './i18n'
 import { usePrefs } from './prefs'
 import { apply, useStore } from './store'
@@ -106,17 +106,14 @@ function GridSettings({ grid }: { grid: GridSetting | undefined }) {
 }
 
 /**
- * What belongs to the drawing rather than to one object or to the user: how it writes its numbers
- * (the areas of its rooms, its tables of quantities, its dimensions and the CSV export), what it
- * says about itself in title blocks, how the title blocks of all its sheets are laid out, and the
- * grid it is drawn on. A setting changed here is taken by everything in the drawing,
- * which stops writing its numbers its own way (`drawingSettingsOps`), in one step to undo.
+ * What belongs to the drawing rather than to one object or to the user: what it says about itself
+ * in title blocks, how the title blocks of all its sheets are laid out, and the grid it is drawn
+ * on. How it writes its numbers is not here: it is the user's, from the preferences (`followNumbers`).
  */
 export function DrawingSettingsWindow() {
   const open = useWindows((s) => s.drawingSettingsOpen)
   const doc = useStore((s) => s.doc)
   if (!open) return null
-  const settings = settingsOf(doc)
   const set = (next: DrawingSettings) => apply(drawingSettingsOps(doc, next))
   const info = (field: (typeof INFO)[number][0]) => doc.info?.[field] ?? ''
   const write = (field: (typeof INFO)[number][0], text: string) => text.trim() !== info(field) && apply([{ op: 'set_document', info: { [field]: text.trim() || null } }])
@@ -129,32 +126,6 @@ export function DrawingSettingsWindow() {
             {t('Done')}
           </button>
         </header>
-        <section>
-          <h3>{t('Numbers')}</h3>
-          <label className="pref-field">
-            <span>{t('Units')}</span>
-            <Select
-              value={settings.system}
-              onChange={(system) => set({ system: system as 'metric' | 'imperial' })}
-              options={[
-                { value: 'metric', label: t('Metric: m², m') },
-                { value: 'imperial', label: t('Imperial: ft², ft') },
-              ]}
-            />
-          </label>
-          <label className="pref-field">
-            <span>{t('Decimal mark')}</span>
-            <Select
-              value={settings.decimal}
-              onChange={(decimal) => set({ decimal: decimal as '.' | ',' })}
-              options={[
-                { value: '.', label: t('With a point: 1.5') },
-                { value: ',', label: t('With a comma: 1,5') },
-              ]}
-            />
-          </label>
-          <p className="hint">{t('The areas of the rooms, the tables of quantities, the dimensions and the quantities exported are written so, everywhere in this drawing. Lengths in the panels are in the unit of the preferences.')}</p>
-        </section>
         <section>
           <h3>{t('Project')}</h3>
           {INFO.map(([field, label]) => (

@@ -1,10 +1,11 @@
 import { create } from 'zustand'
-import { applyEdit, applyOps, span, createDocument, holdsChildren, layerIn, layersOf, newId, pagesOf, roomsAfterEdit, type Document, type NodeInput, type NodeOf, type Op, type Pattern, type Vec2, wallEndsAt } from '@opencalque/core'
+import { applyEdit, applyOps, span, createDocument, holdsChildren, layerIn, layersOf, newId, numbersOps, pagesOf, roomsAfterEdit, type Document, type NodeInput, type NodeOf, type Op, type Pattern, type Vec2, wallEndsAt } from '@opencalque/core'
 import { registry } from './extensions'
 import { t } from './i18n'
 import { usePrefs } from './prefs'
 import type { StoredFile } from './platform'
 import type { Tool } from './tools'
+import { readNumbers } from './units'
 import type { View } from './view'
 import { closeWindows, toast } from './windows'
 
@@ -421,11 +422,41 @@ export function redo(): void {
   if (step) set({ ...settle(s, step.doc), future: s.future.slice(0, -1), past: [...s.past, { doc: s.doc, ops: step.ops }] })
 }
 
-/** Opens a drawing: its session and what is being done start afresh, every window closes, and how the tools draw stays as it was. */
+/**
+ * Opens a drawing: its session and what is being done start afresh, every window closes, and how
+ * the tools draw stays as it was. It writes its numbers as the user reads them (`readNumbers`),
+ * whoever made it, without counting as a change to save.
+ */
 export function loadDocument(doc: Document, file: StoredFile | null): void {
   pending = []
-  set({ ...session(doc, file), ...IDLE })
+  const read = numbersOps(doc, readNumbers())
+  set({ ...session(read.length > 0 ? applyOps(doc, read) : doc, file), ...IDLE })
   closeWindows()
+}
+
+/**
+ * Changes the open drawing, and each state of it that undo and redo go back to, by the operations
+ * `opsFor` gives for each, outside the history: how the user reads is not an edit of the drawing,
+ * so it takes no step of undo, an undo does not bring the old way back, and a drawing that was
+ * saved stays so. A gesture in progress is dropped first.
+ */
+export function restate(opsFor: (doc: Document) => Op[]): void {
+  cancel()
+  const s = get()
+  const made = new Map<Document, Document>()
+  const fix = (doc: Document): Document => {
+    let done = made.get(doc)
+    if (!done) {
+      const ops = opsFor(doc)
+      made.set(doc, (done = ops.length > 0 ? applyOps(doc, ops) : doc))
+    }
+    return done
+  }
+  const doc = fix(s.doc)
+  const again = (steps: Step[]) => (steps.some((step) => fix(step.doc) !== step.doc) ? steps.map((step) => ({ ...step, doc: fix(step.doc) })) : steps)
+  const [saved, past, future] = [fix(s.saved), again(s.past), again(s.future)]
+  if (doc === s.doc && saved === s.saved && past === s.past && future === s.future) return
+  set({ ...settle(s, doc), saved, past, future })
 }
 
 export function setTool(tool: Tool, placing: Placing | null = null): void {
@@ -460,19 +491,6 @@ export function layerHere(s: Pick<State, 'doc' | 'scope' | 'activeLayer'> = get(
 }
 
 export const isDirty = (s: State = get()) => (s.base ?? s.doc) !== s.saved
-
-/**
- * Applies `ops` to a drawing nothing has been done to yet (never saved or opened from a file, no
- * step to undo), as if it had been made so: it takes no step of undo and leaves nothing to save.
- * False, and nothing changed, for any other drawing.
- */
-export function amendUntouched(ops: Op[]): boolean {
-  const s = get()
-  if (ops.length === 0 || s.file || s.past.length > 0 || s.future.length > 0 || isDirty(s)) return false
-  const doc = applyOps(s.doc, ops)
-  set({ doc, saved: doc })
-  return true
-}
 
 /**
  * The drawing as it goes into its file: with the layer in use, so that it opens on it, unless that

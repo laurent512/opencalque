@@ -10,6 +10,9 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Doors and windows have a mark and a tag: Mark, under Tag in their properties, is what they are called on the plan, and Tag on plan draws beside each, outside its wall on the side it does not open to, a box with its mark over its width × height (1,01 × 2,11), upright however it is turned. Object › Number the doors and windows (also in the right-click menu) marks the selected ones, or all those of the plan with nothing selected, each kind counted apart after the first letter of its name (D01, D02… and W01… in English, T and F in German) from the top of the plan down and left to right, and turns their tags on. The table of doors and windows has a Mark column, one row for each mark, the marked ones first.
 - Opening height, under Text in the properties of a dimension, of the Dimension tool and of a dimension style: a dimension across a door or a window writes the opening's height on the other side of the line, 1,01 over 2,11, as German plans have it (DIN 1356-1). It is found from where the dimension's ends are and follows the door's height. Set on the Dimension tool, it goes on the chains made by Dimension the selected walls and Dimension the plan too.
 
+### Improved
+- Areas follow the unit of the preferences in every drawing: rooms, tables of quantities and the CSV export write m², or ft² when lengths are in feet or inches, and numbers on the drawing take the decimal mark of the preferences, whoever made the drawing and in whatever unit it was begun. A drawing begun in feet kept writing ft² after lengths were set to metres (#62). The units are no longer a setting of the drawing (File › Drawing settings), and changing them is not a step to undo. The drawing is saved in your units, which is how the command line then draws it.
+
 ## 2.7.0 — 2026-11-30
 
 ### New

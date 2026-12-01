@@ -281,7 +281,7 @@ function GeneralSettings() {
         </div>
       </Section>
       <Section title={t('Units')}>
-        <Setting label={t('Unit')} hint={t('Lengths are shown and typed in this unit. A different unit can always be typed after a number, such as 350 cm.')}>
+        <Setting label={t('Unit')} hint={t('Lengths are shown and typed in this unit, and rooms and tables write their areas in m², or in ft² for feet and inches, in every drawing opened. A different unit can always be typed after a number, such as 350 cm.')}>
           <Select value={prefs.unit} onChange={(unit) => setPrefs({ unit: unit as typeof prefs.unit })} options={UNITS.map(([code, name]) => ({ value: code, label: t(name) }))} />
         </Setting>
         {prefs.unit === 'ft-in' && (
@@ -292,7 +292,7 @@ function GeneralSettings() {
         <Setting label={t('Sheet sizes')} hint={t('The standard sheets a paper is drawn to: ISO (A4, A3…), or the ARCH and ANSI sizes used in the United States. Any of them can be given to a paper in its properties.')}>
           <Select value={prefs.paperSeries} onChange={(series) => setPrefs({ paperSeries: series as PaperSeries })} options={PAPER_SERIES.map((series) => ({ value: series, label: series }))} />
         </Setting>
-        <Setting label={t('Decimal mark')} hint={t('Numbers in the panels are shown with it, and new drawings write theirs with it; a drawing’s own is in File › Drawing settings. Either mark can be typed.')}>
+        <Setting label={t('Decimal mark')} hint={t('Numbers are written with it, in the panels and on the drawing. Either mark can be typed.')}>
           <Select
             value={prefs.decimal}
             onChange={(decimal) => setPrefs({ decimal: decimal as typeof prefs.decimal })}

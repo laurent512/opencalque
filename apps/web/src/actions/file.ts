@@ -1,4 +1,4 @@
-import { applyOps, componentsOf, createDocument, drawingSettingsOps, dxfOps, freeComponentName, importComponents, NewerFormatError, parseDocument, pdfFontCharacters, quantities, quantitiesCsv, readDocument, serializeDocument, settingsOf, svgBox, toDXF, toPDF, toSVG, type Document, type Op, type QuantityLabels } from '@opencalque/core'
+import { applyOps, componentsOf, createDocument, dxfOps, freeComponentName, importComponents, NewerFormatError, numbersOps, parseDocument, pdfFontCharacters, quantities, quantitiesCsv, readDocument, serializeDocument, settingsOf, svgBox, toDXF, toPDF, toSVG, type Document, type Op, type QuantityLabels } from '@opencalque/core'
 import { abortable } from '../abortable'
 import { showPanel } from '../dock'
 import { registry } from '../extensions'
@@ -8,8 +8,8 @@ import { platform, type OpenedFile } from '../platform'
 import { usePrefs } from '../prefs'
 import { recoverable } from '../recovery'
 import { hideSplash } from '../splash'
-import { amendUntouched, apply, cancel, forFile, isDirty, loadDocument, select, useStore } from '../store'
-import { newDrawingSettings } from '../units'
+import { apply, cancel, forFile, isDirty, loadDocument, restate, select, useStore } from '../store'
+import { readNumbers } from '../units'
 import { toast, useWindows } from '../windows'
 import { baseName, guarded } from './common'
 import { zoomToFit } from './view'
@@ -24,28 +24,23 @@ export const DRAWING_EXTENSIONS = ['opencalque', 'opencad', 'json']
 
 const confirmDiscard = () => !isDirty() || window.confirm(t('Discard unsaved changes?'))
 
-/** An empty drawing whose first page and layer are named in the current language, writing its numbers as the user reads them. */
+/** An empty drawing whose first page and layer are named in the current language. */
 export function blankDocument(): Document {
   return applyOps(createDocument(t('Untitled')), [
     { op: 'update_node', id: 'page_1', patch: { name: t('Page {n}', { n: 1 }) } },
     { op: 'update_layer', id: 'layer_1', patch: { name: t('Layer {n}', { n: 1 }) } },
-    { op: 'set_document', settings: newDrawingSettings() },
   ])
 }
 
 /**
- * Makes a drawing nobody has started yet (nothing drawn in it, never saved, nothing undone) write
- * its numbers as the user now reads them, after the unit, the decimal mark or the language changed.
- * The first drawing is made at start, before the welcome window asks for the unit, in the unit
- * guessed from the system's language: chosen there, metres or feet would otherwise not reach it.
+ * Makes the open drawing write its numbers as the user now reads them, after the unit, the decimal
+ * mark or the language changed: its rooms in ft² once lengths are in feet, in m² once in metres
+ * (`readNumbers`). It is how one person reads, as lengths in the panels are, so it is no edit to
+ * undo (`restate`); the drawing is saved so, for what reads it outside the editor.
  */
 export function followNumbers(): void {
-  const { doc } = get()
-  if (Object.values(doc.nodes).some((node) => node.type !== 'page') || Object.keys(doc.nodes).length > 1) return
-  const made = newDrawingSettings()
-  const wanted = { system: made.system ?? ('metric' as const), decimal: made.decimal ?? ('.' as const) }
-  const now = settingsOf(doc)
-  if (wanted.system !== now.system || wanted.decimal !== now.decimal) amendUntouched(drawingSettingsOps(doc, wanted))
+  const numbers = readNumbers()
+  restate((doc) => numbersOps(doc, numbers))
 }
 
 export function newDocument(): void {
@@ -226,7 +221,7 @@ export const exportDxf = (container?: string, only?: string[]) =>
 export const exportQuantities = (pageId?: string) =>
   guarded(async () => {
     const { doc, page } = get()
-    // In the units and with the decimal mark of the drawing (File › Drawing settings), as its rooms and tables are.
+    // In the units and with the decimal mark of the drawing, which are the user's (`followNumbers`), as its rooms and tables are.
     const { system, decimal } = settingsOf(doc)
     const comma = decimal === ','
     const [length, area, volume, thickness] = system === 'imperial' ? ['ft', 'ft²', 'ft³', 'in'] : ['m', 'm²', 'm³', 'mm']

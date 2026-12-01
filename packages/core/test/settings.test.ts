@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyOps, buildScene, dimensionLabel, drawingSettingsOps, parseDocument, roomArea, settingsOf, tableContent, unitless, type Document, type NodeOf, type Op } from '../src'
+import { applyOps, buildScene, dimensionLabel, drawingSettingsOps, numbersOps, parseDocument, roomArea,settingsOf, tableContent, unitless, type Document, type NodeOf, type Op } from '../src'
 import { houseDoc, registry, wall } from './support/house'
 
 /** One room of 4.67 × 3.67 m between faces, a table of its rooms worded in French, and a dimension. */
@@ -79,6 +79,18 @@ describe('drawing settings', () => {
   it('leave alone what does not name a setting changed', () => {
     const doc = set(house, [{ op: 'update_node', id: 'room', patch: { system: 'imperial' } }])
     expect(drawingSettingsOps(doc, { decimal: ',' })).toEqual([{ op: 'set_document', settings: { decimal: ',' } }])
+  })
+
+  it('are made what the reader wants, with nothing to do when they are already', () => {
+    expect(numbersOps(house, { system: 'metric', decimal: '.' })).toEqual([])
+    const feet = set(house, numbersOps(house, { system: 'imperial', decimal: ',' }))
+    expect(area(feet)).toBe('184,48 ft²')
+    expect(numbersOps(feet, { system: 'imperial', decimal: ',' })).toEqual([])
+    // The drawing says metric, but a room of it says feet: it is brought in line.
+    const room = set(house, [{ op: 'update_node', id: 'room', patch: { system: 'imperial' } }])
+    const metric = set(room, numbersOps(room, { system: 'metric', decimal: '.' }))
+    expect(area(metric)).toBe('17.14 m²')
+    expect(numbersOps(metric, { system: 'metric', decimal: '.' })).toEqual([])
   })
 })
 

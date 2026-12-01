@@ -196,8 +196,8 @@ test('gives a floor a material, and places a table of quantities that counts the
   expect(walls.at(-1).material).toBe('oak')
 })
 
-test('writes the numbers of a whole drawing as its settings say, the rooms and tables placed before following them', async ({ page }) => {
-  await startWith(page)
+test('writes the numbers of a drawing opened as the preferences say, the rooms and tables placed before following them', async ({ page }) => {
+  await startWith(page, { unit: 'ft', decimal: ',' })
   await recordSaves(page)
   await openEditor(page)
   const wall = (id: string, a: [number, number], b: [number, number]) => ({ id, type: 'wall', parent: 'page_1', layer: 'layer_1', order: `a${id}`, a: { x: a[0], y: a[1] }, b: { x: b[0], y: b[1] }, thickness: 200 })
@@ -208,25 +208,32 @@ test('writes the numbers of a whole drawing as its settings say, the rooms and t
     t: { id: 't', type: 'table', parent: 'page_1', layer: 'layer_1', order: 'a6', x: 7000, y: 0, schedule: 'rooms', system: 'metric', labels: { name: 'Name', area: 'Area (m²)' } },
   })
   await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
-  await page.keyboard.press('Control+k')
-  await page.keyboard.type('Drawing settings')
-  await page.keyboard.press('Enter')
-  const window = page.getByRole('dialog', { name: 'Drawing settings' })
-  await pickIn(page, window.locator('.pref-field', { hasText: 'Units' }).locator('.select'), 'Imperial: ft², ft')
-  await pickIn(page, window.locator('.pref-field', { hasText: 'Decimal mark' }).locator('.select'), 'With a comma: 1,5')
-  await window.locator('.pref-field', { hasText: 'Client' }).locator('input').fill('Dupont')
-  await window.getByRole('button', { name: 'Done' }).click()
-
-  const doc = await saved(page)
+  const save = async () => {
+    const count: number = await page.evaluate(() => (window as any).saves.length)
+    await page.keyboard.press('Control+s')
+    await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(count + 1)
+    return JSON.parse(await page.evaluate(() => (window as any).saves.at(-1)))
+  }
+  const doc = await save()
   expect(doc.settings).toEqual({ system: 'imperial', decimal: ',' })
-  expect(doc.info).toEqual({ client: 'Dupont' })
   expect(doc.nodes.r.system).toBeUndefined()
   expect(doc.nodes.r.decimal).toBeUndefined()
   expect(doc.nodes.t.system).toBeUndefined()
   expect(doc.nodes.t.labels).toEqual({ name: 'Name', area: 'Area ({unit})' })
-  // A room has no units of its own to set any more.
+  // Units are no setting of the drawing's, nor of a room's.
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('Drawing settings')
+  await page.keyboard.press('Enter')
+  const window = page.getByRole('dialog', { name: 'Drawing settings' })
+  await expect(window.locator('.pref-field', { hasText: 'Decimal mark' })).toHaveCount(0)
+  await window.getByRole('button', { name: 'Done' }).click()
   await objectRows(page).filter({ hasText: 'Living room' }).click()
   await expect(page.locator('.field', { has: page.locator('span:text-is("Area in")') })).toHaveCount(0)
+  // Lengths in metres, it is written in m² again.
+  await page.keyboard.press('Control+,')
+  await pickIn(page, page.getByRole('combobox', { name: 'Unit' }), 'Metres (m)')
+  await page.keyboard.press('Escape')
+  expect((await save()).settings).toEqual({ decimal: ',' })
 })
 
 test('selects the walls of one material and thickness, then every wall of that material', async ({ page }) => {

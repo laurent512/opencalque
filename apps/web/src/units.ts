@@ -1,4 +1,4 @@
-import { formatFeetInches, INCH_FRACTIONS, parseFeetInches } from '@opencalque/core'
+import { formatFeetInches, INCH_FRACTIONS, parseFeetInches, type Numbers } from '@opencalque/core'
 import { language, msg } from './i18n'
 import { usePrefs } from './prefs'
 
@@ -64,10 +64,11 @@ export const formatAngle = (degrees: number, decimals = 2): string => formatDeci
 export const formatArea = (mm2: number): string => (imperialUnit() ? `${formatDecimal(mm2 / 92903.04, 2)} ft²` : `${formatDecimal(mm2 / 1e6, 2)} m²`)
 
 /**
- * How a new drawing writes its numbers, as the user reads them: in feet, with a decimal comma, each
- * only when so. What is placed in it then follows the drawing (File › Drawing settings).
+ * How the open drawing writes its numbers (its rooms' areas, its tables, the decimal mark of its
+ * dimensions): as the user reads them, in ft² for a unit of feet or inches, with the decimal mark
+ * of the preferences. The store keeps every drawing so (`loadDocument`, `followNumbers`).
  */
-export const newDrawingSettings = (): { system?: 'imperial'; decimal?: ',' } => ({ ...(imperialUnit() ? { system: 'imperial' } : {}), ...(decimalMark() === ',' ? { decimal: ',' } : {}) })
+export const readNumbers = (): Numbers => ({ system: imperialUnit() ? 'imperial' : 'metric', decimal: decimalMark() })
 
 /** A length with its unit, e.g. "5.02 m". */
 export const formatLength = (mm: number) => (unit() === 'ft-in' ? formatNumber(mm) : `${formatNumber(mm)} ${unit()}`)
