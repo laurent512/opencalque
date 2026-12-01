@@ -456,7 +456,8 @@ export function CanvasView() {
     const g = c.gesture
     c.lastWorld = { world, altKey: e.altKey, shiftKey: e.shiftKey }
     const out: Shown = { marker: null, live: null, status: `${formatNumber(world.x)}, ${formatNumber(world.y)} ${unitSuffix()}`.trim(), previewed: true }
-    ;(MOVES[g.kind] as Move<Gesture['kind']>)(c, g, e, at, world, out)
+    // What the gesture works out for the pointer (snapping, lining up, the preview it asks for), timed by its kind.
+    span(`pointer: ${g.kind}`, () => (MOVES[g.kind] as Move<Gesture['kind']>)(c, g, e, at, world, out))
     // A finished measurement stays on screen until the next one starts.
     const { marker } = out
     const tracked = trackedPoints(c)
