@@ -68,7 +68,7 @@ import { usePrefs } from '../../prefs'
 import { commit, preview, select, selectCorner, useStore, cancel } from '../../store'
 import { gridStep } from '../../view'
 import { formatLength, formatNumber } from '../../units'
-import { heldAxis, heldNearest, lineEnd, snap, squareFrom, type Target } from '../aim'
+import { heldAxis, heldBySteps, heldNearest, lineEnd, snap, squareFrom, type Target } from '../aim'
 import { edgeGripAt } from './edge'
 import { ALIGN_REACH, MOUNT_REACH, SNAP_REACH, TOUCH_REACH, type ElevationEdges, type GestureOf } from '../gesture'
 import { clearanceAt, cornerAt, endAt, faceAt, flipAt, looseEndAt, frameCornerAt, frameCursor, frameGripAt, gripAt, gripBox, handleAt, inViewGripAt, inViewSplitAt, lineUp, pointedAt, titleAt, viewEdgeAt, viewLineHandleAt } from '../picking'
@@ -366,14 +366,21 @@ export const handleMove: Move<'handle'> = (c, g, e, _at, world, out) => {
   // Taken by an arrow away from its point, it goes by the grid (Alt: exactly where the pointer says).
   const step = e.altKey || !usePrefs.getState().snapToGrid ? 0 : gridStep(s.view.zoom, s.doc.settings?.grid)
   const grabbed = g.grab && sub(world, g.grab)
+  // An end of what lies between its two ends (a lintel) is held by Shift to steps of 15° from the other end, as a turn is.
+  const freeEnds = g.node.type === 'parametric' && registry.parametric.get(g.node.kind)?.size?.free === true
+  const other = freeEnds && e.shiftKey && !grabbed && !was ? kindOf(g.node).handles?.(g.node, registry, s.base ?? s.doc)[1 - g.index] : undefined
+  const stepped = other ? heldBySteps(c, world, other, 15, [g.node.id]) : null
   const target: Target = grabbed
     ? { p: step > 0 ? { x: Math.round(grabbed.x / step) * step, y: Math.round(grabbed.y / step) * step } : grabbed, marker: null }
-    : was
-      ? lineEnd(c, world, e, [g.node.id], was)
-      : held
-        ? held.target
-        : snap(c, world, { altKey: e.altKey, shiftKey: false }, [g.node.id], beside?.fixed, carriedOn)
-  if (was && lock) out.guide = { at: was, angle: lock === 'x' ? 0 : Math.PI / 2 }
+    : stepped
+      ? stepped.target
+      : was
+        ? lineEnd(c, world, e, [g.node.id], was)
+        : held
+          ? held.target
+          : snap(c, world, { altKey: e.altKey, shiftKey: false }, [g.node.id], beside?.fixed, carriedOn)
+  if (stepped && other) out.guide = { at: other, angle: stepped.angle }
+  else if (was && lock) out.guide = { at: was, angle: lock === 'x' ? 0 : Math.PI / 2 }
   else if (held) out.guide = held.line
   out.link = target.link
   out.marker = target.marker

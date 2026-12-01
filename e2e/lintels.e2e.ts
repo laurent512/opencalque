@@ -43,3 +43,33 @@ test('a lintel is drawn by its two ends with its tool, and an end dragged turns 
   expect(Math.abs(lintel.rotation - 45)).toBeLessThan(3)
   expect(Math.abs(lintel.props.length - Math.hypot(3000, 3000))).toBeLessThan(80)
 })
+
+test('Shift holds the end of a lintel to steps of 15°, drawn or dragged', async ({ page }) => {
+  await startWith(page, { snapToGrid: false, snapToObjects: false })
+  await recordSaves(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', drawing({ w: { id: 'w', type: 'wall', parent: 'page_1', layer: 'layer_1', order: 'a1', a: { x: 0, y: 0 }, b: { x: 6000, y: 0 }, thickness: 200 } }))
+  const at = await drawingOnScreen(page)
+  const point = (angle: number, r: number): [number, number] => at(1000 + r * Math.cos((angle * Math.PI) / 180), 1000 + r * Math.sin((angle * Math.PI) / 180))
+  // Drawn towards 20° with Shift: it lies at 15°.
+  await page.keyboard.press('b')
+  await page.mouse.click(...at(1000, 1000))
+  await page.keyboard.down('Shift')
+  await page.mouse.move(...point(20, 3000), { steps: 4 })
+  await page.mouse.click(...point(20, 3000))
+  await page.keyboard.up('Shift')
+  await page.keyboard.press('Escape')
+  await page.locator('[data-panel="objects"] .row', { hasText: 'Lintel' }).click()
+  // Its end dragged towards 52° with Shift: it turns to 45°.
+  await page.mouse.move(...point(15, 3000))
+  await page.mouse.down()
+  await page.keyboard.down('Shift')
+  await page.mouse.move(...point(40, 2500), { steps: 4 })
+  await page.mouse.move(...point(52, 2500), { steps: 4 })
+  await page.mouse.up()
+  await page.keyboard.up('Shift')
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
+  const lintel = Object.values(JSON.parse(await page.evaluate(() => (window as any).saves[0])).nodes).find((n: any) => n.kind === 'arch.lintel') as any
+  expect(lintel.rotation).toBeCloseTo(45, 1)
+})

@@ -4,7 +4,7 @@ import { apply, cancel, commit, layerHere, preview, select, setTool, useStore } 
 import { showPanel } from '../../dock'
 import { formatLength, formatNumber } from '../../units'
 import { gridStep } from '../../view'
-import { heldAxis, lineEnd, snap, type Target } from '../aim'
+import { heldAxis, heldBySteps, lineEnd, snap, type Target } from '../aim'
 import { BOXES, CHAINED, DRAG_DISTANCE, DRAG_TIME, SAME_POINT, type DimensionChain, type GestureOf, type Keys } from '../gesture'
 import { get, reset, syncStep, type Canvas, type Move, type Press, type Release } from '../runtime'
 import { usePrefs } from '../../prefs'
@@ -21,6 +21,8 @@ import { arcNode, axisOf, constrain, currentStyle, paperFormats, polyline, shape
 /** Where the second point of the two-point shape being drawn goes, for the pointer where it is. */
 export function aim(c: Canvas, g: GestureOf<'draw'>, world: Vec2, e: Keys): Target {
   const { tool } = get()
+  // A lintel is held by Shift to steps of 15° from its start, as a turn is.
+  if (tool === 'lintel' && e.shiftKey && !e.altKey && !heldAxis(g.start, world)) return heldBySteps(c, world, g.start, 15, [g.id]).target
   // Ortho holds the lines that are not chained as well: a dimension, an axis of the grid.
   if (CHAINED.includes(tool) || tool === 'construction' || tool === 'lintel' || (usePrefs.getState().ortho && (tool === 'dimension' || tool === 'gridline'))) return lineEnd(c, world, e, [g.id], g.start)
   // From a circle's centre, the foot of a perpendicular onto a line is where a circle touching it goes through.

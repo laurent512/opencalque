@@ -236,6 +236,17 @@ function heldLine(c: Canvas, world: Vec2, from: Vec2, angle: number, exclude: st
   return alongLine(c, world, from, angle, exclude)
 }
 
+/**
+ * Where a point goes held by Shift to a direction from `from` in steps of `step` degrees (a
+ * lintel's end, by 15°): on the line of the step nearest the pointer, at what it points at along it,
+ * else by grid steps. With the angle it is held at, to show that line.
+ */
+export function heldBySteps(c: Canvas, world: Vec2, from: Vec2, step: number, exclude: string[]): { target: Target; angle: number } {
+  const unit = (step * Math.PI) / 180
+  const angle = Math.round(Math.atan2(world.y - from.y, world.x - from.x) / unit) * unit
+  return { target: heldLine(c, world, from, angle, exclude), angle }
+}
+
 /** A line a point may be held to by Shift: through `at`, at `angle` (radians). */
 export interface Held {
   at: Vec2

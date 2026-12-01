@@ -47,7 +47,7 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
       // A loop needs at least two walls drawn before a third can close it.
       return [['', t('Click the next corner')], typed, angles, held, ...flip(t('puts it on the other side of the points')), free, ...(step >= 3 ? [['', t('Double-click closes the loop')] as Hint] : []), ['Esc', t('finishes')]]
     case 'lintel':
-      return step === 0 ? [['', t('Click where the lintel starts')], rested] : [['', t('Click where it ends')], typed, angles, held, free, ['Esc', t('cancels')]]
+      return step === 0 ? [['', t('Click where the lintel starts')], rested] : [['', t('Click where it ends')], typed, ['Shift', t('keeps to 15° steps')], held, free, ['Esc', t('cancels')]]
     case 'room':
       return [['', t('Click inside a closed region of walls')]]
     case 'elevation':
