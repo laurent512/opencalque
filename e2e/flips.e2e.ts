@@ -40,7 +40,7 @@ test('a door turns over from the arrows shown with it, each click one step of un
   expect(JSON.parse(await page.evaluate(() => (window as any).saves[2])).nodes.d.props).toEqual({ width: 900 })
 })
 
-test('doors and windows are numbered from the right-click menu, each kind apart, and tagged, in one step of undo', async ({ page }) => {
+test('doors and windows are numbered from the right-click menu, each kind apart, and given tags, in one step of undo', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)
   await openEditor(page)
@@ -62,7 +62,10 @@ test('doors and windows are numbered from the right-click menu, each kind apart,
   const nodes = JSON.parse(await page.evaluate(() => (window as any).saves[0])).nodes
   // From left to right along the wall, the doors and the window each counted from 1.
   expect([nodes.d1.mark, nodes.d2.mark, nodes.win.mark, nodes.w.mark]).toEqual(['D01', 'D02', 'W01', undefined])
-  expect([nodes.d1.tag, nodes.d2.tag, nodes.win.tag]).toEqual([true, true, true])
+  // Each has a tag of its own, a placement of one component that writes its mark.
+  const tags = Object.values(nodes).filter((node: any) => node.type === 'instance' && node.of) as any[]
+  expect(tags.map((tag) => tag.of).sort()).toEqual(['d1', 'd2', 'win'])
+  expect(new Set(tags.map((tag) => tag.component)).size).toBe(1)
   await canvas(page).screenshot({ path: test.info().outputPath('tags.png') })
   // The mark of one, in its properties, under its tag.
   await objectRows(page).filter({ hasText: 'Window' }).click()
@@ -73,4 +76,5 @@ test('doors and windows are numbered from the right-click menu, each kind apart,
   await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(2)
   const undone = JSON.parse(await page.evaluate(() => (window as any).saves[1])).nodes
   expect([undone.d1.mark, undone.d2.mark, undone.win.mark]).toEqual([undefined, undefined, undefined])
+  expect(Object.values(undone).filter((node: any) => node.type === 'instance')).toEqual([])
 })

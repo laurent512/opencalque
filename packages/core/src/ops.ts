@@ -86,7 +86,7 @@ export const OpSchema = z.discriminatedUnion('op', [
     .describe('Changes properties of a node. Set "parent" or "order" to move it. "id" and "type" cannot change.'),
   z
     .object({ op: z.literal('remove_node'), id: z.string() })
-    .describe('Removes a node and everything inside it. Removing a component also removes its instances, and removing an object the links that join it to others.'),
+    .describe('Removes a node and everything inside it. Removing a component also removes its instances, and removing an object the links that join it to others and its tags.'),
   z.object({ op: z.literal('add_layer'), layer: z.looseObject({ name: z.string() }) }),
   z.object({ op: z.literal('update_layer'), id: z.string(), patch }),
   z
@@ -259,7 +259,7 @@ function raise(batch: Batch, parent: string | null, order: string): void {
   if (batch.top && (top === undefined || order > top)) batch.top.set(parent, order)
 }
 
-/** What removing a node takes along besides itself: what is inside it, its links, and a component's placements or a view line's views. */
+/** What removing a node takes along besides itself: what is inside it, its links and its tags, and a component's placements or a view line's views. */
 function removal(d: Document): { along: (id: string) => string[]; pages: number } {
   const children = new Map<string, string[]>()
   const instances = new Map<string, string[]>()
@@ -273,6 +273,8 @@ function removal(d: Document): { along: (id: string) => string[]; pages: number 
   let pages = 0
   for (const node of Object.values(d.nodes)) {
     if (node.type === 'link') for (const end of [node.from, node.to]) add(links, end, node.id)
+    // A tag goes with what it is the tag of, as a link does.
+    if (node.type === 'instance' && node.of !== undefined) add(links, node.of, node.id)
     if (node.parent !== null) add(children, node.parent, node.id)
     const used = node.type === 'instance' ? node.component : null
     if (used !== null) add(instances, used, node.id)
@@ -407,7 +409,15 @@ function checkNode(d: Document, node: Node): void {
     if (root.type === 'component' && componentUses(d, node.component, root.id)) {
       throw new OpError('A component cannot contain an instance of itself')
     }
+    if (node.of !== undefined) checkTag(d, node, root.id)
   }
+}
+
+/** A tag is of an object that is there, on the page or in the component it is on, and not of itself. */
+function checkTag(d: Document, tag: NodeOf<'instance'>, root: string): void {
+  const object = d.nodes[tag.of!]
+  if (tag.of === tag.id || !linkable(object)) throw new OpError(`Tag ${tag.id}: "of" is "${tag.of}", which is not an object of the drawing to be the tag of (a door, a window); leave it out for a plain placement`)
+  if (rootOf(d, object.parent)?.id !== root) throw new OpError(`Tag ${tag.id}: "${tag.of}" is on another page or component; a tag goes beside its object`)
 }
 
 /** A link joins two different objects that are there, on the page or in the component it is on. */

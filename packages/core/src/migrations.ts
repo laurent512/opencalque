@@ -1,7 +1,8 @@
 import { generateKeyBetween } from 'fractional-indexing'
 import { LAYER_COLOR } from './colors'
 import { deskDrewChair, isOrderKey, newId } from './document'
-import { applyTransform } from './geometry'
+import { applyTransform, norm, sub as minus } from './geometry'
+import { tagComponentNodes } from './tags'
 import { DEFAULT_MATERIAL } from './schema'
 
 /** A drawing, or a part of one, as JSON read from a file: nothing about it is known yet. */
@@ -405,6 +406,73 @@ function withDefaultMaterialGiven(doc: Raw): Raw {
   return { ...doc, nodes }
 }
 
+/** How wide and deep the tag that ships is, in mm, and how far from a wall's middle 2.8 drew one: for placing the tags of version 10 where they were drawn. */
+const TAG = { wide: 1200, deep: 480, off: 100 + 120 }
+
+/**
+ * Version 10 to 11: in 2.8, a door or a window with `tag` drew its tag itself, beside it. From 11 a
+ * tag is an object of its own, a placement of a component that writes the mark and the sizes of the
+ * object it is the tag of (`of`): each such door or window is given one, where its tag was drawn
+ * (past its wall on the side it does not open to, over its middle, as far as 2.8 put it with its
+ * wall taken as 200 mm, which the file does not say), of a component made once, "Tag", the box that
+ * ships, on its layer and just above it; `tag` is taken off it.
+ */
+function withTagsPlaced(doc: Raw): Raw {
+  if (!isPlain(doc.nodes)) return doc
+  const tagged = Object.entries(doc.nodes).filter(([, node]) => isPlain(node) && node.type === 'parametric' && node.tag === true)
+  // A `tag` of false, or on anything else, said nothing that is drawn: it goes too.
+  const loose = Object.entries(doc.nodes).filter(([, node]) => isPlain(node) && 'tag' in node && !(node.type === 'parametric' && node.tag === true))
+  if (tagged.length === 0 && loose.length === 0) return doc
+  const nodes: Raw = { ...doc.nodes }
+  for (const [key, node] of loose) {
+    const { tag: _, ...rest } = node as Raw
+    nodes[key] = rest
+  }
+  if (tagged.length === 0) return { ...doc, nodes }
+  let component = 'tag'
+  while (component in nodes) component = `${component}_`
+  const roots = Object.values(nodes).flatMap((node) => (isPlain(node) && node.parent === null && typeof node.order === 'string' && isOrderKey(node.order) ? [node.order] : []))
+  const last = roots.sort().at(-1) ?? null
+  for (const part of tagComponentNodes(component, 'Tag', generateKeyBetween(last, null))) nodes[part.id as string] = part
+  const orders = new Map<unknown, string[]>()
+  for (const node of Object.values(nodes)) {
+    if (isPlain(node) && typeof node.order === 'string' && isOrderKey(node.order)) orders.set(node.parent, [...(orders.get(node.parent) ?? []), node.order])
+  }
+  for (const [key, object] of tagged) {
+    const { tag: _, ...rest } = object as Raw
+    nodes[key] = rest
+    const props = isPlain(rest.props) ? rest.props : {}
+    const place = { x: typeof rest.x === 'number' ? rest.x : 0, y: typeof rest.y === 'number' ? rest.y : 0, rotation: typeof rest.rotation === 'number' ? rest.rotation : 0, flipX: rest.flipX === true }
+    const width = length(props.width, rest.kind === 'arch.window' ? 1200 : 900, 1)
+    const out = props.flip === true ? 1 : -1
+    const away = norm(minus(applyTransform({ x: 0, y: out }, place), applyTransform({ x: 0, y: 0 }, place)))
+    const middle = applyTransform({ x: width / 2, y: 0 }, place)
+    const reach = TAG.off + (Math.abs(away.x) * TAG.wide) / 2 + (Math.abs(away.y) * TAG.deep) / 2
+    let order: string | undefined
+    if (typeof rest.order === 'string' && isOrderKey(rest.order)) {
+      const above = (orders.get(rest.parent) ?? []).filter((other) => other > (rest.order as string)).sort()[0] ?? null
+      order = generateKeyBetween(rest.order, above)
+      orders.set(rest.parent, [...(orders.get(rest.parent) ?? []), order])
+    }
+    let id = `${typeof rest.id === 'string' ? rest.id : key}_tag`
+    while (id in nodes) id = `${id}_`
+    const round = (n: number) => Math.round(n * 10) / 10
+    nodes[id] = {
+      id,
+      type: 'instance',
+      parent: rest.parent,
+      ...(order ? { order } : {}),
+      ...('layer' in rest ? { layer: rest.layer } : {}),
+      ...(rest.visible === false ? { visible: false } : {}),
+      component,
+      x: round(middle.x + away.x * reach),
+      y: round(middle.y + away.y * reach),
+      of: typeof rest.id === 'string' ? rest.id : key,
+    }
+  }
+  return { ...doc, nodes }
+}
+
 export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   (doc) => toVersion2(withoutWallTypes(doc)),
   // Version 3 brings elevations and sections (the `viewline` and `elevation` node types) and nothing that changes what was there.
@@ -423,4 +491,6 @@ export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   (doc) => doc,
   // Version 10: a wall of no material is not specified (white), no longer of the material of id "default", which those walls are given.
   withDefaultMaterialGiven,
+  // Version 11: a tag is an object of its own (an instance with `of`), no longer drawn by its door or window (`tag`).
+  withTagsPlaced,
 ]

@@ -5,6 +5,7 @@ import { kindOf, moveOps, movePatch } from './kinds'
 import { applyOps, OpError, type NodeInput, type Op } from './ops'
 import type { Registry } from './registry'
 import type { Document, Node, NodeOf } from './schema'
+import { tagsOf } from './tags'
 import { transformOps } from './transform'
 
 /**
@@ -55,6 +56,33 @@ export function cloneOps(doc: Document, id: string, offset: Vec2, into?: string)
   const ops: Op[] = [{ op: 'add_node', node: (into ? { ...copy, order } : copy) as NodeInput }]
   if (node.type === 'group') for (const child of childrenOf(doc, id)) ops.push(...cloneOps(doc, child.id, offset, copyId).ops)
   return { ops, id: copyId }
+}
+
+/**
+ * Copies of several nodes, each by `cloneOps`, moved by `offset`, as the duplicate command and the
+ * copy tool make them: the tags of the objects copied come along, picked or not, and a tag copied
+ * with its object is the tag of that object's copy. `copies` says, for each node copied (the
+ * tags that came along too), the id of its copy.
+ */
+export function clonesOps(doc: Document, ids: string[], offset: Vec2): { ops: Op[]; copies: Map<string, string> } {
+  const picked = ids.filter((id) => doc.nodes[id])
+  const chosen = new Set(picked)
+  const along = picked.flatMap((id) => tagsOf(doc, id)).filter((tag) => !chosen.has(tag.id))
+  const copies = new Map<string, string>()
+  const ops: Op[] = []
+  for (const id of [...picked, ...along.map((tag) => tag.id)]) {
+    const copy = cloneOps(doc, id, offset)
+    copies.set(id, copy.id)
+    ops.push(...copy.ops)
+  }
+  // Each tag, at the end, of the copy of its object when there is one.
+  const tags: Op[] = []
+  const rest: Op[] = []
+  for (const op of ops) {
+    if (op.op === 'add_node' && op.node.type === 'instance' && op.node.of !== undefined) tags.push({ ...op, node: { ...op.node, of: copies.get(op.node.of) ?? op.node.of } })
+    else rest.push(op)
+  }
+  return { ops: [...rest, ...tags], copies }
 }
 
 /**

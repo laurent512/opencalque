@@ -76,7 +76,7 @@
           "id"
         ],
         "additionalProperties": false,
-        "description": "Removes a node and everything inside it. Removing a component also removes its instances, and removing an object the links that join it to others."
+        "description": "Removes a node and everything inside it. Removing a component also removes its instances, and removing an object the links that join it to others and its tags."
       },
       {
         "type": "object",

@@ -6,7 +6,7 @@ import { ColorPanel, swatch } from './ColorChoice'
 import { useShortcutLabel } from './commands'
 import { FLOATING, useFloating } from './floating'
 import { t } from './i18n'
-import { FIELD_NAMES, FONTS, SHEET_FIELDS } from './panels/properties/fields'
+import { FIELD_NAMES, FONTS, SHEET_FIELDS, TAG_ONLY } from './panels/properties/fields'
 import { Select } from './Select'
 import { useStore } from './store'
 import { SIZE_STEP, useTextFormat, type TextToggle } from './textFormat'
@@ -172,6 +172,8 @@ export function TextFormatBar({ node, box }: { node: NodeOf<'text'>; box: RefObj
     const inside = rootOf(s.doc, s.scope)
     return inside?.type === 'component' && inside.sheet !== undefined
   })
+  // The fields of a tag ({mark}…) in any component, which may be placed as a tag.
+  const inComponent = useStore((s) => rootOf(s.doc, s.scope)?.type === 'component')
   if (!editor) return null
 
   return (
@@ -244,7 +246,7 @@ export function TextFormatBar({ node, box }: { node: NodeOf<'text'>; box: RefObj
         icon={<Braces size={16} />}
         aria-label={t('Insert a field')}
         title={`${t('Insert a field')}. ${t('A field is filled in by the drawing: written {page} in the text, it shows the name of the page it is on.')}`}
-        options={TEXT_FIELDS.filter((field) => onSheets || !SHEET_FIELDS.includes(field)).map((field) => ({ value: field, label: t(FIELD_NAMES[field]) }))}
+        options={TEXT_FIELDS.filter((field) => (onSheets || !SHEET_FIELDS.includes(field)) && (inComponent || !TAG_ONLY.includes(field))).map((field) => ({ value: field, label: t(FIELD_NAMES[field]) }))}
         onChange={(field) => editor.write(`{${field}}`)}
       />
       <span className="text-format-gap" />

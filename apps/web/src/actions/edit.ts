@@ -11,7 +11,7 @@ import {
   childrenOf,
   explodeOps,
   joinOps,
-  cloneOps,
+  clonesOps,
   componentsOf,
   createComponent,
   detachInstance,
@@ -96,8 +96,8 @@ export function duplicateSelection(): void {
   const all = withPaperContents(selection)
   const papers = selection.map((id) => doc.nodes[id]).filter((node) => node?.type === 'paper')
   const d = papers.length > 0 ? { x: Math.max(...papers.map((p) => (p.type === 'paper' ? p.width : 0))) * 1.1, y: 0 } : { x: 200, y: 200 }
-  const copies = all.map((id) => ({ of: id, ...cloneOps(doc, id, d) }))
-  if (apply(copies.flatMap((copy) => copy.ops))) select(copies.filter((copy) => selection.includes(copy.of)).map((copy) => copy.id))
+  const { ops, copies } = clonesOps(doc, all, d)
+  if (apply(ops)) select(selection.flatMap((id) => (copies.has(id) ? [copies.get(id)!] : [])))
 }
 
 /**

@@ -246,7 +246,8 @@ function objectsOn(doc: Document, nodes: Node[], registry: Registry): ObjectQuan
     for (const node of list) {
       if (!isVisible(doc, node)) continue
       if (node.type === 'parametric' && listedAsModel(node.kind, registry)) objects.push(node)
-      if (node.type !== 'instance') continue
+      // A tag says what its object is; it is not one more thing on the plan.
+      if (node.type !== 'instance' || node.of !== undefined) continue
       const component = doc.nodes[node.component]
       if (component?.type !== 'component') continue
       const seen = found.get(component.id)
@@ -277,6 +278,7 @@ function placedOn(doc: Document, nodes: Node[]): { node: Node; map: Linear }[] {
   const visit = (list: Node[], map: Linear, depth: number) => {
     for (const node of list) {
       if (depth > 1 && !isVisible(doc, node)) continue
+      if (node.type === 'instance' && node.of !== undefined) continue
       out.push({ node, map })
       if (node.type !== 'instance' || depth >= MAX_DEPTH || !isVisible(doc, node)) continue
       const component = doc.nodes[node.component]

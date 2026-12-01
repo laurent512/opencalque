@@ -1511,4 +1511,11 @@ export const de: Record<string, string> = {
   "Copy: take the selection by a point and leave a copy wherever you click": "Kopieren: die Auswahl an einem Punkt fassen und bei jedem Klick eine Kopie absetzen",
   "Roof over the walls": "Dach über den Wänden",
   "Select the walls to put a roof over first.": "Wählen Sie zuerst die Wände aus, über die ein Dach soll.",
+  "Mark of the object tagged": "Pos.-Nr. des beschrifteten Objekts",
+  "Width of the object tagged": "Breite des beschrifteten Objekts",
+  "Height of the object tagged": "Höhe des beschrifteten Objekts",
+  "Sill height of the object tagged": "Brüstungshöhe des beschrifteten Objekts",
+  "Name of the object tagged": "Name des beschrifteten Objekts",
+  "Tag of": "Beschriftung von",
+  "It writes the mark and the size of what it is the tag of. Double-click it to change how every tag of its kind looks.": "Sie schreibt die Pos.-Nr. und die Maße dessen, was sie beschriftet. Doppelklicken Sie darauf, um das Aussehen aller Beschriftungen dieser Art zu ändern.",
 }

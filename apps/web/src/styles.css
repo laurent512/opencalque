@@ -5629,8 +5629,18 @@ button.feedback-thumb:focus-visible {
   background: color-mix(in srgb, var(--danger) 6%, var(--bg));
 }
 
+/* Many windows lost at once must not push the rest of the welcome window down: past three or so, the list scrolls,
+   the half row showing at its foot saying there is more. */
+.welcome-recover-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 112px;
+  overflow-y: auto;
+}
+
 .welcome-recover-row {
   display: flex;
+  flex: none;
   align-items: center;
 }
 

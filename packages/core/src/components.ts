@@ -236,17 +236,28 @@ export function transplantOps(
     }
   }
   copyInto(from, to, 0)
-  // A link joins the copies of its two ends, after them; one whose ends were not both copied is left out.
+  // A link joins the copies of its two ends, after them; one whose ends were not both copied is left
+  // out. So is a tag: it is of the copy of its object, after it, and not copied without it.
   const links: Op[] = []
   const rest: Op[] = []
+  const drop = (id: string) => {
+    if (top.includes(id)) top.splice(top.indexOf(id), 1)
+  }
   for (const op of ops) {
     if (op.op === 'add_node' && op.node.type === 'link') {
       const [from, to] = [ids.get(op.node.from), ids.get(op.node.to)]
       if (!from || !to) {
-        if (top.includes(op.node.id!)) top.splice(top.indexOf(op.node.id!), 1)
+        drop(op.node.id!)
         continue
       }
       links.push({ ...op, node: { ...op.node, from, to } })
+    } else if (op.op === 'add_node' && op.node.type === 'instance' && op.node.of !== undefined) {
+      const of = ids.get(op.node.of)
+      if (!of) {
+        drop(op.node.id!)
+        continue
+      }
+      links.push({ ...op, node: { ...op.node, of } })
     } else rest.push(op)
   }
   return { ops: [...rest, ...links], top, ids }

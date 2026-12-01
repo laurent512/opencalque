@@ -1,4 +1,4 @@
-import { add, CONTROL, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, frameGrips, heightInPlace, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, resizeFrame, resizePatch, scale, sub, TEXT_FIELDS, type Pattern } from '@opencalque/core'
+import { add, CONTROL, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, frameGrips, heightInPlace, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern } from '@opencalque/core'
 import { msg, t } from '../../i18n'
 import { registry } from '../../extensions'
 import { frameShown } from '../../perspective/seen'
@@ -390,6 +390,10 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
 
 /** The fields only a sheet can fill in: offered for the texts of what is on every sheet, and not elsewhere, where they would stay as written. */
 export const SHEET_FIELDS: string[] = ['sheet', 'scale', 'format']
+/** The fields only a tag can fill in, from the object it is the tag of: offered for the texts of components, any of which may be placed as a tag. */
+export const TAG_ONLY: string[] = [...TAG_FIELDS]
+/** What a door's or a window's mark and its tags are under, in Properties. */
+export const TAG = msg('Tag')
 
 /** What each field of a text is called. */
 export const FIELD_NAMES: Record<(typeof TEXT_FIELDS)[number], string> = {
@@ -405,6 +409,11 @@ export const FIELD_NAMES: Record<(typeof TEXT_FIELDS)[number], string> = {
   sheet: msg('Name of the sheet'),
   scale: msg('Scale of the sheet'),
   format: msg('Format of the sheet'),
+  mark: msg('Mark of the object tagged'),
+  width: msg('Width of the object tagged'),
+  height: msg('Height of the object tagged'),
+  sill: msg('Sill height of the object tagged'),
+  name: msg('Name of the object tagged'),
 }
 
 /**
@@ -589,13 +598,8 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
       : []
     : [aboveFloor(kind?.mount)]
   const shown = kind?.mount?.on === 'wall' ? [{ path: 'showHeight', label: msg('Height on plan'), type: 'boolean' as const, fallback: false }] : []
-  // A door or a window may be called by a mark, written with its size in a tag beside it.
-  const tag: FieldSpec[] = kind?.opening
-    ? [
-        { path: 'mark', label: msg('Mark'), type: 'string', optional: true, section: msg('Tag') },
-        { path: 'tag', label: msg('Tag on plan'), type: 'boolean', fallback: false, section: msg('Tag') },
-      ]
-    : []
+  // A door or a window may be called by a mark, which its tags write (whether it has one is beside it, `TagOnPlan`).
+  const tag: FieldSpec[] = kind?.opening ? [{ path: 'mark', label: msg('Mark'), type: 'string', optional: true, section: TAG }] : []
   const props = kind ? registry.resolveProps(kind, node.props) : {}
   const keys = kind ? sizeKeys(kind, props) : {}
   const sized = (['W', 'D', 'H'] as const).flatMap((name): FieldSpec[] => {

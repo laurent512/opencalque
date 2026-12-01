@@ -8,9 +8,11 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ### New
 - Roofs: Object › Roof over the walls (also in the right-click menu) puts a roof over the selected walls, or every wall of the plan with nothing selected, its ridge along the longer side and its eaves at the top of the walls. Its shape (flat, shed, gable or hip), pitch, overhang and thickness are in its properties; it is resized by its sides and turned like any object, and an L-shaped house takes two. It is drawn dashed and see-through on the plan, over the walls in elevations and sections seen from outside, and in 3D views; the sun casts its shade, and its overhang keeps the sun off the floor behind the windows under it. Earlier versions of the app show a roof as an unknown object.
+- Tags of doors and windows are objects of their own: put one anywhere on the plan and it follows its door or window when that moves, and goes when it is deleted. Tag on plan, under Tag in their properties, puts one down or takes it away, and Object › Number the doors and windows gives one to each it numbers. How tags look is a component, Tag, in the Components panel: double-click a tag to change them all, its texts writing {mark}, {width}, {height}, {sill} and {name} of the object tagged (Insert a field offers them in any component). Drawings with tags are saved in a new version of the format, which 2.8 refuses to open, saying so; a drawing of 2.8 opens with each tag where it was drawn.
 - The Copy tool (`Shift+D`, beside Move in the toolbar) copies the selection as Move does with Ctrl held, without holding it: click the point to copy it by, then each click leaves a copy there, until Esc. A length and an angle can be typed, as for Move.
 
 ### Fixed
+- The unsaved work of windows that closed unexpectedly is listed in a box of its own height on the welcome window, which scrolls when there are many: a long list made the welcome window taller than the screen.
 - The shade the sun casts of what narrows as it rises, as a hood's canopy, is that of its shape: it was cast as if it were as wide at its top as at its foot.
 
 ## 2.8.1 — 2026-12-01

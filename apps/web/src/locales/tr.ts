@@ -1511,4 +1511,11 @@ export const tr: Record<string, string> = {
   "Copy: take the selection by a point and leave a copy wherever you click": "Kopyala: seçimi bir noktasından tutun ve her tıklamada bir kopya bırakın",
   "Roof over the walls": "Duvarların üzerine çatı",
   "Select the walls to put a roof over first.": "Önce üzerine çatı konacak duvarları seçin.",
+  "Mark of the object tagged": "Etiketlenen nesnenin işareti",
+  "Width of the object tagged": "Etiketlenen nesnenin genişliği",
+  "Height of the object tagged": "Etiketlenen nesnenin yüksekliği",
+  "Sill height of the object tagged": "Etiketlenen nesnenin denizlik yüksekliği",
+  "Name of the object tagged": "Etiketlenen nesnenin adı",
+  "Tag of": "Etiketlediği",
+  "It writes the mark and the size of what it is the tag of. Double-click it to change how every tag of its kind looks.": "Etiketlediği şeyin işaretini ve boyutunu yazar. Aynı türdeki tüm etiketlerin görünümünü değiştirmek için üzerine çift tıklayın.",
 }

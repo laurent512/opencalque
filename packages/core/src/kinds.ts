@@ -3,6 +3,7 @@ import { add, applyTransform, besidePath, centroid, curveOf, dist, inverseTransf
 import { fadeColor, resolveColor } from './colors'
 import { DIMENSION_MARKER_SIZE, DIMENSION_TEXT_SIZE, styledDimension } from './dimensions'
 import { fillFields } from './fields'
+import { tagValues, type TagField } from './tags'
 import { formatFeetInches } from './imperial'
 import { applyModifiers, movedModifiers, HATCH_INK, HATCH_WEIGHT, patternStrokes } from './modifiers'
 import { patternPitch, type HatchLaid } from './patterns'
@@ -77,6 +78,8 @@ export interface KindContext {
   ink?: string
   /** The paper being drawn on, for what the drawing puts on every sheet: text fields are filled in for that sheet and the page it lies on. */
   sheet?: { name: string; scale: number; format: string; page: string | null }
+  /** Inside a tag (an instance with `of`): what the object it is the tag of says, for its texts' fields (`tagValues`). */
+  tagged?: Record<TagField, string>
   /**
    * Only the mark of a view on the plan it looks at (the eye of a viewpoint, the line of an
    * elevation), drawn there for a view that is on another page (`foreignViews`).
@@ -87,7 +90,7 @@ export interface KindContext {
 }
 
 /** What a text says once its fields are filled in for where it is being drawn. */
-const said = (text: string, parent: string | null, ctx: KindContext) => fillFields(text, ctx.doc, ctx.sheet ? ctx.sheet.page : parent, ctx.sheet)
+const said = (text: string, parent: string | null, ctx: KindContext) => fillFields(text, ctx.doc, ctx.sheet ? ctx.sheet.page : parent, ctx.sheet, ctx.tagged)
 
 /** How one node type draws itself and responds to direct manipulation. */
 export interface NodeKind<N> {
@@ -239,54 +242,6 @@ function heightLabel(node: NodeOf<'parametric'>, own: Primitive[], ctx: KindCont
   const local = { x: box ? (box.minX + box.maxX) / 2 : 0, y: up ? (box?.minY ?? 0) - HEIGHT_LABEL * 0.9 : (box?.maxY ?? 0) + HEIGHT_LABEL * 0.9 }
   const at = applyTransform(local, node)
   return [{ kind: 'text', x: at.x, y: at.y + HEIGHT_LABEL * 0.35, text: heightText(z, ctx.doc.settings), size: HEIGHT_LABEL, align: 'center' }]
-}
-
-/** A length as the tag of a door or a window writes it: in metres, or in feet and inches for a drawing in feet. */
-export function tagLength(mm: number, drawing: DrawingSettings = {}): string {
-  return drawing.system === 'imperial' ? formatFeetInches(mm, 2) : (mm / 1000).toFixed(2).replace('.', drawing.decimal ?? '.')
-}
-
-/** What the tag of a door or a window says, line by line: its mark when it has one, then its width × height. */
-export function tagLines(node: NodeOf<'parametric'>, registry: Registry, drawing: DrawingSettings = {}): string[] {
-  const kind = registry.parametric.get(node.kind)
-  const props = kind ? registry.resolveProps(kind, node.props) : undefined
-  const opening = props && kind?.opening?.(props)
-  if (!opening) return []
-  const height = Number(props.height)
-  const size = [Math.abs(opening.to - opening.from), ...(height > 0 ? [height] : [])].map((v) => tagLength(v, drawing)).join(' × ')
-  const mark = node.mark?.trim()
-  return mark ? [mark, size] : [size]
-}
-
-/** How tall the words of a door's or a window's tag are, in mm: as a dimension's. */
-const TAG_TEXT = DIMENSION_TEXT_SIZE
-
-/**
- * The tag of a door or a window, when it has one (`tag`): a box, upright whichever way the opening
- * is turned, holding its mark over its width × height, a line between them. It stands past what the
- * opening draws on the side of its wall it does not open to (its own -Y, or +Y when `flip`ped), which
- * is a window's outside, over its middle. `own` is what it draws, in its own coordinates.
- */
-function openingTag(node: NodeOf<'parametric'>, own: Primitive[], ctx: KindContext): Primitive[] {
-  const lines = node.tag ? tagLines(node, ctx.registry, ctx.doc.settings) : []
-  if (lines.length === 0) return []
-  const kind = ctx.registry.parametric.get(node.kind)!
-  const props = ctx.registry.resolveProps(kind, node.props)
-  const opening = kind.opening!(props)
-  const box = own.map(primitiveBounds).reduce<Bounds | null>((all, one) => unionBounds(all, one), null)
-  const out = props.flip ? 1 : -1
-  const middle = (opening.from + opening.to) / 2
-  const edge = applyTransform({ x: middle, y: out > 0 ? (box?.maxY ?? 0) : (box?.minY ?? 0) }, node)
-  const away = norm(sub(applyTransform({ x: middle, y: out }, node), applyTransform({ x: middle, y: 0 }, node)))
-  const row = TAG_TEXT * 1.6
-  const wide = Math.max(...lines.map((line) => line.length)) * TAG_TEXT * 0.55 + TAG_TEXT
-  const tall = lines.length * row
-  const centre = add(edge, scale(away, TAG_TEXT * 0.8 + (Math.abs(away.x) * wide) / 2 + (Math.abs(away.y) * tall) / 2))
-  const [left, top, right] = [centre.x - wide / 2, centre.y - tall / 2, centre.x + wide / 2]
-  const frame: Primitive = { kind: 'path', points: [{ x: left, y: top }, { x: right, y: top }, { x: right, y: top + tall }, { x: left, y: top + tall }], closed: true }
-  const between = lines.slice(1).map((_, i): Primitive => ({ kind: 'path', points: [{ x: left, y: top + (i + 1) * row }, { x: right, y: top + (i + 1) * row }] }))
-  const words = lines.map((text, i): Primitive => ({ kind: 'text', x: centre.x, y: top + (i + 0.5) * row + TAG_TEXT * 0.35, text, size: TAG_TEXT, align: 'center' }))
-  return [frame, ...between, ...words]
 }
 
 export function roomPerimeter(node: Pick<NodeOf<'room'>, 'system' | 'decimal'>, perimeter: number, drawing: DrawingSettings = {}): string {
@@ -1288,7 +1243,9 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
       if (component?.type !== 'component') return placeholder('missing component').map((p) => transformPrimitive(p, node))
       // What the component draws without a colour of its own takes that of the layer it is placed on.
       const placed = node.layer === undefined ? undefined : resolveColor(ctx.doc, ctx.doc.layers[node.layer]?.color)
-      const inner = { ...ctx, depth: ctx.depth + 1, ink: placed ?? ctx.ink }
+      // A tag writes what the object it is the tag of says; one whose object is gone writes nothing there.
+      const tagged = node.of ? (ctx.doc.nodes[node.of] ? tagValues(ctx.doc, ctx.doc.nodes[node.of], ctx.registry) : { mark: '', width: '', height: '', sill: '', name: '' }) : ctx.tagged
+      const inner = { ...ctx, depth: ctx.depth + 1, ink: placed ?? ctx.ink, tagged }
       return childrenOf(ctx.doc, component.id)
         .filter((child) => isVisible(ctx.doc, child))
         .flatMap((child) => nodePrimitives(child, inner))
@@ -1301,7 +1258,7 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
   parametric: {
     primitives: (node, ctx) => {
       const own = parametricPrimitives(node, ctx)
-      return [...own.map((p) => transformPrimitive(p, node)), ...heightLabel(node, own, ctx), ...openingTag(node, own, ctx)]
+      return [...own.map((p) => transformPrimitive(p, node)), ...heightLabel(node, own, ctx)]
     },
     move: moveXY,
     // One whose kind says which of its lengths is its size along its X axis (a door's or a window's

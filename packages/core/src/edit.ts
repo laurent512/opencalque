@@ -5,6 +5,7 @@ import type { Document } from './schema'
 import { dimensionFollowOps } from './dimensionfollow'
 import { elevationFollowOps } from './elevation'
 import { mountFollowOps, openingFollowOps } from './walls/follow'
+import { tagFollowOps } from './tags'
 import { childrenOf } from './document'
 import { dist, norm, sub } from './geometry'
 import { moveOps } from './kinds'
@@ -14,7 +15,8 @@ import { dot } from './walls/course'
  * `ops` applied to `doc`, with what follows from them: the doors and windows of the walls they
  * changed, what is fixed on their faces and the elevations of those faces, put back on them
  * (`openingFollowOps`, `mountFollowOps`, `elevationFollowOps`), and the ends of the dimensions on
- * the points that moved (`dimensionFollowOps`), so that no edit of a wall has to see to them.
+ * the points that moved (`dimensionFollowOps`), and the tags of the objects that moved
+ * (`tagFollowOps`), so that no edit of a wall has to see to them.
  * Whatever edits a drawing for someone (the editor, the assistant, the CLI, an outside agent) comes
  * through here, so that one list of operations makes one drawing wherever it is applied. `applyOps`
  * alone does what the operations say and nothing more.
@@ -41,8 +43,11 @@ function editOf(doc: Document, ops: Op[], registry: Registry): { doc: Document; 
   const kept = held.length > 0 ? applyOps(followed, held) : followed
   // The dimensions on points of what moved, last, once everything that follows has.
   const measured = span('edit: dimensions follow', () => dimensionFollowOps(doc, kept, [...moved, ...held.flatMap((op) => (op.op === 'update_node' ? [op.id] : []))], registry))
-  const all = [...follow, ...held, ...measured]
-  return all.length > 0 ? { doc: measured.length > 0 ? applyOps(kept, measured) : kept, ops: [...ops, ...all] } : { doc: next, ops }
+  const dimensioned = measured.length > 0 ? applyOps(kept, measured) : kept
+  // The tags of the objects that moved, as far as they did: a door's goes with it along its wall.
+  const tagged = moved.length > 0 ? span('edit: tags follow', () => tagFollowOps(doc, dimensioned, moved, registry)) : []
+  const all = [...follow, ...held, ...measured, ...tagged]
+  return all.length > 0 ? { doc: tagged.length > 0 ? applyOps(dimensioned, tagged) : dimensioned, ops: [...ops, ...all] } : { doc: next, ops }
 }
 
 /**

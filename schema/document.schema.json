@@ -10,7 +10,7 @@
     },
     "version": {
       "type": "number",
-      "const": 10
+      "const": 11
     },
     "id": {
       "type": "string",
@@ -6391,6 +6391,11 @@
                 "description": "How high above the floor its underside is, in mm, as elevations draw it: a mirror, a shelf. Left out, it stands on the floor.",
                 "type": "number",
                 "minimum": 0
+              },
+              "of": {
+                "description": "Makes it a tag: the id of the object it is the tag of (a door, a window), on the same page or in the same component. The texts of its component write that object's {mark}, {width}, {height} and {sill} (metres, or feet and inches) and {name} where they say so. It follows the object when the object moves, and goes when it is removed. Version 11.",
+                "type": "string",
+                "minLength": 1
               }
             },
             "required": [
@@ -6627,12 +6632,8 @@
                 "type": "boolean"
               },
               "mark": {
-                "description": "For a door or a window: what it is called on the plan and in the tables of doors and windows, as 'D01' or 'T-001'. Written in its tag.",
+                "description": "For a door or a window: what it is called on the plan and in the tables of doors and windows, as 'D01' or 'T-001'. Written by its tags ({mark} in the component of an instance whose \"of\" is this object).",
                 "type": "string"
-              },
-              "tag": {
-                "description": "For a door or a window: a tag is drawn beside it on the plan, upright, on the side of its wall it does not open to (a window's outside): a box with its mark, when it has one, over its width × height.",
-                "type": "boolean"
               }
             },
             "required": [

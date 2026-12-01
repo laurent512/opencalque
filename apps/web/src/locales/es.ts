@@ -1511,4 +1511,11 @@ export const es: Record<string, string> = {
   "Copy: take the selection by a point and leave a copy wherever you click": "Copiar: tomar la selección por un punto y dejar una copia en cada clic",
   "Roof over the walls": "Tejado sobre los muros",
   "Select the walls to put a roof over first.": "Seleccione primero los muros sobre los que poner un tejado.",
+  "Mark of the object tagged": "Marca del objeto etiquetado",
+  "Width of the object tagged": "Anchura del objeto etiquetado",
+  "Height of the object tagged": "Altura del objeto etiquetado",
+  "Sill height of the object tagged": "Altura del alféizar del objeto etiquetado",
+  "Name of the object tagged": "Nombre del objeto etiquetado",
+  "Tag of": "Etiqueta de",
+  "It writes the mark and the size of what it is the tag of. Double-click it to change how every tag of its kind looks.": "Escribe la marca y el tamaño de lo que etiqueta. Haga doble clic en ella para cambiar el aspecto de todas las etiquetas de su tipo.",
 }

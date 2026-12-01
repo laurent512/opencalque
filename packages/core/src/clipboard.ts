@@ -6,6 +6,7 @@ import { unionBounds, type Bounds, type Transform, type Vec2 } from './geometry'
 import { frameHeight } from './camera'
 import { moveOps } from './kinds'
 import { linksAt } from './networks'
+import { tagsOf } from './tags'
 import { applyOps, OpError, type Op } from './ops'
 import type { Registry } from './registry'
 import { buildScene, sceneBounds } from './scene'
@@ -36,9 +37,13 @@ export function copyNodes(doc: Document, nodeIds: string[]): Document {
   const joining = linksAt(doc, ends).filter((link) => ends.has(link.from) && ends.has(link.to) && !ends.has(link.id) && link.parent === first.parent)
   for (const link of joining) picked.add(link.id)
   nodes.push(...joining)
+  // So do the tags of the objects copied: a door copied comes with its tag, where it is beside it.
+  const tags = [...ends].flatMap((id) => tagsOf(doc, id)).filter((tag) => !picked.has(tag.id) && tag.parent === first.parent)
+  for (const tag of tags) picked.add(tag.id)
+  nodes.push(...tags)
   // What a view holds (its dimensions, its notes) is copied with it, and needs its layers too.
   held.push(...held.flatMap((n) => (n.type === 'elevation' ? childrenOf(doc, n.id) : [])))
-  const all = [...held, ...joining]
+  const all = [...held, ...joining, ...tags]
   const components = [...new Set(all.flatMap((n) => (n.type === 'instance' ? [n.component] : [])))]
   const layers = new Set(all.flatMap((n) => (n.layer ? [n.layer] : [])))
 

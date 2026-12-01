@@ -1,4 +1,4 @@
-import { cloneOps, hitTest, len, moveOps, sub, wallFollowOps, type Op, type Snap, type Vec2 } from '@opencalque/core'
+import { clonesOps, hitTest, len, moveOps, sub, wallFollowOps, type Op, type Snap, type Vec2 } from '@opencalque/core'
 import { withPaperContents } from '../../actions/clipboard'
 import { registry } from '../../extensions'
 import { t } from '../../i18n'
@@ -39,7 +39,7 @@ function moveAim(c: Canvas, g: GestureOf<'displace'>, world: Vec2, e: MoveKeys):
   const ids = g.ids.filter((id) => before.nodes[id])
   const nodes = ids.map((id) => before.nodes[id])
   const ops = copying(e)
-    ? g.copies.filter((id) => before.nodes[id]).flatMap((id) => cloneOps(before, id, d).ops)
+    ? clonesOps(before, g.copies, d).ops
     : [...nodes.flatMap((n) => moveOps(before, n, d)), ...(e.altKey ? [] : wallFollowOps(before, nodes, d, registry))]
   const status = copying(e) ? t('Copy, {distance} away', { distance: formatLength(len(d)) }) : t('Move by {distance}', { distance: formatLength(len(d)) })
   return { ops, marker: target.marker, link: target.link, to, status }

@@ -1511,4 +1511,11 @@ export const ja: Record<string, string> = {
   "Copy: take the selection by a point and leave a copy wherever you click": "コピー：選択範囲を基点でつかみ、クリックするたびにコピーを置きます",
   "Roof over the walls": "壁の上に屋根",
   "Select the walls to put a roof over first.": "先に屋根を掛ける壁を選択してください。",
+  "Mark of the object tagged": "タグ付け対象の記号",
+  "Width of the object tagged": "タグ付け対象の幅",
+  "Height of the object tagged": "タグ付け対象の高さ",
+  "Sill height of the object tagged": "タグ付け対象の窓台の高さ",
+  "Name of the object tagged": "タグ付け対象の名前",
+  "Tag of": "タグの対象",
+  "It writes the mark and the size of what it is the tag of. Double-click it to change how every tag of its kind looks.": "タグ付けした対象の記号と寸法を表示します。ダブルクリックすると、同じ種類のすべてのタグの見た目を変更できます。",
 }

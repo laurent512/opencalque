@@ -1,4 +1,4 @@
-import { type Bounds, type NodeOf, applyOps, lookedAt, pagesOf, controlSide, linksAt, boundsOf, dist, mountedOn, mountOf, stretchOps, wallAxesBounds, childrenOf, nodePrimitives, rootOf, type Node, type Op, roomAt, enclosedMeasure, wallEndsAt, TEXT_FIELDS } from '@opencalque/core'
+import { type Bounds, type NodeOf, applyOps, lookedAt, pagesOf, controlSide, linksAt, boundsOf, dist, mountedOn, mountOf, stretchOps, wallAxesBounds, childrenOf, nodePrimitives, rootOf, type Node, type Op, roomAt, enclosedMeasure, wallEndsAt, tagsOf, TEXT_FIELDS } from '@opencalque/core'
 import { executeById } from '../../commands'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, EyeOff, Lock, LockOpen } from 'lucide-react'
@@ -9,12 +9,13 @@ import { editComponent } from '../../navigation'
 import { usePrefs } from '../../prefs'
 import { registry } from '../../extensions'
 import { apply, select, useStore } from '../../store'
+import { setTagged } from '../../actions'
 import { toast } from '../../windows'
 import { Field, FieldPair, FocusedSections, FoldingSections, labelOf, ProportionLock, Section, TypeIcon, YesNo } from '../../ui'
 import { formatArea, formatLength, parseLength, unit, unitSuffix } from '../../units'
 import { Sections, type SectionExtra, type Update } from './FieldRow'
 import { AnnotationTool, DimensionTool, GridlineTool, SelectedDimensionStyle } from './dimensions'
-import { CAMERA, commonFields, FIELD_NAMES, fieldsOf, FLOOR, GEOMETRY, REPRESENTATION, SHEET_FIELDS, VIEW_SEES } from './fields'
+import { CAMERA, commonFields, FIELD_NAMES, fieldsOf, FLOOR, GEOMETRY, REPRESENTATION, SHEET_FIELDS, TAG, TAG_ONLY, VIEW_SEES } from './fields'
 import { ModifierStack } from './modifiers'
 import { EverySheet, PaperFormat, PaperTitleBlock } from './paper'
 import { CornerPanel, WallCurve, WallEnds, WallLine, WallMaterial, WallToolMaterial } from './walls'
@@ -37,6 +38,38 @@ function RoomFacts({ node }: { node: Extract<Node, { type: 'room' }> }) {
  * What a switch controls, or what controls a light, each a button that selects it; and how to
  * change that, with the connect tool.
  */
+/** Whether the doors and windows `ids` have a tag on the plan: a tag of the drawing's (a component placed beside each), put down or taken away. */
+function TagOnPlan({ ids }: { ids: string[] }) {
+  const doc = useStore((s) => s.doc)
+  const tagged = ids.map((id) => tagsOf(doc, id).length > 0)
+  const value = tagged.every(Boolean) ? true : tagged.some(Boolean) ? undefined : false
+  return (
+    <div className="field">
+      <span>{t('Tag on plan')}</span>
+      <YesNo value={value} label={t('Tag on plan')} onChange={(on) => setTagged(ids, on)} />
+    </div>
+  )
+}
+
+/** What a tag is the tag of, a button that selects it, and how its look is changed. */
+function TagOf({ tag }: { tag: NodeOf<'instance'> }) {
+  const doc = useStore((s) => s.doc)
+  const object = tag.of ? doc.nodes[tag.of] : undefined
+  return (
+    <>
+      {object && (
+        <div className="field">
+          <span>{t('Tag of')}</span>
+          <button className="text-button" onClick={() => select([object.id])}>
+            {labelOf(doc, object)}
+          </button>
+        </div>
+      )}
+      <p className="hint">{t('It writes the mark and the size of what it is the tag of. Double-click it to change how every tag of its kind looks.')}</p>
+    </>
+  )
+}
+
 function Controls({ node }: { node: Node }) {
   const doc = useStore((s) => s.doc)
   const gives = controlSide(node, registry) === 'out'
@@ -194,6 +227,8 @@ function SelectionStatus({ nodes }: { nodes: Node[] }) {
  */
 function Selection({ nodes }: { nodes: Node[] }) {
   const inTemplate = useStore((state) => { const inside = rootOf(state.doc, state.scope); return inside?.type === 'component' && inside.sheet !== undefined })
+  // Any component may be placed as a tag, whose texts then write what the object tagged says.
+  const inComponent = useStore((state) => rootOf(state.doc, state.scope)?.type === 'component')
   const doc = useStore((s) => s.doc)
   const update: Update = (patch) => apply(nodes.map((node): Op => ({ op: 'update_node', id: node.id, patch: patch(node) })))
   const node = nodes[0]
@@ -230,6 +265,10 @@ function Selection({ nodes }: { nodes: Node[] }) {
     single && node.type === 'paper' && { title: msg('Title block'), before: <PaperTitleBlock node={node} update={update} /> },
     single && node.type === 'paper' && { title: msg('On every sheet'), before: <EverySheet node={node} update={update} /> },
     single && node.type === 'room' && { title: FLOOR, before: <RoomFacts node={node} /> },
+    // A door or a window: whether a tag says its mark and size beside it, after its mark.
+    nodes.every((n) => n.type === 'parametric' && !!registry.parametric.get(n.kind)?.opening) && { title: TAG, after: <TagOnPlan ids={nodes.map((n) => n.id)} /> },
+    // A tag: what it is the tag of.
+    single && node.type === 'instance' && node.of !== undefined && { title: TAG, before: <TagOf tag={node} /> },
     // A view's page is part of what it looks at.
     single && node.type === 'elevation' && pagesOf(doc).length > 1 && { title: VIEW_SEES, before: <LooksAt node={node} /> },
     // A viewpoint is its view: its representation (its frame, how it is drawn), its camera, and what to say of it to an image model.
@@ -287,7 +326,7 @@ function Selection({ nodes }: { nodes: Node[] }) {
                 value=""
                 placeholder={t('A field…')}
                 onChange={(field) => update((n) => ({ text: `${'text' in n ? n.text : ''}{${field}}` }))}
-                options={TEXT_FIELDS.filter((field) => inTemplate || !SHEET_FIELDS.includes(field)).map((field) => ({ value: field, label: t(FIELD_NAMES[field]) }))}
+                options={TEXT_FIELDS.filter((field) => (inTemplate || !SHEET_FIELDS.includes(field)) && (inComponent || !TAG_ONLY.includes(field))).map((field) => ({ value: field, label: t(FIELD_NAMES[field]) }))}
               />
             </label>
             <p className="hint">{t('A field is filled in by the drawing: written {page} in the text, it shows the name of the page it is on.')}</p>

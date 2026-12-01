@@ -157,6 +157,12 @@ export function repairDocument(input: Document): { doc: Document; repairs: strin
       delete nodes[node.id]
       repairs.push(`Link "${node.id}" was removed: it did not join two objects of the drawing ("${node.from}" and "${node.to}").`)
     }
+    // A tag goes with its object, as a link does: one of no object, or of itself, means nothing.
+    if (node.type === 'instance' && node.of !== undefined && (node.of === node.id || !linkable(nodes[node.of]))) {
+      delete nodes[node.id]
+      repairs.push(`Tag "${node.id}" was removed: the object it was the tag of ("${node.of}") is not in the drawing.`)
+      continue
+    }
     if (node.type === 'instance' && nodes[node.component]?.type !== 'component') {
       delete nodes[node.id]
       repairs.push(`Component placement "${node.id}" was removed: its component ("${node.component}") is not in the drawing.`)

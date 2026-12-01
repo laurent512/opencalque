@@ -103,18 +103,20 @@ export function Welcome() {
               <TriangleAlert size={14} />
               {t('Unsaved work from a window that closed unexpectedly')}
             </h3>
-            {lost.map((kept) => (
-              <div key={kept.session} className="welcome-recover-row">
-                <button title={t('Open it as an unsaved drawing')} onClick={() => bringBack(kept)}>
-                  <History size={14} />
-                  <span>{kept.fileName ?? kept.name}</span>
-                  <span className="faint">{new Date(kept.changed).toLocaleString(language())}</span>
-                </button>
-                <IconButton title={t('Throw this unsaved work away')} onClick={() => throwAway(kept)}>
-                  <X size={12} />
-                </IconButton>
-              </div>
-            ))}
+            <div className="welcome-recover-list">
+              {lost.map((kept) => (
+                <div key={kept.session} className="welcome-recover-row">
+                  <button title={t('Open it as an unsaved drawing')} onClick={() => bringBack(kept)}>
+                    <History size={14} />
+                    <span>{kept.fileName ?? kept.name}</span>
+                    <span className="faint">{new Date(kept.changed).toLocaleString(language())}</span>
+                  </button>
+                  <IconButton title={t('Throw this unsaved work away')} onClick={() => throwAway(kept)}>
+                    <X size={12} />
+                  </IconButton>
+                </div>
+              ))}
+            </div>
           </div>
         )}
         <div className="welcome-choices">

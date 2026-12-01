@@ -1,4 +1,4 @@
-import { applyOps, dimensionChainOps, roofOverWalls, extendWallOps, flipWallOps, leavesOf, newId, openingSpan, planDimensions, roomAt, rootOf, sideViews, splitWallOps, trimWallOps, wallContains, wallEndsAt, wallMiddle, wallsIn, type BuildingSide, type Node, type NodeInput, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
+import { applyOps, dimensionChainOps, roofOverWalls, tagOps, tagsOf, untagOps, extendWallOps, flipWallOps, leavesOf, newId, openingSpan, planDimensions, roomAt, rootOf, sideViews, splitWallOps, trimWallOps, wallContains, wallEndsAt, wallMiddle, wallsIn, type BuildingSide, type Node, type NodeInput, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
 import { drawing } from '../canvas/drawing'
 import { flipPatch } from '../canvas/flips'
 import { registry } from '../extensions'
@@ -201,7 +201,7 @@ const NUMBERED_ROW = 1000
 
 /**
  * Gives the selected doors and windows, or all those of the plan when nothing is selected, a mark
- * each and shows it in a tag beside them: each kind numbered apart, after the first letter of its
+ * each and a tag beside those that have none (`tagOps`): each kind numbered apart, after the first letter of its
  * name in the user's language (D01, D02… and W01… in English; T and F in German), down the plan in
  * rows and along each row from left to right, after the highest number of that letter the others of
  * the plan already have. One step of undo.
@@ -225,9 +225,20 @@ export function numberOpenings(): void {
     const ordered = nodes
       .map((node) => ({ node, at: where(node) }))
       .sort((p, q) => Math.round(p.at.y / NUMBERED_ROW) - Math.round(q.at.y / NUMBERED_ROW) || p.at.x - q.at.x || p.at.y - q.at.y)
-    ordered.forEach(({ node }, i) => ops.push({ op: 'update_node', id: node.id, patch: { mark: `${letter}${String(highest + i + 1).padStart(2, '0')}`, tag: true } }))
+    ordered.forEach(({ node }, i) => ops.push({ op: 'update_node', id: node.id, patch: { mark: `${letter}${String(highest + i + 1).padStart(2, '0')}` } }))
   }
+  const { doc } = get()
+  ops.push(...tagOps(doc, chosen.map((node) => node.id), registry, { name: t('Tag'), ...layerHere() }).ops)
   apply(ops)
+}
+
+/** Whether the door or window `id` has a tag on the plan. */
+export const isTagged = (id: string): boolean => tagsOf(get().doc, id).length > 0
+
+/** Puts a tag beside each of the doors and windows `ids` that has none, or takes theirs away. One step of undo. */
+export function setTagged(ids: string[], on: boolean): void {
+  const { doc } = get()
+  apply(on ? tagOps(doc, ids, registry, { name: t('Tag'), ...layerHere() }).ops : untagOps(doc, ids))
 }
 
 /**
