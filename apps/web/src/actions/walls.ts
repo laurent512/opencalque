@@ -1,4 +1,4 @@
-import { applyOps, dimensionChainOps, extendWallOps, flipWallOps, leavesOf, newId, openingSpan, planDimensions, roomAt, rootOf, sideViews, splitWallOps, trimWallOps, wallContains, wallEndsAt, wallMiddle, wallsIn, type BuildingSide, type Node, type NodeInput, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
+import { applyOps, dimensionChainOps, roofOverWalls, extendWallOps, flipWallOps, leavesOf, newId, openingSpan, planDimensions, roomAt, rootOf, sideViews, splitWallOps, trimWallOps, wallContains, wallEndsAt, wallMiddle, wallsIn, type BuildingSide, type Node, type NodeInput, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
 import { drawing } from '../canvas/drawing'
 import { flipPatch } from '../canvas/flips'
 import { registry } from '../extensions'
@@ -177,6 +177,24 @@ function toNumber(): NodeOf<'parametric'>[] {
 }
 
 export const canNumberOpenings = () => toNumber().length > 0
+
+/** The walls to put a roof over: those selected, or else, with nothing selected, all those of the plan being edited. */
+function toRoof(): string[] {
+  const { doc, selection, scope } = get()
+  if (selection.length > 0) return selection.filter((id) => doc.nodes[id]?.type === 'wall')
+  const root = rootOf(doc, scope)
+  return root ? leavesOf(doc, root.id).flatMap((node) => (node.type === 'wall' ? [node.id] : [])) : []
+}
+
+export const canRoofWalls = () => toRoof().length > 0
+
+/** A roof over the walls (`roofOverWalls`): their outer faces boxed, its eaves at the top of the highest. Then selected, to set its shape and overhang. */
+export function roofWalls(): void {
+  const { doc, scope } = get()
+  const roof = roofOverWalls(doc, toRoof(), { parent: scope, ...layerHere() })
+  if (!roof) return toast(t('Select the walls to put a roof over first.'))
+  if (apply(roof.ops)) select([roof.id])
+}
 
 /** How far apart, in mm, two openings may be up the plan and still be numbered as one row, from left to right. */
 const NUMBERED_ROW = 1000

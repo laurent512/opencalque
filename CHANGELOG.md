@@ -7,7 +7,11 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 ## Unreleased
 
 ### New
+- Roofs: Object › Roof over the walls (also in the right-click menu) puts a roof over the selected walls, or every wall of the plan with nothing selected, its ridge along the longer side and its eaves at the top of the walls. Its shape (flat, shed, gable or hip), pitch, overhang and thickness are in its properties; it is resized by its sides and turned like any object, and an L-shaped house takes two. It is drawn dashed and see-through on the plan, over the walls in elevations and sections seen from outside, and in 3D views; the sun casts its shade, and its overhang keeps the sun off the floor behind the windows under it. Earlier versions of the app show a roof as an unknown object.
 - The Copy tool (`Shift+D`, beside Move in the toolbar) copies the selection as Move does with Ctrl held, without holding it: click the point to copy it by, then each click leaves a copy there, until Esc. A length and an angle can be typed, as for Move.
+
+### Fixed
+- The shade the sun casts of what narrows as it rises, as a hood's canopy, is that of its shape: it was cast as if it were as wide at its top as at its foot.
 
 ## 2.8.1 — 2026-12-01
 

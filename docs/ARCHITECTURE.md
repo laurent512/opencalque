@@ -75,6 +75,7 @@ packages/core/src            No UI and no DOM: compiled without the DOM's or Nod
   stretch.ts      Making a selection wider or higher by its far side, walls keeping their thickness; the box of wall axes.
   clearances.ts   Temporary dimensions: how far the one thing selected stands from the walls around it, and moving it to a distance typed.
   rooms.ts        roomAt: the floor the walls around a point leave.
+  roofs.ts        roofOverWalls: a roof (an object of the built-in extension) fitted over walls.
   elevation.ts    Elevations: the face of a wall seen from in front, drawn from the plan; following the wall.
   camera.ts, massing.ts, perspective.ts   Viewpoints: the mark on the plan, the plan raised to its heights as solids, what is in view said in words.
   sun.ts, sunlight.ts, sunmark.ts   The sun: where it is in the sky at a moment on the site's clocks, the shade it casts on the plan and the floors it lights, and how a sun is drawn there.
@@ -92,7 +93,7 @@ packages/core/src            No UI and no DOM: compiled without the DOM's or Nod
 packages/core/test/   One file per area; format.test.ts (versions, repairs, ops), scale.test.ts (large plans),
                       ops-out.test.ts (the operations a helper returns make what it returns).
 packages/ext-architecture/src   The built-in extension, one file per kind of object: openings (door, window), stairs,
-                      bathroom, kitchen, furniture (corner sofa, banquette), heating (radiator, heat pump, gas boiler, water heater, fireplace), compass; shared.ts; index.ts registers them and a command.
+                      bathroom, kitchen, furniture (corner sofa, banquette), heating (radiator, heat pump, gas boiler, water heater, fireplace), roof, compass; shared.ts; index.ts registers them and a command.
 packages/warehouse   What ships besides code: components/ (the libraries `pnpm warehouse` generates), extensions/
                       (declarative JSON), and standardRegistry(): the built-in extension and every bundled one.
 packages/cli/src      cli.ts (draws with standardRegistry), mcp.ts (the MCP server, which the desktop app bundles), mcp-files.ts (the server on files), render.ts (PNG with no browser), fonts.ts (where the fonts are, in a checkout or the npm package), schemas.ts (the published JSON Schemas), build-package.ts (the npm package), build-site.ts (the pages around the web editor), build-warehouse.ts, warehouse-gallery.ts, build-example.ts
@@ -710,7 +711,20 @@ Asked for in #48, designed with the owner in November 2026. **Where the building
 
 **In a 3D view** (`render.ts`) the sun the view is lit by (`cameraSun`) takes the place of its light of its own: a directional light from the sun casting a shadow map fitted round the solids and as far again as their shade reaches (up to 30 m), made again only when the sun or the solids change (`shadowMap.autoUpdate` off), soft (PCF); glass casts none. Shaded, it is light; in lines, the shade is laid over the white as a grey (`shadowed`), on the nearest faces only (a pass of their depth, then `ShadowMaterial` at equal depth). With the sun down, the view has only the sky. The picture a viewpoint keeps is made again when its sun changes.
 
+A solid that narrows as it rises (`upper`) from a convex foot shades the hull of where its foot's shade and its top's fall, which is exact for it (a roof's slopes, a hood's canopy); before roofs it was swept whole from its bottom to its top, which cast a gable's eaves as high as its ridge. What counts as standing under a ceiling, cut only out of the sunlit floors, is an object whose middle is under one and whose bottom is below it: a roof over the rooms, from the top of the walls up, shades the ground outside, and the floors behind the windows under its overhang.
+
 Not done yet: what the sun lights on walls and furniture in plan (only floors and the ground), the hours of sun a room gets over a day, the north arrow following a page's `north`, the shade between floors (pages), the sun in what models are told (`drawingGuide`) and a tool of theirs for it, and the description of a viewpoint saying its light.
+
+### Roofs (`roofs.ts`, `roof.ts` in the built-in extension)
+
+Asked for in #39 and #63, designed with the owner in December 2026. **A roof is an object of the built-in extension (`arch.roof`), over a rectangle** (the owner's choice, against a node type of its own over any outline, which would have needed a new version of the format and a straight skeleton for hips over any plan): its insertion point a corner of the walls' outer faces, its `width` along its own X (a gable's or a hip's ridge), its `depth` along its own Y, its `shape` (Gable, Hip, Shed, Flat), `pitch` in degrees, `overhang` past the walls all round and `thickness`, its eaves as high above the floor as its `z`, the top of the walls. Its kind says so (`standsAt`, 2500, what `heightAboveFloor` gives an object that says no `z`), so that one placed from the library stands on walls of the usual height, and Properties shows it as its Height above floor, which an elevation drags as any object's. An L-shaped house takes two roofs, overlapping: right in 3D and in the shade, each drawn with its own lines on the plan.
+
+- **Fitted over walls** by `roofOverWalls`: the smallest rectangle round their outer faces (`wallParallel` on each side, `wallSides`), turned the way one of the straight walls runs, its width the longer side, its `z` the highest of their heights, its overhang `ROOF_OVERHANG`. The editor's command is Roof over the walls (`wall.roof`, Object menu and right-click menu): the walls selected, or every wall of the plan with nothing selected, as Number the doors and windows does; the roof is then selected.
+- **On the plan** it is drawn as what is overhead is (the owner's choice), dashed and see-through: the eaves as one open line all round (not a closed shape, which an object backs in white and which takes a click anywhere inside, `objectBacking`, `insidePrimitive`), the ridge, the hips, a shed's slope by an arrow down it. The walls and rooms under it are seen and picked; it is picked by its lines.
+- **In 3D** (`solids`): the edge of its eaves, a slab as thick as the roof, then its slopes, a slab narrowing to its ridge (`upper`, point for point with its eaves: to a line for a gable or a hip, to its high edge for a shed). Its eaves are level with the top of the walls, which keeps the roof out of the rooms under it; the overhang is not sloped below that.
+- **In elevations** it is what stands in view (`front`, `back`, `side`: its eaves' edge and slopes from its long side, a gable or hip end from its end), so a view from outside and a section across the house show it over the walls. A view whose line has both its ends under it (`overhead`, its walls' rectangle on its plan: a view of a room's wall) does not draw it; a section that cuts it draws it as seen, not cut.
+
+Not done yet: roofs over any outline (an L or a T as one roof, its valleys found), dormers and skylights cut into them, a roof cut in a section, the ceilings of the top floor following its slopes, and its area and the length of its eaves in the tables of quantities.
 
 ### Clearances: temporary dimensions (`clearances.ts`)
 

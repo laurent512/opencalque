@@ -28,6 +28,7 @@ const ON_SELECTION = [
   null,
   'edit.selectSimilar',
   'opening.number',
+  'wall.roof',
   null,
   'edit.group',
   'edit.ungroup',

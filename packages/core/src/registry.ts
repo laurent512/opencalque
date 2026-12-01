@@ -147,6 +147,18 @@ export interface ParametricKind {
    */
   mount?: Mount
   /**
+   * How high above the floor it stands, in mm, when the object does not say (`z`): a roof, on top
+   * of walls of the usual height. Left out, it stands on the floor (or, fixed on a wall, at its
+   * `mount`'s height).
+   */
+  standsAt?: number
+  /**
+   * The outline on its plan, in its own coordinates, of what it is over: a roof, the walls it
+   * covers. A view whose line has both its ends inside it is taken under it, a view of a room's
+   * wall, and does not draw it; one from outside, or a section across the whole, does.
+   */
+  overhead?(props: Record<string, any>): Vec2[]
+  /**
    * The length parameter that is its size along its own X axis, from its insertion point: a door's
    * or a window's width. With it, the object is stretched on the canvas by the two ends of that
    * size, each moving alone, rather than scaled as a whole.

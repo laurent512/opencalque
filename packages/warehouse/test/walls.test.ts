@@ -19,6 +19,8 @@ const NOT_AGAINST_WALLS: Record<string, string[]> = {
   'in a corner': ['arch.sofa.corner'],
   'on the ceiling': ['elec.light', 'elec.pendant', 'elec.spot', 'elec.strip', 'elec.junction', 'elec.smoke', 'elec.fan', 'elec.motion'],
   'notes on the drawing': ['arch.compass', 'note.north', 'note.scalebar', 'note.level'],
+  // Over the walls, on their top, reaching past them all round: Roof over the walls fits it to them.
+  'over the walls': ['arch.roof'],
 }
 
 const registry = standardRegistry()

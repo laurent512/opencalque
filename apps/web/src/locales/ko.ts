@@ -1509,4 +1509,6 @@ export const ko: Record<string, string> = {
   "Click the point to copy it by: a corner, a middle, a centre": "기준점을 클릭: 모서리, 중간점, 중심",
   "Click where that point goes: each click leaves a copy there": "그 점을 놓을 곳을 클릭: 클릭할 때마다 복사본을 남깁니다",
   "Copy: take the selection by a point and leave a copy wherever you click": "복사: 선택 항목을 한 점으로 잡아 클릭할 때마다 복사본을 놓습니다",
+  "Roof over the walls": "벽 위에 지붕",
+  "Select the walls to put a roof over first.": "먼저 지붕을 얹을 벽을 선택하세요.",
 }

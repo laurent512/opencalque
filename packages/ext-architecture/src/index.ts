@@ -6,6 +6,7 @@ import { fireplace, gasBoiler, heatPump, radiator, waterHeater } from './heating
 import { bedsideTable, chestOfDrawers, wardrobe } from './bedroom'
 import { baseUnit, dishwasher, fridge, hob, hood, sink, splashback, tallUnit, wallCabinet, washingMachine, worktop } from './kitchen'
 import { door, windowKind } from './openings'
+import { roof } from './roof'
 import { pt } from './shared'
 import { lStair, spiralStair, straightStair, uStair } from './stairs'
 import { translations } from './translations'
@@ -14,7 +15,7 @@ import { translations } from './translations'
  * Bundled extension, and the reference for writing one: it depends only on @opencalque/core and
  * contributes doors, windows, stairs, washbasins, a bathtub, toilets, a shower tray and its
  * fittings, the kitchen (units, worktop, hob, sink, appliances, hood, splashback), bedroom
- * furniture, a corner sofa, a banquette, heating (a radiator, a heat pump's outdoor unit, a gas boiler, a water heater, a fireplace), and one command.
+ * furniture, a corner sofa, a banquette, heating (a radiator, a heat pump's outdoor unit, a gas boiler, a water heater, a fireplace), roofs, and one command.
  * Furniture and appliances draw themselves in elevations, from in front and from the side
  * (`front`, `side`, in fronts.ts).
  *
@@ -51,6 +52,8 @@ export const architecture: Extension = {
     for (const kind of [sofa('arch.sofa', 'Sofa', 1600, 2), sofa('arch.armchair', 'Armchair', 850, 1), chair, highChair, banquette, desk, officeChair]) api.registerParametric(kind)
     for (const kind of [radiator, heatPump, gasBoiler, waterHeater, fireplace]) api.registerParametric(kind)
     api.registerParametric(compass)
+    // Over the walls, at their top: it stands against none.
+    api.registerParametric(roof)
 
     api.registerCommand({
       id: 'arch.room',

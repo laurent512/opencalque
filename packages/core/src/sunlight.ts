@@ -142,11 +142,18 @@ function hull(points: Path): Path {
   return [...half(sorted), ...half([...sorted].reverse())]
 }
 
-/** The ground a solid shades: its outline swept from where its bottom's shade falls to where its top's does. */
+/**
+ * The ground a solid shades: its outline swept from where its bottom's shade falls to where its
+ * top's does. One that narrows as it goes up (`upper`: a roof's slopes, a hood's canopy) from a
+ * convex outline is the hull of its foot and its top, and so is its shade: the hull of where each
+ * falls. Sweeping its foot to the top's height would cast a gable's eaves as high as its ridge.
+ */
 function sweep(solid: Solid, push: Vec2): Path[] {
   const bottom = Math.max(0, solid.bottom)
   const low = { x: push.x * bottom, y: push.y * bottom }
   const high = { x: push.x * solid.top, y: push.y * solid.top }
+  const foot = toPath(solid.outline)
+  if (solid.upper && solid.upper.length === solid.outline.length && foot.length >= 3 && convex(foot)) return [hull([...moved(foot, low), ...moved(toPath(solid.upper), high)])]
   const outlines = [solid.outline, ...(solid.upper ? [solid.upper] : [])].map(toPath).filter((path) => path.length >= 3)
   return outlines.flatMap((path) => {
     if (convex(path)) return [hull([...moved(path, low), ...moved(path, high)])]
@@ -289,10 +296,11 @@ export function sunlight(doc: Document, pageId: string, registry: Registry, towa
     // could be taken so too, but testing which are made it slower.)
     const enclosing = ceilings
     const boxes = enclosing.map((solid) => boundsOfPoints(solid.outline)!)
+    // Only what starts below the ceiling over it: a roof over the rooms shades the ground outside.
     const indoors = (solid: Solid) => {
       if (solid.role !== 'object') return false
       const centre = middleOf(solid.outline)
-      return enclosing.some((around, i) => boundsContainPoint(boxes[i], centre) && pointInPolygon(centre, around.outline))
+      return enclosing.some((around, i) => solid.bottom < around.bottom && boundsContainPoint(boxes[i], centre) && pointInPolygon(centre, around.outline))
     }
     const shade = unite(casting.filter((solid) => !indoors(solid)).flatMap((solid) => sweep(solid, push)))
     let lit = inside.length > 0 ? clippedPaths(inside, shade, ClipperLib.ClipType.ctDifference) : []

@@ -1509,4 +1509,6 @@ export const zh: Record<string, string> = {
   "Click the point to copy it by: a corner, a middle, a centre": "点击基点：角点、中点或中心",
   "Click where that point goes: each click leaves a copy there": "点击该点要放置的位置：每次点击都会在此处留下一个副本",
   "Copy: take the selection by a point and leave a copy wherever you click": "复制：以一个基点拾取所选对象，每次点击都留下一个副本",
+  "Roof over the walls": "在墙上加屋顶",
+  "Select the walls to put a roof over first.": "请先选择要加屋顶的墙。",
 }

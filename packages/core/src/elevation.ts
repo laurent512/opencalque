@@ -1110,6 +1110,19 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
   const depthOn = (outline: Vec2[]) => (s: number) => sightDepth(outline, s, along, off)
   // The part of an outline on the plan that the view sees, for knowing how far it is.
   const seenOf = (points: Vec2[]) => clipConvex(convexHull(points), seenArea(node))
+  // Whether the view is taken from under what is over the walls (`overhead`: a roof), both ends of
+  // its line inside it, as a view of a room's wall is: it does not see it.
+  const under = (leaf: NodeOf<'parametric'>) => {
+    const kind = registry.parametric.get(leaf.kind)
+    if (!kind?.overhead) return false
+    let outline: Vec2[]
+    try {
+      outline = kind.overhead(registry.resolveProps(kind, leaf.props)).map((p) => applyTransform(p, leaf))
+    } catch {
+      return false
+    }
+    return outline.length >= 3 && pointInPolygon(node.a, outline) && pointInPolygon(node.b, outline)
+  }
 
   // The faces it sees, each with its doors and windows and what is fixed on it: every face turned
   // towards it beyond its line, up to its far side (the face of an elevation), as far as it is between
@@ -1241,7 +1254,7 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
   // outlined, so that nothing fixed on a face behind is hidden; a wall in front of one hides it.
   for (const leaf of drawnBy ? everythingIn(doc, rootOf(doc, node.parent)?.id ?? '') : []) {
     if ((leaf.type !== 'instance' && leaf.type !== 'parametric') || !shownOnPlan(doc, leaf)) continue
-    if (leaf.type === 'parametric' && (mountOf(leaf, registry)?.on === 'wall' || openingSpan(leaf, registry))) continue
+    if (leaf.type === 'parametric' && (mountOf(leaf, registry)?.on === 'wall' || openingSpan(leaf, registry) || under(leaf))) continue
     let tall: number | undefined
     let looks: Primitive[] | null = null
     // On the floor, unless it is raised: its underside that high.

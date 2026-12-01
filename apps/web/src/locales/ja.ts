@@ -1509,4 +1509,6 @@ export const ja: Record<string, string> = {
   "Click the point to copy it by: a corner, a middle, a centre": "基点をクリック：角、中点、中心",
   "Click where that point goes: each click leaves a copy there": "その点を置く位置をクリック：クリックごとにコピーを残します",
   "Copy: take the selection by a point and leave a copy wherever you click": "コピー：選択範囲を基点でつかみ、クリックするたびにコピーを置きます",
+  "Roof over the walls": "壁の上に屋根",
+  "Select the walls to put a roof over first.": "先に屋根を掛ける壁を選択してください。",
 }

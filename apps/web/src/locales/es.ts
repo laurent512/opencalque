@@ -1509,4 +1509,6 @@ export const es: Record<string, string> = {
   "Click the point to copy it by: a corner, a middle, a centre": "Haga clic en el punto por el que copiarlo: una esquina, un punto medio, un centro",
   "Click where that point goes: each click leaves a copy there": "Haga clic donde va ese punto: cada clic deja ahí una copia",
   "Copy: take the selection by a point and leave a copy wherever you click": "Copiar: tomar la selección por un punto y dejar una copia en cada clic",
+  "Roof over the walls": "Tejado sobre los muros",
+  "Select the walls to put a roof over first.": "Seleccione primero los muros sobre los que poner un tejado.",
 }

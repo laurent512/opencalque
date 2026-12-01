@@ -1509,4 +1509,6 @@ export const tr: Record<string, string> = {
   "Click the point to copy it by: a corner, a middle, a centre": "Kopyalama için temel noktaya tıklayın: bir köşe, bir orta nokta, bir merkez",
   "Click where that point goes: each click leaves a copy there": "O noktanın gideceği yere tıklayın: her tıklama oraya bir kopya bırakır",
   "Copy: take the selection by a point and leave a copy wherever you click": "Kopyala: seçimi bir noktasından tutun ve her tıklamada bir kopya bırakın",
+  "Roof over the walls": "Duvarların üzerine çatı",
+  "Select the walls to put a roof over first.": "Önce üzerine çatı konacak duvarları seçin.",
 }
