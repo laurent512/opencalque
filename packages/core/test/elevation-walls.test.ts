@@ -29,6 +29,14 @@ describe('a wall edited in an elevation', () => {
     expect(elevationWallEdgeAt(viewOf(doc), doc, registry, { x: 3000, y: 9000 }, 20)).toBeNull()
   })
 
+  it('finds a wall across the view, in front of the face, by its top only: its sides are its thickness', () => {
+    // A wall from the north wall down to the view's line and past it, across the view at x = 3000: the view cuts it.
+    const doc = applyOps(room(), [add({ type: 'wall', id: 'cross', a: { x: 3000, y: 0 }, b: { x: 3000, y: 2000 }, thickness: 100, height: 2600 })])
+    expect(elevationWallEdgeAt(viewOf(doc), doc, registry, { x: 3000, y: 10000 - 2600 }, 20)).toMatchObject({ edge: 'top', seen: { wall: { id: 'cross' }, across: true } })
+    // Its side, 50 from its middle, is not an edge to drag: what is there is the face behind it, which has none there.
+    expect(elevationWallEdgeAt(viewOf(doc), doc, registry, { x: 3050, y: 9000 }, 10)).toBeNull()
+  })
+
   it('takes the height its top is dragged to, by tens of millimetres', () => {
     const doc = room()
     const { seen } = elevationWallEdgeAt(viewOf(doc), doc, registry, { x: 3000, y: 7500 }, 20)!

@@ -962,6 +962,8 @@ export interface ElevationWall {
   height: number
   /** Which end of the wall is at the face's left (the start of the view) and which at its right. */
   left: 'a' | 'b'
+  /** Seen from its end or cut through, in front of the faces: its sides there are its thickness, not its ends, and only its top is dragged. */
+  across?: boolean
 }
 
 /** What a view draws, laid out in its own coordinates: as large as the plan, from its origin. */
@@ -994,7 +996,7 @@ function laid(view: Elevation, doc: Document, registry: Registry): Laid {
   const { x: _x, y: _y, scale: _scale, name: _name, order: _order, ...seeing } = view
   const key = JSON.stringify(seeing)
   const last = lastLaid.get(view.id)
-  const keep = last && last.registry === registry && last.key === key && span('view: unchanged?', () => unchangedFor(last.doc, doc, view))
+  const keep = last && last.registry === registry && last.key === key && span('view: unchanged?', () => unchangedFor(last.doc, doc, view, registry))
   count(keep ? 'view kept' : 'view laid out again')
   found = keep ? last.laid : span('view: lay out', () => layoutAtPlanScale({ ...view, x: 0, y: 0 }, doc, registry))
   views.set(view, found)
@@ -1013,7 +1015,22 @@ const OBJECT_REACH = 8000
  * show, on another page, or (a wall, an object) out of reach of what the view sees. A group or a
  * component that changed counts as near, as what it holds may be anywhere.
  */
-function unchangedFor(before: Document, after: Document, view: Elevation): boolean {
+/** How far past what it draws on its plan an object may be shown by a view, in mm: a wall's thickness and more. */
+const DRAWN_MARGIN = 500
+
+/** Where each object is drawn on its plan, kept by its node (which every change of it replaces): what a view is told it may show. */
+const drawnBoxes = new WeakMap<Node, Bounds | null>()
+
+/** The box an object draws on its plan, or null when it draws nothing (or nothing can say). */
+function drawnBox(node: Node, doc: Document, registry: Registry): Bounds | null {
+  if (drawnBoxes.has(node)) return drawnBoxes.get(node)!
+  const prims = drawnBy ? drawnBy(node, doc, registry) : []
+  const box = prims.reduce<Bounds | null>((all, p) => unionBounds(all, primitiveBounds(p)), null)
+  drawnBoxes.set(node, box)
+  return box
+}
+
+function unchangedFor(before: Document, after: Document, view: Elevation, registry: Registry): boolean {
   if (before === after) return true
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
     if (key !== 'nodes' && (before as Record<string, unknown>)[key] !== (after as Record<string, unknown>)[key]) return false
@@ -1031,6 +1048,11 @@ function unchangedFor(before: Document, after: Document, view: Elevation): boole
       const reach = node.thickness + Math.abs(node.bulge ?? 0) + ON_FACE
       return near({ minX: Math.min(node.a.x, node.b.x) - reach, maxX: Math.max(node.a.x, node.b.x) + reach, minY: Math.min(node.a.y, node.b.y) - reach, maxY: Math.max(node.a.y, node.b.y) + reach })
     }
+    // An object counts by what it draws on its plan (a lintel across one room is not near the view of
+    // another), grown by `DRAWN_MARGIN` for what a view takes past what it sees (a door in the middle of its
+    // wall, behind the face); one that draws nothing, by its reach.
+    const box = node.type === 'parametric' || node.type === 'instance' ? drawnBox(node, doc, registry) : null
+    if (box) return near({ minX: box.minX - DRAWN_MARGIN, maxX: box.maxX + DRAWN_MARGIN, minY: box.minY - DRAWN_MARGIN, maxY: box.maxY + DRAWN_MARGIN })
     const at = node as unknown as Vec2
     return near({ minX: at.x - OBJECT_REACH, maxX: at.x + OBJECT_REACH, minY: at.y - OBJECT_REACH, maxY: at.y + OBJECT_REACH })
   }
@@ -1074,6 +1096,7 @@ export function elevationWallEdgeAt(view: Elevation, doc: Document, registry: Re
     const { box } = seen
     if (p.x < box.minX - reach || p.x > box.maxX + reach || p.y < box.minY - reach || p.y > box.maxY + reach) continue
     if (Math.abs(p.y - box.minY) <= reach) return { seen, edge: 'top' }
+    if (seen.across) continue
     if (Math.abs(p.x - box.minX) <= reach) return { seen, edge: 'left' }
     if (Math.abs(p.x - box.maxX) <= reach) return { seen, edge: 'right' }
   }
@@ -1302,11 +1325,14 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
       inWay.push({ wall, from: taken[0], to: taken[1], depth: () => 0, height })
       continue
     }
+    seenWalls.push({ wall, box: { minX: node.x + taken[0], maxX: node.x + taken[1], minY: node.y - height, maxY: node.y }, height, left: 'a', across: true })
     const [bottom, top] = heightsOf(kind, registry.resolveProps(kind, through!.node.props), height)
     for (const [h0, h1] of ([[0, bottom], [top, height]] as [number, number][]).filter(([h0, h1]) => h1 - h0 > 1)) {
       layers.push({ from: taken[0], to: taken[1], depth: () => 0, prims: [{ kind: 'path', points: box(taken[0], taken[1], h0, h1), closed: true, fill: WALL_GREY, own: true }] })
     }
   }
+  // Those in front of the faces, cut or in the way, can have their height set by their top, as a face can.
+  for (const piece of inWay) seenWalls.push({ wall: piece.wall, box: { minX: node.x + piece.from, maxX: node.x + piece.to, minY: node.y - piece.height, maxY: node.y }, height: piece.height, left: 'a', across: true })
   // Walls joined to one another are one mass: where they are both in front of the faces, cut or in
   // the way, side by side or one in front of the other, they are drawn as one, with no line where they meet.
   for (const run of joinedRuns(inWay)) {
