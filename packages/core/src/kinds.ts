@@ -3,7 +3,7 @@ import { add, applyTransform, besidePath, centroid, curveOf, dist, inverseTransf
 import { fadeColor, resolveColor } from './colors'
 import { DIMENSION_MARKER_SIZE, DIMENSION_TEXT_SIZE, styledDimension } from './dimensions'
 import { fillFields } from './fields'
-import { tagValues, type TagField } from './tags'
+import { tagLeader, tagOfValues, type TagField } from './tags'
 import { formatFeetInches } from './imperial'
 import { applyModifiers, movedModifiers, HATCH_INK, HATCH_WEIGHT, patternStrokes } from './modifiers'
 import { patternPitch, type HatchLaid } from './patterns'
@@ -1243,13 +1243,14 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
       if (component?.type !== 'component') return placeholder('missing component').map((p) => transformPrimitive(p, node))
       // What the component draws without a colour of its own takes that of the layer it is placed on.
       const placed = node.layer === undefined ? undefined : resolveColor(ctx.doc, ctx.doc.layers[node.layer]?.color)
-      // A tag writes what the object it is the tag of says; one whose object is gone writes nothing there.
-      const tagged = node.of ? (ctx.doc.nodes[node.of] ? tagValues(ctx.doc, ctx.doc.nodes[node.of], ctx.registry) : { name: '', width: '', height: '', sill: '' }) : ctx.tagged
+      // A tag writes what the object it is the tag of says (`tagOfValues`), and may point at it (`tagLeader`).
+      const tagged = node.of ? tagOfValues(ctx.doc, node, ctx.registry) : ctx.tagged
       const inner = { ...ctx, depth: ctx.depth + 1, ink: placed ?? ctx.ink, tagged }
-      return childrenOf(ctx.doc, component.id)
+      const drawn = childrenOf(ctx.doc, component.id)
         .filter((child) => isVisible(ctx.doc, child))
         .flatMap((child) => nodePrimitives(child, inner))
         .map((p) => transformPrimitive(p, node))
+      return node.of ? [...drawn, ...tagLeader(ctx.doc, node, drawn, ctx.registry)] : drawn
     },
     move: moveXY,
     snapPoints: (node) => [{ x: node.x, y: node.y }],

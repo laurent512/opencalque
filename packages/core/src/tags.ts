@@ -1,5 +1,6 @@
 import { componentsOf, layerIn, newId, orderAfter } from './document'
-import { add, applyTransform, dist, norm, scale, sub, type Vec2 } from './geometry'
+import { add, applyTransform, dist, norm, scale, sub, unionBounds, type Bounds, type Vec2 } from './geometry'
+import { primitiveBounds, type Primitive } from './primitives'
 import { formatFeetInches } from './imperial'
 import type { NodeInput, Op } from './ops'
 import type { Registry } from './registry'
@@ -25,16 +26,17 @@ export function tagLength(mm: number, drawing: DrawingSettings = {}): string {
 }
 
 /**
- * What the fields of a tag of `node` say: its name (a door's or a window's mark, D01: none written
- * for one of no name of its own), its width (a door's or a window's opening, else its box's), its
+ * What the fields of a tag of `node` say: its name (a door's or a window's mark, D01; for one of no
+ * name of its own, its kind's, in `language` when given, as it is listed), its width (a door's or a window's opening, else its box's), its
  * height and its sill (a window's height above the floor), in the drawing's way of writing lengths.
  * A field it has nothing for is empty.
  */
-export function tagValues(doc: Document, node: Node, registry: Registry): Record<TagField, string> {
+export function tagValues(doc: Document, node: Node, registry: Registry, language?: string): Record<TagField, string> {
   const values: Record<TagField, string> = { name: node.name?.trim() ?? '', width: '', height: '', sill: '' }
   if (node.type !== 'parametric') return values
   const kind = registry.parametric.get(node.kind)
   if (!kind) return values
+  values.name ||= (language ? registry.translations[language]?.[kind.label] : undefined) ?? kind.label
   let props: Record<string, any>
   try {
     props = registry.resolveProps(kind, node.props)
@@ -48,6 +50,38 @@ export function tagValues(doc: Document, node: Node, registry: Registry): Record
   values.height = length(Number(props.height) || kind.height?.(props))
   if (kind.sill) values.sill = length(Number(props[kind.sill]))
   return values
+}
+
+/** What a tag writes: what the object it is the tag of says, in its language; nothing for one whose object is gone. */
+export function tagOfValues(doc: Document, tag: NodeOf<'instance'>, registry: Registry): Record<TagField, string> {
+  const object = tag.of ? doc.nodes[tag.of] : undefined
+  return object ? tagValues(doc, object, registry, tag.language) : { name: '', width: '', height: '', sill: '' }
+}
+
+/**
+ * The arrow of a tag that has one (`leader`), in the drawing's coordinates: from the edge of what
+ * the tag draws (`drawn`, placed) to its object's anchor, the middle of a door's or a window's
+ * opening, an arrowhead there as a note's leader has. None when the object is under the tag.
+ */
+export function tagLeader(doc: Document, tag: NodeOf<'instance'>, drawn: Primitive[], registry: Registry): Primitive[] {
+  const object = tag.leader && tag.of ? doc.nodes[tag.of] : undefined
+  const to = object && anchorOf(object, registry)
+  const box = drawn.map(primitiveBounds).reduce<Bounds | null>((all, one) => (one ? (all ? unionBounds(all, one) : one) : all), null)
+  if (!to || !box || (to.x > box.minX && to.x < box.maxX && to.y > box.minY && to.y < box.maxY)) return []
+  const centre = { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 }
+  const d = sub(to, centre)
+  // Where the way from its middle to the object leaves the box.
+  const reach = Math.min(d.x === 0 ? Infinity : (box.maxX - box.minX) / 2 / Math.abs(d.x), d.y === 0 ? Infinity : (box.maxY - box.minY) / 2 / Math.abs(d.y))
+  const from = add(centre, scale(d, reach))
+  if (dist(from, to) < TAG_TEXT) return []
+  const way = norm(sub(to, from))
+  const size = TAG_TEXT * 0.8
+  const back = sub(to, scale(way, size))
+  const wing = scale({ x: -way.y, y: way.x }, size * 0.3)
+  return [
+    { kind: 'path', points: [from, back] },
+    { kind: 'path', closed: true, fill: 'stroke', points: [to, add(back, wing), sub(back, wing)] },
+  ]
 }
 
 /** How large the tag that ships is drawn, in mm of the drawing: its box, two rows, and its words. */
@@ -113,9 +147,10 @@ export const tagsOf = (doc: Document, id: string): NodeOf<'instance'>[] => tagsB
 /**
  * Tags for the objects `ids` that have none: placements of the component the latest tag of the
  * drawing is of (a tag drawn in a look of one's own is used again), else of the tag that ships,
- * made then and called `name`, each where `tagPlace` puts it, on `layer`, beside its object.
+ * made then and called `name`, each where `tagPlace` puts it, on `layer`, beside its object, naming
+ * an object of no name of its own in `language` (`tagValues`).
  */
-export function tagOps(doc: Document, ids: string[], registry: Registry, { name, layer }: { name: string; layer?: string }): { ops: Op[]; tags: string[] } {
+export function tagOps(doc: Document, ids: string[], registry: Registry, { name, layer, language }: { name: string; layer?: string; language?: string }): { ops: Op[]; tags: string[] } {
   const objects = ids.map((id) => doc.nodes[id]).filter((node): node is NodeOf<'parametric'> => node?.type === 'parametric' && tagsOf(doc, node.id).length === 0)
   if (objects.length === 0) return { ops: [], tags: [] }
   const ops: Op[] = []
@@ -131,7 +166,7 @@ export function tagOps(doc: Document, ids: string[], registry: Registry, { name,
     const at = tagPlace(doc, object, registry)
     const round = (n: number) => Math.round(n * 10) / 10
     const on = layerIn(doc, object.parent, object.layer ?? layer)
-    ops.push({ op: 'add_node', node: { type: 'instance', id, parent: object.parent, component, x: round(at.x), y: round(at.y), of: object.id, ...(on ? { layer: on } : {}) } as NodeInput })
+    ops.push({ op: 'add_node', node: { type: 'instance', id, parent: object.parent, component, x: round(at.x), y: round(at.y), of: object.id, ...(on ? { layer: on } : {}), ...(language && language !== 'en' ? { language } : {}) } as NodeInput })
     return id
   })
   return { ops, tags }

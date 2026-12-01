@@ -2,7 +2,7 @@ import { applyOps, dimensionChainOps, roofOverWalls, tagOps, extendWallOps, flip
 import { drawing } from '../canvas/drawing'
 import { flipPatch } from '../canvas/flips'
 import { registry } from '../extensions'
-import { t } from '../i18n'
+import { language, t } from '../i18n'
 import { apply, layerHere, select, selectCorner, useStore } from '../store'
 import { unit } from '../units'
 import { toast } from '../windows'
@@ -228,7 +228,7 @@ export function numberOpenings(): void {
     ordered.forEach(({ node }, i) => ops.push({ op: 'update_node', id: node.id, patch: { name: `${letter}${String(highest + i + 1).padStart(2, '0')}` } }))
   }
   const { doc } = get()
-  ops.push(...tagOps(doc, chosen.map((node) => node.id), registry, { name: t('Tag'), ...layerHere() }).ops)
+  ops.push(...tagOps(doc, chosen.map((node) => node.id), registry, { name: t('Tag'), ...layerHere(), language: language() }).ops)
   apply(ops)
 }
 

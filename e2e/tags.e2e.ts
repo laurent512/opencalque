@@ -36,16 +36,22 @@ test('a door is tagged with the tag tool, its tag shown before the click, and th
   const [tag] = tagsIn(nodes)
   expect(tag).toMatchObject({ of: 'd', layer: 'layer_1' })
   expect(nodes[tag.component]).toMatchObject({ type: 'component', name: 'Tag' })
+  // Selected, it may point at its door with an arrow.
+  await page.keyboard.press('v')
+  await objectRows(page).filter({ hasText: 'Tag' }).click()
+  await page.getByRole('radiogroup', { name: 'Arrow to it' }).getByRole('radio', { name: 'Yes' }).click()
+  expect(tagsIn(await saved(page, 2))[0].leader).toBe(true)
+  // Moved away from it, up the plan, the arrow shows the way back to it.
+  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowUp')
   await canvas(page).screenshot({ path: test.info().outputPath('tag.png') })
   // The door moved along its wall by a step, the tag goes as far.
-  await page.keyboard.press('v')
   await objectRows(page).filter({ hasText: 'D01' }).click()
   await page.keyboard.press('ArrowRight')
-  nodes = await saved(page, 2)
+  nodes = await saved(page, 3)
   const step = nodes.d.x - 2000
   expect(step).toBeGreaterThan(0)
   expect(tagsIn(nodes)[0].x).toBeCloseTo(tag.x + step, 3)
   // Gone with its door.
   await page.keyboard.press('Delete')
-  expect(tagsIn(await saved(page, 3))).toEqual([])
+  expect(tagsIn(await saved(page, 4))).toEqual([])
 })

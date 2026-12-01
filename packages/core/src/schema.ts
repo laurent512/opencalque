@@ -607,6 +607,8 @@ export const NodeSchema = z
         of: Id.optional().describe(
           "Makes it a tag: the id of the object it is the tag of (a door, a window), on the same page or in the same component. The texts of its component write that object's {name} (a door's or a window's name is its mark, as 'D01'), {width}, {height} and {sill} (metres, or feet and inches) where they say so. It follows the object when the object moves, and goes when it is removed. Version 11.",
         ),
+        leader: z.boolean().optional().describe('For a tag: an arrow is drawn from the edge of the tag to the object it is the tag of, a door\'s or a window\'s middle. Defaults to false.'),
+        language: z.string().optional().describe('For a tag: the language code it names an object of no name of its own in, by its kind (as "fr": "Porte"), as the person who made it reads. Left out, in English.'),
       })
       .describe('A placement of a component. Editing the component updates every instance.'),
     z

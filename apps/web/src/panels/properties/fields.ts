@@ -571,7 +571,8 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
   // how it is turned, and how large it is (W, D, H). What is its own comes after.
   const [x, y, rotation] = PLACEMENT
   // A placement looks as its component is drawn: it has no look of its own to set.
-  if (node.type === 'instance') return [x, y, aboveFloor(), rotation, ...PLACEMENT_SIZE]
+  // A tag may point at what it is the tag of.
+  if (node.type === 'instance') return [x, y, aboveFloor(), rotation, ...PLACEMENT_SIZE, ...(node.of ? [{ path: 'leader', label: msg('Arrow to it'), type: 'boolean' as const, fallback: false, section: TAG }] : [])]
   if (node.type !== 'parametric') return drawnSolid(doc, node.parent) ? fields.map(placedFill) : fields
   const kind = registry.parametric.get(node.kind)
   const params = kind?.params ?? []

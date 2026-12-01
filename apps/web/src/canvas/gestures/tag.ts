@@ -1,6 +1,6 @@
 import { hitTest, openingSpan, tagOps, tagsOf, type SceneItem, type Vec2 } from '@opencalque/core'
 import { registry } from '../../extensions'
-import { t } from '../../i18n'
+import { language, t } from '../../i18n'
 import { apply, cancel, layerHere, preview, useStore } from '../../store'
 import { labelOf } from '../../ui'
 import type { PointerAt } from '../gesture'
@@ -24,7 +24,7 @@ function openingAt(c: Canvas, world: Vec2): SceneItem | null {
 /** The tag a click would put down, for the door or window `id`: its operations, none when it has one already. */
 function tagging(id: string) {
   const s = get()
-  return tagOps(s.base ?? s.doc, [id], registry, { name: t('Tag'), ...layerHere(s) })
+  return tagOps(s.base ?? s.doc, [id], registry, { name: t('Tag'), ...layerHere(s), language: language() })
 }
 
 export const tagDown: Press = (c, _e, _at, world) => {

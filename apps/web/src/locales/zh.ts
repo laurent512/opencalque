@@ -1521,4 +1521,5 @@ export const zh: Record<string, string> = {
   "Tag: click a door or a window to show its mark and size beside it": "标签：点击门或窗，在其旁边显示编号和尺寸",
   "{name} has a tag already: drag it with the select tool to move it": "{name} 已有标签：用选择工具拖动即可移动",
   "Click to tag {name}": "点击为 {name} 加标签",
+  "Arrow to it": "指向对象的箭头",
 }

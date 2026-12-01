@@ -1521,4 +1521,5 @@ export const ko: Record<string, string> = {
   "Tag: click a door or a window to show its mark and size beside it": "태그: 문이나 창을 클릭해 그 옆에 기호와 크기를 표시합니다",
   "{name} has a tag already: drag it with the select tool to move it": "{name}에는 이미 태그가 있습니다: 선택 도구로 끌어 옮기세요",
   "Click to tag {name}": "클릭해 {name}에 태그 붙이기",
+  "Arrow to it": "대상을 가리키는 화살표",
 }

@@ -10,7 +10,7 @@ import type { TagField } from './tags'
  */
 export const TEXT_FIELDS = ['date', 'page', 'page-number', 'pages', 'document', 'project', 'client', 'address', 'author', 'sheet', 'scale', 'format', 'name', 'width', 'height', 'sill'] as const
 
-const FIELD = /\{(date|page|page-number|pages|document|project|client|address|author|sheet|scale|format|name|width|height|sill)\}/g
+const FIELD = /\{(date|page|page-number|pages|document|project|client|address|author|sheet|scale|format|name|width|height|sill|mark)\}/g
 
 /**
  * A text with its fields filled in for the node that holds it; `parentId` is that node's parent.
@@ -21,7 +21,9 @@ const FIELD = /\{(date|page|page-number|pages|document|project|client|address|au
  */
 export function fillFields(text: string, doc: Document, parentId: string | null, sheet?: { name: string; scale: number; format: string }, tagged?: Record<TagField, string>): string {
   if (!text.includes('{')) return text
-  return text.replace(FIELD, (_, field: (typeof TEXT_FIELDS)[number]) => {
+  return text.replace(FIELD, (_, written: (typeof TEXT_FIELDS)[number] | 'mark') => {
+    // {mark}, which tags wrote before a mark was a name, says the name.
+    const field = written === 'mark' ? 'name' : written
     const pages = pagesOf(doc)
     const page = rootOf(doc, parentId)
     switch (field) {
@@ -55,7 +57,7 @@ export function fillFields(text: string, doc: Document, parentId: string | null,
       case 'height':
       case 'sill':
       case 'name':
-        return tagged ? tagged[field] : `{${field}}`
+        return tagged ? tagged[field] : `{${written}}`
     }
   })
 }

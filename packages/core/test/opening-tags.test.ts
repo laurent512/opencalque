@@ -7,6 +7,7 @@ const openings: Extension = {
   id: 'test.openings',
   name: 'Openings',
   version: '1.0.0',
+  translations: { fr: { Door: 'Porte' } },
   activate(api) {
     for (const [kind, label, height] of [['test.door', 'Door', 2110], ['test.window', 'Window', 1250]] as const) {
       api.registerParametric({
@@ -96,6 +97,28 @@ describe('the tag of a door or a window', () => {
     expect(texts(comma, tag).map((p) => p.text)).toEqual(['T01', '1,01 × 2,11'])
     // Its component placed as a plain placement says what a tag would write.
     expect(texts(applyOps(doc, [{ op: 'update_node', id: tag, patch: { of: null } }]), tag).map((p) => p.text)).toEqual(['{name}', '{width} × {height}'])
+  })
+
+  it('names a door of no name by its kind, in the language it was made in, and reads {mark} as its name', () => {
+    const doc = plan()
+    const made = tagOps(doc, ['door'], registry, { name: 'Tag', language: 'fr' })
+    const tagged = applyOps(doc, made.ops)
+    expect(texts(tagged, made.tags[0]).map((p) => p.text)).toEqual(['Porte', '1.01 × 2.11'])
+    expect(texts(applyOps(tagged, [{ op: 'update_node', id: made.tags[0], patch: { language: null } }]), made.tags[0])[0].text).toBe('Door')
+    // A component of before, which wrote {mark}.
+    const component = (tagged.nodes[made.tags[0]] as NodeOf<'instance'>).component
+    const older = applyOps(tagged, [{ op: 'update_node', id: `${component}_mark`, patch: { text: '{mark}' } }, { op: 'update_node', id: 'door', patch: { name: 'T07' } }])
+    expect(texts(older, made.tags[0])[0].text).toBe('T07')
+  })
+
+  it('points at its door with an arrow when asked, from the edge of its box to the middle of the opening', () => {
+    const { doc, tag } = tagged()
+    const plain = nodePrimitives(doc.nodes[tag], { doc, registry, depth: 0 })
+    const pointing = applyOps(doc, [{ op: 'update_node', id: tag, patch: { leader: true } }])
+    const prims = nodePrimitives(pointing.nodes[tag], { doc: pointing, registry, depth: 0 })
+    expect(prims.length).toBe(plain.length + 2)
+    const head = prims[prims.length - 1]
+    expect(head.kind === 'path' && head.closed && head.points[0]).toMatchObject({ x: 1505, y: 0 })
   })
 
   it('goes past the wall on the side the door does not open to, upright, and one component serves every tag', () => {
