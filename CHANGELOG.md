@@ -27,6 +27,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - The Object menu is shorter: the stacking order is in the toolbar's Arrange list, the right-click menu and on [ and ], turning and mirroring are in the toolbar beside the Rotate tool and on their keys (Shift+R, Shift+H…), finishing the editing of a group or a component is Esc or the breadcrumb, and Make into a material is in the command list (Ctrl+K).
 
 ### Fixed
+- In the Structure panel, the icon of a row with no arrow lines up with that of a group, whose arrow opens it: it stood a little to the right.
 - A 3D view selected with other things moves with them, wherever the drag starts (in the view, by its name, or elsewhere in the selection): its view goes along and where it stands stays, so it still shows the same. The drag moved where it stood instead, leaving its view behind, and a drag in the view turned it. Its eye, dragged alone on the plan, still moves where it stands, and goes with the walls it looks at when they are moved.
 - Making the walls an elevation looks at into a component no longer shifts what the elevation sees.
 - The unsaved work of windows that closed unexpectedly is listed in a box of its own height on the welcome window, which scrolls when there are many: a long list made the welcome window taller than the screen.

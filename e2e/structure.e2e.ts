@@ -19,6 +19,9 @@ test('the Structure list narrows to locked objects or to a type, flat, and opens
   })
   await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
   await expect(objectRows(page)).toHaveCount(3)
+  // The icon of every row lines up, whether the row has an arrow to open it (a group) or not.
+  const icons = await objectRows(page).evaluateAll((rows) => rows.map((row) => Math.round(row.querySelector('.twist, .icon-button')!.getBoundingClientRect().right)))
+  expect(new Set(icons).size).toBe(1)
 
   // Structure stands alone in its group, its buttons in the group's header.
   const more = page.locator('.dv-groupview', { has: page.locator('[data-panel="objects"]') }).getByRole('button', { name: 'More actions' })

@@ -3509,9 +3509,10 @@ button.feedback-thumb:focus-visible {
 }
 
 /* The room of the arrow that opens a group, as wide as its button, on the rows that have none. */
+/* The place of the arrow of a row that has none, as wide as the arrow (`.row .icon-button`), so that every row's icon lines up. */
 .twist {
   flex: none;
-  width: 28px;
+  width: 22px;
 }
 
 /* A row a click does something to (selects it, shows its page, makes its layer current, puts it
