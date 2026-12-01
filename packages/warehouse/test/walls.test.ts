@@ -21,6 +21,8 @@ const NOT_AGAINST_WALLS: Record<string, string[]> = {
   'notes on the drawing': ['arch.compass', 'note.north', 'note.scalebar', 'note.level'],
   // Over the walls, on their top, reaching past them all round: Roof over the walls fits it to them.
   'over the walls': ['arch.roof'],
+  // Part of the structure, standing where it is put: on a wall's line, across a wall's end, or alone in a room.
+  'the structure': ['arch.column'],
 }
 
 const registry = standardRegistry()

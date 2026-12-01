@@ -4,6 +4,7 @@
 - Angle dimensions (`Shift+U`): click two lines, straight walls or sides of a shape, then where the arc goes, inside the angle to measure (or the angle beside it): the arc is drawn there with an arrow at each end and the angle in degrees, and extension lines run out along the lines where the arc lies past them. Its handles move its corner, its two points and the arc.
 - Construction lines (`Q`, with the shapes): an endless dashed guide through two points clicked, to draw against: it is snapped to along all of it, moved by its points, offset like a line, and never printed nor exported. A drawing with a radius or angle dimension or a construction line is saved in the format of this version, which 2.8 refuses to open.
 - A door or a window in a curved wall follows its curve: its frame, its glass, its sill and its threshold are drawn along the wall's arc, its jambs square across it at the ends of its gap, where it was drawn straight across the curve as a chord.
+- A structural column in the object library (Architecture): square or round, as wide and deep as it is set, its section filled, hatched, crossed or left empty, and as tall as it says for elevations and 3D views. Put on a wall, it covers it, and the wall is seen broken by it; it is resized by the frame round it, as a rectangle is.
 # Changelog
 
 What changed in each version of OpenCalque. The app shows this list under About, and the text of
