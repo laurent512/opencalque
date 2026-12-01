@@ -10,6 +10,7 @@ import { cornerMove, cropMove, dragUp, elevatedMove, gripMove, splitMove, endMov
 import { displaceMove, moveToolDown } from './move'
 import { connectDown, connectMove } from './connect'
 import { tagDown } from './tag'
+import { edgeMove } from './edge'
 import { rotateDown, turnMove } from './turn'
 
 /*
@@ -79,6 +80,7 @@ export const MOVES: { [K in Gesture['kind']]: Move<K> } = {
   displace: displaceMove,
   face: faceMove,
   end: endMove,
+  edge: edgeMove,
 }
 
 /** What letting go of the button does during each gesture that cares. */
@@ -96,6 +98,7 @@ export const RELEASES: { [K in Gesture['kind']]?: Release<K> } = {
   rotate: dragUp,
   face: dragUp,
   end: dragUp,
+  edge: dragUp,
   marquee: marqueeUp,
   poly: polyUp,
   draw: drawUp,

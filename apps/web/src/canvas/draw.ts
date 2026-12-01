@@ -152,6 +152,8 @@ export interface Overlay {
   smart?: MoveGuides
   /** A line of a wall pointed at in the properties panel, in world coordinates. */
   edgeHover?: Vec2[][]
+  /** The grips in the middle of the edges of the selected polyline (`gestures/edge.ts`): small squares along their edge. */
+  edgeGrips?: { at: Vec2; angle: number }[]
   /** The points of each selected spline joined in turn, thin and dashed: what pulls its curve, to see which point to drag. */
   controls?: { points: Vec2[]; closed: boolean }[]
   /** The face of the selected wall that a press would drag, or that is being dragged, to change its thickness, as its stretches. */
@@ -1157,6 +1159,18 @@ export function drawScene(
     ctx.arc(p.x, p.y, 5, 0, Math.PI * 2)
     ctx.fill()
     ctx.stroke()
+  }
+  // The middle of an edge, which moves the edge as it is: a small square lying along it, in the colours of the points.
+  for (const { at, angle } of overlay.edgeGrips ?? []) {
+    const p = toScreen(at)
+    ctx.save()
+    ctx.translate(p.x, p.y)
+    ctx.rotate(angle)
+    ctx.beginPath()
+    ctx.rect(-5, -3.5, 10, 7)
+    ctx.fill()
+    ctx.stroke()
+    ctx.restore()
   }
   // The flip controls of a selected door or window: a double-headed arrow each, its heads filled,
   // outlined in white so that it reads on a dark plan as on a light one.

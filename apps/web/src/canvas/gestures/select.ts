@@ -50,6 +50,7 @@ import {
   wallThicknessOps,
   type Modifier,
   type Node,
+  type NodeOf,
   turnedBox,
   type Document,
   type Op,
@@ -63,6 +64,7 @@ import { commit, preview, select, selectCorner, useStore, cancel } from '../../s
 import { gridStep } from '../../view'
 import { formatLength, formatNumber } from '../../units'
 import { heldAxis, heldNearest, lineEnd, snap, squareFrom, type Target } from '../aim'
+import { edgeGripAt } from './edge'
 import { ALIGN_REACH, MOUNT_REACH, SNAP_REACH, TOUCH_REACH, type ElevationEdges, type GestureOf } from '../gesture'
 import { clearanceAt, cornerAt, endAt, faceAt, flipAt, looseEndAt, frameCornerAt, frameCursor, frameGripAt, gripAt, gripBox, handleAt, inViewGripAt, inViewSplitAt, lineUp, pointedAt, titleAt, viewEdgeAt, viewLineHandleAt } from '../picking'
 import { get, type Canvas, type Move, type Press, type Release } from '../runtime'
@@ -156,6 +158,12 @@ export const selectDown: Press = (c, e, at, world) => {
     const alone = e.altKey && s.selection.length === 1 && s.doc.nodes[s.selection[0]]?.type === 'wall' ? s.selection[0] : undefined
     selectCorner(corner)
     c.gesture = { kind: 'corner', from: corner, only: alone }
+    return
+  }
+  // The middle of an edge of the selected polyline: the edge moves as it is.
+  const edge = edgeGripAt(at)
+  if (edge >= 0) {
+    c.gesture = { kind: 'edge', node: s.doc.nodes[s.selection[0]] as NodeOf<'polyline'>, index: edge, start: world }
     return
   }
   const index = handleAt(c, at)
@@ -685,7 +693,7 @@ export const hover: Move<'idle'> = (c, _g, _e, at, world, out) => {
   // On an edge of what a view line sees (not on one of its corners), a press drags it across: the edge is shown, and the pointer says across.
   const edged = own === 0 || own >= 7 ? viewEdgeAt(c, at) : null
   if (edged) out.face = [edged.edge]
-  const pointer = edged ? resizeCursor(perp(sub(edged.edge[1], edged.edge[0]))) : ending ? resizeCursor(sub(ending.wall.b, ending.wall.a)) : framed !== null ? (framed === 'knob' ? 'grab' : frameCursor(c, framed)) : grip ? (grip.corner === 'knob' ? 'grab' : diagonal(grip.corner, 'box' in grip ? grip.box.rotation : 0)) : own >= 0 ? (boxed ? diagonal(own) : stretched ? resizeCursor(sub(handles[1], handles[0])) : 'move') : null
+  const pointer = edgeGripAt(at) >= 0 ? 'move' : edged ? resizeCursor(perp(sub(edged.edge[1], edged.edge[0]))) : ending ? resizeCursor(sub(ending.wall.b, ending.wall.a)) : framed !== null ? (framed === 'knob' ? 'grab' : frameCursor(c, framed)) : grip ? (grip.corner === 'knob' ? 'grab' : diagonal(grip.corner, 'box' in grip ? grip.box.rotation : 0)) : own >= 0 ? (boxed ? diagonal(own) : stretched ? resizeCursor(sub(handles[1], handles[0])) : 'move') : null
   // On a face of the selected wall, a press makes it thicker or thinner: the face is shown, and the pointer says across.
   const faced = pointer === null ? faceAt(c, at) : null
   if (faced) out.face = faceOf(faced.wall, s.doc, faced.side)

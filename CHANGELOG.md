@@ -1,4 +1,5 @@
 - The Eyedropper (`I`) paints as well: with nothing selected, a click takes the look of an object, then each click gives that look to what it lands on (its line, fill, pattern and, between walls or floors, its material), outlining what a click would take or paint, until Esc. With something selected, it gives the look clicked to the selection as before.
+- The middle of each straight edge of a selected line of several points or polygon has a grip of its own, a small square lying along it: dragged, the edge moves as it is, both its corners by the same amount, while the edges either side stretch or turn to follow. It snaps as a point does, and Ortho or an arrow key holds it level or upright.
 # Changelog
 
 What changed in each version of OpenCalque. The app shows this list under About, and the text of

@@ -82,6 +82,8 @@ export type Gesture =
    */
   | { kind: 'face'; wall: NodeOf<'wall'>; side: 'left' | 'right'; moving: string[] }
   | { kind: 'end'; wall: NodeOf<'wall'>; end: 'a' | 'b'; joined: { id: string; end: 'a' | 'b' }[] }
+  /** The grip in the middle of an edge of a polyline, the one from point `index`, taken at `start`: the edge moves as it is (`gestures/edge.ts`). */
+  | { kind: 'edge'; node: NodeOf<'polyline'>; index: number; start: Vec2 }
 
 export type GestureOf<K extends Gesture['kind']> = Extract<Gesture, { kind: K }>
 
