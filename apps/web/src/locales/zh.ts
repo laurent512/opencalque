@@ -1495,7 +1495,6 @@ export const zh: Record<string, string> = {
   "Opening height": "洞口高度",
   "Mark": "编号",
   "Tag": "标签",
-  "Tag on plan": "在平面图上显示标签",
   "Number the doors and windows": "为门窗编号",
   "Click where the next dimension ends: it starts where the last one ended": "点击下一个尺寸的终点：它从上一个尺寸结束处开始",
   "click the last point again to end the chain": "再次点击最后一个点即可结束连续标注",
@@ -1518,4 +1517,9 @@ export const zh: Record<string, string> = {
   "Name of the object tagged": "所标注对象的名称",
   "Tag of": "标注对象",
   "It writes the mark and the size of what it is the tag of. Double-click it to change how every tag of its kind looks.": "它写出所标注对象的编号和尺寸。双击它可更改同类所有标签的外观。",
+  "Click a door or a window to tag it": "点击门或窗为其加标签",
+  "its tag goes beside it, to drag anywhere with the select tool": "标签放在其旁边，可用选择工具拖到任意位置",
+  "Tag: click a door or a window to show its mark and size beside it": "标签：点击门或窗，在其旁边显示编号和尺寸",
+  "{name} has a tag already: drag it with the select tool to move it": "{name} 已有标签：用选择工具拖动即可移动",
+  "Click to tag {name}": "点击为 {name} 加标签",
 }

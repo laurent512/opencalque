@@ -9,6 +9,7 @@ import { elevationDown, eyedropperDown, placeDown, sectionMove, splitDown, sunDo
 import { cornerMove, cropMove, dragUp, elevatedMove, gripMove, splitMove, endMove, faceMove, handleMove, hover, marqueeMove, marqueeUp, moveMove, pressMove, pressUp, resizeMove, rotateMove, scaleMove, selectDown } from './select'
 import { displaceMove, moveToolDown } from './move'
 import { connectDown, connectMove } from './connect'
+import { tagDown } from './tag'
 import { rotateDown, turnMove } from './turn'
 
 /*
@@ -27,6 +28,7 @@ export const PRESSES: Partial<Record<Tool, Press>> = {
   sun: sunDown,
   elevation: elevationDown,
   connect: connectDown,
+  tag: tagDown,
   split: splitDown,
   trim: trimDown,
   extend: extendDown,

@@ -16,6 +16,7 @@ import {
   dist,
   frameContains,
   frameGrips,
+  frameHeight,
   frameMiddle,
   hitTest,
   itemsInside,
@@ -70,6 +71,12 @@ import { faceAcross, faceOf, paperLabel, resizeCursor, round, sizes, thicknessLa
  * The select tool: what a press picks or takes hold of, and each drag that follows. Every drag is a
  * preview from the drawing as it was when the press came (`base`), committed on release.
  */
+
+/** Whether a point of the page is in a viewpoint's view, where it is shown there (`frame`), not on its eye. */
+function inFrame(camera: Extract<Node, { type: 'camera' }>, p: Vec2): boolean {
+  const f = camera.frame
+  return !!f && p.x >= f.x && p.x <= f.x + f.width && p.y >= f.y && p.y <= f.y + frameHeight(f)
+}
 
 /** The points of a polyline on either side of its point `i`, round past its ends when it is closed. */
 function neighbours(points: Vec2[], i: number, closed: boolean): Vec2[] {
@@ -227,6 +234,12 @@ export const selectDown: Press = (c, e, at, world) => {
   // Dragged by its line, an elevation's line moves across, as by its edge (7), and the drawing stays where it is.
   if (!adding && byLine && hit.node.type === 'elevation' && kindOf(hit.node).handles!(hit.node, registry, s.doc).length === 10) {
     c.gesture = { kind: 'handle', node: hit.node, index: 7 }
+    return
+  }
+  // Dragged alone by its eye, a viewpoint stands elsewhere, looking the same way (its handle 0), unless
+  // its camera is fixed; moved with others, its view goes with them, its eye only with the plan it looks at.
+  if (!adding && ids.length === 1 && hit.node.type === 'camera' && (hit.foreign || !inFrame(hit.node, world))) {
+    if (!hit.node.fixed) c.gesture = { kind: 'handle', node: hit.node, index: 0 }
     return
   }
   // A paper moves alone, over the drawing: that is how a sheet is put where it frames what it should.

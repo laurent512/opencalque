@@ -1495,7 +1495,6 @@ export const tr: Record<string, string> = {
   "Opening height": "Açıklık yüksekliği",
   "Mark": "Poz no.",
   "Tag": "Etiket",
-  "Tag on plan": "Planda etiket",
   "Number the doors and windows": "Kapı ve pencereleri numaralandır",
   "Click where the next dimension ends: it starts where the last one ended": "Sonraki ölçünün bittiği yere tıklayın: öncekinin bittiği yerden başlar",
   "click the last point again to end the chain": "zinciri bitirmek için son noktaya yeniden tıklayın",
@@ -1518,4 +1517,9 @@ export const tr: Record<string, string> = {
   "Name of the object tagged": "Etiketlenen nesnenin adı",
   "Tag of": "Etiketlediği",
   "It writes the mark and the size of what it is the tag of. Double-click it to change how every tag of its kind looks.": "Etiketlediği şeyin işaretini ve boyutunu yazar. Aynı türdeki tüm etiketlerin görünümünü değiştirmek için üzerine çift tıklayın.",
+  "Click a door or a window to tag it": "Etiketlemek için bir kapıya ya da pencereye tıklayın",
+  "its tag goes beside it, to drag anywhere with the select tool": "etiketi yanına konur; seçim aracıyla istediğiniz yere sürükleyin",
+  "Tag: click a door or a window to show its mark and size beside it": "Etiket: bir kapıya ya da pencereye tıklayarak işaretini ve boyutunu yanında gösterin",
+  "{name} has a tag already: drag it with the select tool to move it": "{name} zaten bir etikete sahip: taşımak için seçim aracıyla sürükleyin",
+  "Click to tag {name}": "{name} öğesini etiketlemek için tıklayın",
 }

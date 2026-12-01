@@ -1495,7 +1495,6 @@ export const de: Record<string, string> = {
   "Opening height": "Öffnungshöhe",
   "Mark": "Pos.-Nr.",
   "Tag": "Beschriftung",
-  "Tag on plan": "Im Grundriss beschriften",
   "Number the doors and windows": "Türen und Fenster nummerieren",
   "Click where the next dimension ends: it starts where the last one ended": "Klicken Sie, wo das nächste Maß endet: Es beginnt, wo das letzte endete",
   "click the last point again to end the chain": "den letzten Punkt erneut anklicken, um die Kette zu beenden",
@@ -1518,4 +1517,9 @@ export const de: Record<string, string> = {
   "Name of the object tagged": "Name des beschrifteten Objekts",
   "Tag of": "Beschriftung von",
   "It writes the mark and the size of what it is the tag of. Double-click it to change how every tag of its kind looks.": "Sie schreibt die Pos.-Nr. und die Maße dessen, was sie beschriftet. Doppelklicken Sie darauf, um das Aussehen aller Beschriftungen dieser Art zu ändern.",
+  "Click a door or a window to tag it": "Klicken Sie auf eine Tür oder ein Fenster, um es zu beschriften",
+  "its tag goes beside it, to drag anywhere with the select tool": "die Beschriftung kommt daneben; mit dem Auswahlwerkzeug lässt sie sich überallhin ziehen",
+  "Tag: click a door or a window to show its mark and size beside it": "Beschriftung: Klicken Sie auf eine Tür oder ein Fenster, um Pos.-Nr. und Maße daneben zu zeigen",
+  "{name} has a tag already: drag it with the select tool to move it": "{name} hat schon eine Beschriftung: Ziehen Sie sie mit dem Auswahlwerkzeug, um sie zu verschieben",
+  "Click to tag {name}": "Klicken, um {name} zu beschriften",
 }

@@ -1,7 +1,7 @@
 import { sceneOf } from '../scenes'
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Lock } from 'lucide-react'
-import { buildScene, cameraSun, coveredInScene, fovOf, hitTest, isLocked, isVisible, leavesOf, lookAround, solidAt, span, stepAside, type Asset, type Camera, type Document } from '@opencalque/core'
+import { buildScene, cameraSun, coveredInScene, fovOf, hitTest, isLocked, isVisible, leavesOf, lookAround, moveOps, solidAt, span, stepAside, wallFollowOps, type Asset, type Camera, type Document } from '@opencalque/core'
 import { t } from '../i18n'
 import { usePrefs } from '../prefs'
 import { commit, preview, select, useStore } from '../store'
@@ -183,15 +183,17 @@ export function ViewFrames() {
         // Out of sight, it is not drawn again, but kept, with its last picture, to be back at once.
         const off = box.left > viewport.width || box.top > viewport.height || box.left + box.width < 0 || box.top + box.height < 0
         const active = selection.includes(camera.id)
+        // Selected with other things, it is one of them: a drag in it or by its name moves them all.
+        const together = active && selection.length > 1
         const picked = held?.camera === camera.id && selection.length === 1 && selection[0] === held.picked
-        return <ViewFrame key={camera.id} camera={camera} frame={frame} box={box} off={off} settled={settled} active={active} covered={active ? undefined : covered.get(camera.id)} inHand={active || picked} hold={(id) => setHeld({ camera: camera.id, picked: id })} passive={drawing} zoom={view.zoom} />
+        return <ViewFrame key={camera.id} camera={camera} frame={frame} box={box} off={off} settled={settled} active={active} together={together} covered={active ? undefined : covered.get(camera.id)} inHand={(active && !together) || picked} hold={(id) => setHeld({ camera: camera.id, picked: id })} passive={drawing} zoom={view.zoom} />
       })}
     </>
   )
 }
 
-function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; top: number; width: number; height: number }; off: boolean; settled: boolean; active: boolean; covered?: { frame: boolean; name: boolean }; inHand: boolean; hold: (picked: string) => void; passive: boolean; zoom: number }) {
-  const { camera, frame, box, active, hold, zoom } = props
+function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; top: number; width: number; height: number }; off: boolean; settled: boolean; active: boolean; together: boolean; covered?: { frame: boolean; name: boolean }; inHand: boolean; hold: (picked: string) => void; passive: boolean; zoom: number }) {
+  const { camera, frame, box, active, together, hold, zoom } = props
   // Locked (its own status or its layer's), the view stays where it is on the plan and as large: its frame is neither moved nor sized.
   const locked = useStore((s) => isLocked(s.doc, s.doc.nodes[camera.id] ?? camera))
   // Its camera fixed (`fixed`, apart from that lock), it keeps where it stands and the way it looks: no drag or wheel moves it, and the wheel over it is the plan's.
@@ -336,9 +338,10 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
    * button, it turns where it looks; with the middle one (the wheel), or the left one and Shift,
    * it moves where it stands, sideways and up and down, as what is `GRAB_DEPTH` away would follow
    * the pointer. A view not in hand is not turned by a drag: dragged, it is moved on the plan, as
-   * anything else pressed and dragged there, unless it is locked (`framing`).
+   * anything else pressed and dragged there, unless it is locked (`framing`); selected with other
+   * things, it moves them all with it (`carrying`), as a drag of the selection on the plan does.
    */
-  const grab = useRef<{ x: number; y: number; camera: Camera; frame: Frame; moving: boolean; looking: boolean; framing: boolean; moved: boolean } | null>(null)
+  const grab = useRef<{ x: number; y: number; camera: Camera; frame: Frame; moving: boolean; looking: boolean; framing: boolean; carrying: boolean; moved: boolean } | null>(null)
   /**
    * Whether the plan has something stacked over the view where the pointer is: then the press is
    * the plan's (handed to it), as what is over the view is drawn over it.
@@ -372,7 +375,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     e.preventDefault()
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
-    grab.current = { x: e.clientX, y: e.clientY, camera, frame, moving, looking: inHand, framing: !inHand && !moving && !locked, moved: false }
+    grab.current = { x: e.clientX, y: e.clientY, camera, frame, moving, looking: inHand, framing: !inHand && !together && !moving && !locked, carrying: together && !moving, moved: false }
   }
   const lookAroundTo = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const from = grab.current
@@ -382,8 +385,12 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     if (!from.moved && Math.hypot(dx, dy) < CLICK) return
     // A drag, not a click: the hand (or the arrows of moving) shows only now, as it takes the view along.
     if (!from.moved && from.looking) e.currentTarget.classList.add(from.moving ? 'moving' : 'dragging')
-    if (!from.moved && from.framing) e.currentTarget.classList.add('carried')
+    if (!from.moved && (from.framing || from.carrying)) e.currentTarget.classList.add('carried')
     from.moved = true
+    if (from.carrying) {
+      carry(dx, dy)
+      return
+    }
     if (from.framing) {
       preview([{ op: 'update_node', id: from.camera.id, patch: { frame: { ...from.frame, x: Math.round(from.frame.x + dx / zoom), y: Math.round(from.frame.y + dy / zoom) } } }])
       return
@@ -408,7 +415,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     grab.current = null
     if (from.moved) {
       if (!from.looking && !active) select([camera.id])
-      if (from.looking || from.framing) commit()
+      if (from.looking || from.framing || from.carrying) commit()
       return
     }
     if (e.type !== 'pointerup' || from.moving) return
@@ -474,6 +481,20 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     }
   }, [])
 
+  /**
+   * What is selected with it, moved as far as the pointer went (`dx`, `dy`, in pixels), as a drag of
+   * the selection on the plan moves it: its view goes along, the walls joined to those moved stretch
+   * to stay joined. Nothing moves while any of it is locked.
+   */
+  const carry = (dx: number, dy: number) => {
+    const { base, doc, selection } = useStore.getState()
+    const before = base ?? doc
+    const nodes = selection.flatMap((id) => (before.nodes[id] ? [before.nodes[id]] : []))
+    if (nodes.some((node) => isLocked(before, node))) return
+    const d = { x: Math.round(dx / zoom), y: Math.round(dy / zoom) }
+    preview([...nodes.flatMap((node) => moveOps(before, node, d)), ...wallFollowOps(before, nodes, d, registry)])
+  }
+
   /*
    * The frame moved by its name, or sized by a side or a corner as a rectangle is on the plan, in
    * the drawing's millimetres: its width and height are the shape of its picture. With Shift, a
@@ -490,7 +511,10 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     const start = { x: e.clientX, y: e.clientY, frame }
     const target = e.currentTarget
     target.setPointerCapture(e.pointerId)
+    // By its name, selected with other things, it takes them all along.
+    const all = grip === null && together
     const move = (event: PointerEvent) => {
+      if (all) return carry(event.clientX - start.x, event.clientY - start.y)
       const [dx, dy] = [(event.clientX - start.x) / zoom, (event.clientY - start.y) / zoom]
       // Its proportions kept, by a corner, as the Properties panel keeps them (`keepProportions`), Shift doing the other, as for a shape on the plan.
       const keep = event.shiftKey !== usePrefs.getState().keepProportions
@@ -520,7 +544,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
       handed.current = false
       return
     }
-    if (!props.inHand) select([camera.id])
+    if (!props.inHand && !together) select([camera.id])
     useStore.setState({ contextMenu: { x: e.clientX, y: e.clientY }, menuPoint: null })
   }
 

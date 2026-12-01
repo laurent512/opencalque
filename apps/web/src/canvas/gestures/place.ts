@@ -16,6 +16,7 @@ import { get, type Canvas, type Move, type Press } from '../runtime'
 import { offsetHover } from './offset'
 import { extendHover, filletHover } from './fit'
 import { connectHover } from './connect'
+import { tagHover } from './tag'
 
 /*
  * The tools that act where they are clicked, with nothing to drag: the eyedropper, putting down
@@ -293,6 +294,8 @@ export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
     out.marker = snap(c, world, e, []).marker
   } else if (s.tool === 'connect') {
     connectHover(c, e, _at, world, out)
+  } else if (s.tool === 'tag') {
+    tagHover(c, e, _at, world, out)
   } else if (s.tool === 'offset') {
     offsetHover(c, world, out)
   } else if (s.tool === 'extend') {

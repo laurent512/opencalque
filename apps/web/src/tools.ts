@@ -5,7 +5,7 @@ import { t } from './i18n'
  * each step of using one (`hintsFor`). What a tool does on the drawing is in `canvas/gestures/`
  * (`PRESSES`, and the gestures it starts); its command and shortcut are in `commands.ts` (`tool(…)`).
  */
-export type Tool = 'select' | 'hand' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'paper' | 'room' | 'divider' | 'elevation' | 'camera' | 'sun' | 'connect' | 'place'
+export type Tool = 'select' | 'hand' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'room' | 'divider' | 'elevation' | 'camera' | 'sun' | 'connect' | 'place'
 
 /** The plain shapes, which share one toolbar button. */
 // A paper is drawn as a rectangle is, by its corners: it is offered with the shapes.
@@ -13,7 +13,7 @@ export const SHAPE_TOOLS: Tool[] = ['line', 'curve', 'spline', 'arc', 'rect', 'e
 /** The tools for naming spaces, for the views of their walls, and for the sun that lights them, which share another. */
 export const ROOM_TOOLS: Tool[] = ['room', 'divider', 'elevation', 'camera', 'sun']
 /** The tools for writing on the drawing, which share a third. */
-export const TEXT_TOOLS: Tool[] = ['text', 'annotation', 'dimension', 'gridline']
+export const TEXT_TOOLS: Tool[] = ['text', 'annotation', 'dimension', 'gridline', 'tag']
 /** The tools that work on the lines of what is drawn: cutting them in two or a stretch away, carrying them on, making two meet, or copying them alongside. */
 export const CUT_TOOLS: Tool[] = ['split', 'trim', 'extend', 'fillet', 'offset']
 /** The tools that turn, move or copy the selection, which share the button with the flips. */
@@ -116,6 +116,8 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
       return step === 0 ? [['', t('Click the corner of the angle')], onDrawing] : step === 1 ? [['', t('Click a point along its first side')], unsnapped] : [['', t('Click a point along its second side')], unsnapped]
     case 'text':
       return [['', t('Click where the text starts, then type')]]
+    case 'tag':
+      return [['', t('Click a door or a window to tag it')], ['', t('its tag goes beside it, to drag anywhere with the select tool')]]
     case 'annotation':
       return step === 0 ? [['', t('Click what the note is about')]] : [['', t('Click where the note goes, then type it')], free]
     case 'gridline':

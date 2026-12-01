@@ -1495,7 +1495,6 @@ export const es: Record<string, string> = {
   "Opening height": "Altura del hueco",
   "Mark": "Referencia",
   "Tag": "Etiqueta",
-  "Tag on plan": "Etiqueta en el plano",
   "Number the doors and windows": "Numerar las puertas y ventanas",
   "Click where the next dimension ends: it starts where the last one ended": "Haga clic donde termina la cota siguiente: empieza donde terminó la anterior",
   "click the last point again to end the chain": "vuelva a hacer clic en el último punto para terminar la cadena",
@@ -1518,4 +1517,9 @@ export const es: Record<string, string> = {
   "Name of the object tagged": "Nombre del objeto etiquetado",
   "Tag of": "Etiqueta de",
   "It writes the mark and the size of what it is the tag of. Double-click it to change how every tag of its kind looks.": "Escribe la marca y el tamaño de lo que etiqueta. Haga doble clic en ella para cambiar el aspecto de todas las etiquetas de su tipo.",
+  "Click a door or a window to tag it": "Haga clic en una puerta o una ventana para etiquetarla",
+  "its tag goes beside it, to drag anywhere with the select tool": "su etiqueta va al lado, para arrastrarla a cualquier sitio con la herramienta de selección",
+  "Tag: click a door or a window to show its mark and size beside it": "Etiqueta: haga clic en una puerta o una ventana para mostrar su marca y su tamaño al lado",
+  "{name} has a tag already: drag it with the select tool to move it": "{name} ya tiene una etiqueta: arrástrela con la herramienta de selección para moverla",
+  "Click to tag {name}": "Haga clic para etiquetar {name}",
 }

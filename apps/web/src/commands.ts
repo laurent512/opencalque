@@ -417,6 +417,7 @@ const STATIC: Command[] = [
   tool('text', msg('Text'), 'T'),
   tool('annotation', msg('Annotation'), 'Shift+T'),
   tool('gridline', msg('Grid line'), 'G'),
+  tool('tag', msg('Tag'), 'Y', 'mark label door window'),
   tool('paper', msg('Paper'), 'F'),
   tool('room', msg('Room'), 'A'),
   tool('divider', msg('Room divider'), 'Shift+A'),

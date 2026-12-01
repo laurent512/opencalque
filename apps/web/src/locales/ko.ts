@@ -1495,7 +1495,6 @@ export const ko: Record<string, string> = {
   "Opening height": "개구부 높이",
   "Mark": "부호",
   "Tag": "태그",
-  "Tag on plan": "평면도에 태그 표시",
   "Number the doors and windows": "문과 창에 번호 매기기",
   "Click where the next dimension ends: it starts where the last one ended": "다음 치수가 끝나는 곳을 클릭하세요: 앞 치수가 끝난 곳에서 시작합니다",
   "click the last point again to end the chain": "마지막 점을 다시 클릭하면 연속 치수가 끝납니다",
@@ -1518,4 +1517,9 @@ export const ko: Record<string, string> = {
   "Name of the object tagged": "태그 대상의 이름",
   "Tag of": "태그 대상",
   "It writes the mark and the size of what it is the tag of. Double-click it to change how every tag of its kind looks.": "태그한 대상의 기호와 크기를 씁니다. 더블클릭하면 같은 종류의 모든 태그 모양을 바꿀 수 있습니다.",
+  "Click a door or a window to tag it": "문이나 창을 클릭해 태그를 붙이세요",
+  "its tag goes beside it, to drag anywhere with the select tool": "태그는 그 옆에 놓이며, 선택 도구로 어디로든 끌 수 있습니다",
+  "Tag: click a door or a window to show its mark and size beside it": "태그: 문이나 창을 클릭해 그 옆에 기호와 크기를 표시합니다",
+  "{name} has a tag already: drag it with the select tool to move it": "{name}에는 이미 태그가 있습니다: 선택 도구로 끌어 옮기세요",
+  "Click to tag {name}": "클릭해 {name}에 태그 붙이기",
 }

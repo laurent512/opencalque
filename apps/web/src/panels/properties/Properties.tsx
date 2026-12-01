@@ -1,4 +1,4 @@
-import { type Bounds, type NodeOf, applyOps, lookedAt, pagesOf, controlSide, linksAt, boundsOf, dist, mountedOn, mountOf, stretchOps, wallAxesBounds, childrenOf, nodePrimitives, rootOf, type Node, type Op, roomAt, enclosedMeasure, wallEndsAt, tagsOf, TEXT_FIELDS } from '@opencalque/core'
+import { type Bounds, type NodeOf, applyOps, lookedAt, pagesOf, controlSide, linksAt, boundsOf, dist, mountedOn, mountOf, stretchOps, wallAxesBounds, childrenOf, nodePrimitives, rootOf, type Node, type Op, roomAt, enclosedMeasure, wallEndsAt, TEXT_FIELDS } from '@opencalque/core'
 import { executeById } from '../../commands'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, EyeOff, Lock, LockOpen } from 'lucide-react'
@@ -9,7 +9,6 @@ import { editComponent } from '../../navigation'
 import { usePrefs } from '../../prefs'
 import { registry } from '../../extensions'
 import { apply, select, useStore } from '../../store'
-import { setTagged } from '../../actions'
 import { toast } from '../../windows'
 import { Field, FieldPair, FocusedSections, FoldingSections, labelOf, ProportionLock, Section, TypeIcon, YesNo } from '../../ui'
 import { formatArea, formatLength, parseLength, unit, unitSuffix } from '../../units'
@@ -38,19 +37,6 @@ function RoomFacts({ node }: { node: Extract<Node, { type: 'room' }> }) {
  * What a switch controls, or what controls a light, each a button that selects it; and how to
  * change that, with the connect tool.
  */
-/** Whether the doors and windows `ids` have a tag on the plan: a tag of the drawing's (a component placed beside each), put down or taken away. */
-function TagOnPlan({ ids }: { ids: string[] }) {
-  const doc = useStore((s) => s.doc)
-  const tagged = ids.map((id) => tagsOf(doc, id).length > 0)
-  const value = tagged.every(Boolean) ? true : tagged.some(Boolean) ? undefined : false
-  return (
-    <div className="field">
-      <span>{t('Tag on plan')}</span>
-      <YesNo value={value} label={t('Tag on plan')} onChange={(on) => setTagged(ids, on)} />
-    </div>
-  )
-}
-
 /** What a tag is the tag of, a button that selects it, and how its look is changed. */
 function TagOf({ tag }: { tag: NodeOf<'instance'> }) {
   const doc = useStore((s) => s.doc)
@@ -265,8 +251,6 @@ function Selection({ nodes }: { nodes: Node[] }) {
     single && node.type === 'paper' && { title: msg('Title block'), before: <PaperTitleBlock node={node} update={update} /> },
     single && node.type === 'paper' && { title: msg('On every sheet'), before: <EverySheet node={node} update={update} /> },
     single && node.type === 'room' && { title: FLOOR, before: <RoomFacts node={node} /> },
-    // A door or a window: whether a tag says its mark and size beside it, after its mark.
-    nodes.every((n) => n.type === 'parametric' && !!registry.parametric.get(n.kind)?.opening) && { title: TAG, after: <TagOnPlan ids={nodes.map((n) => n.id)} /> },
     // A tag: what it is the tag of.
     single && node.type === 'instance' && node.of !== undefined && { title: TAG, before: <TagOf tag={node} /> },
     // A view's page is part of what it looks at.

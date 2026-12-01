@@ -1,4 +1,4 @@
-import { applyOps, dimensionChainOps, roofOverWalls, tagOps, tagsOf, untagOps, extendWallOps, flipWallOps, leavesOf, newId, openingSpan, planDimensions, roomAt, rootOf, sideViews, splitWallOps, trimWallOps, wallContains, wallEndsAt, wallMiddle, wallsIn, type BuildingSide, type Node, type NodeInput, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
+import { applyOps, dimensionChainOps, roofOverWalls, tagOps, extendWallOps, flipWallOps, leavesOf, newId, openingSpan, planDimensions, roomAt, rootOf, sideViews, splitWallOps, trimWallOps, wallContains, wallEndsAt, wallMiddle, wallsIn, type BuildingSide, type Node, type NodeInput, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
 import { drawing } from '../canvas/drawing'
 import { flipPatch } from '../canvas/flips'
 import { registry } from '../extensions'
@@ -232,14 +232,6 @@ export function numberOpenings(): void {
   apply(ops)
 }
 
-/** Whether the door or window `id` has a tag on the plan. */
-export const isTagged = (id: string): boolean => tagsOf(get().doc, id).length > 0
-
-/** Puts a tag beside each of the doors and windows `ids` that has none, or takes theirs away. One step of undo. */
-export function setTagged(ids: string[], on: boolean): void {
-  const { doc } = get()
-  apply(on ? tagOps(doc, ids, registry, { name: t('Tag'), ...layerHere() }).ops : untagOps(doc, ids))
-}
 
 /**
  * What a click on a flip control of the selected door or window does (`flipArrows`): `side` opens

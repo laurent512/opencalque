@@ -1495,7 +1495,6 @@ export const ja: Record<string, string> = {
   "Opening height": "開口部の高さ",
   "Mark": "符号",
   "Tag": "タグ",
-  "Tag on plan": "平面図にタグを表示",
   "Number the doors and windows": "ドアと窓に番号を付ける",
   "Click where the next dimension ends: it starts where the last one ended": "次の寸法の終わりをクリック：前の寸法が終わった点から始まります",
   "click the last point again to end the chain": "最後の点をもう一度クリックすると連続寸法が終わります",
@@ -1518,4 +1517,9 @@ export const ja: Record<string, string> = {
   "Name of the object tagged": "タグ付け対象の名前",
   "Tag of": "タグの対象",
   "It writes the mark and the size of what it is the tag of. Double-click it to change how every tag of its kind looks.": "タグ付けした対象の記号と寸法を表示します。ダブルクリックすると、同じ種類のすべてのタグの見た目を変更できます。",
+  "Click a door or a window to tag it": "ドアまたは窓をクリックしてタグを付けます",
+  "its tag goes beside it, to drag anywhere with the select tool": "タグはその横に置かれ、選択ツールで好きな位置へドラッグできます",
+  "Tag: click a door or a window to show its mark and size beside it": "タグ：ドアまたは窓をクリックして、その横に記号と寸法を表示します",
+  "{name} has a tag already: drag it with the select tool to move it": "{name} にはすでにタグがあります：選択ツールでドラッグして移動します",
+  "Click to tag {name}": "クリックして {name} にタグを付けます",
 }

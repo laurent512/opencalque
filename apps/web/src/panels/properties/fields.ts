@@ -598,7 +598,7 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
       : []
     : [aboveFloor(kind?.mount)]
   const shown = kind?.mount?.on === 'wall' ? [{ path: 'showHeight', label: msg('Height on plan'), type: 'boolean' as const, fallback: false }] : []
-  // A door or a window may be called by a mark, which its tags write (whether it has one is beside it, `TagOnPlan`).
+  // A door or a window may be called by a mark, which its tags write (put down with the tag tool).
   const tag: FieldSpec[] = kind?.opening ? [{ path: 'mark', label: msg('Mark'), type: 'string', optional: true, section: TAG }] : []
   const props = kind ? registry.resolveProps(kind, node.props) : {}
   const keys = kind ? sizeKeys(kind, props) : {}

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { canvas, choose, drawing, failOnErrors, objectRows, openEditor, recordSaves, startWith } from './support'
+import { canvas, choose, drawing, drawingOnScreen, failOnErrors, objectRows, openEditor, recordSaves, startWith } from './support'
 
-/** Tags of doors and windows: objects of their own, put down from Properties, which follow their door and go with it. */
+/** Tags of doors and windows: objects of their own, put down with the tag tool, which follow their door and go with it. */
 
 failOnErrors()
 
@@ -12,7 +12,7 @@ const saved = async (page: import('@playwright/test').Page, n: number) => {
 }
 const tagsIn = (nodes: Record<string, any>) => Object.values(nodes).filter((node) => node.type === 'instance' && node.of)
 
-test('a door is given a tag from its properties, which follows it as it moves and goes with it', async ({ page }) => {
+test('a door is tagged with the tag tool, its tag shown before the click, and the tag follows it as it moves and goes with it', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)
   await openEditor(page)
@@ -21,25 +21,31 @@ test('a door is given a tag from its properties, which follows it as it moves an
     d: { id: 'd', type: 'parametric', parent: 'page_1', layer: 'layer_1', order: 'a2', kind: 'arch.door', props: { width: 900 }, x: 2000, y: 0, mark: 'D01' },
   })
   await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
-  await objectRows(page).filter({ hasText: 'Door' }).click()
-  const tagOnPlan = page.getByRole('radiogroup', { name: 'Tag on plan' })
-  await tagOnPlan.getByRole('radio', { name: 'Yes' }).click()
+  const at = await drawingOnScreen(page)
+  await page.keyboard.press('y')
+  // Over the door, its tag is shown where a click puts it.
+  const [x, y] = at(2450, 0)
+  await page.mouse.move(x, y, { steps: 4 })
+  await expect(page.locator('.status')).toContainText('Click to tag')
+  await page.mouse.click(x, y)
+  // A second click on it leaves it with its one tag.
+  await page.mouse.click(x, y)
+  await expect(page.locator('.status')).toContainText('has a tag already')
   let nodes = await saved(page, 1)
+  expect(tagsIn(nodes)).toHaveLength(1)
   const [tag] = tagsIn(nodes)
   expect(tag).toMatchObject({ of: 'd', layer: 'layer_1' })
   expect(nodes[tag.component]).toMatchObject({ type: 'component', name: 'Tag' })
   await canvas(page).screenshot({ path: test.info().outputPath('tag.png') })
   // The door moved along its wall by a step, the tag goes as far.
+  await page.keyboard.press('v')
+  await objectRows(page).filter({ hasText: 'Door' }).click()
   await page.keyboard.press('ArrowRight')
   nodes = await saved(page, 2)
   const step = nodes.d.x - 2000
   expect(step).toBeGreaterThan(0)
   expect(tagsIn(nodes)[0].x).toBeCloseTo(tag.x + step, 3)
-  // Taken off from the same place, then put back, then gone with its door.
-  await tagOnPlan.getByRole('radio', { name: 'No' }).click()
-  expect(tagsIn(await saved(page, 3))).toEqual([])
-  await tagOnPlan.getByRole('radio', { name: 'Yes' }).click()
-  expect(tagsIn(await saved(page, 4))).toHaveLength(1)
+  // Gone with its door.
   await page.keyboard.press('Delete')
-  expect(tagsIn(await saved(page, 5))).toEqual([])
+  expect(tagsIn(await saved(page, 3))).toEqual([])
 })
