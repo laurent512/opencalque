@@ -50,6 +50,8 @@ import {
   wallThicknessOps,
   type Modifier,
   type Node,
+  turnedBox,
+  type Document,
   type Op,
   type Vec2,
 } from '@opencalque/core'
@@ -700,7 +702,10 @@ export const hover: Move<'idle'> = (c, _g, _e, at, world, out) => {
   if (s.tool === 'select' && shown === null && !s.editingText) {
     const pointed = pointedAt(c, at, world)
     const hit = pointed?.item
-    if (pointed) out.hovered = { thing: pointed.thing, ...(pointed.thing !== hit ? { group: { id: hit!.id, bounds: hit!.bounds } } : {}) }
+    if (pointed) {
+      const turned = turnedCorners(s.doc, pointed.thing.node)
+      out.hovered = { thing: pointed.thing, ...(turned ? { turned } : {}), ...(pointed.thing !== hit ? { group: { id: hit!.id, bounds: hit!.bounds } } : {}) }
+    }
     const type = hit && s.doc.nodes[hit.id]?.type
     if (type === 'elevation') out.viewHover = hit!.id
   }
@@ -731,4 +736,24 @@ export const marqueeUp: Release<'marquee'> = (c, g, _e, _at, world) => {
   select(boxed(c, g, world))
   c.gesture = { kind: 'idle' }
   c.setOverlay({})
+}
+
+/** The corners of a turned thing's own box, turned as it is (`turnedBox`); null for one that is not turned. Kept for each node and state of the drawing, as the pointer moves over it. */
+const turnedKept = new WeakMap<Node, { nodes: Document['nodes']; corners: Vec2[] | null }>()
+function turnedCorners(doc: Document, node: Node): Vec2[] | null {
+  const kept = turnedKept.get(node)
+  if (kept && kept.nodes === doc.nodes) return kept.corners
+  const angle = (node as { rotation?: number }).rotation ?? 0
+  let corners: Vec2[] | null = null
+  if (angle % 360 !== 0) {
+    const box = turnedBox(doc, node, registry)
+    if (box) {
+      const along = { x: Math.cos((box.rotation * Math.PI) / 180), y: Math.sin((box.rotation * Math.PI) / 180) }
+      const across = { x: -along.y, y: along.x }
+      const at = (u: number, v: number): Vec2 => ({ x: box.origin.x + along.x * u + across.x * v, y: box.origin.y + along.y * u + across.y * v })
+      corners = [at(0, 0), at(box.width, 0), at(box.width, box.height), at(0, box.height)]
+    }
+  }
+  turnedKept.set(node, { nodes: doc.nodes, corners })
+  return corners
 }

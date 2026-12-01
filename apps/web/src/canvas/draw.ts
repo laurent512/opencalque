@@ -182,7 +182,8 @@ export interface Overlay {
    * outlined thinly (its lines, or the box of a component's placement, a text or a picture), and
    * the box of the group a click would pick up instead (`group`), dashed.
    */
-  hovered?: { thing: SceneItem; group?: { id: string; bounds: Bounds | null } }
+  /** `turned`: the corners of the box of a turned thing, turned with it (`turnedBox`), drawn in place of its upright box. */
+  hovered?: { thing: SceneItem; turned?: Vec2[]; group?: { id: string; bounds: Bounds | null } }
   /** What the connect tool marks as left unconnected: the boxes of the lights that nothing controls. */
   loose?: Bounds[]
   /** What the trim tool would take away: the stretch of a wall or a line, along its line, and how wide to show it in pixels (a wall's thickness). */
@@ -1060,7 +1061,14 @@ export function drawScene(
     const q = toScreen({ x: b.maxX, y: b.maxY })
     ctx.strokeRect(Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, Math.round(q.x - p.x), Math.round(q.y - p.y))
   }
-  if (boxed) outline(boxed)
+  const turned = overlay.hovered?.turned
+  if (boxed && turned) {
+    // A turned thing (a placement, a text, a picture) is outlined by its own box, turned as it is.
+    ctx.beginPath()
+    turned.map(toScreen).forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)))
+    ctx.closePath()
+    ctx.stroke()
+  } else if (boxed) outline(boxed)
   // The group a click would pick up rather than the thing pointed at, faintly: which of the two a
   // click takes, and which a double-click, shows before either. None around a group already selected.
   const group = overlay.hovered?.group
