@@ -1,5 +1,7 @@
 /** Korean. Keys are the English texts used in the source; see i18n.ts. */
 export const ko: Record<string, string> = {
+  "Click each object to give it the look taken": "각 개체를 클릭하여 가져온 모양을 적용합니다",
+  "Click an object to take its look: then each click gives it to what it lands on": "개체를 클릭하여 모양을 가져옵니다. 이후 클릭할 때마다 클릭한 대상에 적용됩니다",
   "Everything": "전체",
   "Hidden": "숨김",
   "Furniture and components": "가구와 컴포넌트",
@@ -498,9 +500,7 @@ export const ko: Record<string, string> = {
   "Eyedropper: copy the look of an object": "스포이트: 객체의 모양 복사",
   "starts a new line": "줄 바꿈",
   "Click an object to give its look to what is selected": "객체를 클릭하면 그 모양을 선택한 항목에 적용합니다",
-  "Click an object to draw the next shapes with its look": "객체를 클릭하면 다음에 그릴 도형에 그 모양을 씁니다",
   "{name} (copy)": "{name} (사본)",
-  "Style picked up: the next shapes you draw will have it": "스타일을 가져왔습니다. 다음에 그리는 도형에 적용됩니다",
   "Style given to {n} object": "객체 {n}개에 스타일을 적용했습니다",
   "Style given to {n} objects": "객체 {n}개에 스타일을 적용했습니다",
   "Align left": "왼쪽 맞춤",

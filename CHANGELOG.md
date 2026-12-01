@@ -1,3 +1,4 @@
+- The Eyedropper (`I`) paints as well: with nothing selected, a click takes the look of an object, then each click gives that look to what it lands on (its line, fill, pattern and, between walls or floors, its material), outlining what a click would take or paint, until Esc. With something selected, it gives the look clicked to the selection as before.
 # Changelog
 
 What changed in each version of OpenCalque. The app shows this list under About, and the text of

@@ -1,5 +1,7 @@
 /** Japanese. Keys are the English texts used in the source; see i18n.ts. */
 export const ja: Record<string, string> = {
+  "Click each object to give it the look taken": "各オブジェクトをクリックして、取得した外観を適用します",
+  "Click an object to take its look: then each click gives it to what it lands on": "オブジェクトをクリックして外観を取得します。その後はクリックした対象に適用されます",
   "Everything": "すべて",
   "Hidden": "非表示",
   "Furniture and components": "家具とコンポーネント",
@@ -498,9 +500,7 @@ export const ja: Record<string, string> = {
   "Eyedropper: copy the look of an object": "スポイト：オブジェクトの見た目をコピー",
   "starts a new line": "改行",
   "Click an object to give its look to what is selected": "オブジェクトをクリックすると、その見た目を選択中のものに適用します",
-  "Click an object to draw the next shapes with its look": "オブジェクトをクリックすると、次に描く図形にその見た目を使います",
   "{name} (copy)": "{name}（コピー）",
-  "Style picked up: the next shapes you draw will have it": "スタイルを取得しました。次に描く図形に適用されます",
   "Style given to {n} object": "{n} 個のオブジェクトにスタイルを適用しました",
   "Style given to {n} objects": "{n} 個のオブジェクトにスタイルを適用しました",
   "Align left": "左揃え",

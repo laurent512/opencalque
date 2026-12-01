@@ -1,5 +1,7 @@
 /** Turkish. Keys are the English texts used in the source; see i18n.ts. */
 export const tr: Record<string, string> = {
+  "Click each object to give it the look taken": "Alınan görünümü vermek için her nesneye tıklayın",
+  "Click an object to take its look: then each click gives it to what it lands on": "Görünümünü almak için bir nesneye tıklayın: ardından her tıklama onu tıklanan şeye verir",
   "Everything": "Tümü",
   "Hidden": "Gizli",
   "Furniture and components": "Mobilya ve bileşenler",
@@ -498,9 +500,7 @@ export const tr: Record<string, string> = {
   "Eyedropper: copy the look of an object": "Damlalık: bir nesnenin görünümünü kopyala",
   "starts a new line": "yeni satır başlatır",
   "Click an object to give its look to what is selected": "Görünümünü seçili olana vermek için bir nesneye tıklayın",
-  "Click an object to draw the next shapes with its look": "Sonraki şekilleri onun görünümüyle çizmek için bir nesneye tıklayın",
   "{name} (copy)": "{name} (kopya)",
-  "Style picked up: the next shapes you draw will have it": "Stil alındı: çizeceğiniz sonraki şekiller bu stilde olacak",
   "Style given to {n} object": "Stil {n} nesneye verildi",
   "Style given to {n} objects": "Stil {n} nesneye verildi",
   "Align left": "Sola hizala",

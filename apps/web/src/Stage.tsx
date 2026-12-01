@@ -284,6 +284,7 @@ function Hints() {
   const step = useStore((s) => s.drawStep)
   const typing = useStore((s) => s.editingText !== null)
   const selected = useStore((s) => s.selection.length > 0)
+  const brushing = useStore((s) => s.brush !== null)
   const measured = useStore((s) => s.calibration !== null)
   const opening = useStore((s) => s.placing?.type === 'parametric' && Boolean(registry.parametric.get(s.placing.kind)?.opening))
   const mounted = useStore((s) => s.placing?.type === 'parametric' && Boolean(registry.parametric.get(s.placing.kind)?.mount))
@@ -310,7 +311,10 @@ function Hints() {
   })
   let hints: Hint[]
   if (typing) hints = [['', t('Type the text')], ['Enter', t('starts a new line')], ['Esc', t('finishes')]]
-  else if (tool === 'eyedropper') hints = [['', selected ? t('Click an object to give its look to what is selected') : t('Click an object to draw the next shapes with its look')]]
+  else if (tool === 'eyedropper')
+    hints = brushing
+      ? [['', t('Click each object to give it the look taken')], ['Esc', t('finishes')]]
+      : [['', selected ? t('Click an object to give its look to what is selected') : t('Click an object to take its look: then each click gives it to what it lands on')]]
   else if (tool === 'calibrate') {
     // Two points on the plan, then their real distance, which is typed in the panel.
     hints = measured

@@ -287,11 +287,22 @@ export function pickStyle(source: Node): void {
   } else if (targets.length > 0) {
     if (apply(targets.map((id): Op => ({ op: 'update_node', id, patch: lookFrom(source, doc.nodes[id]) })))) toast(tn(targets.length, 'Style given to {n} object', 'Style given to {n} objects'))
   } else {
-    // What the bar above the tools shows, which is what the next shapes take: the colour of their lines and their fill.
-    useStore.setState({ drawColor: source.style?.stroke ?? null, drawFill: source.style?.fill ?? null, drawPattern: source.style?.pattern ?? null })
-    toast(t('Style picked up: the next shapes you draw will have it'))
+    // What the bar above the tools shows, which is what the next shapes take: the colour of their
+    // lines and their fill. The tool stays, as a brush: each click now gives that look.
+    useStore.setState({ drawColor: source.style?.stroke ?? null, drawFill: source.style?.fill ?? null, drawPattern: source.style?.pattern ?? null, brush: source.id })
+    return
   }
   setTool('select')
+}
+
+/** The eyedropper as a brush (`brush` in the store): gives `target` the look taken. */
+export function paintLook(target: Node): void {
+  const { doc, brush } = get()
+  const source = brush ? doc.nodes[brush] : undefined
+  if (!source) return useStore.setState({ brush: null })
+  if (target.id === source.id) return
+  if (target.type === 'instance') return toast(t('A component looks as it is drawn, in the colour of its layer: change the component, or put it on another layer.'))
+  apply([{ op: 'update_node', id: target.id, patch: lookFrom(source, target) }])
 }
 
 /**

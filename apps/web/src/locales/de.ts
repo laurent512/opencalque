@@ -1,5 +1,7 @@
 /** German. Keys are the English texts used in the source; see i18n.ts. */
 export const de: Record<string, string> = {
+  "Click each object to give it the look taken": "Klicken Sie jedes Objekt an, um ihm das aufgenommene Aussehen zu geben",
+  "Click an object to take its look: then each click gives it to what it lands on": "Klicken Sie ein Objekt an, um sein Aussehen aufzunehmen: Danach gibt jeder Klick es dem angeklickten Objekt",
   "Everything": "Alles",
   "Hidden": "Ausgeblendet",
   "Furniture and components": "Möbel und Komponenten",
@@ -498,9 +500,7 @@ export const de: Record<string, string> = {
   "Eyedropper: copy the look of an object": "Pipette: das Aussehen eines Objekts kopieren",
   "starts a new line": "beginnt eine neue Zeile",
   "Click an object to give its look to what is selected": "Objekt anklicken, um sein Aussehen auf die Auswahl zu übertragen",
-  "Click an object to draw the next shapes with its look": "Objekt anklicken, um die nächsten Formen mit seinem Aussehen zu zeichnen",
   "{name} (copy)": "{name} (Kopie)",
-  "Style picked up: the next shapes you draw will have it": "Stil aufgenommen: Die nächsten gezeichneten Formen erhalten ihn",
   "Style given to {n} object": "Stil auf {n} Objekt übertragen",
   "Style given to {n} objects": "Stil auf {n} Objekte übertragen",
   "Align left": "Links ausrichten",

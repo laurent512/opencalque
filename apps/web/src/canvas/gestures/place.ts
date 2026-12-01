@@ -1,5 +1,5 @@
 import { canSplit, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, rootOf, outerFaces, outerSide, roomAt, roomFaces, roomViews, snapMountToWall, snapOpeningToWall, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
-import { libraryOps, pickMaterial, pickStyle } from '../../actions'
+import { libraryOps, paintLook, pickMaterial, pickStyle } from '../../actions'
 import { floorAt, showEyedropped } from '../../materialDrag'
 import { toast } from '../../windows'
 import { elevateSides, roomViewsName } from '../../actions/walls'
@@ -10,6 +10,7 @@ import { guessedSite, newSunMoment } from '../../site'
 import { formatLength, unit } from '../../units'
 import { gridStep } from '../../view'
 import { snap } from '../aim'
+import { pointedAt } from '../picking'
 import type { SizeLabel } from '../draw'
 import { MOUNT_REACH, TWO_POINT, type Keys } from '../gesture'
 import { get, type Canvas, type Move, type Press } from '../runtime'
@@ -40,7 +41,9 @@ export const eyedropperDown: Press = (c, _e, _at, world) => {
     else toast(t('Click a wall or a floor to take its material'))
     return
   }
-  if (source) pickStyle(source.node)
+  if (!source) return
+  if (get().brush) paintLook(source.node)
+  else pickStyle(source.node)
 }
 
 /**
@@ -214,7 +217,11 @@ function fromLibrary(doc: Document, placing: Extract<Placing, { type: 'library' 
 /** With nothing in progress: what the tool in use would do where the pointer is, shown before any click. */
 export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
   const s = get()
-  if (s.tool === 'eyedropper' && s.eyedropMaterial) {
+  if (s.tool === 'eyedropper' && !s.eyedropMaterial) {
+    // What a click takes the look of, or gives it to, is outlined as the select tool outlines it.
+    const pointed = pointedAt(c, _at, world)
+    if (pointed) out.hovered = { thing: pointed.thing }
+  } else if (s.tool === 'eyedropper' && s.eyedropMaterial) {
     // The material that a click would take, over the pointer: of a wall or of the floor under it, or that it is not specified.
     const taken = materialUnder(c, world)
     showEyedropped(taken && { material: (taken.type === 'wall' ? wallMaterialOf(s.doc, taken) : floorMaterialOf(s.doc, taken)) ?? '', of: taken.type === 'wall' ? 'walls' : 'floors' }, e.clientX, e.clientY)

@@ -143,6 +143,11 @@ interface ToolSettings {
   wallMaterial: string | null
   /** The eyedropper takes only a material (started beside a Material choice), not a whole look. Any change of tool ends it. */
   eyedropMaterial: boolean
+  /**
+   * The eyedropper as a brush: the object whose look was taken with nothing selected, which each
+   * click then gives to what it lands on, until Esc or another tool.
+   */
+  brush: string | null
   /** The drawing scale (the N of 1:N) given to the papers the paper tool makes, which sets how large the standard formats are. */
   paperScale: number
   /**
@@ -222,6 +227,7 @@ const SETTINGS: ToolSettings = {
   wallJustify: 'center',
   wallMaterial: null,
   eyedropMaterial: false,
+  brush: null,
   paperScale: 100,
   recentTools: ['rect', 'room', 'text', 'measure', 'split', 'rotate'],
   drawColor: null,
@@ -461,7 +467,7 @@ export function restate(opsFor: (doc: Document) => Op[]): void {
 
 export function setTool(tool: Tool, placing: Placing | null = null): void {
   const recentTools = [tool, ...get().recentTools.filter((one) => one !== tool)]
-  set({ tool, placing, recentTools, eyedropMaterial: false, corner: null, placingRotation: 0, calibration: null, measuring: null, drawLocks: {}, axisLock: null, drawLive: null, drawStep: 0, status: '' })
+  set({ tool, placing, recentTools, eyedropMaterial: false, brush: null, corner: null, placingRotation: 0, calibration: null, measuring: null, drawLocks: {}, axisLock: null, drawLive: null, drawStep: 0, status: '' })
 }
 
 export function select(ids: string[]): void {

@@ -1,5 +1,7 @@
 /** Chinese (Simplified). Keys are the English texts used in the source; see i18n.ts. */
 export const zh: Record<string, string> = {
+  "Click each object to give it the look taken": "单击每个对象，赋予其所取的外观",
+  "Click an object to take its look: then each click gives it to what it lands on": "单击一个对象以获取其外观，之后每次单击都会将其赋予所点的对象",
   "Everything": "全部",
   "Hidden": "已隐藏",
   "Furniture and components": "家具和组件",
@@ -498,9 +500,7 @@ export const zh: Record<string, string> = {
   "Eyedropper: copy the look of an object": "吸管：复制对象的外观",
   "starts a new line": "开始新的一行",
   "Click an object to give its look to what is selected": "点击一个对象，将其外观应用到所选对象",
-  "Click an object to draw the next shapes with its look": "点击一个对象，用其外观绘制接下来的图形",
   "{name} (copy)": "{name}（副本）",
-  "Style picked up: the next shapes you draw will have it": "已吸取样式：接下来绘制的图形将使用它",
   "Style given to {n} object": "已将样式应用到 {n} 个对象",
   "Style given to {n} objects": "已将样式应用到 {n} 个对象",
   "Align left": "左对齐",
