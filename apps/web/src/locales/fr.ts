@@ -1,5 +1,8 @@
 /** French. Keys are the English texts used in the source; see i18n.ts. */
 export const fr: Record<string, string> = {
+  "Lintel": "Linteau",
+  "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "Linteau : se dessine comme un mur, par ses deux extrémités, au-dessus d’une ouverture ou sous le plafond",
+  "Click where the lintel starts": "Cliquez là où commence le linteau",
   "Filter": "Filtre",
   "Radius dimension": "Cote de rayon",
   "Angle dimension": "Cote d’angle",

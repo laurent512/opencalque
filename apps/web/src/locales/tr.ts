@@ -1,5 +1,8 @@
 /** Turkish. Keys are the English texts used in the source; see i18n.ts. */
 export const tr: Record<string, string> = {
+  "Lintel": "Lento",
+  "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "Lento: bir duvar gibi iki ucundan çizilir, bir açıklığın üstüne ya da tavanın altına",
+  "Click where the lintel starts": "Lentonun başladığı yere tıklayın",
   "Filter": "Filtre",
   "Radius dimension": "Yarıçap ölçüsü",
   "Angle dimension": "Açı ölçüsü",

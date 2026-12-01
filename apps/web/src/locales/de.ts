@@ -1,5 +1,8 @@
 /** German. Keys are the English texts used in the source; see i18n.ts. */
 export const de: Record<string, string> = {
+  "Lintel": "Sturz",
+  "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "Sturz: wie eine Wand an seinen beiden Enden gezeichnet, über einer Öffnung oder unter der Decke",
+  "Click where the lintel starts": "Klicken Sie dort, wo der Sturz beginnt",
   "Filter": "Filter",
   "Radius dimension": "Radiusbemaßung",
   "Angle dimension": "Winkelbemaßung",

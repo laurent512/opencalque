@@ -36,7 +36,7 @@ import {
   Waypoints,
   type LucideIcon,
 } from 'lucide-react'
-import { AngleDimension, Arc, ConstructionLine, GridLine, Offset, RadiusDimension } from './icons'
+import { AngleDimension, Arc, ConstructionLine, GridLine, Lintel, Offset, RadiusDimension } from './icons'
 import { msg } from './i18n'
 import { CUT_TOOLS, MEASURE_TOOLS, ROOM_TOOLS, SHAPE_TOOLS, TEXT_TOOLS, TRANSFORM_TOOLS, type Tool } from './tools'
 
@@ -61,6 +61,7 @@ export const ICONS: Record<Exclude<Tool, 'calibrate' | 'place'>, [title: string,
   ellipse: [msg('Ellipse'), Circle],
   circle: [msg('Circle: click its centre, then a point it goes through'), CircleDot],
   wall: [msg('Wall'), BrickWall],
+  lintel: [msg('Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling'), Lintel],
   dimension: [msg('Dimension: annotate a distance on the drawing'), RulerDimensionLine],
   radial: [msg('Radius dimension: click an arc, a circle or a curved wall, then where its words go'), RadiusDimension],
   angular: [msg('Angle dimension: click two lines, then where its arc goes'), AngleDimension],
@@ -115,7 +116,7 @@ export const TOOLBAR_DEFAULT: ToolbarLayout = [
   ['hand'],
   SEPARATOR,
   [...SHAPE_TOOLS],
-  ['wall'],
+  ['wall', 'lintel'],
   [...ROOM_TOOLS],
   ['door'],
   ['window'],

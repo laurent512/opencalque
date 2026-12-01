@@ -7,7 +7,7 @@ import { bedsideTable, chestOfDrawers, wardrobe } from './bedroom'
 import { baseUnit, dishwasher, fridge, hob, hood, sink, splashback, tallUnit, wallCabinet, washingMachine, worktop } from './kitchen'
 import { door, windowKind } from './openings'
 import { roof } from './roof'
-import { column } from './structure'
+import { lintel } from './structure'
 import { pt } from './shared'
 import { lStair, spiralStair, straightStair, uStair } from './stairs'
 import { translations } from './translations'
@@ -29,7 +29,7 @@ export const architecture: Extension = {
   version: '0.5.0',
   translations,
   activate(api) {
-    for (const kind of [door, windowKind, straightStair, lStair, uStair, spiralStair, column]) api.registerParametric(kind)
+    for (const kind of [door, windowKind, straightStair, lStair, uStair, spiralStair, lintel]) api.registerParametric(kind)
     // How tall each stands on the floor, which an elevation draws them as, and, for those whose back
     // goes against a wall (their own Y = 0), standing against it: they snap to walls and follow them.
     const tall = (kind: ParametricKind, mm: number, against = true): ParametricKind => ({ ...kind, height: () => mm, ...(against ? { mount: { on: 'floor' } } : {}) })

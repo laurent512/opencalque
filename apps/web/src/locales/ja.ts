@@ -1,5 +1,8 @@
 /** Japanese. Keys are the English texts used in the source; see i18n.ts. */
 export const ja: Record<string, string> = {
+  "Lintel": "まぐさ",
+  "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "まぐさ：壁と同じように両端をクリックして描きます。開口部の上や天井の下に",
+  "Click where the lintel starts": "まぐさの始点をクリックします",
   "Filter": "フィルター",
   "Radius dimension": "半径寸法",
   "Angle dimension": "角度寸法",

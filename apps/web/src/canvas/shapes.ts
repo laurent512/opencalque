@@ -187,6 +187,11 @@ export function shape(tool: Tool, id: string, a: Vec2, b: Vec2, offset = 0): Nod
       return { ...common, type: 'wall', a, b, thickness: wallThickness, ...(wallMaterial && doc.materials?.[wallMaterial] ? { material: wallMaterial } : {}) }
     case 'divider':
       return { id, parent: scope, ...layerHere(), type: 'divider', a, b }
+    case 'lintel': {
+      // The lintel of the architecture extension, lying from the first point to the second.
+      const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
+      return { id, parent: scope, ...layerHere(), type: 'parametric', kind: 'arch.lintel', props: { length: Math.max(1, round(dist(a, b))) }, x: a.x, y: a.y, rotation: round(((angle % 360) + 360) % 360) } as NodeInput
+    }
     case 'construction':
       // Dashed in the colour of its layer, unless given a look of its own afterwards.
       return { id, parent: scope, ...layerHere(), type: 'construction', a, b }

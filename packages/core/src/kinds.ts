@@ -1433,9 +1433,16 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
     moveHandle: (node, index, p, registry) => {
       const size = stretchOf(node, registry)
       if (!size) return {}
+      const tidy = (n: number) => Math.round(n * 1000) / 1000
+      if (size.free) {
+        // The end dragged goes where the pointer is, the other stays: the object lies between them.
+        const [start, end] = index === 1 ? [applyTransform({ x: 0, y: 0 }, node), p] : [p, applyTransform({ x: size.value, y: 0 }, node)]
+        const length = Math.max(MIN_STRETCH, dist(start, end))
+        const angle = (Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI + (node.flipX ? 180 : 0)
+        return { x: tidy(start.x), y: tidy(start.y), rotation: tidy(((angle % 360) + 360) % 360), props: { ...node.props, [size.key]: tidy(length) } }
+      }
       // Where the pointer is along the object's own X axis; how far off that axis it is does not count.
       const along = inverseTransform(p, node).x
-      const tidy = (n: number) => Math.round(n * 1000) / 1000
       if (index === 1) return { props: { ...node.props, [size.key]: tidy(Math.max(MIN_STRETCH, along)) } }
       // The start moves, and the insertion point with it: the end stays where it was.
       const start = Math.min(along, size.value - MIN_STRETCH)
@@ -1472,12 +1479,12 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
 const MIN_STRETCH = 10
 
 /** The length a parametric object is stretched by along its X axis, as its kind says (`size`), and what it is now; null for a kind that says none. */
-function stretchOf(node: NodeOf<'parametric'>, registry: Registry | undefined): { key: string; value: number } | null {
+function stretchOf(node: NodeOf<'parametric'>, registry: Registry | undefined): { key: string; value: number; free: boolean } | null {
   const kind = registry?.parametric.get(node.kind)
   const key = kind?.size?.x
   if (!kind || !key) return null
   const value = Number(registry!.resolveProps(kind, node.props)[key])
-  return Number.isFinite(value) ? { key, value } : null
+  return Number.isFinite(value) ? { key, value, free: kind.size?.free === true } : null
 }
 
 // Elevations read where furniture is from how it is drawn.

@@ -32,6 +32,13 @@ export const ConstructionLine = createLucideIcon('construction-line', [
   ['circle', { cx: '12', cy: '12', r: '1.5', key: 'p' }],
 ])
 
+/** A lintel: a beam laid across over an opening, on the two sides of it. */
+export const Lintel = createLucideIcon('lintel', [
+  ['path', { d: 'M2 6h20v4H2z', key: 'beam' }],
+  ['path', { d: 'M5 10v11', key: 'left' }],
+  ['path', { d: 'M19 10v11', key: 'right' }],
+])
+
 /** A radius dimension: an arc, and an arrow from its centre out to it, with an R. */
 export const RadiusDimension = createLucideIcon('radius-dimension', [
   ['path', { d: 'M3 21a18 18 0 0 1 18-18', key: 'arc' }],

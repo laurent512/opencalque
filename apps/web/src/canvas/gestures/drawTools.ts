@@ -22,7 +22,7 @@ import { arcNode, axisOf, constrain, currentStyle, paperFormats, polyline, shape
 export function aim(c: Canvas, g: GestureOf<'draw'>, world: Vec2, e: Keys): Target {
   const { tool } = get()
   // Ortho holds the lines that are not chained as well: a dimension, an axis of the grid.
-  if (CHAINED.includes(tool) || tool === 'construction' || (usePrefs.getState().ortho && (tool === 'dimension' || tool === 'gridline'))) return lineEnd(c, world, e, [g.id], g.start)
+  if (CHAINED.includes(tool) || tool === 'construction' || tool === 'lintel' || (usePrefs.getState().ortho && (tool === 'dimension' || tool === 'gridline'))) return lineEnd(c, world, e, [g.id], g.start)
   // From a circle's centre, the foot of a perpendicular onto a line is where a circle touching it goes through.
   return snap(c, world, e, [g.id], tool === 'dimension' || tool === 'gridline' || tool === 'arc' || tool === 'circle' ? g.start : undefined)
 }

@@ -1,5 +1,8 @@
 /** Korean. Keys are the English texts used in the source; see i18n.ts. */
 export const ko: Record<string, string> = {
+  "Lintel": "인방",
+  "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "인방: 벽처럼 양 끝을 클릭해 그립니다. 개구부 위나 천장 아래에",
+  "Click where the lintel starts": "인방이 시작하는 곳을 클릭합니다",
   "Filter": "필터",
   "Radius dimension": "반지름 치수",
   "Angle dimension": "각도 치수",

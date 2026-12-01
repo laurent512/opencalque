@@ -413,6 +413,7 @@ const STATIC: Command[] = [
   tool('ellipse', msg('Ellipse'), 'O'),
   tool('circle', msg('Circle'), 'C'),
   tool('wall', msg('Wall'), 'W'),
+  tool('lintel', msg('Lintel'), 'B', 'beam steel ipn upn lintel'),
   tool('dimension', msg('Dimension'), 'D'),
   tool('radial', msg('Radius dimension'), 'U', 'radius arc circle'),
   tool('angular', msg('Angle dimension'), 'Shift+U', 'angle degrees'),

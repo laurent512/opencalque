@@ -1,83 +1,143 @@
 import type { KindSolid, ParametricKind, Primitive, Vec2 } from '@opencalque/core'
-import { pt } from './shared'
-import { box, disc } from './solids'
+import { atLeast, pt } from './shared'
 
 /*
- * A column of the structure: a post standing where it is put, square or round, its section filled
- * or hatched as a plan draws what is cut. It covers the wall it is put on, which is drawn broken by
- * it: its own outline is what shows there.
+ * A lintel: over an opening made in a wall, or a beam under the ceiling, often hidden in a false
+ * ceiling. Of steel, an IPN, an IPE, a HEA, or two UPN back to back (seen from their end, ][); or of
+ * wood or concrete, a rectangle of its width and height. It is drawn like a wall, by its two ends
+ * (the Lintel tool), and each end is dragged anywhere. Its insertion point is one end, its length runs along its own X, its width
+ * is across, about its own X axis; it is as high above the floor as the object's `z`, to its
+ * underside. On the plan it is drawn as what is overhead is, dashed, with its profile written along
+ * it; in elevations it shows its profile from its end, its flanges from the side; in 3D, its shape.
  */
 
-/** How far apart the lines of a hatched section are, in mm. */
-const HATCH = 60
+/** The profiles, as stored in drawings: of steel, then the rectangles of wood and of concrete. */
+export const PROFILES = ['2 UPN', 'IPN', 'IPE', 'HEA', 'Wood', 'Concrete']
+/** The profiles that are a plain rectangle, of the width they are given. */
+const RECTANGLES = ['Wood', 'Concrete']
+/** How a beam is drawn on the plan: dashed, as what is above the cut is. */
+const OVERHEAD = { strokeWidth: 0.5, dash: [16, 8] }
 
-/** The stretches of the lines at 45° that lie inside a box of half sizes `hw`, `hd` about the origin, or inside the ellipse it holds. */
-function hatching(hw: number, hd: number, round: boolean): Primitive[] {
-  const lines: Primitive[] = []
-  const reach = hw + hd
-  // Lines x - y = c, from one side of the section to the other.
-  for (let c = -reach + HATCH / 2; c < reach; c += HATCH) {
-    if (round) {
-      // x - y = c on the ellipse (x/hw)² + (y/hd)² = 1: with y = x - c, a quadratic in x.
-      const [a, b, k] = [1 / hw ** 2 + 1 / hd ** 2, (-2 * c) / hd ** 2, c ** 2 / hd ** 2 - 1]
-      const disc2 = b * b - 4 * a * k
-      if (disc2 <= 0) continue
-      const [x1, x2] = [(-b - Math.sqrt(disc2)) / (2 * a), (-b + Math.sqrt(disc2)) / (2 * a)]
-      lines.push({ kind: 'path', points: [pt(x1, x1 - c), pt(x2, x2 - c)], strokeWidth: 0.5 })
-    } else {
-      const x1 = Math.max(-hw, -hd + c)
-      const x2 = Math.min(hw, hd + c)
-      if (x2 - x1 > 1e-6) lines.push({ kind: 'path', points: [pt(x1, x1 - c), pt(x2, x2 - c)], strokeWidth: 0.5 })
-    }
+/**
+ * The widths of the flanges of each profile, in mm, by its height, from the steel makers' tables
+ * (a UPN's is one channel's), and how thick its flanges and its web are for its height.
+ */
+const TABLES: Record<string, { widths: Record<number, number>; flange: number; web: number }> = {
+  IPN: { widths: { 80: 42, 100: 50, 120: 58, 140: 66, 160: 74, 180: 82, 200: 90, 220: 98, 240: 106, 260: 113, 280: 119, 300: 125 }, flange: 0.057, web: 0.038 },
+  IPE: { widths: { 80: 46, 100: 55, 120: 64, 140: 73, 160: 82, 180: 91, 200: 100, 220: 110, 240: 120, 260: 130, 280: 140, 300: 150 }, flange: 0.043, web: 0.028 },
+  HEA: { widths: { 80: 80, 100: 100, 120: 120, 140: 140, 160: 160, 180: 180, 200: 200, 220: 220, 240: 240, 260: 260, 280: 280, 300: 300 }, flange: 0.05, web: 0.032 },
+  '2 UPN': { widths: { 80: 45, 100: 50, 120: 55, 140: 60, 160: 65, 180: 70, 200: 75, 220: 80, 240: 85, 260: 90, 280: 95, 300: 100 }, flange: 0.058, web: 0.043 },
+}
+
+/** The gap left between two UPN back to back, for the bolts and the spacers that hold them, in mm. */
+const UPN_GAP = 10
+
+/** A beam's section from its parameters: its height, the width of one flange, the whole width, and its flange and web thicknesses. */
+export function beamSection(props: Record<string, any>): { profile: string; h: number; b: number; width: number; tf: number; tw: number } {
+  const profile = PROFILES.includes(props.profile) ? props.profile : '2 UPN'
+  const h = Math.min(1000, atLeast(40, Number(props.size) || 200))
+  if (RECTANGLES.includes(profile)) {
+    const width = Math.min(1000, atLeast(20, Number(props.width) || 200))
+    return { profile, h, b: width, width, tf: h / 2, tw: width }
   }
-  return lines
+  const table = TABLES[profile]
+  const sizes = Object.keys(table.widths).map(Number)
+  // Between two heights of the table, its width is in proportion.
+  const below = sizes.filter((s) => s <= h).pop() ?? sizes[0]
+  const above = sizes.find((s) => s >= h) ?? sizes[sizes.length - 1]
+  const b = below === above ? (table.widths[below] * h) / below : table.widths[below] + ((table.widths[above] - table.widths[below]) * (h - below)) / (above - below)
+  const width = profile === '2 UPN' ? 2 * b + UPN_GAP : b
+  return { profile, h, b, width, tf: Math.max(3, h * table.flange), tw: Math.max(3, h * table.web) }
 }
 
-/** The outline of the section: a rectangle, or the ellipse (a circle when square) it holds. */
-function outline(hw: number, hd: number, round: boolean): Vec2[] {
-  return round ? Array.from({ length: 48 }, (_, i) => pt(hw * Math.cos((i * Math.PI) / 24), hd * Math.sin((i * Math.PI) / 24))) : box(-hw, -hd, hw, hd)
+/** The name written along it: a steel profile and its height, as "2 UPN 200"; a rectangle's width and height, as "200 × 200". */
+function beamName(props: Record<string, any>): string {
+  const { profile, h, width } = beamSection(props)
+  return RECTANGLES.includes(profile) ? `${Math.round(width)} × ${Math.round(h)}` : `${profile} ${Math.round(h)}`
 }
 
-export const column: ParametricKind = {
-  kind: 'arch.column',
-  label: 'Structural column',
-  description: 'A column or a post of the structure, square or round, as wide and as deep as it says, its section filled, hatched, crossed or left empty; put on a wall, it covers it.',
+const closed = (points: Vec2[], look: object = {}): Primitive => ({ kind: 'path', points, closed: true, ...look })
+
+/** On the plan, from above: its outline dashed, the joint of two UPN down its middle, and its name along it. */
+function plan(props: Record<string, any>): Primitive[] {
+  const { width, profile } = beamSection(props)
+  const length = atLeast(100, Number(props.length) || 0)
+  const half = width / 2
+  // See-through, as what is overhead is: it hides nothing under it, the wall it spans nor the room.
+  const prims: Primitive[] = [closed([pt(0, -half), pt(length, -half), pt(length, half), pt(0, half)], { ...OVERHEAD, fill: 'none' })]
+  if (profile === '2 UPN') prims.push({ kind: 'path', points: [pt(0, 0), pt(length, 0)], ...OVERHEAD })
+  if (props.label !== false) {
+    const size = Math.min(120, Math.max(60, width * 0.8))
+    prims.push({ kind: 'text', x: length / 2, y: -half - size * 0.35, text: beamName(props), size, align: 'center' })
+  }
+  return prims
+}
+
+/** Seen from in front, along its length: its height, the lines of its flanges. Y up from its underside, at 0. */
+function front(props: Record<string, any>): Primitive[] {
+  const { h, tf, profile } = beamSection(props)
+  const length = atLeast(100, Number(props.length) || 0)
+  if (RECTANGLES.includes(profile)) return [closed([pt(0, 0), pt(length, 0), pt(length, -h), pt(0, -h)])]
+  return [
+    closed([pt(0, 0), pt(length, 0), pt(length, -h), pt(0, -h)]),
+    { kind: 'path', points: [pt(0, -tf), pt(length, -tf)], strokeWidth: 0.5 },
+    { kind: 'path', points: [pt(0, -h + tf), pt(length, -h + tf)], strokeWidth: 0.5 },
+  ]
+}
+
+/**
+ * The outline of its section, seen from its end, X across it and Y up (negative) from its
+ * underside: an I, or two U back to back, ][, the flanges of each pointing out.
+ */
+export function beamProfile(props: Record<string, any>): Vec2[][] {
+  const { profile, h, b, tf, tw } = beamSection(props)
+  if (RECTANGLES.includes(profile)) return [[pt(-b / 2, 0), pt(b / 2, 0), pt(b / 2, -h), pt(-b / 2, -h)]]
+  if (profile !== '2 UPN') {
+    const [x0, x1, w0, w1] = [-b / 2, b / 2, -tw / 2, tw / 2]
+    return [[pt(x0, 0), pt(x1, 0), pt(x1, -tf), pt(w1, -tf), pt(w1, -h + tf), pt(x1, -h + tf), pt(x1, -h), pt(x0, -h), pt(x0, -h + tf), pt(w0, -h + tf), pt(w0, -tf), pt(x0, -tf)]]
+  }
+  // Each channel's web against the gap in the middle, its flanges reaching out from it.
+  const channel = (side: 1 | -1): Vec2[] => {
+    const web = (side * UPN_GAP) / 2
+    const out = web + side * b
+    const inner = web + side * tw
+    return [pt(web, 0), pt(out, 0), pt(out, -tf), pt(inner, -tf), pt(inner, -h + tf), pt(out, -h + tf), pt(out, -h), pt(web, -h)]
+  }
+  return [channel(-1), channel(1)]
+}
+
+/** In 3D: its flanges and its web (each channel's for two UPN) as slabs along its length. */
+function solids(props: Record<string, any>): KindSolid[] {
+  const { profile, h, b, tf, tw } = beamSection(props)
+  const length = atLeast(100, Number(props.length) || 0)
+  const slab = (y0: number, y1: number, bottom: number, top: number): KindSolid => ({ outline: [pt(0, y0), pt(length, y0), pt(length, y1), pt(0, y1)], bottom, top, ...(RECTANGLES.includes(profile) ? {} : { finish: 'metal' as const }) })
+  if (RECTANGLES.includes(profile)) return [slab(-b / 2, b / 2, 0, h)]
+  const plates = (y0: number, y1: number, web0: number, web1: number): KindSolid[] => [slab(y0, y1, 0, tf), slab(web0, web1, tf, h - tf), slab(y0, y1, h - tf, h)]
+  if (profile !== '2 UPN') return plates(-b / 2, b / 2, -tw / 2, tw / 2)
+  const g = UPN_GAP / 2
+  return [...plates(-g - b, -g, -g - tw, -g), ...plates(g, g + b, g, g + tw)]
+}
+
+export const lintel: ParametricKind = {
+  kind: 'arch.lintel',
+  label: 'Lintel',
+  description:
+    'A lintel over an opening or a beam under the ceiling, often in a false ceiling: of steel (two UPN back to back, an IPN, an IPE, a HEA), of wood or of concrete. Drawn like a wall with the Lintel tool, by its two ends; dashed on the plan as what is overhead, its profile written along it, at its height above the floor to its underside.',
   category: 'architecture',
   params: [
-    { key: 'width', label: 'Width', type: 'number', default: 300, unit: 'length' },
-    { key: 'depth', label: 'Depth', type: 'number', default: 300, unit: 'length' },
-    { key: 'shape', label: 'Shape', type: 'string', default: 'Square', options: ['Square', 'Round'] },
-    { key: 'section', label: 'Section', type: 'string', default: 'Filled', options: ['Filled', 'Hatched', 'Crossed', 'Empty'] },
-    { key: 'height', label: 'Height', type: 'number', default: 2700, unit: 'length' },
+    { key: 'profile', label: 'Profile', type: 'string', default: '2 UPN', options: PROFILES },
+    { key: 'size', label: 'Height', type: 'number', default: 200, unit: 'length' },
+    { key: 'width', label: 'Width', type: 'number', default: 200, unit: 'length', shown: ({ profile }) => RECTANGLES.includes(profile) },
+    { key: 'length', label: 'Length', type: 'number', default: 3000, unit: 'length' },
+    { key: 'label', label: 'Name on the plan', type: 'boolean', default: true },
   ],
-  box: {
-    bounds: (props) => ({ left: -props.width / 2, top: -props.depth / 2, right: props.width / 2, bottom: props.depth / 2 }),
-    resize: (_props, size) => ({ ...(size.width === undefined ? {} : { width: Math.max(20, Math.round(size.width)) }), ...(size.height === undefined ? {} : { depth: Math.max(20, Math.round(size.height)) }) }),
-  },
-  build(props) {
-    const [hw, hd] = [Math.max(1, props.width / 2), Math.max(1, props.depth / 2)]
-    const round = props.shape === 'Round'
-    const edge = outline(hw, hd, round)
-    const section = props.section ?? 'Filled'
-    // Filled, it is solid in the colour of its line, as a section through concrete is drawn.
-    const shape: Primitive = { kind: 'path', points: edge, closed: true, ...(section === 'Filled' ? { fill: 'stroke' } : {}) }
-    const crossed: Primitive[] =
-      section !== 'Crossed'
-        ? []
-        : round
-          ? [
-              { kind: 'path', points: [pt(-hw * Math.SQRT1_2, -hd * Math.SQRT1_2), pt(hw * Math.SQRT1_2, hd * Math.SQRT1_2)] },
-              { kind: 'path', points: [pt(hw * Math.SQRT1_2, -hd * Math.SQRT1_2), pt(-hw * Math.SQRT1_2, hd * Math.SQRT1_2)] },
-            ]
-          : [
-              { kind: 'path', points: [pt(-hw, -hd), pt(hw, hd)] },
-              { kind: 'path', points: [pt(hw, -hd), pt(-hw, hd)] },
-            ]
-    return [shape, ...(section === 'Hatched' ? hatching(hw, hd, round) : []), ...crossed]
-  },
-  height: (props) => props.height,
-  // Seen from in front or from the side, it is the rectangle its width (or depth) and its height make.
-  front: (props) => [{ kind: 'path', points: box(-props.width / 2, -props.height, props.width / 2, 0), closed: true }],
-  side: (props) => [{ kind: 'path', points: box(-props.depth / 2, -props.height, props.depth / 2, 0), closed: true }],
-  solids: (props): KindSolid[] => [{ outline: props.shape === 'Round' ? disc(0, 0, props.width / 2).map((p) => pt(p.x, (p.y * props.depth) / props.width)) : box(-props.width / 2, -props.depth / 2, props.width / 2, props.depth / 2), bottom: 0, top: props.height }],
+  size: { x: 'length', free: true },
+  standsAt: 2500,
+  height: (props) => beamSection(props).h,
+  build: plan,
+  front,
+  back: front,
+  // From its end: its profile, I or ][.
+  side: (props) => beamProfile(props).map((outline) => closed(outline)),
+  solids,
 }

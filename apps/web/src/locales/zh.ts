@@ -1,5 +1,8 @@
 /** Chinese (Simplified). Keys are the English texts used in the source; see i18n.ts. */
 export const zh: Record<string, string> = {
+  "Lintel": "过梁",
+  "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "过梁：像画墙一样按两端绘制，位于洞口上方或天花板下",
+  "Click where the lintel starts": "单击过梁的起点",
   "Filter": "筛选",
   "Radius dimension": "半径标注",
   "Angle dimension": "角度标注",

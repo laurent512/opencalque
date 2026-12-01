@@ -163,7 +163,14 @@ export interface ParametricKind {
    * or a window's width. With it, the object is stretched on the canvas by the two ends of that
    * size, each moving alone, rather than scaled as a whole.
    */
-  size?: { x: string }
+  size?: {
+    x: string
+    /**
+     * Its two ends move anywhere, as a wall's do, each alone, the object turning to lie between
+     * them (a lintel), rather than only along its own X axis (a door, which keeps to its wall).
+     */
+    free?: boolean
+  }
   /**
    * The object as a box to resize on the canvas, as a rectangle is, its knob above turning it.
    * `bounds` is the box it fills in its own coordinates (the insertion point at 0, 0); `resize`

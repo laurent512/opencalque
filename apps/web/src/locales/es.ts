@@ -1,5 +1,8 @@
 /** Spanish. Keys are the English texts used in the source; see i18n.ts. */
 export const es: Record<string, string> = {
+  "Lintel": "Dintel",
+  "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "Dintel: se dibuja como un muro, por sus dos extremos, sobre un hueco o bajo el techo",
+  "Click where the lintel starts": "Haga clic donde empieza el dintel",
   "Filter": "Filtro",
   "Radius dimension": "Cota de radio",
   "Angle dimension": "Cota de ángulo",
