@@ -18,12 +18,13 @@ const MENUS: [string, (string | null)[]][] = [
   [msg('File'), ['file.new', 'file.open', 'file.save', 'file.saveAs', 'file.autosave', 'file.backups', null, 'file.import', 'file.export', null, 'file.drawingSettings', 'tool.calibrate']],
   [msg('Edit'), ['edit.undo', 'edit.redo', null, 'edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.delete', null, 'edit.selectAll', 'edit.selectSimilar', 'edit.selectSameType', 'edit.selectSameLayer', 'edit.selectSameMaterial', 'edit.deselect']],
   // What is done to the selection as an object, as against editing in general: arranging, transforming, modifying.
-  // Not turning and mirroring, which are in the toolbar beside the Rotate tool (and on their keys),
+  // Not the stacking order, in the toolbar's Arrange list (and the right-click menu, and [ ]), nor
+  // turning and mirroring, which are in the toolbar beside the Rotate tool (and on their keys),
   // nor leaving a group or a component (Esc, the breadcrumb), nor making a material (the command
   // list): the owner's choice, to keep the menu to what is reached for there.
   [
     msg('Object'),
-    ['edit.group', 'edit.ungroup', null, 'edit.bringToFront', 'edit.bringForward', 'edit.sendBackward', 'edit.sendToBack', null, 'shape.close', 'shape.open', 'shape.curve', 'shape.straighten', 'shape.join', 'shape.explode', null, 'wall.split', 'wall.extend', 'wall.trim', 'wall.dimension', 'wall.roof', 'opening.number', null, 'tool.connect', null, 'modifier.crop', 'modifier.array', null, 'component.create', 'component.vectorize'],
+    ['edit.group', 'edit.ungroup', null, 'shape.close', 'shape.open', 'shape.curve', 'shape.straighten', 'shape.join', 'shape.explode', null, 'wall.split', 'wall.extend', 'wall.trim', 'wall.dimension', 'wall.roof', 'opening.number', null, 'tool.connect', null, 'modifier.crop', 'modifier.array', null, 'component.create', 'component.vectorize'],
   ],
   [msg('View'), ['view.zoomToFit', 'view.zoomIn', 'view.zoomOut', null, 'view.toggleGrid', 'view.toggleClearances', 'view.toggleSnapGrid', 'view.toggleSnapObjects', null, '@Panels', null, 'view.toggleTheme', 'view.resetLayout']],
   // There is no Insert or Tools menu: the toolbar holds the tools and the object library, and pages
