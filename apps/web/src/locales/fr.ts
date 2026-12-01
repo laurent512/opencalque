@@ -1,5 +1,6 @@
 /** French. Keys are the English texts used in the source; see i18n.ts. */
 export const fr: Record<string, string> = {
+  "Filter": "Filtre",
   "Radius dimension": "Cote de rayon",
   "Angle dimension": "Cote d’angle",
   "Construction line": "Ligne de construction",

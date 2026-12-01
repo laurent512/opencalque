@@ -1,5 +1,6 @@
 /** Chinese (Simplified). Keys are the English texts used in the source; see i18n.ts. */
 export const zh: Record<string, string> = {
+  "Filter": "筛选",
   "Radius dimension": "半径标注",
   "Angle dimension": "角度标注",
   "Construction line": "构造线",

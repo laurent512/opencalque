@@ -1,6 +1,6 @@
 import { searchable } from '../search'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
-import { Camera, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Eye, EyeOff, Image, MoveHorizontal, LayoutGrid, List, Lock, LockOpen, Pencil, Plus, Replace, ScanEye, Trash2, Copy } from 'lucide-react'
+import { Camera, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Funnel, Eye, EyeOff, Image, MoveHorizontal, LayoutGrid, List, Lock, LockOpen, Pencil, Plus, Replace, ScanEye, Trash2, Copy } from 'lucide-react'
 import { childrenOf, componentPlacements, componentsOf, isLocked, isVisible, layersOf, lookedAt, pagesOf, rootOf, viewsLookingAt, toSVG, type Document, type Node, type NodeOf, type Op, type Variant, colorsOf, colorUses } from '@opencalque/core'
 import { addPage, browseInstances, deleteEntry, deleteUnusedComponents, editModel, moveInOrder, duplicatePage, openComponent, placeIn, replaceInstances, stopBrowsing, zoomToViewMark, zoomToViewPicture } from '../actions'
 import { EntryChoice } from '../EntryChoice'
@@ -720,13 +720,13 @@ export function Objects() {
   return (
     <section className="section untitled">
       <PanelActions>
+        {/* What the list shows, apart from what is done to it: lit while it shows only one sort. */}
+        <MoreMenu title={t('Filter')} icon={<Funnel size={14} />} active={shown !== 'all'} actions={SHOWN.map(([key, label]) => ({ label: t(label), checked: shown === key, run: () => setShown(key) }))} />
         <MoreMenu
           title={t('More actions')}
           actions={[
             { label: t('Expand all'), icon: <ChevronsUpDown size={14} />, disabled: shown !== 'all', run: openAll },
             { label: t('Collapse all'), icon: <ChevronsDownUp size={14} />, disabled: shown !== 'all' || open.size === 0, run: () => setOpen(new Set()) },
-            null,
-            ...SHOWN.map(([key, label]) => ({ label: t(label), checked: shown === key, run: () => setShown(key) })),
           ]}
         />
       </PanelActions>

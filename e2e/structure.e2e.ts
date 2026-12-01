@@ -24,7 +24,9 @@ test('the Structure list narrows to locked objects or to a type, flat, and opens
   expect(new Set(icons).size).toBe(1)
 
   // Structure stands alone in its group, its buttons in the group's header.
-  const more = page.locator('.dv-groupview', { has: page.locator('[data-panel="objects"]') }).getByRole('button', { name: 'More actions' })
+  const group = page.locator('.dv-groupview', { has: page.locator('[data-panel="objects"]') })
+  const more = group.getByRole('button', { name: 'More actions' })
+  const filter = group.getByRole('button', { name: 'Filter' })
   await more.click()
   await page.getByRole('menuitem', { name: 'Expand all' }).click()
   // The outer group, the inner one inside it, the wall inside that, the other wall and the text.
@@ -33,21 +35,26 @@ test('the Structure list narrows to locked objects or to a type, flat, and opens
   await page.getByRole('menuitem', { name: 'Collapse all' }).click()
   await expect(objectRows(page)).toHaveCount(3)
 
+  // The filter is a button of its own, lit while it narrows the list.
+  await expect(filter).not.toHaveClass(/active/)
   // Locked: the wall two groups down, alone, listed flat.
-  await more.click()
+  await filter.click()
   await page.getByRole('menuitemradio', { name: 'Locked' }).click()
   await expect(objectRows(page)).toHaveCount(1)
   await expect(objectRows(page)).toHaveText(/Wall w1/)
   await expect(page.locator('.structure-shown')).toContainText('Only: Locked')
 
+  await expect(filter).toHaveClass(/active/)
   // Walls: both, however deep.
-  await more.click()
+  await filter.click()
   await page.getByRole('menuitemradio', { name: 'Walls' }).click()
   await expect(objectRows(page)).toHaveCount(2)
-  await more.click()
+  await filter.click()
   await expect(page.getByRole('menuitemradio', { name: 'Walls' })).toHaveAttribute('aria-checked', 'true')
   await page.keyboard.press('Escape')
 
   await page.getByRole('button', { name: 'Show everything' }).click()
   await expect(objectRows(page)).toHaveCount(3)
+  await expect(filter).not.toHaveClass(/active/)
+  await group.screenshot({ path: test.info().outputPath('structure-head.png') })
 })

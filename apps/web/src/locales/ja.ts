@@ -1,5 +1,6 @@
 /** Japanese. Keys are the English texts used in the source; see i18n.ts. */
 export const ja: Record<string, string> = {
+  "Filter": "フィルター",
   "Radius dimension": "半径寸法",
   "Angle dimension": "角度寸法",
   "Construction line": "補助線",

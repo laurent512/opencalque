@@ -1,5 +1,6 @@
 /** Korean. Keys are the English texts used in the source; see i18n.ts. */
 export const ko: Record<string, string> = {
+  "Filter": "필터",
   "Radius dimension": "반지름 치수",
   "Angle dimension": "각도 치수",
   "Construction line": "보조선",

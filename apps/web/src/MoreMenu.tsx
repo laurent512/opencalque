@@ -17,9 +17,10 @@ export interface MoreAction {
 /**
  * A "···" button that opens, under it, what else a panel offers besides its rows: the actions that
  * are not worth a button of their own. A click elsewhere, Escape or leaving the window closes it.
- * A null in `actions` is a line between two groups of them.
+ * A null in `actions` is a line between two groups of them. With `icon`, the button shows it in
+ * place of the "···" (a funnel for what a list shows), lit while `active`.
  */
-export function MoreMenu({ title, actions }: { title: string; actions: (MoreAction | null)[] }) {
+export function MoreMenu({ title, actions, icon, active }: { title: string; actions: (MoreAction | null)[]; icon?: ReactNode; active?: boolean }) {
   const button = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
@@ -55,8 +56,8 @@ export function MoreMenu({ title, actions }: { title: string; actions: (MoreActi
 
   return (
     <>
-      <button ref={button} className="icon-button" title={title} aria-label={title} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((was) => !was)}>
-        <Ellipsis size={14} />
+      <button ref={button} className={`icon-button${active ? ' active' : ''}`} title={title} aria-label={title} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((was) => !was)}>
+        {icon ?? <Ellipsis size={14} />}
       </button>
       {open &&
         createPortal(

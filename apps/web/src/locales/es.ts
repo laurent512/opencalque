@@ -1,5 +1,6 @@
 /** Spanish. Keys are the English texts used in the source; see i18n.ts. */
 export const es: Record<string, string> = {
+  "Filter": "Filtro",
   "Radius dimension": "Cota de radio",
   "Angle dimension": "Cota de ángulo",
   "Construction line": "Línea de construcción",

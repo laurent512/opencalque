@@ -1,5 +1,6 @@
 /** Turkish. Keys are the English texts used in the source; see i18n.ts. */
 export const tr: Record<string, string> = {
+  "Filter": "Filtre",
   "Radius dimension": "Yarıçap ölçüsü",
   "Angle dimension": "Açı ölçüsü",
   "Construction line": "Yardımcı çizgi",

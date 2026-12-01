@@ -1,5 +1,6 @@
 /** German. Keys are the English texts used in the source; see i18n.ts. */
 export const de: Record<string, string> = {
+  "Filter": "Filter",
   "Radius dimension": "Radiusbemaßung",
   "Angle dimension": "Winkelbemaßung",
   "Construction line": "Konstruktionslinie",
