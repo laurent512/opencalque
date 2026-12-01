@@ -6809,3 +6809,23 @@ body.carrying * {
   align-items: baseline;
   gap: 8px;
 }
+
+/*
+ * On a touch screen: what a finger presses is larger, a double tap does not zoom the page, and
+ * dragging past the edge of the drawing does not reload it. The rows of the panels keep their
+ * height, which the Structure list lays its rows out by.
+ */
+@media (pointer: coarse) {
+  html,
+  body {
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+  .toolbar .icon-button {
+    width: 40px;
+    height: 40px;
+  }
+  .menu-list button {
+    padding: 10px 12px;
+  }
+}

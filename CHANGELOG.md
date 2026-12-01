@@ -5,6 +5,7 @@
 - Construction lines (`Q`, with the shapes): an endless dashed guide through two points clicked, to draw against: it is snapped to along all of it, moved by its points, offset like a line, and never printed nor exported. A drawing with a radius or angle dimension or a construction line is saved in the format of this version, which 2.8 refuses to open.
 - A door or a window in a curved wall follows its curve: its frame, its glass, its sill and its threshold are drawn along the wall's arc, its jambs square across it at the ends of its gap, where it was drawn straight across the curve as a chord.
 - A structural column in the object library (Architecture): square or round, as wide and deep as it is set, its section filled, hatched, crossed or left empty, and as tall as it says for elevations and 3D views. Put on a wall, it covers it, and the wall is seen broken by it; it is resized by the frame round it, as a rectangle is.
+- On a touch screen and with a stylus: two fingers pinch the drawing to zoom it about their middle and move it as they move, letting go of what the first finger had begun; a finger held still opens the menu of a right click, with what is under it selected; the side of the hand holding a stylus is left out of the drawing, and the eraser at the stylus's other end takes away what it is put on. The tools and the menus are larger to the finger, and a double tap or a drag past the edge no longer zooms or reloads the page.
 # Changelog
 
 What changed in each version of OpenCalque. The app shows this list under About, and the text of

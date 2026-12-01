@@ -29,6 +29,7 @@ import { shownClearances, useClearances, type ScreenBox } from './clearances'
 import { flipArrows } from './flips'
 import { lockedAmong, pointedAt, titleAt } from './picking'
 import { edgeGripsOf } from './gestures/edge'
+import { touchHandling, type TouchHandling } from './touch'
 import { get, local, reset, syncStep, type Canvas, type Move, type Release, type Shown } from './runtime'
 import { wheelMove, type WheelStream } from './wheel'
 import { connectStart } from './gestures/connect'
@@ -396,11 +397,35 @@ export function CanvasView() {
     }
   }, [])
 
-  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  /** The menu for what is at a point of the screen, as the right button opens it: what is there is selected first, unless it is the selection. */
+  const rightClick = (e: { clientX: number; clientY: number }) => {
     const s = get()
     const at = local(c, e)
     const world = toWorld(at, s.view)
-    e.currentTarget.setPointerCapture(e.pointerId)
+    const under = titleAt(c, at) ?? hitTest(c.scene, world, 5 / s.view.zoom)
+    // Anywhere in the box around the selection is a click on the selection, not beside it. Rooms have none: their floor is not clickable.
+    const bounds = roomsOnly(s.doc, s.selection) ? null : sceneBounds(c.scene.filter((item) => s.selection.includes(item.id)))
+    const box = bounds && (c.ownBox ?? boundsFrame(bounds))
+    const onSelection = !under && box !== null && frameContains(box, world, 6 / s.view.zoom)
+    if (!onSelection && (under ? !s.selection.includes(under.id) : s.selection.length > 0)) select(under ? [under.id] : [])
+    useStore.setState({ contextMenu: { x: e.clientX, y: e.clientY }, menuPoint: world })
+  }
+
+  // Two fingers move and zoom the view, a finger held still opens the menu, a stylus's hand is left out (`touch.ts`).
+  const touch = useRef<TouchHandling | null>(null)
+  touch.current ??= touchHandling(c, (e) => rightClick(e))
+
+  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (touch.current!.down(e)) return
+    const s = get()
+    const at = local(c, e)
+    const world = toWorld(at, s.view)
+    // A pointer the browser no longer tracks (a touch already cancelled) cannot be captured.
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      // Nothing to hold on to: the press still counts.
+    }
     if (e.button === 1 || (e.button === 0 && (s.tool === 'hand' || c.space))) {
       if (c.space && c.spaceTap) c.spaceTap.used = true
       c.pan = { at: { x: e.clientX, y: e.clientY }, view: s.view }
@@ -409,14 +434,7 @@ export function CanvasView() {
     if (e.button === 2) {
       // While drawing, the right button stops; otherwise it opens the menu for what is under it.
       if (s.tool !== 'select' || c.gesture.kind !== 'idle') return reset(c)
-      const under = titleAt(c, at) ?? hitTest(c.scene, world, 5 / s.view.zoom)
-      // Anywhere in the box around the selection is a click on the selection, not beside it. Rooms have none: their floor is not clickable.
-      const bounds = roomsOnly(s.doc, s.selection) ? null : sceneBounds(c.scene.filter((item) => s.selection.includes(item.id)))
-      const box = bounds && (c.ownBox ?? boundsFrame(bounds))
-      const onSelection = !under && box !== null && frameContains(box, world, 6 / s.view.zoom)
-      if (!onSelection && (under ? !s.selection.includes(under.id) : s.selection.length > 0)) select(under ? [under.id] : [])
-      useStore.setState({ contextMenu: { x: e.clientX, y: e.clientY }, menuPoint: world })
-      return
+      return rightClick(e)
     }
     if (e.button !== 0) return
     // A click while a text is being typed ends the typing and does nothing else.
@@ -609,8 +627,9 @@ export function CanvasView() {
       // A press that has just opened words to type in place (a text, a note) leaves the focus in
       // them: the browser would otherwise move it as the mouse goes down, after the box took it.
       onMouseDown={(e) => e.button === 0 && get().editingText && e.preventDefault()}
-      onPointerMove={moveTo}
-      onPointerUp={(e) => (onPointerUp(e), syncStep(c))}
+      onPointerMove={(e) => touch.current!.move(e) || moveTo(e)}
+      onPointerUp={(e) => touch.current!.up(e) || (onPointerUp(e), syncStep(c))}
+      onPointerCancel={(e) => touch.current!.up(e)}
       onPointerLeave={() => {
         // A face or a thing pointed at is no longer once the pointer has gone, to the panels or elsewhere.
         setOverlay((o) => (o.hovered ? { ...o, hovered: undefined } : o))
