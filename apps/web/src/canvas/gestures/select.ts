@@ -587,6 +587,17 @@ export const wallEdgeMove: Move<'wallEdge'> = (_c, g, e, _at, world, out) => {
 }
 
 /**
+ * Whether what a view shows is picked in it by a click: when the view is selected, or it shows
+ * something selected, an object of the plan or a wall alike (so that, a wall selected, the radiator
+ * in front of it is the next thing picked, not the wall again).
+ */
+function pickedIn(view: NodeOf<'elevation'>): boolean {
+  const s = get()
+  const selected = new Set(s.selection)
+  return selected.has(view.id) || viewShows(view, s.doc, registry, selected) || shownInElevations(s.doc, registry, s.selection).some((shown) => shown.view.id === view.id)
+}
+
+/**
  * The wall a view draws under the pointer, in a view that is selected or that shows what is
  * selected (an object of the plan, a wall): what a click there picks.
  */
@@ -599,9 +610,7 @@ function wallInView(c: Canvas, world: Vec2): NodeOf<'wall'> | null {
     const seen = elevationWallAt(item.node, s.doc, registry, world)
     if (!seen || isLocked(s.doc, seen.wall)) continue
     // Another wall of the same view selected counts as the view showing what is selected, so the next one is picked in it.
-    const view = item.node
-    const showsSelected = () => viewShows(view, s.doc, registry, selected) || shownInElevations(s.doc, registry, s.selection).some((shown) => shown.view.id === view.id)
-    if (selected.has(item.id) || selected.has(seen.wall.id) || showsSelected()) return seen.wall
+    if (selected.has(seen.wall.id) || pickedIn(item.node)) return seen.wall
   }
   return null
 }
@@ -618,7 +627,7 @@ function elevationAt(c: Canvas, world: Vec2) {
   for (const item of c.scene) {
     // Inside a view, its drawing (`viewBackdrop`) is the ground drawn on, not a view to pick in.
     if (item.node.type !== 'elevation' || item.id !== item.node.id) continue
-    if (!selected.has(item.id) && !viewShows(item.node, s.doc, registry, selected)) continue
+    if (!pickedIn(item.node)) continue
     const found = elevationItemAt(item.node, s.doc, registry, world, 3 / s.view.zoom)
     if (found && !isLocked(s.doc, found.node) && !isLocked(s.doc, item.node)) return { view: item.node, item: found }
   }

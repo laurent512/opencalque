@@ -48,3 +48,29 @@ test('the top of a wall dragged in an elevation sets its height, a side moves it
   expect(nodes.east.a).toEqual(nodes.n.b)
   expect(nodes.east.b).toEqual({ x: 6000, y: 3000 })
 })
+
+test('in an elevation, a click on a radiator picks it even with the wall behind it selected, and the wall again beside it', async ({ page }) => {
+  await startWith(page, { snapToGrid: false, snapToObjects: false })
+  await openEditor(page)
+  const plan = drawing(
+    {
+      n: { id: 'n', type: 'wall', parent: 'page_1', layer: 'layer_1', order: 'a1', a: { x: 0, y: 0 }, b: { x: 6000, y: 0 }, thickness: 200 },
+      rad: { id: 'rad', type: 'parametric', parent: 'page_1', layer: 'layer_1', order: 'a2', kind: 'arch.radiator', props: { length: 1200 }, x: 2000, y: 100, rotation: 0 },
+      view: { id: 'view', type: 'elevation', parent: 'page_1', layer: 'layer_1', order: 'a3', name: 'North wall', a: { x: 0, y: 1000 }, b: { x: 6000, y: 1000 }, depth: 1500, x: 0, y: 7000 },
+    },
+    { version: 6 },
+  )
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
+  await objectRows(page).filter({ hasText: 'North wall' }).click()
+  const at = await drawingOnScreen(page)
+  const selected = page.locator('[data-panel="objects"] .row.selected')
+  // The wall first, by its face away from the radiator.
+  await page.mouse.click(...at(4500, 6000))
+  await expect(selected).toHaveText(/Wall/)
+  // Then the radiator, clicked between its lines, where nothing is drawn: it, not the wall behind.
+  await page.mouse.click(...at(2600, 6600))
+  await expect(selected).toHaveText(/Radiator/)
+  // And the wall again, beside it.
+  await page.mouse.click(...at(4500, 6000))
+  await expect(selected).toHaveText(/Wall/)
+})
