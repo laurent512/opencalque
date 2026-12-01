@@ -1,5 +1,15 @@
 /** Korean. Keys are the English texts used in the source; see i18n.ts. */
 export const ko: Record<string, string> = {
+  "Everything": "전체",
+  "Hidden": "숨김",
+  "Furniture and components": "가구와 컴포넌트",
+  "Dimensions and texts": "치수와 텍스트",
+  "Lines and shapes": "선과 도형",
+  "Expand all": "모두 펼치기",
+  "Collapse all": "모두 접기",
+  "Only: {what}": "표시: {what}",
+  "Show everything": "모두 표시",
+  "Nothing of this sort here": "이 종류는 여기에 없습니다",
   "Ortho": "직교 모드",
   "Preparing PDF fonts…": "PDF 글꼴 준비 중…",
   "Generating PDF…": "PDF 생성 중…",

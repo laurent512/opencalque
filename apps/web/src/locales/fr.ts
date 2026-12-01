@@ -1,5 +1,15 @@
 /** French. Keys are the English texts used in the source; see i18n.ts. */
 export const fr: Record<string, string> = {
+  "Everything": "Tout",
+  "Hidden": "Masqués",
+  "Furniture and components": "Mobilier et composants",
+  "Dimensions and texts": "Cotes et textes",
+  "Lines and shapes": "Lignes et formes",
+  "Expand all": "Tout déplier",
+  "Collapse all": "Tout replier",
+  "Only: {what}": "Seulement : {what}",
+  "Show everything": "Tout afficher",
+  "Nothing of this sort here": "Rien de ce genre ici",
   "Ortho": "Ortho",
   "Preparing PDF fonts…": "Préparation des polices PDF…",
   "Generating PDF…": "Création du PDF…",

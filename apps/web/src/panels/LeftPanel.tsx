@@ -1,7 +1,7 @@
 import { searchable } from '../search'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
-import { Camera, ChevronDown, ChevronRight, Eye, EyeOff, Image, MoveHorizontal, LayoutGrid, List, Lock, LockOpen, Pencil, Plus, Replace, ScanEye, Trash2, Copy } from 'lucide-react'
-import { childrenOf, componentPlacements, componentsOf, layersOf, lookedAt, pagesOf, rootOf, viewsLookingAt, toSVG, type Document, type Node, type NodeOf, type Op, type Variant, colorsOf, colorUses } from '@opencalque/core'
+import { Camera, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Eye, EyeOff, Image, MoveHorizontal, LayoutGrid, List, Lock, LockOpen, Pencil, Plus, Replace, ScanEye, Trash2, Copy } from 'lucide-react'
+import { childrenOf, componentPlacements, componentsOf, isLocked, isVisible, layersOf, lookedAt, pagesOf, rootOf, viewsLookingAt, toSVG, type Document, type Node, type NodeOf, type Op, type Variant, colorsOf, colorUses } from '@opencalque/core'
 import { addPage, browseInstances, deleteEntry, deleteUnusedComponents, editModel, moveInOrder, duplicatePage, openComponent, placeIn, replaceInstances, stopBrowsing, zoomToViewMark, zoomToViewPicture } from '../actions'
 import { EntryChoice } from '../EntryChoice'
 import { entryName, entryOf, modelEntry, modelsOf } from '../entries'
@@ -359,6 +359,64 @@ interface Line {
 /** Whether a row opens to list what it holds under it: a group, and a view, whose parts are listed under it, then what is drawn on it. */
 const opens = (_doc: Document, node: Node): boolean => node.type === 'group' || node.type === 'elevation' || node.type === 'camera'
 
+/** What the Structure list shows: everything, as the tree it is, or only what is of one sort, listed flat. */
+type Shown = 'all' | 'locked' | 'hidden' | 'walls' | 'openings' | 'objects' | 'rooms' | 'notes' | 'shapes'
+
+/** The sorts the list can be narrowed to, in the order its "···" offers them. */
+const SHOWN: [Shown, string][] = [
+  ['all', msg('Everything')],
+  ['locked', msg('Locked')],
+  ['hidden', msg('Hidden')],
+  ['walls', msg('Walls')],
+  ['openings', msg('Doors and windows')],
+  ['objects', msg('Furniture and components')],
+  ['rooms', msg('Rooms')],
+  ['notes', msg('Dimensions and texts')],
+  ['shapes', msg('Lines and shapes')],
+]
+
+/** Whether `node` is of the sort `shown`: locked or hidden by itself or by its layer, or of a type. */
+function isShown(doc: Document, node: Node, shown: Shown): boolean {
+  switch (shown) {
+    case 'all':
+      return true
+    case 'locked':
+      return isLocked(doc, node)
+    case 'hidden':
+      return !isVisible(doc, node)
+    case 'walls':
+      return node.type === 'wall'
+    case 'openings':
+      return node.type === 'parametric' && !!registry.parametric.get(node.kind)?.opening
+    case 'objects':
+      return node.type === 'instance' || (node.type === 'parametric' && !registry.parametric.get(node.kind)?.opening)
+    case 'rooms':
+      return node.type === 'room' || node.type === 'divider'
+    case 'notes':
+      return ['dimension', 'autodimensions', 'annotation', 'text', 'table', 'gridline'].includes(node.type)
+    case 'shapes':
+      return ['line', 'polyline', 'rect', 'ellipse'].includes(node.type)
+  }
+}
+
+/**
+ * The rows of the list narrowed to one sort: whatever in the container is of it, however deep in
+ * groups, topmost first and flat. A group locked or hidden is listed itself, and what it holds too.
+ */
+function shownLines(doc: Document, container: string, shown: Shown): Line[] {
+  const lines: Line[] = []
+  const walk = (parent: string) => {
+    const children = childrenOf(doc, parent)
+    for (let i = children.length - 1; i >= 0; i--) {
+      const node = children[i]
+      if (isShown(doc, node, shown)) lines.push({ node, depth: 0 })
+      if (node.type === 'group') walk(node.id)
+    }
+  }
+  walk(container)
+  return lines
+}
+
 /** The rows of the list, topmost first: what is in the container, each opened group followed by what it holds. */
 function linesOf(doc: Document, container: string, open: ReadonlySet<string>): Line[] {
   const lines: Line[] = []
@@ -471,7 +529,7 @@ function ObjectRow({ node, depth, open, toggle, show, twists }: { node: Node; de
       }}
       {...handlers}
     >
-      {opens(doc, node) ? (
+      {twists && opens(doc, node) ? (
         <IconButton title={open ? t('Hide what is inside') : t('Show what is inside')} onClick={toggle}>
           {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
         </IconButton>
@@ -588,8 +646,10 @@ export function Objects() {
   const scope = useStore((s) => s.scope)
   const selection = useStore((s) => s.selection)
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
-  const lines = useMemo(() => linesOf(doc, scope, open), [doc, scope, open])
-  const twists = useMemo(() => lines.some((line) => opens(doc, line.node)), [lines, doc])
+  const [shown, setShown] = useState<Shown>('all')
+  const lines = useMemo(() => (shown === 'all' ? linesOf(doc, scope, open) : shownLines(doc, scope, shown)), [doc, scope, open, shown])
+  // Narrowed to one sort, the list is flat: no row opens.
+  const twists = useMemo(() => shown === 'all' && lines.some((line) => opens(doc, line.node)), [lines, doc, shown])
   const latest = useRef(lines)
   latest.current = lines
   const list = useRef<HTMLDivElement>(null)
@@ -642,9 +702,43 @@ export function Objects() {
       if (!next.delete(id)) next.add(id)
       return next
     })
+  /** Every group and view in the container opened, however deep, or all of them closed. */
+  const openAll = () => {
+    const ids = new Set<string>()
+    const walk = (parent: string) => {
+      for (const node of childrenOf(doc, parent)) {
+        if (!opens(doc, node)) continue
+        ids.add(node.id)
+        walk(node.id)
+      }
+    }
+    walk(scope)
+    for (const node of doc.nodes[scope]?.type === 'page' ? viewsLookingAt(doc, scope) : []) ids.add(node.id)
+    setOpen(ids)
+  }
+  const sort = SHOWN.find(([key]) => key === shown)![1]
   return (
     <section className="section untitled">
-      {lines.length === 0 && <p className="hint">{t('Nothing drawn yet')}</p>}
+      <PanelActions>
+        <MoreMenu
+          title={t('More actions')}
+          actions={[
+            { label: t('Expand all'), icon: <ChevronsUpDown size={14} />, disabled: shown !== 'all', run: openAll },
+            { label: t('Collapse all'), icon: <ChevronsDownUp size={14} />, disabled: shown !== 'all' || open.size === 0, run: () => setOpen(new Set()) },
+            null,
+            ...SHOWN.map(([key, label]) => ({ label: t(label), checked: shown === key, run: () => setShown(key) })),
+          ]}
+        />
+      </PanelActions>
+      {shown !== 'all' && (
+        <p className="hint structure-shown">
+          {t('Only: {what}', { what: t(sort) })}
+          <button className="text-button" onClick={() => setShown('all')}>
+            {t('Show everything')}
+          </button>
+        </p>
+      )}
+      {lines.length === 0 && <p className="hint">{shown === 'all' ? t('Nothing drawn yet') : t('Nothing of this sort here')}</p>}
       <div ref={list} style={{ height: lines.length * ROW_HEIGHT, paddingTop: from * ROW_HEIGHT, boxSizing: 'border-box' }}>
         {lines.slice(from, to).map((line) =>
           line.part ? (

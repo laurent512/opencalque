@@ -1,5 +1,15 @@
 /** Turkish. Keys are the English texts used in the source; see i18n.ts. */
 export const tr: Record<string, string> = {
+  "Everything": "Tümü",
+  "Hidden": "Gizli",
+  "Furniture and components": "Mobilya ve bileşenler",
+  "Dimensions and texts": "Ölçüler ve metinler",
+  "Lines and shapes": "Çizgiler ve şekiller",
+  "Expand all": "Tümünü genişlet",
+  "Collapse all": "Tümünü daralt",
+  "Only: {what}": "Yalnızca: {what}",
+  "Show everything": "Tümünü göster",
+  "Nothing of this sort here": "Burada bu türden bir şey yok",
   "Ortho": "Orto",
   "Preparing PDF fonts…": "PDF yazı tipleri hazırlanıyor…",
   "Generating PDF…": "PDF oluşturuluyor…",

@@ -1,5 +1,15 @@
 /** Chinese (Simplified). Keys are the English texts used in the source; see i18n.ts. */
 export const zh: Record<string, string> = {
+  "Everything": "全部",
+  "Hidden": "已隐藏",
+  "Furniture and components": "家具和组件",
+  "Dimensions and texts": "尺寸和文字",
+  "Lines and shapes": "线条和形状",
+  "Expand all": "全部展开",
+  "Collapse all": "全部折叠",
+  "Only: {what}": "仅显示：{what}",
+  "Show everything": "显示全部",
+  "Nothing of this sort here": "这里没有此类对象",
   "Ortho": "正交",
   "Preparing PDF fonts…": "正在准备 PDF 字体…",
   "Generating PDF…": "正在生成 PDF…",

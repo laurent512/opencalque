@@ -1,11 +1,14 @@
-import { Ellipsis } from 'lucide-react'
+import { Check, Ellipsis } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 /** One entry of a `MoreMenu`. */
 export interface MoreAction {
   label: string
-  icon: ReactNode
+  /** Its picture; an entry that is one of several choices (`checked`) needs none. */
+  icon?: ReactNode
+  /** One of several choices, ticked while it is the one chosen. */
+  checked?: boolean
   /** Greyed, while there is nothing for it to do. */
   disabled?: boolean
   run: () => void
@@ -14,8 +17,9 @@ export interface MoreAction {
 /**
  * A "···" button that opens, under it, what else a panel offers besides its rows: the actions that
  * are not worth a button of their own. A click elsewhere, Escape or leaving the window closes it.
+ * A null in `actions` is a line between two groups of them.
  */
-export function MoreMenu({ title, actions }: { title: string; actions: MoreAction[] }) {
+export function MoreMenu({ title, actions }: { title: string; actions: (MoreAction | null)[] }) {
   const button = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
@@ -57,20 +61,25 @@ export function MoreMenu({ title, actions }: { title: string; actions: MoreActio
       {open &&
         createPortal(
           <div ref={menu} className="menu-list context-menu more-menu" role="menu" style={position}>
-            {actions.map((action) => (
-              <button
-                key={action.label}
-                role="menuitem"
-                disabled={action.disabled}
-                onClick={() => {
-                  setOpen(false)
-                  action.run()
-                }}
-              >
-                <span className="menu-icon">{action.icon}</span>
-                <span className="menu-title">{action.label}</span>
-              </button>
-            ))}
+            {actions.map((action, i) =>
+              action === null ? (
+                <hr key={`line ${i}`} />
+              ) : (
+                <button
+                  key={action.label}
+                  role={action.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                  aria-checked={action.checked}
+                  disabled={action.disabled}
+                  onClick={() => {
+                    setOpen(false)
+                    action.run()
+                  }}
+                >
+                  {action.checked === undefined ? <span className="menu-icon">{action.icon}</span> : <span className="menu-icon menu-tick">{action.checked && <Check size={14} />}</span>}
+                  <span className="menu-title">{action.label}</span>
+                </button>
+              ),
+            )}
           </div>,
           document.body,
         )}

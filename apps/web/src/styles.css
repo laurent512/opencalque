@@ -6797,3 +6797,15 @@ body.carrying * {
 .materials-filter {
   margin: 2px var(--inset) 6px;
 }
+
+/* The tick of the choice made among several in a "···" list, in the place of an entry's picture. */
+.menu-tick {
+  width: 14px;
+}
+
+/* What the Structure list is narrowed to, and the way back to all of it. */
+.structure-shown {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}

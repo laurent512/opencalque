@@ -1,5 +1,15 @@
 /** Japanese. Keys are the English texts used in the source; see i18n.ts. */
 export const ja: Record<string, string> = {
+  "Everything": "すべて",
+  "Hidden": "非表示",
+  "Furniture and components": "家具とコンポーネント",
+  "Dimensions and texts": "寸法とテキスト",
+  "Lines and shapes": "線と図形",
+  "Expand all": "すべて展開",
+  "Collapse all": "すべて折りたたむ",
+  "Only: {what}": "表示中：{what}",
+  "Show everything": "すべて表示",
+  "Nothing of this sort here": "この種類のものはありません",
   "Ortho": "直交モード",
   "Preparing PDF fonts…": "PDF のフォントを準備中…",
   "Generating PDF…": "PDF を生成中…",

@@ -1,5 +1,15 @@
 /** Spanish. Keys are the English texts used in the source; see i18n.ts. */
 export const es: Record<string, string> = {
+  "Everything": "Todo",
+  "Hidden": "Ocultos",
+  "Furniture and components": "Muebles y componentes",
+  "Dimensions and texts": "Cotas y textos",
+  "Lines and shapes": "Líneas y formas",
+  "Expand all": "Expandir todo",
+  "Collapse all": "Contraer todo",
+  "Only: {what}": "Solo: {what}",
+  "Show everything": "Mostrar todo",
+  "Nothing of this sort here": "Aquí no hay nada de este tipo",
   "Ortho": "Orto",
   "Preparing PDF fonts…": "Preparando las fuentes del PDF…",
   "Generating PDF…": "Generando el PDF…",

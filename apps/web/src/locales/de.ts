@@ -1,5 +1,15 @@
 /** German. Keys are the English texts used in the source; see i18n.ts. */
 export const de: Record<string, string> = {
+  "Everything": "Alles",
+  "Hidden": "Ausgeblendet",
+  "Furniture and components": "Möbel und Komponenten",
+  "Dimensions and texts": "Bemaßungen und Texte",
+  "Lines and shapes": "Linien und Formen",
+  "Expand all": "Alle aufklappen",
+  "Collapse all": "Alle zuklappen",
+  "Only: {what}": "Nur: {what}",
+  "Show everything": "Alles anzeigen",
+  "Nothing of this sort here": "Hier ist nichts dieser Art",
   "Ortho": "Ortho",
   "Preparing PDF fonts…": "PDF-Schriften werden vorbereitet…",
   "Generating PDF…": "PDF wird erstellt…",
