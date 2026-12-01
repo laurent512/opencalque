@@ -1,0 +1,45 @@
+import { expect, test } from '@playwright/test'
+import { canvas, choose, drawing, drawingOnScreen, failOnErrors, objectRows, openEditor, recordSaves, startWith } from './support'
+
+/** A wall's height and its end, changed in an elevation by the top and the side of its face. */
+
+failOnErrors()
+
+test('the top of a wall dragged in an elevation sets its height, a side moves its end and the wall joined there', async ({ page }) => {
+  await startWith(page, { snapToGrid: false, snapToObjects: false })
+  await recordSaves(page)
+  await openEditor(page)
+  const plan = drawing(
+    {
+      n: { id: 'n', type: 'wall', parent: 'page_1', layer: 'layer_1', order: 'a1', a: { x: 0, y: 0 }, b: { x: 6000, y: 0 }, thickness: 200 },
+      east: { id: 'east', type: 'wall', parent: 'page_1', layer: 'layer_1', order: 'a2', a: { x: 6000, y: 0 }, b: { x: 6000, y: 3000 }, thickness: 200 },
+      view: { id: 'view', type: 'elevation', parent: 'page_1', layer: 'layer_1', order: 'a3', name: 'North wall', a: { x: 0, y: 1000 }, b: { x: 6000, y: 1000 }, depth: 1500, x: 0, y: 7000 },
+    },
+    { version: 6 },
+  )
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
+  await objectRows(page).filter({ hasText: 'North wall' }).click()
+  const at = await drawingOnScreen(page)
+  // The face is drawn from the floor, at y = 7000, up to 2500 above it.
+  const drag = async (from: [number, number], to: [number, number]) => {
+    const [x, y] = at(...from)
+    const [tx, ty] = at(...to)
+    await page.mouse.move(x, y, { steps: 2 })
+    await page.mouse.down()
+    await page.mouse.move((x + tx) / 2, (y + ty) / 2, { steps: 4 })
+    await page.mouse.move(tx, ty, { steps: 4 })
+    await page.mouse.up()
+  }
+  await drag([3000, 4500], [3000, 4200])
+  await canvas(page).screenshot({ path: test.info().outputPath('elevation-wall.png') })
+  // The wall is selected now: its right side, its east end, dragged 1 m to the left.
+  await drag([5900, 6000], [4900, 6000])
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
+  const nodes = JSON.parse(await page.evaluate(() => (window as any).saves[0])).nodes
+  expect(Math.abs(nodes.n.height - 2800)).toBeLessThanOrEqual(20)
+  expect(Math.abs(nodes.n.b.x - 5000)).toBeLessThan(40)
+  // The wall joined at that corner came along, its other end where it was.
+  expect(nodes.east.a).toEqual(nodes.n.b)
+  expect(nodes.east.b).toEqual({ x: 6000, y: 3000 })
+})

@@ -1,5 +1,8 @@
 /** Japanese. Keys are the English texts used in the source; see i18n.ts. */
 export const ja: Record<string, string> = {
+  "Height {value}": "高さ {value}",
+  "Drag the top of the wall up or down to change its height": "壁の上端を上下にドラッグして高さを変えます",
+  "Drag the side to move the end of the wall along it: the walls joined there follow": "側辺をドラッグして壁の端を壁に沿って動かします。そこにつながる壁も追従します",
   "Lintel": "まぐさ",
   "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "まぐさ：壁と同じように両端をクリックして描きます。開口部の上や天井の下に",
   "Click where the lintel starts": "まぐさの始点をクリックします",

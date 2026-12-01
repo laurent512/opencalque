@@ -1,5 +1,8 @@
 /** Chinese (Simplified). Keys are the English texts used in the source; see i18n.ts. */
 export const zh: Record<string, string> = {
+  "Height {value}": "高度 {value}",
+  "Drag the top of the wall up or down to change its height": "上下拖动墙的顶边以改变其高度",
+  "Drag the side to move the end of the wall along it: the walls joined there follow": "拖动侧边，沿墙移动墙的端点：连在那里的墙随之移动",
   "Lintel": "过梁",
   "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "过梁：像画墙一样按两端绘制，位于洞口上方或天花板下",
   "Click where the lintel starts": "单击过梁的起点",

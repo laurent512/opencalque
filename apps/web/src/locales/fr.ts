@@ -1,5 +1,8 @@
 /** French. Keys are the English texts used in the source; see i18n.ts. */
 export const fr: Record<string, string> = {
+  "Height {value}": "Hauteur {value}",
+  "Drag the top of the wall up or down to change its height": "Faites glisser le haut du mur vers le haut ou le bas pour changer sa hauteur",
+  "Drag the side to move the end of the wall along it: the walls joined there follow": "Faites glisser le côté pour déplacer l’extrémité du mur le long de celui-ci : les murs qui y sont joints suivent",
   "Lintel": "Linteau",
   "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "Linteau : se dessine comme un mur, par ses deux extrémités, au-dessus d’une ouverture ou sous le plafond",
   "Click where the lintel starts": "Cliquez là où commence le linteau",

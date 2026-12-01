@@ -1,4 +1,4 @@
-import type { Alignable, Bounds, ElevationItem, ElevationSide, Filleted, Node, NodeOf, Op, ResizeFrame, Vec2 } from '@opencalque/core'
+import type { Alignable, Bounds, ElevationItem, ElevationSide, ElevationWall, ElevationWallEdge, Filleted, Node, NodeOf, Op, ResizeFrame, Vec2 } from '@opencalque/core'
 
 /** What something dragged in an elevation lines up with (`elevationEdges`). */
 export type ElevationEdges = { xs: number[]; ys: number[]; middles: number[] }
@@ -84,6 +84,8 @@ export type Gesture =
   | { kind: 'end'; wall: NodeOf<'wall'>; end: 'a' | 'b'; joined: { id: string; end: 'a' | 'b' }[] }
   /** The grip in the middle of an edge of a polyline, the one from point `index`, taken at `start`: the edge moves as it is (`gestures/edge.ts`). */
   | { kind: 'edge'; node: NodeOf<'polyline'>; index: number; start: Vec2 }
+  /** The top or a side of a wall's face in a view, dragged: the wall's height, or its end there (`elevationWallSideOps`). */
+  | { kind: 'wallEdge'; view: NodeOf<'elevation'>; seen: ElevationWall; edge: ElevationWallEdge; start: Vec2 }
   /** A radius dimension whose arrow is on its arc at `at`: the pointer now says where its words go (`gestures/arcdims.ts`). */
   | { kind: 'radial'; id: string; centre: Vec2; at: Vec2 }
   /** An angle dimension: its first line taken, then its second and where they meet; the pointer then says where its arc goes. */

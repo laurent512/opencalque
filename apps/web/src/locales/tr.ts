@@ -1,5 +1,8 @@
 /** Turkish. Keys are the English texts used in the source; see i18n.ts. */
 export const tr: Record<string, string> = {
+  "Height {value}": "Yükseklik {value}",
+  "Drag the top of the wall up or down to change its height": "Yüksekliğini değiştirmek için duvarın üst kenarını yukarı ya da aşağı sürükleyin",
+  "Drag the side to move the end of the wall along it: the walls joined there follow": "Duvarın ucunu duvar boyunca taşımak için kenarı sürükleyin: orada birleşen duvarlar da gelir",
   "Lintel": "Lento",
   "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "Lento: bir duvar gibi iki ucundan çizilir, bir açıklığın üstüne ya da tavanın altına",
   "Click where the lintel starts": "Lentonun başladığı yere tıklayın",

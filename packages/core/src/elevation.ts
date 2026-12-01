@@ -13,6 +13,7 @@ import { DEFAULT_WALL_HEIGHT, faceAcross, faceStretch, heightAboveFloor, heightI
 import { openingSpan, wallOpenings } from './walls/openings'
 import { wallOutline } from './walls/outline'
 import { wallsIn } from './walls/spatial'
+import { moveCornerOps } from './walls/joints'
 
 /*
  * Views of the plan (ARCHITECTURE §4, "Elevations and sections"), worked out from the plan each time
@@ -949,10 +950,26 @@ export const viewScale = (view: Pick<Elevation, 'scale'>): number => Math.min(20
  */
 export const viewPlacement = (view: Pick<Elevation, 'x' | 'y' | 'scale'>) => ({ x: view.x, y: view.y, scale: viewScale(view) })
 
+/**
+ * A wall a view sees the face of, where the view draws it: `box` from the face's left end to its
+ * right end and from the floor to the wall's height. `ends` are the points of the plan the left and
+ * the right of the face stand at, on the wall's own line (`a` or `b` side): dragged sideways in the
+ * view, the wall's end there goes along the wall (`elevationWallSideOps`).
+ */
+export interface ElevationWall {
+  wall: Wall
+  box: Bounds
+  height: number
+  /** Which end of the wall is at the face's left (the start of the view) and which at its right. */
+  left: 'a' | 'b'
+}
+
 /** What a view draws, laid out in its own coordinates: as large as the plan, from its origin. */
 interface Laid {
   prims: Primitive[]
   items: ElevationItem[]
+  /** The walls whose faces it sees, each where it draws it (`ElevationWall`). */
+  walls?: ElevationWall[]
   /** The faces seen, white, as boxes: as high as the highest, the face's height. */
   faces: Bounds[]
   /** How long its line is. */
@@ -1031,16 +1048,61 @@ function unchangedFor(before: Document, after: Document, view: Elevation): boole
  * (picking, dragging, lining up) needs no more than to turn a distance dragged back into one of the
  * plan (`viewScale`). Its dimensions are what it holds (`autoDimensionPrimitives`), drawn as it is.
  */
-function layout(view: Elevation, doc: Document, registry: Registry): { prims: Primitive[]; items: ElevationItem[] } {
+function layout(view: Elevation, doc: Document, registry: Registry): { prims: Primitive[]; items: ElevationItem[]; walls: ElevationWall[] } {
   const drawn = laid(view, doc, registry)
   const s = viewScale(view)
   const placing = viewPlacement(view)
   const y = (v: number) => view.y + v * s
   const x = (v: number) => view.x + v * s
+  const placed = (box: Bounds): Bounds => ({ minX: x(box.minX), maxX: x(box.maxX), minY: y(box.minY), maxY: y(box.maxY) })
   return {
     prims: drawn.prims.map((p) => transformPrimitive(p, placing)),
-    items: drawn.items.map((item) => ({ ...item, box: { minX: x(item.box.minX), maxX: x(item.box.maxX), minY: y(item.box.minY), maxY: y(item.box.maxY) }, levels: item.levels.map(y) })),
+    items: drawn.items.map((item) => ({ ...item, box: placed(item.box), levels: item.levels.map(y) })),
+    walls: (drawn.walls ?? []).map((wall) => ({ ...wall, box: placed(wall.box) })),
   }
+}
+
+/** An edge of a wall's face a view draws that can be dragged: its top (its height) or one of its sides (an end of the wall). */
+export type ElevationWallEdge = 'top' | 'left' | 'right'
+
+/**
+ * The edge of a wall's face near `p` (a point of the drawing, where the view is drawn), within
+ * `reach`: its top, or its left or right side. The top first, where the two meet at a corner.
+ */
+export function elevationWallEdgeAt(view: Elevation, doc: Document, registry: Registry, p: Vec2, reach: number): { seen: ElevationWall; edge: ElevationWallEdge } | null {
+  for (const seen of layout(view, doc, registry).walls) {
+    const { box } = seen
+    if (p.x < box.minX - reach || p.x > box.maxX + reach || p.y < box.minY - reach || p.y > box.maxY + reach) continue
+    if (Math.abs(p.y - box.minY) <= reach) return { seen, edge: 'top' }
+    if (Math.abs(p.x - box.minX) <= reach) return { seen, edge: 'left' }
+    if (Math.abs(p.x - box.maxX) <= reach) return { seen, edge: 'right' }
+  }
+  return null
+}
+
+/** The height a wall is given by the top of its face dragged up by `drawn` (in the drawing, where the view is drawn): by tens of millimetres, at least 100. */
+export function elevationWallHeight(view: Elevation, seen: ElevationWall, drawn: number): number {
+  return Math.max(100, Math.round((seen.height + drawn / viewScale(view)) / 10) * 10)
+}
+
+/**
+ * What dragging a side of a wall's face in a view by `drawn` (across the view, + to the right, in
+ * the drawing) does: the wall's end there goes along the wall, as far along the view as the side was
+ * dragged, and every wall joined at that corner with it (`moveCornerOps`). Null for a wall that runs
+ * nearly across the view, whose end would go far for a small drag.
+ */
+export function elevationWallSideOps(view: Elevation, doc: Document, seen: ElevationWall, side: 'left' | 'right', drawn: number): Op[] | null {
+  const line = lineOf(doc, view)
+  const d = norm(sub(line.b, line.a))
+  const wall = seen.wall
+  const end = side === 'left' ? seen.left : seen.left === 'a' ? 'b' : 'a'
+  const [here, there] = end === 'a' ? [wall.a, wall.b] : [wall.b, wall.a]
+  const way = norm(sub(here, there))
+  const along = dot(way, d)
+  if (Math.abs(along) < 0.3) return null
+  const k = drawn / viewScale(view) / along
+  const to = { x: Math.round((here.x + way.x * k) * 10) / 10, y: Math.round((here.y + way.y * k) * 10) / 10 }
+  return moveCornerOps(doc, wall.parent, here, to)
 }
 
 /** What an elevation draws, as large as the plan, and where in it each object of the plan is. */
@@ -1156,6 +1218,7 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
       if (turn <= 1e-3) along0.add(wall.id)
     }
   }
+  const seenWalls: ElevationWall[] = []
   for (const { wall, face, ends } of seenFaces) {
     const ss = ends.map(along)
     const from = Math.max(0, Math.min(...ss))
@@ -1163,6 +1226,7 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
     if (to - from < 1e-6) continue
     seen.add(wall.id)
     const height = heightOf(doc, wall)
+    seenWalls.push({ wall, box: { minX: node.x + from, maxX: node.x + to, minY: node.y - height, maxY: node.y }, height, left: along(wall.a) <= along(wall.b) ? 'a' : 'b' })
     const faces: Primitive[] = []
     layers.push({ from, to, depth: depthOn(ends), prims: faces })
     faces.push({ kind: 'path', points: box(from, to, 0, height), closed: true, fill: WALL_SEEN, own: true })
@@ -1328,7 +1392,7 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
   const faces = ordered.flatMap((layer) => layer.prims.flatMap((p) => (p.kind === 'path' && p.own && p.closed && p.fill === WALL_SEEN ? [primitiveBounds(p)!] : [])))
   // Its name is not written: as for anything else, it names it in the Structure list. A title under
   // it is a text of its own, written where and as the person wants.
-  return { prims: [...ordered.flatMap((layer) => layer.prims.map(clipped)), floor], items, faces, length }
+  return { prims: [...ordered.flatMap((layer) => layer.prims.map(clipped)), floor], items, faces, length, walls: seenWalls }
 }
 
 /** Which rows a view's automatic dimensions draw (`autodimensions`): each unless it says false. */

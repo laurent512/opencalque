@@ -6,6 +6,7 @@ import { angleDown, angleMove, measureDown, measureMove } from './measure'
 import { offsetDown, parallelMove } from './offset'
 import { extendDown, filletDown, filletMove } from './fit'
 import { elevationDown, eyedropperDown, placeDown, sectionMove, splitDown, sunDown, toolHover, trimDown } from './place'
+import { wallEdgeMove } from './select'
 import { cornerMove, cropMove, dragUp, elevatedMove, gripMove, splitMove, endMove, faceMove, handleMove, hover, marqueeMove, marqueeUp, moveMove, pressMove, pressUp, resizeMove, rotateMove, scaleMove, selectDown } from './select'
 import { displaceMove, moveToolDown } from './move'
 import { connectDown, connectMove } from './connect'
@@ -84,6 +85,7 @@ export const MOVES: { [K in Gesture['kind']]: Move<K> } = {
   face: faceMove,
   end: endMove,
   edge: edgeMove,
+  wallEdge: wallEdgeMove,
   radial: radialMove,
   angular: angularMove,
 }
@@ -104,6 +106,7 @@ export const RELEASES: { [K in Gesture['kind']]?: Release<K> } = {
   face: dragUp,
   end: dragUp,
   edge: dragUp,
+  wallEdge: dragUp,
   marquee: marqueeUp,
   poly: polyUp,
   draw: drawUp,

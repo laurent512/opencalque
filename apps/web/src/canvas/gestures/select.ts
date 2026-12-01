@@ -6,6 +6,11 @@ import {
   viewShows,
   elevationSideOps,
   elevationSplitOps,
+  elevationWallEdgeAt,
+  elevationWallHeight,
+  elevationWallSideOps,
+  type ElevationWall,
+  type ElevationWallEdge,
   type MoveGuides,
   nearestEdge,
   elevationMovePatch,
@@ -206,6 +211,13 @@ export const selectDown: Press = (c, e, at, world) => {
     select([shown.item.node.id])
     const edges = elevationEdges(shown.view, s.doc, registry, shown.item.node.id)
     c.gesture = { kind: 'elevated', view: shown.view, node: shown.item.node, start: world, role: shown.item.role, raises: shown.item.raises, box: shown.item.box, levels: shown.item.levels, edges }
+    return
+  }
+  // The top of a wall's face in a view, or one of its sides: its height, or its end there.
+  const walled = e.shiftKey || e.ctrlKey || e.metaKey ? null : wallEdgeInView(c, world)
+  if (walled) {
+    select([walled.seen.wall.id])
+    c.gesture = { kind: 'wallEdge', view: walled.view, seen: walled.seen, edge: walled.edge, start: world }
     return
   }
   const hit = titleAt(c, at) ?? hitTest(c.scene, world, 5 / s.view.zoom)
@@ -524,6 +536,41 @@ export const marqueeMove: Move<'marquee'> = (c, g, _e, _at, world, out) => {
  * moves it, as a 3D view's does and a group's first click does (the owner's choice); the next goes
  * into it.
  */
+/**
+ * The edge of a wall's face under the pointer in a view that is selected, or that shows the wall
+ * selected: the top of the face (the wall's height) or a side (its end there).
+ */
+function wallEdgeInView(c: Canvas, world: Vec2): { view: NodeOf<'elevation'>; seen: ElevationWall; edge: ElevationWallEdge } | null {
+  const s = get()
+  const selected = new Set(s.selection)
+  for (const item of c.scene) {
+    if (item.node.type !== 'elevation' || item.id !== item.node.id || isLocked(s.doc, item.node)) continue
+    if (!item.bounds || !boundsContainPoint(item.bounds, world, 10 / s.view.zoom)) continue
+    const hit = elevationWallEdgeAt(item.node, s.doc, registry, world, 5 / s.view.zoom)
+    if (hit && !isLocked(s.doc, hit.seen.wall) && (selected.has(item.id) || selected.has(hit.seen.wall.id))) return { view: item.node, ...hit }
+  }
+  return null
+}
+
+/** A wall's height or one of its ends, set by the edge of its face dragged in a view: its height by tens of mm, its end by grid steps (Alt: freely). */
+export const wallEdgeMove: Move<'wallEdge'> = (_c, g, e, _at, world, out) => {
+  const s = get()
+  const before = s.base ?? s.doc
+  if (g.edge === 'top') {
+    const height = elevationWallHeight(g.view, g.seen, -(world.y - g.start.y))
+    out.previewed = preview([{ op: 'update_node', id: g.seen.wall.id, patch: { height } }])
+    out.status = t('Height {value}', { value: formatLength(height) })
+    return
+  }
+  const { step, free, reach } = viewSteps(e)
+  const moved = lineUpInView(world.x - g.start.x, [], reach, step, free)
+  const ops = elevationWallSideOps(g.view, before, g.seen, g.edge, moved.delta)
+  if (!ops) return
+  out.previewed = preview(ops)
+  const now = get().doc.nodes[g.seen.wall.id]
+  if (now?.type === 'wall') out.status = t('Length {value}', { value: formatLength(dist(now.a, now.b)) })
+}
+
 /** Whether `world` is in the picture of a view that is selected (not on its line, on the plan). */
 function selectedPictureAt(c: Canvas, world: Vec2): boolean {
   const selected = new Set(get().selection)
@@ -669,6 +716,15 @@ export const hover: Move<'idle'> = (c, _g, _e, at, world, out) => {
   if (s.tool === 'select' && inViewSplitAt(c, at)) {
     out.status = t('Drag the line up or down: the parts either side of it give and take')
     if (c.gripCursor !== 'row-resize') c.setGripCursor('row-resize')
+    if (s.wallFace !== null) useStore.setState({ wallFace: null })
+    return
+  }
+  // On the top or a side of a wall's face in a view that is selected, a press drags it; not over what the view shows on it.
+  const walled = s.tool === 'select' && !elevationAt(c, world) ? wallEdgeInView(c, world) : null
+  if (walled) {
+    out.status = walled.edge === 'top' ? t('Drag the top of the wall up or down to change its height') : t('Drag the side to move the end of the wall along it: the walls joined there follow')
+    const cursor = walled.edge === 'top' ? 'ns-resize' : 'ew-resize'
+    if (c.gripCursor !== cursor) c.setGripCursor(cursor)
     if (s.wallFace !== null) useStore.setState({ wallFace: null })
     return
   }

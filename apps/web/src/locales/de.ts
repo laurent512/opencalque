@@ -1,5 +1,8 @@
 /** German. Keys are the English texts used in the source; see i18n.ts. */
 export const de: Record<string, string> = {
+  "Height {value}": "Höhe {value}",
+  "Drag the top of the wall up or down to change its height": "Ziehen Sie die Oberkante der Wand nach oben oder unten, um ihre Höhe zu ändern",
+  "Drag the side to move the end of the wall along it: the walls joined there follow": "Ziehen Sie die Seite, um das Wandende entlang der Wand zu verschieben: Die dort angeschlossenen Wände folgen",
   "Lintel": "Sturz",
   "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "Sturz: wie eine Wand an seinen beiden Enden gezeichnet, über einer Öffnung oder unter der Decke",
   "Click where the lintel starts": "Klicken Sie dort, wo der Sturz beginnt",
