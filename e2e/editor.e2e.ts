@@ -465,8 +465,10 @@ test('sets a hatch whole where it is used: a preset fills in its pattern and siz
 
   // Shapes on the plan become a material, its hatch drawn of them.
   await objectRows(page).first().click()
-  await page.locator('.menubar-item', { hasText: 'Object' }).click()
-  await page.getByRole('menuitem', { name: /Make into a material/ }).click()
+  // From the command list: the Object menu leaves it out.
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('Make into a material')
+  await page.keyboard.press('Enter')
   const panel = page.locator('[data-panel="materials"]')
   await expect(panel.locator('.drill-title')).toHaveText('Material 1')
   await expect(panel.locator('.pattern-choice')).toContainText('Shapes from the plan')

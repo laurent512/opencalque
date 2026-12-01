@@ -12,6 +12,9 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - The mark of a door or a window is its name: Number the doors and windows names them D01, W01…, tags write it, and the table of doors and windows groups them by it. The Tag section of their properties is gone; a mark given in 2.8 becomes the name.
 - The Copy tool (`Shift+D`, beside Move in the toolbar) copies the selection as Move does with Ctrl held, without holding it: click the point to copy it by, then each click leaves a copy there, until Esc. A length and an angle can be typed, as for Move.
 
+### Improved
+- The Object menu is shorter: turning and mirroring are in the toolbar beside the Rotate tool and on their keys (Shift+R, Shift+H…), finishing the editing of a group or a component is Esc or the breadcrumb, and Make into a material is in the command list (Ctrl+K).
+
 ### Fixed
 - A 3D view selected with other things moves with them, wherever the drag starts (in the view, by its name, or elsewhere in the selection): its view goes along and where it stands stays, so it still shows the same. The drag moved where it stood instead, leaving its view behind, and a drag in the view turned it. Its eye, dragged alone on the plan, still moves where it stands, and goes with the walls it looks at when they are moved.
 - Making the walls an elevation looks at into a component no longer shifts what the elevation sees.
