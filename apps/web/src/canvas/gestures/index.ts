@@ -35,6 +35,7 @@ export const PRESSES: Partial<Record<Tool, Press>> = {
   angle: angleDown,
   rotate: rotateDown,
   move: moveToolDown,
+  copy: moveToolDown,
   measure: measureDown,
   calibrate: measureDown,
   line: lineDown,

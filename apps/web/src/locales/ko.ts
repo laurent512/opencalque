@@ -1505,4 +1505,8 @@ export const ko: Record<string, string> = {
   "One dimension at a time: two points, then where its line goes": "치수를 하나씩: 두 점, 그다음 치수선이 놓일 곳",
   "Each dimension starts where the last one ended: its end, then where its line goes, until you click the last point again or press Esc": "각 치수는 앞 치수가 끝난 곳에서 시작합니다: 그 끝, 그다음 치수선이 놓일 곳. 마지막 점을 다시 클릭하거나 Esc를 누르면 끝납니다",
   "Dimension chain": "연속 치수",
+  "Select what to copy first: click it": "먼저 복사할 것을 클릭해 선택하세요",
+  "Click the point to copy it by: a corner, a middle, a centre": "기준점을 클릭: 모서리, 중간점, 중심",
+  "Click where that point goes: each click leaves a copy there": "그 점을 놓을 곳을 클릭: 클릭할 때마다 복사본을 남깁니다",
+  "Copy: take the selection by a point and leave a copy wherever you click": "복사: 선택 항목을 한 점으로 잡아 클릭할 때마다 복사본을 놓습니다",
 }

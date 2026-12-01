@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- The Copy tool (`Shift+D`, beside Move in the toolbar) copies the selection as Move does with Ctrl held, without holding it: click the point to copy it by, then each click leaves a copy there, until Esc. A length and an angle can be typed, as for Move.
+
 ## 2.8.1 — 2026-12-01
 
 ### Improved

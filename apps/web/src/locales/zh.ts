@@ -1505,4 +1505,8 @@ export const zh: Record<string, string> = {
   "One dimension at a time: two points, then where its line goes": "一次一个尺寸：两个点，然后是尺寸线的位置",
   "Each dimension starts where the last one ended: its end, then where its line goes, until you click the last point again or press Esc": "每个尺寸从上一个尺寸结束处开始：它的终点，然后是尺寸线的位置，直到再次点击最后一个点或按 Esc",
   "Dimension chain": "连续标注",
+  "Select what to copy first: click it": "请先选择要复制的对象：点击它",
+  "Click the point to copy it by: a corner, a middle, a centre": "点击基点：角点、中点或中心",
+  "Click where that point goes: each click leaves a copy there": "点击该点要放置的位置：每次点击都会在此处留下一个副本",
+  "Copy: take the selection by a point and leave a copy wherever you click": "复制：以一个基点拾取所选对象，每次点击都留下一个副本",
 }

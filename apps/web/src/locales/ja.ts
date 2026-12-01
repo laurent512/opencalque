@@ -1505,4 +1505,8 @@ export const ja: Record<string, string> = {
   "One dimension at a time: two points, then where its line goes": "寸法を 1 つずつ：2 点、次に寸法線の位置",
   "Each dimension starts where the last one ended: its end, then where its line goes, until you click the last point again or press Esc": "各寸法は前の寸法が終わった点から始まります：その終わり、次に寸法線の位置。最後の点をもう一度クリックするか Esc キーで終わります",
   "Dimension chain": "連続寸法",
+  "Select what to copy first: click it": "先にコピーするものを選択してください（クリック）",
+  "Click the point to copy it by: a corner, a middle, a centre": "基点をクリック：角、中点、中心",
+  "Click where that point goes: each click leaves a copy there": "その点を置く位置をクリック：クリックごとにコピーを残します",
+  "Copy: take the selection by a point and leave a copy wherever you click": "コピー：選択範囲を基点でつかみ、クリックするたびにコピーを置きます",
 }

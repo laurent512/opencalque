@@ -784,6 +784,24 @@ test('moves the selection by a point of it onto a point of something else, and l
   expect(rects.map((r) => [r.x, r.y])).toEqual([[3500, -300], [3000, 0], [3000, 1000], [4000, 1000]])
 })
 
+test('copies the selection by a point, each click leaving one more, without holding a key', async ({ page }) => {
+  const at = await blank(page)
+  await page.keyboard.press('r')
+  await click(page, at(0, 0))
+  await click(page, at(1000, 600))
+  await page.keyboard.press('v')
+  await click(page, at(1000, 300))
+  await page.keyboard.press('Shift+D')
+  await click(page, at(0, 0))
+  await page.mouse.move(at(2000, 0).x, at(2000, 0).y, { steps: 5 })
+  await expect(status(page)).toContainText('Copy, 2000')
+  await click(page, at(2000, 0))
+  await click(page, at(4000, 0))
+  await page.keyboard.press('Escape')
+  const rects = (await saved(page)).filter((n) => n.type === 'rect')
+  expect(rects.map((r) => [r.x, r.y])).toEqual([[0, 0], [2000, 0], [4000, 0]])
+})
+
 test('reads a distance and an angle without adding anything', async ({ page }) => {
   const at = await blank(page)
   await page.keyboard.press('m')

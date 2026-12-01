@@ -13,13 +13,15 @@ import { constrain } from '../shapes'
  * The move tool, as in CAD: a point to move the selection by, then where that point goes, both
  * snapped, so that a corner, a middle or a centre of what is moved lands exactly on one of
  * something else. Two clicks rather than a drag, so the view can be panned and zoomed between them.
+ * The copy tool is the same, each click leaving a copy and going on from the same point, as the
+ * move tool does with Ctrl held, until Esc.
  */
 
 /** The keys the move tool reads: Ctrl (⌘ on a Mac) besides those of any point. */
 type MoveKeys = Keys & { ctrlKey?: boolean; metaKey?: boolean }
 
-/** Whether the click leaves a copy where the pointer is, rather than moving the selection there. */
-const copying = (e: MoveKeys) => !!(e.ctrlKey || e.metaKey)
+/** Whether the click leaves a copy where the pointer is, rather than moving the selection there: always with the copy tool, with Ctrl (⌘) with the move tool. */
+const copying = (e: MoveKeys) => get().tool === 'copy' || !!(e.ctrlKey || e.metaKey)
 
 /**
  * What the move tool does for the pointer at `world`: the selection moved by the way from the

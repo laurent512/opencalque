@@ -51,6 +51,7 @@ const SIZES: Partial<Record<Tool, Size[]>> = {
   gridline: run,
   rotate: [{ which: 'b', label: msg('Angle'), kind: 'angle' }],
   move: run,
+  copy: run,
   // Nothing to type: the bar holds the choice of drawing dimensions one by one or in a chain.
   dimension: [],
 }

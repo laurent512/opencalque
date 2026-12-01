@@ -1505,4 +1505,8 @@ export const fr: Record<string, string> = {
   "One dimension at a time: two points, then where its line goes": "Une cote à la fois : deux points, puis l'endroit de sa ligne",
   "Each dimension starts where the last one ended: its end, then where its line goes, until you click the last point again or press Esc": "Chaque cote part de là où la dernière s'arrête : sa fin, puis l'endroit de sa ligne, jusqu'à ce que vous cliquiez de nouveau le dernier point ou appuyiez sur Échap",
   "Dimension chain": "Chaîne de cotes",
+  "Select what to copy first: click it": "Sélectionnez d’abord ce qu’il faut copier : cliquez dessus",
+  "Click the point to copy it by: a corner, a middle, a centre": "Cliquez le point par lequel le copier : un coin, un milieu, un centre",
+  "Click where that point goes: each click leaves a copy there": "Cliquez où va ce point : chaque clic y laisse une copie",
+  "Copy: take the selection by a point and leave a copy wherever you click": "Copier : prendre la sélection par un point et en laisser une copie à chaque clic",
 }

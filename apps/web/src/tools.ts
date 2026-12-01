@@ -5,7 +5,7 @@ import { t } from './i18n'
  * each step of using one (`hintsFor`). What a tool does on the drawing is in `canvas/gestures/`
  * (`PRESSES`, and the gestures it starts); its command and shortcut are in `commands.ts` (`tool(…)`).
  */
-export type Tool = 'select' | 'hand' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'paper' | 'room' | 'divider' | 'elevation' | 'camera' | 'sun' | 'connect' | 'place'
+export type Tool = 'select' | 'hand' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'paper' | 'room' | 'divider' | 'elevation' | 'camera' | 'sun' | 'connect' | 'place'
 
 /** The plain shapes, which share one toolbar button. */
 // A paper is drawn as a rectangle is, by its corners: it is offered with the shapes.
@@ -16,8 +16,8 @@ export const ROOM_TOOLS: Tool[] = ['room', 'divider', 'elevation', 'camera', 'su
 export const TEXT_TOOLS: Tool[] = ['text', 'annotation', 'dimension', 'gridline']
 /** The tools that work on the lines of what is drawn: cutting them in two or a stretch away, carrying them on, making two meet, or copying them alongside. */
 export const CUT_TOOLS: Tool[] = ['split', 'trim', 'extend', 'fillet', 'offset']
-/** The tools that turn or move the selection, which share the button with the flips. */
-export const TRANSFORM_TOOLS: Tool[] = ['rotate', 'move']
+/** The tools that turn, move or copy the selection, which share the button with the flips. */
+export const TRANSFORM_TOOLS: Tool[] = ['rotate', 'move', 'copy']
 /** The tools that read something off the drawing without adding to it. */
 export const MEASURE_TOOLS: Tool[] = ['measure', 'angle']
 
@@ -94,6 +94,10 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
       if (!selected) return [['', t('Select what to move first: click it')]]
       if (step === 0) return [['', t('Click the point to move it by: a corner, a middle, a centre')], rested]
       return [['', t('Click where that point goes')], typed, angles, held, ['Ctrl', t('leaves a copy there, for more copies')], ['Alt', t('ignores snapping, and leaves joined walls where they are')], ['Esc', t('cancels')]]
+    case 'copy':
+      if (!selected) return [['', t('Select what to copy first: click it')]]
+      if (step === 0) return [['', t('Click the point to copy it by: a corner, a middle, a centre')], rested]
+      return [['', t('Click where that point goes: each click leaves a copy there')], typed, angles, held, ['Alt', t('ignores snapping')], ['Esc', t('finishes')]]
     case 'split':
       return [['', t('Click a wall, a line or a polyline where it should be cut')], ['', t('the lengths either side are shown')], ['Alt', t('ignores the grid')]]
     case 'trim':

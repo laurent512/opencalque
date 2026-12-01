@@ -1505,4 +1505,8 @@ export const tr: Record<string, string> = {
   "One dimension at a time: two points, then where its line goes": "Her seferinde bir ölçü: iki nokta, ardından çizgisinin duracağı yer",
   "Each dimension starts where the last one ended: its end, then where its line goes, until you click the last point again or press Esc": "Her ölçü öncekinin bittiği yerden başlar: sonu, ardından çizgisinin duracağı yer; son noktaya yeniden tıklayana veya Esc tuşuna basana kadar",
   "Dimension chain": "Ölçü zinciri",
+  "Select what to copy first: click it": "Önce kopyalanacak olanı seçin: ona tıklayın",
+  "Click the point to copy it by: a corner, a middle, a centre": "Kopyalama için temel noktaya tıklayın: bir köşe, bir orta nokta, bir merkez",
+  "Click where that point goes: each click leaves a copy there": "O noktanın gideceği yere tıklayın: her tıklama oraya bir kopya bırakır",
+  "Copy: take the selection by a point and leave a copy wherever you click": "Kopyala: seçimi bir noktasından tutun ve her tıklamada bir kopya bırakın",
 }

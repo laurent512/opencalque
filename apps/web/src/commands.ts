@@ -125,7 +125,7 @@ const browsing = () => useWindows.getState().browsing !== null
 /** One parametric object or one table of quantities selected: what can be made into the shapes it draws. */
 const onlyVectorizable = () => get().selection.length === 1 && ['parametric', 'table'].includes(get().doc.nodes[get().selection[0]]?.type ?? '')
 /** A line, a wall or a divider has its first point and is waiting for the next. */
-const drawingLine = () => get().drawStep > 0 && ['line', 'curve', 'spline', 'wall', 'divider', 'move'].includes(get().tool)
+const drawingLine = () => get().drawStep > 0 && ['line', 'curve', 'spline', 'wall', 'divider', 'move', 'copy'].includes(get().tool)
 /** Something is being dragged with the select tool: moved, or reshaped by one of its points. */
 const dragging = () => get().tool === 'select' && get().base !== null && !get().editingText
 const canHold = () => drawingLine() || dragging()
@@ -408,6 +408,8 @@ const STATIC: Command[] = [
   tool('offset', msg('Offset a wall, a line or a shape'), 'Shift+X'),
   tool('rotate', msg('Rotate'), 'E'),
   tool('move', msg('Move'), 'Shift+E'),
+  // Move with Ctrl held, without holding it: each click leaves a copy (Shift+D duplicates and moves, as in Blender).
+  tool('copy', msg('Copy'), 'Shift+D', 'duplicate copies'),
   tool('eyedropper', msg('Eyedropper: copy the look of an object'), 'I'),
   tool('text', msg('Text'), 'T'),
   tool('annotation', msg('Annotation'), 'Shift+T'),
