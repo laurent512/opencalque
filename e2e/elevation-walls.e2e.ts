@@ -30,6 +30,11 @@ test('the top of a wall dragged in an elevation sets its height, a side moves it
     await page.mouse.move(tx, ty, { steps: 4 })
     await page.mouse.up()
   }
+  // A click inside the face selects the wall, which the view outlines.
+  const [fx, fy] = at(3000, 6000)
+  await page.mouse.click(fx, fy)
+  await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveText(/Wall/)
+  await canvas(page).screenshot({ path: test.info().outputPath('wall-selected.png') })
   await drag([3000, 4500], [3000, 4200])
   await canvas(page).screenshot({ path: test.info().outputPath('elevation-wall.png') })
   // The wall is selected now: its right side, its east end, dragged 1 m to the left.

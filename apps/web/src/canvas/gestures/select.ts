@@ -6,7 +6,9 @@ import {
   viewShows,
   elevationSideOps,
   elevationSplitOps,
+  elevationWallAt,
   elevationWallEdgeAt,
+  shownInElevations,
   elevationWallHeight,
   elevationWallSideOps,
   type ElevationWall,
@@ -218,6 +220,12 @@ export const selectDown: Press = (c, e, at, world) => {
   if (walled) {
     select([walled.seen.wall.id])
     c.gesture = { kind: 'wallEdge', view: walled.view, seen: walled.seen, edge: walled.edge, start: world }
+    return
+  }
+  // Inside the face of a wall in a view (or where the view cuts one): a click selects that wall.
+  const wallIn = e.shiftKey || e.ctrlKey || e.metaKey ? null : wallInView(c, world)
+  if (wallIn) {
+    select([wallIn.id])
     return
   }
   const hit = titleAt(c, at) ?? hitTest(c.scene, world, 5 / s.view.zoom)
@@ -576,6 +584,26 @@ export const wallEdgeMove: Move<'wallEdge'> = (_c, g, e, _at, world, out) => {
   out.previewed = preview(ops)
   const now = get().doc.nodes[g.seen.wall.id]
   if (now?.type === 'wall') out.status = t('Length {value}', { value: formatLength(dist(now.a, now.b)) })
+}
+
+/**
+ * The wall a view draws under the pointer, in a view that is selected or that shows what is
+ * selected (an object of the plan, a wall): what a click there picks.
+ */
+function wallInView(c: Canvas, world: Vec2): NodeOf<'wall'> | null {
+  const s = get()
+  const selected = new Set(s.selection)
+  for (const item of c.scene) {
+    if (item.node.type !== 'elevation' || item.id !== item.node.id || isLocked(s.doc, item.node)) continue
+    if (!item.bounds || !boundsContainPoint(item.bounds, world, 0)) continue
+    const seen = elevationWallAt(item.node, s.doc, registry, world)
+    if (!seen || isLocked(s.doc, seen.wall)) continue
+    // Another wall of the same view selected counts as the view showing what is selected, so the next one is picked in it.
+    const view = item.node
+    const showsSelected = () => viewShows(view, s.doc, registry, selected) || shownInElevations(s.doc, registry, s.selection).some((shown) => shown.view.id === view.id)
+    if (selected.has(item.id) || selected.has(seen.wall.id) || showsSelected()) return seen.wall
+  }
+  return null
 }
 
 /** Whether `world` is in the picture of a view that is selected (not on its line, on the plan). */

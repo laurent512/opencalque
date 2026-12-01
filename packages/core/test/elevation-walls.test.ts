@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyOps, createDocument, elevationWallEdgeAt, elevationWallHeight, elevationWallSideOps, Registry, type Document, type Op } from '../src'
+import { applyOps, createDocument, elevationWallAt, elevationWallEdgeAt, elevationWallHeight, elevationWallSideOps, Registry, shownInElevations, type Document, type Op } from '../src'
 import { viewNodes, type ViewSpec } from './view-nodes'
 
 /** A wall's height and its ends, changed from an elevation by the edges of its face. */
@@ -35,6 +35,13 @@ describe('a wall edited in an elevation', () => {
     expect(elevationWallEdgeAt(viewOf(doc), doc, registry, { x: 3000, y: 10000 - 2600 }, 20)).toMatchObject({ edge: 'top', seen: { wall: { id: 'cross' }, across: true } })
     // Its side, 50 from its middle, is not an edge to drag: what is there is the face behind it, which has none there.
     expect(elevationWallEdgeAt(viewOf(doc), doc, registry, { x: 3050, y: 9000 }, 10)).toBeNull()
+  })
+
+  it('is the wall a click inside its face picks, and the view outlines it once selected', () => {
+    const doc = room()
+    expect(elevationWallAt(viewOf(doc), doc, registry, { x: 3000, y: 9000 })?.wall.id).toBe('n')
+    expect(elevationWallAt(viewOf(doc), doc, registry, { x: 3000, y: 12000 })).toBeNull()
+    expect(shownInElevations(doc, registry, ['n'])).toHaveLength(1)
   })
 
   it('takes the height its top is dragged to, by tens of millimetres', () => {

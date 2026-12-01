@@ -1525,7 +1525,22 @@ export function elevationEdges(view: Elevation, doc: Document, registry: Registr
 export function shownInElevations(doc: Document, registry: Registry, ids: string[]): { view: Elevation; box: Bounds }[] {
   if (ids.length === 0) return []
   const wanted = new Set(ids)
-  return Object.values(doc.nodes).flatMap((view) => (view.type === 'elevation' ? layout(view, doc, registry).items.filter((item) => wanted.has(item.node.id)).map((item) => ({ view, box: item.box })) : []))
+  return Object.values(doc.nodes).flatMap((view) => {
+    if (view.type !== 'elevation') return []
+    const { items, walls } = layout(view, doc, registry)
+    // The walls selected too, by the faces it sees of them and where it cuts them.
+    return [...items.filter((item) => wanted.has(item.node.id)), ...walls.filter((seen) => wanted.has(seen.wall.id))].map(({ box }) => ({ view, box }))
+  })
+}
+
+/**
+ * The wall a view draws at `p` (a point of the drawing, where the view is drawn): one it cuts or
+ * sees from its end first, as it is drawn in front of the faces, then a face it sees. Null where there is none.
+ */
+export function elevationWallAt(view: Elevation, doc: Document, registry: Registry, p: Vec2): ElevationWall | null {
+  const walls = layout(view, doc, registry).walls
+  const inside = (seen: ElevationWall) => p.x >= seen.box.minX && p.x <= seen.box.maxX && p.y >= seen.box.minY && p.y <= seen.box.maxY
+  return walls.find((seen) => seen.across && inside(seen)) ?? walls.find(inside) ?? null
 }
 
 /**
