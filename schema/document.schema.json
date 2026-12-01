@@ -6393,7 +6393,7 @@
                 "minimum": 0
               },
               "of": {
-                "description": "Makes it a tag: the id of the object it is the tag of (a door, a window), on the same page or in the same component. The texts of its component write that object's {mark}, {width}, {height} and {sill} (metres, or feet and inches) and {name} where they say so. It follows the object when the object moves, and goes when it is removed. Version 11.",
+                "description": "Makes it a tag: the id of the object it is the tag of (a door, a window), on the same page or in the same component. The texts of its component write that object's {name} (a door's or a window's name is its mark, as 'D01'), {width}, {height} and {sill} (metres, or feet and inches) where they say so. It follows the object when the object moves, and goes when it is removed. Version 11.",
                 "type": "string",
                 "minLength": 1
               }
@@ -6630,10 +6630,6 @@
               "showHeight": {
                 "description": "For an object fixed on a wall: its height above the floor is written beside it on the plan, as electrical plans do.",
                 "type": "boolean"
-              },
-              "mark": {
-                "description": "For a door or a window: what it is called on the plan and in the tables of doors and windows, as 'D01' or 'T-001'. Written by its tags ({mark} in the component of an instance whose \"of\" is this object).",
-                "type": "string"
               }
             },
             "required": [

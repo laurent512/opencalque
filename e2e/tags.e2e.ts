@@ -18,7 +18,7 @@ test('a door is tagged with the tag tool, its tag shown before the click, and th
   await openEditor(page)
   const plan = drawing({
     w: { id: 'w', type: 'wall', parent: 'page_1', layer: 'layer_1', order: 'a1', name: 'Wall', a: { x: 0, y: 0 }, b: { x: 6000, y: 0 }, thickness: 200 },
-    d: { id: 'd', type: 'parametric', parent: 'page_1', layer: 'layer_1', order: 'a2', kind: 'arch.door', props: { width: 900 }, x: 2000, y: 0, mark: 'D01' },
+    d: { id: 'd', type: 'parametric', parent: 'page_1', layer: 'layer_1', order: 'a2', kind: 'arch.door', props: { width: 900 }, x: 2000, y: 0, name: 'D01' },
   })
   await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
   const at = await drawingOnScreen(page)
@@ -39,7 +39,7 @@ test('a door is tagged with the tag tool, its tag shown before the click, and th
   await canvas(page).screenshot({ path: test.info().outputPath('tag.png') })
   // The door moved along its wall by a step, the tag goes as far.
   await page.keyboard.press('v')
-  await objectRows(page).filter({ hasText: 'Door' }).click()
+  await objectRows(page).filter({ hasText: 'D01' }).click()
   await page.keyboard.press('ArrowRight')
   nodes = await saved(page, 2)
   const step = nodes.d.x - 2000

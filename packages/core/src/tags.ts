@@ -9,14 +9,14 @@ import { hostWall, openingSpan } from './walls'
 /*
  * Tags (ARCHITECTURE, "Tags"). A tag is a placement of a component (`instance`) that says which
  * object it is the tag of (`of`): a door, a window. Its component's texts write that object's
- * {mark}, {width}, {height}, {sill} and {name} (`tagValues`), so that the look of a tag is drawn
+ * {name}, its mark (D01), and {width}, {height} and {sill} (`tagValues`), so that the look of a tag is drawn
  * like any component, and changed there, the default one a box with the mark over the sizes. It
  * stands where it is put, upright, follows its object when that moves (`tagFollowOps`), goes when
  * it is removed (`removeNodes`), and is copied with it (`copyNodes`, `transplantOps`, `clonesOps`).
  */
 
 /** The fields a tag's texts fill in from the object it is the tag of. */
-export const TAG_FIELDS = ['mark', 'width', 'height', 'sill', 'name'] as const
+export const TAG_FIELDS = ['name', 'width', 'height', 'sill'] as const
 export type TagField = (typeof TAG_FIELDS)[number]
 
 /** A length as a tag writes it: in metres, or in feet and inches for a drawing in feet. */
@@ -25,17 +25,16 @@ export function tagLength(mm: number, drawing: DrawingSettings = {}): string {
 }
 
 /**
- * What the fields of a tag of `node` say: its mark, its width (a door's or a window's opening, else
- * its box's), its height and its sill (a window's height above the floor), in the drawing's way of
- * writing lengths, and its name (its own, else its kind's). A field it has nothing for is empty.
+ * What the fields of a tag of `node` say: its name (a door's or a window's mark, D01: none written
+ * for one of no name of its own), its width (a door's or a window's opening, else its box's), its
+ * height and its sill (a window's height above the floor), in the drawing's way of writing lengths.
+ * A field it has nothing for is empty.
  */
 export function tagValues(doc: Document, node: Node, registry: Registry): Record<TagField, string> {
-  const values: Record<TagField, string> = { mark: '', width: '', height: '', sill: '', name: node.name ?? '' }
+  const values: Record<TagField, string> = { name: node.name?.trim() ?? '', width: '', height: '', sill: '' }
   if (node.type !== 'parametric') return values
-  values.mark = node.mark?.trim() ?? ''
   const kind = registry.parametric.get(node.kind)
   if (!kind) return values
-  values.name ||= kind.label
   let props: Record<string, any>
   try {
     props = registry.resolveProps(kind, node.props)
@@ -58,8 +57,8 @@ const TAG_WIDTH = 1200
 
 /**
  * The tag that ships, as nodes of a component of id `id` called `name`, its children after it: a
- * box round its middle (the point it is placed by), the mark in the upper row, width × height in the
- * lower. Plain JSON, which a migration can put in a drawing as it is.
+ * box round its middle (the point it is placed by), the name (the mark) in the upper row, width ×
+ * height in the lower. Plain JSON, which a migration can put in a drawing as it is.
  */
 export function tagComponentNodes(id: string, name: string, order: string): Record<string, unknown>[] {
   const [half, row] = [TAG_WIDTH / 2, TAG_ROW]
@@ -68,7 +67,7 @@ export function tagComponentNodes(id: string, name: string, order: string): Reco
     { id, type: 'component', parent: null, order, name },
     { id: `${id}_box`, type: 'rect', parent: id, order: 'a0', x: -half, y: -row, width: TAG_WIDTH, height: 2 * row },
     { id: `${id}_rule`, type: 'line', parent: id, order: 'a1', a: { x: -half, y: 0 }, b: { x: half, y: 0 } },
-    word('mark', '{mark}', -row / 2, 'a2'),
+    word('mark', '{name}', -row / 2, 'a2'),
     word('size', '{width} × {height}', row / 2, 'a3'),
   ]
 }

@@ -409,11 +409,10 @@ export const FIELD_NAMES: Record<(typeof TEXT_FIELDS)[number], string> = {
   sheet: msg('Name of the sheet'),
   scale: msg('Scale of the sheet'),
   format: msg('Format of the sheet'),
-  mark: msg('Mark of the object tagged'),
   width: msg('Width of the object tagged'),
   height: msg('Height of the object tagged'),
   sill: msg('Sill height of the object tagged'),
-  name: msg('Name of the object tagged'),
+  name: msg('Name (mark) of the object tagged'),
 }
 
 /**
@@ -598,8 +597,6 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
       : []
     : [aboveFloor(kind?.mount)]
   const shown = kind?.mount?.on === 'wall' ? [{ path: 'showHeight', label: msg('Height on plan'), type: 'boolean' as const, fallback: false }] : []
-  // A door or a window may be called by a mark, which its tags write (put down with the tag tool).
-  const tag: FieldSpec[] = kind?.opening ? [{ path: 'mark', label: msg('Mark'), type: 'string', optional: true, section: TAG }] : []
   const props = kind ? registry.resolveProps(kind, node.props) : {}
   const keys = kind ? sizeKeys(kind, props) : {}
   const sized = (['W', 'D', 'H'] as const).flatMap((name): FieldSpec[] => {
@@ -610,5 +607,5 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
   })
   // The rest of its parameters, under its own name, those that mean something with the values it has.
   const own = params.filter((p) => !Object.values(keys).includes(p.key) && p !== sill && (p.shown?.(props) ?? true)).map((p): FieldSpec => ({ ...asField(p), section: kind!.label }))
-  return [x, y, ...z, rotation, ...shown, ...sized, ...own, ...tag, ...STYLE]
+  return [x, y, ...z, rotation, ...shown, ...sized, ...own, ...STYLE]
 }

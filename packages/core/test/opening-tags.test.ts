@@ -83,19 +83,19 @@ describe('the height of a door or a window under its width', () => {
 describe('the tag of a door or a window', () => {
   /** The plan with a tag of the door, put where tags go. */
   const tagged = (door: Record<string, unknown> = {}): { doc: Document; tag: string } => {
-    const doc = plan({ mark: 'T01', ...door })
+    const doc = plan({ name: 'T01', ...door })
     const made = tagOps(doc, ['door'], registry, { name: 'Tag', layer: 'layer_1' })
     return { doc: applyOps(doc, made.ops), tag: made.tags[0] }
   }
 
   it('writes its mark over its width × height, in metres and the decimal mark of the drawing', () => {
     const { doc, tag } = tagged()
-    expect(tagValues(doc, doc.nodes.door, registry)).toMatchObject({ mark: 'T01', width: '1.01', height: '2.11' })
+    expect(tagValues(doc, doc.nodes.door, registry)).toMatchObject({ name: 'T01', width: '1.01', height: '2.11' })
     expect(texts(doc, tag).map((p) => p.text)).toEqual(['T01', '1.01 × 2.11'])
     const comma: Document = { ...doc, settings: { decimal: ',' } }
     expect(texts(comma, tag).map((p) => p.text)).toEqual(['T01', '1,01 × 2,11'])
     // Its component placed as a plain placement says what a tag would write.
-    expect(texts(applyOps(doc, [{ op: 'update_node', id: tag, patch: { of: null } }]), tag).map((p) => p.text)).toEqual(['{mark}', '{width} × {height}'])
+    expect(texts(applyOps(doc, [{ op: 'update_node', id: tag, patch: { of: null } }]), tag).map((p) => p.text)).toEqual(['{name}', '{width} × {height}'])
   })
 
   it('goes past the wall on the side the door does not open to, upright, and one component serves every tag', () => {
@@ -156,17 +156,21 @@ describe('the tag of a door or a window', () => {
 
   it('is saved as version 11, which 2.8 refuses rather than draw its fields as written', () => {
     expect(JSON.parse(serializeDocument(tagged().doc)).version).toBe(11)
-    expect(JSON.parse(serializeDocument(plan({ mark: 'T01' }))).version).toBeLessThan(11)
+    expect(JSON.parse(serializeDocument(plan({ name: 'T01' }))).version).toBeLessThan(11)
   })
 
   it('comes, for a drawing of 2.8, from the tag its door or window drew itself, where it was drawn', () => {
-    const old = JSON.parse(serializeDocument(plan({ mark: 'T01', layer: 'layer_1' })))
+    const old = JSON.parse(serializeDocument(plan({ name: 'Front door', layer: 'layer_1' })))
     old.version = 10
     old.nodes.door.tag = true
+    // Its mark, of 2.8, is its name from 11, in place of the one it had.
+    old.nodes.door.mark = 'T01'
     old.nodes.d.tag = false
     const { doc, repairs } = readDocument(old)
     expect(repairs).toEqual([])
     expect(doc.nodes.door).not.toHaveProperty('tag')
+    expect(doc.nodes.door).not.toHaveProperty('mark')
+    expect(doc.nodes.door.name).toBe('T01')
     expect(doc.nodes.d).not.toHaveProperty('tag')
     const tags = tagsOf(doc, 'door')
     expect(tags).toHaveLength(1)
@@ -178,11 +182,11 @@ describe('the tag of a door or a window', () => {
   })
 })
 
-describe('marks in the tables of doors and windows', () => {
+describe('marks (names) in the tables of doors and windows', () => {
   it('make a row of each mark, marked ones first in the order of their numbers', () => {
-    const doc = applyOps(plan({ mark: 'T10' }), [
-      add({ type: 'parametric', id: 'second', kind: 'test.door', props: {}, x: 2500, y: 0, mark: 'T2' }),
-      add({ type: 'parametric', id: 'third', kind: 'test.door', props: {}, x: 3600, y: 0, mark: 'T2' }),
+    const doc = applyOps(plan({ name: 'T10' }), [
+      add({ type: 'parametric', id: 'second', kind: 'test.door', props: {}, x: 2500, y: 0, name: 'T2' }),
+      add({ type: 'parametric', id: 'third', kind: 'test.door', props: {}, x: 3600, y: 0, name: 'T2' }),
       add({ type: 'parametric', id: 'plain', kind: 'test.door', props: { width: 800 }, x: 4100, y: 0 }),
     ])
     const rows = quantities(doc, 'page_1', registry).openings

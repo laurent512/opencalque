@@ -415,15 +415,27 @@ const TAG = { wide: 1200, deep: 480, off: 100 + 120 }
  * object it is the tag of (`of`): each such door or window is given one, where its tag was drawn
  * (past its wall on the side it does not open to, over its middle, as far as 2.8 put it with its
  * wall taken as 200 mm, which the file does not say), of a component made once, "Tag", the box that
- * ships, on its layer and just above it; `tag` is taken off it.
+ * ships, on its layer and just above it; `tag` is taken off it. The mark of a door or a window
+ * (`mark`, 2.8) is its name from 11, which a tag writes: it becomes its name, in place of one it
+ * had, as the mark is what the plan showed of it.
  */
 function withTagsPlaced(doc: Raw): Raw {
   if (!isPlain(doc.nodes)) return doc
-  const tagged = Object.entries(doc.nodes).filter(([, node]) => isPlain(node) && node.type === 'parametric' && node.tag === true)
+  const source: Raw = Object.values(doc.nodes).some((node) => isPlain(node) && node.type === 'parametric' && 'mark' in node)
+    ? Object.fromEntries(
+        Object.entries(doc.nodes).map(([key, node]) => {
+          if (!isPlain(node) || node.type !== 'parametric' || !('mark' in node)) return [key, node]
+          const { mark, ...rest } = node
+          return [key, typeof mark === 'string' && mark.trim() !== '' ? { ...rest, name: mark } : rest]
+        }),
+      )
+    : doc.nodes
+  if (source !== doc.nodes) doc = { ...doc, nodes: source }
+  const tagged = Object.entries(source).filter(([, node]) => isPlain(node) && node.type === 'parametric' && node.tag === true)
   // A `tag` of false, or on anything else, said nothing that is drawn: it goes too.
-  const loose = Object.entries(doc.nodes).filter(([, node]) => isPlain(node) && 'tag' in node && !(node.type === 'parametric' && node.tag === true))
+  const loose = Object.entries(source).filter(([, node]) => isPlain(node) && 'tag' in node && !(node.type === 'parametric' && node.tag === true))
   if (tagged.length === 0 && loose.length === 0) return doc
-  const nodes: Raw = { ...doc.nodes }
+  const nodes: Raw = { ...source }
   for (const [key, node] of loose) {
     const { tag: _, ...rest } = node as Raw
     nodes[key] = rest
@@ -491,6 +503,6 @@ export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   (doc) => doc,
   // Version 10: a wall of no material is not specified (white), no longer of the material of id "default", which those walls are given.
   withDefaultMaterialGiven,
-  // Version 11: a tag is an object of its own (an instance with `of`), no longer drawn by its door or window (`tag`).
+  // Version 11: a tag is an object of its own (an instance with `of`), no longer drawn by its door or window (`tag`); a mark is a name.
   withTagsPlaced,
 ]

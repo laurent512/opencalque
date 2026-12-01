@@ -8,16 +8,16 @@ import type { TagField } from './tags'
  * them in it. A text shows the same on screen and in every export, since they are filled in where
  * primitives are made.
  */
-export const TEXT_FIELDS = ['date', 'page', 'page-number', 'pages', 'document', 'project', 'client', 'address', 'author', 'sheet', 'scale', 'format', 'mark', 'width', 'height', 'sill', 'name'] as const
+export const TEXT_FIELDS = ['date', 'page', 'page-number', 'pages', 'document', 'project', 'client', 'address', 'author', 'sheet', 'scale', 'format', 'name', 'width', 'height', 'sill'] as const
 
-const FIELD = /\{(date|page|page-number|pages|document|project|client|address|author|sheet|scale|format|mark|width|height|sill|name)\}/g
+const FIELD = /\{(date|page|page-number|pages|document|project|client|address|author|sheet|scale|format|name|width|height|sill)\}/g
 
 /**
  * A text with its fields filled in for the node that holds it; `parentId` is that node's parent.
  * `sheet` is the paper the text is drawn on, as part of what is on every sheet: only there do {sheet},
  * {scale} and {format} have something to say, and elsewhere they stay as written. `tagged` is what the
- * object a tag is of says (`tagValues`), for the texts of a tag's component: only there do {mark},
- * {width}, {height}, {sill} and {name} have something to say.
+ * object a tag is of says (`tagValues`), for the texts of a tag's component: only there do {name},
+ * {width}, {height} and {sill} have something to say.
  */
 export function fillFields(text: string, doc: Document, parentId: string | null, sheet?: { name: string; scale: number; format: string }, tagged?: Record<TagField, string>): string {
   if (!text.includes('{')) return text
@@ -51,7 +51,6 @@ export function fillFields(text: string, doc: Document, parentId: string | null,
         return sheet ? `1:${sheet.scale}` : '{scale}'
       case 'format':
         return sheet ? sheet.format : '{format}'
-      case 'mark':
       case 'width':
       case 'height':
       case 'sill':

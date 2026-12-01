@@ -172,7 +172,7 @@ export function TextFormatBar({ node, box }: { node: NodeOf<'text'>; box: RefObj
     const inside = rootOf(s.doc, s.scope)
     return inside?.type === 'component' && inside.sheet !== undefined
   })
-  // The fields of a tag ({mark}…) in any component, which may be placed as a tag.
+  // The fields of a tag ({name}, {width}…) in any component, which may be placed as a tag.
   const inComponent = useStore((s) => rootOf(s.doc, s.scope)?.type === 'component')
   if (!editor) return null
 

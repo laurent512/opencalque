@@ -57,7 +57,7 @@ From 1.0 on:
 - **Extensions written as data.** An extension with `"formatVersion": 1` keeps loading; what is added to the format is optional. Its schema is [`schema/extension.schema.json`](../schema/extension.schema.json).
 - **Operations.** An operation valid in 1.0 (from a script, `opencalque apply` or the assistant) stays valid and means the same; new kinds of operation may be added.
 
-Format version 11 (2.9) makes the tag of a door or a window an object of its own (a component placed with `of`, the id of what it is the tag of), which 2.8 drew as part of the door (`tag`): a drawing with a tag is saved as version 11, which 2.8 and earlier refuse to open, saying so, and a drawing of 2.8 opens with each tag where it was drawn.
+Format version 11 (2.9) makes the tag of a door or a window an object of its own (a component placed with `of`, the id of what it is the tag of), which 2.8 drew as part of the door (`tag`): a drawing with a tag is saved as version 11, which 2.8 and earlier refuse to open, saying so, and a drawing of 2.8 opens with each tag where it was drawn, the mark of each door or window (`mark`) its name.
 
 Format version 7 (2.3) brings splines pulled by their points (a `polyline` whose `smooth` is `'spline'`): a drawing with one is saved as version 7, which 2.2 and earlier refuse to open, saying so; one without stays of the version it needs.
 

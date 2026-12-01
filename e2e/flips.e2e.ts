@@ -61,20 +61,20 @@ test('doors and windows are numbered from the right-click menu, each kind apart,
   await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
   const nodes = JSON.parse(await page.evaluate(() => (window as any).saves[0])).nodes
   // From left to right along the wall, the doors and the window each counted from 1.
-  expect([nodes.d1.mark, nodes.d2.mark, nodes.win.mark, nodes.w.mark]).toEqual(['D01', 'D02', 'W01', undefined])
+  expect([nodes.d1.name, nodes.d2.name, nodes.win.name, nodes.w.name]).toEqual(['D01', 'D02', 'W01', 'Wall'])
   // Each has a tag of its own, a placement of one component that writes its mark.
   const tags = Object.values(nodes).filter((node: any) => node.type === 'instance' && node.of) as any[]
   expect(tags.map((tag) => tag.of).sort()).toEqual(['d1', 'd2', 'win'])
   expect(new Set(tags.map((tag) => tag.component)).size).toBe(1)
   await canvas(page).screenshot({ path: test.info().outputPath('tags.png') })
-  // The mark of one, in its properties, under its tag.
-  await objectRows(page).filter({ hasText: 'Window' }).click()
-  await expect(page.locator('.field', { has: page.locator('span:text-is("Mark")') }).locator('input')).toHaveValue('W01')
+  // The mark of one is its name, in its properties.
+  await objectRows(page).filter({ hasText: 'W01' }).click()
+  await expect(page.locator('.field', { has: page.locator('span:text-is("Name")') }).locator('input').first()).toHaveValue('W01')
   // One step of undo takes them all away.
   await page.keyboard.press('Control+z')
   await page.keyboard.press('Control+s')
   await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(2)
   const undone = JSON.parse(await page.evaluate(() => (window as any).saves[1])).nodes
-  expect([undone.d1.mark, undone.d2.mark, undone.win.mark]).toEqual([undefined, undefined, undefined])
+  expect([undone.d1.name, undone.d2.name, undone.win.name]).toEqual([undefined, undefined, undefined])
   expect(Object.values(undone).filter((node: any) => node.type === 'instance')).toEqual([])
 })

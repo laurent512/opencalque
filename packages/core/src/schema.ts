@@ -605,7 +605,7 @@ export const NodeSchema = z
         scaleY: z.number().positive().optional().describe('Stretch of this placement along the component\'s own Y axis, on top of "scale": taller than it is drawn. Defaults to 1.'),
         z: z.number().nonnegative().optional().describe('How high above the floor its underside is, in mm, as elevations draw it: a mirror, a shelf. Left out, it stands on the floor.'),
         of: Id.optional().describe(
-          "Makes it a tag: the id of the object it is the tag of (a door, a window), on the same page or in the same component. The texts of its component write that object's {mark}, {width}, {height} and {sill} (metres, or feet and inches) and {name} where they say so. It follows the object when the object moves, and goes when it is removed. Version 11.",
+          "Makes it a tag: the id of the object it is the tag of (a door, a window), on the same page or in the same component. The texts of its component write that object's {name} (a door's or a window's name is its mark, as 'D01'), {width}, {height} and {sill} (metres, or feet and inches) where they say so. It follows the object when the object moves, and goes when it is removed. Version 11.",
         ),
       })
       .describe('A placement of a component. Editing the component updates every instance.'),
@@ -625,7 +625,6 @@ export const NodeSchema = z
           .optional()
           .describe("How high above the floor it is, in mm: for an object fixed on a wall, to its centre (a socket's or a switch's height) unless its kind measures it to its underside; for anything else, to its underside (a raised unit, a shelf). Left out, its kind's usual height for an object fixed on a wall, else on the floor. The plan writes it only with showHeight."),
         showHeight: z.boolean().optional().describe('For an object fixed on a wall: its height above the floor is written beside it on the plan, as electrical plans do.'),
-        mark: z.string().optional().describe("For a door or a window: what it is called on the plan and in the tables of doors and windows, as 'D01' or 'T-001'. Written by its tags ({mark} in the component of an instance whose \"of\" is this object)."),
       })
       .describe('An object generated from parameters by an extension. Unknown kinds are preserved and drawn as a placeholder.'),
   ])

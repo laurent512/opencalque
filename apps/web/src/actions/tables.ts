@@ -1,5 +1,6 @@
 import { SCHEDULE_COLUMNS, SCHEDULE_FIELDS, TABLE_WORDS, type NodeOf, type Schedule } from '@opencalque/core'
 import { language, msg, t } from '../i18n'
+import { registry } from '../extensions'
 import { useStore } from '../store'
 
 /*
@@ -66,7 +67,7 @@ export function newTable(schedule: Schedule): Omit<NodeOf<'table'>, 'id' | 'pare
   const size = Math.round(2 * useStore.getState().paperScale)
   // A table of the objects placed draws each beside its name: a legend of the plan that keeps up with it.
   // One of the doors and windows lists their marks first, once some have one.
-  const marked = schedule === 'openings' && Object.values(useStore.getState().doc.nodes).some((node) => node.type === 'parametric' && node.mark?.trim())
+  const marked = schedule === 'openings' && Object.values(useStore.getState().doc.nodes).some((node) => node.type === 'parametric' && !!registry.parametric.get(node.kind)?.opening && node.name?.trim())
   const columns = schedule === 'objects' ? { columns: ['symbol', 'name', 'count'] } : marked ? { columns: ['mark', ...SCHEDULE_COLUMNS.openings] } : {}
   return { type: 'table', schedule, title: t(SCHEDULE_NAMES[schedule]), labels: tableLabels(schedule), language: language(), size, ...columns }
 }

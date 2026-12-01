@@ -1244,7 +1244,7 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
       // What the component draws without a colour of its own takes that of the layer it is placed on.
       const placed = node.layer === undefined ? undefined : resolveColor(ctx.doc, ctx.doc.layers[node.layer]?.color)
       // A tag writes what the object it is the tag of says; one whose object is gone writes nothing there.
-      const tagged = node.of ? (ctx.doc.nodes[node.of] ? tagValues(ctx.doc, ctx.doc.nodes[node.of], ctx.registry) : { mark: '', width: '', height: '', sill: '', name: '' }) : ctx.tagged
+      const tagged = node.of ? (ctx.doc.nodes[node.of] ? tagValues(ctx.doc, ctx.doc.nodes[node.of], ctx.registry) : { name: '', width: '', height: '', sill: '' }) : ctx.tagged
       const inner = { ...ctx, depth: ctx.depth + 1, ink: placed ?? ctx.ink, tagged }
       return childrenOf(ctx.doc, component.id)
         .filter((child) => isVisible(ctx.doc, child))

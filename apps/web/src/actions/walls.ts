@@ -201,7 +201,7 @@ const NUMBERED_ROW = 1000
 
 /**
  * Gives the selected doors and windows, or all those of the plan when nothing is selected, a mark
- * each and a tag beside those that have none (`tagOps`): each kind numbered apart, after the first letter of its
+ * each, as their name, and a tag beside those that have none (`tagOps`): each kind numbered apart, after the first letter of its
  * name in the user's language (D01, D02… and W01… in English; T and F in German), down the plan in
  * rows and along each row from left to right, after the highest number of that letter the others of
  * the plan already have. One step of undo.
@@ -221,11 +221,11 @@ export function numberOpenings(): void {
   for (const [kind, nodes] of byKind) {
     const letter = t(registry.parametric.get(kind)?.label ?? kind).trim().charAt(0).toLocaleUpperCase() || '#'
     const numbered = new RegExp(`^${letter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\d+)$`)
-    const highest = Math.max(0, ...others.map((node) => Number(numbered.exec(node.mark?.trim() ?? '')?.[1] ?? 0)))
+    const highest = Math.max(0, ...others.map((node) => Number(numbered.exec(node.name?.trim() ?? '')?.[1] ?? 0)))
     const ordered = nodes
       .map((node) => ({ node, at: where(node) }))
       .sort((p, q) => Math.round(p.at.y / NUMBERED_ROW) - Math.round(q.at.y / NUMBERED_ROW) || p.at.x - q.at.x || p.at.y - q.at.y)
-    ordered.forEach(({ node }, i) => ops.push({ op: 'update_node', id: node.id, patch: { mark: `${letter}${String(highest + i + 1).padStart(2, '0')}` } }))
+    ordered.forEach(({ node }, i) => ops.push({ op: 'update_node', id: node.id, patch: { name: `${letter}${String(highest + i + 1).padStart(2, '0')}` } }))
   }
   const { doc } = get()
   ops.push(...tagOps(doc, chosen.map((node) => node.id), registry, { name: t('Tag'), ...layerHere() }).ops)
