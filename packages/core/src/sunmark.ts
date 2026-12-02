@@ -6,7 +6,7 @@ import type { Primitive } from './primitives'
 import type { Registry } from './registry'
 import type { Document, NodeOf } from './schema'
 import { clockTime, sunAt, sunPath, towardsSun, type SunPosition } from './sun'
-import { drawnAltitude, northOf, siteOf, sunlight, SUN_RADIUS } from './sunlight'
+import { drawnAltitude, northOf, siteOf, sunlight, SUN_RADIUS, sunlightSoon, type Sunlight } from './sunlight'
 
 /*
  * A sun on the plan (ARCHITECTURE, "The sun"): the sky round its point seen from above, as a sun-path
@@ -53,8 +53,12 @@ export function timeNear(doc: Document, sun: NodeOf<'sun'>, p: Vec2, step = 5): 
   return clockTime(best.minutes)
 }
 
-/** What a sun draws on its plan; `waiting` while a gesture is under way, its shade from the solids raised before it (`sunlight`). */
-export function sunPrimitives(sun: NodeOf<'sun'>, doc: Document, registry: Registry, waiting = false): Primitive[] {
+/**
+ * What a sun draws on its plan; `waiting` while a gesture is under way, its shade from the solids
+ * raised before it (`sunlight`). Given `pending`, its shade is asked of a worker when not known yet
+ * (`sunlightSoon`): the one it last showed is drawn meanwhile, and `pending` called.
+ */
+export function sunPrimitives(sun: NodeOf<'sun'>, doc: Document, registry: Registry, waiting = false, pending?: () => void): Primitive[] {
   const r = radiusOf(sun)
   const centre = { x: sun.x, y: sun.y }
   const north = northOf(doc, sun.parent)
@@ -65,7 +69,13 @@ export function sunPrimitives(sun: NodeOf<'sun'>, doc: Document, registry: Regis
   if (now && sun.shadows !== false && now.altitude > 0) {
     const page = rootOf(doc, sun.parent)
     // As long as it says (`reach`): the sun drawn lower or higher than it is.
-    const light = page ? sunlight(doc, page.id, registry, towardsSun(now.azimuth, north), drawnAltitude(now.altitude, sun.reach), waiting) : null
+    const [towards, altitude] = [towardsSun(now.azimuth, north), drawnAltitude(now.altitude, sun.reach)]
+    let light: Sunlight | null = null
+    if (page && pending) {
+      const soon = sunlightSoon(doc, page.id, registry, towards, altitude, `${page.id} ${sun.id}`, waiting)
+      if (soon.pending) pending()
+      light = soon.light
+    } else if (page) light = sunlight(doc, page.id, registry, towards, altitude, waiting)
     // Each in layers, from a little wider to a little narrower, each as see-through as it takes for
     // all of them, laid over each other, to be of its colour: the edges fade.
     if (light) {

@@ -92,6 +92,12 @@ export interface KindContext {
    * out before it, a sun's shade from the solids raised before (`sunlight`'s `waiting`).
    */
   settling?: boolean
+  /**
+   * The editor: what is slow is worked out away from the thread that draws when it can, a sun's
+   * shade by a worker (`sunlightSoon`), and what is drawn meanwhile calls `pending`.
+   */
+  defer?: boolean
+  pending?: () => void
 }
 
 /** What a text says once its fields are filled in for where it is being drawn. */
@@ -1067,7 +1073,7 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
   sun: {
     // The sky round its point, its day's path and itself at its hour, over the shade it casts and the
     // floors it lights (`sunmark.ts`); those are not part of its box, nor clicked.
-    primitives: (node, ctx) => sunPrimitives(node, ctx.doc, ctx.registry, ctx.settling),
+    primitives: (node, ctx) => sunPrimitives(node, ctx.doc, ctx.registry, ctx.settling, ctx.defer ? () => ctx.pending?.() : undefined),
     move: moveXY,
     // Its centre, which moves it; the sun on its path, dragged along it to change the hour.
     handles: (node, _, doc) => [{ x: node.x, y: node.y }, ...(doc ? [sunSpot(doc, node)] : [])],

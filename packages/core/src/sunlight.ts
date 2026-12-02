@@ -148,7 +148,7 @@ function hull(points: Path): Path {
  * convex outline is the hull of its foot and its top, and so is its shade: the hull of where each
  * falls. Sweeping its foot to the top's height would cast a gable's eaves as high as its ridge.
  */
-function sweep(solid: Solid, push: Vec2): Path[] {
+function sweep(solid: Caster, push: Vec2): Path[] {
   const bottom = Math.max(0, solid.bottom)
   const low = { x: push.x * bottom, y: push.y * bottom }
   const high = { x: push.x * solid.top, y: push.y * solid.top }
@@ -329,7 +329,50 @@ export function onlySunsMoved(before: Document['nodes'], after: Document['nodes'
   return keys.every((id) => before[id] === after[id] || (free(after[id].type) && free(before[id]?.type)))
 }
 
-const lights = new WeakMap<Solid[], Map<string, Sunlight>>()
+/** What casts shade, as the shade needs it: where it stands, how high, and what it is. */
+export type Caster = Pick<Solid, 'outline' | 'upper' | 'bottom' | 'top' | 'role'>
+
+/**
+ * All the shade of a plan is worked out from, as plain numbers: what casts it (no glass, nothing
+ * at the ground, no door or window, which are clean openings for the light: their frames and bars
+ * cut the patch of sun under them into stripes that only looked wrong), and the ceilings, under
+ * which is inside. With a way to the sun, it is all `shadeOf` needs: no drawing, no kinds, so that
+ * a worker can be handed it as it is.
+ */
+export interface ShadeInput {
+  casting: Caster[]
+  ceilings: { outline: Vec2[]; bottom: number }[]
+}
+
+/** The input of each list of solids raised, made once for it. */
+const inputs = new WeakMap<Solid[], ShadeInput>()
+
+function inputOf(solids: Solid[], doc: Document, registry: Registry): ShadeInput {
+  let input = inputs.get(solids)
+  if (!input) {
+    const opening = (id: string) => !!doc.nodes[id] && openingSpan(doc.nodes[id], registry) !== null
+    const pick = ({ outline, upper, bottom, top, role }: Solid): Caster => (upper ? { outline, upper, bottom, top, role } : { outline, bottom, top, role })
+    input = {
+      casting: solids.filter((solid) => solid.role !== 'glass' && solid.top > 0 && !opening(solid.node)).slice(0, MOST_SHADING).map(pick),
+      ceilings: solids.filter((solid) => solid.role === 'ceiling').map(({ outline, bottom }) => ({ outline, bottom })),
+    }
+    inputs.set(solids, input)
+  }
+  return input
+}
+
+/** The shades worked out from each input, by the way to the sun (`shadeKey`); the latest few. */
+const lights = new WeakMap<ShadeInput, Map<string, Sunlight>>()
+
+const shadeKey = (towards: Vec2, altitude: number) => `${towards.x.toFixed(5)} ${towards.y.toFixed(5)} ${altitude.toFixed(4)}`
+
+function keep(input: ShadeInput, key: string, light: Sunlight): void {
+  let kept = lights.get(input)
+  if (!kept) lights.set(input, (kept = new Map()))
+  // A sun dragged through the day asks for a new hour at each step: only the latest few are kept.
+  if (kept.size > 16) kept.delete(kept.keys().next().value!)
+  kept.set(key, light)
+}
 
 /**
  * The shade the sun casts on the ground of a page's plan, coming from `towards` (on the plan) at
@@ -341,67 +384,126 @@ const lights = new WeakMap<Solid[], Map<string, Sunlight>>()
 export function sunlight(doc: Document, pageId: string, registry: Registry, towards: Vec2, altitude: number, waiting = false): Sunlight | null {
   if (altitude <= 0) return null
   return span('sunlight', () => {
-    const solids = solidsOf(doc, pageId, registry, waiting)
-    const key = `${towards.x.toFixed(5)} ${towards.y.toFixed(5)} ${altitude.toFixed(4)}`
-    let kept = lights.get(solids)
-    if (!kept) lights.set(solids, (kept = new Map()))
-    const known = kept.get(key)
+    const input = inputOf(solidsOf(doc, pageId, registry, waiting), doc, registry)
+    const key = shadeKey(towards, altitude)
+    const known = lights.get(input)?.get(key)
     if (known) return known
     count('sun: shade worked out')
-    const reach = shadowReach(Math.max(LOWEST, altitude))
-    const push = { x: -towards.x * reach, y: -towards.y * reach }
-    // A door or a window is a clean opening for the light: its frame, its sashes and its bars, thin
-    // as they are, cut the patch of sun under it into stripes that only looked wrong.
-    const openings = new Map<string, boolean>()
-    const opening = (id: string) => {
-      if (!openings.has(id)) openings.set(id, !!doc.nodes[id] && openingSpan(doc.nodes[id], registry) !== null)
-      return openings.get(id)!
-    }
-    const casting = solids.filter((solid) => solid.role !== 'glass' && solid.top > 0 && !opening(solid.node)).slice(0, MOST_SHADING)
-    // Under a ceiling is inside: there the floor is in the shade but for what the sun lights.
-    const ceilings = solids.filter((solid) => solid.role === 'ceiling')
-    const inside = unite(ceilings.map((solid) => toPath(solid.outline)))
-    // What stands under a ceiling shades only the floor the sun lights in there, never the ground
-    // outside, which the walls and the ceiling round it already shade from any sun that could reach
-    // it: it is cut out of the sunlit floors, and only where its shade reaches one. A plan of
-    // furnished rooms has many more of those than of walls. (The frames of windows, in the walls,
-    // could be taken so too, but testing which are made it slower.)
-    const enclosing = ceilings
-    const boxes = enclosing.map((solid) => boundsOfPoints(solid.outline)!)
-    // Only what starts below the ceiling over it: a roof over the rooms shades the ground outside.
-    const indoors = (solid: Solid) => {
-      if (solid.role !== 'object') return false
-      const centre = middleOf(solid.outline)
-      return enclosing.some((around, i) => solid.bottom < around.bottom && boundsContainPoint(boxes[i], centre) && pointInPolygon(centre, around.outline))
-    }
-    const shade = unite(casting.filter((solid) => !indoors(solid)).flatMap((solid) => sweep(solid, push)))
-    let lit = inside.length > 0 ? clippedPaths(inside, shade, ClipperLib.ClipType.ctDifference) : []
-    if (lit.length > 0) {
-      const patches = lit.map((path) => boundsOfPoints(fromPath(path))!)
-      const inWay = casting
-        .filter(indoors)
-        .flatMap((solid) => sweep(solid, push))
-        .filter((path) => {
-          const box = boundsOfPoints(fromPath(path))!
-          return patches.some((patch) => boundsTouch(patch, box))
-        })
-      if (inWay.length > 0) lit = clippedPaths(lit, unite(inWay), ClipperLib.ClipType.ctDifference)
-    }
-    const outside = smoothed(clippedPaths(shade, inside, ClipperLib.ClipType.ctDifference))
-    const sunlit = smoothed(lit)
-    // From a third of the soft edge outside to the rest inside; the shade kept out from under the
-    // ceilings, the sunlit floors under them.
-    const layers = Array.from({ length: SOFT_LAYERS }, (_, i) => {
-      const by = SOFT_EDGE / 3 - (SOFT_EDGE * i) / (SOFT_LAYERS - 1)
-      return {
-        shade: keyholed(clipped(by === 0 ? outside : grown(outside, by, false), by > 0 ? inside : [], by > 0 ? ClipperLib.ClipType.ctDifference : ClipperLib.ClipType.ctUnion)),
-        lit: keyholed(clipped(by === 0 ? sunlit : grown(sunlit, by, false), by > 0 ? inside : [], by > 0 ? ClipperLib.ClipType.ctIntersection : ClipperLib.ClipType.ctUnion)),
-      }
-    })
-    const result: Sunlight = { shade: keyholed(clipped(outside, [], ClipperLib.ClipType.ctUnion)), lit: keyholed(clipped(sunlit, [], ClipperLib.ClipType.ctUnion)), layers }
-    // A sun dragged through the day asks for a new hour at each step: only the latest few are kept.
-    if (kept.size > 16) kept.delete(kept.keys().next().value!)
-    kept.set(key, result)
-    return result
+    const light = shadeOf(input, towards, altitude)
+    keep(input, key, light)
+    return light
   })
+}
+
+/**
+ * Works shades out away from the thread that draws, and hands each back with `shadeArrived`: the
+ * editor's worker (`setShadeWorker`). The core never makes one: it has no threads of its own.
+ */
+export interface ShadeWorker {
+  work(job: ShadeJob): void
+}
+
+/** A shade to work out: from what, which way, and the key it is kept by. */
+export interface ShadeJob {
+  input: ShadeInput
+  towards: Vec2
+  altitude: number
+  key: string
+}
+
+let worker: ShadeWorker | null = null
+/** The jobs given to the worker and not yet back, so that none is asked for twice. */
+const asked = new WeakMap<ShadeInput, Set<string>>()
+/** The shade each sun last showed, which it shows while a new one is being worked out. */
+const shown = new Map<string, Sunlight>()
+const SHOWN_KEPT = 64
+
+/** Sends the shades `sunlightSoon` asks for to `next` from now on; null works them out at once again. */
+export function setShadeWorker(next: ShadeWorker | null): void {
+  worker = next
+}
+
+/** A shade the worker worked out, kept as if worked out here; `false` when the job is given up (the worker failed). */
+export function shadeArrived(job: ShadeJob, light: Sunlight | false): void {
+  asked.get(job.input)?.delete(job.key)
+  if (light === false) return
+  count('sun: shade worked out in a worker')
+  keep(job.input, job.key, light)
+}
+
+/**
+ * The shade as `sunlight` gives it, but with a worker (`setShadeWorker`) worked out away from the
+ * thread that draws: when it is not known yet, the worker is asked for it, and the shade the sun
+ * `about` last showed is given meanwhile, `pending`; once it has arrived, asked for again, it is
+ * there. Without a worker it is `sunlight`. Only the editor asks for it, to keep drawing while the
+ * shade of a large plan, half a second of work, is on its way; exports ask `sunlight`.
+ */
+export function sunlightSoon(doc: Document, pageId: string, registry: Registry, towards: Vec2, altitude: number, about: string, waiting = false): { light: Sunlight | null; pending: boolean } {
+  if (altitude <= 0) return { light: null, pending: false }
+  const show = (light: Sunlight) => {
+    shown.delete(about)
+    if (shown.size >= SHOWN_KEPT) shown.delete(shown.keys().next().value!)
+    shown.set(about, light)
+    return { light, pending: false }
+  }
+  if (!worker) return show(sunlight(doc, pageId, registry, towards, altitude, waiting)!)
+  const input = span('sunlight', () => inputOf(solidsOf(doc, pageId, registry, waiting), doc, registry))
+  const key = shadeKey(towards, altitude)
+  const known = lights.get(input)?.get(key)
+  if (known) return show(known)
+  let waitingFor = asked.get(input)
+  if (!waitingFor) asked.set(input, (waitingFor = new Set()))
+  if (!waitingFor.has(key)) {
+    waitingFor.add(key)
+    worker.work({ input, towards, altitude, key })
+  }
+  return { light: shown.get(about) ?? null, pending: true }
+}
+
+/** The shade worked out from what casts it (`ShadeInput`), from `towards` at `altitude` degrees: plain geometry, on any thread. */
+export function shadeOf(input: ShadeInput, towards: Vec2, altitude: number): Sunlight {
+  const reach = shadowReach(Math.max(LOWEST, altitude))
+  const push = { x: -towards.x * reach, y: -towards.y * reach }
+  const casting = input.casting
+  // Under a ceiling is inside: there the floor is in the shade but for what the sun lights.
+  const ceilings = input.ceilings
+  const inside = unite(ceilings.map((solid) => toPath(solid.outline)))
+  // What stands under a ceiling shades only the floor the sun lights in there, never the ground
+  // outside, which the walls and the ceiling round it already shade from any sun that could reach
+  // it: it is cut out of the sunlit floors, and only where its shade reaches one. A plan of
+  // furnished rooms has many more of those than of walls. (The frames of windows, in the walls,
+  // could be taken so too, but testing which are made it slower.)
+  const enclosing = ceilings
+  const boxes = enclosing.map((solid) => boundsOfPoints(solid.outline)!)
+  // Only what starts below the ceiling over it: a roof over the rooms shades the ground outside.
+  const indoors = (solid: Caster) => {
+    if (solid.role !== 'object') return false
+    const centre = middleOf(solid.outline)
+    return enclosing.some((around, i) => solid.bottom < around.bottom && boundsContainPoint(boxes[i], centre) && pointInPolygon(centre, around.outline))
+  }
+  const shade = unite(casting.filter((solid) => !indoors(solid)).flatMap((solid) => sweep(solid, push)))
+  let lit = inside.length > 0 ? clippedPaths(inside, shade, ClipperLib.ClipType.ctDifference) : []
+  if (lit.length > 0) {
+    const patches = lit.map((path) => boundsOfPoints(fromPath(path))!)
+    const inWay = casting
+      .filter(indoors)
+      .flatMap((solid) => sweep(solid, push))
+      .filter((path) => {
+        const box = boundsOfPoints(fromPath(path))!
+        return patches.some((patch) => boundsTouch(patch, box))
+      })
+    if (inWay.length > 0) lit = clippedPaths(lit, unite(inWay), ClipperLib.ClipType.ctDifference)
+  }
+  const outside = smoothed(clippedPaths(shade, inside, ClipperLib.ClipType.ctDifference))
+  const sunlit = smoothed(lit)
+  // From a third of the soft edge outside to the rest inside; the shade kept out from under the
+  // ceilings, the sunlit floors under them.
+  const layers = Array.from({ length: SOFT_LAYERS }, (_, i) => {
+    const by = SOFT_EDGE / 3 - (SOFT_EDGE * i) / (SOFT_LAYERS - 1)
+    return {
+      shade: keyholed(clipped(by === 0 ? outside : grown(outside, by, false), by > 0 ? inside : [], by > 0 ? ClipperLib.ClipType.ctDifference : ClipperLib.ClipType.ctUnion)),
+      lit: keyholed(clipped(by === 0 ? sunlit : grown(sunlit, by, false), by > 0 ? inside : [], by > 0 ? ClipperLib.ClipType.ctIntersection : ClipperLib.ClipType.ctUnion)),
+    }
+  })
+  return { shade: keyholed(clipped(outside, [], ClipperLib.ClipType.ctUnion)), lit: keyholed(clipped(sunlit, [], ClipperLib.ClipType.ctUnion)), layers }
 }

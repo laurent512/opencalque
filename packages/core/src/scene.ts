@@ -33,6 +33,11 @@ export interface SceneItem {
    */
   stale?: boolean
   /**
+   * Drawn with what it shows still on its way from a worker (a sun's shade, `BuildOptions.defer`):
+   * never kept, so that every scene built draws it again until it has arrived.
+   */
+  pending?: boolean
+  /**
    * Outlines where it is picked up although nothing may be drawn there, never painted: the gap a
    * door or window cuts in its wall (`openingArea`), which an opening drawn as nothing but the
    * hole would otherwise leave impossible to click.
@@ -103,10 +108,16 @@ export interface BuildOptions {
    * everything outside the editor never set it.
    */
   settling?: boolean
+  /**
+   * The editor: what is slow is worked out away from the thread that draws when a worker is there
+   * for it (a sun's shade, `setShadeWorker`), and what is drawn meanwhile shows what it showed
+   * last, its item `pending` and `stale`. Exports and everything outside the editor never set it.
+   */
+  defer?: boolean
 }
 
 export function buildScene(doc: Document, containerId: string, registry: Registry, previous?: { doc: Document; scene: SceneItem[] }, options: BuildOptions = {}): SceneItem[] {
-  return span('scene', () => sceneOf(doc, containerId, registry, previous, options.settling ?? false))
+  return span('scene', () => sceneOf(doc, containerId, registry, previous, options.settling ?? false, options.defer ?? false))
 }
 
 /**
@@ -271,7 +282,7 @@ function reachOf(before: Document, node: Node, drawn: Bounds | null, footprint: 
 /** Whether all but the nodes of two states of the drawing are the same: settings, layers, styles, materials, colours. */
 const sameSettings = (before: Document, after: Document) => [...Object.keys(after), ...Object.keys(before)].every((key) => key === 'nodes' || (before as Record<string, unknown>)[key] === (after as Record<string, unknown>)[key])
 
-function sceneOf(doc: Document, containerId: string, registry: Registry, previous: { doc: Document; scene: SceneItem[] } | undefined, settling: boolean): SceneItem[] {
+function sceneOf(doc: Document, containerId: string, registry: Registry, previous: { doc: Document; scene: SceneItem[] } | undefined, settling: boolean, defer: boolean): SceneItem[] {
   const ctx = { doc, registry, depth: 0 }
   // Kept only on the same page or group as it was: locked or hidden since, what it holds is not.
   const before = previous && previous.doc.nodes[containerId] === doc.nodes[containerId] && sameSettings(previous.doc, doc) ? new Map(previous.scene.map((item) => [item.id, item])) : undefined
@@ -282,7 +293,8 @@ function sceneOf(doc: Document, containerId: string, registry: Registry, previou
   const items = childrenOf(doc, containerId)
     .filter((node) => isVisible(doc, node))
     .map((node) => {
-      const kept = before?.get(node.id)
+      // One waiting for what it shows is drawn again until that has arrived.
+      const kept = before?.get(node.id)?.pending ? undefined : before?.get(node.id)
       // A stale item is kept only while the gesture lasts.
       if (kept && (settling || !kept.stale) && keepsItem(previous!.doc, doc, node, changes, root, kept.bounds, footprint)) {
         count('scene: kept as it was')
@@ -295,7 +307,13 @@ function sceneOf(doc: Document, containerId: string, registry: Registry, previou
       }
       // Itself changed while it waits (a sun moved, or turned to another hour): drawn again from what
       // was worked out before the gesture, and again once it ends.
-      const draw = () => (waits ? { ...itemOf(node, doc, registry, nodePrimitives(node, { ...ctx, settling: true })), stale: true } : itemOf(node, doc, registry, nodePrimitives(node, ctx)))
+      let pending = false
+      const own = defer ? { ...ctx, defer: true, pending: () => void (pending = true) } : ctx
+      const drawn = () => (waits ? { ...itemOf(node, doc, registry, nodePrimitives(node, { ...own, settling: true })), stale: true } : itemOf(node, doc, registry, nodePrimitives(node, own)))
+      const draw = () => {
+        const item = drawn()
+        return pending ? { ...item, stale: true, pending: true } : item
+      }
       return profiling() ? span(`draw ${node.type}`, draw) : draw()
     })
   // The marks of the views shown on other pages that look at this one: on top, to be found.

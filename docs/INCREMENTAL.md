@@ -66,7 +66,7 @@ Each can be released alone, and is measured before and after.
 | 1 | The engine: queries, revisions, footprints, early stop, check, property test | its tests pass | done |
 | 2 | The indexes as queries: tree, walls, openings, fixtures on walls, outlines of walls, rooms | none is made again from nothing at a step that leaves its page alone | started: places, footprints of objects placed, the outlines of walls |
 | 3 | The items of the scene as queries; `DRAWN_FROM` and `keepsItem` removed | a sofa dragged draws again the sofa and the walls it meets | done by place, not yet as queries (3a, below) |
-| 4 | Settled queries: the shade, rooms put in by themselves, tables, views; then the worker | #66: a drag on a drawing with a sun as quick as without | done for the shade and tables during gestures (4a, below); the worker to do |
+| 4 | Settled queries: the shade, rooms put in by themselves, tables, views; then the worker | #66: a drag on a drawing with a sun as quick as without | done for the shade and tables (4a), the shade worked out by a worker (4b); rooms and views to do |
 | 5 | The scene filed by place, for painting, picking and snapping | picking and snapping cost what is under the pointer | |
 
 ### Stage 0, what there is
@@ -121,15 +121,19 @@ It is tested the way the queries are: `scene-incremental.test.ts` builds the sce
 
 The shade of a sun and a table of quantities keep what they drew while a gesture is under way, and are drawn again once it ends (ARCHITECTURE, "Canvas" and "The sun"); the shade is also kept whenever the plan is raised the same for it. A sun turned to another hour still casts each hour's shade. On the drawing of #66, a step of a drag went from 465 ms to 2 ms for a dimension, 24 ms for a table placed and 32 ms for a wall; the release works the shade out once, about 0.4 s there. In the editor, measured in Chromium on that drawing, frames stayed at 16 ms (35 ms at most nine times in ten) while dragging and with the Move tool.
 
-What would take the release's pause away is working the shade out in a worker holding a copy of the drawing, kept by the same operations (the design, above): it is the next step of stage 4, with rooms put in by themselves.
+### Stage 4b: the shade worked out by a worker
+
+Turning a sun to another hour asks for a new shade at every step, which waiting for the end of the gesture cannot help: on the drawing of #66 each step stopped the app for half a second (reported once 4a was in). The shade is now worked out by a worker (ARCHITECTURE, "The sun"). It needs no copy of the drawing kept by operations, as the design above thought: what casts the shade is plain numbers (`ShadeInput`), handed to the worker when it changes, and the geometry (`shadeOf`) needs nothing else. The editor draws on meanwhile with the shade it had, and again when the new one arrives. Measured in Chromium on that drawing: dragging the sun through its day, frames of 14 ms (42 ms at most nine times in ten, 55 ms at worst); ten hours typed one after the other, frames of 17 ms; letting go of a table that casts shade, no pause. The shades it gives are the very ones worked out at once (compared byte for byte on that drawing and on a plan made for it), and `scene-incremental.test.ts` checks, with a stand-in worker, that a sun waiting for its shade is drawn again once it arrives, also with the gesture still under way and the pointer still, and that a worker that fails gives the shade back to be worked out at once. The browser test of the sun and a test of the desktop app check that the worker runs there.
+
+Rooms put in by themselves, and views, are what is left of stage 4.
 
 ### Measured at the end of this round (one computer)
 
 | A step of | 100 flats, before | now | #66, before | now (release) |
 |---|---|---|---|---|
 | dragging a dimension | 2.6 ms | 2.4 ms | 483 ms | 2 ms (27 ms) |
-| dragging an object | 47 ms | 19 ms | 557 ms | 21 ms (384 ms, the shade) |
-| dragging a wall | 83 ms | 30 ms | 552 ms | 32 ms (383 ms, the shade) |
-| dragging everything | 93 ms | 94 ms | 578 ms | 112 ms (413 ms, the shade) |
+| dragging an object | 47 ms | 19 ms | 557 ms | 21 ms (384 ms, the shade; in the editor the worker does it, 4b) |
+| dragging a wall | 83 ms | 30 ms | 552 ms | 32 ms (383 ms, the shade; idem) |
+| dragging everything | 93 ms | 94 ms | 578 ms | 112 ms (413 ms, the shade; idem) |
 
 Dragging everything works out every outline again through the engine, which costs a little more than working them out directly; past `WHOLESALE` objects changed at once, the engine stops following each one's place, which brought it back level. The search for rooms put in by themselves was a fifth of each step on large plans, finding again the middle of every space; the middle is now kept by the space's shape (`middleOf`).

@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { standardRegistry } from '../../warehouse/src'
-import { applyEdit, buildScene, childrenOf, equalValues, moveOps, pagesOf, readDocument, sceneAfterViewpoints, setProfiling, takeMeasures, wallFollowOps, type Document, type SceneItem } from '../src'
+import { applyEdit, buildScene, childrenOf, equalValues, moveOps, pagesOf, readDocument, sceneAfterViewpoints, setProfiling, setShadeWorker, shadeArrived, shadeOf, takeMeasures, wallFollowOps, type Document, type SceneItem, type ShadeJob } from '../src'
 import { groupedPlan, random, randomEdit } from './random-edits'
 
 /*
@@ -147,5 +147,62 @@ describe('a scene built while a gesture is under way', () => {
         expect(sceneDifference(scene, buildScene(doc, 'page_1', registry)), `seed ${seed}, gesture ${gesture}`).toBeNull()
       }
     }
+  })
+})
+
+describe('a sun whose shade is worked out by a worker', () => {
+  const withSun = () => applyEdit(groupedPlan(), [{ op: 'add_node', node: { type: 'sun', id: 'sun', parent: 'page_1', x: -5000, y: -5000, date: '2026-03-21', time: '15:00' } as never }], registry).doc
+  const sunOf = (scene: SceneItem[]) => scene.find((item) => item.id === 'sun')!
+  afterEach(() => setShadeWorker(null))
+
+  it('is drawn pending while it is on its way, asked for once, and as it is once it has arrived', () => {
+    const jobs: ShadeJob[] = []
+    setShadeWorker({ work: (job) => void jobs.push(job) })
+    // Another hour than any test before, so that nothing of it is known yet.
+    const doc = applyEdit(withSun(), [{ op: 'update_node', id: 'sun', patch: { time: '10:10' } }], registry).doc
+    setProfiling(true)
+    takeMeasures()
+    let scene = buildScene(doc, 'page_1', registry, undefined, { defer: true })
+    expect(sunOf(scene).pending).toBe(true)
+    scene = buildScene(doc, 'page_1', registry, { doc, scene }, { defer: true })
+    expect(sunOf(scene).pending).toBe(true)
+    expect(takeMeasures().counts.get('sun: shade worked out') ?? 0).toBe(0)
+    setProfiling(false)
+    expect(jobs).toHaveLength(1)
+    // The worker answers: worked out from what it was handed alone.
+    shadeArrived(jobs[0], shadeOf(jobs[0].input, jobs[0].towards, jobs[0].altitude))
+    scene = buildScene(doc, 'page_1', registry, { doc, scene }, { defer: true })
+    expect(sunOf(scene).pending).toBeUndefined()
+    setShadeWorker(null)
+    expect(sceneDifference(scene, buildScene(doc, 'page_1', registry))).toBeNull()
+  })
+
+  it('shows its shade as soon as it arrives, while the gesture goes on with the pointer still', () => {
+    const jobs: ShadeJob[] = []
+    setShadeWorker({ work: (job) => void jobs.push(job) })
+    const doc = withSun()
+    let scene = buildScene(doc, 'page_1', registry)
+    // Turned to another hour during a drag: the new hour's shade is on its way.
+    const turned = applyEdit(doc, [{ op: 'update_node', id: 'sun', patch: { time: '10:30' } }], registry).doc
+    scene = buildScene(turned, 'page_1', registry, { doc, scene }, { settling: true, defer: true })
+    expect(sunOf(scene).pending).toBe(true)
+    shadeArrived(jobs[0], shadeOf(jobs[0].input, jobs[0].towards, jobs[0].altitude))
+    // The pointer has not moved: the same drawing, the gesture still under way.
+    scene = buildScene(turned, 'page_1', registry, { doc: turned, scene }, { settling: true, defer: true })
+    expect(sunOf(scene).pending).toBeUndefined()
+  })
+
+  it('is worked out at once again when the worker fails', () => {
+    const jobs: ShadeJob[] = []
+    setShadeWorker({ work: (job) => void jobs.push(job) })
+    const doc = applyEdit(withSun(), [{ op: 'update_node', id: 'sun', patch: { time: '10:20' } }], registry).doc
+    let scene = buildScene(doc, 'page_1', registry, undefined, { defer: true })
+    expect(sunOf(scene).pending).toBe(true)
+    // The editor's worker failed: it gives the job back and is taken away.
+    shadeArrived(jobs[0], false)
+    setShadeWorker(null)
+    scene = buildScene(doc, 'page_1', registry, { doc, scene }, { defer: true })
+    expect(sunOf(scene).pending).toBeUndefined()
+    expect(sceneDifference(scene, buildScene(doc, 'page_1', registry))).toBeNull()
   })
 })
