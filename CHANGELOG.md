@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.10.0 — 2026-12-02
 
 ### New
 - A towel radiator (sèche-serviettes) under Heating in the object library, hung on the wall by its back, its height above the floor that of its underside: two uprights with rungs between them, in groups with a gap between them for towels, filling its height. Fed with hot water, its valves under it, or electric, its control box at the bottom, which a thermostat can control. Its sides make it wider or deeper; it is drawn in elevations and in 3D, and made higher by dragging its top in an elevation.
