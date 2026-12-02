@@ -4,18 +4,14 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.11.0 — 2026-12-02
 
 ### New
 - Stairs can be numbered and cut on the plan, as floor plans draw them: Number the steps, in a stair's properties, writes 1, 2, 3… on its treads from the foot up (a landing is not counted); Break line after step draws the zig-zag break line across the flight after that tread, the treads beyond it dashed, as what is above the cut is (0 leaves it off). On an L-shaped or U-shaped stair, the break line stays in the first flight, everything after it dashed.
-
 - A room can write how long and wide it is under its name: Length × width, under Shown under the name in its properties, writes the sides of its floor ("3.60 × 4.20 m", or in feet as the drawing's units say), the side across the page first, and follows the walls as the area does. A room that is not a rectangle is measured by the smallest rectangle round its floor.
-
 - Trees and cars in the object library, in a new Outdoor section: a tree seen from above, its crown in rounded lobes round its trunk, of any diameter and height, standing in elevations, 3D views and the sun's shade; and a car seen from above, its front to the right, made longer or wider by its sides, drawn from the side and from the front in elevations and raised in 3D.
 - A level marker for plans (Level marker, plan, under Annotation in the object library): a circle quartered, two of its quarters black, with the level written beside it (+0.00 unless set), as plans mark the height of a floor; the Level marker already there is the one for elevations and sections.
-
 - The Dimension tool's bar offers a third way to draw dimensions, In line, beside Single and Chain: after the first dimension, a click for each next point, every dimension measured along the first and placed on its line, as a string of dimensions is drawn in most CAD programs; Shift or Ortho holds the first level or upright. Chain still lets each dimension take its own end and line, to turn corners.
-
 - Two more examples to start from, beside the furnished flat: a house of three bedrooms in its garden, with its trees, its car and its levels, and an office floor with an open space of eight desks, two offices and a meeting room, each on its sheet. Start with an example, on the welcome window, lists the three.
 
 ### Fixed
