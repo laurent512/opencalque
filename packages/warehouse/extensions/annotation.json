@@ -3,16 +3,18 @@
   "formatVersion": 1,
   "id": "opencalque.annotation",
   "name": "Plan annotations",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "author": "OpenCalque",
-  "description": "North arrow, scale bar and level marker.",
+  "description": "North arrow, scale bar and level markers.",
   "translations": {
     "fr": {
       "Plan annotations": "Annotations de plan",
-      "North arrow, scale bar and level marker.": "Flèche du nord, échelle graphique et repère de niveau.",
+      "North arrow, scale bar and level markers.": "Flèche du nord, échelle graphique et repères de niveau.",
       "North arrow": "Flèche du nord",
       "Scale bar": "Échelle graphique",
       "Level marker": "Repère de niveau",
+      "Level marker, plan": "Repère de niveau en plan",
+      "The height of the floor where it is put, as plans write it.": "La hauteur du sol là où il est posé, comme l’écrivent les plans.",
       "Size": "Taille",
       "Length": "Longueur",
       "Divisions": "Divisions",
@@ -21,10 +23,12 @@
     },
     "es": {
       "Plan annotations": "Anotaciones de plano",
-      "North arrow, scale bar and level marker.": "Flecha de norte, escala gráfica y marca de nivel.",
+      "North arrow, scale bar and level markers.": "Flecha de norte, escala gráfica y marcas de nivel.",
       "North arrow": "Flecha de norte",
       "Scale bar": "Escala gráfica",
       "Level marker": "Marca de nivel",
+      "Level marker, plan": "Marca de nivel en planta",
+      "The height of the floor where it is put, as plans write it.": "La altura del suelo donde se coloca, como la escriben los planos.",
       "Size": "Tamaño",
       "Length": "Longitud",
       "Divisions": "Divisiones",
@@ -33,10 +37,12 @@
     },
     "de": {
       "Plan annotations": "Planbeschriftung",
-      "North arrow, scale bar and level marker.": "Nordpfeil, Maßstabsleiste und Höhenkote.",
+      "North arrow, scale bar and level markers.": "Nordpfeil, Maßstabsleiste und Höhenkoten.",
       "North arrow": "Nordpfeil",
       "Scale bar": "Maßstabsleiste",
       "Level marker": "Höhenkote",
+      "Level marker, plan": "Höhenkote im Grundriss",
+      "The height of the floor where it is put, as plans write it.": "Die Höhe des Bodens dort, wo sie steht, wie Pläne sie schreiben.",
       "Size": "Größe",
       "Length": "Länge",
       "Divisions": "Teilungen",
@@ -45,10 +51,12 @@
     },
     "zh": {
       "Plan annotations": "平面图标注",
-      "North arrow, scale bar and level marker.": "指北针、比例尺和标高符号。",
+      "North arrow, scale bar and level markers.": "指北针、比例尺和标高符号。",
       "North arrow": "指北针",
       "Scale bar": "比例尺",
       "Level marker": "标高符号",
+      "Level marker, plan": "平面标高符号",
+      "The height of the floor where it is put, as plans write it.": "放置处的地面标高，按平面图的写法。",
       "Size": "大小",
       "Length": "长度",
       "Divisions": "分段数",
@@ -57,10 +65,12 @@
     },
     "ja": {
       "Plan annotations": "図面記号",
-      "North arrow, scale bar and level marker.": "方位記号、スケールバー、レベル記号。",
+      "North arrow, scale bar and level markers.": "方位記号、スケールバー、レベル記号。",
       "North arrow": "方位記号",
       "Scale bar": "スケールバー",
       "Level marker": "レベル記号",
+      "Level marker, plan": "平面レベル記号",
+      "The height of the floor where it is put, as plans write it.": "置いた場所の床の高さを、図面の書き方で示します。",
       "Size": "サイズ",
       "Length": "長さ",
       "Divisions": "分割数",
@@ -69,10 +79,12 @@
     },
     "ko": {
       "Plan annotations": "도면 기호",
-      "North arrow, scale bar and level marker.": "방위표, 축척 막대, 레벨 기호.",
+      "North arrow, scale bar and level markers.": "방위표, 축척 막대, 레벨 기호.",
       "North arrow": "방위표",
       "Scale bar": "축척 막대",
       "Level marker": "레벨 기호",
+      "Level marker, plan": "평면 레벨 기호",
+      "The height of the floor where it is put, as plans write it.": "놓인 곳의 바닥 높이를 도면 표기법대로 나타냅니다.",
       "Size": "크기",
       "Length": "길이",
       "Divisions": "눈금 수",
@@ -81,10 +93,12 @@
     },
     "tr": {
       "Plan annotations": "Plan açıklamaları",
-      "North arrow, scale bar and level marker.": "Kuzey oku, ölçek çubuğu ve kot işareti.",
+      "North arrow, scale bar and level markers.": "Kuzey oku, ölçek çubuğu ve kot işaretleri.",
       "North arrow": "Kuzey oku",
       "Scale bar": "Ölçek çubuğu",
       "Level marker": "Kot işareti",
+      "Level marker, plan": "Planda kot işareti",
+      "The height of the floor where it is put, as plans write it.": "Konduğu yerdeki zeminin yüksekliği, planlardaki gibi yazılmış.",
       "Size": "Boyut",
       "Length": "Uzunluk",
       "Divisions": "Bölmeler",
@@ -143,6 +157,48 @@
         { "closed": true, "path": [[0, 0], ["size * 0.6", "-size"], ["-size * 0.6", "-size"]] },
         { "path": [["-size * 0.6", "-size"], ["size * 3.2", "-size"]] },
         { "text": { "x": "size * 0.8", "y": "-size * 1.15", "value": "{level}", "size": "size * 0.8" } }
+      ]
+    },
+    {
+      "kind": "note.level.plan",
+      "category": "annotation",
+      "label": "Level marker, plan",
+      "description": "The height of the floor where it is put, as plans write it.",
+      "params": [
+        { "key": "level", "label": "Level", "type": "string", "default": "+0.00" },
+        { "key": "size", "label": "Size", "type": "number", "default": 300, "unit": "length" }
+      ],
+      "draw": [
+        { "ellipse": { "cx": 0, "cy": 0, "rx": "size / 2", "ry": "size / 2" } },
+        {
+          "closed": true,
+          "fill": "#1f1f1f",
+          "path": [
+            [0, 0],
+            ["1 * size / 2", 0],
+            ["0.9659 * size / 2", "-0.2588 * size / 2"],
+            ["0.866 * size / 2", "-0.5 * size / 2"],
+            ["0.7071 * size / 2", "-0.7071 * size / 2"],
+            ["0.5 * size / 2", "-0.866 * size / 2"],
+            ["0.2588 * size / 2", "-0.9659 * size / 2"],
+            [0, "-1 * size / 2"]
+          ]
+        },
+        {
+          "closed": true,
+          "fill": "#1f1f1f",
+          "path": [
+            [0, 0],
+            ["-1 * size / 2", 0],
+            ["-0.9659 * size / 2", "0.2588 * size / 2"],
+            ["-0.866 * size / 2", "0.5 * size / 2"],
+            ["-0.7071 * size / 2", "0.7071 * size / 2"],
+            ["-0.5 * size / 2", "0.866 * size / 2"],
+            ["-0.2588 * size / 2", "0.9659 * size / 2"],
+            [0, "1 * size / 2"]
+          ]
+        },
+        { "text": { "x": "size * 0.75", "y": "size * 0.2", "value": "{level}", "size": "size * 0.55" } }
       ]
     }
   ]

@@ -1,5 +1,6 @@
 /** Chinese (Simplified). Keys are the English texts used in the source; see i18n.ts. */
 export const zh: Record<string, string> = {
+  "Outdoor": "室外",
   "Length × width": "长 × 宽",
   "Height {value}": "高度 {value}",
   "Drag the top of the wall up or down to change its height": "上下拖动墙的顶边以改变其高度",

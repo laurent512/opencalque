@@ -1,5 +1,6 @@
 /** Korean. Keys are the English texts used in the source; see i18n.ts. */
 export const ko: Record<string, string> = {
+  "Outdoor": "실외",
   "Length × width": "길이 × 너비",
   "Height {value}": "높이 {value}",
   "Drag the top of the wall up or down to change its height": "벽의 윗변을 위아래로 끌어 높이를 바꿉니다",

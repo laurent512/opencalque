@@ -1,5 +1,6 @@
 /** French. Keys are the English texts used in the source; see i18n.ts. */
 export const fr: Record<string, string> = {
+  "Outdoor": "Extérieur",
   "Length × width": "Longueur × largeur",
   "Height {value}": "Hauteur {value}",
   "Drag the top of the wall up or down to change its height": "Faites glisser le haut du mur vers le haut ou le bas pour changer sa hauteur",

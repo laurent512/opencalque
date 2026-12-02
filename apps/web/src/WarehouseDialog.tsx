@@ -100,6 +100,7 @@ const CATEGORIES: Record<string, string> = {
   dining: msg('Dining room'),
   bedroom: msg('Bedroom'),
   office: msg('Office'),
+  outdoor: msg('Outdoor'),
   heating: msg('Heating'),
   electrical: msg('Electrical'),
 }
@@ -110,7 +111,7 @@ const CATEGORIES: Record<string, string> = {
  * category last of all.
  */
 const HEADINGS: [heading: string, sections: string[]][] = [
-  [msg('Rooms'), ['living', 'dining', 'bedroom', 'kitchen', 'bathroom', 'office']],
+  [msg('Rooms'), ['living', 'dining', 'bedroom', 'kitchen', 'bathroom', 'office', 'outdoor']],
   [msg('Building'), ['architecture', 'electrical', 'heating']],
   [msg('Drawing'), ['annotation', 'tables']],
 ]

@@ -1,0 +1,213 @@
+{
+  "format": "opencalque-extension",
+  "formatVersion": 1,
+  "id": "opencalque.outdoor",
+  "name": "Outdoor",
+  "version": "1.0.0",
+  "author": "OpenCalque",
+  "description": "Trees and cars, for the garden, the street and the parking.",
+  "translations": {
+    "fr": {
+      "Outdoor": "Extérieur",
+      "Trees and cars, for the garden, the street and the parking.": "Arbres et voitures, pour le jardin, la rue et le stationnement.",
+      "Tree": "Arbre",
+      "Car": "Voiture",
+      "Diameter": "Diamètre",
+      "Height": "Hauteur",
+      "Length": "Longueur",
+      "Width": "Largeur",
+      "Seen from above, its front to the right.": "Vue de dessus, l’avant à droite."
+    },
+    "es": {
+      "Outdoor": "Exterior",
+      "Trees and cars, for the garden, the street and the parking.": "Árboles y coches, para el jardín, la calle y el aparcamiento.",
+      "Tree": "Árbol",
+      "Car": "Coche",
+      "Diameter": "Diámetro",
+      "Height": "Altura",
+      "Length": "Longitud",
+      "Width": "Anchura",
+      "Seen from above, its front to the right.": "Visto desde arriba, el frente a la derecha."
+    },
+    "de": {
+      "Outdoor": "Außenbereich",
+      "Trees and cars, for the garden, the street and the parking.": "Bäume und Autos für Garten, Straße und Stellplätze.",
+      "Tree": "Baum",
+      "Car": "Auto",
+      "Diameter": "Durchmesser",
+      "Height": "Höhe",
+      "Length": "Länge",
+      "Width": "Breite",
+      "Seen from above, its front to the right.": "Von oben gesehen, die Front rechts."
+    },
+    "zh": {
+      "Outdoor": "室外",
+      "Trees and cars, for the garden, the street and the parking.": "树木和汽车，用于花园、街道和停车位。",
+      "Tree": "树",
+      "Car": "汽车",
+      "Diameter": "直径",
+      "Height": "高度",
+      "Length": "长度",
+      "Width": "宽度",
+      "Seen from above, its front to the right.": "俯视，车头朝右。"
+    },
+    "ja": {
+      "Outdoor": "屋外",
+      "Trees and cars, for the garden, the street and the parking.": "庭、道路、駐車場のための樹木と自動車。",
+      "Tree": "樹木",
+      "Car": "自動車",
+      "Diameter": "直径",
+      "Height": "高さ",
+      "Length": "長さ",
+      "Width": "幅",
+      "Seen from above, its front to the right.": "上から見た図、前が右。"
+    },
+    "ko": {
+      "Outdoor": "실외",
+      "Trees and cars, for the garden, the street and the parking.": "정원, 도로, 주차장을 위한 나무와 자동차.",
+      "Tree": "나무",
+      "Car": "자동차",
+      "Diameter": "지름",
+      "Height": "높이",
+      "Length": "길이",
+      "Width": "너비",
+      "Seen from above, its front to the right.": "위에서 본 모습, 앞쪽이 오른쪽."
+    },
+    "tr": {
+      "Outdoor": "Dış mekân",
+      "Trees and cars, for the garden, the street and the parking.": "Bahçe, sokak ve otopark için ağaçlar ve arabalar.",
+      "Tree": "Ağaç",
+      "Car": "Araba",
+      "Diameter": "Çap",
+      "Height": "Yükseklik",
+      "Length": "Uzunluk",
+      "Width": "Genişlik",
+      "Seen from above, its front to the right.": "Üstten görünüş, önü sağda."
+    }
+  },
+  "objects": [
+    {
+      "kind": "out.tree",
+      "category": "outdoor",
+      "label": "Tree",
+      "params": [
+        { "key": "diameter", "label": "Diameter", "type": "number", "default": 4000, "unit": "length" },
+        { "key": "height", "label": "Height", "type": "number", "default": 6000, "unit": "length" }
+      ],
+      "height": "height",
+      "draw": [
+        {
+          "repeat": { "count": 10 },
+          "arc": {
+            "cx": "0.73 * diameter / 2 * cos(i * 36)",
+            "cy": "0.73 * diameter / 2 * sin(i * 36)",
+            "r": "0.27 * diameter / 2",
+            "from": "i * 36 - 74.7",
+            "to": "i * 36 + 74.7"
+          }
+        },
+        {
+          "repeat": { "count": 5 },
+          "strokeWidth": 0.5,
+          "path": [
+            ["max(60, diameter * 0.04) * cos(i * 72 + 20)", "max(60, diameter * 0.04) * sin(i * 72 + 20)"],
+            ["0.45 * diameter / 2 * cos(i * 72 + 20)", "0.45 * diameter / 2 * sin(i * 72 + 20)"]
+          ]
+        },
+        { "ellipse": { "cx": 0, "cy": 0, "rx": "max(60, diameter * 0.04)", "ry": "max(60, diameter * 0.04)" } }
+      ],
+      "front": [
+        {
+          "closed": true,
+          "path": [
+            ["-max(60, diameter * 0.04)", 0],
+            ["max(60, diameter * 0.04)", 0],
+            ["max(60, diameter * 0.04)", "-height * 0.45"],
+            ["-max(60, diameter * 0.04)", "-height * 0.45"]
+          ]
+        },
+        { "ellipse": { "cx": 0, "cy": "-height * 0.675", "rx": "0.9 * diameter / 2", "ry": "height * 0.325" } }
+      ],
+      "side": [
+        {
+          "closed": true,
+          "path": [
+            ["-max(60, diameter * 0.04)", 0],
+            ["max(60, diameter * 0.04)", 0],
+            ["max(60, diameter * 0.04)", "-height * 0.45"],
+            ["-max(60, diameter * 0.04)", "-height * 0.45"]
+          ]
+        },
+        { "ellipse": { "cx": 0, "cy": "-height * 0.675", "rx": "0.9 * diameter / 2", "ry": "height * 0.325" } }
+      ],
+      "solids": [
+        { "ellipse": { "cx": 0, "cy": 0, "rx": "max(60, diameter * 0.04)", "ry": "max(60, diameter * 0.04)" }, "bottom": 0, "top": "height * 0.45" },
+        { "ellipse": { "cx": 0, "cy": 0, "rx": "0.9 * diameter / 2", "ry": "0.9 * diameter / 2" }, "bottom": "height * 0.35", "top": "height" }
+      ]
+    },
+    {
+      "kind": "out.car",
+      "category": "outdoor",
+      "label": "Car",
+      "description": "Seen from above, its front to the right.",
+      "params": [
+        { "key": "length", "label": "Length", "type": "number", "default": 4500, "unit": "length" },
+        { "key": "width", "label": "Width", "type": "number", "default": 1800, "unit": "length" }
+      ],
+      "box": { "width": "length", "height": "width" },
+      "height": "1450",
+      "draw": [
+        { "closed": true, "radius": "min(450, width * 0.25)", "path": [[0, 0], ["length", 0], ["length", "width"], [0, "width"]] },
+        {
+          "closed": true,
+          "path": [["0.58 * length", "0.15 * width"], ["0.7 * length", "0.08 * width"], ["0.7 * length", "0.92 * width"], ["0.58 * length", "0.85 * width"]]
+        },
+        {
+          "closed": true,
+          "radius": "width * 0.05",
+          "path": [["0.3 * length", "0.15 * width"], ["0.58 * length", "0.15 * width"], ["0.58 * length", "0.85 * width"], ["0.3 * length", "0.85 * width"]]
+        },
+        {
+          "closed": true,
+          "path": [["0.2 * length", "0.1 * width"], ["0.3 * length", "0.15 * width"], ["0.3 * length", "0.85 * width"], ["0.2 * length", "0.9 * width"]]
+        },
+        { "strokeWidth": 0.5, "path": [["0.2 * length", "0.1 * width"], ["0.7 * length", "0.08 * width"]] },
+        { "strokeWidth": 0.5, "path": [["0.2 * length", "0.9 * width"], ["0.7 * length", "0.92 * width"]] },
+        { "strokeWidth": 0.5, "path": [["0.7 * length", "0.08 * width"], ["length - min(450, width * 0.25)", "width * 0.04"]] },
+        { "strokeWidth": 0.5, "path": [["0.7 * length", "0.92 * width"], ["length - min(450, width * 0.25)", "width * 0.96"]] },
+        { "closed": true, "path": [["0.66 * length", 0], ["0.68 * length", "-0.07 * width"], ["0.64 * length", "-0.07 * width"], ["0.63 * length", 0]] },
+        {
+          "closed": true,
+          "path": [["0.66 * length", "width"], ["0.68 * length", "1.07 * width"], ["0.64 * length", "1.07 * width"], ["0.63 * length", "width"]]
+        }
+      ],
+      "front": [
+        { "closed": true, "radius": 150, "path": [[0, -250], ["length", -250], ["length", -850], [0, -850]] },
+        { "closed": true, "path": [["0.20 * length", -850], ["0.32 * length", -1450], ["0.56 * length", -1450], ["0.70 * length", -850]] },
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [["0.24 * length", -880], ["0.335 * length", -1400], ["0.545 * length", -1400], ["0.655 * length", -880]]
+        },
+        { "ellipse": { "cx": "0.18 * length", "cy": -330, "rx": 330, "ry": 330 } },
+        { "ellipse": { "cx": "0.80 * length", "cy": -330, "rx": 330, "ry": 330 } }
+      ],
+      "side": [
+        { "closed": true, "radius": 150, "path": [[0, -250], ["width", -250], ["width", -850], [0, -850]] },
+        { "closed": true, "path": [["0.10 * width", -850], ["0.18 * width", -1450], ["0.82 * width", -1450], ["0.90 * width", -850]] },
+        { "closed": true, "path": [["0.04 * width", 0], ["0.18 * width", 0], ["0.18 * width", -250], ["0.04 * width", -250]] },
+        { "closed": true, "path": [["0.82 * width", 0], ["0.96 * width", 0], ["0.96 * width", -250], ["0.82 * width", -250]] }
+      ],
+      "solids": [
+        { "path": [[0, 0], ["length", 0], ["length", "width"], [0, "width"]], "radius": "min(450, width * 0.25)", "bottom": 200, "top": 850 },
+        {
+          "path": [["0.2 * length", "0.1 * width"], ["0.7 * length", "0.08 * width"], ["0.7 * length", "0.92 * width"], ["0.2 * length", "0.9 * width"]],
+          "upper": [["0.3 * length", "0.15 * width"], ["0.58 * length", "0.15 * width"], ["0.58 * length", "0.85 * width"], ["0.3 * length", "0.85 * width"]],
+          "bottom": 850,
+          "top": 1450,
+          "finish": "dark"
+        }
+      ]
+    }
+  ]
+}

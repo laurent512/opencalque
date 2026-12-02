@@ -1,5 +1,6 @@
 /** German. Keys are the English texts used in the source; see i18n.ts. */
 export const de: Record<string, string> = {
+  "Outdoor": "Außenbereich",
   "Length × width": "Länge × Breite",
   "Height {value}": "Höhe {value}",
   "Drag the top of the wall up or down to change its height": "Ziehen Sie die Oberkante der Wand nach oben oder unten, um ihre Höhe zu ändern",

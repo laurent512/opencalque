@@ -11,6 +11,9 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 - A room can write how long and wide it is under its name: Length × width, under Shown under the name in its properties, writes the sides of its floor ("3.60 × 4.20 m", or in feet as the drawing's units say), the side across the page first, and follows the walls as the area does. A room that is not a rectangle is measured by the smallest rectangle round its floor.
 
+- Trees and cars in the object library, in a new Outdoor section: a tree seen from above, its crown in rounded lobes round its trunk, of any diameter and height, standing in elevations, 3D views and the sun's shade; and a car seen from above, its front to the right, made longer or wider by its sides, drawn from the side and from the front in elevations and raised in 3D.
+- A level marker for plans (Level marker, plan, under Annotation in the object library): a circle quartered, two of its quarters black, with the level written beside it (+0.00 unless set), as plans mark the height of a floor; the Level marker already there is the one for elevations and sections.
+
 ### Fixed
 - Every stair shows in sections, elevations and 3D views: the L-shaped, U-shaped and spiral stairs were missing from 3D views, and no stair was drawn in sections or elevations. Each is raised step by step up to the floor above in 3D, through an opening in the ceiling; a section or an elevation draws it from the side by its steps, from in front by the edge of each tread. The L-shaped, U-shaped and spiral stairs now have a Height (how high they climb, 2.70 m unless set) and Goes (Up, or Down to the floor below), as the straight stair had.
 
