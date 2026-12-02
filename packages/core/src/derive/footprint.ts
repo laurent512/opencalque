@@ -1,17 +1,23 @@
-import { boundsOfPoints, type Bounds, type Vec2 } from '../geometry'
+import { boundsOfPoints, unionBounds, type Bounds, type Vec2 } from '../geometry'
+import { primitiveBounds, transformPrimitive, type Primitive } from '../primitives'
+import type { Registry } from '../registry'
 import type { Node } from '../schema'
 
 /**
- * Where an object stands on its page, as a box: a box that takes in all of it, never less, or null
- * when that is not known from the object alone, which counts as everywhere. A query that reads
- * what is in a region (`Reader.region`) is worked out again when an object's footprint, before or
- * after a change, meets that region; so a footprint too small would leave a result out of date,
- * and one too large only costs a query worked out again for nothing.
+ * Where an object stands on its page, as a box, from its own numbers: what they place, never less,
+ * or null when they do not say, which counts as everywhere. A query that reads what is in a region
+ * (`Reader.region`) is worked out again when an object's footprint, before or after a change, meets
+ * that region; so a footprint too small would leave a result out of date, and one too large only
+ * costs a query worked out again for nothing.
  *
- * Known here: what its own numbers place (walls and lines by their ends grown by their thickness,
- * dimensions by their ends grown by their offset, shapes by their points). Not known: what its kind
- * draws from parameters (an object placed, a text whose size comes from its letters), nor anything
- * a modifier moves or repeats. A database given a registry can know more (`DatabaseOptions.footprint`).
+ * Its own numbers: walls and lines by their ends grown by their thickness, dimensions by their ends
+ * grown by their offset, shapes, papers and pictures by their corners. What is drawn from something
+ * else stands at the point its numbers give, and no more: a room at its point (its floor is the
+ * walls'), a text, a table or a sun at its anchor (their boxes come from letters and counts). A
+ * query that needs where those are drawn reads them otherwise. Not known: what a kind builds from
+ * parameters (a database given a registry knows it, `placedFootprint`), a component placed (it is
+ * another object's), a viewpoint (its view is framed anywhere), and anything a modifier moves or
+ * repeats.
  */
 export function footprintOf(node: Node): Bounds | null {
   if ('modifiers' in node && Array.isArray(node.modifiers) && node.modifiers.length > 0) return null
@@ -31,6 +37,21 @@ export function footprintOf(node: Node): Bounds | null {
       const reach = Math.hypot(node.width, node.height) + 1
       return { minX: node.x - reach, minY: node.y - reach, maxX: node.x + reach, maxY: node.y + reach }
     }
+    case 'annotation':
+      return grown(boundsOfPoints([node.a, node.b]), 1)
+    case 'room':
+    case 'text':
+    case 'table':
+      return grown(boundsOfPoints([{ x: node.x, y: node.y }]), 1)
+    case 'sun':
+      return grown(boundsOfPoints([{ x: node.x, y: node.y }]), (node.radius ?? 2000) + 1)
+    case 'paper':
+      return grown(boundsOfPoints([{ x: node.x, y: node.y }, { x: node.x + node.width, y: node.y + node.height }]), 1)
+    case 'image': {
+      // Turned about a corner or its middle, it stays within its diagonal of either.
+      const reach = Math.hypot(node.width, node.height) + 1
+      return { minX: node.x - reach, minY: node.y - reach, maxX: node.x + reach, maxY: node.y + reach }
+    }
     case 'ellipse': {
       const reach = Math.max(Math.abs(node.rx), Math.abs(node.ry)) + 1
       return { minX: node.cx - reach, minY: node.cy - reach, maxX: node.cx + reach, maxY: node.cy + reach }
@@ -41,3 +62,58 @@ export function footprintOf(node: Node): Bounds | null {
 }
 
 const grown = (box: Bounds | null, by: number): Bounds | null => (box ? { minX: box.minX - by, minY: box.minY - by, maxX: box.maxX + by, maxY: box.maxY + by } : null)
+
+/** A square round a text's anchor that holds it turned any way, and so its inscribed circle too. */
+function aroundAnchor(p: Primitive & { kind: 'text' }): Bounds | null {
+  const box = primitiveBounds(p)
+  if (!box) return null
+  const reach = Math.max(...[box.minX, box.maxX].flatMap((x) => [box.minY, box.maxY].map((y) => Math.hypot(x - p.x, y - p.y))))
+  return { minX: p.x - reach, minY: p.y - reach, maxX: p.x + reach, maxY: p.y + reach }
+}
+
+/** How far a door or a window may reach from its line across a wall, whatever the wall's thickness, in mm. */
+const OPENING_REACH = 2000
+
+/**
+ * Footprints that know the kinds of objects placed (`DatabaseOptions.footprint`): an object of a
+ * kind of the registry where what its kind builds from its parameters stands, placed; a door or a
+ * window as far again as a wall may be thick, and as far as a curved wall may bend it (half its
+ * width). The rest as `footprintOf` says. A kind that fails to build is everywhere.
+ */
+export function placedFootprint(registry: Registry): (node: Node) => Bounds | null {
+  // What a kind builds from parameters, as a box about its origin, by the parameters (moving an
+  // object leaves them the same object) and the kind: worked out once, placed at each move.
+  const built = new WeakMap<object, Map<string, { box: Bounds | null; reach: number } | null>>()
+  const local = (node: Node & { type: 'parametric' }) => {
+    let byKind = built.get(node.props)
+    if (!byKind) built.set(node.props, (byKind = new Map()))
+    if (!byKind.has(node.kind)) {
+      const kind = registry.parametric.get(node.kind)
+      let found: { box: Bounds | null; reach: number } | null = null
+      if (kind) {
+        try {
+          const props = registry.resolveProps(kind, node.props)
+          // A text is not mirrored with its object (it stays readable), so it may lie on either
+          // side of its anchor: a square round the anchor, as far as its farthest corner, holds it
+          // however the object is turned, mirrored or scaled.
+          const box = kind.build(props, {}).reduce<Bounds | null>((sum, p) => unionBounds(sum, p.kind === 'text' ? aroundAnchor(p) : primitiveBounds(p)), { minX: 0, minY: 0, maxX: 0, maxY: 0 })
+          const span = kind.opening?.(props)
+          found = { box, reach: span ? OPENING_REACH + Math.abs(span.to - span.from) / 2 : 1 }
+        } catch {
+          found = null
+        }
+      }
+      byKind.set(node.kind, found)
+    }
+    return byKind.get(node.kind)!
+  }
+  return (node) => {
+    if (node.type !== 'parametric' || ('modifiers' in node && Array.isArray(node.modifiers) && node.modifiers.length > 0)) return footprintOf(node)
+    const made = local(node)
+    if (!made?.box) return null
+    // Its box's corners placed as the object is (turned, scaled, mirrored): their box holds all it builds.
+    const { minX, minY, maxX, maxY } = made.box
+    const corners = { kind: 'path' as const, points: [{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }] }
+    return grown(primitiveBounds(transformPrimitive(corners, node)), made.reach)
+  }
+}

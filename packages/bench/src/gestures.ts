@@ -61,7 +61,7 @@ export function drag(doc: Document, nodes: Node[], registry: Registry, steps = 1
     spans: [...spans]
       .map(([name, ms]): [string, number] => [name, ms / steps])
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 6),
+      .slice(0, 12),
   }
 }
 

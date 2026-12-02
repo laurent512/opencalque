@@ -1,4 +1,4 @@
-import { childrenOf, isContainer, leavesOf, rootOf } from '../document'
+import { childrenOf, isContainer, leavesOf } from '../document'
 import { boundsTouch, type Bounds } from '../geometry'
 import { count, profiling, span } from '../perf'
 import type { Document, Node } from '../schema'
@@ -31,13 +31,26 @@ export interface Reader<E = unknown> {
   part<P extends Part>(key: P): Document[P]
   /**
    * The ids of what is drawn on a page or in a component, groups opened up, whose footprint
-   * (`footprintOf`) meets `box`, in the order of the drawing. What is read of each is read with `node`.
+   * (`footprintOf`) meets `box`, sorted by id (not in the order of the drawing: a region is a
+   * place). What is read of each is read with `node`.
    */
   region(root: string, box: Bounds): readonly string[]
+  /**
+   * The ids of what is drawn on a page or in a component, groups opened up, of one type, in the
+   * order of the drawing: worked out again when one of them comes, goes or changes its order, not
+   * when one changes otherwise (what is read of each is read with `node`).
+   */
+  ofType(root: string, type: Node['type']): readonly string[]
   /** Another query's result. */
   get<K, V>(query: Query<K, V, E>, key: K): V
   /** The whole drawing, for code not yet moved to the reader: what reads it is worked out again after any change. */
   document(): Document
+  /**
+   * The whole drawing, read without depending on it: only for handing to code not yet moved to the
+   * reader, once all that code will look at has been read through the reader. Nothing but `check`
+   * proves that it was, so a query that uses it is tested with `check` on drawings that exercise it.
+   */
+  untracked(): Document
 }
 
 export interface Query<K, V, E = unknown> {
@@ -67,13 +80,18 @@ export interface DatabaseOptions<E> {
   check?: boolean
 }
 
-type Dep =
-  | { kind: 'node'; id: string }
-  | { kind: 'children'; parent: string }
-  | { kind: 'part'; key: Part }
-  | { kind: 'region'; root: string; box: Bounds }
-  | { kind: 'query'; query: Query<unknown, unknown, unknown>; key: unknown; memo: string }
-  | { kind: 'anything' }
+/** What a result read, by kind of read: what it is checked against when next asked for. */
+interface Deps {
+  nodes: string[]
+  children: string[]
+  parts: Part[]
+  regions: { root: string; box: Bounds }[]
+  types: string[]
+  queries: { query: Query<unknown, unknown, unknown>; key: unknown; memo: string }[]
+  anything: boolean
+}
+
+const NO_DEPS: Deps = { nodes: [], children: [], parts: [], regions: [], types: [], queries: [], anything: false }
 
 interface Memo {
   query: Query<unknown, unknown, unknown>
@@ -83,7 +101,7 @@ interface Memo {
   verifiedAt: number
   /** The revision its value last changed at; a result equal to the one before keeps it. */
   changedAt: number
-  deps: Dep[]
+  deps: Deps
   /** Being worked out: asked for again then is a cycle. */
   computing: boolean
 }
@@ -98,6 +116,93 @@ interface Moved {
 /** The changes of places kept: past that many, those of the oldest revisions are let go, and a result checked before them is worked out again. */
 const MOVES_KEPT = 50_000
 const ROOTS = '\u0000'
+const typeKey = (root: string, type: string) => `${root}\u0000${type}`
+
+/**
+ * The page or component an object is drawn on when only groups lie between them, which is what
+ * `leavesOf` gives; null for what a view holds, or an object with no page.
+ */
+function leafRoot(doc: Document, node: Node): string | null {
+  let parent = node.parent
+  for (let hops = 0; parent !== null && hops < 1000; hops++) {
+    const holder = doc.nodes[parent]
+    if (!holder) return null
+    if (isContainer(holder)) return holder.id
+    if (holder.type !== 'group') return null
+    parent = holder.parent
+  }
+  return null
+}
+
+/** Objects are filed by the squares of this many millimetres that their footprint covers. */
+const CELL = 1000
+/** An object or a region over more squares than this is looked at everywhere instead. */
+const MOST_CELLS = 4096
+
+const cellsOf = (box: Bounds): [number, number, number, number] | null => {
+  const [x0, x1, y0, y1] = [Math.floor(box.minX / CELL), Math.floor(box.maxX / CELL), Math.floor(box.minY / CELL), Math.floor(box.maxY / CELL)]
+  return (x1 - x0 + 1) * (y1 - y0 + 1) <= MOST_CELLS ? [x0, x1, y0, y1] : null
+}
+
+/** A square as one number: plans stay well within a million kilometres of their origin. */
+const cellKey = (x: number, y: number) => (x + 0x2000000) * 0x4000000 + (y + 0x2000000)
+
+/** Where each object of one page stands, filed by the squares its footprint covers. */
+class Places {
+  private readonly boxes = new Map<string, Bounds | null>()
+  private readonly cells = new Map<number, Set<string>>()
+  /** Those with no footprint, or one over too many squares. */
+  private readonly wide = new Set<string>()
+
+  has(id: string): boolean {
+    return this.boxes.has(id)
+  }
+
+  box(id: string): Bounds | null {
+    return this.boxes.get(id) ?? null
+  }
+
+  add(id: string, box: Bounds | null): void {
+    if (this.boxes.has(id)) this.remove(id)
+    this.boxes.set(id, box)
+    const cells = box && cellsOf(box)
+    if (!cells) return void this.wide.add(id)
+    const [x0, x1, y0, y1] = cells
+    for (let x = x0; x <= x1; x++)
+      for (let y = y0; y <= y1; y++) {
+        const key = cellKey(x, y)
+        const list = this.cells.get(key)
+        if (list) list.add(id)
+        else this.cells.set(key, new Set([id]))
+      }
+  }
+
+  remove(id: string): void {
+    if (!this.boxes.has(id)) return
+    const box = this.boxes.get(id)!
+    this.boxes.delete(id)
+    const cells = box && cellsOf(box)
+    if (!cells) return void this.wide.delete(id)
+    const [x0, x1, y0, y1] = cells
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) this.cells.get(cellKey(x, y))?.delete(id)
+  }
+
+  within(box: Bounds): string[] {
+    const meets = (id: string) => {
+      const place = this.boxes.get(id)
+      return place === null || place === undefined || boundsTouch(place, box)
+    }
+    const found = new Set<string>(this.wide)
+    const cells = cellsOf(box)
+    if (!cells) {
+      for (const id of this.boxes.keys()) if (meets(id)) found.add(id)
+    } else {
+      const [x0, x1, y0, y1] = cells
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (const id of this.cells.get(cellKey(x, y)) ?? []) if (meets(id)) found.add(id)
+    }
+    return [...found].sort()
+  }
+}
 
 export class Database<E = unknown> {
   private doc: Document
@@ -107,6 +212,10 @@ export class Database<E = unknown> {
   private readonly nodeChanged = new Map<string, number>()
   private readonly childrenChanged = new Map<string, number>()
   private readonly partChanged = new Map<string, number>()
+  /** The revision the objects of each type on each page last came, went or changed order at, by `typeKey`. */
+  private readonly typesChanged = new Map<string, number>()
+  /** Where each object stands, on the pages a region was asked of. */
+  private readonly places = new Map<string, Places>()
   private lastChange = 0
   private moves: Moved[] = []
   /** The oldest revision whose changes of place are all still in `moves`. */
@@ -116,6 +225,8 @@ export class Database<E = unknown> {
   private readonly checking: boolean
   /** The same drawing with nothing kept, which `check` compares with; made again at each revision. */
   private fresh: Database<E> | null = null
+  /** How many queries are being worked out, one inside another. */
+  private computing = 0
 
   constructor(doc: Document, options: DatabaseOptions<E>) {
     this.doc = doc
@@ -141,6 +252,7 @@ export class Database<E = unknown> {
   set(doc: Document): void {
     const before = this.doc
     if (doc === before) return
+    if (this.computing > 0) throw new Error('derive: the drawing was set while a query was being worked out')
     this.revision++
     this.doc = doc
     this.fresh = null
@@ -163,35 +275,75 @@ export class Database<E = unknown> {
     const [was, is] = [before.nodes[id], after.nodes[id]]
     this.nodeChanged.set(id, now)
     this.lastChange = now
-    if (!was || !is || was.parent !== is.parent || was.order !== is.order) {
+    const reordered = !was || !is || was.parent !== is.parent || was.order !== is.order
+    if (reordered) {
       if (was) this.childrenChanged.set(was.parent ?? ROOTS, now)
       if (is) this.childrenChanged.set(is.parent ?? ROOTS, now)
     }
-    const group = (was ?? is)!.type === 'group'
-    if (group) {
-      // A group's place is that of what it holds, which is on another page when it went to one.
-      if (!was || !is || was.parent !== is.parent) {
-        if (was) for (const leaf of leavesUnder(before, id)) this.moved(before, leaf)
-        if (is) for (const leaf of leavesUnder(after, id)) this.moved(after, leaf)
-      }
+    if ((was ?? is)!.type === 'group') {
+      // A group's place is that of what it holds, which is on another page when it went to one,
+      // and the order of what it holds is that of the group among what is beside it.
+      if (!reordered) return
+      const moved = !was || !is || was.parent !== is.parent
+      if (was) for (const leaf of leavesUnder(before, id)) this.left(before, leaf, moved)
+      if (is) for (const leaf of leavesUnder(after, id)) this.came(after, leaf, moved)
       return
     }
     if ((was && isContainer(was)) || (is && isContainer(is))) return
-    const [from, to] = [was ? this.placeOf(before, was) : null, is ? this.placeOf(after, is) : null]
+    const [from, to] = [was ? leafRoot(before, was) : null, is ? leafRoot(after, is) : null]
+    if (reordered || from !== to) {
+      if (was && from) this.typesChanged.set(typeKey(from, was.type), now)
+      if (is && to) this.typesChanged.set(typeKey(to, is.type), now)
+    }
+    const old = was && from ? this.boxOf(from, was) : null
+    const box = is && to ? this.footprint(is) : null
     // Changed where it stands not at all (its colour, its name): no region holds more or less.
-    if (from && to && from.root === to.root && equalValues(from.box, to.box)) return
-    if (from) this.moves.push({ revision: now, ...from })
-    if (to) this.moves.push({ revision: now, ...to })
+    if (from && to && from === to && equalValues(old, box)) return
+    if (was && from) {
+      this.moves.push({ revision: now, root: from, box: old })
+      this.places.get(from)?.remove(id)
+    }
+    if (is && to) {
+      this.moves.push({ revision: now, root: to, box })
+      this.places.get(to)?.add(id, box)
+    }
   }
 
-  private moved(doc: Document, node: Node): void {
-    const place = this.placeOf(doc, node)
-    if (place) this.moves.push({ revision: this.revision, ...place })
+  /** An object that left its place (its group went elsewhere or in another order), or only changed its order among the rest when `moved` is false. */
+  private left(doc: Document, leaf: Node, moved: boolean): void {
+    const root = leafRoot(doc, leaf)
+    if (!root) return
+    this.typesChanged.set(typeKey(root, leaf.type), this.revision)
+    if (!moved) return
+    this.moves.push({ revision: this.revision, root, box: this.boxOf(root, leaf) })
+    this.places.get(root)?.remove(leaf.id)
   }
 
-  private placeOf(doc: Document, node: Node): { root: string; box: Bounds | null } | null {
-    const root = rootOf(doc, node.parent)
-    return root ? { root: root.id, box: this.footprint(node) } : null
+  private came(doc: Document, leaf: Node, moved: boolean): void {
+    const root = leafRoot(doc, leaf)
+    if (!root) return
+    this.typesChanged.set(typeKey(root, leaf.type), this.revision)
+    if (!moved) return
+    const box = this.footprint(leaf)
+    this.moves.push({ revision: this.revision, root, box })
+    this.places.get(root)?.add(leaf.id, box)
+  }
+
+  /** Where an object stood, as kept when its page's places are, else worked out. */
+  private boxOf(root: string, node: Node): Bounds | null {
+    const places = this.places.get(root)
+    return places?.has(node.id) ? places.box(node.id) : this.footprint(node)
+  }
+
+  /** The ids of what is on `root`, groups opened up, whose footprint meets `box`, by id. */
+  within(root: string, box: Bounds): string[] {
+    let places = this.places.get(root)
+    if (!places) {
+      places = new Places()
+      if (this.doc.nodes[root]) for (const leaf of leavesOf(this.doc, root)) places.add(leaf.id, this.footprint(leaf))
+      this.places.set(root, places)
+    }
+    return places.within(box)
   }
 
   private trimMoves(): void {
@@ -213,6 +365,11 @@ export class Database<E = unknown> {
   /** Lets go of the results not asked for in the last `revisions` revisions (all of them but those of this one, by default). */
   forget(revisions = 0): void {
     for (const [key, memo] of this.memos) if (memo.verifiedAt < this.revision - revisions) this.memos.delete(key)
+  }
+
+  /** Whether a query is being worked out: the drawing must not be set then. */
+  get busy(): boolean {
+    return this.computing > 0
   }
 
   /** How many results are kept, for tests and the performance monitor. */
@@ -237,10 +394,11 @@ export class Database<E = unknown> {
   }
 
   private compute(query: Query<unknown, unknown, unknown>, key: unknown, at: string, before: Memo | undefined): Memo {
-    const memo: Memo = before ?? { query, key, value: undefined, verifiedAt: 0, changedAt: 0, deps: [], computing: false }
+    const memo: Memo = before ?? { query, key, value: undefined, verifiedAt: 0, changedAt: 0, deps: NO_DEPS, computing: false }
     if (!before) this.memos.set(at, memo)
-    const reader = new Tracking(this, this.doc, this.env, this.footprint)
+    const reader = new Tracking(this, this.doc, this.env)
     memo.computing = true
+    this.computing++
     let value: unknown
     try {
       const run = () => query.compute(reader, key)
@@ -250,6 +408,7 @@ export class Database<E = unknown> {
       throw error
     } finally {
       memo.computing = false
+      this.computing--
     }
     count(`derive: ${query.name} worked out`)
     if (!before || before.verifiedAt === 0 || !query.equal(before.value, value)) {
@@ -264,29 +423,15 @@ export class Database<E = unknown> {
   /** Whether anything a result read changed since it was last found good. */
   private outOfDate(memo: Memo): boolean {
     const since = memo.verifiedAt
-    for (const dep of memo.deps) {
-      switch (dep.kind) {
-        case 'node':
-          if ((this.nodeChanged.get(dep.id) ?? 0) > since) return true
-          break
-        case 'children':
-          if ((this.childrenChanged.get(dep.parent) ?? 0) > since) return true
-          break
-        case 'part':
-          if ((this.partChanged.get(dep.key) ?? 0) > since) return true
-          break
-        case 'anything':
-          if (this.lastChange > since) return true
-          break
-        case 'region':
-          if (this.movedIn(dep.root, dep.box, since)) return true
-          break
-        case 'query':
-          // Brought up to date first: it may be worked out again and come out equal.
-          if (this.fetch(dep.query, dep.key, dep.memo).changedAt > since) return true
-          break
-      }
-    }
+    const deps = memo.deps
+    if (deps.anything && this.lastChange > since) return true
+    for (const id of deps.nodes) if ((this.nodeChanged.get(id) ?? 0) > since) return true
+    for (const key of deps.parts) if ((this.partChanged.get(key) ?? 0) > since) return true
+    for (const parent of deps.children) if ((this.childrenChanged.get(parent) ?? 0) > since) return true
+    for (const key of deps.types) if ((this.typesChanged.get(key) ?? 0) > since) return true
+    for (const { root, box } of deps.regions) if (this.movedIn(root, box, since)) return true
+    // Last, as bringing them up to date may work them out again (and find them equal).
+    for (const { query, key, memo: at } of deps.queries) if (this.fetch(query, key, at).changedAt > since) return true
     return false
   }
 
@@ -323,55 +468,63 @@ function leavesUnder(doc: Document, group: string): Node[] {
 
 /** The reader of one query being worked out, which writes down what it read. */
 class Tracking<E> implements Reader<E> {
-  private readonly read = new Map<string, Dep>()
+  private readonly nodes = new Set<string>()
+  private readonly children = new Set<string>()
+  private readonly parts = new Set<Part>()
+  private readonly regions = new Map<string, { root: string; box: Bounds }>()
+  private readonly types = new Set<string>()
+  private readonly queries = new Map<string, { query: Query<unknown, unknown, unknown>; key: unknown; memo: string }>()
+  private anything = false
 
   constructor(
     private readonly db: Database<E>,
     private readonly doc: Document,
     readonly env: E,
-    private readonly footprint: (node: Node) => Bounds | null,
   ) {}
 
-  deps(): Dep[] {
-    return [...this.read.values()]
+  deps(): Deps {
+    return { nodes: [...this.nodes], children: [...this.children], parts: [...this.parts], regions: [...this.regions.values()], types: [...this.types], queries: [...this.queries.values()], anything: this.anything }
   }
 
   node(id: string): Node | undefined {
-    if (!this.read.has(`n${id}`)) this.read.set(`n${id}`, { kind: 'node', id })
+    this.nodes.add(id)
     return this.doc.nodes[id]
   }
 
   childIds(parent: string | null): readonly string[] {
-    const key = parent ?? ROOTS
-    if (!this.read.has(`c${key}`)) this.read.set(`c${key}`, { kind: 'children', parent: key })
+    this.children.add(parent ?? ROOTS)
     // The tree has the pages and components under null.
     return childrenOf(this.doc, parent as string).map((node) => node.id)
   }
 
   part<P extends Part>(key: P): Document[P] {
-    if (!this.read.has(`p${key}`)) this.read.set(`p${key}`, { kind: 'part', key })
+    this.parts.add(key)
     return this.doc[key]
   }
 
   region(root: string, box: Bounds): readonly string[] {
-    const at = `r${root} ${box.minX} ${box.minY} ${box.maxX} ${box.maxY}`
-    if (!this.read.has(at)) this.read.set(at, { kind: 'region', root, box: { ...box } })
-    return leavesOf(this.doc, root)
-      .filter((node) => {
-        const place = this.footprint(node)
-        return place === null || boundsTouch(place, box)
-      })
-      .map((node) => node.id)
+    const at = `${root} ${box.minX} ${box.minY} ${box.maxX} ${box.maxY}`
+    if (!this.regions.has(at)) this.regions.set(at, { root, box: { ...box } })
+    return this.db.within(root, box)
+  }
+
+  ofType(root: string, type: Node['type']): readonly string[] {
+    this.types.add(typeKey(root, type))
+    return this.doc.nodes[root] ? leavesOf(this.doc, root).flatMap((node) => (node.type === type ? [node.id] : [])) : []
   }
 
   get<K, V>(query: Query<K, V, E>, key: K): V {
     const { memo, at } = this.db.fetchFor(query as Query<unknown, unknown, unknown>, key)
-    if (!this.read.has(`q${at}`)) this.read.set(`q${at}`, { kind: 'query', query: query as Query<unknown, unknown, unknown>, key, memo: at })
+    if (!this.queries.has(at)) this.queries.set(at, { query: query as Query<unknown, unknown, unknown>, key, memo: at })
     return memo.value as V
   }
 
   document(): Document {
-    this.read.set('*', { kind: 'anything' })
+    this.anything = true
+    return this.doc
+  }
+
+  untracked(): Document {
     return this.doc
   }
 }

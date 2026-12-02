@@ -10,14 +10,18 @@ The sun is the latest of a series. The core keeps 26 caches of its own (`WeakMap
 
 ## The design
 
+**How a query is told what changed.** By comparing the objects of the two states in `Database.set`, not by reading the operations: an operation does more than it names (removing a node takes along what is in it, its links, its tags and a component's placements; removing a layer, a colour or a material rewrites the objects that used it), and reading changes from operations would repeat all `applyOps` knows. A core in Rust would have its own apply say what it wrote. The comparison is a pass over the objects at each new state, a millisecond for ten thousand.
+
 **Queries.** All that is worked out from the drawing (the index of the walls, the outline of a wall, where a door is in its wall, the rooms, the solids of a page, the shade, an item of the scene) is a query: a pure function of a reader and a key, kept once worked out (`derive/` in the core). While it runs, every read goes through the reader, which writes down what was read:
 
 - `node(id)`: one object;
 - `childIds(parent)`: which objects a page, a group or a component holds, in order (ids only: what is read of each is read with `node`, and so depended on);
 - `part(key)`: a part of the drawing other than its objects (`layers`, `materials`, `settings`…);
-- `region(root, box)`: the objects of a page whose footprint meets a box, by id: what is near, which is what a wall, a door or a room is drawn from;
+- `region(root, box)`: the objects of a page whose footprint meets a box, sorted by id: what is near, which is what a wall, a door or a room is drawn from. A footprint is where an object's own numbers put it (`footprintOf`): a wall by its ends and thickness, an object placed by what its kind builds (`placedFootprint`), a room or a text at its point (its floor is the walls', its box its letters'); none (a component placed, a viewpoint) is everywhere. The database keeps them in a grid of squares of a metre for each page, kept up to date by `set`;
+- `ofType(root, type)`: the objects of a type on a page, in the order of the drawing, worked out again only when one of them comes, goes or changes its order;
 - `get(query, key)`: another query;
-- `document()`: the whole drawing, for code not yet moved to the reader: it depends on any change, which is always right and never quick.
+- `document()`: the whole drawing, for code not yet moved to the reader: it depends on any change, which is always right and never quick;
+- `untracked()`: the whole drawing, depending on nothing, to hand to code not yet moved once all it will look at has been read through the reader. Only `check` proves that it was, so a query using it gets tests that fail without each of its reads (below).
 
 **Revisions.** Each new state of the drawing is a revision. Setting it (`Database.set`) marks, at that revision, each object that changed, the lists of children that changed, the parts that changed, and where on its page each changed object was and is (its footprints, old and new). A query kept is still good when nothing it read was marked since it was last checked; it is checked only when asked for, its own queries first (as Salsa does, the incremental engine of rust-analyzer).
 
@@ -58,9 +62,9 @@ Each can be released alone, and is measured before and after.
 
 | | Stage | Done when | State |
 |---|---|---|---|
-| 0 | `pnpm bench`, its counts, drawings made for it, budgets in the tests | the counts of today are the budgets | started |
-| 1 | The engine: queries, revisions, footprints, early stop, check, property test | its tests pass; nothing uses it yet | started |
-| 2 | The indexes as queries: tree, walls, openings, fixtures on walls, outlines of walls, rooms | none is made again from nothing at a step that leaves its page alone | |
+| 0 | `pnpm bench`, its counts, drawings made for it, budgets in the tests | the counts of today are the budgets | done |
+| 1 | The engine: queries, revisions, footprints, early stop, check, property test | its tests pass | done |
+| 2 | The indexes as queries: tree, walls, openings, fixtures on walls, outlines of walls, rooms | none is made again from nothing at a step that leaves its page alone | started: places, footprints of objects placed, the outlines of walls |
 | 3 | The items of the scene as queries; `DRAWN_FROM` and `keepsItem` removed | a sofa dragged draws again the sofa and the walls it meets | |
 | 4 | Settled queries: the shade, rooms put in by themselves, tables, views; then the worker | #66: a drag on a drawing with a sun as quick as without | |
 | 5 | The scene filed by place, for painting, picking and snapping | picking and snapping cost what is under the pointer | |
@@ -83,14 +87,26 @@ Not there yet: what the editor does around the core during a gesture (snapping, 
 
 `packages/core/src/derive/`: `query`, `Database` (`set`, `get`, `check`, `forget`), the reader, footprints (`footprintOf`). Tested in `packages/core/test/derive.test.ts`: each kind of read, the early stop, a cycle, a read round the reader caught by `check`, and random edits on five seeds (moving, adding and removing walls, moving them in and out of a group, hiding it, adding layers), checked at every step; breaking the test of regions or of parts in the engine makes them fail.
 
-Still to do in stage 1: changes said by the operations as well as by comparing objects (`Database.set(doc, ops)`, checked against the comparison in tests), and the database of the editor and of the CLI made once per drawing.
+**The databases of code that has only a drawing** (`derivedFor(doc, registry)`, `derive/shared.ts`): most of the core takes a drawing and a registry, not a database, until it is moved to taking one. Two databases are kept for each registry, each set to the drawing it is asked about: the editor asks about two by turns during a gesture (the preview, and the drawing as it was for the panels at the side), and one database set to each by turns would mark the same changes again at every turn. Setting a database to any drawing is right, related to the one before or not; only what is kept differs. Asked about another drawing while working one out, it makes one for that question alone.
 
-### Stage 2, first steps
+**Checked everywhere.** `pnpm test:derived` runs every test with the shared databases checking each result they give (`checkDerived`, set up by `packages/core/test/check-derived.ts`); checked, one database takes every drawing, so that what was kept is what is checked (with two, the second drawing of a test got a database of its own and nothing kept was ever compared, which hid a missing read).
 
-1. **Places kept by the database.** `set` already works out the footprint of each object that changed; it keeps them in a grid of each page, so that `region` costs what is in the box rather than a pass over the page, and a footprint is worked out once per change.
-2. **Footprints of objects placed**, from their kind (`DatabaseOptions.footprint`, given the registry): today an object placed is everywhere, which makes every region worked out again when one moves.
-3. **The walls of a page** as a query (`wallIndex`), then **the outline of a wall** as a query reading the region round its ends: dragging a wall works out again its outline and those of the walls it meets.
-4. **The doors and windows of a wall** (`openingIndex`) and **what is fixed on its faces** (`mountIndex`), read by region along the wall.
-5. **Rooms**: the walls round a room's point, by region, and rooms put in by themselves looked for only where walls moved.
+### Stage 2, what there is
 
-Each step: the query, its test against the code it replaces on the drawings of `test/fixtures`, the code it replaces taken out, and the budgets lowered.
+1. **Places kept by the database**: the grid of footprints of each page, made the first time a region of it is asked for and kept up to date by `set`, so that `region` costs what is in the box.
+2. **Footprints of objects placed** (`placedFootprint`): the box of what the kind builds about its origin, kept by the object's parameters (moving it leaves them the same object), its corners placed as the object is. A text drawn by a kind stays readable, not mirrored with its object, so it counts as a square round its anchor. Tested for every kind that ships, turned, scaled and mirrored at random.
+3. **The outline of a wall** (`wallPolygons`, the query `outline of wall` in `walls/outline.ts`), which replaced a cache keyed on `doc.nodes`. It reads the wall, what stands where it does with the groups of each (whether they show, and their order, which says which wall is over which and which a door is set in), the layers (which doors and windows show) and the materials (a wall is of the material it names only when the drawing has it), then hands the drawing to `wallParts` (`untracked`). Each read has a test that fails without it (`derived-walls.test.ts`), with random edits of the drawings of 1.0 under `check`. The order of all the walls (`ofType`) turned out not to be needed: the order of two walls is that of their own keys and those of their groups, read already, and reading it would have worked out every outline again whenever a wall was added.
+
+What was learnt doing it:
+
+- Removing each read in turn and running the tests is what showed which tests prove anything: the random edits never hid the layer of a door, and a two-database bridge hid every mistake from a test of two steps.
+- A footprint of none is everywhere, and costs that much: rooms had none, so every wall read all 200 rooms of a plan, and any change to a room would have worked out every outline again.
+- The engine costs something per result: 500 outlines all worked out again (every wall moved) take 26 ms through queries against 15 ms directly. A drag that moves a few walls keeps all the others; the outline was a small part of drawing a wall, the rest being drawn again because the wall's item is (stage 3).
+
+### Stage 2, next
+
+1. **The walls of a page** (`wallIndex`), read by `ofType` and the walls' own nodes, kept while a sofa moves.
+2. **The doors and windows of a wall** (`openingIndex`) and **what is fixed on its faces** (`mountIndex`), read by region along the wall: `openingIndex` is now the largest part of an outline worked out again.
+3. **Rooms**: the walls round a room's point, by region, and rooms put in by themselves looked for only where walls moved (half the step of a wall dragged on a plan of a hundred flats).
+
+Each step: the query, a test for each of its reads that fails without it, `pnpm test:derived`, the code it replaces taken out, and the budgets lowered.

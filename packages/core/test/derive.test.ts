@@ -85,7 +85,8 @@ describe('a query', () => {
     // Brought into the region: worked out again, and it is there.
     next = update(next, 'far', { a: { x: 2000, y: 0 }, b: { x: 3000, y: 0 } })
     db.set(next)
-    expect(db.get(wallsNear, here)).toEqual(['w1', 'w2', 'far'])
+    // A region is a place: what is in it comes by id, not in the order of the drawing.
+    expect(db.get(wallsNear, here)).toEqual(['far', 'w1', 'w2'])
     expect(workedOut()).toEqual({ 'walls near': 1 })
     // Taken out of it again.
     db.set(update(next, 'far', { a: { x: 50_000, y: 0 }, b: { x: 54_000, y: 0 } }))
@@ -144,6 +145,34 @@ describe('a query', () => {
     expect(db.get(layers, null)).toBe(2)
   })
 
+  it('reading the objects of a type, is worked out again when one comes or goes, not when one changes', () => {
+    const doc = plan()
+    const db = new Database(doc, { env: null })
+    const walls = query('walls', (r, root: string) => r.ofType(root, 'wall'))
+    expect(db.get(walls, 'page_1')).toEqual(['w1', 'w2', 'far'])
+    setProfiling(true)
+    let next = update(doc, 'w1', { b: { x: 9000, y: 0 } })
+    db.set(next)
+    db.get(walls, 'page_1')
+    expect(workedOut()).toEqual({})
+    next = applyOps(next, [wall('w3', 0, 0, 1, 1, { parent: 'g' })])
+    db.set(next)
+    expect(db.get(walls, 'page_1')).toEqual(['w1', 'w2', 'far', 'w3'])
+    expect(workedOut()).toEqual({ walls: 1 })
+  })
+
+  it('reading a region, follows a group taken to another page with what it holds', () => {
+    const doc = applyOps(plan(), [{ op: 'add_node', node: { type: 'page', id: 'p2', parent: null } } as Op, wall('inside', 0, 1000, 1000, 1000, { parent: 'g' })])
+    const db = new Database(doc, { env: null })
+    const box = { minX: -500, minY: 600, maxX: 1500, maxY: 1500 }
+    const here = query('here', (r, root: string) => r.region(root, box))
+    expect(db.get(here, 'page_1')).toEqual(['inside', 'l1'])
+    expect(db.get(here, 'p2')).toEqual([])
+    db.set(update(doc, 'g', { parent: 'p2' }))
+    expect(db.get(here, 'page_1')).toEqual([])
+    expect(db.get(here, 'p2')).toEqual(['inside', 'l1'])
+  })
+
   it('that asks for itself throws', () => {
     const db = new Database(plan(), { env: null })
     const loop: ReturnType<typeof query<string, number>> = query('loop', (r, id: string): number => r.get(loop, id))
@@ -189,6 +218,8 @@ describe('random edits', () => {
   const nearLength = query('near length', (r, box: { minX: number; minY: number; maxX: number; maxY: number }) => r.get(near, box).reduce((sum, id) => sum + r.get(wallLength, id), 0))
   const layered = query('layered', (r, _: null) => Object.keys(r.part('layers')).length + r.get(total, 'page_1'))
   const types = query('types', (r, _: null) => Object.values(r.document().nodes).map((node) => node.type).sort())
+  const walls = query('walls of a page', (r, root: string) => r.ofType(root, 'wall').map((id) => `${id} ${r.get(wallLength, id)}`))
+  const there = query('near on page 2', (r, box: { minX: number; minY: number; maxX: number; maxY: number }) => r.region('p2', box))
   const boxes = [
     { minX: -1000, minY: -1000, maxX: 5000, maxY: 5000 },
     { minX: 10_000, minY: 10_000, maxX: 20_000, maxY: 20_000 },
@@ -199,7 +230,7 @@ describe('random edits', () => {
     it(`give what is worked out from nothing (seed ${seed})`, () => {
       const rand = random(seed)
       const at = () => ({ x: Math.round(rand() * 25_000) - 2000, y: Math.round(rand() * 25_000) - 2000 })
-      let doc = plan()
+      let doc = applyOps(plan(), [{ op: 'add_node', node: { type: 'page', id: 'p2', parent: null } } as Op])
       const db = new Database(doc, { env: null, check: true })
       let made = 0
       for (let step = 0; step < 150; step++) {
@@ -213,7 +244,8 @@ describe('random edits', () => {
         else if (choice < 0.7 && some && some.type !== 'group') ops.push({ op: 'update_node', id: some.id, patch: { parent: some.parent === 'g' ? 'page_1' : 'g' } })
         else if (choice < 0.75) ops.push({ op: 'add_layer', layer: { name: `L${step}` } })
         else if (choice < 0.85 && some) ops.push({ op: 'update_node', id: some.id, patch: { name: `n${step}` } })
-        else if (doc.nodes.g) ops.push({ op: 'update_node', id: 'g', patch: { hidden: rand() < 0.5 } })
+        else if (choice < 0.9 && doc.nodes.g) ops.push({ op: 'update_node', id: 'g', patch: { parent: doc.nodes.g.parent === 'p2' ? 'page_1' : 'p2' } })
+        else if (doc.nodes.g) ops.push({ op: 'update_node', id: 'g', patch: { visible: rand() < 0.5 } })
         if (ops.length === 0) continue
         try {
           doc = applyOps(doc, ops)
@@ -225,6 +257,8 @@ describe('random edits', () => {
         if (rand() < 0.7) for (const box of boxes) db.get(nearLength, box)
         if (rand() < 0.5) db.get(layered, null)
         if (rand() < 0.3) db.get(types, null)
+        if (rand() < 0.5) for (const root of ['page_1', 'p2']) db.get(walls, root)
+        if (rand() < 0.5) for (const box of boxes) db.get(there, box)
         if (rand() < 0.1) db.forget(3)
       }
       for (const box of boxes) db.get(nearLength, box)

@@ -12,6 +12,7 @@
     "build": "pnpm --filter @opencalque/desktop build",
     "start": "pnpm --filter @opencalque/desktop start",
     "test": "vitest run",
+    "test:derived": "vitest run --config vitest.derived.config.ts",
     "typecheck": "pnpm -r typecheck",
     "opencalque": "tsx packages/cli/src/cli.ts",
     "schema": "tsx packages/cli/src/cli.ts schema --out schema",

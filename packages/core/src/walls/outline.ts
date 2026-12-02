@@ -1,8 +1,9 @@
-import { isVisible } from '../document'
+import { isContainer, isVisible } from '../document'
 import { dist, mid, scale, type Vec2 } from '../geometry'
 import type { Op } from '../ops'
 import type { Registry } from '../registry'
-import type { Document, WallEdge } from '../schema'
+import { derivedFor, footprintOf, query, type Reader } from '../derive'
+import type { Document, Node, WallEdge } from '../schema'
 import { courseOf, wallSides, type Wall } from './course'
 import { cap, cornerJoin, wallEndsAt, wallEndsOf, type Stop } from './joints'
 import { openingIndex, openingSpan, overlap } from './openings'
@@ -49,20 +50,48 @@ function openingCuts(wall: Wall, doc: Document, registry: Registry): [number, nu
  * and gaps left for the doors and windows placed on it.
  */
 export function wallPolygons(wall: Wall, doc: Document, registry: Registry): Vec2[][] {
-  // A wall of the drawing as it is is worked out once for each state of it: the lines between
+  // A wall of the drawing as it is is kept while nothing it is drawn from changes: the lines between
   // materials ask again for the outlines of the walls around each wall. Not to be changed in place.
   if (!current(doc, wall)) return wallParts(wall, doc, registry).pieces.map((piece) => piece.outline)
-  let entry = outlines.get(doc.nodes)
-  if (!entry || entry.layers !== doc.layers || entry.version !== registry.version || entry.registry !== registry) {
-    outlines.set(doc.nodes, (entry = { layers: doc.layers, version: registry.version, registry, byWall: new Map() }))
-  }
-  let found = entry.byWall.get(wall.id)
-  if (!found) entry.byWall.set(wall.id, (found = wallParts(wall, doc, registry).pieces.map((piece) => piece.outline)))
-  return found
+  return derivedFor(doc, registry).get(outlineOfWall, wall.id)
 }
 
-/** The outlines of the walls of a drawing, for each state of it (`wallPolygons`); the layers decide which doors and windows show. */
-const outlines = new WeakMap<Document['nodes'], { layers: Document['layers']; version: number; registry: Registry; byWall: Map<string, Vec2[][]> }>()
+const EVERYWHERE = { minX: -Infinity, minY: -Infinity, maxX: Infinity, maxY: Infinity }
+
+/**
+ * The page or component a node is drawn on, its groups read on the way, which says whether it shows
+ * (one of them hidden) and where it is; null when it is on none.
+ */
+function rootThrough(r: Reader<Registry>, node: Node): string | null {
+  let parent = node.parent
+  for (let hops = 0; parent !== null && hops < 1000; hops++) {
+    const holder = r.node(parent)
+    if (!holder) return null
+    if (isContainer(holder)) return holder.id
+    parent = holder.parent
+  }
+  return null
+}
+
+/**
+ * The outline of a wall of the drawing in solid stretches (`wallParts`), worked out again only when
+ * something it is drawn from changed: what stands where it does (the walls at its ends, those laid
+ * against it, the doors and windows set in it) and whether those show (their groups, the layers),
+ * their order and that of their groups, which say which wall is over which and which wall a door
+ * is set in, and the
+ * drawing's materials: a wall is of the material it names only when the drawing has that material.
+ */
+const outlineOfWall = query<string, Vec2[][], Registry>('wall outline', (r, id) => {
+  const wall = r.node(id) as Wall
+  // Which doors and windows show; which material a wall is of, when the drawing has it.
+  r.part('layers')
+  r.part('materials')
+  const root = rootThrough(r, wall)
+  // What stands where it does, with its groups: their order keys and those of the walls say which
+  // wall is over which (the rank of a wall far away does not matter, only the order of those near).
+  if (root) for (const near of r.region(root, footprintOf(wall) ?? EVERYWHERE)) rootThrough(r, r.node(near)!)
+  return wallParts(wall, r.untracked(), r.env).pieces.map((piece) => piece.outline)
+})
 
 /** A wall in solid stretches, with the ends of each, as `wallPolygons` draws it. */
 export function wallParts(wall: Wall, doc: Document, registry: Registry): WallParts {
