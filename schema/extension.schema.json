@@ -2022,7 +2022,7 @@
                       "additionalProperties": false
                     },
                     "bottom": {
-                      "description": "Where it starts, in mm above where the object stands (the floor, or its height above it). An expression over the parameters, not the index of a repeat.",
+                      "description": "Where it starts, in mm above where the object stands (the floor, or its height above it; for what is fixed on a wall with no \"height\", the underside of its plate, 40 mm under the height it is fixed at). An expression over the parameters and the index of a repeat: slices stacked to make a round face upright.",
                       "type": [
                         "number",
                         "string",
@@ -2082,6 +2082,35 @@
                         "string",
                         "boolean"
                       ]
+                    },
+                    "upper": {
+                      "description": "Its outline at its top, point for point with \"path\" (and without \"radius\"): a slab that narrows or widens as it goes up, its sides leaning. Slices of it stacked make a round face upright.",
+                      "minItems": 3,
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "description": "A number, or an expression over the parameters such as \"width / 2\".",
+                            "type": [
+                              "number",
+                              "string",
+                              "boolean"
+                            ]
+                          },
+                          {
+                            "description": "A number, or an expression over the parameters such as \"width / 2\".",
+                            "type": [
+                              "number",
+                              "string",
+                              "boolean"
+                            ]
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
                     }
                   },
                   "required": [
@@ -2125,7 +2154,7 @@
                       "additionalProperties": false
                     },
                     "bottom": {
-                      "description": "Where it starts, in mm above where the object stands (the floor, or its height above it). An expression over the parameters, not the index of a repeat.",
+                      "description": "Where it starts, in mm above where the object stands (the floor, or its height above it; for what is fixed on a wall with no \"height\", the underside of its plate, 40 mm under the height it is fixed at). An expression over the parameters and the index of a repeat: slices stacked to make a round face upright.",
                       "type": [
                         "number",
                         "string",

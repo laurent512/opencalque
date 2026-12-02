@@ -167,13 +167,22 @@ const ShapeSchema = z.union([
 const Solid = {
   when: Look.when,
   repeat: Look.repeat,
-  bottom: Expr.describe('Where it starts, in mm above where the object stands (the floor, or its height above it). An expression over the parameters, not the index of a repeat.'),
+  bottom: Expr.describe('Where it starts, in mm above where the object stands (the floor, or its height above it; for what is fixed on a wall with no "height", the underside of its plate, 40 mm under the height it is fixed at). An expression over the parameters and the index of a repeat: slices stacked to make a round face upright.'),
   top: Expr.describe('Where it ends, in mm, as "bottom".'),
   finish: z.enum(['plain', 'dark', 'metal', 'glass']).optional().describe('What it looks like: as the object (the default), dark (black glass, a screen), metal (steel, a tap) or glass, seen through (the panes of a window).'),
 }
 const SolidSchema = z
   .union([
-    z.object({ ...Solid, path: z.array(z.tuple([Expr, Expr])).min(3), radius: Expr.optional().describe('Rounds its corners, as for a shape.') }),
+    z.object({
+      ...Solid,
+      path: z.array(z.tuple([Expr, Expr])).min(3),
+      radius: Expr.optional().describe('Rounds its corners, as for a shape.'),
+      upper: z
+        .array(z.tuple([Expr, Expr]))
+        .min(3)
+        .optional()
+        .describe('Its outline at its top, point for point with "path" (and without "radius"): a slab that narrows or widens as it goes up, its sides leaning. Slices of it stacked make a round face upright.'),
+    }),
     z.object({ ...Solid, ellipse: z.object({ cx: Expr, cy: Expr, rx: Expr, ry: Expr }) }),
   ])
   .describe('A slab of the object in 3D: an outline on the plan, in the same terms as "draw", standing from "bottom" to "top".')
@@ -347,10 +356,18 @@ function drawShapes(shapes: Draw[], scope: Scope): Primitive[] {
 
 type SolidSource = NonNullable<DeclarativeExtension['objects'][number]['solids']>[number]
 
-/** The slabs of an object said as data, each made a function of its parameters. */
+/**
+ * The slabs of an object said as data, each made a function of its parameters. A slab repeated
+ * sees the index of the repeat in its outline and in its bottom and top: slices stacked one over
+ * the other, which is how a round face standing upright (the well of a socket) is made of slabs.
+ */
 function compileSolids(solids: SolidSource[]): (scope: Scope) => KindSolid[] {
-  const compiled = solids.map(({ bottom, top, finish, ...shape }) => ({
-    draw: compileShapes(['path' in shape ? { ...shape, closed: true } : shape] as Shape[])[0],
+  const compiled = solids.map(({ bottom, top, finish, when, repeat, ...shape }) => ({
+    draw: compileShapes(['path' in shape ? { ...withoutUpper(shape), closed: true } : shape] as Shape[])[0],
+    upper: 'upper' in shape && shape.upper ? shape.upper.map(([x, y]) => [compileExpression(x), compileExpression(y)] as const) : null,
+    when: when === undefined ? null : compileExpression(when),
+    count: repeat ? compileExpression(repeat.count) : null,
+    index: repeat?.as ?? 'i',
     bottom: compileExpression(bottom),
     top: compileExpression(top),
     finish,
@@ -358,17 +375,33 @@ function compileSolids(solids: SolidSource[]): (scope: Scope) => KindSolid[] {
   return (scope) => {
     const out: KindSolid[] = []
     for (const solid of compiled) {
-      const [bottom, top] = [Number(solid.bottom(scope)), Number(solid.top(scope))]
-      if (!Number.isFinite(bottom) || !Number.isFinite(top)) continue
-      const drawn: Primitive[] = []
-      solid.draw(scope, drawn)
-      for (const p of drawn) {
-        const ring = ringOf(p)
-        if (ring) out.push({ outline: ring, bottom, top, ...(solid.finish ? { finish: solid.finish } : {}) })
+      // Counted in turns, as shapes are: a condition never true must not keep the loop going.
+      const wanted = solid.count ? Math.floor(Number(solid.count(scope))) : 1
+      const times = Number.isFinite(wanted) ? Math.min(wanted, MAX_SHAPES) : 0
+      for (let i = 0; i < times && out.length < MAX_SHAPES; i++) {
+        const inner = solid.count ? { ...scope, [solid.index]: i } : scope
+        if (solid.when && !solid.when(inner)) continue
+        const [bottom, top] = [Number(solid.bottom(inner)), Number(solid.top(inner))]
+        if (!Number.isFinite(bottom) || !Number.isFinite(top)) continue
+        const drawn: Primitive[] = []
+        solid.draw(inner, drawn)
+        // Its top, point for point with its outline: else it stands straight.
+        const upper = solid.upper?.map(([x, y]) => ({ x: Number(x(inner)), y: Number(y(inner)) }))
+        for (const p of drawn) {
+          const ring = ringOf(p)
+          if (!ring) continue
+          const leans = upper && upper.length === ring.length && upper.every((q) => Number.isFinite(q.x) && Number.isFinite(q.y))
+          out.push({ outline: ring, bottom, top, ...(leans ? { upper } : {}), ...(solid.finish ? { finish: solid.finish } : {}) })
+        }
       }
     }
     return out
   }
+}
+
+const withoutUpper = <T extends object>(shape: T): Omit<T, 'upper'> => {
+  const { upper: _, ...rest } = shape as T & { upper?: unknown }
+  return rest
 }
 
 /** The outline of a closed path or an ellipse, as a ring of points; null for anything else or what is not a number. */

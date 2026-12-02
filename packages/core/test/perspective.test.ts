@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
 import furniture from '../../warehouse/extensions/furniture.json'
+import electrical from '../../warehouse/extensions/electrical.json'
 import { applyEdit, applyOps, buildScene, cameraPrompt, moveOps, copyNodes, createComponent, hitTest, itemsInside, lookedAt, pasteNodes, viewsLookingAt, createDocument, frameHeight, MARK_LENGTH, declarativeExtension, kindOf, massing, nodePrimitives, parseDocument, printedScene, readDocument, Registry, serializeDocument, solidAt, toDXF, toPDF, toSVG, transformOps, type Document, type Op } from '../src'
 
 /*
@@ -602,5 +603,50 @@ describe('an object its kind gives a shape in 3D', () => {
     for (const p of worktop.holes![0]) expect(p.x > 1000 && p.x < 1800 && p.y > 100 && p.y < 700).toBe(true)
     const tap = slabs.filter((s) => s.finish === 'metal' && s.top > 900)
     expect(Math.max(...tap.map((s) => s.top))).toBe(1200)
+  })
+
+  it('makes a socket of its plate on the wall, a round well sunk in it and its earth pin, not its symbol raised', () => {
+    const withElectrical = new Registry().use(architecture).use(declarativeExtension(electrical))
+    // On the inner face of the north wall (Y = 100), its centre 300 above the floor.
+    const sockets = (props: Record<string, unknown>) =>
+      massing(add(room(), { type: 'parametric', id: 'socket', kind: 'elec.socket', props, x: 1000, y: 100 }), 'page_1', withElectrical).filter((s) => s.node === 'socket')
+    const one = sockets({})
+    const ys = one.flatMap((s) => s.outline.map((p) => p.y))
+    const xs = one.flatMap((s) => s.outline.map((p) => p.x))
+    // A plate 80 mm square and 10 thick, standing out of the face of the wall.
+    expect([Math.min(...ys), Math.max(...ys)]).toEqual([100, 110])
+    expect([Math.min(...xs), Math.max(...xs)]).toEqual([960, 1040])
+    expect([Math.min(...one.map((s) => s.bottom)), Math.max(...one.map((s) => s.top))]).toEqual([260, 340])
+    // The floor of the well, 2 mm thick, and the pin standing out of it, above the middle.
+    const floor = one.filter((s) => Math.max(...s.outline.map((p) => p.y)) === 102)
+    expect(Math.max(...floor.map((s) => s.top)) - Math.min(...floor.map((s) => s.bottom))).toBeCloseTo(44)
+    // Round it is made of eleven slices left and right of it, their sides leaning but in the middle one.
+    const slices = one.filter((s) => s.upper)
+    expect(slices).toHaveLength(22)
+    expect(slices.filter((s) => s.upper!.some((p, i) => Math.abs(p.x - s.outline[i].x) > 0.1))).toHaveLength(20)
+    const pin = one.filter((s) => s.finish === 'metal')
+    expect(pin).toHaveLength(1)
+    expect((pin[0].bottom + pin[0].top) / 2).toBeCloseTo(310)
+    // Two stacked: the second plate over the first; two side by side, beside it.
+    const stacked = sockets({ count: 2, layout: 'Stacked' })
+    expect(Math.max(...stacked.map((s) => s.top))).toBe(420)
+    expect(Math.max(...sockets({ count: 2 }).flatMap((s) => s.outline.map((p) => p.x)))).toBe(1120)
+  })
+
+  it('makes a switch of its plate and its rocker standing out of it, two for two circuits', () => {
+    const withElectrical = new Registry().use(architecture).use(declarativeExtension(electrical))
+    // Its back (its own Y = 60) on the inner face of the south wall (Y = 3900), standing out into the room, its centre 1100 high.
+    const switches = (props: Record<string, unknown>) =>
+      massing(add(room(), { type: 'parametric', id: 'sw', kind: 'elec.switch', props, x: 1000, y: 3840 }), 'page_1', withElectrical).filter((s) => s.node === 'sw')
+    const one = switches({})
+    const ys = one.flatMap((s) => s.outline.map((p) => p.y))
+    expect([Math.min(...ys), Math.max(...ys)]).toEqual([3884, 3900])
+    expect([Math.min(...one.map((s) => s.bottom)), Math.max(...one.map((s) => s.top))]).toEqual([1060, 1140])
+    // The rocker, in front of the plate, its lower end standing further out than its upper.
+    const rockers = (slabs: typeof one) => slabs.filter((s) => Math.min(...s.outline.map((p) => p.y)) < 3890)
+    const [rocker] = rockers(one)
+    expect(Math.min(...rocker.outline.map((p) => p.y))).toBe(3884)
+    expect(Math.min(...rocker.upper!.map((p) => p.y))).toBe(3887)
+    expect(rockers(switches({ double: true }))).toHaveLength(2)
   })
 })
