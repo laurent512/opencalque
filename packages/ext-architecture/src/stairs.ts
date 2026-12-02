@@ -17,6 +17,125 @@ const RISE = HEIGHT(2700)
  */
 const GOES: ParamDef = { key: 'goes', label: 'Goes', type: 'string', default: 'Up', options: ['Up', 'Down'] }
 
+/** Whether its treads are numbered on the plan, from the foot up, the landing left out. */
+const NUMBERED: ParamDef = { key: 'numbered', label: 'Number the steps', type: 'boolean', default: false }
+/**
+ * After which tread the plan cuts it (0: none), as plans of a floor draw a stair going up: a break
+ * line across the flight there, what is beyond it dashed, as what is above the cut is. Within the
+ * first flight of a stair that turns: what comes after the landing is all above the cut.
+ */
+const CUT: ParamDef = { key: 'cut', label: 'Break line after step', type: 'number', default: 0 }
+/** What is above the plane a plan is cut at is drawn dashed. */
+const ABOVE = [6, 4]
+
+/** A break line across a stair, and the two parts of the plan it leaves: below it (drawn whole) and above it (dashed). */
+interface Break {
+  line: Vec2[]
+  below: Vec2[]
+  above: Vec2[]
+}
+
+/**
+ * The break line from `from` to `to`, past the stair's sides by `past` at each end, with its zig-zag
+ * in the middle, `z` long: from the first end along the line, a step aside one way, then the other.
+ */
+function breakLine(from: Vec2, to: Vec2, past: [number, number], z: number): Vec2[] {
+  const u = norm(sub(to, from))
+  const n = perp(u)
+  const mid = scale(add(from, to), 0.5)
+  return [
+    sub(from, scale(u, past[0])),
+    sub(mid, scale(u, z)),
+    add(sub(mid, scale(u, z * 0.25)), scale(n, z)),
+    sub(add(mid, scale(u, z * 0.25)), scale(n, z)),
+    add(mid, scale(u, z)),
+    add(to, scale(u, past[1])),
+  ]
+}
+
+/** As far as a part of the plan reaches past a stair: further than anything of it. */
+const FAR = 100_000
+
+/**
+ * The break line across a flight climbing up the sheet from y = 0, `w` wide, after its `k`-th tread
+ * of `t`: slanting across it, down on the left, a tread's depth from side to side; below it what
+ * is between it and the foot, above it everything else (`past`: how far it reaches past each side).
+ */
+function flightBreak(w: number, t: number, k: number, past: [number, number]): Break {
+  const y = -k * t
+  const d = Math.min(t, w * 0.3) / 2
+  const line = breakLine(pt(0, y + d), pt(w, y - d), past, Math.min(w, t) * 0.35)
+  const [first, last] = [line[0], line[line.length - 1]]
+  return {
+    line,
+    below: [...line, pt(last.x, FAR), pt(first.x, FAR)],
+    // All the rest: the sheet, a notch taken out of it from below up to the line.
+    above: [pt(-FAR, -FAR), pt(FAR, -FAR), pt(FAR, FAR), pt(last.x, FAR), ...[...line].reverse(), pt(first.x, FAR), pt(-FAR, FAR)],
+  }
+}
+
+/** Mirrors a break about the middle of the first flight, `w` wide, for a stair turning left. */
+const mirroredBreak = (cut: Break, turn: unknown, w: number): Break => {
+  const mirror = turned(turn, w)
+  return turn === 'Left' ? { line: cut.line.map((p) => pt(w - p.x, p.y)), below: mirror(cut.below), above: mirror(cut.above) } : cut
+}
+
+/** After which tread a stair is cut, within `most` (the treads of its first flight, but the last), or null. */
+const cutAfter = (cut: unknown, most: number): number | null => {
+  const k = Math.round(Number(cut) || 0)
+  return k >= 1 && most >= 1 ? Math.min(k, most) : null
+}
+
+/** How far a break line reaches past the sides of a flight `w` wide. */
+const pastSide = (w: number) => Math.min(150, w * 0.2)
+/** How high the numbers of the treads of a flight are written: within the tread and away from the walking line. */
+const numberSize = (w: number, t: number) => Math.min(w * 0.2, t * 0.45)
+
+/**
+ * The break line across a spiral stair, along the radius at `angle` degrees from its column to past
+ * its edge: below it, round from where the stair starts (`from`); above, the rest of the turn. A
+ * stair turning the other way is mirrored, as `build` mirrors it.
+ */
+function spiralBreak(column: number, outer: number, angle: number, from: number, clockwise: unknown): Break {
+  const centre = pt(0, 0)
+  const reach = outer + Math.min(150, outer * 0.15)
+  const along = (r: number) => arcPoints(centre, r, angle, angle, 1)[0]
+  const line = breakLine(along(column), along(outer), [0, reach - outer], (outer - column) * 0.15)
+  // From a little before the start, so that the stair's first edge is drawn whole.
+  const start = from - 3
+  const segments = (a0: number, a1: number) => Math.max(2, Math.ceil(Math.abs(a1 - a0) / 4))
+  const below = [centre, ...arcPoints(centre, reach, start, angle, segments(start, angle)), ...[...line].reverse()]
+  const above = [centre, ...line, ...arcPoints(centre, reach, angle, start + 360, segments(angle, start + 360))]
+  const mirror = (ring: Vec2[]) => (clockwise ? ring : ring.map((p) => pt(-p.x, p.y)).reverse())
+  return { line: clockwise ? line : line.map((p) => pt(-p.x, p.y)), below: tidy(mirror(below)), above: tidy(mirror(above)) }
+}
+
+/**
+ * The plan of a stair: what `build` drew of it, whole, or with a break line across it, solid below
+ * and dashed above (`kept` stays whole either way: a spiral's column); then the number of each
+ * tread, written `size` high, `aside` to the left of where it climbs.
+ */
+function plan(props: Record<string, any>, drawn: Primitive[], kept: Primitive[], cut: Break | null, treads: Flights['treads'], size: number, aside: number): Primitive[] {
+  const prims = cut
+    ? [
+        ...drawn.map((p) => ({ ...p, clip: [...(p.clip ?? []), cut.below] })),
+        ...drawn.map((p) => ({ ...p, dash: ABOVE, clip: [...(p.clip ?? []), cut.above] })),
+        line(cut.line),
+      ]
+    : drawn
+  if (!props.numbered) return [...prims, ...kept]
+  const numbers = treads
+    .filter((tread) => !tread.landing)
+    .map((tread, i): Primitive => {
+      const ring = tread.outline
+      const centre = scale(ring.reduce((sum, p) => add(sum, p), pt(0, 0)), 1 / ring.length)
+      // To the walker's left, facing the way it climbs.
+      const at = add(centre, scale(pt(tread.climb.y, -tread.climb.x), aside))
+      return { kind: 'text', x: at.x, y: at.y + size * 0.35, text: String(i + 1), size, align: 'center' }
+    })
+  return [...prims, ...kept, ...numbers]
+}
+
 /** The walking line of a stair: a dot where it starts and an arrow pointing up the flight. */
 function walkLine(points: Vec2[], size: number): Primitive[] {
   const tip = points[points.length - 1]
@@ -38,7 +157,8 @@ function walkLine(points: Vec2[], size: number): Primitive[] {
  * the join. Going down, the stair is the same a height lower: its top arrives at this floor (`foot`).
  */
 interface Flights {
-  treads: { outline: Vec2[]; top: number }[]
+  /** Each with the way it climbs, on the plan, and whether it is a landing. */
+  treads: { outline: Vec2[]; top: number; climb: Vec2; landing?: boolean }[]
   layers: Vec2[][]
   /** Where its foot is, from the floor it is drawn on: 0, or minus its height going down. */
   foot: number
@@ -139,13 +259,16 @@ function inViews(flights: (props: Record<string, any>) => Flights): Pick<Paramet
   }
 }
 
+/** Up the sheet, the way a first flight climbs. */
+const UP = pt(0, -1)
+
 const footOf = ({ height, goes }: Record<string, any>) => (goes === 'Down' ? -atLeast(1, height) : 0)
 
 function straightFlights(props: Record<string, any>): Flights {
   const [w, t, n] = [atLeast(1, props.width), atLeast(1, props.tread), count(props.steps)]
   const rise = rises(props.height, n)
   return {
-    treads: Array.from({ length: n }, (_, k) => ({ outline: rect(0, -k * t, w, -(k + 1) * t), top: (k + 1) * rise })),
+    treads: Array.from({ length: n }, (_, k) => ({ outline: rect(0, -k * t, w, -(k + 1) * t), top: (k + 1) * rise, climb: UP })),
     layers: Array.from({ length: n }, (_, k) => rect(0, -k * t, w, -n * t)),
     foot: footOf(props),
     well: rect(0, 0, w, -n * t),
@@ -158,7 +281,7 @@ export const straightStair: ParametricKind = {
   category: 'architecture',
   label: 'Stair, straight',
   description: 'Starts at the insertion point and climbs upward on the sheet.',
-  params: [WIDTH, STEPS(12), TREAD, RISE, GOES],
+  params: [WIDTH, STEPS(12), TREAD, RISE, GOES, NUMBERED, CUT],
   // Up and down, it gains or loses whole steps; across, it is as wide as it is pulled.
   box: {
     bounds: ({ width, steps, tread }) => ({ left: 0, top: -count(steps) * atLeast(1, tread), right: atLeast(1, width), bottom: 0 }),
@@ -167,13 +290,16 @@ export const straightStair: ParametricKind = {
       ...(height === undefined ? {} : { steps: count(height / atLeast(1, tread)) }),
     }),
   },
-  build({ width, steps, tread }) {
-    const w = atLeast(1, width)
-    const t = atLeast(1, tread)
-    const n = count(steps)
+  build(props) {
+    const w = atLeast(1, props.width)
+    const t = atLeast(1, props.tread)
+    const n = count(props.steps)
     const prims: Primitive[] = [outline([pt(0, 0), pt(w, 0), pt(w, -n * t), pt(0, -n * t)])]
     for (let i = 1; i < n; i++) prims.push(line([pt(0, -i * t), pt(w, -i * t)]))
-    return [...prims, ...walkLine([pt(w / 2, -t / 2), pt(w / 2, -n * t + t / 2)], Math.min(w, t) * 0.35)]
+    const drawn = [...prims, ...walkLine([pt(w / 2, -t / 2), pt(w / 2, -n * t + t / 2)], Math.min(w, t) * 0.35)]
+    const k = cutAfter(props.cut, n - 1)
+    const cut = k === null ? null : flightBreak(w, t, k, [pastSide(w), pastSide(w)])
+    return plan(props, drawn, [], cut, props.numbered ? straightFlights(props).treads : [], numberSize(w, t), w / 4)
   },
   ...inViews(straightFlights),
 }
@@ -195,9 +321,9 @@ function lFlights(props: Record<string, any>): Flights {
   const rise = rises(props.height, n1 + 1 + n2)
   const mirror = turned(props.turn, w)
   const treads = [
-    ...Array.from({ length: n1 }, (_, k) => rect(0, -k * t, w, -(k + 1) * t)),
-    rect(0, top, w, top - w),
-    ...Array.from({ length: n2 }, (_, i) => rect(w + i * t, top, w + (i + 1) * t, top - w)),
+    ...Array.from({ length: n1 }, (_, k) => ({ ring: rect(0, -k * t, w, -(k + 1) * t), climb: UP })),
+    { ring: rect(0, top, w, top - w), climb: UP, landing: true },
+    ...Array.from({ length: n2 }, (_, i) => ({ ring: rect(w + i * t, top, w + (i + 1) * t, top - w), climb: pt(1, 0) })),
   ]
   const layers = [
     ...Array.from({ length: n1 }, (_, k) => [pt(0, -k * t), pt(w, -k * t), pt(w, top), pt(end, top), pt(end, top - w), pt(0, top - w)]),
@@ -205,7 +331,7 @@ function lFlights(props: Record<string, any>): Flights {
     ...Array.from({ length: n2 }, (_, i) => rect(w + i * t, top, end, top - w)),
   ]
   return {
-    treads: treads.map((ring, j) => ({ outline: mirror(ring), top: (j + 1) * rise })),
+    treads: treads.map(({ ring, climb, landing }, j) => ({ outline: mirror(ring), top: (j + 1) * rise, climb: props.turn === 'Left' ? pt(-climb.x, climb.y) : climb, ...(landing ? { landing } : {}) })),
     layers: layers.map((ring) => mirror(tidy(ring))),
     foot: footOf(props),
     well: mirror(layers[0]),
@@ -218,7 +344,7 @@ export const lStair: ParametricKind = {
   category: 'architecture',
   label: 'Stair, L-shaped',
   description: 'Climbs upward on the sheet, then turns a quarter on a landing.',
-  params: [WIDTH, STEPS(14), { key: 'before', label: 'Steps before turn', type: 'number', default: 7 }, TREAD, TURN, RISE, GOES],
+  params: [WIDTH, STEPS(14), { key: 'before', label: 'Steps before turn', type: 'number', default: 7 }, TREAD, TURN, RISE, GOES, NUMBERED, CUT],
   // Up and down, the first flight gains or loses steps; across, the second.
   box: {
     bounds: ({ width, steps, before, tread, turn }) => {
@@ -233,7 +359,8 @@ export const lStair: ParametricKind = {
       return { before: n1, steps: n1 + n2 }
     },
   },
-  build({ width, steps, before, tread, turn }) {
+  build(props) {
+    const { width, steps, before, tread, turn } = props
     const w = atLeast(1, width)
     const t = atLeast(1, tread)
     const n1 = count(before)
@@ -244,7 +371,10 @@ export const lStair: ParametricKind = {
     for (let i = 1; i <= n1; i++) prims.push(line([pt(0, -i * t), pt(w, -i * t)]))
     for (let i = 0; i < n2; i++) prims.push(line([pt(w + i * t, top - w), pt(w + i * t, top)]))
     prims.push(...walkLine([pt(w / 2, -t / 2), pt(w / 2, top - w / 2), pt(end - t / 2, top - w / 2)], Math.min(w, t) * 0.35))
-    return turn === 'Left' ? mirrorAlong(prims, w) : prims
+    const drawn = turn === 'Left' ? mirrorAlong(prims, w) : prims
+    const k = cutAfter(props.cut, n1 - 1)
+    const cut = k === null ? null : mirroredBreak(flightBreak(w, t, k, [pastSide(w), pastSide(w)]), turn, w)
+    return plan(props, drawn, [], cut, props.numbered ? lFlights(props).treads : [], numberSize(w, t), w / 4)
   },
   ...inViews(lFlights),
 }
@@ -263,9 +393,9 @@ function uFlights(props: Record<string, any>): Flights {
   const rise = rises(props.height, n1 + 1 + n2)
   const mirror = turned(props.turn, w)
   const treads = [
-    ...Array.from({ length: n1 }, (_, k) => rect(0, -k * t, w, -(k + 1) * t)),
-    rect(0, top, far, top - w),
-    ...Array.from({ length: n2 }, (_, i) => rect(w + g, top + i * t, far, top + (i + 1) * t)),
+    ...Array.from({ length: n1 }, (_, k) => ({ ring: rect(0, -k * t, w, -(k + 1) * t), climb: UP })),
+    { ring: rect(0, top, far, top - w), climb: pt(1, 0), landing: true },
+    ...Array.from({ length: n2 }, (_, i) => ({ ring: rect(w + g, top + i * t, far, top + (i + 1) * t), climb: pt(0, 1) })),
   ]
   const layers = [
     ...Array.from({ length: n1 }, (_, k) => [pt(0, -k * t), pt(w, -k * t), pt(w, top), pt(w + g, top), pt(w + g, back), pt(far, back), pt(far, top - w), pt(0, top - w)]),
@@ -273,7 +403,7 @@ function uFlights(props: Record<string, any>): Flights {
     ...Array.from({ length: n2 }, (_, i) => [pt(w + g, back), pt(far, back), pt(far, top + i * t), pt(w + g, top + i * t)]),
   ]
   return {
-    treads: treads.map((ring, j) => ({ outline: mirror(ring), top: (j + 1) * rise })),
+    treads: treads.map(({ ring, climb, landing }, j) => ({ outline: mirror(ring), top: (j + 1) * rise, climb: props.turn === 'Left' ? pt(-climb.x, climb.y) : climb, ...(landing ? { landing } : {}) })),
     layers: layers.map((ring) => mirror(tidy(ring))),
     foot: footOf(props),
     well: mirror(tidy(layers[0])),
@@ -286,7 +416,7 @@ export const uStair: ParametricKind = {
   category: 'architecture',
   label: 'Stair, U-shaped',
   description: 'Climbs upward on the sheet, turns half on a landing and comes back.',
-  params: [WIDTH, STEPS(16), TREAD, { key: 'gap', label: 'Gap between flights', type: 'number', default: 100, unit: 'length' }, TURN, RISE, GOES],
+  params: [WIDTH, STEPS(16), TREAD, { key: 'gap', label: 'Gap between flights', type: 'number', default: 100, unit: 'length' }, TURN, RISE, GOES, NUMBERED, CUT],
   // Up and down, both flights gain or lose a step for each tread; across, the gap between them changes.
   box: {
     bounds: ({ width, steps, tread, gap, turn }) => {
@@ -303,7 +433,8 @@ export const uStair: ParametricKind = {
       }
     },
   },
-  build({ width, steps, tread, gap, turn }) {
+  build(props) {
+    const { width, steps, tread, gap, turn } = props
     const w = atLeast(1, width)
     const t = atLeast(1, tread)
     const g = atLeast(0, gap)
@@ -319,7 +450,11 @@ export const uStair: ParametricKind = {
     for (let i = 0; i < n2; i++) prims.push(line([pt(w + g, top + i * t), pt(far, top + i * t)]))
     const walk = [pt(w / 2, -t / 2), pt(w / 2, top - w / 2), pt(far - w / 2, top - w / 2), pt(far - w / 2, back - t / 2)]
     prims.push(...walkLine(walk, Math.min(w, t) * 0.35))
-    return turn === 'Left' ? mirrorAlong(prims, w) : prims
+    const drawn = turn === 'Left' ? mirrorAlong(prims, w) : prims
+    // Past the first flight's inner side no further than half the gap: the second flight is there, all above the cut.
+    const k = cutAfter(props.cut, n1 - 1)
+    const cut = k === null ? null : mirroredBreak(flightBreak(w, t, k, [pastSide(w), Math.min(pastSide(w), g / 2)]), turn, w)
+    return plan(props, drawn, [], cut, props.numbered ? uFlights(props).treads : [], numberSize(w, t), w / 4)
   },
   ...inViews(uFlights),
 }
@@ -346,7 +481,11 @@ function spiralFlights(props: Record<string, any>): Flights & { column: number }
   // Counter-clockwise, mirrored as `build` mirrors it.
   const flip = (ring: Vec2[]) => (props.clockwise ? ring : ring.map((p) => pt(-p.x, p.y)).reverse())
   return {
-    treads: Array.from({ length: n }, (_, k) => ({ outline: flip(slice(column, outer, at(k), at(k + 1))), top: (k + 1) * rise })),
+    treads: Array.from({ length: n }, (_, k) => {
+      // Round the circle, the way the angle grows, at the middle of the tread.
+      const a = ((at(k) + at(k + 1)) / 2) * (Math.PI / 180)
+      return { outline: flip(slice(column, outer, at(k), at(k + 1))), top: (k + 1) * rise, climb: pt(props.clockwise ? -Math.sin(a) : Math.sin(a), Math.cos(a)) }
+    }),
     layers: Array.from({ length: n }, (_, k) => flip(slice(column, outer, at(k), at(n)))),
     foot: footOf(props),
     well: arcPoints(pt(0, 0), outer, 0, 360, 48).slice(0, 48),
@@ -368,13 +507,16 @@ export const spiralStair: ParametricKind = {
     { key: 'clockwise', label: 'Clockwise', type: 'boolean', default: true },
     RISE,
     GOES,
+    NUMBERED,
+    CUT,
   ],
   // Whichever way it is pulled, its radius follows: it stays round.
   box: {
     bounds: ({ radius }) => ({ left: -atLeast(1, radius), top: -atLeast(1, radius), right: atLeast(1, radius), bottom: atLeast(1, radius) }),
     resize: (_, { width, height }) => ({ radius: Math.round(atLeast(MIN_FLIGHT, Math.max(width ?? 0, height ?? 0) / 2)) }),
   },
-  build({ radius, inner, steps, sweep, clockwise }) {
+  build(props) {
+    const { radius, inner, steps, sweep, clockwise } = props
     const outer = atLeast(1, radius)
     const column = clamp(inner, 0, outer * 0.9)
     const n = count(steps)
@@ -386,7 +528,7 @@ export const spiralStair: ParametricKind = {
       turn >= 360
         ? [{ kind: 'ellipse', cx: 0, cy: 0, rx: outer, ry: outer }]
         : [outline([...arcPoints(centre, outer, from, to, 64), ...arcPoints(centre, column, to, from, 32)])]
-    if (column > 0) prims.push({ kind: 'ellipse', cx: 0, cy: 0, rx: column, ry: column })
+    const kept: Primitive[] = column > 0 ? [{ kind: 'ellipse', cx: 0, cy: 0, rx: column, ry: column }] : []
     for (let i = turn >= 360 ? 0 : 1; i < n; i++) {
       const angle = from + (turn * i) / n
       prims.push(line([arcPoints(centre, column, angle, angle, 1)[0], arcPoints(centre, outer, angle, angle, 1)[0]]))
@@ -394,7 +536,13 @@ export const spiralStair: ParametricKind = {
     const half = turn / n / 2
     const walk = arcPoints(centre, column + (outer - column) * 0.6, from + half, to - half, 64)
     prims.push(...walkLine(walk, (outer - column) * 0.12))
-    return clockwise ? prims : prims.map((p) => transformPrimitive(p, { x: 0, y: 0, flipX: true }))
+    const flip = (all: Primitive[]) => (clockwise ? all : all.map((p) => transformPrimitive(p, { x: 0, y: 0, flipX: true })))
+    const k = cutAfter(props.cut, n - 1)
+    const cut = k === null ? null : spiralBreak(column, outer, from + (turn * k) / n, from, clockwise)
+    // Its numbers as high as a tenth of the tread at its middle, and as its width allows.
+    const size = Math.min((outer - column) * 0.25, (((column + outer) / 2) * ((turn / n) * Math.PI)) / 180 * 0.45)
+    // Towards its edge, where its treads are widest: the walker's left going round one way, the right the other.
+    return plan(props, flip(prims), flip(kept), cut, props.numbered ? spiralFlights(props).treads : [], size, (outer - column) * (clockwise ? 0.3 : -0.3))
   },
   ...inViews(spiralFlights),
   // Its treads round its column, which stands from its foot to the floor above.

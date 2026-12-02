@@ -99,3 +99,36 @@ describe('a stair in views', () => {
     }
   })
 })
+
+describe('a stair on the plan', () => {
+  const build = (id: string, own: Record<string, unknown> = {}) => kind(id).build(props(id, own), {})
+  const texts = (prims: Primitive[]) => prims.flatMap((p) => (p.kind === 'text' ? [p.text] : []))
+
+  it('numbers its treads from the foot up when asked, a landing left out', () => {
+    expect(texts(build('arch.stair'))).toEqual([])
+    expect(texts(build('arch.stair', { numbered: true }))).toEqual(Array.from({ length: 12 }, (_, i) => String(i + 1)))
+    expect(texts(build('arch.stair.l', { numbered: true }))).toEqual(Array.from({ length: 14 }, (_, i) => String(i + 1)))
+    expect(texts(build('arch.stair.u', { numbered: true }))).toHaveLength(16)
+    expect(texts(build('arch.stair.spiral', { numbered: true, clockwise: false }))).toHaveLength(14)
+  })
+
+  it('is cut by a break line after the tread asked: whole below it, dashed above, and drawn as before without one', () => {
+    for (const stair of STAIRS) {
+      const plain = build(stair)
+      expect(build(stair, { cut: 0 }), stair).toEqual(plain)
+      const cut = build(stair, { cut: 4 })
+      const dashed = cut.filter((p) => p.kind !== 'text' && p.dash)
+      const whole = cut.filter((p) => p.kind !== 'text' && !p.dash && p.clip)
+      // Everything drawn twice, each half kept to its side of the line, and the line itself.
+      expect([dashed.length, whole.length], stair).toEqual([plain.length - (stair === 'arch.stair.spiral' ? 1 : 0), plain.length - (stair === 'arch.stair.spiral' ? 1 : 0)])
+      expect(cut.filter((p) => p.kind === 'path' && !p.clip && !p.dash && p.points.length === 6), stair).toHaveLength(1)
+    }
+  })
+
+  it('keeps the break line within the first flight of a stair that turns', () => {
+    // Asked after the 12th tread of an L of 7 before its landing: after the 6th, still in the first flight.
+    const line = (own: Record<string, unknown>) => build('arch.stair.l', own).find((p) => p.kind === 'path' && !p.clip && !p.dash && p.points.length === 6)!
+    expect(line({ cut: 12 })).toEqual(line({ cut: 6 }))
+    expect(build('arch.stair.l', { before: 1, cut: 3 }).some((p) => p.dash)).toBe(false)
+  })
+})
