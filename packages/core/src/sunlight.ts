@@ -220,12 +220,7 @@ function keyholed(tree: ClipperLib.PolyTree): Vec2[][] {
     for (const hole of node.Childs()) {
       const inner = fromPath(hole.Contour())
       if (inner.length >= 3 && ring.length >= 3) {
-        let [best, at, from] = [Infinity, 0, 0]
-        for (let i = 0; i < ring.length; i++)
-          for (let j = 0; j < inner.length; j++) {
-            const d = (ring[i].x - inner[j].x) ** 2 + (ring[i].y - inner[j].y) ** 2
-            if (d < best) [best, at, from] = [d, i, j]
-          }
+        const [at, from] = nearestPair(ring, inner)
         ring = [...ring.slice(0, at + 1), ...inner.slice(from), ...inner.slice(0, from + 1), ...ring.slice(at)]
       }
       // What lies inside a hole is an outline again.
@@ -237,18 +232,92 @@ function keyholed(tree: ClipperLib.PolyTree): Vec2[][] {
   return out
 }
 
+/**
+ * The point of `ring` and the point of `inner` nearest each other, as their indices: the nearest
+ * pair, and of pairs as near, the one with the first point of `ring`, then the first of `inner`, as
+ * trying every pair in that order finds it. The points of `ring` are filed in squares, and each of
+ * `inner` looks in the squares round it, farther out until nothing nearer can be left: a shade of a
+ * thousand objects has outlines of thousands of points and hundreds of holes, and trying every pair
+ * took a quarter of the time of working it out.
+ */
+export function nearestPair(ring: Vec2[], inner: Vec2[]): [number, number] {
+  let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const p of ring) [minX, minY, maxX, maxY] = [Math.min(minX, p.x), Math.min(minY, p.y), Math.max(maxX, p.x), Math.max(maxY, p.y)]
+  const size = Math.max(maxX - minX, maxY - minY, 1e-9) / Math.max(1, Math.sqrt(ring.length))
+  const [columns, rows] = [Math.floor((maxX - minX) / size) + 1, Math.floor((maxY - minY) / size) + 1]
+  const cells = new Map<number, number[]>()
+  ring.forEach((p, i) => {
+    const key = Math.floor((p.y - minY) / size) * columns + Math.floor((p.x - minX) / size)
+    const list = cells.get(key)
+    if (list) list.push(i)
+    else cells.set(key, [i])
+  })
+  let [best, at, from] = [Infinity, 0, 0]
+  for (let j = 0; j < inner.length; j++) {
+    const q = inner[j]
+    const [cx, cy] = [Math.floor((q.x - minX) / size), Math.floor((q.y - minY) / size)]
+    let [near, index] = [Infinity, -1]
+    // Squares at k steps from the one the point is in hold nothing nearer than (k - 1) squares.
+    const reach = Math.max(columns, rows) + Math.abs(cx) + Math.abs(cy) + 1
+    for (let k = 0; k <= reach; k++) {
+      if (index >= 0 && ((k - 1) * size) ** 2 > near) break
+      for (let y = cy - k; y <= cy + k; y++) {
+        if (y < 0 || y >= rows) continue
+        for (let x = cx - k; x <= cx + k; x++) {
+          if (x < 0 || x >= columns || (Math.abs(x - cx) !== k && Math.abs(y - cy) !== k)) continue
+          for (const i of cells.get(y * columns + x) ?? []) {
+            const d = (ring[i].x - q.x) ** 2 + (ring[i].y - q.y) ** 2
+            if (d < near || (d === near && i < index)) [near, index] = [d, i]
+          }
+        }
+      }
+    }
+    if (near < best || (near === best && index < at)) [best, at, from] = [near, index, j]
+  }
+  return [at, from]
+}
+
 /** The plan of a page raised, kept while nothing but suns and viewpoints change: moving a sun does not raise the plan again. */
 let raised: { nodes: Document['nodes']; layers: Document['layers']; page: string; registry: Registry; solids: Solid[] } | null = null
 
-function solidsOf(doc: Document, pageId: string, registry: Registry): Solid[] {
+function solidsOf(doc: Document, pageId: string, registry: Registry, waiting: boolean): Solid[] {
   const last = raised
-  if (last && last.page === pageId && last.registry === registry && last.layers === doc.layers && onlySunsMoved(last.nodes, doc.nodes)) {
+  const same = last && last.page === pageId && last.registry === registry && last.layers === doc.layers
+  // While a gesture is under way, the plan as it was raised before it: the shade waits for its end.
+  if (same && waiting) return last.solids
+  if (same && onlySunsMoved(last.nodes, doc.nodes)) {
     last.nodes = doc.nodes
     return last.solids
   }
-  const solids = massing(doc, pageId, registry)
+  let solids = massing(doc, pageId, registry)
+  // Raised again the same as before (a dimension or a text moved, something renamed): the solids
+  // before are kept, and with them the shade worked out from them (`lights`).
+  if (same && sameShading(last.solids, last.nodes, solids, doc.nodes, registry)) solids = last.solids
   raised = { nodes: doc.nodes, layers: doc.layers, page: pageId, registry, solids }
   return solids
+}
+
+/**
+ * Whether two lists of solids cast the same shade: each the same as the other in all the shade
+ * is worked out from (where it stands, how high, what it is, what is cut out of it, and whether
+ * it is a door or a window, which casts none), in the same order.
+ */
+function sameShading(a: Solid[], aNodes: Document['nodes'], b: Solid[], bNodes: Document['nodes'], registry: Registry): boolean {
+  if (a.length !== b.length) return false
+  const points = (p: Vec2[] | undefined, q: Vec2[] | undefined) => {
+    if (p === q) return true
+    if (!p || !q || p.length !== q.length) return false
+    for (let i = 0; i < p.length; i++) if (p[i].x !== q[i].x || p[i].y !== q[i].y) return false
+    return true
+  }
+  for (let i = 0; i < a.length; i++) {
+    const [s, t] = [a[i], b[i]]
+    if (s.node !== t.node || s.role !== t.role || s.bottom !== t.bottom || s.top !== t.top || !points(s.outline, t.outline) || !points(s.upper, t.upper)) return false
+    if ((s.holes?.length ?? 0) !== (t.holes?.length ?? 0) || (s.holes ?? []).some((hole, j) => !points(hole, t.holes![j]))) return false
+    const [was, now] = [aNodes[s.node], bNodes[t.node]]
+    if (was !== now && (!was || !now || (openingSpan(was, registry) !== null) !== (openingSpan(now, registry) !== null))) return false
+  }
+  return true
 }
 
 /** Whether nothing but suns and viewpoints changed between two sets of nodes, which leaves what is raised as it was. */
@@ -265,12 +334,14 @@ const lights = new WeakMap<Solid[], Map<string, Sunlight>>()
 /**
  * The shade the sun casts on the ground of a page's plan, coming from `towards` (on the plan) at
  * `altitude` degrees, and the floors it lights under the ceilings of its rooms; null when it is
- * down. Walls, objects and ceilings cast shade; the glass of windows none.
+ * down. Walls, objects and ceilings cast shade; the glass of windows none. `waiting`, while a
+ * gesture is under way, it is cast by the plan as it was last raised, which a sun moved on the plan
+ * or turned to another hour needs no more than that (`BuildOptions.settling`).
  */
-export function sunlight(doc: Document, pageId: string, registry: Registry, towards: Vec2, altitude: number): Sunlight | null {
+export function sunlight(doc: Document, pageId: string, registry: Registry, towards: Vec2, altitude: number, waiting = false): Sunlight | null {
   if (altitude <= 0) return null
   return span('sunlight', () => {
-    const solids = solidsOf(doc, pageId, registry)
+    const solids = solidsOf(doc, pageId, registry, waiting)
     const key = `${towards.x.toFixed(5)} ${towards.y.toFixed(5)} ${altitude.toFixed(4)}`
     let kept = lights.get(solids)
     if (!kept) lights.set(solids, (kept = new Map()))

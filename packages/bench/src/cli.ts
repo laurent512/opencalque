@@ -50,7 +50,8 @@ for (const [name, doc] of drawings) {
       .slice(0, 3)
       .map(([span, ms]) => `${span} ${ms.toFixed(1)}`)
       .join(', ')
-    console.log(`  ${scenario.name.padEnd(18)} ${measured.ms.toFixed(1).padStart(7)} ms a step  ${String(measured.itemsDrawn).padStart(6)} items drawn  ${String(measured.shades).padStart(3)} shades   ${spent}`)
+    const released = `${measured.release.toFixed(0).padStart(5)} ms${measured.releaseShades > 0 ? ', shade' : '       '}`
+    console.log(`  ${scenario.name.padEnd(18)} ${measured.ms.toFixed(1).padStart(7)} ms a step  ${String(Math.round(measured.itemsDrawn * 10) / 10).padStart(6)} items drawn  ${String(measured.shades).padStart(3)} shades   release ${released}   ${spent}`)
   }
 }
 if (json) console.log(JSON.stringify(results, null, 2))

@@ -16,6 +16,10 @@ export interface Measured {
   shades: number
   /** What took the time, by span, in ms a step, the longest first. */
   spans: [string, number][]
+  /** The time of the release: the scene built again once the gesture is over, which draws what waited (a sun's shade). */
+  release: number
+  /** The shades worked out at the release. */
+  releaseShades: number
 }
 
 /**
@@ -23,7 +27,8 @@ export interface Measured {
  * as it was when the drag began, the operations that move them and stretch the walls joined to
  * them, applied with what follows (`applyEdit`), the rooms the edit would put in by themselves
  * looked for (not added: the editor would add them once, where the drag closed a space), and the
- * scene built from the one of the step before, as the canvas does.
+ * scene built from the one of the step before with the gesture under way (`settling`), as the
+ * canvas does; then the release, the scene of the last step built again without it.
  */
 export function drag(doc: Document, nodes: Node[], registry: Registry, steps = 10): Measured {
   const page = pageOf(doc, nodes)
@@ -41,7 +46,7 @@ export function drag(doc: Document, nodes: Node[], registry: Registry, steps = 1
       const ops = [...nodes.flatMap((node) => moveOps(doc, node, d)), ...wallFollowOps(doc, nodes, d, registry)]
       const done = applyEdit(doc, ops, registry)
       roomsAfterEdit(doc, done.doc, page, done.ops)
-      previous = { doc: done.doc, scene: buildScene(done.doc, page, registry, previous) }
+      previous = { doc: done.doc, scene: buildScene(done.doc, page, registry, previous, { settling: true }) }
       times.push(performance.now() - start)
       const measured = takeMeasures()
       for (const span of measured.spans) {
@@ -50,9 +55,16 @@ export function drag(doc: Document, nodes: Node[], registry: Registry, steps = 1
       }
       shades += measured.counts.get('sun: shade worked out') ?? 0
     }
+    takeMeasures()
   } finally {
     setProfiling(false)
   }
+  setProfiling(true)
+  const released = performance.now()
+  buildScene(previous.doc, page, registry, previous)
+  const release = performance.now() - released
+  const releaseShades = takeMeasures().counts.get('sun: shade worked out') ?? 0
+  setProfiling(false)
   times.sort((a, b) => a - b)
   return {
     ms: times[times.length >> 1],
@@ -62,6 +74,8 @@ export function drag(doc: Document, nodes: Node[], registry: Registry, steps = 1
       .map(([name, ms]): [string, number] => [name, ms / steps])
       .sort((a, b) => b[1] - a[1])
       .slice(0, 12),
+    release,
+    releaseShades,
   }
 }
 

@@ -115,6 +115,8 @@ interface Moved {
 
 /** The changes of places kept: past that many, those of the oldest revisions are let go, and a result checked before them is worked out again. */
 const MOVES_KEPT = 50_000
+/** Past this many objects changed in one revision, every place and every order counts as changed. */
+const WHOLESALE = 500
 const ROOTS = '\u0000'
 const typeKey = (root: string, type: string) => `${root}\u0000${type}`
 
@@ -216,6 +218,8 @@ export class Database<E = unknown> {
   private readonly typesChanged = new Map<string, number>()
   /** Where each object stands, on the pages a region was asked of. */
   private readonly places = new Map<string, Places>()
+  /** The last revision at which so much changed that every place and order counts as changed (`WHOLESALE`). */
+  private wholesale = 0
   private lastChange = 0
   private moves: Moved[] = []
   /** The oldest revision whose changes of place are all still in `moves`. */
@@ -250,9 +254,13 @@ export class Database<E = unknown> {
    * are not the same, and where on its page each changed object was and is.
    */
   set(doc: Document): void {
-    const before = this.doc
-    if (doc === before) return
+    if (doc === this.doc) return
     if (this.computing > 0) throw new Error('derive: the drawing was set while a query was being worked out')
+    span('derive: what changed', () => this.mark(doc))
+  }
+
+  private mark(doc: Document): void {
+    const before = this.doc
     this.revision++
     this.doc = doc
     this.fresh = null
@@ -265,8 +273,25 @@ export class Database<E = unknown> {
       }
     }
     if (before.nodes === doc.nodes) return
-    for (const id of Object.keys(doc.nodes)) if (before.nodes[id] !== doc.nodes[id]) this.changed(before, doc, id)
-    for (const id of Object.keys(before.nodes)) if (!doc.nodes[id]) this.changed(before, doc, id)
+    const changed = Object.keys(doc.nodes).filter((id) => before.nodes[id] !== doc.nodes[id])
+    for (const id of Object.keys(before.nodes)) if (!doc.nodes[id]) changed.push(id)
+    if (changed.length > WHOLESALE) {
+      // Most of the drawing changed at once (all of it moved): every place and every order counts
+      // as changed, which is cheaper than following each, and the places are found again when asked.
+      this.wholesale = now
+      this.places.clear()
+      for (const id of changed) {
+        const [was, is] = [before.nodes[id], doc.nodes[id]]
+        this.nodeChanged.set(id, now)
+        if (!was || !is || was.parent !== is.parent || was.order !== is.order) {
+          if (was) this.childrenChanged.set(was.parent ?? ROOTS, now)
+          if (is) this.childrenChanged.set(is.parent ?? ROOTS, now)
+        }
+      }
+      this.lastChange = now
+      return
+    }
+    for (const id of changed) this.changed(before, doc, id)
     this.trimMoves()
   }
 
@@ -428,6 +453,7 @@ export class Database<E = unknown> {
     for (const id of deps.nodes) if ((this.nodeChanged.get(id) ?? 0) > since) return true
     for (const key of deps.parts) if ((this.partChanged.get(key) ?? 0) > since) return true
     for (const parent of deps.children) if ((this.childrenChanged.get(parent) ?? 0) > since) return true
+    if (this.wholesale > since && (deps.types.length > 0 || deps.regions.length > 0)) return true
     for (const key of deps.types) if ((this.typesChanged.get(key) ?? 0) > since) return true
     for (const { root, box } of deps.regions) if (this.movedIn(root, box, since)) return true
     // Last, as bringing them up to date may work them out again (and find them equal).

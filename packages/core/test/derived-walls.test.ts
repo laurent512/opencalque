@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { generateKeyBetween } from 'fractional-indexing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { standardRegistry } from '../../warehouse/src'
-import { applyEdit, applyOps, checkDerived, createDocument, leavesOf, openingSpan, pagesOf, placedFootprint, primitiveBounds, readDocument, transformPrimitive, unionBounds, wallPolygons, type Bounds, type Document, type Node, type Op } from '../src'
+import { groupedPlan, random, randomEdit } from './random-edits'
+import { applyEdit, applyOps, checkDerived, createDocument, leavesOf, pagesOf, placedFootprint, primitiveBounds, readDocument, transformPrimitive, unionBounds, wallPolygons, type Bounds, type Document, type Node, type Op } from '../src'
 
 /*
  * What is kept of the walls (their outlines, `wallPolygons`, a query of `derive/`) stays what it
@@ -19,51 +19,17 @@ const registry = standardRegistry()
 beforeAll(() => checkDerived(true))
 afterAll(() => checkDerived(false))
 
-/** A generator of numbers from a seed, so that a failure can be run again. */
-function random(seed: number) {
-  let s = seed >>> 0
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0
-    let t = s
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-function edit(doc: Document, page: string, rand: () => number, step: number): Op[] {
-  const leaves = leavesOf(doc, page)
-  const pick = <T,>(list: T[]): T | undefined => list[Math.floor(rand() * list.length)]
-  const walls = leaves.filter((node): node is Node & { type: 'wall' } => node.type === 'wall')
-  const openings = leaves.filter((node) => openingSpan(node, registry) !== null)
-  const wall = pick(walls)
-  const shift = () => Math.round((rand() - 0.5) * 1200)
-  const choice = rand()
-  if (wall && choice < 0.25) return [{ op: 'update_node', id: wall.id, patch: { a: { x: wall.a.x + shift(), y: wall.a.y + shift() } } }]
-  if (wall && choice < 0.4) {
-    const [dx, dy] = [shift(), shift()]
-    return [{ op: 'update_node', id: wall.id, patch: { a: { x: wall.a.x + dx, y: wall.a.y + dy }, b: { x: wall.b.x + dx, y: wall.b.y + dy } } }]
-  }
-  const opening = pick(openings)
-  if (opening && 'x' in opening && choice < 0.55) return [{ op: 'update_node', id: opening.id, patch: { x: opening.x + shift() } }]
-  const any = pick(leaves)
-  if (any && choice < 0.65) return [{ op: 'update_node', id: any.id, patch: { visible: any.visible === false } }]
-  const layer = pick(Object.values(doc.layers))
-  if (layer && choice < 0.72) return [{ op: 'update_layer', id: layer.id, patch: { visible: layer.visible === false } }]
-  if (wall && choice < 0.8) {
-    const top = leaves.reduce((most, node) => (node.parent === wall.parent && node.order > most ? node.order : most), wall.order)
-    return [{ op: 'update_node', id: wall.id, patch: { order: generateKeyBetween(top, null) } }]
-  }
-  if (wall && choice < 0.9) return [{ op: 'add_node', node: { ...wall, id: `copy-${step}`, order: undefined, a: { x: wall.a.x + shift(), y: wall.a.y }, b: { x: wall.b.x, y: wall.b.y + shift() } } as never }]
-  if (wall && walls.length > 2) return [{ op: 'remove_node', id: wall.id }]
-  return []
-}
-
 describe('the outlines of walls kept', () => {
-  for (const file of readdirSync(folder).filter((name) => name.endsWith('.opencalque'))) {
-    for (const seed of [1, 2]) {
-      it(`stay right through random edits of ${file.replace(/\.opencalque$/, '')} (seed ${seed})`, () => {
-        let { doc } = readDocument(JSON.parse(readFileSync(join(folder, file), 'utf8')))
+  const drawings: [string, () => Document][] = [
+    ...readdirSync(folder)
+      .filter((name) => name.endsWith('.opencalque'))
+      .map((file): [string, () => Document] => [file.replace(/\.opencalque$/, ''), () => readDocument(JSON.parse(readFileSync(join(folder, file), 'utf8'))).doc]),
+    ['a plan of walls in groups', groupedPlan],
+  ]
+  for (const [name, open] of drawings) {
+    for (const seed of [1, 2, 3]) {
+      it(`stay right through random edits of ${name} (seed ${seed})`, () => {
+        let doc = open()
         const page = pagesOf(doc)[0].id
         const rand = random(seed)
         const outlines = () => {
@@ -71,7 +37,7 @@ describe('the outlines of walls kept', () => {
         }
         outlines()
         for (let step = 0; step < 40; step++) {
-          const ops = edit(doc, page, rand, step)
+          const ops = randomEdit(doc, page, rand, step, registry)
           if (ops.length === 0) continue
           try {
             doc = applyEdit(doc, ops, registry).doc

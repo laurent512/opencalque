@@ -87,6 +87,11 @@ export interface KindContext {
   mark?: boolean
   /** Only what a view draws of the plan, without its line nor what it holds: the backdrop of what is drawn inside it (`buildScene`). */
   bare?: boolean
+  /**
+   * A gesture is under way (`BuildOptions.settling`): what may wait is drawn from what was worked
+   * out before it, a sun's shade from the solids raised before (`sunlight`'s `waiting`).
+   */
+  settling?: boolean
 }
 
 /** What a text says once its fields are filled in for where it is being drawn. */
@@ -1062,7 +1067,7 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
   sun: {
     // The sky round its point, its day's path and itself at its hour, over the shade it casts and the
     // floors it lights (`sunmark.ts`); those are not part of its box, nor clicked.
-    primitives: (node, ctx) => sunPrimitives(node, ctx.doc, ctx.registry),
+    primitives: (node, ctx) => sunPrimitives(node, ctx.doc, ctx.registry, ctx.settling),
     move: moveXY,
     // Its centre, which moves it; the sun on its path, dragged along it to change the hour.
     handles: (node, _, doc) => [{ x: node.x, y: node.y }, ...(doc ? [sunSpot(doc, node)] : [])],

@@ -138,6 +138,23 @@ const SEARCH = 24
  * inside farthest from its outline and its holes (the middle of a rectangle, the wider arm of an L).
  */
 export function middleOf(region: Region): Vec2 {
+  // Worked out from the space's shape alone, which an edit nearly always leaves as it was: kept by
+  // that shape, as a step of a drag finds again every space of the plan (the ground round a building
+  // holes and all), and grid points times edges took a fifth of a step on a plan of a hundred flats.
+  const key = [region.outline, ...region.holes].map((ring) => ring.map((p) => `${p.x},${p.y}`).join(' ')).join('|')
+  const known = middles.get(key)
+  if (known) return { ...known }
+  const found = middleFound(region)
+  if (middles.size >= MIDDLES_KEPT) middles.delete(middles.keys().next().value!)
+  middles.set(key, found)
+  return { ...found }
+}
+
+/** The middles of spaces worked out, by their shape (`middleOf`); the oldest let go past `MIDDLES_KEPT`. */
+const middles = new Map<string, Vec2>()
+const MIDDLES_KEPT = 4096
+
+function middleFound(region: Region): Vec2 {
   const edges = [region.outline, ...region.holes].flatMap((ring) => ring.map((p, i) => [p, ring[(i + 1) % ring.length]] as const))
   const xs = region.outline.map((p) => p.x)
   const ys = region.outline.map((p) => p.y)

@@ -117,3 +117,12 @@ export function placedFootprint(registry: Registry): (node: Node) => Bounds | nu
     return grown(primitiveBounds(transformPrimitive(corners, node)), made.reach)
   }
 }
+
+const footprints = new WeakMap<Registry, (node: Node) => Bounds | null>()
+
+/** The footprints of a registry (`placedFootprint`), made once for it, so that what its kinds build is worked out once for all who ask. */
+export function footprintsFor(registry: Registry): (node: Node) => Bounds | null {
+  let found = footprints.get(registry)
+  if (!found) footprints.set(registry, (found = placedFootprint(registry)))
+  return found
+}

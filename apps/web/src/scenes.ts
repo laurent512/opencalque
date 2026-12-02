@@ -1,5 +1,6 @@
 import { buildScene, type Document, type SceneItem } from '@opencalque/core'
 import { registry, useExtensions } from './extensions'
+import { useStore } from './store'
 
 /**
  * The scene of what is shown, built once for each state of the drawing and shared by everything on
@@ -7,17 +8,32 @@ import { registry, useExtensions } from './extensions'
  * `sceneAfterViewpoints`) and keeps it here (`keepScene`), the names of views, which go by what
  * covers them, and the frames of viewpoints. Each of them built it again for itself, three times a
  * step of a drag on a plan with views.
+ *
+ * While a gesture is under way (`settling`), what may wait keeps what it drew when the gesture
+ * began (a sun's shade, `BuildOptions.settling`); a scene built then is kept apart from one built
+ * after, for the same drawing, as the drawing the gesture ends with is the last one it showed.
  */
 const kept = new WeakMap<Document['nodes'], Map<string, SceneItem[]>>()
 
-const key = (scope: string) => `${scope} ${useExtensions.getState().version}`
+/** Whether a gesture is under way: a drag, a value dragged in a field, a text being typed. */
+export const settling = (): boolean => useStore.getState().base !== null
+
+const key = (scope: string) => `${scope} ${useExtensions.getState().version}${settling() ? ' settling' : ''}`
+
+/** The last scene kept, which a scene built here is brought up to date from. */
+let last: { doc: Document; scope: string; version: number; scene: SceneItem[] } | null = null
 
 /** The scene of `scope` in `doc`, as kept, else built and kept. */
 export function sceneOf(doc: Document, scope: string): SceneItem[] {
   let byScope = kept.get(doc.nodes)
   if (!byScope) kept.set(doc.nodes, (byScope = new Map()))
   let scene = byScope.get(key(scope))
-  if (!scene) byScope.set(key(scope), (scene = buildScene(doc, scope, registry)))
+  if (!scene) {
+    const version = useExtensions.getState().version
+    const previous = last && last.scope === scope && last.version === version ? { doc: last.doc, scene: last.scene } : undefined
+    byScope.set(key(scope), (scene = buildScene(doc, scope, registry, previous, { settling: settling() })))
+    last = { doc, scope, version, scene }
+  }
   return scene
 }
 
@@ -29,4 +45,5 @@ export function keepScene(doc: Document, scope: string, scene: SceneItem[]): voi
   let byScope = kept.get(doc.nodes)
   if (!byScope) kept.set(doc.nodes, (byScope = new Map()))
   byScope.set(key(scope), scene)
+  last = { doc, scope, version: useExtensions.getState().version, scene }
 }

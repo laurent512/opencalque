@@ -13,10 +13,12 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 ### Improved
 - Each elevation has its own mark on the plan, in the middle of its line of view, pointing at the wall it looks at, with its number: the elevations of a room no longer share one under the room's name, which moved when the name was moved. Drag the line to move the mark; Marker on the plan, under Line of view in its properties, leaves it off. Double-click a mark to go to its elevation.
 - Room names are dragged freely: they no longer snap to the grid or line up with what is around them.
+- Moving things stays smooth on large plans, and on plans with a sun (#66): dragging an object, a wall, a dimension or everything at once, or using the Move tool, no longer works out the sun's shade again at every movement, which took half a second each time on a plan of a thousand objects. While you drag, the shade and the tables of quantities stay as they were, and are worked out once when you let go. Moving one thing now redraws only what stands near it, instead of every wall, room and object of the plan, and finding where new rooms go while a wall is dragged is several times quicker.
 - The Tag tool takes the door or window clicked, even inside a group, its name shown beside the pointer before the click; its tag then follows the pointer, a line back to it, until a second click puts it down (Esc lets it go). Under Tag in a tag's properties, Unit and Decimals write the sizes without their unit (0,90, 90, 900…), and Show unit writes it after each (0,90 m). A tag is listed in the Structure panel by what it is the tag of (Tag D01), with the Tag tool's icon, and Change how tags look, in its properties, opens the component Tag to change them all.
 - The Lintel tool's icon is the section of a steel beam, an I, and the lintel is no longer offered in the object library nor as Place: Lintel in the command list: the Lintel tool, beside Wall, is where it is drawn.
 
 ### Fixed
+- After a group of walls was put above or below the rest (in Structure), a wall beside it could stay drawn as it was before, where walls of different materials meet, until something else changed it.
 - Turning an object by its knob with Shift held stops at 0°, 15°, 30°… of the angle it ends at: it went by steps of 15° from where it stood, so an object at 6° could not be stood straight again.
 
 ## 2.9.0 — 2026-12-01

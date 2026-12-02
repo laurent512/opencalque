@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
-import { applyOps, cameraSun, createComponent, drawnAltitude, createDocument, kindOf, nodePrimitives, onlySunsMoved, parseDocument, pointInPolygon, readDocument, Registry, serializeDocument, SHADE_FILL, SOFT_LAYERS, sunFor, sunlight, sunOf, sunSpot, timeNear, type Document, type NodeOf, type Op } from '../src'
+import { applyOps, cameraSun, createComponent, drawnAltitude, createDocument, kindOf, nearestPair, nodePrimitives, onlySunsMoved, parseDocument, pointInPolygon, readDocument, Registry, serializeDocument, SHADE_FILL, SOFT_LAYERS, sunFor, sunlight, sunOf, sunSpot, timeNear, type Document, type NodeOf, type Op } from '../src'
 
 /*
  * The sun (ARCHITECTURE, "The sun"): the shade it casts on the plan, the floors it lights through the
@@ -208,5 +208,31 @@ describe('a sun', () => {
   it('refuses a day or an hour that is not written as one', () => {
     expect(() => withSun({ date: '21/06/2026' })).toThrow()
     expect(() => withSun({ time: '3pm' })).toThrow()
+  })
+})
+
+describe('the nearest pair of points of an outline and of a hole', () => {
+  /** Every pair tried in order, as the shade did before: the reference. */
+  const everyPair = (ring: { x: number; y: number }[], inner: { x: number; y: number }[]): [number, number] => {
+    let [best, at, from] = [Infinity, 0, 0]
+    for (let i = 0; i < ring.length; i++)
+      for (let j = 0; j < inner.length; j++) {
+        const d = (ring[i].x - inner[j].x) ** 2 + (ring[i].y - inner[j].y) ** 2
+        if (d < best) [best, at, from] = [d, i, j]
+      }
+    return [at, from]
+  }
+
+  it('is the pair trying every pair in order finds, ties included', () => {
+    let seed = 11
+    const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+    for (let round = 0; round < 400; round++) {
+      // Points on a coarse grid in some rounds, so that pairs as near as each other are many.
+      const coarse = round % 2 === 0
+      const point = (spread: number) => (coarse ? { x: Math.round(rand() * 8) * 100, y: Math.round(rand() * 8) * 100 } : { x: rand() * spread - spread / 2, y: rand() * spread - spread / 2 })
+      const ring = Array.from({ length: 3 + Math.floor(rand() * 200) }, () => point(10_000))
+      const inner = Array.from({ length: 3 + Math.floor(rand() * 60) }, () => (rand() < 0.3 ? point(40_000) : point(3_000)))
+      expect(nearestPair(ring, inner), `round ${round}`).toEqual(everyPair(ring, inner))
+    }
   })
 })

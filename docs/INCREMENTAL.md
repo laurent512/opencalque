@@ -65,8 +65,8 @@ Each can be released alone, and is measured before and after.
 | 0 | `pnpm bench`, its counts, drawings made for it, budgets in the tests | the counts of today are the budgets | done |
 | 1 | The engine: queries, revisions, footprints, early stop, check, property test | its tests pass | done |
 | 2 | The indexes as queries: tree, walls, openings, fixtures on walls, outlines of walls, rooms | none is made again from nothing at a step that leaves its page alone | started: places, footprints of objects placed, the outlines of walls |
-| 3 | The items of the scene as queries; `DRAWN_FROM` and `keepsItem` removed | a sofa dragged draws again the sofa and the walls it meets | |
-| 4 | Settled queries: the shade, rooms put in by themselves, tables, views; then the worker | #66: a drag on a drawing with a sun as quick as without | |
+| 3 | The items of the scene as queries; `DRAWN_FROM` and `keepsItem` removed | a sofa dragged draws again the sofa and the walls it meets | done by place, not yet as queries (3a, below) |
+| 4 | Settled queries: the shade, rooms put in by themselves, tables, views; then the worker | #66: a drag on a drawing with a sun as quick as without | done for the shade and tables during gestures (4a, below); the worker to do |
 | 5 | The scene filed by place, for painting, picking and snapping | picking and snapping cost what is under the pointer | |
 
 ### Stage 0, what there is
@@ -110,3 +110,26 @@ What was learnt doing it:
 3. **Rooms**: the walls round a room's point, by region, and rooms put in by themselves looked for only where walls moved (half the step of a wall dragged on a plan of a hundred flats).
 
 Each step: the query, a test for each of its reads that fails without it, `pnpm test:derived`, the code it replaces taken out, and the budgets lowered.
+
+### Stage 3a: items kept by where things stand
+
+Before the items of the scene are queries, `keepsItem` keeps walls, rooms, doors and objects unless something they are drawn from changed where they stand (ARCHITECTURE, "Canvas": `BY_PLACE`, `changesOf`, `withJoined`), using the footprints of the engine. Dragging an object on a plan of a hundred flats draws 6 items a step instead of 1 300.
+
+It is tested the way the queries are: `scene-incremental.test.ts` builds the scene step by step through edits made at random (`random-edits.ts`: things moved as the Select tool moves them, wall ends, doors slid, things, groups and layers hidden, walls and groups put above and below, added and deleted) on the drawings of 1.0 and on a plan of walls in groups made for it (`groupedPlan`), and compares each step with the scene built from nothing; a run of 40 seeds of 80 steps passed before it was committed. Making it found a bug of the rule by type, in releases already: a group put above the others left the walls beside what it holds drawn as they were. Each of its rules has a test that fails without it, but the margin (`REACH`): the footprints of walls take in a whole thickness, which already covers the distances at which walls join and rooms close.
+
+### Stage 4a: what waits while a gesture is under way
+
+The shade of a sun and a table of quantities keep what they drew while a gesture is under way, and are drawn again once it ends (ARCHITECTURE, "Canvas" and "The sun"); the shade is also kept whenever the plan is raised the same for it. A sun turned to another hour still casts each hour's shade. On the drawing of #66, a step of a drag went from 465 ms to 2 ms for a dimension, 24 ms for a table placed and 32 ms for a wall; the release works the shade out once, about 0.4 s there. In the editor, measured in Chromium on that drawing, frames stayed at 16 ms (35 ms at most nine times in ten) while dragging and with the Move tool.
+
+What would take the release's pause away is working the shade out in a worker holding a copy of the drawing, kept by the same operations (the design, above): it is the next step of stage 4, with rooms put in by themselves.
+
+### Measured at the end of this round (one computer)
+
+| A step of | 100 flats, before | now | #66, before | now (release) |
+|---|---|---|---|---|
+| dragging a dimension | 2.6 ms | 2.4 ms | 483 ms | 2 ms (27 ms) |
+| dragging an object | 47 ms | 19 ms | 557 ms | 21 ms (384 ms, the shade) |
+| dragging a wall | 83 ms | 30 ms | 552 ms | 32 ms (383 ms, the shade) |
+| dragging everything | 93 ms | 94 ms | 578 ms | 112 ms (413 ms, the shade) |
+
+Dragging everything works out every outline again through the engine, which costs a little more than working them out directly; past `WHOLESALE` objects changed at once, the engine stops following each one's place, which brought it back level. The search for rooms put in by themselves was a fifth of each step on large plans, finding again the middle of every space; the middle is now kept by the space's shape (`middleOf`).

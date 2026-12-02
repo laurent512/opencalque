@@ -1,5 +1,8 @@
 import { count, profiling, span } from './perf'
-import { childrenOf, isLocked, isVisible, leavesOf } from './document'
+import { childrenOf, isLocked, isVisible, leavesOf, rootOf } from './document'
+import { footprintsFor } from './derive/footprint'
+import { roomAt } from './rooms'
+import { wallIndex } from './walls/spatial'
 import { applyTransform, boundsContain, boundsContainPoint, boundsOfPoints, boundsTouch, pointInPolygon, unionBounds, type Bounds, type Vec2 } from './geometry'
 import { drawnSolid, kindOf, nodePrimitives, objectBacking, PAPER_EDGE, PAPER_FILL } from './kinds'
 import { mergedOutlines } from './merge'
@@ -23,6 +26,12 @@ export interface SceneItem {
    */
   foreign?: boolean
   locked: boolean
+  /**
+   * Drawn for an earlier state of the drawing and kept, while a gesture is under way, as what is
+   * slow to work out and may wait (the shade of a sun, `SETTLED`) is: drawn again as soon as a scene
+   * is built outside a gesture (`BuildOptions.settling`).
+   */
+  stale?: boolean
   /**
    * Outlines where it is picked up although nothing may be drawn there, never painted: the gap a
    * door or window cuts in its wall (`openingArea`), which an opening drawn as nothing but the
@@ -86,9 +95,27 @@ export function coveredInScene(scene: SceneItem[], id: string, box: Bounds): boo
   return false
 }
 
-export function buildScene(doc: Document, containerId: string, registry: Registry, previous?: { doc: Document; scene: SceneItem[] }): SceneItem[] {
-  return span('scene', () => sceneOf(doc, containerId, registry, previous))
+export interface BuildOptions {
+  /**
+   * A gesture is under way (a drag, a value dragged in a field, a text being typed): what is slow
+   * to work out and may wait (`SETTLED`) keeps the item it had in `previous`, marked `stale`, while
+   * its own node is the same, and is drawn again by the first scene built without it. Exports and
+   * everything outside the editor never set it.
+   */
+  settling?: boolean
 }
+
+export function buildScene(doc: Document, containerId: string, registry: Registry, previous?: { doc: Document; scene: SceneItem[] }, options: BuildOptions = {}): SceneItem[] {
+  return span('scene', () => sceneOf(doc, containerId, registry, previous, options.settling ?? false))
+}
+
+/**
+ * What is slow to work out and may wait while a gesture is under way (`BuildOptions.settling`): the
+ * shade of a sun, worked out from all that is raised, which took half a second a step on a plan of a
+ * thousand objects (#66), and a table of quantities, which counts the whole drawing again. They are
+ * drawn as they were when the gesture began, and again when it ends.
+ */
+const SETTLED = new Set(['sun', 'table'])
 
 /**
  * What else in the drawing each type of thing is drawn from, by type: a wall from the walls it
@@ -114,27 +141,102 @@ const DRAWN_FROM: Record<string, string[]> = {
 }
 const ANYTHING = new Set(['elevation', 'camera', 'autodimensions'])
 
-/** The types of the nodes that differ between two states of the drawing, the one before and the one after alike. */
-function changedTypes(before: Document, after: Document): Set<string> {
+/**
+ * The types drawn from what stands near them, and from nothing farther: kept unless something of a
+ * type they are drawn from changed where they stand (`nearChange`), not whenever anything of that
+ * type changed anywhere. A wall from the walls it meets and the doors in it, a door from its wall, a
+ * room from the walls round it, an object from the wall it stands against.
+ */
+const BY_PLACE = new Set(['wall', 'room', 'divider', 'parametric'])
+/** The types those are drawn from, whose changes are kept with where they happened. */
+const PLACED = new Set(WALLS)
+/**
+ * How far past where an item is drawn a change still reaches it, in mm: past every distance at
+ * which walls join or stop (`NEAR_JOIN`) or count as touching round a room (`GAP`). A door reaches
+ * the walls laid against its wall by its footprint (`placedFootprint`).
+ */
+const REACH = 100
+
+/** What changed between two states of the drawing: the types, and where each changed thing drawn from by place stood and stands. */
+interface Changes {
+  types: Set<string>
+  places: { type: string; root: string | null; box: Bounds | null }[]
+}
+
+/**
+ * The types of the nodes that differ between two states of the drawing, the one before and the
+ * one after alike; and, for walls, dividers and objects placed, where they were and are (their
+ * footprints, on their pages). A group changed (hidden, put above or below) changes the order and
+ * the showing of all it holds, so each thing it holds counts as changed where it stands.
+ */
+function changesOf(before: Document, after: Document, footprint: (node: Node) => Bounds | null): Changes {
   const types = new Set<string>()
-  for (const id of Object.keys(after.nodes)) {
-    const [was, now] = [before.nodes[id], after.nodes[id]]
-    if (was !== now) {
-      types.add(now.type)
-      if (was) types.add(was.type)
+  const places: Changes['places'] = []
+  const placed = (doc: Document, node: Node) => {
+    if (PLACED.has(node.type)) places.push({ type: node.type, root: rootOf(doc, node.parent)?.id ?? null, box: footprint(node) })
+  }
+  const changed = (was: Node | undefined, now: Node | undefined) => {
+    for (const [doc, node] of [[before, was], [after, now]] as const) {
+      if (!node) continue
+      types.add(node.type)
+      if (node.type === 'group') for (const leaf of groupLeaves(doc, node.id)) placed(doc, leaf)
+      else placed(doc, node)
     }
   }
-  for (const id of Object.keys(before.nodes)) if (!after.nodes[id]) types.add(before.nodes[id].type)
-  return types
+  for (const id of Object.keys(after.nodes)) if (before.nodes[id] !== after.nodes[id]) changed(before.nodes[id], after.nodes[id])
+  for (const id of Object.keys(before.nodes)) if (!after.nodes[id]) changed(before.nodes[id], undefined)
+  return { types, places: withJoined(after, places, footprint) }
 }
+
+/** Past this many things changed, they count as changed everywhere: nearly everything is drawn again then anyway. */
+const MOST_PLACES = 200
+
+/**
+ * The changes, and the walls that meet what changed: a wall is drawn from the outlines of the
+ * walls it meets, and so is a room, and each of those outlines from the walls that meet it in
+ * turn, so a wall joined to a wall that moved has changed for them. Those walls are added as
+ * changed where they stand, once each.
+ */
+function withJoined(after: Document, places: Changes['places'], footprint: (node: Node) => Bounds | null): Changes['places'] {
+  if (places.length > MOST_PLACES) return [...new Set(places.map((place) => place.type))].map((type) => ({ type, root: null, box: null }))
+  const joined: Changes['places'] = []
+  const added = new Set<string>()
+  for (const root of new Set(places.map((place) => place.root))) {
+    if (root === null || !after.nodes[root]) continue
+    const here = places.filter((place) => place.root === root)
+    for (const wall of wallIndex(after, root).walls) {
+      if (added.has(wall.id)) continue
+      const place = footprint(wall)
+      if (place && here.some((change) => change.box === null || boundsTouch(change.box, grown(place, REACH)))) {
+        added.add(wall.id)
+        joined.push({ type: 'wall', root, box: place })
+      }
+    }
+  }
+  return [...places, ...joined]
+}
+
+const groupLeaves = (doc: Document, id: string): Node[] => childrenOf(doc, id).flatMap((child) => (child.type === 'group' ? groupLeaves(doc, child.id) : [child]))
+
+/** Whether something of the types `from` changed on `root` within `reach` (null: anywhere). */
+function nearChange(changes: Changes, from: string[], root: string | null, reach: () => Bounds | null): boolean {
+  const candidates = changes.places.filter((place) => from.includes(place.type) && (place.root === root || place.root === null || root === null))
+  if (candidates.length === 0) return false
+  const box = reach()
+  return box === null || candidates.some((place) => place.box === null || boundsTouch(place.box, box))
+}
+
+const grown = (box: Bounds, by: number): Bounds => ({ minX: box.minX - by, minY: box.minY - by, maxX: box.maxX + by, maxY: box.maxY + by })
 
 /**
  * Whether the item of `node` in the scene of `before` is still right in `after`: the drawing's
  * settings, layers, styles, materials and the rest as they were; the node, all it holds and the
  * components it places the same objects (the drawing is immutable: what an edit leaves alone is
- * the same object); and nothing of a type they are drawn from changed (`DRAWN_FROM`, `changed`).
+ * the same object); and nothing they are drawn from changed: of a type drawn from (`DRAWN_FROM`),
+ * anywhere, or, for what is drawn from what stands near it (`BY_PLACE`), where it stands (where
+ * its item was drawn, `drawn`, and where its own numbers put it).
  */
-function keepsItem(before: Document, after: Document, node: Node, changed: Set<string>): boolean {
+function keepsItem(before: Document, after: Document, node: Node, changes: Changes, root: string | null, drawn: Bounds | null, footprint: (node: Node) => Bounds | null): boolean {
   if (before.nodes[node.id] !== node) return false
   const seen = new Set<string>()
   const same = (id: string): boolean => {
@@ -142,31 +244,58 @@ function keepsItem(before: Document, after: Document, node: Node, changed: Set<s
     seen.add(id)
     const now = after.nodes[id]
     if (!now || before.nodes[id] !== now || ANYTHING.has(now.type)) return false
-    if (DRAWN_FROM[now.type]?.some((type) => changed.has(type))) return false
+    const from = DRAWN_FROM[now.type]
+    if (from && (BY_PLACE.has(now.type) ? nearChange(changes, from, root, () => reachOf(before, now, drawn, footprint)) : from.some((type) => changes.types.has(type)))) return false
     if (now.type === 'instance' && !same(now.component)) return false
     return childrenOf(after, id).every((child) => same(child.id)) && childrenOf(before, id).length === childrenOf(after, id).length
   }
   return same(node.id)
 }
 
+/**
+ * Where something drawn from what stands near it stands, for what may change it: where its item
+ * was drawn, where its own numbers put it and, for a room, its floor, grown by `REACH`; null
+ * (anywhere) for an object whose footprint is not known, and for a room the walls left open, which
+ * a wall anywhere may close.
+ */
+function reachOf(before: Document, node: Node, drawn: Bounds | null, footprint: (node: Node) => Bounds | null): Bounds | null {
+  const own = footprint(node)
+  if (node.type === 'parametric' && own === null) return null
+  // A room's floor is where the walls round it are, which its item may not draw (a floor of no fill).
+  const floor = node.type === 'room' ? roomAt(before, node.parent, { x: node.x, y: node.y }) : undefined
+  if (floor === null) return null
+  const box = unionBounds(unionBounds(drawn, own), floor ? boundsOfPoints(floor.outline) : null)
+  return box && grown(box, REACH)
+}
+
 /** Whether all but the nodes of two states of the drawing are the same: settings, layers, styles, materials, colours. */
 const sameSettings = (before: Document, after: Document) => [...Object.keys(after), ...Object.keys(before)].every((key) => key === 'nodes' || (before as Record<string, unknown>)[key] === (after as Record<string, unknown>)[key])
 
-function sceneOf(doc: Document, containerId: string, registry: Registry, previous?: { doc: Document; scene: SceneItem[] }): SceneItem[] {
+function sceneOf(doc: Document, containerId: string, registry: Registry, previous: { doc: Document; scene: SceneItem[] } | undefined, settling: boolean): SceneItem[] {
   const ctx = { doc, registry, depth: 0 }
   // Kept only on the same page or group as it was: locked or hidden since, what it holds is not.
   const before = previous && previous.doc.nodes[containerId] === doc.nodes[containerId] && sameSettings(previous.doc, doc) ? new Map(previous.scene.map((item) => [item.id, item])) : undefined
-  const changed = before ? changedTypes(previous!.doc, doc) : new Set<string>()
+  const footprint = footprintsFor(registry)
+  const changes: Changes = before ? changesOf(previous!.doc, doc, footprint) : { types: new Set<string>(), places: [] }
+  const root = rootOf(doc, containerId)?.id ?? null
   // Each thing measured by its type (`draw wall`, `draw group`…), what it holds within it.
   const items = childrenOf(doc, containerId)
     .filter((node) => isVisible(doc, node))
     .map((node) => {
       const kept = before?.get(node.id)
-      if (kept && keepsItem(previous!.doc, doc, node, changed)) {
+      // A stale item is kept only while the gesture lasts.
+      if (kept && (settling || !kept.stale) && keepsItem(previous!.doc, doc, node, changes, root, kept.bounds, footprint)) {
         count('scene: kept as it was')
         return kept
       }
-      const draw = () => itemOf(node, doc, registry, nodePrimitives(node, ctx))
+      const waits = settling && SETTLED.has(node.type)
+      if (kept && waits && previous!.doc.nodes[node.id] === node) {
+        count('scene: kept while a gesture is under way')
+        return kept.stale ? kept : { ...kept, stale: true }
+      }
+      // Itself changed while it waits (a sun moved, or turned to another hour): drawn again from what
+      // was worked out before the gesture, and again once it ends.
+      const draw = () => (waits ? { ...itemOf(node, doc, registry, nodePrimitives(node, { ...ctx, settling: true })), stale: true } : itemOf(node, doc, registry, nodePrimitives(node, ctx)))
       return profiling() ? span(`draw ${node.type}`, draw) : draw()
     })
   // The marks of the views shown on other pages that look at this one: on top, to be found.
@@ -219,6 +348,8 @@ export function printedScene(scene: SceneItem[], marks = false): SceneItem[] {
  * draw the whole plan again each time. Null when more changed: the scene is then built anew.
  */
 export function sceneAfterViewpoints(before: Document, scene: SceneItem[], doc: Document, containerId: string, registry: Registry): SceneItem[] | null {
+  // Kept while a gesture was under way: to be built again now, even for the same drawing.
+  if (scene.some((item) => item.stale)) return null
   if (before === doc) return scene
   // Everything but the nodes as it was: the layers, the colours, the materials, the settings.
   const keys = new Set([...Object.keys(before), ...Object.keys(doc)])

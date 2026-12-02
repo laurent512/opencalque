@@ -173,6 +173,25 @@ describe('a query', () => {
     expect(db.get(here, 'p2')).toEqual(['inside', 'l1'])
   })
 
+  it('stays right when most of the drawing changes at once, and keeps following changes after', () => {
+    const many = applyOps(createDocument('Plan'), Array.from({ length: 700 }, (_, i) => wall(`m${i}`, (i % 30) * 2000, Math.floor(i / 30) * 2000, (i % 30) * 2000 + 1500, Math.floor(i / 30) * 2000)))
+    const db = new Database(many, { env: null, check: true })
+    const box = { minX: 0, minY: 0, maxX: 5000, maxY: 5000 }
+    const both = query('near and all', (r, _: null) => [r.region('page_1', box), r.ofType('page_1', 'wall').length])
+    db.get(both, null)
+    // Everything moved: more than can be followed one by one.
+    let next = applyOps(many, Object.values(many.nodes).flatMap((node): Op[] => (node.type === 'wall' ? [{ op: 'update_node', id: node.id, patch: { a: { x: node.a.x + 6000, y: node.a.y }, b: { x: node.b.x + 6000, y: node.b.y } } }] : [])))
+    db.set(next)
+    db.get(both, null)
+    // Then one wall, followed by its place again.
+    next = update(next, 'm0', { a: { x: 100_000, y: 0 }, b: { x: 101_000, y: 0 } })
+    db.set(next)
+    db.get(both, null)
+    next = applyOps(next, [wall('late', 100, 100, 900, 100)])
+    db.set(next)
+    expect((db.get(both, null) as [string[], number])[0]).toContain('late')
+  })
+
   it('that asks for itself throws', () => {
     const db = new Database(plan(), { env: null })
     const loop: ReturnType<typeof query<string, number>> = query('loop', (r, id: string): number => r.get(loop, id))

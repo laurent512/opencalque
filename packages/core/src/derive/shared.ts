@@ -1,7 +1,7 @@
 import type { Registry } from '../registry'
 import type { Document } from '../schema'
 import { Database } from './engine'
-import { placedFootprint } from './footprint'
+import { footprintsFor } from './footprint'
 
 /*
  * The databases of code that has a drawing and a registry and nothing else, which is most of the
@@ -48,7 +48,7 @@ export function derivedFor(doc: Document, registry: Registry): Database<Registry
     if (at > 0) databases.splice(at, 1), databases.unshift(db)
     return db
   }
-  const make = () => new Database<Registry>(doc, { env: registry, footprint: placedFootprint(registry), check: checking })
+  const make = () => new Database<Registry>(doc, { env: registry, footprint: footprintsFor(registry), check: checking })
   // Checked, one database takes every drawing, so that what was kept is always what is checked.
   if (databases.length < (checking ? 1 : 2)) {
     const db = make()

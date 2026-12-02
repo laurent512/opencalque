@@ -53,8 +53,8 @@ export function timeNear(doc: Document, sun: NodeOf<'sun'>, p: Vec2, step = 5): 
   return clockTime(best.minutes)
 }
 
-/** What a sun draws on its plan. */
-export function sunPrimitives(sun: NodeOf<'sun'>, doc: Document, registry: Registry): Primitive[] {
+/** What a sun draws on its plan; `waiting` while a gesture is under way, its shade from the solids raised before it (`sunlight`). */
+export function sunPrimitives(sun: NodeOf<'sun'>, doc: Document, registry: Registry, waiting = false): Primitive[] {
   const r = radiusOf(sun)
   const centre = { x: sun.x, y: sun.y }
   const north = northOf(doc, sun.parent)
@@ -65,7 +65,7 @@ export function sunPrimitives(sun: NodeOf<'sun'>, doc: Document, registry: Regis
   if (now && sun.shadows !== false && now.altitude > 0) {
     const page = rootOf(doc, sun.parent)
     // As long as it says (`reach`): the sun drawn lower or higher than it is.
-    const light = page ? sunlight(doc, page.id, registry, towardsSun(now.azimuth, north), drawnAltitude(now.altitude, sun.reach)) : null
+    const light = page ? sunlight(doc, page.id, registry, towardsSun(now.azimuth, north), drawnAltitude(now.altitude, sun.reach), waiting) : null
     // Each in layers, from a little wider to a little narrower, each as see-through as it takes for
     // all of them, laid over each other, to be of its colour: the edges fade.
     if (light) {
