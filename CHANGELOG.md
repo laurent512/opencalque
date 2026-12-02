@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Fixed
+- Every stair shows in sections, elevations and 3D views: the L-shaped, U-shaped and spiral stairs were missing from 3D views, and no stair was drawn in sections or elevations. Each is raised step by step up to the floor above in 3D, through an opening in the ceiling; a section or an elevation draws it from the side by its steps, from in front by the edge of each tread. The L-shaped, U-shaped and spiral stairs now have a Height (how high they climb, 2.70 m unless set) and Goes (Up, or Down to the floor below), as the straight stair had.
+
 ## 2.10.0 — 2026-12-02
 
 ### New

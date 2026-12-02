@@ -1,12 +1,12 @@
-import { add, arcPoints, norm, perp, scale, sub, transformPrimitive, type ParamDef, type ParametricKind, type Primitive, type Vec2 } from '@opencalque/core'
+import { add, arcPoints, norm, perp, scale, sub, transformPrimitive, type KindSolid, type ParamDef, type ParametricKind, type Primitive, type Stairwell, type Vec2 } from '@opencalque/core'
 import { atLeast, clamp, count, HEIGHT, line, mirrorAlong, outline, pt, STEPS, TREAD, TURN, WIDTH } from './shared'
 
 /** The narrowest a stair is made by pulling its side, in mm. */
 const MIN_FLIGHT = 300
 /**
  * How high a stair climbs, from the floor it starts on to the floor above (a ceiling of 2.50 m and
- * its floor): its steps share it, one rise more than there are treads, the last onto that floor.
- * Only the 3D view uses it.
+ * its floor): its treads share it, one rise more than there are treads, the last onto that floor.
+ * Nothing of the plan is drawn with it: the 3D view, sections and elevations use it.
  */
 const RISE = HEIGHT(2700)
 /**
@@ -27,6 +27,130 @@ function walkLine(points: Vec2[], size: number): Primitive[] {
     line([add(add(tip, back), side), tip, sub(add(tip, back), side)]),
     { kind: 'ellipse', cx: points[0].x, cy: points[0].y, rx: size * 0.25, ry: size * 0.25 },
   ]
+}
+
+/**
+ * A stair in 3D and in views, worked out from what is walked on: each tread and landing (`treads`),
+ * in the stair's own coordinates, with how high its top is over the stair's foot, from the lowest
+ * up; and the stair as `layers` a rise thick, each the outline of every tread over it, from its
+ * tread to the top of the flight. Each layer reaches a little down into the one under it: where
+ * they only touched, along an edge longer on one than on the other, the view showed specks through
+ * the join. Going down, the stair is the same a height lower: its top arrives at this floor (`foot`).
+ */
+interface Flights {
+  treads: { outline: Vec2[]; top: number }[]
+  layers: Vec2[][]
+  /** Where its foot is, from the floor it is drawn on: 0, or minus its height going down. */
+  foot: number
+  /** What it cuts out of the ceiling or the floor. */
+  well: Vec2[]
+  height: number
+}
+
+/** The treads of `n` surfaces one rise apart, climbing `height` in `n + 1` rises. */
+const rises = (height: number, n: number) => atLeast(1, height) / (n + 1)
+const rect = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [pt(x0, y0), pt(x1, y0), pt(x1, y1), pt(x0, y1)]
+/** Without a point repeated after itself: a gap of nothing between two flights adds none. */
+const tidy = (ring: Vec2[]) => ring.filter((p, i) => Math.hypot(p.x - ring[(i + 1) % ring.length].x, p.y - ring[(i + 1) % ring.length].y) > 1e-6)
+
+/** The solids of a stair from its layers: each from its tread to the top of the flight, reaching 10 into the one under it. */
+function stairSolids({ layers, foot, height }: Flights): KindSolid[] {
+  const rise = height / (layers.length + 1)
+  const into = Math.min(10, rise / 4)
+  return layers.map((ring, k) => ({ outline: ring, bottom: foot + Math.max(0, k * rise - into), top: foot + (k + 1) * rise }))
+}
+
+function stairwell({ well, foot, height }: Flights): Stairwell {
+  return foot < 0 ? { outline: well, way: 'down', depth: height } : { outline: well, way: 'up' }
+}
+
+/**
+ * A stair seen in an elevation or a section: what its treads make seen from in front (its own X
+ * across, looked at from its own +Y), from behind, or from the side (its own Y across). Its outline
+ * is the highest of its treads at each point along the view, down to its foot; inside it, the edge
+ * of each tread, a line at its height, where no tread nearer the viewer and higher hides it (from
+ * the side, which an elevation draws from either end, all of them). Y goes down from the floor.
+ */
+function profile({ treads, foot }: Flights, view: 'front' | 'back' | 'side'): Primitive[] {
+  const across = (p: Vec2) => (view === 'side' ? p.y : p.x)
+  const spans = treads.map(({ outline: ring, top }) => {
+    const ss = ring.map(across)
+    const ys = ring.map((p) => p.y)
+    return { from: Math.min(...ss), to: Math.max(...ss), top, depth: (Math.min(...ys) + Math.max(...ys)) / 2 }
+  })
+  // Plus 0, so that the floor is at 0 and not at -0.
+  const y = (h: number) => -(foot + h) + 0
+  const marks = [...new Set(spans.flatMap((s) => [s.from, s.to]))].sort((a, b) => a - b)
+  const prims: Primitive[] = []
+  // The outline, a closed shape for each run of the view the stair takes without a break.
+  let run: Vec2[] = []
+  let last: number | null = null
+  const close = (s: number) => {
+    if (run.length === 0) return
+    run.push(pt(s, y(last!)), pt(s, y(0)))
+    prims.push(outline(tidy(run)))
+    run = []
+    last = null
+  }
+  for (let i = 0; i + 1 < marks.length; i++) {
+    const [a, b] = [marks[i], marks[i + 1]]
+    const m = (a + b) / 2
+    const over = spans.filter((s) => s.from <= m && s.to >= m)
+    if (over.length === 0) {
+      close(a)
+      continue
+    }
+    const h = Math.max(...over.map((s) => s.top))
+    if (last === null) run.push(pt(a, y(0)), pt(a, y(h)))
+    else if (h !== last) run.push(pt(a, y(last)), pt(a, y(h)))
+    last = h
+  }
+  close(marks[marks.length - 1])
+  // The edge of each tread, less where one nearer and higher stands in front of it.
+  const nearer = (a: (typeof spans)[number], b: (typeof spans)[number]) => (view === 'front' ? b.depth > a.depth : b.depth < a.depth)
+  for (const tread of spans) {
+    let pieces: [number, number][] = [[tread.from, tread.to]]
+    if (view !== 'side') {
+      for (const other of spans) {
+        if (other === tread || other.top <= tread.top || !nearer(tread, other)) continue
+        pieces = pieces.flatMap(([s0, s1]): [number, number][] => {
+          if (other.to <= s0 || other.from >= s1) return [[s0, s1]]
+          return [
+            [s0, Math.min(s1, other.from)],
+            [Math.max(s0, other.to), s1],
+          ].filter(([p0, p1]) => p1 - p0 > 1) as [number, number][]
+        })
+      }
+    }
+    for (const [s0, s1] of pieces) prims.push(line([pt(s0, y(tread.top)), pt(s1, y(tread.top))]))
+  }
+  return prims
+}
+
+/** What a stair's kind gives of it in 3D and in views, from its flights. */
+function inViews(flights: (props: Record<string, any>) => Flights): Pick<ParametricKind, 'height' | 'solids' | 'stairwell' | 'front' | 'back' | 'side'> {
+  return {
+    height: ({ height }) => atLeast(1, height),
+    solids: (props) => stairSolids(flights(props)),
+    stairwell: (props) => stairwell(flights(props)),
+    front: (props) => profile(flights(props), 'front'),
+    back: (props) => profile(flights(props), 'back'),
+    side: (props) => profile(flights(props), 'side'),
+  }
+}
+
+const footOf = ({ height, goes }: Record<string, any>) => (goes === 'Down' ? -atLeast(1, height) : 0)
+
+function straightFlights(props: Record<string, any>): Flights {
+  const [w, t, n] = [atLeast(1, props.width), atLeast(1, props.tread), count(props.steps)]
+  const rise = rises(props.height, n)
+  return {
+    treads: Array.from({ length: n }, (_, k) => ({ outline: rect(0, -k * t, w, -(k + 1) * t), top: (k + 1) * rise })),
+    layers: Array.from({ length: n }, (_, k) => rect(0, -k * t, w, -n * t)),
+    foot: footOf(props),
+    well: rect(0, 0, w, -n * t),
+    height: atLeast(1, props.height),
+  }
 }
 
 export const straightStair: ParametricKind = {
@@ -51,22 +175,42 @@ export const straightStair: ParametricKind = {
     for (let i = 1; i < n; i++) prims.push(line([pt(0, -i * t), pt(w, -i * t)]))
     return [...prims, ...walkLine([pt(w / 2, -t / 2), pt(w / 2, -n * t + t / 2)], Math.min(w, t) * 0.35)]
   },
-  // Solid, in layers one rise thick, each from its step to the top of the flight: the floor at the
-  // top is one rise over the top step. Each reaches a little down into the one under it: where they
-  // only touched, along an edge longer on one than on the other, the view showed specks through the
-  // join. Going down, the same flight a height lower: its top arrives at this floor.
-  solids({ width, steps, tread, height, goes }) {
-    const [w, t, n, h] = [atLeast(1, width), atLeast(1, tread), count(steps), atLeast(1, height)]
-    const rise = h / (n + 1)
-    const into = Math.min(10, rise / 4)
-    const foot = goes === 'Down' ? -h : 0
-    return Array.from({ length: n }, (_, k) => ({ outline: [pt(0, -k * t), pt(w, -k * t), pt(w, -n * t), pt(0, -n * t)], bottom: foot + Math.max(0, k * rise - into), top: foot + (k + 1) * rise }))
-  },
-  stairwell: ({ width, steps, tread, height, goes }) => {
-    const [w, l] = [atLeast(1, width), count(steps) * atLeast(1, tread)]
-    const outline = [pt(0, 0), pt(w, 0), pt(w, -l), pt(0, -l)]
-    return goes === 'Down' ? { outline, way: 'down', depth: atLeast(1, height) } : { outline, way: 'up' }
-  },
+  ...inViews(straightFlights),
+}
+
+/** Mirrors the points of a stair turning left about the middle of its first flight, `w` wide, as `build` does. */
+const turned = (turn: unknown, w: number) => (ring: Vec2[]) => (turn === 'Left' ? ring.map((p) => pt(w - p.x, p.y)).reverse() : ring)
+
+/**
+ * An L-shaped stair: its first flight up the sheet, `before` treads; a square landing; then the
+ * rest across, to the right (or the left). Its treads, landing included, share the height in one
+ * rise more than there are of them.
+ */
+function lFlights(props: Record<string, any>): Flights {
+  const [w, t] = [atLeast(1, props.width), atLeast(1, props.tread)]
+  const n1 = count(props.before)
+  const n2 = count(props.steps - n1)
+  const top = -n1 * t
+  const end = w + n2 * t
+  const rise = rises(props.height, n1 + 1 + n2)
+  const mirror = turned(props.turn, w)
+  const treads = [
+    ...Array.from({ length: n1 }, (_, k) => rect(0, -k * t, w, -(k + 1) * t)),
+    rect(0, top, w, top - w),
+    ...Array.from({ length: n2 }, (_, i) => rect(w + i * t, top, w + (i + 1) * t, top - w)),
+  ]
+  const layers = [
+    ...Array.from({ length: n1 }, (_, k) => [pt(0, -k * t), pt(w, -k * t), pt(w, top), pt(end, top), pt(end, top - w), pt(0, top - w)]),
+    rect(0, top, end, top - w),
+    ...Array.from({ length: n2 }, (_, i) => rect(w + i * t, top, end, top - w)),
+  ]
+  return {
+    treads: treads.map((ring, j) => ({ outline: mirror(ring), top: (j + 1) * rise })),
+    layers: layers.map((ring) => mirror(tidy(ring))),
+    foot: footOf(props),
+    well: mirror(layers[0]),
+    height: atLeast(1, props.height),
+  }
 }
 
 export const lStair: ParametricKind = {
@@ -74,7 +218,7 @@ export const lStair: ParametricKind = {
   category: 'architecture',
   label: 'Stair, L-shaped',
   description: 'Climbs upward on the sheet, then turns a quarter on a landing.',
-  params: [WIDTH, STEPS(14), { key: 'before', label: 'Steps before turn', type: 'number', default: 7 }, TREAD, TURN],
+  params: [WIDTH, STEPS(14), { key: 'before', label: 'Steps before turn', type: 'number', default: 7 }, TREAD, TURN, RISE, GOES],
   // Up and down, the first flight gains or loses steps; across, the second.
   box: {
     bounds: ({ width, steps, before, tread, turn }) => {
@@ -102,6 +246,39 @@ export const lStair: ParametricKind = {
     prims.push(...walkLine([pt(w / 2, -t / 2), pt(w / 2, top - w / 2), pt(end - t / 2, top - w / 2)], Math.min(w, t) * 0.35))
     return turn === 'Left' ? mirrorAlong(prims, w) : prims
   },
+  ...inViews(lFlights),
+}
+
+/**
+ * A U-shaped stair: its first flight up the sheet, half its treads; a landing across both flights
+ * and the gap between them; then the rest back down the sheet, beside the first.
+ */
+function uFlights(props: Record<string, any>): Flights {
+  const [w, t, g] = [atLeast(1, props.width), atLeast(1, props.tread), atLeast(0, props.gap)]
+  const n1 = count(props.steps / 2)
+  const n2 = count(props.steps - n1)
+  const top = -n1 * t
+  const back = top + n2 * t
+  const far = 2 * w + g
+  const rise = rises(props.height, n1 + 1 + n2)
+  const mirror = turned(props.turn, w)
+  const treads = [
+    ...Array.from({ length: n1 }, (_, k) => rect(0, -k * t, w, -(k + 1) * t)),
+    rect(0, top, far, top - w),
+    ...Array.from({ length: n2 }, (_, i) => rect(w + g, top + i * t, far, top + (i + 1) * t)),
+  ]
+  const layers = [
+    ...Array.from({ length: n1 }, (_, k) => [pt(0, -k * t), pt(w, -k * t), pt(w, top), pt(w + g, top), pt(w + g, back), pt(far, back), pt(far, top - w), pt(0, top - w)]),
+    [pt(0, top), pt(w + g, top), pt(w + g, back), pt(far, back), pt(far, top - w), pt(0, top - w)],
+    ...Array.from({ length: n2 }, (_, i) => [pt(w + g, back), pt(far, back), pt(far, top + i * t), pt(w + g, top + i * t)]),
+  ]
+  return {
+    treads: treads.map((ring, j) => ({ outline: mirror(ring), top: (j + 1) * rise })),
+    layers: layers.map((ring) => mirror(tidy(ring))),
+    foot: footOf(props),
+    well: mirror(tidy(layers[0])),
+    height: atLeast(1, props.height),
+  }
 }
 
 export const uStair: ParametricKind = {
@@ -109,7 +286,7 @@ export const uStair: ParametricKind = {
   category: 'architecture',
   label: 'Stair, U-shaped',
   description: 'Climbs upward on the sheet, turns half on a landing and comes back.',
-  params: [WIDTH, STEPS(16), TREAD, { key: 'gap', label: 'Gap between flights', type: 'number', default: 100, unit: 'length' }, TURN],
+  params: [WIDTH, STEPS(16), TREAD, { key: 'gap', label: 'Gap between flights', type: 'number', default: 100, unit: 'length' }, TURN, RISE, GOES],
   // Up and down, both flights gain or lose a step for each tread; across, the gap between them changes.
   box: {
     bounds: ({ width, steps, tread, gap, turn }) => {
@@ -144,6 +321,38 @@ export const uStair: ParametricKind = {
     prims.push(...walkLine(walk, Math.min(w, t) * 0.35))
     return turn === 'Left' ? mirrorAlong(prims, w) : prims
   },
+  ...inViews(uFlights),
+}
+
+/** The points round a slice of a ring, from `a0` to `a1` degrees, between the radii `inner` (0: from the centre) and `outer`. */
+function slice(inner: number, outer: number, a0: number, a1: number): Vec2[] {
+  const segments = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 6))
+  const centre = pt(0, 0)
+  return [...arcPoints(centre, outer, a0, a1, segments), ...(inner > 0 ? arcPoints(centre, inner, a1, a0, segments) : [centre])]
+}
+
+/**
+ * A spiral stair about its centre: its treads slices of the ring between its column and its edge,
+ * from the bottom of the circle round by its sweep; its column standing the whole height.
+ */
+function spiralFlights(props: Record<string, any>): Flights & { column: number } {
+  const outer = atLeast(1, props.radius)
+  const column = clamp(props.inner, 0, outer * 0.9)
+  const n = count(props.steps)
+  const sweep = clamp(props.sweep, 10, 360)
+  const from = 90
+  const rise = rises(props.height, n)
+  const at = (k: number) => from + (sweep * k) / n
+  // Counter-clockwise, mirrored as `build` mirrors it.
+  const flip = (ring: Vec2[]) => (props.clockwise ? ring : ring.map((p) => pt(-p.x, p.y)).reverse())
+  return {
+    treads: Array.from({ length: n }, (_, k) => ({ outline: flip(slice(column, outer, at(k), at(k + 1))), top: (k + 1) * rise })),
+    layers: Array.from({ length: n }, (_, k) => flip(slice(column, outer, at(k), at(n)))),
+    foot: footOf(props),
+    well: arcPoints(pt(0, 0), outer, 0, 360, 48).slice(0, 48),
+    height: atLeast(1, props.height),
+    column,
+  }
 }
 
 export const spiralStair: ParametricKind = {
@@ -157,6 +366,8 @@ export const spiralStair: ParametricKind = {
     STEPS(14),
     { key: 'sweep', label: 'Sweep angle', type: 'number', default: 300 },
     { key: 'clockwise', label: 'Clockwise', type: 'boolean', default: true },
+    RISE,
+    GOES,
   ],
   // Whichever way it is pulled, its radius follows: it stays round.
   box: {
@@ -184,5 +395,12 @@ export const spiralStair: ParametricKind = {
     const walk = arcPoints(centre, column + (outer - column) * 0.6, from + half, to - half, 64)
     prims.push(...walkLine(walk, (outer - column) * 0.12))
     return clockwise ? prims : prims.map((p) => transformPrimitive(p, { x: 0, y: 0, flipX: true }))
+  },
+  ...inViews(spiralFlights),
+  // Its treads round its column, which stands from its foot to the floor above.
+  solids: (props) => {
+    const flights = spiralFlights(props)
+    const column = flights.column > 0 ? [{ outline: arcPoints(pt(0, 0), flights.column, 0, 360, 24).slice(0, 24), bottom: flights.foot, top: flights.foot + flights.height }] : []
+    return [...stairSolids(flights), ...column]
   },
 }
