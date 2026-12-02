@@ -304,6 +304,9 @@ export const straightStair: ParametricKind = {
   ...inViews(straightFlights),
 }
 
+/** A tread or a landing of a stair that turns, before it is mirrored for a turn to the left. */
+type Tread = { ring: Vec2[]; climb: Vec2; landing?: boolean }
+
 /** Mirrors the points of a stair turning left about the middle of its first flight, `w` wide, as `build` does. */
 const turned = (turn: unknown, w: number) => (ring: Vec2[]) => (turn === 'Left' ? ring.map((p) => pt(w - p.x, p.y)).reverse() : ring)
 
@@ -320,7 +323,7 @@ function lFlights(props: Record<string, any>): Flights {
   const end = w + n2 * t
   const rise = rises(props.height, n1 + 1 + n2)
   const mirror = turned(props.turn, w)
-  const treads = [
+  const treads: Tread[] = [
     ...Array.from({ length: n1 }, (_, k) => ({ ring: rect(0, -k * t, w, -(k + 1) * t), climb: UP })),
     { ring: rect(0, top, w, top - w), climb: UP, landing: true },
     ...Array.from({ length: n2 }, (_, i) => ({ ring: rect(w + i * t, top, w + (i + 1) * t, top - w), climb: pt(1, 0) })),
@@ -392,7 +395,7 @@ function uFlights(props: Record<string, any>): Flights {
   const far = 2 * w + g
   const rise = rises(props.height, n1 + 1 + n2)
   const mirror = turned(props.turn, w)
-  const treads = [
+  const treads: Tread[] = [
     ...Array.from({ length: n1 }, (_, k) => ({ ring: rect(0, -k * t, w, -(k + 1) * t), climb: UP })),
     { ring: rect(0, top, far, top - w), climb: pt(1, 0), landing: true },
     ...Array.from({ length: n2 }, (_, i) => ({ ring: rect(w + g, top + i * t, far, top + (i + 1) * t), climb: pt(0, 1) })),
