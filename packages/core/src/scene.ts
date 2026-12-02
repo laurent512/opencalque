@@ -4,9 +4,10 @@ import { footprintsFor } from './derive/footprint'
 import { roomAt } from './rooms'
 import { wallIndex } from './walls/spatial'
 import { applyTransform, boundsContain, boundsContainPoint, boundsOfPoints, boundsTouch, pointInPolygon, unionBounds, type Bounds, type Vec2 } from './geometry'
-import { drawnSolid, kindOf, nodePrimitives, objectBacking, PAPER_EDGE, PAPER_FILL } from './kinds'
+import { drawnSolid, kindOf, movePatch, nodePrimitives, objectBacking, PAPER_EDGE, PAPER_FILL } from './kinds'
 import { mergedOutlines } from './merge'
-import { distToPrimitive, insidePrimitive, primitiveBounds, primitiveTouches, printedPrims, transformPrimitive, type Primitive } from './primitives'
+import { distToPrimitive, insidePrimitive, primitiveBounds, primitiveTouches, printedPrims, shiftedFrom, transformPrimitive, type Primitive } from './primitives'
+import type { Op } from './ops'
 import type { Registry } from './registry'
 import { NODE_TYPES, type Document, type Node, type NodeOf } from './schema'
 import { hostWall } from './walls/openings'
@@ -28,15 +29,10 @@ export interface SceneItem {
   locked: boolean
   /**
    * Drawn for an earlier state of the drawing and kept, while a gesture is under way, as what is
-   * slow to work out and may wait (the shade of a sun, `SETTLED`) is: drawn again as soon as a scene
-   * is built outside a gesture (`BuildOptions.settling`).
+   * slow to work out and may wait (a table of quantities, `SETTLED`) is: drawn again as soon as a
+   * scene is built outside a gesture (`BuildOptions.settling`).
    */
   stale?: boolean
-  /**
-   * Drawn with what it shows still on its way from a worker (a sun's shade, `BuildOptions.defer`):
-   * never kept, so that every scene built draws it again until it has arrived.
-   */
-  pending?: boolean
   /**
    * Outlines where it is picked up although nothing may be drawn there, never painted: the gap a
    * door or window cuts in its wall (`openingArea`), which an opening drawn as nothing but the
@@ -109,24 +105,23 @@ export interface BuildOptions {
    */
   settling?: boolean
   /**
-   * The editor: what is slow is worked out away from the thread that draws when a worker is there
-   * for it (a sun's shade, `setShadeWorker`), and what is drawn meanwhile shows what it showed
-   * last, its item `pending` and `stale`. Exports and everything outside the editor never set it.
+   * For the editor's canvas: what it can paint quicker than it can be worked out is drawn for it to
+   * paint (a sun's shade, the shadow of each thing painted as one, `Veil`), marked `screen`.
+   * Exports and everything outside the editor never set it, and draw the exact shade.
    */
-  defer?: boolean
+  live?: boolean
 }
 
 export function buildScene(doc: Document, containerId: string, registry: Registry, previous?: { doc: Document; scene: SceneItem[] }, options: BuildOptions = {}): SceneItem[] {
-  return span('scene', () => sceneOf(doc, containerId, registry, previous, options.settling ?? false, options.defer ?? false))
+  return span('scene', () => sceneOf(doc, containerId, registry, previous, options.settling ?? false, options.live ?? false))
 }
 
 /**
- * What is slow to work out and may wait while a gesture is under way (`BuildOptions.settling`): the
- * shade of a sun, worked out from all that is raised, which took half a second a step on a plan of a
- * thousand objects (#66), and a table of quantities, which counts the whole drawing again. They are
- * drawn as they were when the gesture began, and again when it ends.
+ * What is slow to work out and may wait while a gesture is under way (`BuildOptions.settling`): a
+ * table of quantities, which counts the whole drawing again. It is drawn as it was when the gesture
+ * began, and again when it ends. (A sun's shade waited too, until the canvas painted it, #66.)
  */
-const SETTLED = new Set(['sun', 'table'])
+const SETTLED = new Set(['table'])
 
 /**
  * What else in the drawing each type of thing is drawn from, by type: a wall from the walls it
@@ -172,7 +167,40 @@ const REACH = 100
 interface Changes {
   types: Set<string>
   places: { type: string; root: string | null; box: Bounds | null }[]
+  /** How many of what casts shade changed (`CASTING`): walls, dividers, objects placed, rooms. */
+  casting: number
+  /** How many nodes changed. */
+  count: number
 }
+
+/** What casts shade, or makes the ceilings that do: counted by `changesOf`, for `MOST_FOLLOWED`. */
+const CASTING = new Set(['wall', 'divider', 'parametric', 'instance', 'room'])
+
+/**
+ * Whether operations change more of what casts shade than a gesture follows at every step
+ * (`MOST_FOLLOWED`): what waits for its end then (a sun's shade, rooms put in by themselves) does.
+ */
+export function movesMuch(doc: Document, ops: Op[]): boolean {
+  const ids = new Set<string>()
+  for (const op of ops) {
+    const id = op.op === 'update_node' || op.op === 'remove_node' ? op.id : op.op === 'add_node' ? op.node.id : undefined
+    const node = id && doc.nodes[id]
+    if (node && CASTING.has(node.type)) ids.add(node.id)
+    if (ids.size > MOST_FOLLOWED) return true
+  }
+  return false
+}
+
+/**
+ * Past this many of what casts shade changed in one step of a gesture, the sun gives up its shade
+ * until the gesture ends (its item drawn without it, `stale`), and the editor looks for the rooms
+ * the gesture closes only once it ends (`movesMuch`); past this many nodes changed, what moved whole
+ * is drawn by moving its drawing (`shiftedItem`), where it meets what did not move, or a hatch laid
+ * from the drawing's origin, a little off until the gesture ends: its shade follows a few things moved,
+ * at every step, but the whole of a plan moved at once worked out every shadow and every solid
+ * again at each step, a fifth of a second on a plan of a thousand objects (the owner's choice).
+ */
+export const MOST_FOLLOWED = 20
 
 /**
  * The types of the nodes that differ between two states of the drawing, the one before and the
@@ -183,10 +211,14 @@ interface Changes {
 function changesOf(before: Document, after: Document, footprint: (node: Node) => Bounds | null): Changes {
   const types = new Set<string>()
   const places: Changes['places'] = []
+  let casting = 0
+  let count = 0
   const placed = (doc: Document, node: Node) => {
     if (PLACED.has(node.type)) places.push({ type: node.type, root: rootOf(doc, node.parent)?.id ?? null, box: footprint(node) })
   }
   const changed = (was: Node | undefined, now: Node | undefined) => {
+    count++
+    if (CASTING.has((now ?? was)!.type)) casting++
     for (const [doc, node] of [[before, was], [after, now]] as const) {
       if (!node) continue
       types.add(node.type)
@@ -196,11 +228,115 @@ function changesOf(before: Document, after: Document, footprint: (node: Node) =>
   }
   for (const id of Object.keys(after.nodes)) if (before.nodes[id] !== after.nodes[id]) changed(before.nodes[id], after.nodes[id])
   for (const id of Object.keys(before.nodes)) if (!after.nodes[id]) changed(before.nodes[id], undefined)
-  return { types, places: withJoined(after, places, footprint) }
+  return { types, places: withJoined(after, places, footprint), casting, count }
 }
 
-/** Past this many things changed, they count as changed everywhere: nearly everything is drawn again then anyway. */
+/**
+ * How far a node and all it holds moved, whole, between two states of the drawing: the same move
+ * for each (what its kind's `move` would make of it, to a micrometre), and the components it places
+ * the same; nothing when it is the same in all but being another object (kept then, `stale` as one
+ * moved is); null when nothing of it changed, or it changed otherwise.
+ */
+function translationOf(before: Document, after: Document, id: string): Vec2 | null {
+  // Only what changed moved: one left as it was is drawn again by what it is drawn from (`keepsItem`).
+  const d = movedBy(before, after, id, 0)
+  return d && shiftedWhole(before, after, id, d, 0) ? d : null
+}
+
+/** The move of the first node, of `id` and what it holds, that changed: guessed from where it is, then checked by `shiftedWhole`. */
+function movedBy(before: Document, after: Document, id: string, depth: number): Vec2 | null {
+  const [was, now] = [before.nodes[id] as Record<string, unknown> | undefined, after.nodes[id] as Record<string, unknown> | undefined]
+  if (!was || !now || depth > 32) return null
+  if (was !== now) {
+    const point = (node: Record<string, unknown>): Vec2 | null => {
+      if (node.a && typeof node.a === 'object') return node.a as Vec2
+      if (typeof node.x === 'number' && typeof node.y === 'number') return { x: node.x, y: node.y }
+      if (typeof node.cx === 'number' && typeof node.cy === 'number') return { x: node.cx, y: node.cy }
+      if (Array.isArray(node.points) && node.points.length > 0) return node.points[0] as Vec2
+      return null
+    }
+    const [p, q] = [point(was), point(now)]
+    if (p && q) return { x: q.x - p.x, y: q.y - p.y }
+  }
+  for (const child of childrenOf(after, id)) {
+    const d = movedBy(before, after, child.id, depth + 1)
+    if (d) return d
+  }
+  return null
+}
+
+function shiftedWhole(before: Document, after: Document, id: string, d: Vec2, depth: number): boolean {
+  const [was, now] = [before.nodes[id], after.nodes[id]]
+  if (!was || !now || was.type !== now.type || depth > 32) return false
+  if (was !== now && !nearlyEqual({ ...was, ...movePatch(was, d) }, now)) return false
+  if (now.type === 'instance' && before.nodes[now.component] !== after.nodes[now.component]) return false
+  const [held, holds] = [childrenOf(before, id), childrenOf(after, id)]
+  return held.length === holds.length && holds.every((child, i) => child.id === held[i].id && shiftedWhole(before, after, child.id, d, depth + 1))
+}
+
+/** Whether two values are the same, their numbers within a micrometre: a move made from the last step is a sum the move from the start was not. */
+function nearlyEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-3
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) return false
+  const keys = Object.keys(a)
+  if (keys.length !== Object.keys(b).length) return false
+  return keys.every((key) => nearlyEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]))
+}
+
+/** An item of the scene moved by `d`, all it draws and is picked by with it, marked `stale`. */
+function shiftedItem(item: SceneItem, node: Node, d: Vec2): SceneItem {
+  const by = { x: d.x, y: d.y }
+  const box = (b: Bounds) => ({ minX: b.minX + d.x, minY: b.minY + d.y, maxX: b.maxX + d.x, maxY: b.maxY + d.y })
+  return {
+    ...item,
+    node,
+    prims: item.prims.map((prim) => {
+      const moved = transformPrimitive(prim, by)
+      shiftedFrom.set(moved, { from: prim, by })
+      return moved
+    }),
+    bounds: item.bounds && box(item.bounds),
+    ...(item.reach ? { reach: box(item.reach) } : {}),
+    ...(item.area ? { area: item.area.map((ring) => ring.map((p) => ({ x: p.x + d.x, y: p.y + d.y }))) } : {}),
+    stale: true,
+  }
+}
+
+/**
+ * Past this many things changed, they count as one change on each page, the box round all of them
+ * (`wholeBox`): what lies outside it (another floor drawn beside the one moved) is kept, as it is
+ * when fewer change, and looking at each change for each item would cost more than drawing again.
+ */
 const MOST_PLACES = 200
+
+/**
+ * The changes of a page as one: of each type that changed, the box round all of them, grown by the
+ * walls that meet it (those are drawn from the outlines of walls in it), as `withJoined` does for
+ * each change; anywhere when one of them is (a footprint not known).
+ */
+function wholeBox(after: Document, places: Changes['places'], footprint: (node: Node) => Bounds | null): Changes['places'] {
+  const out: Changes['places'] = []
+  for (const root of new Set(places.map((place) => place.root))) {
+    const here = places.filter((place) => place.root === root)
+    let box: Bounds | null = null
+    let anywhere = root === null
+    for (const place of here) {
+      if (!place.box) anywhere = true
+      else box = unionBounds(box, place.box)
+    }
+    if (!anywhere && box && root && after.nodes[root]) {
+      const near = grown(box, REACH)
+      for (const wall of wallIndex(after, root).walls) {
+        const place = footprint(wall)
+        if (place && boundsTouch(place, near)) box = unionBounds(box, place)
+      }
+    }
+    const types = new Set([...here.map((place) => place.type), 'wall'])
+    for (const type of types) out.push({ type, root, box: anywhere ? null : box })
+  }
+  return out
+}
 
 /**
  * The changes, and the walls that meet what changed: a wall is drawn from the outlines of the
@@ -209,7 +345,7 @@ const MOST_PLACES = 200
  * changed where they stand, once each.
  */
 function withJoined(after: Document, places: Changes['places'], footprint: (node: Node) => Bounds | null): Changes['places'] {
-  if (places.length > MOST_PLACES) return [...new Set(places.map((place) => place.type))].map((type) => ({ type, root: null, box: null }))
+  if (places.length > MOST_PLACES) return wholeBox(after, places, footprint)
   const joined: Changes['places'] = []
   const added = new Set<string>()
   for (const root of new Set(places.map((place) => place.root))) {
@@ -282,38 +418,38 @@ function reachOf(before: Document, node: Node, drawn: Bounds | null, footprint: 
 /** Whether all but the nodes of two states of the drawing are the same: settings, layers, styles, materials, colours. */
 const sameSettings = (before: Document, after: Document) => [...Object.keys(after), ...Object.keys(before)].every((key) => key === 'nodes' || (before as Record<string, unknown>)[key] === (after as Record<string, unknown>)[key])
 
-function sceneOf(doc: Document, containerId: string, registry: Registry, previous: { doc: Document; scene: SceneItem[] } | undefined, settling: boolean, defer: boolean): SceneItem[] {
-  const ctx = { doc, registry, depth: 0 }
+function sceneOf(doc: Document, containerId: string, registry: Registry, previous: { doc: Document; scene: SceneItem[] } | undefined, settling: boolean, live: boolean): SceneItem[] {
+  const ctx = { doc, registry, depth: 0, live }
   // Kept only on the same page or group as it was: locked or hidden since, what it holds is not.
   const before = previous && previous.doc.nodes[containerId] === doc.nodes[containerId] && sameSettings(previous.doc, doc) ? new Map(previous.scene.map((item) => [item.id, item])) : undefined
   const footprint = footprintsFor(registry)
-  const changes: Changes = before ? changesOf(previous!.doc, doc, footprint) : { types: new Set<string>(), places: [] }
+  const changes: Changes = before ? changesOf(previous!.doc, doc, footprint) : { types: new Set<string>(), places: [], casting: 0, count: 0 }
+  // Much moved at once during a gesture: what moved whole is its drawing moved (`shiftedItem`), drawn again once it ends.
+  const much = settling && changes.count > MOST_FOLLOWED
+  // Much moved at once during a gesture: the sun draws no shade until it ends.
+  const shadeless = settling && changes.casting > MOST_FOLLOWED
   const root = rootOf(doc, containerId)?.id ?? null
   // Each thing measured by its type (`draw wall`, `draw group`…), what it holds within it.
   const items = childrenOf(doc, containerId)
     .filter((node) => isVisible(doc, node))
     .map((node) => {
-      // One waiting for what it shows is drawn again until that has arrived.
-      const kept = before?.get(node.id)?.pending ? undefined : before?.get(node.id)
+      const kept = before?.get(node.id)
       // A stale item is kept only while the gesture lasts.
       if (kept && (settling || !kept.stale) && keepsItem(previous!.doc, doc, node, changes, root, kept.bounds, footprint)) {
         count('scene: kept as it was')
         return kept
       }
-      const waits = settling && SETTLED.has(node.type)
-      if (kept && waits && previous!.doc.nodes[node.id] === node) {
+      if (kept && settling && SETTLED.has(node.type) && previous!.doc.nodes[node.id] === node) {
         count('scene: kept while a gesture is under way')
         return kept.stale ? kept : { ...kept, stale: true }
       }
-      // Itself changed while it waits (a sun moved, or turned to another hour): drawn again from what
-      // was worked out before the gesture, and again once it ends.
-      let pending = false
-      const own = defer ? { ...ctx, defer: true, pending: () => void (pending = true) } : ctx
-      const drawn = () => (waits ? { ...itemOf(node, doc, registry, nodePrimitives(node, { ...own, settling: true })), stale: true } : itemOf(node, doc, registry, nodePrimitives(node, own)))
-      const draw = () => {
-        const item = drawn()
-        return pending ? { ...item, stale: true, pending: true } : item
+      if (shadeless && node.type === 'sun') return { ...itemOf(node, doc, registry, nodePrimitives(node, { ...ctx, shadeless: true })), stale: true }
+      const d = much && kept ? translationOf(previous!.doc, doc, node.id) : null
+      if (kept && d) {
+        count('scene: moved whole')
+        return d.x === 0 && d.y === 0 ? { ...kept, node, stale: true } : shiftedItem(kept, node, d)
       }
+      const draw = () => itemOf(node, doc, registry, nodePrimitives(node, ctx))
       return profiling() ? span(`draw ${node.type}`, draw) : draw()
     })
   // The marks of the views shown on other pages that look at this one: on top, to be found.

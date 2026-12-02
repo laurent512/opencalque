@@ -1,10 +1,9 @@
 import { keepScene, keptScene } from '../scenes'
-import { onShadeArrived, shadeVersion } from '../shade'
 import { span } from '@opencalque/core'
 import { useWindows } from '../windows'
 import { stopBrowsing } from '../actions/instances'
 import { zoomToViewPicture } from '../actions/view'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { type NodeOf, type Primitive, type SceneItem, boundsContainPoint, depthOf, dist, elevationItemsOf, elevationSides, elevationSplits, lookedAt, viewScale, rootOf, seenArea, shownInElevations, gridlineBubbles, wallEndState, boundsFrame, buildScene, connectedWalls, roomBounds, frameContains, frameGrips, hitTest, kindOf, modifierKind, modifierParams, newId, placedScene, resizeFrame, sceneAfterViewpoints, rotate, sceneBounds, turnedBox, wallEdgeLines, wallLength, wallMiddle } from '@opencalque/core'
 import { t } from '../i18n'
 import { finishTextEdit, zoomToFit } from '../actions'
@@ -90,10 +89,8 @@ export function CanvasView() {
   }, [])
 
   const extensionsVersion = useExtensions((s) => s.version)
-  // While a gesture is under way, what may wait (a sun's shade) is drawn as it was when it began, and again once it ends.
+  // While a gesture is under way, what may wait (a table of quantities) is drawn as it was when it began, and again once it ends.
   const settlingNow = useStore((s) => s.base !== null)
-  // A sun's shade worked out by the worker (`shade.ts`) has arrived: built again to show it.
-  const shades = useSyncExternalStore(onShadeArrived, shadeVersion)
   // Built anew for each drawing, but for one where only viewpoints changed: dragging the view of one changes it at every step.
   const built = useRef<{ doc: typeof doc; scope: string; version: number; scene: ReturnType<typeof buildScene> } | null>(null)
   const scene = useMemo(() => {
@@ -101,11 +98,11 @@ export function CanvasView() {
     // Kept already when something else on screen needed it first (`scenes.ts`); kept for them otherwise.
     const kept = keptScene(doc, scope) ?? (last && last.scope === scope && last.version === extensionsVersion ? sceneAfterViewpoints(last.doc, last.scene, doc, scope, registry) : null)
     // What did not change since the last scene is taken from it (`keepsItem`): a drag redraws what it moves.
-    const made = kept ?? buildScene(doc, scope, registry, last && last.scope === scope && last.version === extensionsVersion ? { doc: last.doc, scene: last.scene } : undefined, { settling: settlingNow, defer: true })
+    const made = kept ?? buildScene(doc, scope, registry, last && last.scope === scope && last.version === extensionsVersion ? { doc: last.doc, scene: last.scene } : undefined, { settling: settlingNow, live: true })
     keepScene(doc, scope, made)
     built.current = { doc, scope, version: extensionsVersion, scene: made }
     return made
-  }, [doc, scope, extensionsVersion, settlingNow, shades])
+  }, [doc, scope, extensionsVersion, settlingNow])
   // A component being edited is drawn as it is where it is placed, its unfilled shapes backed with white.
   const shown = useMemo(() => placedScene(doc, scope, scene), [doc, scope, scene])
   // Inside a group or a component, the rest of the drawing faded around it, as the preferences say.

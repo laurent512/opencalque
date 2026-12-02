@@ -273,37 +273,3 @@ test('desktop: the app gives the command that makes it a server, and that comman
     } catch {}
   }
 })
-
-test("desktop: the sun's shade is worked out by a worker, which the app's pages can start", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), 'opencalque-e2e-'))
-  const file = join(scratch, 'sun.opencalque')
-  writeFileSync(
-    file,
-    JSON.stringify({
-      format: 'opencalque',
-      version: 9,
-      id: 'doc_sun',
-      name: 'Sun',
-      unit: 'mm',
-      layers: { layer_1: { id: 'layer_1', name: 'Layer 1', order: 'a0' } },
-      nodes: {
-        page_1: { id: 'page_1', type: 'page', name: 'Page 1', parent: null, order: 'a0' },
-        w: { id: 'w', type: 'wall', parent: 'page_1', order: 'a1', a: { x: 0, y: 0 }, b: { x: 4000, y: 0 }, thickness: 200 },
-        sun: { id: 'sun', type: 'sun', parent: 'page_1', order: 'a2', x: -3000, y: 1500, date: '2026-06-21', time: '15:00' },
-      },
-    }),
-  )
-  const env = { ...process.env } as Record<string, string>
-  delete env.ELECTRON_RUN_AS_NODE
-  const app = await electron.launch({ args: [APP, `--user-data-dir=${join(scratch, 'profile')}`, file], env, cwd: APP })
-  try {
-    const page = await app.firstWindow()
-    // The pages are loaded from the disk, where a browser may refuse a worker: it must start there.
-    await expect(page.locator('html')).toHaveAttribute('data-shade', 'worker', { timeout: 30_000 })
-  } finally {
-    await app.close()
-    try {
-      rmSync(scratch, { recursive: true, force: true, maxRetries: 4, retryDelay: 250 })
-    } catch {}
-  }
-})

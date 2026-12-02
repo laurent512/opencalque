@@ -1,7 +1,6 @@
 import { buildScene, type Document, type SceneItem } from '@opencalque/core'
 import { registry, useExtensions } from './extensions'
 import { useStore } from './store'
-import { shadeVersion } from './shade'
 
 /**
  * The scene of what is shown, built once for each state of the drawing and shared by everything on
@@ -11,17 +10,16 @@ import { shadeVersion } from './shade'
  * step of a drag on a plan with views.
  *
  * While a gesture is under way (`settling`), what may wait keeps what it drew when the gesture
- * began (a sun's shade, `BuildOptions.settling`); a scene built then is kept apart from one built
- * after, for the same drawing, as the drawing the gesture ends with is the last one it showed. A
- * sun's shade is worked out by a worker (`shade.ts`), and the scene built again when it arrives.
+ * began (a table of quantities, `BuildOptions.settling`); a scene built then is kept apart from one built
+ * after, for the same drawing, as the drawing the gesture ends with is the last one it showed. It
+ * is built `live`: a sun's shade is the shadow of each thing, painted as one by the canvas.
  */
 const kept = new WeakMap<Document['nodes'], Map<string, SceneItem[]>>()
 
 /** Whether a gesture is under way: a drag, a value dragged in a field, a text being typed. */
 export const settling = (): boolean => useStore.getState().base !== null
 
-// A shade arrived from the worker since (`shade.ts`): built again, to show it.
-const key = (scope: string) => `${scope} ${useExtensions.getState().version} ${shadeVersion()}${settling() ? ' settling' : ''}`
+const key = (scope: string) => `${scope} ${useExtensions.getState().version}${settling() ? ' settling' : ''}`
 
 /** The last scene kept, which a scene built here is brought up to date from. */
 let last: { doc: Document; scope: string; version: number; scene: SceneItem[] } | null = null
@@ -34,7 +32,7 @@ export function sceneOf(doc: Document, scope: string): SceneItem[] {
   if (!scene) {
     const version = useExtensions.getState().version
     const previous = last && last.scope === scope && last.version === version ? { doc: last.doc, scene: last.scene } : undefined
-    byScope.set(key(scope), (scene = buildScene(doc, scope, registry, previous, { settling: settling(), defer: true })))
+    byScope.set(key(scope), (scene = buildScene(doc, scope, registry, previous, { settling: settling(), live: true })))
     last = { doc, scope, version, scene }
   }
   return scene

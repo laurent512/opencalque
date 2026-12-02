@@ -132,8 +132,6 @@ test('puts down a sun beside a plan, sets its day and hour, shades the plan and 
   await expect.poll(() => shaded(page, at(4300, -1800), at(5500, -300))).toBeGreaterThan(40)
   expect(await shaded(page, at(-1500, 3300), at(-300, 4500))).toBeLessThan(10)
   await page.screenshot({ path: 'test-results/sun-plan.png' })
-  // Worked out by the worker, away from the thread that draws (`shade.ts`), not at once on it.
-  await expect(page.locator('html')).toHaveAttribute('data-shade', 'worker')
 
   // North turned to the right on the page: the shade goes round with it, to the south-east.
   await objectRows(page).filter({ hasText: /^Sun / }).click()

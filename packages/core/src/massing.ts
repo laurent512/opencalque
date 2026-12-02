@@ -1,4 +1,4 @@
-import { leavesOf } from './document'
+import { childrenOf, leavesOf } from './document'
 import { applyTransform, inverseTransform, boundsOfPoints, boundsTouch, dist, distToSegment, mid, norm, pointInPolygon, scale, sub, add, type Bounds, type Vec2 } from './geometry'
 import { convexHull, DEFAULT_WALL_HEIGHT, heightOf, heightsOf, outlineOf, shownOnPlan } from './elevation'
 import { nodePrimitives } from './kinds'
@@ -8,8 +8,9 @@ import { roomAt, roomRegions, type Region } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
 import { heightAboveFloor, heightInPlace, mountOf, propsInPlace } from './walls/mount'
 import { hostWall, openingSpan, wallOpenings } from './walls/openings'
-import { wallParts } from './walls/outline'
-import { wallsIn } from './walls/spatial'
+import { readWallAndNear, wallParts } from './walls/outline'
+import { current, wallsIn } from './walls/spatial'
+import { derivedFor, query } from './derive'
 
 /*
  * The plan raised to its heights, as plain solids: what a viewpoint (`camera.ts`) looks at. Nothing
@@ -102,7 +103,7 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
   }
   // A ceiling over each room, as high as the highest wall, so that what is seen from inside is closed.
   const ceiling = walls.length > 0 ? Math.max(...walls.map((wall) => heightOf(doc, wall))) : DEFAULT_WALL_HEIGHT
-  for (const wall of walls) solids.push(...wallSolids(doc, wall, registry))
+  for (const wall of walls) solids.push(...(current(doc, wall) ? derivedFor(doc, registry).get(solidsOfWall, wall.id) : wallSolids(doc, wall, registry)))
   // What a stair cuts out of the ceiling it goes up through, on the plan; one going down through the
   // floor has walls round its opening down to the floor below, and that floor at their foot.
   const throughCeiling: Vec2[][] = []
@@ -156,7 +157,7 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
     // Each a little larger than its room, into the walls around it, so that two rooms with no wall
     // between them have no crack between their ceilings; open where a stair in the room goes up.
     const holes = [...region.holes, ...throughCeiling.filter((cut) => pointInPolygon(centreOf(cut), region.outline) && !region.holes.some((hole) => pointInPolygon(centreOf(cut), hole)))]
-    const outline = grown(region.outline, CEILING_REACH)
+    const outline = ceilingOutline(region.outline)
     // As high as the highest of the walls round it, whose faces it reaches into: a taller wing, or a
     // garden wall, elsewhere on the page leaves no gap over the walls of this room for light to come through.
     const box = boundsOfPoints(outline)
@@ -165,6 +166,14 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
     solids.push({ node, role: 'ceiling', outline, ...(holes.length > 0 ? { holes } : {}), bottom: height, top: height + SLAB })
   }
   return solids
+}
+
+/** A ceiling's outline (`massing`), by the outline of the space it is over: the same while the space is (`roomRegions` keeps them), and the shade cast by it with it. */
+const ceilingOutlines = new WeakMap<Vec2[], Vec2[]>()
+function ceilingOutline(space: Vec2[]): Vec2[] {
+  let outline = ceilingOutlines.get(space)
+  if (!outline) ceilingOutlines.set(space, (outline = grown(space, CEILING_REACH)))
+  return outline
 }
 
 const centreOf = (points: Vec2[]): Vec2 => ({ x: points.reduce((sum, p) => sum + p.x, 0) / points.length, y: points.reduce((sum, p) => sum + p.y, 0) / points.length })
@@ -236,6 +245,14 @@ function segmentsApart(a: Vec2, b: Vec2, c: Vec2, d: Vec2): number {
  * A wall as its solid stretches, each as high as the wall, and over and under each door or window
  * between them, the wall above its top and below its sill; in a window, its glass.
  */
+/**
+ * The solids of a wall of the drawing (`wallSolids`), kept while nothing it is raised from changes:
+ * what its outline is drawn from (`readWallAndNear`), its page's height for walls, and the doors and
+ * windows in it, which stand where it does. Raising the plan at each step of a drag worked out the
+ * joints of every wall again, which was most of raising it.
+ */
+const solidsOfWall = query<string, Solid[], Registry>('solids of a wall', (r, id) => wallSolids(r.untracked(), readWallAndNear(r, id), r.env))
+
 function wallSolids(doc: Document, wall: NodeOf<'wall'>, registry: Registry): Solid[] {
   const height = heightOf(doc, wall)
   const { pieces } = wallParts(wall, doc, registry)
@@ -348,13 +365,41 @@ const MOST_SLABS = 400
 const raisedObjects = new WeakMap<object, { registry: Registry; version: number; tall: number | null; solids: Solid[] }>()
 
 function objectSolids(doc: Document, node: NodeOf<'instance'> | NodeOf<'parametric'>, registry: Registry): Solid[] {
-  const kind = node.type === 'parametric' ? registry.parametric.get(node.kind) : undefined
+  if (node.type === 'instance') return placedSolids(doc, node, registry)
+  const kind = registry.parametric.get(node.kind)
   if (!kind || kind.opening) return raiseObject(doc, node, registry, kind)
   const tall = heightInPlace(doc, node, registry)
   const kept = raisedObjects.get(node)
   if (kept && kept.registry === registry && kept.version === registry.version && kept.tall === tall) return kept.solids
   const solids = raiseObject(doc, node, registry, kind)
   raisedObjects.set(node, { registry, version: registry.version, tall, solids })
+  return solids
+}
+
+/**
+ * The solids of a component placed, kept while it, all its component holds and the layers are the
+ * very same objects (what it is raised from), so that its shade is not worked out again at each
+ * step of a drag of something else.
+ */
+const placementsRaised = new WeakMap<Node, { registry: Registry; version: number; layers: Document['layers']; held: Node[]; solids: Solid[] }>()
+
+function placedSolids(doc: Document, node: NodeOf<'instance'>, registry: Registry): Solid[] {
+  const held: Node[] = []
+  const hold = (id: string, depth: number) => {
+    const holder = doc.nodes[id]
+    if (!holder || depth > 8) return
+    held.push(holder)
+    for (const child of childrenOf(doc, id)) {
+      held.push(child)
+      if (child.type === 'group') hold(child.id, depth + 1)
+      if (child.type === 'instance') hold(child.component, depth + 1)
+    }
+  }
+  hold(node.component, 0)
+  const kept = placementsRaised.get(node)
+  if (kept && kept.registry === registry && kept.version === registry.version && kept.layers === doc.layers && kept.held.length === held.length && kept.held.every((one, i) => one === held[i])) return kept.solids
+  const solids = raiseObject(doc, node, registry, undefined)
+  placementsRaised.set(node, { registry, version: registry.version, layers: doc.layers, held, solids })
   return solids
 }
 
@@ -399,13 +444,30 @@ function raiseObject(doc: Document, node: NodeOf<'instance'> | NodeOf<'parametri
  * Seen `from` a point, what is to be seen from one side of the wall only (`side`) is left out from
  * the other: a leaf opened away from the viewpoint.
  */
+/**
+ * The solids of doors and windows, by the opening and the thickness of the wall it is in, which is
+ * all they are made from (seen from nowhere in particular): the same ones from one state of the
+ * drawing to the next, so that their shade is not worked out again when something else moved.
+ */
+const openingsRaised = new WeakMap<Node, { registry: Registry; version: number; thickness: number; solids: Solid[] }>()
+
 function openingSolids(doc: Document, node: NodeOf<'parametric'>, registry: Registry, from?: Vec2): Solid[] {
   const kind = registry.parametric.get(node.kind)
   const wall = kind?.solids && hostWall(doc, node, registry)
   if (!kind?.solids || !wall) return []
+  if (from) return raiseOpening(node, registry, kind, wall.thickness, from)
+  const kept = openingsRaised.get(node)
+  if (kept && kept.registry === registry && kept.version === registry.version && kept.thickness === wall.thickness) return kept.solids
+  const solids = raiseOpening(node, registry, kind, wall.thickness)
+  openingsRaised.set(node, { registry, version: registry.version, thickness: wall.thickness, solids })
+  return solids
+}
+
+function raiseOpening(node: NodeOf<'parametric'>, registry: Registry, kind: ParametricKind, thickness: number, from?: Vec2): Solid[] {
+  if (!kind.solids) return []
   let slabs: KindSolid[] = []
   try {
-    slabs = kind.solids(registry.resolveProps(kind, node.props), { wallThickness: wall.thickness }).slice(0, MOST_SLABS)
+    slabs = kind.solids(registry.resolveProps(kind, node.props), { wallThickness: thickness }).slice(0, MOST_SLABS)
   } catch {
     return []
   }

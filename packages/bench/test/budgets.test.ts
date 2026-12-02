@@ -11,14 +11,17 @@ import { drag, scenariosOf, syntheticPlan } from '../src'
  * Before stage 3, every step worked out the shade (a sun was drawn from every object) and drew
  * again every wall, room and object (they were drawn from every object placed): 79 items for an
  * object dragged. They are now drawn again where something they are drawn from changed, and the
- * shade waits for the release.
+ * screen paints the shade from the shadow of each thing (`live`): no exact shade is worked out,
+ * neither during the gesture nor at its release. Each step draws the sun again, one item more than
+ * when the shade waited for the release: what is raised can be anything a component holds, so a
+ * sun is drawn from every type, and finds its plan raised the same when nothing raised changed.
  */
 const BUDGETS: Record<string, { itemsDrawn: number; shades: number; releaseShades: number; needs: string }> = {
-  'drag a dimension': { itemsDrawn: 1, shades: 0, releaseShades: 0, needs: 'the dimension, and no shade: a dimension casts none' },
-  'drag an object': { itemsDrawn: 6, shades: 0, releaseShades: 1, needs: 'the object, the rooms it stands in and the walls near it; the shade once released' },
-  'drag a wall': { itemsDrawn: 28, shades: 0, releaseShades: 1, needs: 'the wall, the walls joined to it and to those, the doors in them and the rooms beside them' },
-  'drag a group': { itemsDrawn: 4, shades: 0, releaseShades: 1, needs: 'the group and what stands near what it holds; the shade once released' },
-  'drag everything': { itemsDrawn: 91, shades: 0, releaseShades: 1, needs: 'everything, the sun drawn where it is with the shade it had; the shade once released' },
+  'drag a dimension': { itemsDrawn: 2, shades: 0, releaseShades: 0, needs: 'the dimension, and the sun, whose plan is raised again to find it the same' },
+  'drag an object': { itemsDrawn: 7, shades: 0, releaseShades: 0, needs: 'the object, the rooms it stands in and the walls near it; the shade painted, never worked out' },
+  'drag a wall': { itemsDrawn: 29, shades: 0, releaseShades: 0, needs: 'the wall, the walls joined to it and to those, the doors in them and the rooms beside them' },
+  'drag a group': { itemsDrawn: 5, shades: 0, releaseShades: 0, needs: 'the group and what stands near what it holds; the shade painted, never worked out' },
+  'drag everything': { itemsDrawn: 91, shades: 0, releaseShades: 0, needs: 'everything, the sun drawn where it is with the shade it had; the shade painted, never worked out' },
 }
 
 describe('a step of a gesture on six flats with a sun', () => {

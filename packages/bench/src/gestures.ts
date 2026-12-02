@@ -1,4 +1,4 @@
-import { applyEdit, buildScene, childrenOf, moveOps, openingSpan, pagesOf, roomsAfterEdit, setProfiling, takeMeasures, wallFollowOps, type Document, type Node, type Registry, type SceneItem } from '@opencalque/core'
+import { applyEdit, buildScene, childrenOf, leavesOf, moveOps, movesMuch, openingSpan, pagesOf, roomsAfterEdit, setProfiling, takeMeasures, wallFollowOps, type Document, type Node, type Op, type Registry, type SceneItem } from '@opencalque/core'
 
 /*
  * Gestures replayed as the editor makes them, step by step, measured: the time of a step, and the
@@ -27,14 +27,16 @@ export interface Measured {
  * as it was when the drag began, the operations that move them and stretch the walls joined to
  * them, applied with what follows (`applyEdit`), the rooms the edit would put in by themselves
  * looked for (not added: the editor would add them once, where the drag closed a space), and the
- * scene built from the one of the step before with the gesture under way (`settling`), as the
- * canvas does; then the release, the scene of the last step built again without it.
+ * scene built from the one of the step before with the gesture under way (`settling`) and for the
+ * screen (`live`: a sun's shade painted, not worked out), as the canvas does; then the release, the
+ * scene of the last step built again without the gesture.
  */
 export function drag(doc: Document, nodes: Node[], registry: Registry, steps = 10): Measured {
   const page = pageOf(doc, nodes)
-  let previous: { doc: Document; scene: SceneItem[] } = { doc, scene: buildScene(doc, page, registry) }
+  let previous: { doc: Document; scene: SceneItem[] } = { doc, scene: buildScene(doc, page, registry, undefined, { live: true }) }
   const times: number[] = []
   let itemsDrawn = 0
+  let roomsAtRelease: { doc: Document; ops: Op[] } | null = null
   let shades = 0
   const spans = new Map<string, number>()
   setProfiling(true)
@@ -45,8 +47,10 @@ export function drag(doc: Document, nodes: Node[], registry: Registry, steps = 1
       const d = { x: step * 50, y: step * 20 }
       const ops = [...nodes.flatMap((node) => moveOps(doc, node, d)), ...wallFollowOps(doc, nodes, d, registry)]
       const done = applyEdit(doc, ops, registry)
-      roomsAfterEdit(doc, done.doc, page, done.ops)
-      previous = { doc: done.doc, scene: buildScene(done.doc, page, registry, previous, { settling: true }) }
+      // As the editor: rooms looked for at each step, or once at the release when much moves at once.
+      if (!movesMuch(doc, done.ops)) roomsAfterEdit(doc, done.doc, page, done.ops)
+      else roomsAtRelease = done
+      previous = { doc: done.doc, scene: buildScene(done.doc, page, registry, previous, { settling: true, live: true }) }
       times.push(performance.now() - start)
       const measured = takeMeasures()
       for (const span of measured.spans) {
@@ -61,7 +65,8 @@ export function drag(doc: Document, nodes: Node[], registry: Registry, steps = 1
   }
   setProfiling(true)
   const released = performance.now()
-  buildScene(previous.doc, page, registry, previous)
+  if (roomsAtRelease) roomsAfterEdit(doc, roomsAtRelease.doc, page, roomsAtRelease.ops)
+  buildScene(previous.doc, page, registry, previous, { live: true })
   const release = performance.now() - released
   const releaseShades = takeMeasures().counts.get('sun: shade worked out') ?? 0
   setProfiling(false)
@@ -94,7 +99,7 @@ export interface Scenario {
 
 /**
  * What to drag on any drawing, chosen on the page that holds the most: a dimension, an object that
- * is not a door or a window, a wall, a group, and everything on the page at once.
+ * is not a door or a window, a wall, the group that holds the most, and everything on the page at once.
  */
 export function scenariosOf(doc: Document, registry: Registry): Scenario[] {
   const page = pagesOf(doc).sort((a, b) => childrenOf(doc, b.id).length - childrenOf(doc, a.id).length)[0]
@@ -107,7 +112,8 @@ export function scenariosOf(doc: Document, registry: Registry): Scenario[] {
     ...first((node) => node.type === 'dimension', 'drag a dimension'),
     ...first((node) => node.type === 'parametric' && openingSpan(node, registry) === null, 'drag an object'),
     ...first((node) => node.type === 'wall', 'drag a wall'),
-    ...first((node) => node.type === 'group', 'drag a group'),
+    // The group holding the most: a floor of a plan, as a whole.
+    ...[...top.filter((node) => node.type === 'group')].sort((a, b) => leavesOf(doc, b.id).length - leavesOf(doc, a.id).length).slice(0, 1).map((node) => ({ name: 'drag a group', nodes: [node] })),
     { name: 'drag everything', nodes: top },
   ]
 }

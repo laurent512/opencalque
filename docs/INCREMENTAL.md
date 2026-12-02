@@ -66,7 +66,7 @@ Each can be released alone, and is measured before and after.
 | 1 | The engine: queries, revisions, footprints, early stop, check, property test | its tests pass | done |
 | 2 | The indexes as queries: tree, walls, openings, fixtures on walls, outlines of walls, rooms | none is made again from nothing at a step that leaves its page alone | started: places, footprints of objects placed, the outlines of walls |
 | 3 | The items of the scene as queries; `DRAWN_FROM` and `keepsItem` removed | a sofa dragged draws again the sofa and the walls it meets | done by place, not yet as queries (3a, below) |
-| 4 | Settled queries: the shade, rooms put in by themselves, tables, views; then the worker | #66: a drag on a drawing with a sun as quick as without | done for the shade and tables (4a), the shade worked out by a worker (4b); rooms and views to do |
+| 4 | Settled queries: the shade, rooms put in by themselves, tables, views; then the worker | #66: a drag on a drawing with a sun as quick as without | tables wait (4a); the shade painted on the screen (4c), which made the worker of 4b needless; rooms and views to do |
 | 5 | The scene filed by place, for painting, picking and snapping | picking and snapping cost what is under the pointer | |
 
 ### Stage 0, what there is
@@ -124,6 +124,20 @@ The shade of a sun and a table of quantities keep what they drew while a gesture
 ### Stage 4b: the shade worked out by a worker
 
 Turning a sun to another hour asks for a new shade at every step, which waiting for the end of the gesture cannot help: on the drawing of #66 each step stopped the app for half a second (reported once 4a was in). The shade is now worked out by a worker (ARCHITECTURE, "The sun"). It needs no copy of the drawing kept by operations, as the design above thought: what casts the shade is plain numbers (`ShadeInput`), handed to the worker when it changes, and the geometry (`shadeOf`) needs nothing else. The editor draws on meanwhile with the shade it had, and again when the new one arrives. Measured in Chromium on that drawing: dragging the sun through its day, frames of 14 ms (42 ms at most nine times in ten, 55 ms at worst); ten hours typed one after the other, frames of 17 ms; letting go of a table that casts shade, no pause. The shades it gives are the very ones worked out at once (compared byte for byte on that drawing and on a plan made for it), and `scene-incremental.test.ts` checks, with a stand-in worker, that a sun waiting for its shade is drawn again once it arrives, also with the gesture still under way and the pointer still, and that a worker that fails gives the shade back to be worked out at once. The browser test of the sun and a test of the desktop app check that the worker runs there.
+
+### Stage 4c: the shade painted
+
+With the worker, the shade arrived a moment after the hour or what moved: it did not follow the hand, as a wall does (the owner, testing it). Painting it from the shadow of each thing (ARCHITECTURE, "The sun") is what does: a few milliseconds where working it out was half a second. The worker of 4b and the shade waiting for the end of a gesture (4a, for the sun) were taken out: the engine of `derive/` is what keeps a step cheap now (the solids of each wall a query, regions read by type so that furniture moved near a wall leaves it alone, results shared by the two databases of the bridge so that what is kept by object, a shadow by its outline, is found again whichever database gave it). Measured in Chromium on the drawing of #66: dragging the sun through its day, frames of 16 ms (29 ms at most nine times in ten); a table dragged, its shadow following, 16 ms (55 ms); a wall, 15 ms (68 ms); the release, under 100 ms.
+
+### Stage 4d: what moves much at once
+
+Moving a floor of a plan as a group, or all of it, stayed slow once the shade was painted (the owner: "I literally move a lot of stuff but nothing really changes"). What was done, measured in Chromium on the drawing of #66 (and the same drawing with a floor grouped, Groupe ABDCD):
+
+- `dimensionFollowOps` asked every wall of the plan, in both drawings, for its doors and windows, for each object moved, the walls of the drawing after in the drawing before (not indexed there): 18 of 20 seconds of a drag of the group. The walls each opening is in are now found once, each wall in its own drawing; the ends of dimensions look among the points that moved by squares; walls far from a wall moved are left out by their box. In releases already, any object moved on a large plan paid for it.
+- The size of the selection in Properties drew each thing selected again at each step (the sun with its exact shade, half a second); it is the boxes of the scene the canvas draws.
+- The rules of ARCHITECTURE, "Canvas" (a gesture that moves much at once): no shade, rooms at the end, what moved whole moved as drawn, many changes as one box, the same preview kept.
+
+Dragging the whole plan: frames of 16 ms, 29 ms at most nine times in ten (248 before this round, half a second before #66 was looked into); the group: 15 ms, 78 ms (588); letting go, 0.2 to 0.3 s, when what waited is drawn exactly.
 
 Rooms put in by themselves, and views, are what is left of stage 4.
 

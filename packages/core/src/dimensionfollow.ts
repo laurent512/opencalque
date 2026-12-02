@@ -57,7 +57,13 @@ function pointsOf(doc: Document, node: Node, registry: Registry): Map<string, Ve
 }
 
 /** Whether a wall meets another at an end: an edit of one may move the corners of the other. */
-const meets = (wall: Wall, other: Wall) => wall.id !== other.id && [wall.a, wall.b].some((p) => distToBody(p, other) <= wall.thickness + other.thickness)
+const meets = (wall: Wall, other: Wall) => {
+  if (wall.id === other.id) return false
+  const reach = wall.thickness + other.thickness + Math.abs(other.bulge ?? 0)
+  // Far from the other's box, an end is far from its body: most walls of a plan are far from a wall moved.
+  const [minX, maxX, minY, maxY] = [Math.min(other.a.x, other.b.x) - reach, Math.max(other.a.x, other.b.x) + reach, Math.min(other.a.y, other.b.y) - reach, Math.max(other.a.y, other.b.y) + reach]
+  return [wall.a, wall.b].some((p) => p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY && distToBody(p, other) <= wall.thickness + other.thickness)
+}
 
 /**
  * The operations that bring the ends of the dimensions of `after` onto the points they were on in
@@ -73,6 +79,25 @@ export function dimensionFollowOps(before: Document, after: Document, changed: I
   if (dimensions.length === 0 || moved.size === 0) return []
 
   const looked = new Set<string>()
+  // The walls each door or window is in, before and after, each wall asked in its own drawing (where
+  // its openings are indexed): once for all, where asking every wall for each object moved, with the
+  // walls of the drawing after in the drawing before, went through the whole plan for each (#66).
+  const holders = new Map<string, Map<string, Set<string>>>()
+  const holdersIn = (parent: string | null): Map<string, Set<string>> => {
+    const key = parent ?? ''
+    let found = holders.get(key)
+    if (!found) {
+      holders.set(key, (found = new Map()))
+      for (const doc of [before, after])
+        for (const wall of wallsIn(doc, parent))
+          for (const { node } of wallOpenings(doc, wall, registry)) {
+            let walls = found.get(node.id)
+            if (!walls) found.set(node.id, (walls = new Set()))
+            walls.add(wall.id)
+          }
+    }
+    return found
+  }
   for (const id of moved) {
     const [was, now] = [before.nodes[id], after.nodes[id]]
     if (!was || !now || was.type !== now.type || !MEASURED.has(now.type)) continue
@@ -81,7 +106,7 @@ export function dimensionFollowOps(before: Document, after: Document, changed: I
       for (const other of wallsIn(after, now.parent)) if (meets(other, was) || meets(other, now)) looked.add(other.id)
     } else if (now.type === 'parametric') {
       // The sides of an opening are its wall's points.
-      for (const wall of wallsIn(after, now.parent)) if ([before, after].some((doc) => wallOpenings(doc, wall, registry).some((o) => o.node.id === id))) looked.add(wall.id)
+      for (const wall of holdersIn(now.parent).get(id) ?? []) looked.add(wall)
     }
   }
 
@@ -102,7 +127,24 @@ export function dimensionFollowOps(before: Document, after: Document, changed: I
   if (went.length === 0) return []
 
   const ops: Op[] = []
-  const onto = (end: Vec2) => went.find(([p]) => dist(p, end) <= ON_POINT)?.[1]
+  // The points that went, filed by squares as wide as how near an end must be: each end looks in the
+  // squares round it, for the first of them near enough, where it went through all of them (a plan
+  // dragged as a whole moves thousands of points, and has hundreds of dimensions).
+  const square = (v: number) => Math.floor(v / ON_POINT)
+  const filed = new Map<string, number[]>()
+  went.forEach(([p], i) => {
+    const key = `${square(p.x)} ${square(p.y)}`
+    const list = filed.get(key)
+    if (list) list.push(i)
+    else filed.set(key, [i])
+  })
+  const onto = (end: Vec2): Vec2 | undefined => {
+    let first = Infinity
+    for (let x = square(end.x) - 1; x <= square(end.x) + 1; x++)
+      for (let y = square(end.y) - 1; y <= square(end.y) + 1; y++)
+        for (const i of filed.get(`${x} ${y}`) ?? []) if (i < first && dist(went[i][0], end) <= ON_POINT) first = i
+    return first < Infinity ? went[first][1] : undefined
+  }
   for (const dimension of dimensions) {
     const [a, b] = [onto(dimension.a), onto(dimension.b)]
     if (a || b) ops.push({ op: 'update_node', id: dimension.id, patch: { a: a ?? dimension.a, b: b ?? dimension.b } })

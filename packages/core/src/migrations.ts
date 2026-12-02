@@ -506,4 +506,6 @@ export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   // Version 11: a tag is an object of its own (an instance with `of`), no longer drawn by its door or window (`tag`); a mark is a name.
   // It brings radius and angle dimensions and construction lines too (the `radialDimension`, `angleDimension` and `construction` node types), which change nothing that was there.
   withTagsPlaced,
+  // Version 12: a sun's shade may be shorter than a quarter of the real sun's (`reach` from 0, where it was from 0.25), which older versions refuse. Nothing else changes.
+  (doc) => doc,
 ]

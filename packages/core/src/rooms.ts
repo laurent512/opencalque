@@ -103,12 +103,26 @@ export function roomRegions(doc: Document, parentId: string | null): Region[] {
   if (!regions) {
     const leaves = leavesOf(doc, root.id)
     const walls = leaves.filter((n): n is NodeOf<'wall'> => n.type === 'wall')
-    // A divider, or a wall too thin to have an outline, bounds rooms as a line.
-    const lines = [...leaves.filter((n): n is NodeOf<'divider'> => n.type === 'divider'), ...walls.filter((w) => w.thickness < THIN)].map((n) => [n.a, n.b])
-    byRoot.set(root.id, (regions = regionsFrom(walls.filter((w) => w.thickness >= THIN).map((wall) => wallOutline(wall, doc)), lines)))
+    const dividers = leaves.filter((n): n is NodeOf<'divider'> => n.type === 'divider')
+    // The spaces are made of the walls and dividers alone, in their order, and of the materials (which
+    // say how walls of two meet): those the very same objects, they are the spaces found last. A
+    // table dragged made a drawing at each step, and the rooms of the plan were found again for each.
+    const last = lastFound.get(root.id)
+    if (last && last.materials === doc.materials && sameObjects(last.walls, walls) && sameObjects(last.dividers, dividers)) regions = last.regions
+    else {
+      // A divider, or a wall too thin to have an outline, bounds rooms as a line.
+      const lines = [...dividers, ...walls.filter((w) => w.thickness < THIN)].map((n) => [n.a, n.b])
+      regions = regionsFrom(walls.filter((w) => w.thickness >= THIN).map((wall) => wallOutline(wall, doc)), lines)
+    }
+    lastFound.set(root.id, { walls, dividers, materials: doc.materials, regions })
+    byRoot.set(root.id, regions)
   }
   return regions
 }
+
+/** The spaces last found on each page or component, with what they were found from (`roomRegions`). */
+const lastFound = new Map<string, { walls: Node[]; dividers: Node[]; materials: Document['materials']; regions: Region[] }>()
+const sameObjects = (a: Node[], b: Node[]) => a.length === b.length && a.every((node, i) => node === b[i])
 
 /** The enclosed space a point is in, or null when it is in none (outside every room, or in a wall). Of spaces inside one another, the smallest. */
 export function roomAt(doc: Document, parentId: string | null, p: Vec2): Region | null {

@@ -16,6 +16,8 @@ interface Shared {
   version: number
   generation: number
   databases: Database<Registry>[]
+  /** The latest results, shared by its databases (`DatabaseOptions.shared`). */
+  results: Map<string, unknown>
 }
 
 const shared = new WeakMap<Registry, Shared>()
@@ -38,7 +40,7 @@ export function checkDerived(on: boolean): void {
 export function derivedFor(doc: Document, registry: Registry): Database<Registry> {
   let entry = shared.get(registry)
   if (!entry || entry.version !== registry.version || entry.generation !== generation) {
-    entry = { version: registry.version, generation, databases: [] }
+    entry = { version: registry.version, generation, databases: [], results: new Map() }
     shared.set(registry, entry)
   }
   const { databases } = entry
@@ -48,7 +50,8 @@ export function derivedFor(doc: Document, registry: Registry): Database<Registry
     if (at > 0) databases.splice(at, 1), databases.unshift(db)
     return db
   }
-  const make = () => new Database<Registry>(doc, { env: registry, footprint: footprintsFor(registry), check: checking })
+  const results = entry.results
+  const make = () => new Database<Registry>(doc, { env: registry, footprint: footprintsFor(registry), check: checking, shared: results })
   // Checked, one database takes every drawing, so that what was kept is always what is checked.
   if (databases.length < (checking ? 1 : 2)) {
     const db = make()

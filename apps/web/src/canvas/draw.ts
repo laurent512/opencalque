@@ -1,5 +1,5 @@
 import { gridLevels, type GridSetting } from '../view'
-import { boundsFrame, boundsOfPoints, count, frameGrips, hatchStrokes, patternPeriod, pictureRows, span, paintOrder, type HatchLaid, type PicturePaint, primitiveBounds, rotate, sceneBounds, type Bounds, type MoveGuides, type PaintStep, type Primitive, type ResizeFrame, runLook, type TextPrim, type TextRun, type SceneItem, type Snap, type Vec2 } from '@opencalque/core'
+import { boundsFrame, boundsOfPoints, count, equalValues, SOFT_EDGE, frameGrips, hatchStrokes, patternPeriod, pictureRows, span, paintOrder, type HatchLaid, type PicturePaint, primitiveBounds, rotate, sceneBounds, type Bounds, type MoveGuides, type PaintStep, type Primitive, type ResizeFrame, runLook, type TextPrim, type TextRun, type SceneItem, type Snap, type Vec2 } from '@opencalque/core'
 
 // Pictures decode asynchronously. Until one is ready it is simply not drawn, and the canvas is
 // told to repaint when it arrives.
@@ -544,9 +544,19 @@ function paintSteps(ctx: CanvasRenderingContext2D, all: PaintStep[], zoom: numbe
   // The hatches painted whole from what they were laid from, whose strokes are then left out.
   const laid = new Set<HatchLaid>()
   for (let i = 0; i < steps.length; ) {
+    // The paths of one veil, one after the other: painted as one see-through shape.
+    const veil = steps[i].prim.veil
+    if (veil) {
+      let end = i + 1
+      while (end < steps.length && steps[end].prim.veil?.key === veil.key) end++
+      paintVeil(ctx, steps.slice(i, end), ink, area)
+      i = end
+      continue
+    }
     const clip = steps[i].prim.clip
     let end = i + 1
-    while (end < steps.length && sameClip(steps[end].prim.clip, clip)) end++
+    // Up to a veil, which is painted whole on its own (above).
+    while (end < steps.length && !steps[end].prim.veil && sameClip(steps[end].prim.clip, clip)) end++
     if (clip?.length) {
       ctx.save()
       for (const outline of clip) {
@@ -579,6 +589,83 @@ function paintSteps(ctx: CanvasRenderingContext2D, all: PaintStep[], zoom: numbe
     if (clip?.length) ctx.restore()
     i = end
   }
+}
+
+let veiled: HTMLCanvasElement | null = null
+let blurred: HTMLCanvasElement | null = null
+
+/** A canvas for veils, made once and resized when asked for another size. */
+function veilCanvas(canvas: HTMLCanvasElement | null, width: number, height: number): HTMLCanvasElement {
+  const out = canvas ?? document.createElement('canvas')
+  if (out.width !== width || out.height !== height) Object.assign(out, { width, height })
+  return out
+}
+
+/**
+ * Paints the paths of one veil (`Veil`, a sun's shade or its sunlit floors) as one see-through
+ * shape: what they cover filled as one path on a spare canvas, so that where they overlap it is
+ * covered once, what they cut erased from it, blurred across its soft edge, and laid on the drawing.
+ * Blurred, it loses nothing at a lower resolution: it is painted and blurred on a canvas smaller by
+ * as much as the blur allows (`shrink`), which makes the blur cheap, then laid on the drawing scaled
+ * up. The shadows of three thousand things painted so take a few milliseconds; worked out as one
+ * outline, smoothed and faded, they took half a second (#66).
+ */
+function paintVeil(ctx: CanvasRenderingContext2D, steps: PaintStep[], ink: CanvasPalette['ink'], area: Bounds | null): void {
+  const first = steps[0].prim
+  if (first.kind !== 'path' || !first.fill || first.fill === 'none' || !first.veil) return
+  const transform = ctx.getTransform()
+  // Only over what is painted (`area`, the part of the view painted again and a margin), in pixels of the canvas.
+  const [x0, y0, x1, y1] = area
+    ? [
+        Math.max(0, Math.floor(area.minX * transform.a + transform.e)),
+        Math.max(0, Math.floor(area.minY * transform.d + transform.f)),
+        Math.min(ctx.canvas.width, Math.ceil(area.maxX * transform.a + transform.e)),
+        Math.min(ctx.canvas.height, Math.ceil(area.maxY * transform.d + transform.f)),
+      ]
+    : [0, 0, ctx.canvas.width, ctx.canvas.height]
+  if (x1 <= x0 || y1 <= y0) return
+  // Its edge faded as far as it says (a blur of a third of that), in pixels of the canvas: a canvas's pixels per mm are its transform's scale.
+  const blur = (first.veil.soft / 3) * Math.hypot(transform.a, transform.b)
+  const shrink = Math.min(8, Math.max(1, Math.floor(blur / 2)))
+  const [w, h] = [Math.ceil((x1 - x0) / shrink), Math.ceil((y1 - y0) / shrink)]
+  veiled = veilCanvas(veiled, w, h)
+  const v = veiled.getContext('2d')!
+  v.setTransform(1, 0, 0, 1, 0, 0)
+  v.clearRect(0, 0, w, h)
+  v.setTransform(transform.a / shrink, transform.b / shrink, transform.c / shrink, transform.d / shrink, (transform.e - x0) / shrink, (transform.f - y0) / shrink)
+  const fill = (cut: boolean) => {
+    v.beginPath()
+    for (const { prim } of steps) {
+      if (prim.kind !== 'path' || !!prim.veil?.cut !== cut) continue
+      prim.points.forEach((p, k) => (k === 0 ? v.moveTo(p.x, p.y) : v.lineTo(p.x, p.y)))
+      v.closePath()
+    }
+    // Every ring turns the same way (`shadeShapes`): filled as one, they cover what any of them covers, once.
+    v.fill('nonzero')
+  }
+  v.fillStyle = ink(first.fill)
+  fill(false)
+  v.globalCompositeOperation = 'destination-out'
+  v.fillStyle = '#000'
+  fill(true)
+  v.globalCompositeOperation = 'source-over'
+  let laid: HTMLCanvasElement = veiled
+  if (blur / shrink >= 0.5) {
+    blurred = veilCanvas(blurred, w, h)
+    const b = blurred.getContext('2d')!
+    b.setTransform(1, 0, 0, 1, 0, 0)
+    b.clearRect(0, 0, w, h)
+    b.filter = `blur(${blur / shrink}px)`
+    b.drawImage(veiled, 0, 0)
+    b.filter = 'none'
+    laid = blurred
+  }
+  ctx.save()
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(laid, 0, 0, w, h, x0, y0, w * shrink, h * shrink)
+  ctx.restore()
 }
 
 /** The lines of one hatch as one path, stroked once: as `paintWhole` strokes each of them. */
@@ -841,8 +928,9 @@ function paintBase(
   ctx.clip()
   ctx.setLineDash([])
   const { sheets, drawn } = stepsOf(scene)
-  // What is in sight there, and a margin as wide as the thickest line or largest marker drawn around a shape.
-  const margin = 40 / view.zoom
+  // What is in sight there, and a margin as wide as the thickest line or largest marker drawn around a
+  // shape, and as far as the blur of a veil reaches into it.
+  const margin = 40 / view.zoom + VEIL_REACH
   const area = { minX: (rect.x - view.x) / view.zoom - margin, minY: (rect.y - view.y) / view.zoom - margin, maxX: (rect.x + rect.w - view.x) / view.zoom + margin, maxY: (rect.y + rect.h - view.y) / view.zoom + margin }
   const outside = around.length > 0 ? stepsOf(around) : null
   // Once there are sheets of paper, what surrounds them is the desk they lie on.
@@ -879,6 +967,35 @@ function paintBase(
   return canvas
 }
 
+/** How far past its rings the blur of a veil reaches, at most, in mm: a sun's soft edge (`SOFT_EDGE`). */
+const VEIL_REACH = SOFT_EDGE + 50
+
+/**
+ * What changed of an item drawn again: all it draws, but for an item with a veil (a sun and its
+ * shade), only the rings of the veil that are not the very same as before (the shadow of what was
+ * not moved is kept, the same ring: `shadeShapes`) and the rest that is not drawn the same. A table
+ * dragged by a sun painted again the whole of the building's shade at each step, and the plan with it.
+ */
+function changedPrims(was: Primitive[], now: Primitive[]): Primitive[] {
+  const veiled = (prims: Primitive[]) => prims.filter((prim) => prim.veil)
+  const [veilWas, veilNow] = [veiled(was), veiled(now)]
+  if (veilWas.length === 0 && veilNow.length === 0) return [...was, ...now]
+  const look = (prim: Primitive | undefined) => prim && prim.kind === 'path' ? `${prim.fill} ${prim.veil?.key} ${prim.veil?.soft}` : ''
+  const looks = (prims: Primitive[]) => [...new Set(prims.map(look))].sort().join('|')
+  // Another colour, softness or veil: all of it.
+  if (looks(veilWas) !== looks(veilNow)) return [...was, ...now]
+  const ring = (prim: Primitive) => (prim.kind === 'path' ? prim.points : null)
+  const ringsWas = new Set(veilWas.map(ring))
+  const ringsNow = new Set(veilNow.map(ring))
+  const out = [...veilWas.filter((prim) => !ringsNow.has(ring(prim))), ...veilNow.filter((prim) => !ringsWas.has(ring(prim)))]
+  const [restWas, restNow] = [was.filter((prim) => !prim.veil), now.filter((prim) => !prim.veil)]
+  if (restWas.length !== restNow.length) return [...out, ...restWas, ...restNow]
+  restNow.forEach((prim, i) => {
+    if (!equalValues(prim, restWas[i])) out.push(prim, restWas[i])
+  })
+  return out
+}
+
 /** Pixels around what changed that are painted again too: lines are drawn wider than the points they join, and markers stand out from them. */
 const CHANGE_MARGIN = 40
 /** Past this share of the view, what changed is painted with the rest: one pass over the whole costs no more. */
@@ -901,9 +1018,11 @@ function changedRect(was: SceneItem[], now: SceneItem[], view: View, width: numb
     const [before, after] = [was[i], now[i]]
     if (before.id !== after.id) return null
     if (before === after || samePrims(before.prims, after.prims)) continue
-    // Where its primitives lie, every one of them: a box leaves out what is drawn only to work with.
-    for (const prim of [...before.prims, ...after.prims]) {
-      const b = shownExtent(prim)
+    // Where its primitives lie, every one of them (a box leaves out what is drawn only to work with);
+    // of a veil only what changed, as far as its blur reaches.
+    for (const prim of changedPrims(before.prims, after.prims)) {
+      const shown = shownExtent(prim)
+      const b = shown && prim.veil ? { minX: shown.minX - VEIL_REACH, minY: shown.minY - VEIL_REACH, maxX: shown.maxX + VEIL_REACH, maxY: shown.maxY + VEIL_REACH } : shown
       if (!b) return null
       box = box ? { minX: Math.min(box.minX, b.minX), minY: Math.min(box.minY, b.minY), maxX: Math.max(box.maxX, b.maxX), maxY: Math.max(box.maxY, b.maxY) } : b
     }
@@ -1032,7 +1151,7 @@ export function drawScene(
     // An elevation is lit by the outline of what it draws, and by its line on the plan: what it draws
     // is the plan's, lit only once picked in it (the owner's choice), as a group's contents are not.
     if (item.node.type === 'elevation') {
-      for (const prim of item.prims) if (prim.screen && prim.kind !== 'text') paint(ctx, { prim: { ...prim, stroke: ACCENT, strokeWidth: 1.5, dash: undefined }, stroke: true, fill: false, widthScale: 1, widthExtra: 0, seam: 0 }, view.zoom)
+      for (const prim of item.prims) if (prim.screen && !prim.veil && prim.kind !== 'text') paint(ctx, { prim: { ...prim, stroke: ACCENT, strokeWidth: 1.5, dash: undefined }, stroke: true, fill: false, widthScale: 1, widthExtra: 0, seam: 0 }, view.zoom)
       if (item.bounds) paint(ctx, { prim: outlineOf(item.bounds), stroke: true, fill: false, widthScale: 1, widthExtra: 0, seam: 0 }, view.zoom)
       continue
     }

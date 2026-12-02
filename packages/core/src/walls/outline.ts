@@ -56,13 +56,13 @@ export function wallPolygons(wall: Wall, doc: Document, registry: Registry): Vec
   return derivedFor(doc, registry).get(outlineOfWall, wall.id)
 }
 
-const EVERYWHERE = { minX: -Infinity, minY: -Infinity, maxX: Infinity, maxY: Infinity }
+export const EVERYWHERE = { minX: -Infinity, minY: -Infinity, maxX: Infinity, maxY: Infinity }
 
 /**
  * The page or component a node is drawn on, its groups read on the way, which says whether it shows
  * (one of them hidden) and where it is; null when it is on none.
  */
-function rootThrough(r: Reader<Registry>, node: Node): string | null {
+export function rootThrough(r: Reader<Registry>, node: Node): string | null {
   let parent = node.parent
   for (let hops = 0; parent !== null && hops < 1000; hops++) {
     const holder = r.node(parent)
@@ -82,16 +82,28 @@ function rootThrough(r: Reader<Registry>, node: Node): string | null {
  * drawing's materials: a wall is of the material it names only when the drawing has that material.
  */
 const outlineOfWall = query<string, Vec2[][], Registry>('wall outline', (r, id) => {
+  const wall = readWallAndNear(r, id)
+  return wallParts(wall, r.untracked(), r.env).pieces.map((piece) => piece.outline)
+})
+
+/**
+ * Reads, through `r`, all a wall is drawn from (`outlineOfWall`) and returns it: the wall; its page
+ * and its groups; what stands where it does, with the groups of each, whose order keys and those of
+ * the walls say which wall is over which (the rank of a wall far away does not matter, only the
+ * order of those near) and whether each shows; the layers (which doors and windows show) and the
+ * materials (a wall is of the material it names when the drawing has it).
+ */
+export function readWallAndNear(r: Reader<Registry>, id: string): Wall {
   const wall = r.node(id) as Wall
-  // Which doors and windows show; which material a wall is of, when the drawing has it.
   r.part('layers')
   r.part('materials')
   const root = rootThrough(r, wall)
-  // What stands where it does, with its groups: their order keys and those of the walls say which
-  // wall is over which (the rank of a wall far away does not matter, only the order of those near).
-  if (root) for (const near of r.region(root, footprintOf(wall) ?? EVERYWHERE)) rootThrough(r, r.node(near)!)
-  return wallParts(wall, r.untracked(), r.env).pieces.map((piece) => piece.outline)
-})
+  if (root) for (const near of r.region(root, footprintOf(wall) ?? EVERYWHERE, NEAR_WALLS)) rootThrough(r, r.node(near)!)
+  return wall
+}
+
+/** What a wall is drawn from, of what stands near it: the walls it meets or is laid against, and the doors and windows set in it. */
+const NEAR_WALLS: Node['type'][] = ['wall', 'parametric']
 
 /** A wall in solid stretches, with the ends of each, as `wallPolygons` draws it. */
 export function wallParts(wall: Wall, doc: Document, registry: Registry): WallParts {

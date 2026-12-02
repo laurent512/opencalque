@@ -12,7 +12,6 @@ export default defineConfig({
   renderer: {
     root: web,
     plugins: [react(), csp()],
-    worker: { format: 'es' },
     build: {
       outDir: resolve(__dirname, 'out/renderer'),
       rollupOptions: { input: resolve(web, 'index.html') },

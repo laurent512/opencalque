@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
-import { applyOps, cameraSun, createComponent, drawnAltitude, createDocument, kindOf, nearestPair, nodePrimitives, onlySunsMoved, parseDocument, pointInPolygon, readDocument, Registry, serializeDocument, SHADE_FILL, SOFT_LAYERS, sunFor, sunlight, sunOf, sunSpot, timeNear, type Document, type NodeOf, type Op } from '../src'
+import { applyOps, cameraSun, createComponent, drawnAltitude, createDocument, kindOf, nearestPair, nodePrimitives, onlySunsMoved, printedPrims, shadeShapes, type Primitive, parseDocument, pointInPolygon, readDocument, Registry, serializeDocument, SHADE_FILL, SOFT_LAYERS, sunFor, sunlight, sunOf, sunSpot, timeNear, type Document, type NodeOf, type Op } from '../src'
 
 /*
  * The sun (ARCHITECTURE, "The sun"): the shade it casts on the plan, the floors it lights through the
@@ -234,5 +234,103 @@ describe('the nearest pair of points of an outline and of a hole', () => {
       const inner = Array.from({ length: 3 + Math.floor(rand() * 60) }, () => (rand() < 0.3 ? point(40_000) : point(3_000)))
       expect(nearestPair(ring, inner), `round ${round}`).toEqual(everyPair(ring, inner))
     }
+  })
+})
+
+describe('the shade as the screen paints it', () => {
+  /** Whether a point is in the shade the screen paints: in a shape the veil covers and in none it cuts. */
+  const painted = (prims: Primitive[], key: string, p: { x: number; y: number }) => {
+    const of = prims.filter((prim): prim is Primitive & { kind: 'path' } => prim.kind === 'path' && prim.veil?.key === key)
+    return of.some((prim) => !prim.veil!.cut && pointInPolygon(p, prim.points)) && !of.some((prim) => prim.veil!.cut && pointInPolygon(p, prim.points))
+  }
+  // Midday in Sydney: the sun in the north, which shines through the window in the north wall.
+  const sun = { type: 'sun', id: 'sun', x: -3000, y: 2000, date: '2026-06-21', time: '12:30' }
+  const south = (doc: Document) => applyOps(doc, [{ op: 'set_document', settings: { site: { latitude: -33.87, longitude: 151.21, timeZone: 'Australia/Sydney' } } }])
+
+  it('covers what the exact shade covers, but along its edges, where the exact one is smoothed', () => {
+    const doc = south(add(room(), sun))
+    const live = nodePrimitives(doc.nodes.sun, { doc, registry, depth: 0, live: true })
+    const exact = nodePrimitives(doc.nodes.sun, { doc, registry, depth: 0 })
+    // The exact shade: its middle layer of the soft edge, drawn as see-through as the rest.
+    const layers = exact.filter((prim): prim is Primitive & { kind: 'path' } => prim.kind === 'path' && prim.backdrop === 'floor')
+    expect(layers.length).toBeGreaterThan(0)
+    const light = sunlight(doc, 'page_1', registry, sunOf(doc, doc.nodes.sun as NodeOf<'sun'>)!.towards, drawnAltitude(sunOf(doc, doc.nodes.sun as NodeOf<'sun'>)!.position.altitude, undefined))!
+    let [agree, near, all] = [0, 0, 0]
+    for (let x = -6000; x <= 11_000; x += 125)
+      for (let y = -6000; y <= 10_000; y += 125) {
+        const p = { x, y }
+        const inExact = light.shade.some((outline) => pointInPolygon(p, outline))
+        const nearEdge = light.layers.some((layer) => layer.shade.some((outline) => pointInPolygon(p, outline))) !== light.layers.every((layer) => layer.shade.some((outline) => pointInPolygon(p, outline)))
+        if (nearEdge) {
+          near++
+          continue
+        }
+        all++
+        if (inExact === painted(live, 'sun:sun:shade', p)) agree++
+      }
+    expect(all).toBeGreaterThan(1000)
+    expect(agree / all).toBeGreaterThan(0.99)
+    // The sunlit floors too: the middle of each exact patch is painted, a point of the floor far from any is not.
+    expect(light.lit.length).toBeGreaterThan(0)
+    for (const patch of light.lit) {
+      const middle = { x: patch.reduce((sum, p) => sum + p.x, 0) / patch.length, y: patch.reduce((sum, p) => sum + p.y, 0) / patch.length }
+      if (pointInPolygon(middle, patch)) expect(painted(live, 'sun:sun:lit', middle), JSON.stringify(middle)).toBe(true)
+    }
+    const farFromSun = { x: 200 + 50, y: 200 + 50 }
+    expect(light.lit.some((patch) => pointInPolygon(farFromSun, patch))).toBe(painted(live, 'sun:sun:lit', farFromSun))
+  })
+
+  it('is drawn for the screen only: what is printed and exported draws the exact shade', () => {
+    const doc = add(room(), sun)
+    const live = nodePrimitives(doc.nodes.sun, { doc, registry, depth: 0, live: true })
+    const veiled = live.filter((prim) => prim.veil)
+    expect(veiled.length).toBeGreaterThan(0)
+    expect(veiled.every((prim) => prim.screen && prim.aside && prim.texture && prim.backdrop === 'floor')).toBe(true)
+    expect(printedPrims(live).some((prim) => prim.veil)).toBe(false)
+    expect(nodePrimitives(doc.nodes.sun, { doc, registry, depth: 0 }).some((prim) => prim.veil)).toBe(false)
+  })
+})
+
+describe('the plan raised for the shade', () => {
+  const FROM_WEST = { x: -1, y: 0 }
+  it('is not raised again when only what is never raised changed, and is when what a component holds did', () => {
+    let doc = add(room(), { type: 'dimension', id: 'dim', a: { x: 0, y: -1000 }, b: { x: 5000, y: -1000 }, offset: -300 })
+    doc = applyOps(doc, [
+      { op: 'add_node', node: { type: 'component', id: 'box', parent: null, name: 'Box', height: 900 } as never },
+      { op: 'add_node', node: { type: 'rect', id: 'top', parent: 'box', x: 0, y: 0, width: 600, height: 600 } as never },
+      { op: 'add_node', node: { type: 'instance', id: 'placed', parent: 'page_1', component: 'box', x: 7000, y: 1000 } as never },
+    ])
+    const first = shadeShapes(doc, 'page_1', registry, FROM_WEST, 30)!
+    // A dimension moved: the same plan, the same shapes.
+    const moved = applyOps(doc, [{ op: 'update_node', id: 'dim', patch: { offset: -600 } }])
+    expect(shadeShapes(moved, 'page_1', registry, FROM_WEST, 30)).toBe(first)
+    // What the component holds made larger: its placement casts a larger shadow.
+    const larger = applyOps(moved, [{ op: 'update_node', id: 'top', patch: { width: 1500 } }])
+    const after = shadeShapes(larger, 'page_1', registry, FROM_WEST, 30)!
+    expect(after).not.toBe(first)
+    expect(after.outside).not.toEqual(first.outside)
+  })
+})
+
+describe('a shade shorter than a quarter of the real sun', () => {
+  const sun = (reach: number) => ({ type: 'sun', id: 'sun', x: -3000, y: 2000, date: '2026-06-21', time: '17:00', reach })
+
+  it('down to none: the sun overhead, nothing shaded beside the building', () => {
+    expect(drawnAltitude(30, 0)).toBe(90)
+    const doc = add(room(), sun(0))
+    const live = nodePrimitives(doc.nodes.sun, { doc, registry, depth: 0, live: true })
+    const shadeRings = live.filter((prim): prim is Primitive & { kind: 'path' } => prim.kind === 'path' && prim.veil?.key === 'sun:sun:shade' && !prim.veil.cut)
+    // Each shadow is what casts it: nothing reaches a metre out of the walls.
+    expect(shadeRings.some((ring) => pointInPolygon({ x: 2500, y: -1000 }, ring.points) || pointInPolygon({ x: 6000, y: 2000 }, ring.points))).toBe(false)
+  })
+
+  it('is saved in version 12 of the format, which older versions refuse; a longer one is not', () => {
+    for (const reach of [0, 0.1]) {
+      const saved = JSON.parse(serializeDocument(add(room(), sun(reach))))
+      expect(saved.version).toBe(12)
+      expect(readDocument(saved).doc.nodes.sun).toMatchObject({ reach })
+    }
+    expect(JSON.parse(serializeDocument(add(room(), sun(0.25)))).version).toBe(8)
+    expect(JSON.parse(serializeDocument(add(room(), sun(2)))).version).toBe(8)
   })
 })

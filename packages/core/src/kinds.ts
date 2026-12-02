@@ -88,16 +88,12 @@ export interface KindContext {
   /** Only what a view draws of the plan, without its line nor what it holds: the backdrop of what is drawn inside it (`buildScene`). */
   bare?: boolean
   /**
-   * A gesture is under way (`BuildOptions.settling`): what may wait is drawn from what was worked
-   * out before it, a sun's shade from the solids raised before (`sunlight`'s `waiting`).
+   * For the editor's canvas (`BuildOptions.live`): what the canvas can paint quicker than it can be
+   * worked out is drawn for it to paint, a sun's shade as the shadow of each thing (`Veil`).
    */
-  settling?: boolean
-  /**
-   * The editor: what is slow is worked out away from the thread that draws when it can, a sun's
-   * shade by a worker (`sunlightSoon`), and what is drawn meanwhile calls `pending`.
-   */
-  defer?: boolean
-  pending?: () => void
+  live?: boolean
+  /** A sun draws no shade: much is being moved at once (`MOST_FOLLOWED` in `scene.ts`), and it waits for the end of the gesture. */
+  shadeless?: boolean
 }
 
 /** What a text says once its fields are filled in for where it is being drawn. */
@@ -1073,7 +1069,7 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
   sun: {
     // The sky round its point, its day's path and itself at its hour, over the shade it casts and the
     // floors it lights (`sunmark.ts`); those are not part of its box, nor clicked.
-    primitives: (node, ctx) => sunPrimitives(node, ctx.doc, ctx.registry, ctx.settling, ctx.defer ? () => ctx.pending?.() : undefined),
+    primitives: (node, ctx) => sunPrimitives(node, ctx.doc, ctx.registry, ctx.live, ctx.shadeless),
     move: moveXY,
     // Its centre, which moves it; the sun on its path, dragged along it to change the hour.
     handles: (node, _, doc) => [{ x: node.x, y: node.y }, ...(doc ? [sunSpot(doc, node)] : [])],

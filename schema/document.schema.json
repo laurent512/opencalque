@@ -10,7 +10,7 @@
     },
     "version": {
       "type": "number",
-      "const": 11
+      "const": 12
     },
     "id": {
       "type": "string",
@@ -2867,9 +2867,9 @@
                 "exclusiveMinimum": 0
               },
               "reach": {
-                "description": "How far its shade reaches, times as far as the sun at that moment casts it: the sun is drawn that much lower (more) or higher (less), on the plan and in 3D views, the patches of sun through the openings going with it. Defaults to 1, the shade of the real sun.",
+                "description": "How far its shade reaches, times as far as the sun at that moment casts it: the sun is drawn that much lower (more) or higher (less), on the plan and in 3D views, the patches of sun through the openings going with it; 0 is the sun overhead, each shadow under what casts it. Defaults to 1, the shade of the real sun.",
                 "type": "number",
-                "minimum": 0.25,
+                "minimum": 0,
                 "maximum": 4
               },
               "shadows": {

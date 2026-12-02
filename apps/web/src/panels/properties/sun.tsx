@@ -100,7 +100,7 @@ export function SunMoment({ sun }: { sun: NodeOf<'sun'> }) {
         step={5}
         value={Math.round((sun.reach ?? 1) * 100)}
         note={t("How far its shade reaches, as a share of the real sun's at that hour: the sun is drawn lower for more, higher for less, on the plan and in 3D views. At 100%, the real sun.")}
-        onCommit={(percent: number) => percent > 0 && set({ reach: Math.abs(percent - 100) < 0.5 ? null : Math.min(400, Math.max(25, percent)) / 100 })}
+        onCommit={(percent: number) => percent >= 0 && set({ reach: Math.abs(percent - 100) < 0.5 ? null : Math.min(400, percent) / 100 })}
       />
       <p className="hint">
         {where && where.position.altitude > 0

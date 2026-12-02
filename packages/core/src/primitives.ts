@@ -106,7 +106,31 @@ export interface PrimStyle {
    * marks, so that framing the drawing does not take in the whole of it.
    */
   endless?: boolean
+  /**
+   * Paths painted together as one see-through shape (`Veil`): a sun's shade on the screen, the
+   * shadow of each thing that casts one, painted as one rather than worked out as one outline.
+   */
+  veil?: Veil
 }
+
+/**
+ * What a path is part of when it is part of a veil: the paths of one key, one after the other in
+ * the paint order, are painted as one shape of their fill's colour, once where they overlap, those
+ * that `cut` taken out of it, its edge faded across `soft` mm (a blur of a third of that). Only the canvas paints them: they are
+ * always `screen` too, and what is printed and exported draws the same shade as exact outlines.
+ */
+export interface Veil {
+  key: string
+  cut?: boolean
+  soft: number
+}
+
+/**
+ * The primitive each was shifted from, and by how much, for those of an item moved whole during a
+ * gesture (`shiftedItem` in `scene.ts`): what is worked out from many primitives (the outline of
+ * walls merged, `mergedOutlines`) is then what it was, shifted, when all of them were shifted alike.
+ */
+export const shiftedFrom = new WeakMap<Primitive, { from: Primitive; by: Vec2 }>()
 
 /** A scene as it is printed and exported: without what is drawn only to work with (`screen`). */
 export function printedPrims<P extends PrimStyle>(prims: P[]): P[] {

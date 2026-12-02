@@ -2,11 +2,11 @@ import { parseColor, resolveColor } from './colors'
 import { rootOf } from './document'
 import { DEFAULT_INK } from './kinds'
 import { add, dist, scale, sub, type Vec2 } from './geometry'
-import type { Primitive } from './primitives'
+import type { Primitive, Veil } from './primitives'
 import type { Registry } from './registry'
 import type { Document, NodeOf } from './schema'
 import { clockTime, sunAt, sunPath, towardsSun, type SunPosition } from './sun'
-import { drawnAltitude, northOf, siteOf, sunlight, SUN_RADIUS, sunlightSoon, type Sunlight } from './sunlight'
+import { drawnAltitude, northOf, siteOf, sunlight, SUN_RADIUS, shadeShapes, SOFT_EDGE, type ShadeShapes } from './sunlight'
 
 /*
  * A sun on the plan (ARCHITECTURE, "The sun"): the sky round its point seen from above, as a sun-path
@@ -54,11 +54,12 @@ export function timeNear(doc: Document, sun: NodeOf<'sun'>, p: Vec2, step = 5): 
 }
 
 /**
- * What a sun draws on its plan; `waiting` while a gesture is under way, its shade from the solids
- * raised before it (`sunlight`). Given `pending`, its shade is asked of a worker when not known yet
- * (`sunlightSoon`): the one it last showed is drawn meanwhile, and `pending` called.
+ * What a sun draws on its plan. `live`, for the editor's canvas, its shade is the shadow of each
+ * thing painted as one (`shadeShapes`, `Veil`), quick enough to follow every step of a drag; else
+ * the exact outlines (`sunlight`), as it is printed and exported. `shadeless`, none: much is being
+ * moved at once, and the shade waits for the end of the gesture.
  */
-export function sunPrimitives(sun: NodeOf<'sun'>, doc: Document, registry: Registry, waiting = false, pending?: () => void): Primitive[] {
+export function sunPrimitives(sun: NodeOf<'sun'>, doc: Document, registry: Registry, live = false, shadeless = false): Primitive[] {
   const r = radiusOf(sun)
   const centre = { x: sun.x, y: sun.y }
   const north = northOf(doc, sun.parent)
@@ -66,22 +67,18 @@ export function sunPrimitives(sun: NodeOf<'sun'>, doc: Document, registry: Regis
   const day = dayOf(doc, sun)
   const now = sunAt(siteOf(doc), sun.date, sun.time)
   // Under everything: the shade and the sunlit floors, not part of its box, nor to click.
-  if (now && sun.shadows !== false && now.altitude > 0) {
+  if (now && sun.shadows !== false && now.altitude > 0 && !shadeless) {
     const page = rootOf(doc, sun.parent)
     // As long as it says (`reach`): the sun drawn lower or higher than it is.
     const [towards, altitude] = [towardsSun(now.azimuth, north), drawnAltitude(now.altitude, sun.reach)]
-    let light: Sunlight | null = null
-    if (page && pending) {
-      const soon = sunlightSoon(doc, page.id, registry, towards, altitude, `${page.id} ${sun.id}`, waiting)
-      if (soon.pending) pending()
-      light = soon.light
-    } else if (page) light = sunlight(doc, page.id, registry, towards, altitude, waiting)
+    const layerColor = sun.layer === undefined ? undefined : doc.layers[sun.layer]?.color
+    const colours = [sun.shade ?? SHADE_FILL, sun.sunlit ?? SUNLIT_FILL].map((colour) => resolveColor(doc, colour, resolveColor(doc, layerColor) ?? DEFAULT_INK))
+    if (page && live) out.push(...veiledShade(sun, shadeShapes(doc, page.id, registry, towards, altitude), colours[0], colours[1]))
+    const light = page && !live ? sunlight(doc, page.id, registry, towards, altitude) : null
     // Each in layers, from a little wider to a little narrower, each as see-through as it takes for
     // all of them, laid over each other, to be of its colour: the edges fade.
     if (light) {
-      const layerColor = sun.layer === undefined ? undefined : doc.layers[sun.layer]?.color
-      for (const [outlines, colour] of [[light.layers.map((layer) => layer.shade), sun.shade ?? SHADE_FILL], [light.layers.map((layer) => layer.lit), sun.sunlit ?? SUNLIT_FILL]] as const) {
-        const resolved = resolveColor(doc, colour, resolveColor(doc, layerColor) ?? DEFAULT_INK)
+      for (const [outlines, resolved] of [[light.layers.map((layer) => layer.shade), colours[0]], [light.layers.map((layer) => layer.lit), colours[1]]] as const) {
         const parsed = parseColor(resolved)
         if (!parsed) continue
         const fill = withOpacity(parsed, parsed.a >= 1 ? 1 : 1 - (1 - parsed.a) ** (1 / outlines.length))
@@ -143,4 +140,25 @@ export function sunPrimitives(sun: NodeOf<'sun'>, doc: Document, registry: Regis
 function withOpacity(colour: { r: number; g: number; b: number }, opacity: number): string {
   const hex = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 255).toString(16).padStart(2, '0')
   return `#${hex(colour.r)}${hex(colour.g)}${hex(colour.b)}${hex(opacity)}`
+}
+
+/**
+ * The shade and the sunlit floors as the screen paints them: two veils, each the shapes it covers
+ * then those taken out of it, under everything, not part of the sun's box, never snapped to, and
+ * screen only (exports draw the exact outlines). Its edge as soft as the layers of `sunlight` fade.
+ */
+function veiledShade(sun: NodeOf<'sun'>, shapes: ShadeShapes | null, shade: string, sunlit: string): Primitive[] {
+  if (!shapes) return []
+  const out: Primitive[] = []
+  const soft = SOFT_EDGE
+  const veil = (rings: Vec2[][], fill: string, part: Veil) => {
+    for (const points of rings) out.push({ kind: 'path', points, closed: true, fill, stroke: 'none', own: true, backdrop: 'floor', aside: true, texture: true, screen: true, veil: part })
+  }
+  const shadeKey = `sun:${sun.id}:shade`
+  const litKey = `sun:${sun.id}:lit`
+  veil(shapes.outside, shade, { key: shadeKey, soft })
+  veil(shapes.under, shade, { key: shadeKey, soft, cut: true })
+  veil(shapes.inside, sunlit, { key: litKey, soft })
+  veil(shapes.every, sunlit, { key: litKey, soft, cut: true })
+  return out
 }

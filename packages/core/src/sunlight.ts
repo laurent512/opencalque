@@ -6,7 +6,7 @@ import { massing, type Solid } from './massing'
 import { openingSpan } from './walls/openings'
 import { count, span } from './perf'
 import type { Registry } from './registry'
-import type { Document, NodeOf } from './schema'
+import type { Document, Node, NodeOf } from './schema'
 import { shadowReach, sunAt, towardsSun, type Site, type SunPosition } from './sun'
 
 /*
@@ -100,11 +100,13 @@ export const SOFT_LAYERS = 4
 
 /**
  * How high the sun is drawn for its shade to reach `reach` times as far as the sun's own (a sun's
- * `reach`, Shade length in Properties), in degrees: lower for a longer shade.
+ * `reach`, Shade length in Properties), in degrees: lower for a longer shade, overhead for none.
  */
 export function drawnAltitude(altitude: number, reach = 1): number {
   if (altitude <= 0 || reach === 1) return altitude
-  return (Math.atan(Math.tan((altitude * Math.PI) / 180) / Math.max(0.05, reach)) * 180) / Math.PI
+  // No shade at all: the sun overhead, each shadow under what casts it.
+  if (reach <= 0) return 90
+  return (Math.atan(Math.tan((altitude * Math.PI) / 180) / reach) * 180) / Math.PI
 }
 
 type Path = ClipperLib.Path
@@ -280,12 +282,10 @@ export function nearestPair(ring: Vec2[], inner: Vec2[]): [number, number] {
 /** The plan of a page raised, kept while nothing but suns and viewpoints change: moving a sun does not raise the plan again. */
 let raised: { nodes: Document['nodes']; layers: Document['layers']; page: string; registry: Registry; solids: Solid[] } | null = null
 
-function solidsOf(doc: Document, pageId: string, registry: Registry, waiting: boolean): Solid[] {
+function solidsOf(doc: Document, pageId: string, registry: Registry): Solid[] {
   const last = raised
   const same = last && last.page === pageId && last.registry === registry && last.layers === doc.layers
-  // While a gesture is under way, the plan as it was raised before it: the shade waits for its end.
-  if (same && waiting) return last.solids
-  if (same && onlySunsMoved(last.nodes, doc.nodes)) {
+  if (same && (onlySunsMoved(last.nodes, doc.nodes) || nothingRaised(last.nodes, doc.nodes))) {
     last.nodes = doc.nodes
     return last.solids
   }
@@ -320,6 +320,22 @@ function sameShading(a: Solid[], aNodes: Document['nodes'], b: Solid[], bNodes: 
   return true
 }
 
+/** What the plan is raised from (`massing`): walls and dividers, objects placed, rooms, and what holds or shows them. */
+const RAISED = new Set(['wall', 'divider', 'parametric', 'instance', 'room', 'group', 'page', 'component'])
+
+/**
+ * Whether only what is never raised changed between two sets of nodes, on a page: a dimension, a
+ * text, a line. Inside a component anything counts, as what it holds is what its placements raise.
+ * Each step of a drag of a dimension raised the whole plan again to find it the same.
+ */
+function nothingRaised(before: Document['nodes'], after: Document['nodes']): boolean {
+  const onPage = (nodes: Document['nodes'], node: Node) => rootOf({ nodes } as Document, node.parent)?.type === 'page'
+  const unraised = (nodes: Document['nodes'], node: Node | undefined) => !node || (!RAISED.has(node.type) && onPage(nodes, node))
+  for (const id of Object.keys(after)) if (before[id] !== after[id] && !(unraised(before, before[id]) && unraised(after, after[id]))) return false
+  for (const id of Object.keys(before)) if (!after[id] && !unraised(before, before[id])) return false
+  return true
+}
+
 /** Whether nothing but suns and viewpoints changed between two sets of nodes, which leaves what is raised as it was. */
 export function onlySunsMoved(before: Document['nodes'], after: Document['nodes']): boolean {
   if (before === after) return true
@@ -347,10 +363,19 @@ export interface ShadeInput {
 /** The input of each list of solids raised, made once for it. */
 const inputs = new WeakMap<Solid[], ShadeInput>()
 
+/** Whether each object is a door or a window, by the object (`inputOf`). */
+const openings = new WeakMap<Node, boolean>()
+
 function inputOf(solids: Solid[], doc: Document, registry: Registry): ShadeInput {
   let input = inputs.get(solids)
   if (!input) {
-    const opening = (id: string) => !!doc.nodes[id] && openingSpan(doc.nodes[id], registry) !== null
+    const opening = (id: string) => {
+      const node = doc.nodes[id]
+      if (!node) return false
+      let is = openings.get(node)
+      if (is === undefined) openings.set(node, (is = openingSpan(node, registry) !== null))
+      return is
+    }
     const pick = ({ outline, upper, bottom, top, role }: Solid): Caster => (upper ? { outline, upper, bottom, top, role } : { outline, bottom, top, role })
     input = {
       casting: solids.filter((solid) => solid.role !== 'glass' && solid.top > 0 && !opening(solid.node)).slice(0, MOST_SHADING).map(pick),
@@ -377,14 +402,13 @@ function keep(input: ShadeInput, key: string, light: Sunlight): void {
 /**
  * The shade the sun casts on the ground of a page's plan, coming from `towards` (on the plan) at
  * `altitude` degrees, and the floors it lights under the ceilings of its rooms; null when it is
- * down. Walls, objects and ceilings cast shade; the glass of windows none. `waiting`, while a
- * gesture is under way, it is cast by the plan as it was last raised, which a sun moved on the plan
- * or turned to another hour needs no more than that (`BuildOptions.settling`).
+ * down. Walls, objects and ceilings cast shade; the glass of windows none. Exact, smoothed and with
+ * its edge faded in layers, as it is printed and exported; the screen paints `shadeShapes`.
  */
-export function sunlight(doc: Document, pageId: string, registry: Registry, towards: Vec2, altitude: number, waiting = false): Sunlight | null {
+export function sunlight(doc: Document, pageId: string, registry: Registry, towards: Vec2, altitude: number): Sunlight | null {
   if (altitude <= 0) return null
   return span('sunlight', () => {
-    const input = inputOf(solidsOf(doc, pageId, registry, waiting), doc, registry)
+    const input = inputOf(solidsOf(doc, pageId, registry), doc, registry)
     const key = shadeKey(towards, altitude)
     const known = lights.get(input)?.get(key)
     if (known) return known
@@ -396,68 +420,128 @@ export function sunlight(doc: Document, pageId: string, registry: Registry, towa
 }
 
 /**
- * Works shades out away from the thread that draws, and hands each back with `shadeArrived`: the
- * editor's worker (`setShadeWorker`). The core never makes one: it has no threads of its own.
+ * The shade as the screen paints it (`shadeShapes`): the shadow of each thing that casts one, and
+ * the ceilings, under which is inside. Each is a ring of points, all turning the same way, so that
+ * painted together they cover what any of them covers. The shade is `outside` less `inside`; the
+ * floors the sun lights are `inside` less `every` shadow, those of what stands indoors too. Working
+ * them out is a few milliseconds where the exact outlines (`sunlight`) are half a second on a plan
+ * of a thousand objects: merging, smoothing and fading them is left to the canvas.
  */
-export interface ShadeWorker {
-  work(job: ShadeJob): void
-}
-
-/** A shade to work out: from what, which way, and the key it is kept by. */
-export interface ShadeJob {
-  input: ShadeInput
-  towards: Vec2
-  altitude: number
-  key: string
-}
-
-let worker: ShadeWorker | null = null
-/** The jobs given to the worker and not yet back, so that none is asked for twice. */
-const asked = new WeakMap<ShadeInput, Set<string>>()
-/** The shade each sun last showed, which it shows while a new one is being worked out. */
-const shown = new Map<string, Sunlight>()
-const SHOWN_KEPT = 64
-
-/** Sends the shades `sunlightSoon` asks for to `next` from now on; null works them out at once again. */
-export function setShadeWorker(next: ShadeWorker | null): void {
-  worker = next
-}
-
-/** A shade the worker worked out, kept as if worked out here; `false` when the job is given up (the worker failed). */
-export function shadeArrived(job: ShadeJob, light: Sunlight | false): void {
-  asked.get(job.input)?.delete(job.key)
-  if (light === false) return
-  count('sun: shade worked out in a worker')
-  keep(job.input, job.key, light)
+export interface ShadeShapes {
+  outside: Vec2[][]
+  every: Vec2[][]
+  inside: Vec2[][]
+  /**
+   * The ceilings grown by `SMOOTH`, which the shade is cut by: the gap of a doorway between two
+   * rooms, narrower than twice that, is inside too, as smoothing the exact shade makes it. What it
+   * takes beyond a room lies under its walls.
+   */
+  under: Vec2[][]
 }
 
 /**
- * The shade as `sunlight` gives it, but with a worker (`setShadeWorker`) worked out away from the
- * thread that draws: when it is not known yet, the worker is asked for it, and the shade the sun
- * `about` last showed is given meanwhile, `pending`; once it has arrived, asked for again, it is
- * there. Without a worker it is `sunlight`. Only the editor asks for it, to keep drawing while the
- * shade of a large plan, half a second of work, is on its way; exports ask `sunlight`.
+ * The ceilings grown (`ShadeShapes.under`), once for each plan raised, and the last ones kept while
+ * the ceilings are the same: a table dragged raises the plan again at every step, its rooms as they were.
  */
-export function sunlightSoon(doc: Document, pageId: string, registry: Registry, towards: Vec2, altitude: number, about: string, waiting = false): { light: Sunlight | null; pending: boolean } {
-  if (altitude <= 0) return { light: null, pending: false }
-  const show = (light: Sunlight) => {
-    shown.delete(about)
-    if (shown.size >= SHOWN_KEPT) shown.delete(shown.keys().next().value!)
-    shown.set(about, light)
-    return { light, pending: false }
+const unders = new WeakMap<ShadeInput, Vec2[][]>()
+let lastUnder: { ceilings: Vec2[][]; under: Vec2[][] } | null = null
+function underOf(input: ShadeInput): Vec2[][] {
+  let under = unders.get(input)
+  if (!under) {
+    const outlines = input.ceilings.map((ceiling) => ceiling.outline)
+    const same = lastUnder && lastUnder.ceilings.length === outlines.length && lastUnder.ceilings.every((outline, i) => outline === outlines[i] || (outline.length === outlines[i].length && outline.every((p, k) => p.x === outlines[i][k].x && p.y === outlines[i][k].y)))
+    under = same ? lastUnder!.under : keyholed(clipped(grown(unite(outlines.map(toPath)), SMOOTH), [], ClipperLib.ClipType.ctUnion)).map(turnedOneWay)
+    lastUnder = { ceilings: outlines, under }
+    unders.set(input, under)
   }
-  if (!worker) return show(sunlight(doc, pageId, registry, towards, altitude, waiting)!)
-  const input = span('sunlight', () => inputOf(solidsOf(doc, pageId, registry, waiting), doc, registry))
-  const key = shadeKey(towards, altitude)
-  const known = lights.get(input)?.get(key)
-  if (known) return show(known)
-  let waitingFor = asked.get(input)
-  if (!waitingFor) asked.set(input, (waitingFor = new Set()))
-  if (!waitingFor.has(key)) {
-    waitingFor.add(key)
-    worker.work({ input, towards, altitude, key })
+  return under
+}
+
+const shapes = new WeakMap<ShadeInput, Map<string, ShadeShapes>>()
+
+/** The shade of a page's plan from `towards` at `altitude` degrees, as the screen paints it (`ShadeShapes`); null when the sun is down. */
+export function shadeShapes(doc: Document, pageId: string, registry: Registry, towards: Vec2, altitude: number): ShadeShapes | null {
+  if (altitude <= 0) return null
+  return span('sun: shapes of the shade', () => {
+    const input = inputOf(solidsOf(doc, pageId, registry), doc, registry)
+    const key = shadeKey(towards, altitude)
+    let kept = shapes.get(input)
+    if (!kept) shapes.set(input, (kept = new Map()))
+    const known = kept.get(key)
+    if (known) return known
+    const reach = shadowReach(Math.max(LOWEST, altitude))
+    const push = { x: -towards.x * reach, y: -towards.y * reach }
+    const indoors = indoorsOf(input)
+    const outside: Vec2[][] = []
+    const every: Vec2[][] = []
+    for (const caster of input.casting) {
+      const rings = sweepRings(caster, push)
+      every.push(...rings)
+      if (!indoors(caster)) outside.push(...rings)
+    }
+    const found = { outside, every, inside: input.ceilings.map((ceiling) => turnedOneWay(ceiling.outline)), under: underOf(input) }
+    if (kept.size > 16) kept.delete(kept.keys().next().value!)
+    kept.set(key, found)
+    return found
+  })
+}
+
+/**
+ * The shadows worked out, by the outline that casts them (the same object from one state of the
+ * drawing to the next while what it is the outline of is the same), then by its heights and the
+ * way of the sun: a drag works out the shadow of what moved, not of the three thousand other things.
+ */
+const shadows = new WeakMap<Vec2[], Map<string, Vec2[][]>>()
+
+/** The shadow of one thing as simple rings turning one way: its sweep, merged when it is made of several (an outline that is not convex). */
+function sweepRings(caster: Caster, push: Vec2): Vec2[][] {
+  // What narrows as it rises is cast from its top too, another outline: not kept.
+  if (caster.upper) return sweptRings(caster, push)
+  let byWay = shadows.get(caster.outline)
+  if (!byWay) shadows.set(caster.outline, (byWay = new Map()))
+  const key = `${push.x} ${push.y} ${caster.bottom} ${caster.top}`
+  let rings = byWay.get(key)
+  if (!rings) {
+    if (byWay.size > 8) byWay.delete(byWay.keys().next().value!)
+    byWay.set(key, (rings = sweptRings(caster, push)))
   }
-  return { light: shown.get(about) ?? null, pending: true }
+  return rings
+}
+
+function sweptRings(caster: Caster, push: Vec2): Vec2[][] {
+  const paths = sweep(caster, push)
+  if (paths.length === 1) return [turnedOneWay(fromPath(paths[0]))]
+  return keyholed(clipped(paths, [], ClipperLib.ClipType.ctUnion)).map(turnedOneWay)
+}
+
+/** A ring turning the way of positive area, so that rings painted together as one path all add; the same ring for the same outline. */
+const turned = new WeakMap<Vec2[], Vec2[]>()
+function turnedOneWay(ring: Vec2[]): Vec2[] {
+  let out = turned.get(ring)
+  if (!out) turned.set(ring, (out = turnRing(ring)))
+  return out
+}
+
+function turnRing(ring: Vec2[]): Vec2[] {
+  let area = 0
+  for (let i = 0; i < ring.length; i++) {
+    const [p, q] = [ring[i], ring[(i + 1) % ring.length]]
+    area += p.x * q.y - q.x * p.y
+  }
+  return area < 0 ? [...ring].reverse() : ring
+}
+
+/**
+ * What stands under a ceiling: an object whose middle is under one that is above where it starts.
+ * Its shadow falls only on the floor the sun lights in there, never on the ground outside.
+ */
+function indoorsOf(input: ShadeInput): (solid: Caster) => boolean {
+  const boxes = input.ceilings.map((solid) => boundsOfPoints(solid.outline)!)
+  return (solid) => {
+    if (solid.role !== 'object') return false
+    const centre = middleOf(solid.outline)
+    return input.ceilings.some((around, i) => solid.bottom < around.bottom && boundsContainPoint(boxes[i], centre) && pointInPolygon(centre, around.outline))
+  }
 }
 
 /** The shade worked out from what casts it (`ShadeInput`), from `towards` at `altitude` degrees: plain geometry, on any thread. */

@@ -1,4 +1,4 @@
-import { type Bounds, type NodeOf, applyOps, lookedAt, pagesOf, controlSide, linksAt, boundsOf, dist, mountedOn, mountOf, stretchOps, wallAxesBounds, childrenOf, nodePrimitives, rootOf, type Node, type Op, roomAt, enclosedMeasure, wallEndsAt, TEXT_FIELDS } from '@opencalque/core'
+import { type Bounds, type NodeOf, applyOps, lookedAt, pagesOf, controlSide, linksAt, boundsOf, dist, unionBounds, mountedOn, mountOf, stretchOps, wallAxesBounds, childrenOf, nodePrimitives, rootOf, type Node, type Op, roomAt, enclosedMeasure, wallEndsAt, TEXT_FIELDS } from '@opencalque/core'
 import { executeById } from '../../commands'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, EyeOff, Lock, LockOpen } from 'lucide-react'
@@ -8,6 +8,7 @@ import { LayerChoice } from '../../LayerChoice'
 import { editComponent } from '../../navigation'
 import { usePrefs } from '../../prefs'
 import { registry } from '../../extensions'
+import { sceneOf } from '../../scenes'
 import { apply, select, useStore } from '../../store'
 import { toast } from '../../windows'
 import { Field, FieldPair, FocusedSections, FoldingSections, labelOf, ProportionLock, Section, TypeIcon, YesNo } from '../../ui'
@@ -119,12 +120,17 @@ function LooksAt({ node }: { node: NodeOf<'camera'> | NodeOf<'elevation'> }) {
  */
 function SelectionSize({ nodes }: { nodes: Node[] }) {
   const doc = useStore((s) => s.doc)
+  const scope = useStore((s) => s.scope)
   const kept = usePrefs((prefs) => prefs.keepProportions)
   const ids = nodes.map((node) => node.id).join()
+  // The boxes of the scene the canvas draws (`scenes.ts`), built already: drawing each again here, at
+  // each step of a drag of all of a plan, drew it twice, and a sun's shade with it, which is aside
+  // from its box on the canvas and was in the size here. What is not in it is drawn for itself.
   const bounds = useMemo(() => {
+    const items = new Map(sceneOf(doc, scope).map((item) => [item.id, item]))
     const ctx = { doc, registry, depth: 0 }
-    return boundsOf(nodes.flatMap((node) => nodePrimitives(node, ctx)))
-  }, [doc, ids])
+    return nodes.reduce<Bounds | null>((box, node) => unionBounds(box, items.has(node.id) ? items.get(node.id)!.bounds : boundsOf(nodePrimitives(node, ctx))), null)
+  }, [doc, scope, ids])
   const axes = useMemo(() => wallAxesBounds(nodes.filter((node): node is NodeOf<'wall'> => node.type === 'wall')), [doc, ids])
   if (!bounds) return null
   const size = (box: Bounds, axis: 'x' | 'y') => (axis === 'x' ? box.maxX - box.minX : box.maxY - box.minY)

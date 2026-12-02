@@ -192,6 +192,25 @@ describe('a query', () => {
     expect((db.get(both, null) as [string[], number])[0]).toContain('late')
   })
 
+  it('reading a region of some types, is worked out again for those types only', () => {
+    const doc = applyOps(plan(), [add({ type: 'rect', id: 'box', x: 100, y: -300, width: 300, height: 300 })])
+    const db = new Database(doc, { env: null })
+    const box = { minX: -100, minY: -400, maxX: 4100, maxY: 100 }
+    const walls = query('walls only', (r, _: null) => r.region('page_1', box, ['wall']))
+    expect(db.get(walls, null)).toEqual(['w1', 'w2'])
+    setProfiling(true)
+    // A shape moved there, not a wall: nothing.
+    let next = update(doc, 'box', { x: 1500 })
+    db.set(next)
+    db.get(walls, null)
+    expect(workedOut()).toEqual({})
+    // A wall brought there: worked out again.
+    next = update(next, 'far', { a: { x: 1000, y: 0 }, b: { x: 2000, y: 0 } })
+    db.set(next)
+    expect(db.get(walls, null)).toEqual(['far', 'w1', 'w2'])
+    expect(workedOut()).toEqual({ 'walls only': 1 })
+  })
+
   it('that asks for itself throws', () => {
     const db = new Database(plan(), { env: null })
     const loop: ReturnType<typeof query<string, number>> = query('loop', (r, id: string): number => r.get(loop, id))

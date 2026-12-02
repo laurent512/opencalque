@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { applyEdit, applyOps, span, createDocument, holdsChildren, layerIn, layersOf, newId, numbersOps, pagesOf, roomsAfterEdit, type Document, type NodeInput, type NodeOf, type Op, type Pattern, type Vec2, wallEndsAt } from '@opencalque/core'
+import { applyEdit, applyOps, equalValues, span, createDocument, holdsChildren, layerIn, layersOf, movesMuch, newId, numbersOps, pagesOf, roomsAfterEdit, type Document, type NodeInput, type NodeOf, type Op, type Pattern, type Vec2, wallEndsAt } from '@opencalque/core'
 import { registry } from './extensions'
 import { t } from './i18n'
 import { usePrefs } from './prefs'
@@ -285,6 +285,8 @@ function settle(s: State, doc: Document): Partial<State> {
 
 /** The operations of the preview shown now, computed from `base`; what `commit` records. */
 let pending: Op[] = []
+/** The operations the preview shown now was asked for, from which drawing, and what it made (`preview`). */
+let shown: { base: Document; ops: Op[]; doc: Document } | null = null
 
 /**
  * Records `doc`, made from the document before the gesture (or the current one) by `ops`, as one
@@ -318,13 +320,29 @@ export function keep(ops: Op[]): boolean {
  * (`roomsAfterEdit`), named as the Room tool names them: in the same step, so that one undo takes
  * back the walls and their room.
  */
-function applied(doc: Document, ops: Op[]): { doc: Document; ops: Op[] } {
-  return span('editor: edit', () => appliedNow(doc, ops))
+function applied(doc: Document, ops: Op[], previewing = false): { doc: Document; ops: Op[] } {
+  return span('editor: edit', () => appliedNow(doc, ops, previewing))
 }
 
-function appliedNow(doc: Document, ops: Op[]): { doc: Document; ops: Op[] } {
+/**
+ * Whether the preview shown now left out the rooms it would put in by themselves: it moved much at
+ * once (`movesMuch`), and looking for the spaces a plan of a thousand objects closes, at each step,
+ * took a sixth of it. They are looked for once, over the whole gesture, when it is committed.
+ */
+let roomsWaiting = false
+
+function appliedNow(doc: Document, ops: Op[], previewing = false): { doc: Document; ops: Op[] } {
   const done = applyEdit(doc, ops, registry)
   if (!usePrefs.getState().autoRooms) return done
+  if (previewing && movesMuch(doc, done.ops)) {
+    roomsWaiting = true
+    return done
+  }
+  return withRooms(doc, done)
+}
+
+/** `done`, made from `doc`, with the rooms it puts in by themselves and the rooms it moves off a wall (`roomsAfterEdit`). */
+function withRooms(doc: Document, done: { doc: Document; ops: Op[] }): { doc: Document; ops: Op[] } {
   const s = get()
   const { moved, spots } = roomsAfterEdit(doc, done.doc, s.scope, done.ops)
   if (spots.length === 0 && moved.length === 0) return done
@@ -389,10 +407,16 @@ export function apply(ops: Op[]): boolean {
 export function preview(ops: Op[]): boolean {
   const s = get()
   const base = s.base ?? s.doc
+  // The very same operations from the same drawing (the pointer moved within a step of the grid):
+  // the same preview, kept, rather than the same drawing made again of new objects, which drew
+  // everything dragged again at each movement of the pointer.
+  if (shown && shown.base === base && shown.doc === s.doc && equalValues(shown.ops, ops)) return true
   try {
-    const done = applied(base, ops)
+    roomsWaiting = false
+    const done = applied(base, ops, true)
     set({ ...settle(s, done.doc), base })
     pending = done.ops
+    shown = { base, ops, doc: get().doc }
     return true
   } catch (error) {
     set({ status: (error as Error).message.split('\n')[0] })
@@ -412,12 +436,22 @@ export function collapseHistory(mark: number): void {
 }
 
 export function commit(): void {
-  if (get().base) record(get().doc, pending)
+  const { base, doc } = get()
+  if (!base) return
+  // The rooms the preview left out, it having moved much: looked for once, in the same step.
+  if (roomsWaiting && usePrefs.getState().autoRooms) {
+    roomsWaiting = false
+    const done = span('editor: edit', () => withRooms(base, { doc, ops: pending }))
+    return record(done.doc, done.ops)
+  }
+  roomsWaiting = false
+  record(doc, pending)
 }
 
 export function cancel(): void {
   const s = get()
   pending = []
+  roomsWaiting = false
   if (s.base) set({ ...settle(s, s.base), base: null })
 }
 

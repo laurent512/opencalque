@@ -32,9 +32,12 @@ export interface Reader<E = unknown> {
   /**
    * The ids of what is drawn on a page or in a component, groups opened up, whose footprint
    * (`footprintOf`) meets `box`, sorted by id (not in the order of the drawing: a region is a
-   * place). What is read of each is read with `node`.
+   * place). What is read of each is read with `node`. Given `types`, only those of these types,
+   * and only a change of one of them works the query out again: a wall is drawn from the walls and
+   * the doors and windows near it, and furniture moved near it, or a component placed (which stands
+   * anywhere, its footprint not known), changes nothing of it.
    */
-  region(root: string, box: Bounds): readonly string[]
+  region(root: string, box: Bounds, types?: readonly Node['type'][]): readonly string[]
   /**
    * The ids of what is drawn on a page or in a component, groups opened up, of one type, in the
    * order of the drawing: worked out again when one of them comes, goes or changes its order, not
@@ -78,6 +81,11 @@ export interface DatabaseOptions<E> {
    * development; it costs a second database.
    */
   check?: boolean
+  /**
+   * The latest result of each query and key, shared by databases of the same drawings: a result
+   * worked out equal to the one there is that object, whichever database worked it out.
+   */
+  shared?: Map<string, unknown>
 }
 
 /** What a result read, by kind of read: what it is checked against when next asked for. */
@@ -85,7 +93,7 @@ interface Deps {
   nodes: string[]
   children: string[]
   parts: Part[]
-  regions: { root: string; box: Bounds }[]
+  regions: { root: string; box: Bounds; types?: readonly string[] }[]
   types: string[]
   queries: { query: Query<unknown, unknown, unknown>; key: unknown; memo: string }[]
   anything: boolean
@@ -111,6 +119,8 @@ interface Moved {
   revision: number
   root: string
   box: Bounds | null
+  /** The type of what moved. */
+  type: string
 }
 
 /** The changes of places kept: past that many, those of the oldest revisions are let go, and a result checked before them is worked out again. */
@@ -231,12 +241,15 @@ export class Database<E = unknown> {
   private fresh: Database<E> | null = null
   /** How many queries are being worked out, one inside another. */
   private computing = 0
+  /** The latest result of each query and key, shared with other databases (`DatabaseOptions.shared`). */
+  private readonly shared: Map<string, unknown> | undefined
 
   constructor(doc: Document, options: DatabaseOptions<E>) {
     this.doc = doc
     this.env = options.env
     this.footprint = options.footprint ?? footprintOf
     this.checking = options.check ?? false
+    this.shared = options.shared
   }
 
   /** The drawing as it is now. */
@@ -325,11 +338,11 @@ export class Database<E = unknown> {
     // Changed where it stands not at all (its colour, its name): no region holds more or less.
     if (from && to && from === to && equalValues(old, box)) return
     if (was && from) {
-      this.moves.push({ revision: now, root: from, box: old })
+      this.moves.push({ revision: now, root: from, box: old, type: was.type })
       this.places.get(from)?.remove(id)
     }
     if (is && to) {
-      this.moves.push({ revision: now, root: to, box })
+      this.moves.push({ revision: now, root: to, box, type: is.type })
       this.places.get(to)?.add(id, box)
     }
   }
@@ -340,7 +353,7 @@ export class Database<E = unknown> {
     if (!root) return
     this.typesChanged.set(typeKey(root, leaf.type), this.revision)
     if (!moved) return
-    this.moves.push({ revision: this.revision, root, box: this.boxOf(root, leaf) })
+    this.moves.push({ revision: this.revision, root, box: this.boxOf(root, leaf), type: leaf.type })
     this.places.get(root)?.remove(leaf.id)
   }
 
@@ -350,7 +363,7 @@ export class Database<E = unknown> {
     this.typesChanged.set(typeKey(root, leaf.type), this.revision)
     if (!moved) return
     const box = this.footprint(leaf)
-    this.moves.push({ revision: this.revision, root, box })
+    this.moves.push({ revision: this.revision, root, box, type: leaf.type })
     this.places.get(root)?.add(leaf.id, box)
   }
 
@@ -436,12 +449,17 @@ export class Database<E = unknown> {
       this.computing--
     }
     count(`derive: ${query.name} worked out`)
+    // Equal to the result another database sharing with this one holds: that very object, so that what
+    // is kept by it (a shadow, by the outline it is cast from) is found again whichever database gave it.
+    const shared = this.shared?.get(at)
+    if (shared !== undefined && shared !== value && query.equal(shared, value)) value = shared
     if (!before || before.verifiedAt === 0 || !query.equal(before.value, value)) {
       memo.value = value
       memo.changedAt = this.revision
     }
     memo.deps = reader.deps()
     memo.verifiedAt = this.revision
+    this.shared?.set(at, memo.value)
     return memo
   }
 
@@ -455,17 +473,17 @@ export class Database<E = unknown> {
     for (const parent of deps.children) if ((this.childrenChanged.get(parent) ?? 0) > since) return true
     if (this.wholesale > since && (deps.types.length > 0 || deps.regions.length > 0)) return true
     for (const key of deps.types) if ((this.typesChanged.get(key) ?? 0) > since) return true
-    for (const { root, box } of deps.regions) if (this.movedIn(root, box, since)) return true
+    for (const { root, box, types } of deps.regions) if (this.movedIn(root, box, since, types)) return true
     // Last, as bringing them up to date may work them out again (and find them equal).
     for (const { query, key, memo: at } of deps.queries) if (this.fetch(query, key, at).changedAt > since) return true
     return false
   }
 
-  private movedIn(root: string, box: Bounds, since: number): boolean {
+  private movedIn(root: string, box: Bounds, since: number, types?: readonly string[]): boolean {
     if (since + 1 < this.movesFrom) return true
     for (let i = this.moves.length - 1; i >= 0 && this.moves[i].revision > since; i--) {
       const move = this.moves[i]
-      if (move.root === root && (move.box === null || boundsTouch(move.box, box))) return true
+      if (move.root === root && (!types || types.includes(move.type)) && (move.box === null || boundsTouch(move.box, box))) return true
     }
     return false
   }
@@ -528,10 +546,11 @@ class Tracking<E> implements Reader<E> {
     return this.doc[key]
   }
 
-  region(root: string, box: Bounds): readonly string[] {
-    const at = `${root} ${box.minX} ${box.minY} ${box.maxX} ${box.maxY}`
-    if (!this.regions.has(at)) this.regions.set(at, { root, box: { ...box } })
-    return this.db.within(root, box)
+  region(root: string, box: Bounds, types?: readonly Node['type'][]): readonly string[] {
+    const at = `${root} ${box.minX} ${box.minY} ${box.maxX} ${box.maxY} ${types?.join(',') ?? ''}`
+    if (!this.regions.has(at)) this.regions.set(at, { root, box: { ...box }, ...(types ? { types: [...types] } : {}) })
+    const found = this.db.within(root, box)
+    return types ? found.filter((id) => types.includes(this.doc.nodes[id]?.type)) : found
   }
 
   ofType(root: string, type: Node['type']): readonly string[] {

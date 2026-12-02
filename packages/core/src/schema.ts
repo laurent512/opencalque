@@ -6,7 +6,7 @@ z.config({ jitless: true })
 export const FORMAT = 'opencalque'
 /** What `format` was before the project was renamed. Such drawings are still read. */
 export const FORMER_FORMAT = 'opencad'
-export const FORMAT_VERSION = 11
+export const FORMAT_VERSION = 12
 
 const Id = z.string().min(1)
 
@@ -370,7 +370,7 @@ export const NodeSchema = z
         time: z.string().regex(/^\d{1,2}:\d{2}$/).describe("The hour on the clocks of the site (its time zone, summer time included), as 'HH:MM': '15:30'."),
         radius: z.number().positive().optional().describe('How large the circle of the sky it draws is, in mm, from (x, y). Defaults to 2000.'),
         size: z.number().positive().optional().describe('The size of the hours written along its path, in mm, and of N in proportion. Left out, in proportion to its radius.'),
-        reach: z.number().min(0.25).max(4).optional().describe('How far its shade reaches, times as far as the sun at that moment casts it: the sun is drawn that much lower (more) or higher (less), on the plan and in 3D views, the patches of sun through the openings going with it. Defaults to 1, the shade of the real sun.'),
+        reach: z.number().min(0).max(4).optional().describe('How far its shade reaches, times as far as the sun at that moment casts it: the sun is drawn that much lower (more) or higher (less), on the plan and in 3D views, the patches of sun through the openings going with it; 0 is the sun overhead, each shadow under what casts it. Defaults to 1, the shade of the real sun.'),
         shadows: z.boolean().optional().describe('false leaves out the shade and the sunlit floors it draws on the plan. Drawn when left out.'),
         shade: z.string().optional().describe('The colour of the shade it draws on the plan, see-through when written with eight hex digits (its last two the opacity). Left out, a see-through grey-blue.'),
         sunlit: z.string().optional().describe('The colour of the floors it lights through the doors and windows, see-through as the shade is. Left out, a see-through yellow.'),

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { standardRegistry } from '../../warehouse/src'
 import { groupedPlan, random, randomEdit } from './random-edits'
-import { applyEdit, applyOps, checkDerived, createDocument, leavesOf, pagesOf, placedFootprint, primitiveBounds, readDocument, transformPrimitive, unionBounds, wallPolygons, type Bounds, type Document, type Node, type Op } from '../src'
+import { applyEdit, applyOps, checkDerived, createDocument, leavesOf, massing, pagesOf, placedFootprint, primitiveBounds, readDocument, transformPrimitive, unionBounds, wallPolygons, type Bounds, type Document, type Node, type Op } from '../src'
 
 /*
  * What is kept of the walls (their outlines, `wallPolygons`, a query of `derive/`) stays what it
@@ -34,6 +34,8 @@ describe('the outlines of walls kept', () => {
         const rand = random(seed)
         const outlines = () => {
           for (const node of leavesOf(doc, page)) if (node.type === 'wall') wallPolygons(node, doc, registry)
+          // The plan raised, which keeps the solids of each wall (`solidsOfWall`).
+          massing(doc, page, registry)
         }
         outlines()
         for (let step = 0; step < 40; step++) {
@@ -89,6 +91,15 @@ describe('the outline of a wall kept', () => {
     outline(applyOps(doc, [{ op: 'update_node', id: 'g', patch: { order: 'a0' } }]), 'w')
   })
 
+})
+
+describe('the solids of a wall kept', () => {
+  it('rise as high as their page says its walls are, when that changes', () => {
+    const doc = applyOps(createDocument('Plan'), [{ op: 'add_node', node: { type: 'wall', id: 'w', parent: 'page_1', a: { x: 0, y: 0 }, b: { x: 4000, y: 0 }, thickness: 200 } } as Op])
+    massing(doc, 'page_1', registry)
+    const higher = applyOps(doc, [{ op: 'update_node', id: 'page_1', patch: { wallHeight: 3200 } }])
+    expect(massing(higher, 'page_1', registry).find((solid) => solid.node === 'w')!.top).toBe(3200)
+  })
 })
 
 describe('the footprint of an object placed', () => {

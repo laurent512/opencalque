@@ -1,5 +1,5 @@
 import { boundsOfPoints, distToSegment, pointInPolygon, type Bounds, type Vec2 } from './geometry'
-import type { PathPrim, Primitive } from './primitives'
+import { shiftedFrom, transformPrimitive, type PathPrim, type Primitive } from './primitives'
 
 /*
  * The outline of shapes drawn as one (walls, merged by their `union` key). They are polygons that
@@ -167,8 +167,28 @@ let last: { merged: Primitive[]; lines: PathPrim[] } | null = null
  * into one line wherever one follows on from the last, and closed where the whole of a closed
  * shape shows.
  */
+/** The one shift every primitive of `now` is of the primitive at the same place in `was` (`shiftedFrom`); null when they are not all shifted alike. */
+function shiftedAlike(was: Primitive[], now: Primitive[]): Vec2 | null {
+  if (was.length !== now.length || now.length === 0) return null
+  let by: Vec2 | null = null
+  for (let i = 0; i < now.length; i++) {
+    const shift = shiftedFrom.get(now[i])
+    if (!shift || shift.from !== was[i]) return null
+    if (!by) by = shift.by
+    else if (Math.abs(by.x - shift.by.x) > 1e-9 || Math.abs(by.y - shift.by.y) > 1e-9) return null
+  }
+  return by
+}
+
 export function mergedOutlines(merged: Primitive[]): PathPrim[] {
   if (last && last.merged.length === merged.length && last.merged.every((prim, i) => prim === merged[i])) return last.lines
+  // All of them shifted alike from those before (a plan dragged whole): their outline, shifted.
+  const by = last && shiftedAlike(last.merged, merged)
+  if (last && by) {
+    const lines = last.lines.map((line) => transformPrimitive(line, by) as PathPrim)
+    last = { merged, lines }
+    return lines
+  }
   const { mass, of } = unionMass(merged)
   const lines: PathPrim[] = []
   for (const prim of merged) {
