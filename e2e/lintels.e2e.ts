@@ -73,3 +73,14 @@ test('Shift holds the end of a lintel to steps of 15°, drawn or dragged', async
   const lintel = Object.values(JSON.parse(await page.evaluate(() => (window as any).saves[0])).nodes).find((n: any) => n.kind === 'arch.lintel') as any
   expect(lintel.rotation).toBeCloseTo(45, 1)
 })
+
+test('the lintel is found by its tool, not in the object library', async ({ page }) => {
+  await startWith(page)
+  await openEditor(page)
+  await page.getByTitle('Object library: stairs, furniture and every other object').click()
+  const search = page.getByRole('dialog', { name: 'Object library' }).getByPlaceholder('Search every object and component…')
+  await search.fill('door')
+  await expect(page.locator('.warehouse-card').first()).toBeVisible()
+  await search.fill('lintel')
+  await expect(page.locator('.warehouse-card')).toHaveCount(0)
+})

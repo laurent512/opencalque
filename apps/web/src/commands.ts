@@ -482,7 +482,8 @@ export function allCommands(): Command[] {
     ...(platform.showBackups ? [{ id: 'file.backups', title: msg('Show backups of drawings'), category: 'File', run: () => platform.showBackups?.() }] : []),
     // The desktop app looks for newer versions of itself; the web app is always the newest.
     ...(platform.checkForUpdate ? UPDATES : []),
-    ...[...registry.parametric.values()].map((kind): Command => ({
+    // What a tool draws (a lintel) has that tool's command instead.
+    ...[...registry.parametric.values()].filter((kind) => !kind.drawnBy).map((kind): Command => ({
       id: `place.${kind.kind}`,
       title: t('Place: {name}', { name: t(kind.label) }),
       keywords: `Place ${kind.label}`,

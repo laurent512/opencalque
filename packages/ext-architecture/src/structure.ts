@@ -111,6 +111,7 @@ export const lintel: ParametricKind = {
   description:
     'A lintel over an opening or a beam under the ceiling, often in a false ceiling: of steel (two UPN back to back, an IPN, an IPE, a HEA), of wood or of concrete. Drawn like a wall with the Lintel tool, by its two ends; dashed on the plan as what is overhead, its profile written along it, at its height above the floor to its underside.',
   category: 'architecture',
+  drawnBy: 'lintel',
   params: [
     { key: 'profile', label: 'Profile', type: 'string', default: '2 UPN', options: PROFILES },
     { key: 'size', label: 'Height', type: 'number', default: 200, unit: 'length' },

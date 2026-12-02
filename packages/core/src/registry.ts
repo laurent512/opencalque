@@ -125,6 +125,11 @@ export interface ParametricKind {
    * is listed with the other objects.
    */
   category?: string
+  /**
+   * The tool of the editor that draws it (a lintel, drawn by its two ends with the Lintel tool):
+   * it is then not offered in the object library, the tool being where it is found.
+   */
+  drawnBy?: string
   params: ParamDef[]
   /**
    * Makes the object a wall opening (door, window): the stretch of its local X axis that it cuts
