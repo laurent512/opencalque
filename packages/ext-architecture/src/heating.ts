@@ -1,6 +1,7 @@
-import type { ParametricKind, Primitive } from '@opencalque/core'
+import { roundCorners, type KindSolid, type ParametricKind, type Primitive } from '@opencalque/core'
 import { rect } from './fronts'
 import { atLeast, circle, DEPTH, HEIGHT, line, outline, pt, roundBox, sizedBox, THIN, WIDTH } from './shared'
+import { box } from './solids'
 
 // A radiator stands against the wall by its top edge, as the kitchen pieces do.
 
@@ -63,6 +64,179 @@ export const radiator: ParametricKind = {
     // Its brackets, a little in from its top and bottom.
     const bracket = Math.min(80, bodyOf(height) / 4)
     return [outline([pt(30, -RADIATOR_FOOT), pt(30 + d, -RADIATOR_FOOT), pt(30 + d, -top), pt(30, -top)]), line([pt(0, -RADIATOR_FOOT - bracket), pt(30, -RADIATOR_FOOT - bracket)]), line([pt(0, -top + bracket), pt(30, -top + bracket)])]
+  },
+}
+
+/** The least a towel radiator is made wide and deep, and the least it is drawn high, in mm. */
+const MIN_TOWEL_WIDTH = 300
+const MIN_TOWEL_DEPTH = 40
+const MIN_TOWEL_HEIGHT = 300
+/** How thick its rungs are, about how far apart they are in a group, and the gap between groups where a towel goes, in mm. */
+const RUNG = 22
+const RUNG_PITCH = 45
+const TOWEL_GAP = 120
+/** The most groups of rungs, and the most rungs in a group: a height typed by mistake must not draw a million lines. */
+const MAX_GROUPS = 40
+const MAX_RUNGS = 20
+/** The control box of an electric one, at the foot of its right-hand upright: how wide across it and how high, in mm. */
+const CONTROL_WIDTH = 60
+const CONTROL_HEIGHT = 200
+/** How far its rungs stay from its top, and from its foot or the control box, in mm. */
+const RUNG_MARGIN = 30
+
+/** A length given, made at least `min`, or `fallback` where it is no number. */
+const sized = (value: number, fallback: number, min: number) => (Number.isFinite(value) ? Math.max(min, value) : fallback)
+
+/** The size of a towel radiator, its parameters made sound: width, depth and height, its uprights' width across and depth, and whether it is electric. */
+function towelSizes({ width, depth, height, type }: Record<string, any>) {
+  const w = sized(width, 500, 1)
+  const d = sized(depth, 100, 1)
+  const h = sized(height, 1200, MIN_TOWEL_HEIGHT)
+  const electric = type === 'Electric'
+  // Its brackets, a little in from its top and its foot, the lower one over the control box of an electric one.
+  const brackets = [electric ? Math.min(CONTROL_HEIGHT + 100, h / 2) : Math.min(150, h / 5), h - Math.min(150, h / 5)]
+  return { w, d, h, t: Math.min(40, w / 6), c: Math.min(40, d / 2), electric, brackets }
+}
+
+/**
+ * How high above its underside each rung of a towel radiator is: in groups with a gap between them
+ * to hang a towel, the groups filling its height evenly and starting above the control box of an
+ * electric one.
+ */
+export function towelRungs(h: number, electric: boolean): number[] {
+  const bottom = electric ? CONTROL_HEIGHT + RUNG_MARGIN + 20 : RUNG_MARGIN
+  const usable = h - bottom - RUNG_MARGIN
+  if (!(usable > 0)) return []
+  const groups = Math.min(MAX_GROUPS, Math.max(1, Math.round((usable + TOWEL_GAP) / (5 * RUNG_PITCH + TOWEL_GAP))))
+  const span = Math.max(0, (usable - (groups - 1) * TOWEL_GAP) / groups)
+  const rungs = Math.min(MAX_RUNGS, Math.max(1, Math.floor(span / RUNG_PITCH) + 1))
+  const ys: number[] = []
+  for (let g = 0; g < groups; g++) {
+    const from = bottom + g * (span + TOWEL_GAP)
+    for (let i = 0; i < rungs; i++) ys.push(rungs === 1 ? from + span / 2 : from + (i * span) / (rungs - 1))
+  }
+  return ys
+}
+
+/**
+ * A towel radiator ("sèche-serviettes"), hung on the wall by its back at a height that is that of its
+ * underside: two uprights off the wall on their brackets and, between them, rungs in groups with a
+ * gap between them to hang a towel. Fed with hot water, its valves under its uprights, or electric,
+ * its control box at the foot of its right-hand upright, which a thermostat may control.
+ */
+export const towelRadiator: ParametricKind = {
+  kind: 'arch.towelradiator',
+  label: 'Towel radiator',
+  category: 'heating',
+  description: 'Hung on the wall by its back; its height above the floor is that of its underside. Hot water, its valves under it, or electric, its control box at the bottom. Pull its sides to make it wider or deeper.',
+  params: [{ ...WIDTH, default: 500 }, DEPTH(100), HEIGHT(1200), { key: 'type', label: 'Type', type: 'string', default: 'Hot water', options: ['Hot water', 'Electric'] }],
+  box: sizedBox('width', 'depth', MIN_TOWEL_WIDTH, MIN_TOWEL_DEPTH),
+  mount: { on: 'wall', height: 200, measured: 'bottom' },
+  height: (props) => towelSizes(props).h,
+  ports: ({ type }) => (type === 'Electric' ? [{ key: 'in', label: 'Control', carries: 'control', way: 'in' }] : []),
+  // From above: its body off the wall, its uprights at its ends, and the brackets back to the wall.
+  build(props) {
+    const { w, d, t, c } = towelSizes(props)
+    return [
+      outline([pt(0, d - c), pt(w, d - c), pt(w, d), pt(0, d)]),
+      line([pt(t, d - c), pt(t, d)], THIN),
+      line([pt(w - t, d - c), pt(w - t, d)], THIN),
+      line([pt(t / 2, 0), pt(t / 2, d - c)], THIN),
+      line([pt(w - t / 2, 0), pt(w - t / 2, d - c)], THIN),
+    ]
+  },
+  // Seen from in front, Y up from its underside: its uprights, its rungs, and its valves or its control box.
+  front: (props) => {
+    const { w, h, t, electric } = towelSizes(props)
+    // The right-hand upright of an electric one goes into its control box, which hides its foot.
+    const prims: Primitive[] = [roundBox(0, -h, t, 0, t / 4), electric ? roundBox(w - t, -h, w, -CONTROL_HEIGHT - 30, [t / 4, t / 4, 0, 0]) : roundBox(w - t, -h, w, 0, t / 4)]
+    for (const y of towelRungs(h, electric)) prims.push(rect(t, -y + RUNG / 2, w - t, -y - RUNG / 2, THIN))
+    if (electric) prims.push(roundBox(w - t / 2 - CONTROL_WIDTH / 2, -CONTROL_HEIGHT - 30, w - t / 2 + CONTROL_WIDTH / 2, -30, 8), line([pt(w - t / 2, -30), pt(w - t / 2, 100)], THIN))
+    else for (const x of [t / 2, w - t / 2]) prims.push(line([pt(x, 0), pt(x, 120)], THIN), circle(x, 50, 15))
+    return prims
+  },
+  // From the side, X out from the wall: an upright on its brackets, and under it a valve or beside it the control box.
+  side: (props) => {
+    const { d, h, c, electric, brackets } = towelSizes(props)
+    const prims: Primitive[] = [electric ? roundBox(d - c, -h, d, -CONTROL_HEIGHT - 30, [c / 4, c / 4, 0, 0]) : roundBox(d - c, -h, d, 0, c / 4), ...brackets.map((z) => line([pt(0, -z), pt(d - c, -z)]))]
+    if (electric) prims.push(roundBox(d - c - 10, -CONTROL_HEIGHT - 30, d + 10, -30, 6))
+    else prims.push(line([pt(d - c / 2, 0), pt(d - c / 2, 120)], THIN), circle(d - c / 2, 50, 15))
+    return prims
+  },
+  solids: (props) => {
+    const { w, d, h, t, c, electric, brackets } = towelSizes(props)
+    const solids: KindSolid[] = [
+      { outline: box(0, d - c, t, d), bottom: 0, top: h },
+      { outline: box(w - t, d - c, w, d), bottom: 0, top: h },
+    ]
+    for (const x of [t / 2, w - t / 2]) for (const z of brackets) solids.push({ outline: box(x - 10, 0, x + 10, d - c), bottom: z - 10, top: z + 10, finish: 'metal' })
+    for (const y of towelRungs(h, electric)) solids.push({ outline: box(t, d - c / 2 - RUNG / 2, w - t, d - c / 2 + RUNG / 2), bottom: y - RUNG / 2, top: y + RUNG / 2 })
+    if (electric) solids.push({ outline: box(w - t / 2 - CONTROL_WIDTH / 2, d - c - 10, w - t / 2 + CONTROL_WIDTH / 2, d + 10), bottom: 30, top: 30 + CONTROL_HEIGHT })
+    return solids
+  },
+}
+
+/** The least an air conditioner's indoor unit is made wide and deep, in mm. */
+const MIN_SPLIT_WIDTH = 400
+const MIN_SPLIT_DEPTH = 120
+/** What is above the plane a plan is cut at is drawn dashed. */
+const ABOVE = [6, 4]
+/** How long the arrow of the air it blows is drawn in front of it on the plan, in mm. */
+const AIRFLOW = 200
+
+/** The size of an indoor unit, its parameters made sound: width, depth, height, and how high its lower part is, where its flap blows the air out. */
+function splitSizes({ width, depth, height }: Record<string, any>) {
+  const w = sized(width, 800, 1)
+  const d = sized(depth, 220, 1)
+  const h = sized(height, 290, 1)
+  return { w, d, h, flap: h * 0.18, r: Math.min(40, d / 4, w / 4) }
+}
+
+/**
+ * The indoor unit of an air conditioner or of an air-to-air heat pump (a "split"), hung high on the
+ * wall by its back at a height that is that of its underside: on the plan, its casing dashed, as what
+ * is above the cut is, and the arrow of the air it blows into the room; seen from in front, its
+ * casing and, along the bottom, the flap the air comes out of.
+ */
+export const airConditioner: ParametricKind = {
+  kind: 'arch.aircon',
+  label: 'Air conditioner, indoor unit',
+  category: 'heating',
+  description: 'Hung high on the wall by its back, drawn dashed as what is above the cut is; its height above the floor is that of its underside. Also the indoor unit of an air-to-air heat pump. Pull its sides to make it wider or deeper.',
+  params: [{ ...WIDTH, default: 800 }, DEPTH(220), HEIGHT(290)],
+  box: sizedBox('width', 'depth', MIN_SPLIT_WIDTH, MIN_SPLIT_DEPTH),
+  mount: { on: 'wall', height: 2000, measured: 'bottom' },
+  height: (props) => splitSizes(props).h,
+  build(props) {
+    const { w, d, r } = splitSizes(props)
+    const head = Math.min(50, w / 8)
+    return [
+      { kind: 'path', points: roundCorners(box(0, 0, w, d), [0, 0, r, r]), closed: true, dash: ABOVE },
+      // The air it blows, out of its front into the room.
+      line([pt(w / 2, d + 30), pt(w / 2, d + AIRFLOW)], THIN),
+      line([pt(w / 2 - head / 2, d + AIRFLOW - head), pt(w / 2, d + AIRFLOW), pt(w / 2 + head / 2, d + AIRFLOW - head)], THIN),
+    ]
+  },
+  // Seen from in front, Y up from its underside: its casing, and the flap along its lower part.
+  front: (props) => {
+    const { w, h, flap } = splitSizes(props)
+    const r = Math.min(30, h / 6, w / 6)
+    return [roundBox(0, -h, w, 0, r), line([pt(0, -flap), pt(w, -flap)], THIN), rect(w * 0.05, -flap * 0.7, w * 0.95, -flap * 0.25, THIN)]
+  },
+  // From the side, X out from the wall: its back flat on the wall, its front rounded down to the flap.
+  side: (props) => {
+    const { d, h, flap } = splitSizes(props)
+    return [roundBox(0, -h, d, 0, [0, Math.min(40, d / 4, h / 4), Math.min(h / 3, d / 2), 0]), line([pt(d * 0.45, -flap * 0.8), pt(d * 0.7, -flap * 0.2)], THIN)]
+  },
+  solids: (props) => {
+    const { w, d, h, flap, r } = splitSizes(props)
+    const back = d * 0.8
+    return [
+      { outline: roundCorners(box(0, 0, w, d), [0, 0, r, r]), bottom: flap, top: h },
+      // Its lower part, set back under the casing, the slot the air comes out of dark along its front.
+      { outline: box(0, 0, w, back), bottom: 0, top: flap },
+      { outline: box(w * 0.05, back, w * 0.95, back + 2), bottom: flap * 0.25, top: flap * 0.85, finish: 'dark' },
+    ]
   },
 }
 

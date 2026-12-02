@@ -2,7 +2,7 @@ import type { Extension, Op, ParametricKind } from '@opencalque/core'
 import { bathtub, showerHead, showerTray, toilet, wallHungToilet, washbasin } from './bathroom'
 import { compass } from './compass'
 import { banquette, chair, cornerSofa, desk, highChair, officeChair, sofa } from './furniture'
-import { fireplace, gasBoiler, heatPump, radiator, waterHeater } from './heating'
+import { airConditioner, fireplace, gasBoiler, heatPump, radiator, towelRadiator, waterHeater } from './heating'
 import { bedsideTable, chestOfDrawers, wardrobe } from './bedroom'
 import { baseUnit, dishwasher, fridge, hob, hood, sink, splashback, tallUnit, wallCabinet, washingMachine, worktop } from './kitchen'
 import { door, windowKind } from './openings'
@@ -16,7 +16,7 @@ import { translations } from './translations'
  * Bundled extension, and the reference for writing one: it depends only on @opencalque/core and
  * contributes doors, windows, stairs, washbasins, a bathtub, toilets, a shower tray and its
  * fittings, the kitchen (units, worktop, hob, sink, appliances, hood, splashback), bedroom
- * furniture, a corner sofa, a banquette, heating (a radiator, a heat pump's outdoor unit, a gas boiler, a water heater, a fireplace), roofs, and one command.
+ * furniture, a corner sofa, a banquette, heating (a radiator, a towel radiator, an air conditioner's indoor unit, a heat pump's outdoor unit, a gas boiler, a water heater, a fireplace), roofs, and one command.
  * Furniture and appliances draw themselves in elevations, from in front and from the side
  * (`front`, `side`, in fronts.ts).
  *
@@ -51,7 +51,7 @@ export const architecture: Extension = {
     // Against two walls, which a snap to one cannot put it against.
     api.registerParametric(tall(cornerSofa, 850, false))
     for (const kind of [sofa('arch.sofa', 'Sofa', 1600, 2), sofa('arch.armchair', 'Armchair', 850, 1), chair, highChair, banquette, desk, officeChair]) api.registerParametric(kind)
-    for (const kind of [radiator, heatPump, gasBoiler, waterHeater, fireplace]) api.registerParametric(kind)
+    for (const kind of [radiator, towelRadiator, airConditioner, heatPump, gasBoiler, waterHeater, fireplace]) api.registerParametric(kind)
     api.registerParametric(compass)
     // Over the walls, at their top: it stands against none.
     api.registerParametric(roof)

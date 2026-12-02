@@ -91,3 +91,99 @@ describe('a fireplace', () => {
     expect(top(fireplace.side!(props({ style: 'Open hearth', height: 1000 })))).toBe(-1000)
   })
 })
+
+describe('a towel radiator', () => {
+  const towel = registry.parametric.get('arch.towelradiator')!
+  const props = (given: Record<string, unknown> = {}) => registry.resolveProps(towel, given)
+  const bounds = (prims: Primitive[]) => {
+    const all = prims.map(primitiveBounds).filter((b) => b !== null)
+    return { minX: Math.min(...all.map((b) => b.minX)), maxX: Math.max(...all.map((b) => b.maxX)), minY: Math.min(...all.map((b) => b.minY)), maxY: Math.max(...all.map((b) => b.maxY)) }
+  }
+  /** Its rungs, seen from in front: the thin boxes between its uprights. */
+  const rungs = (prims: Primitive[]) => prims.filter((p): p is Path => p.kind === 'path' && !!p.closed && p.strokeWidth !== undefined)
+
+  it('is hung on the wall under Heating by its underside, 50 cm wide, 10 cm deep and 1.20 m high, fed with hot water, to begin with', () => {
+    expect([towel.category, towel.mount]).toEqual(['heating', { on: 'wall', height: 200, measured: 'bottom' }])
+    expect(props()).toMatchObject({ width: 500, depth: 100, height: 1200, type: 'Hot water' })
+    // Its brackets go back to the wall, at its own Y = 0.
+    expect(bounds(towel.build(props(), {}))).toEqual({ minX: 0, maxX: 500, minY: 0, maxY: 100 })
+    expect(bounds(towel.front!(props()))).toMatchObject({ minX: 0, maxX: 500, minY: -1200 })
+    expect(towel.height!(props({ height: 1800 }))).toBe(1800)
+  })
+
+  it('has its rungs in groups with a gap between them to hang a towel, filling its height', () => {
+    const ys = rungs(towel.front!(props())).map((p) => -bounds([p]).minY - 11)
+    expect(ys.length).toBeGreaterThan(10)
+    const gaps = ys.slice(1).map((y, i) => y - ys[i])
+    expect(Math.max(...gaps)).toBeGreaterThan(100)
+    expect(Math.min(...gaps)).toBeLessThan(60)
+    expect(Math.max(...ys)).toBeLessThan(1200)
+    expect(rungs(towel.front!(props({ height: 1800 }))).length).toBeGreaterThan(ys.length)
+  })
+
+  it('has, electric, its control box at the bottom and a control a thermostat may link to; with hot water, its valves under it and none', () => {
+    expect(towel.ports!(props())).toEqual([])
+    expect(towel.ports!(props({ type: 'Electric' }))).toEqual([{ key: 'in', label: 'Control', carries: 'control', way: 'in' }])
+    const valves = (prims: Primitive[]) => prims.filter((p) => p.kind === 'ellipse').length
+    expect(valves(towel.front!(props()))).toBe(2)
+    expect(valves(towel.front!(props({ type: 'Electric' })))).toBe(0)
+    // Its rungs start above its control box.
+    const lowest = Math.max(...rungs(towel.front!(props({ type: 'Electric' }))).map((p) => bounds([p]).maxY))
+    expect(lowest).toBeLessThan(-230)
+  })
+
+  it('is made higher by dragging its top in an elevation, its underside staying where it is', () => {
+    const doc = applyOps(createDocument('Plan'), [{ op: 'add_node', node: { type: 'parametric', id: 't', parent: 'page_1', kind: 'arch.towelradiator', props: {}, x: 0, y: 0 } as never }])
+    const ops = elevationHeightOps(doc, registry, doc.nodes.t as NodeOf<'parametric'>, 300)!
+    const after = applyOps(doc, ops).nodes.t as NodeOf<'parametric'>
+    expect(after.props).toMatchObject({ height: 1500 })
+    expect(after.z).toBeUndefined()
+  })
+
+  it('cannot be made to draw without end, nor fail on sizes that are no numbers', () => {
+    expect(rungs(towel.front!(props({ height: 1e9 }))).length).toBeLessThanOrEqual(800)
+    expect(towel.solids!(props({ height: 1e9 }), {}).length).toBeLessThan(1000)
+    for (const bad of [{ width: Number.NaN }, { height: Number.NaN }, { depth: Number.NaN }, { height: 0 }]) {
+      expect(() => [towel.build(props(bad), {}), towel.front!(props(bad)), towel.side!(props(bad)), towel.solids!(props(bad), {})]).not.toThrow()
+      expect(bounds(towel.front!(props(bad))).minY).toBeLessThan(0)
+    }
+  })
+})
+
+describe('an air conditioner’s indoor unit', () => {
+  const unit = registry.parametric.get('arch.aircon')!
+  const props = (given: Record<string, unknown> = {}) => registry.resolveProps(unit, given)
+  const bounds = (prims: Primitive[]) => {
+    const all = prims.map(primitiveBounds).filter((b) => b !== null)
+    return { minX: Math.min(...all.map((b) => b.minX)), maxX: Math.max(...all.map((b) => b.maxX)), minY: Math.min(...all.map((b) => b.minY)), maxY: Math.max(...all.map((b) => b.maxY)) }
+  }
+
+  it('is hung high on the wall under Heating by its underside, 80 cm wide, 22 cm deep and 29 cm high to begin with', () => {
+    expect([unit.category, unit.mount]).toEqual(['heating', { on: 'wall', height: 2000, measured: 'bottom' }])
+    expect(props()).toMatchObject({ width: 800, depth: 220, height: 290 })
+    expect(bounds(unit.front!(props()))).toEqual({ minX: 0, maxX: 800, minY: -290, maxY: 0 })
+    expect(Object.values(bounds(unit.side!(props()))).map(Math.round)).toEqual([0, 220, -290, 0])
+    expect(unit.height!(props())).toBe(290)
+  })
+
+  it('is drawn dashed on the plan, as what is above the cut is, with the air it blows into the room in front of it', () => {
+    const [casing, ...arrow] = unit.build(props(), {}) as Path[]
+    expect(casing).toMatchObject({ closed: true, dash: [6, 4] })
+    expect(bounds([casing])).toEqual({ minX: 0, maxX: 800, minY: 0, maxY: 220 })
+    expect(Math.min(...arrow.flatMap((p) => p.points.map((q) => q.y)))).toBeGreaterThan(220)
+  })
+
+  it('is made wider or deeper by its frame, and higher by dragging its top in an elevation, its underside staying where it is', () => {
+    expect(unit.box!.resize(props(), { width: 100, height: 50 })).toEqual({ width: 400, depth: 120 })
+    const doc = applyOps(createDocument('Plan'), [{ op: 'add_node', node: { type: 'parametric', id: 'a', parent: 'page_1', kind: 'arch.aircon', props: {}, x: 0, y: 0 } as never }])
+    const after = applyOps(doc, elevationHeightOps(doc, registry, doc.nodes.a as NodeOf<'parametric'>, 30)!).nodes.a as NodeOf<'parametric'>
+    expect(after.props).toMatchObject({ height: 320 })
+    expect(after.z).toBeUndefined()
+  })
+
+  it('does not fail on sizes that are no numbers', () => {
+    for (const bad of [{ width: Number.NaN }, { height: Number.NaN }, { depth: Number.NaN }]) {
+      expect(() => [unit.build(props(bad), {}), unit.front!(props(bad)), unit.side!(props(bad)), unit.solids!(props(bad), {})]).not.toThrow()
+    }
+  })
+})
