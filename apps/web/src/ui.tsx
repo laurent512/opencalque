@@ -439,6 +439,19 @@ export function YesNo(props: { value: boolean | undefined; onChange: (value: boo
   )
 }
 
+/** One of a few choices side by side, drawn as `YesNo` is: a word for each, and what it does when pointed at. */
+export function OneOf<T extends string>(props: { value: T; onChange: (value: T) => void; label: string; options: { value: T; word: ReactNode; title?: string }[] }) {
+  return (
+    <div className="yes-no" role="radiogroup" aria-label={props.label}>
+      {props.options.map((one) => (
+        <button key={one.value} type="button" role="radio" aria-checked={props.value === one.value} aria-label={one.title} title={one.title} className={props.value === one.value ? 'active' : ''} onClick={() => props.value !== one.value && props.onChange(one.value)}>
+          {one.word}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /** Provided by a panel whose sections fold under their headings. */
 export const FoldingSections = createContext(false)
 

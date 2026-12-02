@@ -29,7 +29,7 @@ export type Hint = [key: string, text: string]
  * shown that cannot be used yet. Each hint is a key and what it does; an empty key is a plain
  * instruction, and the first one is always the next thing to do.
  */
-export function hintsFor(tool: Tool, step: number, opening: boolean, selected = false, flips = false, mounted = false, view: 'elevation' | 'section' | 'views' | null = null): Hint[] {
+export function hintsFor(tool: Tool, step: number, opening: boolean, selected = false, flips = false, mounted = false, view: 'elevation' | 'section' | 'views' | null = null, dimensionsInLine = false): Hint[] {
   const free: Hint = ['Alt', t('ignores the grid and snapping')]
   // What measures the drawing never takes a point from the grid (MEASURING in canvas/gesture.ts).
   const unsnapped: Hint = ['Alt', t('ignores snapping')]
@@ -85,7 +85,8 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
       if (step === 0) return [['', t('Click the first point to measure from')], onDrawing]
       if (step === 1) return [['', t('Click the second point')], onDrawing, heldStraight, unsnapped]
       if (step === 2) return [['', t('Click where the dimension line should sit')], free]
-      // In a chain (the tool's bar), the next dimension starts where the last one ended.
+      // In a chain (the tool's bar), the next dimension starts where the last one ended: In line, on the first one's line.
+      if (dimensionsInLine) return [['', t('Click the next point: it is measured along the line of the first dimension')], onDrawing, unsnapped, ['', t('click the last point again to end the chain')], ['Esc', t('finishes')]]
       return [['', t('Click where the next dimension ends: it starts where the last one ended')], onDrawing, heldStraight, unsnapped, ['', t('click the last point again to end the chain')], ['Esc', t('finishes')]]
     case 'construction':
       return step === 0 ? [['', t('Click a point the guide goes through')], rested] : [['', t('Click a second point: the guide runs on through both, both ways')], heldStraight, free, ['Esc', t('cancels')]]

@@ -56,8 +56,12 @@ export interface Prefs {
   keepProportions: boolean
   /** The radius typed for Fillet is a share of the largest that fits at each corner, in percent, rather than a length. */
   filletPercent: boolean
-  /** The Dimension tool chains its dimensions, each starting where the last one ended, rather than drawing one at a time. */
-  dimensionChain: boolean
+  /**
+   * How the Dimension tool goes on once a dimension is placed: it stops ('single'); it chains the
+   * next on the first one's line, a click for each ('line'); or it chains each from where the last
+   * ended, its own end and its own line, so that a chain can turn a corner ('corners').
+   */
+  dimensionMode: 'single' | 'line' | 'corners'
   /** Whether exports and prints carry the marks drawn on the plan to work with (the eyes of viewpoints, the lines of views): the export window's Viewpoints and view lines. */
   exportMarks: boolean
   /**
@@ -141,7 +145,7 @@ const DEFAULTS: Prefs = {
   foldedSections: [],
   keepProportions: false,
   filletPercent: true,
-  dimensionChain: true,
+  dimensionMode: 'corners',
   exportMarks: false,
   perspective: { look: 'clay', preset: '', style: '', light: '' },
   scroll: 'auto',
@@ -172,6 +176,11 @@ let unitChosen = false
 function load(): Prefs {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
+    // Before there were three ways, one at a time was a yes or no: no meant single.
+    if ('dimensionChain' in stored) {
+      if (stored.dimensionChain === false && stored.dimensionMode === undefined) stored.dimensionMode = 'single'
+      delete stored.dimensionChain
+    }
     unitChosen = stored.unit !== undefined
     const ai = { ...DEFAULTS.ai, ...stored.ai }
     for (const key of PROVIDERS) ai[key] = { ...DEFAULTS.ai[key], ...ai[key] }

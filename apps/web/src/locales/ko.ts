@@ -1,5 +1,8 @@
 /** Korean. Keys are the English texts used in the source; see i18n.ts. */
 export const ko: Record<string, string> = {
+  "In line": "한 줄로",
+  "Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc": "각 치수는 이전 치수가 끝난 곳에서 첫 치수의 선 위에 이어집니다: 점마다 한 번 클릭하고, 마지막 점을 다시 클릭하거나 Esc를 누르면 끝납니다",
+  "Click the next point: it is measured along the line of the first dimension": "다음 점을 클릭하세요: 첫 치수의 선을 따라 측정됩니다",
   "Outdoor": "실외",
   "Length × width": "길이 × 너비",
   "Height {value}": "높이 {value}",

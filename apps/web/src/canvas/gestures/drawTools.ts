@@ -214,13 +214,29 @@ export const drawDown: Press = (c, e, at, world) => {
   const g = c.gesture
   if (g.kind === 'offset') {
     // Its line placed, the dimension is kept. In a chain (the tool's bar says), the next one starts
-    // from its second point: two clicks more, its own end and where its own line stands.
-    const placed = chained(s.base ?? s.doc, g.chain, shape('dimension', g.id, g.a, g.b, offsetAt(g.a, g.b, world, e)))
+    // from its second point: In line, a click more for each, on this one's line; as a Chain, two,
+    // its own end and where its own line stands.
+    const line = offsetAt(g.a, g.b, world, e)
+    const placed = chained(s.base ?? s.doc, g.chain, shape('dimension', g.id, g.a, g.b, line))
     if (preview(placed.ops)) commit()
     else return reset(c)
     c.lastClick = at
     const chain = { first: g.chain?.first ?? g.id, group: placed.group }
-    c.gesture = usePrefs.getState().dimensionChain ? { kind: 'draw', id: newId(), start: g.b, press: null, origin: g.b, segments: g.segments + 1, since: performance.now(), chain } : { kind: 'idle' }
+    const mode = usePrefs.getState().dimensionMode
+    if (mode === 'line' && dist(g.a, g.b) > 1e-6) c.gesture = { kind: 'chain', id: newId(), last: g.b, from: g.a, dir: norm(sub(g.b, g.a)), line, chain }
+    else if (mode === 'corners') c.gesture = { kind: 'draw', id: newId(), start: g.b, press: null, origin: g.b, segments: g.segments + 1, since: performance.now(), chain }
+    else c.gesture = { kind: 'idle' }
+  } else if (g.kind === 'chain') {
+    // A click back on the last point, or the second click of a double-click, ends the chain.
+    const p = snap(c, world, e, [g.id], g.last).p
+    const near = dist(world, g.last) * s.view.zoom < SAME_POINT || (c.lastClick !== null && dist(at, c.lastClick) < SAME_POINT)
+    c.lastClick = at
+    const link = near ? null : chainLink(g, p)
+    if (!link) return reset(c)
+    const placed = chained(s.base ?? s.doc, g.chain, shape('dimension', g.id, link.a, link.b, link.offset))
+    if (preview(placed.ops)) commit()
+    else cancel()
+    c.gesture = { ...g, id: newId(), last: p, chain: { ...g.chain, group: placed.group ?? g.chain.group } }
   } else if (g.kind === 'arc') {
     finishArc(c, g, world, e)
   } else if (g.kind === 'draw') {
@@ -298,6 +314,35 @@ export const offsetMove: Move<'offset'> = (_c, g, e, _at, world, out) => {
   const offset = offsetAt(g.a, g.b, world, e)
   out.previewed = preview([{ op: 'add_node', node: shape('dimension', g.id, g.a, g.b, offset) }])
   out.status = t('Offset {value}', { value: formatLength(Math.abs(offset)) })
+}
+
+/**
+ * The next dimension of a chain on one line, from its last point to `p`: what it measures is how
+ * far `p` is along the chain, and its line is where the first one's is. Its two points are put on
+ * a line along the chain through whichever of them is nearer the dimension line, so neither
+ * extension line runs past what it starts from: the one further away stops short of it, as in a
+ * drawing by hand. Null when `p` is not further along, either way.
+ */
+function chainLink(g: GestureOf<'chain'>, p: Vec2): { a: Vec2; b: Vec2; offset: number; length: number } | null {
+  const n = perp(g.dir)
+  const across = (q: Vec2) => (q.x - g.from.x) * n.x + (q.y - g.from.y) * n.y
+  const along = (p.x - g.last.x) * g.dir.x + (p.y - g.last.y) * g.dir.y
+  if (Math.abs(along) < 1e-6) return null
+  const u = Math.abs(g.line - across(p)) < Math.abs(g.line - across(g.last)) ? across(p) : across(g.last)
+  const onto = (q: Vec2): Vec2 => ({ x: q.x + n.x * (u - across(q)), y: q.y + n.y * (u - across(q)) })
+  // Going back the other way, the dimension runs the other way round, and its line is on its other side.
+  return { a: onto(g.last), b: onto(p), offset: (g.line - u) * Math.sign(along), length: Math.abs(along) }
+}
+
+/** The dimension of a chain on one line about to be added, to the point the pointer gives. */
+export const chainMove: Move<'chain'> = (c, g, e, _at, world, out) => {
+  const target = snap(c, world, e, [g.id], g.last)
+  out.marker = target.marker
+  out.link = target.link
+  const link = chainLink(g, target.p)
+  if (!link) return cancel()
+  out.previewed = preview([{ op: 'add_node', node: shape('dimension', g.id, link.a, link.b, link.offset) }])
+  out.status = t('Length {value}', { value: formatLength(link.length) })
 }
 
 export const arcMove: Move<'arc'> = (c, g, e, _at, world, out) => {

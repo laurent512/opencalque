@@ -1,5 +1,8 @@
 /** Chinese (Simplified). Keys are the English texts used in the source; see i18n.ts. */
 export const zh: Record<string, string> = {
+  "In line": "同一直线",
+  "Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc": "每个尺寸从上一个结束处开始，位于第一个尺寸的线上：每个点单击一次，直到再次单击最后一个点或按 Esc",
+  "Click the next point: it is measured along the line of the first dimension": "单击下一个点：沿第一个尺寸的线测量",
   "Outdoor": "室外",
   "Length × width": "长 × 宽",
   "Height {value}": "高度 {value}",

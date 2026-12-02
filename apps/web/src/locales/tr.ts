@@ -1,5 +1,8 @@
 /** Turkish. Keys are the English texts used in the source; see i18n.ts. */
 export const tr: Record<string, string> = {
+  "In line": "Tek hizada",
+  "Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc": "Her ölçü bir öncekinin bittiği yerden, ilkinin çizgisi üzerinde başlar: her nokta için bir tıklama, son noktaya yeniden tıklayana ya da Esc'ye basana kadar",
+  "Click the next point: it is measured along the line of the first dimension": "Sonraki noktaya tıklayın: ilk ölçünün çizgisi boyunca ölçülür",
   "Outdoor": "Dış mekân",
   "Length × width": "Uzunluk × genişlik",
   "Height {value}": "Yükseklik {value}",

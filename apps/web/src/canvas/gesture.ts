@@ -55,6 +55,13 @@ export type Gesture =
   | { kind: 'draw'; id: string; start: Vec2; press: (Vec2 & { time: number }) | null; origin: Vec2; segments: number; since: number; chain?: DimensionChain }
   /** A dimension whose two points are set; the pointer now chooses how far its line stands off. `segments`: the dimensions of its chain placed before it. */
   | { kind: 'offset'; id: string; a: Vec2; b: Vec2; segments: number; chain?: DimensionChain }
+  /**
+   * A chain of dimensions on one line (In line, in the tool's bar), going on from the last one
+   * placed: each click adds the next, from `last` (the point it ended on) to the point clicked,
+   * along `dir`, its line where the first one's is: `line` is that line's distance from `from`, a
+   * point of the first one, across `dir`.
+   */
+  | { kind: 'chain'; id: string; last: Vec2; from: Vec2; dir: Vec2; line: number; chain: DimensionChain }
   /** An arc whose two ends are set; the pointer now chooses a point it goes through. */
   | { kind: 'arc'; id: string; a: Vec2; b: Vec2 }
   /** The fillet tool has taken its first line or wall, clicked at `at` (the side of it kept); the pointer now chooses the second. */

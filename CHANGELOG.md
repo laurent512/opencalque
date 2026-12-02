@@ -14,6 +14,8 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Trees and cars in the object library, in a new Outdoor section: a tree seen from above, its crown in rounded lobes round its trunk, of any diameter and height, standing in elevations, 3D views and the sun's shade; and a car seen from above, its front to the right, made longer or wider by its sides, drawn from the side and from the front in elevations and raised in 3D.
 - A level marker for plans (Level marker, plan, under Annotation in the object library): a circle quartered, two of its quarters black, with the level written beside it (+0.00 unless set), as plans mark the height of a floor; the Level marker already there is the one for elevations and sections.
 
+- The Dimension tool's bar offers a third way to draw dimensions, In line, beside Single and Chain: after the first dimension, a click for each next point, every dimension measured along the first and placed on its line, as a string of dimensions is drawn in most CAD programs; Shift or Ortho holds the first level or upright. Chain still lets each dimension take its own end and line, to turn corners.
+
 ### Fixed
 - Every stair shows in sections, elevations and 3D views: the L-shaped, U-shaped and spiral stairs were missing from 3D views, and no stair was drawn in sections or elevations. Each is raised step by step up to the floor above in 3D, through an opening in the ceiling; a section or an elevation draws it from the side by its steps, from in front by the edge of each tread. The L-shaped, U-shaped and spiral stairs now have a Height (how high they climb, 2.70 m unless set) and Goes (Up, or Down to the floor below), as the straight stair had.
 

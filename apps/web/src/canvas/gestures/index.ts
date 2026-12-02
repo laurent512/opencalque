@@ -1,7 +1,7 @@
 import type { Tool } from '../../tools'
 import type { Gesture } from '../gesture'
 import type { Move, Press, Release } from '../runtime'
-import { arcMove, drawDown, drawMove, drawUp, lineDown, offsetMove, polyMove, polyUp, textDown } from './drawTools'
+import { arcMove, chainMove, drawDown, drawMove, drawUp, lineDown, offsetMove, polyMove, polyUp, textDown } from './drawTools'
 import { angleDown, angleMove, measureDown, measureMove } from './measure'
 import { offsetDown, parallelMove } from './offset'
 import { extendDown, filletDown, filletMove } from './fit'
@@ -75,6 +75,7 @@ export const MOVES: { [K in Gesture['kind']]: Move<K> } = {
   marquee: marqueeMove,
   draw: drawMove,
   offset: offsetMove,
+  chain: chainMove,
   arc: arcMove,
   parallel: parallelMove,
   fillet: filletMove,

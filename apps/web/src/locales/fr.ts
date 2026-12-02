@@ -1,5 +1,8 @@
 /** French. Keys are the English texts used in the source; see i18n.ts. */
 export const fr: Record<string, string> = {
+  "In line": "En ligne",
+  "Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc": "Chaque cote part de là où la dernière s'arrête, sur la ligne de la première : un clic pour chaque point, jusqu'à ce que vous cliquiez de nouveau le dernier point ou appuyiez sur Échap",
+  "Click the next point: it is measured along the line of the first dimension": "Cliquez le point suivant : il est mesuré le long de la ligne de la première cote",
   "Outdoor": "Extérieur",
   "Length × width": "Longueur × largeur",
   "Height {value}": "Hauteur {value}",

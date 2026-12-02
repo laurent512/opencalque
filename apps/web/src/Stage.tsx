@@ -304,6 +304,7 @@ function Hints() {
   const boxed = useStore((s) => s.tool === 'select' && s.selection.length === 1 && ['rect', 'ellipse', 'instance'].includes(s.doc.nodes[s.selection[0]]?.type ?? ''))
   // Kept as the Properties panel keeps them, Shift setting them apart; else Shift keeps them.
   const keepProportions = usePrefs((p) => p.keepProportions)
+  const dimensionsInLine = usePrefs((p) => p.dimensionMode === 'line')
   // A stair is resized by such a frame too, but rounds what it is given (to whole steps), and has no proportions to keep.
   const stretchy = useStore((s) => {
     const node = s.tool === 'select' && s.selection.length === 1 ? s.doc.nodes[s.selection[0]] : undefined
@@ -333,7 +334,7 @@ function Hints() {
   else if (dragging && boxed) hints = [['Shift', keepProportions ? t('changes width and height apart') : t('keeps its proportions, from a corner')], ['Alt', t('ignores the grid and snapping')]]
   else if (boxed) hints = [['', t('Drag the middle of a side to change one size, a corner to change both')], ['', t('the knob above turns it')]]
   else if (dragging) hints = walls ? [['', t('Joined walls stretch to stay joined')], ['↑ ←', t('holds it upright or level')], ['Alt', t('moves it alone, off the grid')]] : [['Shift', t('keeps an end on its own line, or level, upright or at 45° with its other end')], ['↑ ←', t('holds it upright or level')], ['Alt', t('ignores the grid and snapping')]]
-  else hints = hintsFor(tool, step, opening, selected, flips, mounted, view)
+  else hints = hintsFor(tool, step, opening, selected, flips, mounted, view, dimensionsInLine)
   // With nothing else to say, inside a component: what its space is.
   if (hints.length === 0 && inside) hints = [['', t(inside)]]
   if (hints.length === 0 || browsing) return null

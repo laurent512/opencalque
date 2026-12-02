@@ -154,7 +154,7 @@ test('draws grid lines by two clicks, each labelled after the one before', async
 test('chains dimensions, each from where the last ended, its end and its line clicked, until the last point is clicked again or Esc', async ({ page }) => {
   const at = await blank(page)
   await page.keyboard.press('d')
-  await page.getByRole('radio', { name: /^Each dimension starts/ }).click()
+  await page.getByRole('radio', { name: /^Each dimension starts where the last one ended: its end/ }).click()
   // The first: two points, then its line, 500 mm above.
   await click(page, at(0, 0))
   await click(page, at(1500, 0))
@@ -197,6 +197,34 @@ test('chains dimensions, each from where the last ended, its end and its line cl
   await expect(page.locator('.hint-bar')).toContainText('Click the first point to measure from')
   expect((await saved(page)).filter((n) => n.type === 'dimension')).toHaveLength(5)
   expect((await saved(page)).filter((n) => n.type === 'group')).toHaveLength(1)
+})
+
+test('chains dimensions in line, a click for each point, measured along the first and on its line', async ({ page }) => {
+  const at = await blank(page)
+  await page.keyboard.press('d')
+  await page.getByRole('radio', { name: /on the line of the first/ }).click()
+  // The first: two points, then its line, 500 mm above.
+  await click(page, at(0, 0))
+  await click(page, at(1000, 0))
+  await click(page, at(1000, -500))
+  await expect(page.locator('.hint-bar')).toContainText('measured along the line of the first dimension')
+  // Then a click for each point, wherever it is across: measured along the first.
+  await click(page, at(2500, 0))
+  await click(page, at(4000, 300))
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.hint-bar')).toContainText('Click the first point to measure from')
+  const nodes = await saved(page)
+  const chain = nodes.filter((n) => n.type === 'dimension').sort((p, q) => Math.min(p.a.x, p.b.x) - Math.min(q.a.x, q.b.x))
+  expect(chain.map((n) => [Math.min(n.a.x, n.b.x), Math.max(n.a.x, n.b.x), n.a.y === n.b.y])).toEqual([
+    [0, 1000, true],
+    [1000, 2500, true],
+    [2500, 4000, true],
+  ])
+  // Each line where the first one's is, 500 above: its offset is across the way it runs (perp of a to b).
+  expect(chain.map((n) => Math.round(n.a.y + n.offset * Math.sign(n.b.x - n.a.x)))).toEqual([-500, -500, -500])
+  // One group, as a chain is.
+  const group = nodes.find((n) => n.type === 'group')!
+  expect(chain.every((n) => n.parent === group.id)).toBe(true)
 })
 
 test('changes the label of a grid line by double-clicking its bubble', async ({ page }) => {

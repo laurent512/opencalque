@@ -1,5 +1,8 @@
 /** Japanese. Keys are the English texts used in the source; see i18n.ts. */
 export const ja: Record<string, string> = {
+  "In line": "一直線",
+  "Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc": "各寸法は前の寸法が終わった点から、最初の寸法と同じ線上に続きます：点ごとに1回クリック。最後の点をもう一度クリックするか Esc キーで終わります",
+  "Click the next point: it is measured along the line of the first dimension": "次の点をクリック：最初の寸法の線に沿って測ります",
   "Outdoor": "屋外",
   "Length × width": "長さ × 幅",
   "Height {value}": "高さ {value}",

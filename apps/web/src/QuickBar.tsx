@@ -10,7 +10,7 @@ import { useStore } from './store'
 import { type Tool } from './tools'
 import { WallToolMaterial } from './panels/properties/walls'
 import { WallToolPresets } from './panels/properties/presets'
-import { JustifyPicker, scrub, YesNo } from './ui'
+import { JustifyPicker, OneOf, scrub, YesNo } from './ui'
 import { formatNumber, parseLength, parseNumber, unit, unitSuffix } from './units'
 import { Select } from './Select'
 
@@ -172,7 +172,7 @@ export function QuickBar() {
   const wallJustify = useStore((s) => s.wallJustify)
   const paperScale = useStore((s) => s.paperScale)
   const paperSeries = usePrefs((p) => p.paperSeries)
-  const dimensionChain = usePrefs((p) => p.dimensionChain)
+  const dimensionMode = usePrefs((p) => p.dimensionMode)
   // The rotate tool takes an angle once its base line is set, at its second step.
   const started = useStore((s) => s.drawStep > (s.tool === 'rotate' ? 1 : 0))
   const bending = useStore((s) => s.tool === 'arc' && s.drawStep >= 2)
@@ -193,12 +193,15 @@ export function QuickBar() {
         {measurable && tool !== 'fillet' && sizes.map((size) => <SizeField key={size.which} {...size} label={t(size.label)} />)}
         {tool === 'fillet' && <FilletRadius />}
         {tool === 'dimension' && (
-          <YesNo
+          <OneOf
             label={t('Dimensions')}
-            value={!dimensionChain}
-            onChange={(single) => setPrefs({ dimensionChain: !single })}
-            words={[t('Single'), t('Chain')]}
-            titles={[t('One dimension at a time: two points, then where its line goes'), t('Each dimension starts where the last one ended: its end, then where its line goes, until you click the last point again or press Esc')]}
+            value={dimensionMode}
+            onChange={(mode) => setPrefs({ dimensionMode: mode })}
+            options={[
+              { value: 'single', word: t('Single'), title: t('One dimension at a time: two points, then where its line goes') },
+              { value: 'line', word: t('In line'), title: t('Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc') },
+              { value: 'corners', word: t('Chain'), title: t('Each dimension starts where the last one ended: its end, then where its line goes, until you click the last point again or press Esc') },
+            ]}
           />
         )}
         {tool === 'wall' && (
