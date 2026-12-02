@@ -32,7 +32,7 @@ export function titleAt(c: Canvas, at: Vec2): SceneItem | null {
  * the pointer, over a floor of a few hundred things grouped together, it could not keep up.
  */
 const held = new WeakMap<object, Map<string, SceneItem[]>>()
-function heldIn(doc: Document, groupId: string): SceneItem[] {
+export function heldIn(doc: Document, groupId: string): SceneItem[] {
   let groups = held.get(doc.nodes)
   if (!groups) held.set(doc.nodes, (groups = new Map()))
   let items = groups.get(groupId)

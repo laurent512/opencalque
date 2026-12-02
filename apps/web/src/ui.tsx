@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
-import { BrickWall, Cable, Camera, ChevronDown, Link2, Link2Off, ScanEye, Circle, Hexagon, Component, File, Group, Image, Lock, LockOpen, MessageSquare, Minus, RulerDimensionLine, Shapes, SeparatorVertical, Spline, Square, SquareDashed, StickyNote, Sun, Table, Type, type LucideIcon } from 'lucide-react'
+import { BrickWall, Cable, Camera, ChevronDown, Link2, Link2Off, ScanEye, Circle, Hexagon, Component, File, Group, Image, Lock, LockOpen, MessageSquare, Minus, RulerDimensionLine, Shapes, SeparatorVertical, Spline, Square, SquareDashed, StickyNote, Sun, Table, Tag, Type, type LucideIcon } from 'lucide-react'
 import type { Document, Node } from '@opencalque/core'
 import { AngleDimension, ConstructionLine, GridLine, RadiusDimension } from './icons'
 import { msg, t } from './i18n'
@@ -70,12 +70,16 @@ const TYPE_ICONS: Record<Node['type'], LucideIcon> = {
   parametric: Shapes,
 }
 
-/** The small picture that tells kinds of object apart at a glance. Components and their instances are tinted. */
+/**
+ * The small picture that tells kinds of object apart at a glance. Components and their instances are
+ * tinted; a tag, though drawn by a component, is shown as a tag, as the toolbar's Tag tool is, untinted.
+ */
 export function TypeIcon({ node }: { node: Node }) {
   const shut = node.type === 'polyline' && node.closed
-  const Icon = shut ? Hexagon : TYPE_ICONS[node.type]
+  const tag = node.type === 'instance' && node.of !== undefined
+  const Icon = shut ? Hexagon : tag ? Tag : TYPE_ICONS[node.type]
   return (
-    <i className={`type-icon ${node.type}`} title={shut ? t('Polygon') : t(TYPE_LABELS[node.type])}>
+    <i className={`type-icon ${tag ? 'tag' : node.type}`} title={shut ? t('Polygon') : tag ? t('Tag') : t(TYPE_LABELS[node.type])}>
       <Icon size={13} />
     </i>
   )
@@ -89,6 +93,11 @@ export function labelOf(doc: Document, node: Node): string {
   // A text is known by its first line; a note by its words, when it has some.
   if (node.type === 'text' || (node.type === 'annotation' && node.text.trim())) return node.text.split('\n')[0]
   if (node.type === 'gridline' && node.label.trim()) return t('Grid line {label}', { label: node.label })
+  // A tag by what it is the tag of ("Tag D01"), not by the component that draws it.
+  if (node.type === 'instance' && node.of !== undefined) {
+    const object = doc.nodes[node.of]
+    return object ? t('Tag {name}', { name: labelOf(doc, object) }) : t('Tag')
+  }
   if (node.type === 'instance') return labelOf(doc, doc.nodes[node.component] ?? node)
   if (node.type === 'parametric') return t(registry.parametric.get(node.kind)?.label ?? node.kind)
   // A link by what it joins: "Switch → Ceiling light".

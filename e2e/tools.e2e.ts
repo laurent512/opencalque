@@ -1188,6 +1188,50 @@ test('draws the elevations of every wall of a room clicked inside, and of a side
   expect((await views()).filter((view) => view.parent === sides.id)).toHaveLength(4)
 })
 
+/** A room of 4 by 3 m and its four elevations, made with the Elevation tool, put down above it. */
+async function roomWithViews(page: Page): Promise<{ at: (x: number, y: number) => { x: number; y: number }; views: () => Promise<Saved[]> }> {
+  const at = await blank(page)
+  for (const [from, to] of [[[0, 0], [4000, 0]], [[4000, 0], [4000, 3000]], [[4000, 3000], [0, 3000]], [[0, 3000], [0, 0]]] as [number, number][][]) {
+    await page.keyboard.press('w')
+    await click(page, at(...from))
+    await click(page, at(...to))
+    await page.keyboard.press('Escape')
+  }
+  await page.keyboard.press('Shift+W')
+  await page.mouse.move(at(2000, 1500).x, at(2000, 1500).y)
+  await click(page, at(2000, 1500))
+  await expect(page.locator('.hint-bar')).toContainText('Click where the views go')
+  await page.mouse.move(at(0, -500).x, at(0, -500).y, { steps: 4 })
+  await click(page, at(0, -500))
+  const views = async () => (await saved(page)).filter((n) => n.type === 'elevation')
+  await expect.poll(async () => (await views()).length).toBe(4)
+  await page.keyboard.press('Escape')
+  return { at, views }
+}
+
+test('goes to an elevation’s drawing when its marker is double-clicked, not to the walls it is printed near', async ({ page }) => {
+  const { at, views } = await roomWithViews(page)
+  // Each elevation has its own marker, in the middle of its line, 1 m in front of its wall.
+  const [first] = await views()
+  const mark = at((first.a.x + first.b.x) / 2, (first.a.y + first.b.y) / 2)
+  await page.screenshot({ path: test.info().outputPath('marks.png') })
+  await page.mouse.dblclick(mark.x, mark.y)
+  // That view selected alone, framed: not the walls round the room, nor its group entered.
+  await expect(page.locator('[data-panel="properties"]')).toContainText('Line of view')
+  await expect(page.locator('[data-panel="properties"]')).not.toContainText('Thickness')
+  await page.screenshot({ path: test.info().outputPath('marker-double-clicked.png') })
+})
+
+test('drags a room’s name where it reads well, neither by the grid nor lined up with what is around it', async ({ page }) => {
+  const { at } = await roomWithViews(page)
+  const room = (await saved(page)).find((n) => n.type === 'room')!
+  await drag(page, at(room.x, room.y), at(room.x - 530, room.y - 310))
+  const moved = (await saved(page)).find((n) => n.type === 'room')!
+  expect(moved.x - room.x).toBeCloseTo(-530, -1)
+  expect(moved.y - room.y).toBeCloseTo(-310, -1)
+  expect((moved.x - room.x) % 100).not.toBe(0)
+})
+
 test('moves every selected view when one of their pictures is dragged', async ({ page }) => {
   const at = await blank(page)
   for (const [from, to] of [[[0, 0], [4000, 0]], [[4000, 0], [4000, 3000]], [[4000, 3000], [0, 3000]], [[0, 3000], [0, 0]]] as [number, number][][]) {

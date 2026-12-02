@@ -759,3 +759,69 @@ test('paints a 3D view in the stacking order of Structure, and zooms on its eye 
   const view = (await page.locator('.view-frame').boundingBox())!
   expect(Math.abs(view.x + view.width / 2 - (box.x + box.width / 2))).toBeLessThan(40)
 })
+
+test('moves a 3D view selected with other things as one of them: its view goes along, where it stands stays', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const wall = (id: string, a: [number, number], b: [number, number], order: string) => ({ id, type: 'wall', parent: 'page_1', layer: 'layer_1', order, a: { x: a[0], y: a[1] }, b: { x: b[0], y: b[1] }, thickness: 200 })
+  const plan = drawing(
+    {
+      n: wall('n', [0, 0], [4000, 0], 'a1'),
+      e: wall('e', [4000, 0], [4000, 3000], 'a2'),
+      s: wall('s', [4000, 3000], [0, 3000], 'a3'),
+      w: wall('w', [0, 3000], [0, 0], 'a4'),
+      c: { id: 'c', type: 'camera', parent: 'page_1', layer: 'layer_1', order: 'a5', name: 'Viewpoint 1', a: { x: 500, y: 2500 }, b: { x: 3500, y: 500 }, frame: { x: 5000, y: 0, width: 4000, height: 2250 } },
+      r: { id: 'r', type: 'rect', parent: 'page_1', layer: 'layer_1', order: 'a6', name: 'Caption', x: 5000, y: 2600, width: 4000, height: 500 },
+    },
+    { version: 6 },
+  )
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
+  await expect(page.locator('.view-frame canvas')).toBeVisible()
+  const rows = page.locator('[data-panel="objects"] .row')
+  await rows.filter({ hasText: 'Viewpoint 1' }).click()
+  await rows.filter({ hasText: 'Caption' }).click({ modifiers: ['Control'] })
+  await expect(page.locator('.view-frame')).toHaveClass(/active/)
+  await expect(page.locator('.view-frame')).not.toHaveClass(/in-hand/)
+  const node = (id: string) => saved(page).then((all) => all.find((n) => n.id === id)!)
+
+  // Dragged in its view, the view and the caption go together; its eye stays, and they stay selected.
+  const view = (await page.locator('.view-frame canvas').boundingBox())!
+  const middle = { x: view.x + view.width / 2, y: view.y + view.height / 2 }
+  await page.mouse.move(middle.x, middle.y)
+  await page.mouse.down()
+  await page.mouse.move(middle.x - 80, middle.y + 40, { steps: 6 })
+  await page.mouse.up()
+  const camera = await node('c')
+  const caption = await node('r')
+  expect(camera).toMatchObject({ a: { x: 500, y: 2500 }, b: { x: 3500, y: 500 } })
+  expect(camera.frame.x).toBeLessThan(5000)
+  expect(camera.frame.y).toBeGreaterThan(0)
+  expect([caption.x - 5000, caption.y - 2600]).toEqual([camera.frame.x - 5000, camera.frame.y])
+  await expect(page.locator('[data-panel="properties"] .section h3').first()).toHaveText('Selection (2)')
+
+  // By its name, the same.
+  const name = (await page.locator('.view-frame-name').boundingBox())!
+  await page.mouse.move(name.x + 10, name.y + name.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(name.x + 90, name.y + name.height / 2 - 40, { steps: 6 })
+  await page.mouse.up()
+  const again = await node('c')
+  expect(again).toMatchObject({ a: { x: 500, y: 2500 } })
+  expect(again.frame.x).toBeGreaterThan(camera.frame.x)
+  expect((await node('r')).x - 5000).toBe(again.frame.x - 5000)
+
+  // Alone, dragged by its eye on the plan, it stands elsewhere, looking the same way, its view where it was.
+  await rows.filter({ hasText: 'Viewpoint 1' }).click()
+  const at = await drawingOnScreen(page)
+  const [x, y] = at(500, 2500)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 30, y - 20, { steps: 6 })
+  await page.mouse.up()
+  const stood = await node('c')
+  expect(stood.a.x).toBeGreaterThan(500)
+  expect(stood.a.y).toBeLessThan(2500)
+  expect(stood.b.x - stood.a.x).toBeCloseTo(3000, 0)
+  expect(stood.frame).toEqual(again.frame)
+})

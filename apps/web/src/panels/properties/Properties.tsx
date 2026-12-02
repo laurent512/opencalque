@@ -37,22 +37,29 @@ function RoomFacts({ node }: { node: Extract<Node, { type: 'room' }> }) {
  * What a switch controls, or what controls a light, each a button that selects it; and how to
  * change that, with the connect tool.
  */
-/** What a tag is the tag of, a button that selects it, and how its look is changed. */
+/** What a tag is the tag of, a button that selects it. */
 function TagOf({ tag }: { tag: NodeOf<'instance'> }) {
   const doc = useStore((s) => s.doc)
   const object = tag.of ? doc.nodes[tag.of] : undefined
+  return object ? (
+    <div className="field">
+      <span>{t('Tag of')}</span>
+      <button className="text-button" onClick={() => select([object.id])}>
+        {labelOf(doc, object)}
+      </button>
+    </div>
+  ) : null
+}
+
+/**
+ * How a tag's look is changed: its component, shared by every tag of its kind, said as such. A tag
+ * is not presented as a placement of a component (no Component section), only as a tag.
+ */
+function TagLook({ tag }: { tag: NodeOf<'instance'> }) {
   return (
-    <>
-      {object && (
-        <div className="field">
-          <span>{t('Tag of')}</span>
-          <button className="text-button" onClick={() => select([object.id])}>
-            {labelOf(doc, object)}
-          </button>
-        </div>
-      )}
-      <p className="hint">{t('It writes the mark and the size of what it is the tag of. Double-click it to change how every tag of its kind looks.')}</p>
-    </>
+    <button className="text-button" onClick={() => editComponent(tag.component, tag)}>
+      {t('Change how tags look')}
+    </button>
   )
 }
 
@@ -252,7 +259,7 @@ function Selection({ nodes }: { nodes: Node[] }) {
     single && node.type === 'paper' && { title: msg('On every sheet'), before: <EverySheet node={node} update={update} /> },
     single && node.type === 'room' && { title: FLOOR, before: <RoomFacts node={node} /> },
     // A tag: what it is the tag of.
-    single && node.type === 'instance' && node.of !== undefined && { title: TAG, before: <TagOf tag={node} /> },
+    single && node.type === 'instance' && node.of !== undefined && { title: TAG, before: <TagOf tag={node} />, after: <TagLook tag={node} /> },
     // A view's page is part of what it looks at.
     single && node.type === 'elevation' && pagesOf(doc).length > 1 && { title: VIEW_SEES, before: <LooksAt node={node} /> },
     // A viewpoint is its view: its representation (its frame, how it is drawn), its camera, and what to say of it to an image model.
@@ -276,7 +283,8 @@ function Selection({ nodes }: { nodes: Node[] }) {
       },
     // Only when there is something to show under it: a shower tray's own sizes are its W and D, and
     // a section of its name with nothing in it is left out.
-    placed && single && (node.type === 'instance' || controlSide(node, registry)) && {
+    // A tag says how its look is changed under Tag, and has no section of a component's.
+    placed && single && ((node.type === 'instance' && node.of === undefined) || controlSide(node, registry)) && {
       title: placedTitle,
       after: (
         <>

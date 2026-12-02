@@ -469,11 +469,8 @@ export function outerFaces(doc: Document, parent: string): (WallFace & { side: B
   return found
 }
 
-/** How wide the symbol marking an elevation on its plan is, in mm: as large as a grid line's bubble is, nearly. */
+/** How wide the marker of an elevation is on its plan, in mm: as large as a grid line's bubble is, nearly. */
 export const MARKER = 500
-
-/** How alike two ways a room's views look must be (the cosine of the angle between them, 40°) to share one triangle of its marker. */
-const SAME_WAY = Math.cos((40 * Math.PI) / 180)
 
 /** Where a view's line is sampled to tell a section, whose line crosses a wall, from an elevation, whose line crosses none. */
 const SECTION_SAMPLES = 40
@@ -489,95 +486,63 @@ function crossesWall(doc: Document, view: Elevation): boolean {
   return false
 }
 
-/** The symbol marking elevations on their plan: where, and each view it marks, the way it looks and its number. */
+/** An elevation's marker as it is drawn: where, how wide, the way it looks and its number. */
 export interface ViewMarker {
   centre: Vec2
-  looks: { way: Vec2; label: string }[]
+  size: number
+  way: Vec2
+  label: string
 }
 
-/** A view's number on its marker: the one its name ends with ("Elevation 3"), else its place among the views of the plan. */
-function markerLabel(view: Elevation, index: number): string {
-  return view.name?.match(/(\d+)\s*$/)?.[1] ?? String(index + 1)
-}
+const planViewsCache = new WeakMap<Document['nodes'], Map<string, Elevation[]>>()
 
-const markerCache = new WeakMap<Document['nodes'], Map<string, Map<string, ViewMarker>>>()
+/** The views that look at the plan of `planId`, in their order: what a view's number on its marker counts in when its name ends with none. */
+function viewsOfPlan(doc: Document, planId: string): Elevation[] {
+  let byPlan = planViewsCache.get(doc.nodes)
+  if (!byPlan) planViewsCache.set(doc.nodes, (byPlan = new Map()))
+  let views = byPlan.get(planId)
+  if (!views) {
+    views = Object.values(doc.nodes)
+      .filter((node): node is Elevation => node.type === 'elevation' && lookedAt(doc, node) === planId)
+      .sort((one, other) => (one.order < other.order ? -1 : one.order > other.order ? 1 : one.id < other.id ? -1 : 1))
+    byPlan.set(planId, views)
+  }
+  return views
+}
 
 /**
- * The markers of the elevations that look at the plan of `planId`, by the view that draws each:
- * one at the middle of each line, pointing the way it looks; the interior elevations of a room
- * (views of faces of the walls round it, their lines inside it) share one, under the room's name,
- * with a triangle for each. Sections, whose lines cross walls, have none.
+ * An elevation's marker on its plan: at the middle of its line, where whoever looks at the face
+ * stands, pointing the way it looks, with the number its name ends with ("Elevation 3"), else its
+ * place among the views of the plan. Each elevation has its own, part of it, which goes where its
+ * line goes (the owner's choice: one shared by the elevations of a room had to be an object of its
+ * own, kept in step with them). None for a view that leaves it off (`marker: false`), a line of no
+ * length, or a section, whose line crosses a wall and is its mark.
  */
-export function viewMarkers(doc: Document, planId: string): Map<string, ViewMarker> {
-  return span('view markers', () => markersOf(doc, planId))
+export function markerOf(doc: Document, view: Elevation): ViewMarker | null {
+  const plan = lookedAt(doc, view)
+  if (view.marker === false || !plan || dist(view.a, view.b) < 1e-6 || crossesWall(doc, view)) return null
+  const label = view.name?.match(/(\d+)\s*$/)?.[1] ?? String(viewsOfPlan(doc, plan).indexOf(view) + 1)
+  return { centre: { x: (view.a.x + view.b.x) / 2, y: (view.a.y + view.b.y) / 2 }, size: MARKER, way: viewer(view.b, view.a), label }
 }
 
-function markersOf(doc: Document, planId: string): Map<string, ViewMarker> {
-  let byPlan = markerCache.get(doc.nodes)
-  if (!byPlan) markerCache.set(doc.nodes, (byPlan = new Map()))
-  const kept = byPlan.get(planId)
-  if (kept) return kept
-  const views = Object.values(doc.nodes)
-    .filter((node): node is Elevation => node.type === 'elevation' && lookedAt(doc, node) === planId)
-    .sort((one, other) => (one.order < other.order ? -1 : one.order > other.order ? 1 : one.id < other.id ? -1 : 1))
-  const out = new Map<string, ViewMarker>()
-  const rooms = new Map<Region, Elevation[]>()
-  const marked = views.flatMap((view, index) => {
-    if (view.marker === false || dist(view.a, view.b) < 1e-6 || crossesWall(doc, view)) return []
-    const look = { label: markerLabel(view, index), way: viewer(view.b, view.a) }
-    const room = elevationWall(doc, lineOf(doc, view)) ? roomAt(doc, planId, { x: (view.a.x + view.b.x) / 2, y: (view.a.y + view.b.y) / 2 }) : null
-    if (room) rooms.set(room, [...(rooms.get(room) ?? []), view])
-    return [{ view, look, room }]
-  })
-  for (const { view, look, room } of marked) {
-    const together = room ? rooms.get(room)! : []
-    if (together.length > 1) {
-      if (together[0] !== view) continue
-      // Views that look about the same way (two walls of an L facing alike) share a triangle, their numbers together.
-      const looks: { way: Vec2; label: string }[] = []
-      for (const { look } of marked.filter((m) => m.room === room)) {
-        const same = looks.find((other) => dot(other.way, look.way) > SAME_WAY)
-        if (same) same.label = `${same.label}, ${look.label}`
-        else looks.push({ ...look })
-      }
-      out.set(view.id, { centre: roomMarkerAt(doc, planId, room!), looks })
-    } else out.set(view.id, { centre: { x: (view.a.x + view.b.x) / 2, y: (view.a.y + view.b.y) / 2 }, looks: [look] })
-  }
-  byPlan.set(planId, out)
-  return out
-}
-
-/** Where the marker of a room's interior elevations goes: under the room's name and area, else in its middle. */
-function roomMarkerAt(doc: Document, planId: string, region: Region): Vec2 {
-  const room = everythingIn(doc, planId).find((node): node is NodeOf<'room'> => node.type === 'room' && roomAt(doc, planId, node) === region)
-  if (!room) return middleOf(region)
-  const lines = 1 + (room.showArea === false ? 0 : 1) + (room.showPerimeter ? 1 : 0)
-  const size = room.size ?? 250
-  return { x: room.x, y: tidy(room.y + (lines - 1) * size * 1.3 + size * 0.6 + MARKER * 0.95) }
-}
-
-/** The symbol of a marker: a circle, a filled triangle on it pointing each way it looks, and the views' numbers inside. */
+/**
+ * The symbol of a marker: a white circle, a filled triangle on it pointing the way it looks, and the
+ * number inside. Printed with the view, but not part of its box (`aside`): its box is its drawing.
+ */
 export function markerPrimitives(marker: ViewMarker): Primitive[] {
-  const { centre: c, looks } = marker
-  const one = looks.length === 1
-  // Shared by several views, it is larger, its triangles narrower, each number in its quarter by its triangle.
-  const r = (one ? MARKER : MARKER * 1.3) / 2
-  const spread = one ? 0.9 : 0.5
-  const at = (way: Vec2, along: number, across: number) => {
+  const { centre: c, way, label } = marker
+  const r = marker.size / 2
+  const spread = 0.9
+  const at = (along: number, across: number) => {
     const side = perp(way)
     return { x: c.x + way.x * along + side.x * across, y: c.y + way.y * along + side.y * across }
   }
+  // A longer number is written smaller, to fit.
+  const size = r * 0.9 * Math.min(1, 2 / Math.max(2, label.length))
   return [
     { kind: 'ellipse', cx: c.x, cy: c.y, rx: r, ry: r, fill: '#ffffff', aside: true },
-    ...looks.flatMap(({ way, label }): Primitive[] => {
-      const spot = one ? c : at(way, r * 0.5, 0)
-      // Several numbers in one quarter are written smaller, to fit.
-      const size = (one ? r * 0.9 : r * 0.42) * Math.min(1, 2 / Math.max(2, label.length))
-      return [
-        { kind: 'path', points: [at(way, r * (one ? 1.65 : 1.5), 0), at(way, r * Math.cos(spread), r * Math.sin(spread)), at(way, r * Math.cos(spread), -r * Math.sin(spread))], closed: true, fill: 'stroke', aside: true },
-        { kind: 'text', x: spot.x, y: spot.y + size * 0.35, text: label, size, align: 'center', aside: true },
-      ]
-    }),
+    { kind: 'path', points: [at(r * 1.65, 0), at(r * Math.cos(spread), r * Math.sin(spread)), at(r * Math.cos(spread), -r * Math.sin(spread))], closed: true, fill: 'stroke', aside: true },
+    { kind: 'text', x: c.x, y: c.y + size * 0.35, text: label, size, align: 'center', aside: true },
   ]
 }
 
@@ -1631,7 +1596,8 @@ function carriers(doc: Document, node: Pick<ViewLine, 'a' | 'b' | 'parent'>): { 
  * looks at, in the same edit, its line left as it was) has its line moved with them: the plan and
  * its views were moved together, as a selection of both is. So has a view whose plan was moved
  * whole, every wall of it by as much, the view staying where it is drawn: a section goes with the
- * plan it cuts, as an elevation does with its face.
+ * plan it cuts, as an elevation does with its face. A viewpoint is a view as well: its frame is
+ * where it is drawn, its eye its line, carried the same way.
  *
  * An elevation whose face the edit changed, as `mountFollowOps` does for what is fixed on it: its
  * far side is put back on the face, and its line kept its depth in front of it. Each end of the far
@@ -1642,29 +1608,32 @@ function carriers(doc: Document, node: Pick<ViewLine, 'a' | 'b' | 'parent'>): { 
  * along the wall as a door does (`followAlong`). Both go on the same face, wherever it now is. Left
  * alone: a line the edit changed itself, and one on a wall that is curved or was taken away.
  */
-/** A view's line moved by `d`. */
-const shifted = (view: Elevation, d: Vec2) => ({ a: { x: tidy(view.a.x + d.x), y: tidy(view.a.y + d.y) }, b: { x: tidy(view.b.x + d.x), y: tidy(view.b.y + d.y) } })
+/** A view's line (a viewpoint's eye) moved by `d`. */
+const shifted = (view: Pick<Elevation, 'a' | 'b'>, d: Vec2) => ({ a: { x: tidy(view.a.x + d.x), y: tidy(view.a.y + d.y) }, b: { x: tidy(view.b.x + d.x), y: tidy(view.b.y + d.y) } })
 
 export function elevationFollowOps(before: Document, after: Document, changed: Iterable<string>): Op[] {
   const ids = [...changed]
   const walls = new Map<string, { old: Wall; now: Wall }>()
-  const views: { old: Elevation; now: Elevation }[] = []
+  const views: ({ old: Elevation; now: Elevation } | { old: NodeOf<'camera'>; now: NodeOf<'camera'> })[] = []
   for (const id of ids) {
     const old = before.nodes[id]
     const now = after.nodes[id]
-    if (old?.type === 'wall' && now?.type === 'wall' && old !== now) walls.set(id, { old, now })
+    // A wall that left its page (made into a component, in that component's coordinates) did not move on it.
+    if (old?.type === 'wall' && now?.type === 'wall' && old !== now && rootOf(before, old.parent)?.id === rootOf(after, now.parent)?.id) walls.set(id, { old, now })
     if (old?.type === 'elevation' && now?.type === 'elevation' && old !== now) views.push({ old, now })
+    // A viewpoint, as a view: its frame where it is shown, its eye what it sees from.
+    if (old?.type === 'camera' && now?.type === 'camera' && old !== now && old.frame && now.frame) views.push({ old, now })
   }
   if (walls.size === 0) return []
   const ops: Op[] = []
   // By value: every node an operation touches is parsed again, its points new objects.
   const same = (p: Vec2, q: Vec2) => p.x === q.x && p.y === q.y
-  const lineKept = (old: Elevation, now: Elevation) => same(old.a, now.a) && same(old.b, now.b) && old.depth === now.depth
+  const lineKept = (old: Elevation | NodeOf<'camera'>, now: Elevation | NodeOf<'camera'>) => same(old.a, now.a) && same(old.b, now.b) && (old.type === 'camera' || now.type === 'camera' || old.depth === now.depth)
   // Moved with the plan: the line goes as far as the view and the walls went.
   const carried = new Set<string>()
   for (const { old, now } of views) {
     if (!lineKept(old, now)) continue
-    const d = { x: now.x - old.x, y: now.y - old.y }
+    const d = old.type === 'camera' && now.type === 'camera' ? { x: now.frame!.x - old.frame!.x, y: now.frame!.y - old.frame!.y } : old.type === 'elevation' && now.type === 'elevation' ? { x: now.x - old.x, y: now.y - old.y } : { x: 0, y: 0 }
     if (Math.hypot(d.x, d.y) < 1e-9) continue
     const page = lookedAt(before, old)
     const along = [...walls.values()].some(({ old: was, now: is }) => rootOf(before, was.parent)?.id === page && Math.abs(is.a.x - was.a.x - d.x) < 1e-6 && Math.abs(is.a.y - was.a.y - d.y) < 1e-6 && Math.abs(is.b.x - was.b.x - d.x) < 1e-6 && Math.abs(is.b.y - was.b.y - d.y) < 1e-6)
@@ -1692,7 +1661,7 @@ export function elevationFollowOps(before: Document, after: Document, changed: I
     return found
   }
   for (const node of Object.values(before.nodes)) {
-    if (node.type !== 'elevation' || carried.has(node.id) || after.nodes[node.id] !== node) continue
+    if ((node.type !== 'elevation' && node.type !== 'camera') || carried.has(node.id) || after.nodes[node.id] !== node) continue
     const page = lookedAt(before, node)
     const d = page ? movedBy(page) : null
     if (!d) continue

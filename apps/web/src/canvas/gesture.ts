@@ -19,6 +19,8 @@ export type Gesture =
   | { kind: 'press'; at: Vec2; start: Vec2; nodes: Node[]; beside?: boolean; picks?: string }
   /** The connect tool has taken a switch (or a light): the next clicks link it to what it controls (or what controls it). */
   | { kind: 'connect'; from: string }
+  /** The tag tool has taken the door or window `of`: its tag follows the pointer until a click puts it down. */
+  | { kind: 'tag'; of: string }
   /** A section line being drawn: where it starts, its end to click. */
   | { kind: 'section'; from: Vec2 }
   /** An object of the plan dragged where an elevation shows it: across the view along its wall, up and down for its height. */
@@ -42,7 +44,8 @@ export type Gesture =
   | { kind: 'resize'; node: Node; grip: number }
   /** The knob of that box being dragged: everything turns about the middle of the box. `from` is the angle the drag started at. */
   /** `box`: the box of a selection with no turn of its own (a group, several things), turned with the pointer while it is dragged. */
-  | { kind: 'rotate'; nodes: Node[]; pivot: Vec2; from: number; box?: ResizeFrame }
+  /** `start`: the angle the box stands at when the drag starts, which Shift's steps of 15° count from 0 of. */
+  | { kind: 'rotate'; nodes: Node[]; pivot: Vec2; from: number; start: number; box?: ResizeFrame }
   | { kind: 'marquee'; start: Vec2; keep: string[] }
   /**
    * A two-point shape whose first point is set. `press` is where and when the button went down,

@@ -127,7 +127,7 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
     case 'text':
       return [['', t('Click where the text starts, then type')]]
     case 'tag':
-      return [['', t('Click a door or a window to tag it')], ['', t('its tag goes beside it, to drag anywhere with the select tool')]]
+      return step === 0 ? [['', t('Click a door or a window to tag it')]] : [['', t('Click where its tag goes')], ['Esc', t('cancels')]]
     case 'annotation':
       return step === 0 ? [['', t('Click what the note is about')]] : [['', t('Click where the note goes, then type it')], free]
     case 'gridline':

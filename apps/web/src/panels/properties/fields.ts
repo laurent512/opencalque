@@ -263,13 +263,14 @@ export const TAG = msg('Tag')
 const ARROW = msg('Arrow')
 const arrowShown = (node: Node) => node.type === 'instance' && node.leader === true
 /**
- * A tag's own settings: the unit and decimals of the sizes it writes, and its arrow to its object,
+ * A tag's own settings: the unit and decimals of the sizes it writes, whether the unit is written, and its arrow to its object,
  * set as a genuine arrow is: whether it is shown, its path, its curve, the symbol at the object and
  * its size, the rest shown once it is.
  */
 const TAG_FIELDS_OF: FieldSpec[] = [
   { path: 'unit', label: msg('Unit'), type: 'string', section: TAG, fallback: 'm', options: options(['mm', 'mm'], ['cm', 'cm'], ['m', 'm'], ['in', 'in'], ['ft', 'ft'], ['ft-in', msg('ft and in')]) },
   { path: 'decimals', label: msg('Decimals'), type: 'number', section: TAG, optional: true, empty: '2', when: (node) => node.type === 'instance' && node.unit !== 'ft-in' },
+  { path: 'showUnit', label: msg('Show unit'), type: 'boolean', section: TAG, fallback: false, when: (node) => node.type === 'instance' && node.unit !== 'ft-in' },
   { path: 'leader', label: msg('Show'), type: 'boolean', section: ARROW, fallback: false },
   { path: 'leaderPath', label: msg('Path'), type: 'string', section: ARROW, fallback: 'straight', options: options(['straight', msg('Straight')], ['curve', msg('Curved')], ['elbow', msg('Elbow (square turn)')]), when: arrowShown },
   { ...num('leaderBend', msg('Curve'), 0.2, ARROW), when: (node) => arrowShown(node) && node.type === 'instance' && node.leaderPath === 'curve' },
@@ -365,7 +366,7 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
         return [{ op: 'update_node', id: node.id, patch: { scale: Math.abs(factor - 1) < 1e-9 ? null : factor } }]
       },
     },
-    { path: 'marker', label: msg('Marker on the plan'), type: 'boolean', fallback: true, section: REPRESENTATION, note: msg('The printed symbol on the plan pointing the way it looks, with its number. The elevations of a room share one: each takes its own triangle off.') },
+    { path: 'marker', label: msg('Marker on the plan'), type: 'boolean', fallback: true, section: VIEW_SEES, note: msg('The printed symbol at the middle of its line, pointing the way it looks, with its number. A section has none: its line is its mark.') },
     { ...len('a.x', msg('X'), undefined, VIEW_SEES), row: { id: 'a', name: 'X', label: msg('Start') } },
     { ...len('a.y', msg('Y'), undefined, VIEW_SEES), row: { id: 'a', name: 'Y', label: msg('Start') } },
     { ...len('b.x', msg('X'), undefined, VIEW_SEES), row: { id: 'b', name: 'X', label: msg('End') } },

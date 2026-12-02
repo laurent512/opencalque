@@ -10,7 +10,7 @@ import { wallEdgeMove } from './select'
 import { cornerMove, cropMove, dragUp, elevatedMove, gripMove, splitMove, endMove, faceMove, handleMove, hover, marqueeMove, marqueeUp, moveMove, pressMove, pressUp, resizeMove, rotateMove, scaleMove, selectDown } from './select'
 import { displaceMove, moveToolDown } from './move'
 import { connectDown, connectMove } from './connect'
-import { tagDown } from './tag'
+import { tagDown, tagMove } from './tag'
 import { edgeMove } from './edge'
 import { angularDown, angularMove, radialDown, radialMove } from './arcdims'
 import { rotateDown, turnMove } from './turn'
@@ -64,6 +64,7 @@ export const MOVES: { [K in Gesture['kind']]: Move<K> } = {
   split: splitMove,
   section: sectionMove,
   connect: connectMove,
+  tag: tagMove,
   move: moveMove,
   handle: handleMove,
   corner: cornerMove,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyEdit, applyOps, createDocument, depthPatch, elevationWall, farSide, sideViews, elevationHeightOps, elevationItemAt, elevationMovePatch, elevationPrimitives, FORMAT_VERSION, NewerFormatError, parseDocument, Registry, serializeDocument, shownInElevations, splitWallOps, transformOps, wallFaceAt, roomFaces, roomViews, outerSide, outerFaces, viewMarkers, markerPrimitives, buildScene, printedScene, type Document, type NodeOf, type Op, type Primitive } from '../src'
+import { applyEdit, applyOps, createDocument, depthPatch, elevationWall, farSide, sideViews, elevationHeightOps, elevationItemAt, elevationMovePatch, elevationPrimitives, FORMAT_VERSION, NewerFormatError, parseDocument, Registry, serializeDocument, shownInElevations, splitWallOps, transformOps, wallFaceAt, roomFaces, roomViews, outerSide, outerFaces, markerPrimitives, markerOf, MARKER, buildScene, printedScene, type Document, type NodeOf, type Op, type Primitive } from '../src'
 import { viewNodes, viewOps, type ViewSpec } from './view-nodes'
 
 /*
@@ -525,69 +525,61 @@ describe('the markers of elevations on their plan', () => {
         { type: 'room', id: 'room', name: 'Living', x: 2500, y: 1500 },
       ].map((node): Op => ({ op: 'add_node', node: { parent: 'page_1', ...node } as never })),
     )
-  const views = (doc: Document, list: { a: { x: number; y: number }; b: { x: number; y: number }; depth: number; x: number; y: number }[], name = 'Elevation') =>
-    applyOps(doc, list.map((view, i): Op => ({ op: 'add_node', node: { type: 'elevation', id: `v${i + 1}`, parent: 'page_1', name: `${name} ${i + 1}`, ...view } as never })))
+  type Line = { a: { x: number; y: number }; b: { x: number; y: number }; depth: number; x: number; y: number }
+  const views = (doc: Document, list: Line[], name: string | null = 'Elevation') =>
+    applyOps(doc, list.map((view, i): Op => ({ op: 'add_node', node: { type: 'elevation', id: `v${i + 1}`, parent: 'page_1', ...(name ? { name: `${name} ${i + 1}` } : {}), ...view } as never })))
+  const view = (doc: Document, id: string) => doc.nodes[id] as NodeOf<'elevation'>
+  const front: Line = { a: { x: 1000, y: 1100 }, b: { x: 4000, y: 1100 }, depth: 1000, x: 0, y: 8000 }
 
-  it('gives each elevation of a face its own, in the middle of its line, pointing at the face, with its number', () => {
-    const doc = views(house(), [{ a: { x: 1000, y: 1100 }, b: { x: 4000, y: 1100 }, depth: 1000, x: 0, y: 8000 }])
-    const markers = viewMarkers(doc, 'page_1')
-    expect([...markers.keys()]).toEqual(['v1'])
-    const { centre, looks } = markers.get('v1')!
-    expect(centre).toEqual({ x: 2500, y: 1100 })
+  it('is at the middle of an elevation’s line, pointing at the face it looks at, with its number', () => {
+    const doc = views(house(), [front])
+    const marker = markerOf(doc, view(doc, 'v1'))!
+    expect(marker).toMatchObject({ centre: { x: 2500, y: 1100 }, size: MARKER, label: '1' })
     // Its line runs left to right, 1 m below the top wall: it looks up, at the wall.
-    expect(looks).toHaveLength(1)
-    expect(looks[0].label).toBe('1')
-    expect(looks[0].way.y).toBeCloseTo(-1)
-  })
-
-  it('gives the interior elevations of a room one, under the room’s name, with a triangle and a number for each', () => {
-    const doc = views(house(), roomViews(house(), 'page_1', { x: 2500, y: 1500 }))
-    const markers = [...viewMarkers(doc, 'page_1').values()]
-    expect(markers).toHaveLength(1)
-    expect(markers[0].looks.map((look) => look.label).sort()).toEqual(['1', '2', '3', '4'])
-    expect(markers[0].centre.x).toBe(2500)
-    expect(markers[0].centre.y).toBeGreaterThan(1500 + 250)
-    // A circle, and a triangle and a number for each, all printed but none part of the view's box.
-    const prims = markerPrimitives(markers[0])
-    expect(prims).toHaveLength(9)
+    expect(marker.way.y).toBeCloseTo(-1)
+    // A circle, a triangle and the number, printed but not part of the view's box.
+    const prims = markerPrimitives(marker)
+    expect(prims).toHaveLength(3)
     expect(prims.every((p) => p.aside)).toBe(true)
   })
 
-  it('gives the views of an L-shaped room that look alike one triangle, their numbers together', () => {
-    // An L: six walls, two of them facing up, two facing left.
-    const corners: [number, number][] = [[0, 0], [3000, 0], [3000, 2000], [6000, 2000], [6000, 5000], [0, 5000]]
-    const ell = applyOps(
-      createDocument('Plan'),
-      corners.map((p, i): Op => {
-        const q = corners[(i + 1) % corners.length]
-        return { op: 'add_node', node: { type: 'wall', id: `w${i}`, parent: 'page_1', a: { x: p[0], y: p[1] }, b: { x: q[0], y: q[1] }, thickness: 200 } as never }
-      }),
-    )
-    const doc = views(ell, roomViews(ell, 'page_1', { x: 1500, y: 3500 }))
-    const [marker] = [...viewMarkers(doc, 'page_1').values()]
-    expect(marker.looks).toHaveLength(4)
-    expect(marker.looks.map((look) => look.label).filter((label) => label.includes(','))).toHaveLength(2)
+  it('gives each elevation of a room’s walls its own, by its wall, rather than one they share', () => {
+    const doc = views(house(), roomViews(house(), 'page_1', { x: 2500, y: 1500 }))
+    const marks = ['v1', 'v2', 'v3', 'v4'].map((id) => markerOf(doc, view(doc, id))!)
+    expect(marks.map((m) => m.label).sort()).toEqual(['1', '2', '3', '4'])
+    expect(new Set(marks.map((m) => `${m.centre.x},${m.centre.y}`)).size).toBe(4)
+    // Each where its line is, 1 m in front of its face: none under the room's name.
+    for (const [i, id] of ['v1', 'v2', 'v3', 'v4'].entries()) {
+      const { a, b } = view(doc, id)
+      expect(marks[i].centre).toEqual({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+    }
   })
 
-  it('leaves off the plan the marker of a view that says so, and its triangle in a room’s', () => {
-    const one = views(house(), [{ a: { x: 1000, y: 1100 }, b: { x: 4000, y: 1100 }, depth: 1000, x: 0, y: 8000 }])
-    expect(viewMarkers(applyOps(one, [{ op: 'update_node', id: 'v1', patch: { marker: false } }]), 'page_1').size).toBe(0)
-    const room = views(house(), roomViews(house(), 'page_1', { x: 2500, y: 1500 }))
-    const less = applyOps(room, [{ op: 'update_node', id: 'v2', patch: { marker: false } }])
-    expect([...viewMarkers(less, 'page_1').values()][0].looks).toHaveLength(3)
+  it('is numbered by its place among the views of the plan when its name ends with no number', () => {
+    const doc = views(house(), [front, { a: { x: 4000, y: 2000 }, b: { x: 1000, y: 2000 }, depth: 1000, x: 0, y: 12000 }], null)
+    expect(markerOf(doc, view(doc, 'v2'))!.label).toBe('2')
   })
 
-  it('gives a section, whose line crosses a wall, none', () => {
-    const doc = views(house(), [{ a: { x: -1000, y: 1500 }, b: { x: 6000, y: 1500 }, depth: 3000, x: 0, y: 8000 }], 'Section')
-    expect(viewMarkers(doc, 'page_1').size).toBe(0)
+  it('goes where its line goes', () => {
+    const doc = views(house(), [front])
+    const moved = applyOps(doc, [{ op: 'update_node', id: 'v1', patch: { a: { x: 1000, y: 1600 }, b: { x: 4000, y: 1600 } } }])
+    expect(markerOf(moved, view(moved, 'v1'))!.centre).toEqual({ x: 2500, y: 1600 })
+  })
+
+  it('is left off the plan by an elevation that says so, and a section has none', () => {
+    const one = views(house(), [front])
+    const off = applyOps(one, [{ op: 'update_node', id: 'v1', patch: { marker: false } }])
+    expect(markerOf(off, view(off, 'v1'))).toBeNull()
+    const cut = views(house(), [{ a: { x: -1000, y: 1500 }, b: { x: 6000, y: 1500 }, depth: 3000, x: 0, y: 8000 }], 'Section')
+    expect(markerOf(cut, view(cut, 'v1'))).toBeNull()
   })
 
   it('is printed with the plan, and leaves the view’s box its picture', () => {
-    const doc = views(house(), [{ a: { x: 1000, y: 1100 }, b: { x: 4000, y: 1100 }, depth: 1000, x: 0, y: 8000 }])
+    const doc = views(house(), [front])
     const scene = buildScene(doc, 'page_1', registry)
-    const view = scene.find((item) => item.id === 'v1')!
-    expect(view.bounds!.minY).toBeGreaterThan(5000)
-    const printed = printedScene(scene).find((item) => item.id === 'v1')!
+    const item = scene.find((one) => one.id === 'v1')!
+    expect(item.bounds!.minY).toBeGreaterThan(5000)
+    const printed = printedScene(scene).find((one) => one.id === 'v1')!
     expect(printed.prims.some((p) => p.kind === 'ellipse' && p.cx === 2500 && p.cy === 1100)).toBe(true)
   })
 })

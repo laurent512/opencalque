@@ -19,7 +19,7 @@ import type { Registry } from './registry'
 import { DEFAULT_MATERIAL, type Asset, type Document, type DrawingSettings, type Node, type NodeOf, type NodeType, type WallEdge } from './schema'
 import { DEFAULT_PAPER_SCALE, paperFormat, paperSheet } from './papers'
 import { regionPerimeter, roomAt } from './rooms'
-import { autoDimensionPrimitives, drawElevationsWith, elevationPrimitives, keptViewPatch, lineHere, lookedAt, markerPrimitives, moveViewCorner, moveViewEdge, moveViewEnd, seenArea, viewMarkers, viewPlacement, type Measure } from './elevation'
+import { autoDimensionPrimitives, drawElevationsWith, elevationPrimitives, keptViewPatch, lineHere, lookedAt, markerOf, markerPrimitives, moveViewCorner, moveViewEdge, moveViewEnd, seenArea, viewPlacement, type Measure } from './elevation'
 import { tablePrimitives } from './tables'
 import { cameraEdges, cameraPrimitives, fovThrough, frameHeight, markTip } from './camera'
 import { sunPrimitives, sunSpot, timeNear } from './sunmark'
@@ -1040,7 +1040,10 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
       const eye = ctx.mark || lineHere(ctx.doc, node) ? cameraPrimitives(node).map((p) => ({ ...p, screen: true })) : []
       return ctx.mark ? eye : [...keptPicture(node, ctx.doc), ...eye]
     },
-    move: moveAB,
+    // Moved, its view is shown elsewhere, as an elevation is: where it stands is set by its eye (moved
+    // with the plan it looks at, `elevationFollowOps`, or by its handle). One with no frame of its own
+    // (from a file, an agent) has only its eye to move.
+    move: (node, d) => (node.frame ? { frame: { ...node.frame, x: node.frame.x + d.x, y: node.frame.y + d.y } } : moveAB(node, d)),
     // Where the eye is, which moves it looking the same way; the tip of its mark, which turns it
     // (its mark is always as long, `MARK_LENGTH`: nothing of the view depends on it); and the two
     // ends of the arc of what it sees, dragged sideways to make it see wider or narrower.
@@ -1080,10 +1083,9 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
     // What it holds (its dimensions, its notes, `VIEW_CONTENTS`) is in its own coordinates, put where
     // it is drawn and as large (`viewPlacement`): a dimension says the real length, and goes with it.
     primitives: (node, ctx) => {
-      // On its plan, its line (on screen only) and, for an elevation, the marker printed there (`viewMarkers`).
+      // On its plan, its line (on screen only) and, for an elevation, its marker, printed there (`markerOf`).
       const onPlan = () => {
-        const plan = lookedAt(ctx.doc, node)
-        const marker = plan ? viewMarkers(ctx.doc, plan).get(node.id) : undefined
+        const marker = markerOf(ctx.doc, node)
         return [...viewLinePrimitives(node).map((p) => ({ ...p, screen: true })), ...(marker ? markerPrimitives(marker) : [])]
       }
       if (ctx.mark) return onPlan()
@@ -1407,11 +1409,11 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
       // A tag writes what the object it is the tag of says (`tagOfValues`), and may point at it (`tagLeader`).
       const tagged = node.of ? tagOfValues(ctx.doc, node, ctx.registry) : ctx.tagged
       const inner = { ...ctx, depth: ctx.depth + 1, ink: placed ?? ctx.ink, tagged }
-      const drawn = childrenOf(ctx.doc, component.id)
+      const local = childrenOf(ctx.doc, component.id)
         .filter((child) => isVisible(ctx.doc, child))
         .flatMap((child) => nodePrimitives(child, inner))
-        .map((p) => transformPrimitive(p, node))
-      return node.of ? [...drawn, ...tagLeader(ctx.doc, node, drawn, ctx.registry)] : drawn
+      const drawn = local.map((p) => transformPrimitive(p, node))
+      return node.of ? [...drawn, ...tagLeader(ctx.doc, node, local, ctx.registry)] : drawn
     },
     move: moveXY,
     snapPoints: (node) => [{ x: node.x, y: node.y }],

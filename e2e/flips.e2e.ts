@@ -67,8 +67,8 @@ test('doors and windows are numbered from the right-click menu, each kind apart,
   expect(tags.map((tag) => tag.of).sort()).toEqual(['d1', 'd2', 'win'])
   expect(new Set(tags.map((tag) => tag.component)).size).toBe(1)
   await canvas(page).screenshot({ path: test.info().outputPath('tags.png') })
-  // The mark of one is its name, in its properties.
-  await objectRows(page).filter({ hasText: 'W01' }).click()
+  // The mark of one is its name, in its properties (its tag is listed beside it as Tag W01).
+  await objectRows(page).filter({ hasText: 'W01' }).filter({ hasNotText: 'Tag' }).click()
   await expect(page.locator('.field', { has: page.locator('span:text-is("Name")') }).locator('input').first()).toHaveValue('W01')
   // One step of undo takes them all away.
   await page.keyboard.press('Control+z')

@@ -10,6 +10,14 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - A towel radiator (sèche-serviettes) under Heating in the object library, hung on the wall by its back, its height above the floor that of its underside: two uprights with rungs between them, in groups with a gap between them for towels, filling its height. Fed with hot water, its valves under it, or electric, its control box at the bottom, which a thermostat can control. Its sides make it wider or deeper; it is drawn in elevations and in 3D, and made higher by dragging its top in an elevation.
 - The indoor unit of an air conditioner (or of an air-to-air heat pump) under Heating in the object library, hung high on the wall by its back, its height above the floor that of its underside (2 m to begin with). It is drawn dashed on the plan, as what is above the cut is, with an arrow for the air it blows into the room; in elevations, its casing with the flap along the bottom, and in 3D. Its sides make it wider or deeper, and dragging its top in an elevation makes it higher.
 
+### Improved
+- Each elevation has its own mark on the plan, in the middle of its line of view, pointing at the wall it looks at, with its number: the elevations of a room no longer share one under the room's name, which moved when the name was moved. Drag the line to move the mark; Marker on the plan, under Line of view in its properties, leaves it off. Double-click a mark to go to its elevation.
+- Room names are dragged freely: they no longer snap to the grid or line up with what is around them.
+- The Tag tool takes the door or window clicked, even inside a group, its name shown beside the pointer before the click; its tag then follows the pointer, a line back to it, until a second click puts it down (Esc lets it go). Under Tag in a tag's properties, Unit and Decimals write the sizes without their unit (0,90, 90, 900…), and Show unit writes it after each (0,90 m). A tag is listed in the Structure panel by what it is the tag of (Tag D01), with the Tag tool's icon, and Change how tags look, in its properties, opens the component Tag to change them all.
+
+### Fixed
+- Turning an object by its knob with Shift held stops at 0°, 15°, 30°… of the angle it ends at: it went by steps of 15° from where it stood, so an object at 6° could not be stood straight again.
+
 ## 2.9.0 — 2026-12-01
 
 ### New

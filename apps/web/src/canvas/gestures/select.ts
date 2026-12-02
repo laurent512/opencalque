@@ -122,7 +122,7 @@ export const selectDown: Press = (c, e, at, world) => {
   if (framed !== null && frame) {
     if (framed === 'knob') {
       c.setGripCursor('grabbing')
-      c.gesture = { kind: 'rotate', nodes: [frame.node], pivot: frame.centre, from: Math.atan2(world.y - frame.centre.y, world.x - frame.centre.x) }
+      c.gesture = { kind: 'rotate', nodes: [frame.node], pivot: frame.centre, from: Math.atan2(world.y - frame.centre.y, world.x - frame.centre.x), start: frame.box.rotation }
     } else c.gesture = { kind: 'resize', node: frame.node, grip: framed }
     return
   }
@@ -136,7 +136,7 @@ export const selectDown: Press = (c, e, at, world) => {
     // A turned object's own box turns with it; the box around anything else is turned by the gesture.
     c.gesture =
       corner === 'knob'
-        ? { kind: 'rotate', nodes, pivot: middle, from: Math.atan2(world.y - middle.y, world.x - middle.x), box: ownBox ? undefined : box }
+        ? { kind: 'rotate', nodes, pivot: middle, from: Math.atan2(world.y - middle.y, world.x - middle.x), start: box.rotation, box: ownBox ? undefined : box }
         : { kind: 'scale', nodes, pivot: points[(corner + 2) % 4], corner: points[corner] }
     return
   }
@@ -286,7 +286,9 @@ export const pressMove: Move<'press'> = (c, g, _e, at) => {
 
 export const moveMove: Move<'move'> = (_c, g, e, _at, world, out) => {
   const s = get()
-  const step = e.altKey || !usePrefs.getState().snapToGrid ? 0.001 : gridStep(s.view.zoom, s.doc.settings?.grid)
+  // A room's name is a label: put where it reads well, by neither the grid nor what is around it.
+  const label = g.nodes.every((node) => node.type === 'room')
+  const step = e.altKey || label || !usePrefs.getState().snapToGrid ? 0.001 : gridStep(s.view.zoom, s.doc.settings?.grid)
   let d = { x: Math.round((world.x - g.start.x) / step) * step, y: Math.round((world.y - g.start.y) / step) * step }
   // A single door or window slides along walls instead of moving freely.
   const only = g.nodes.length === 1 ? g.nodes[0] : null
@@ -319,7 +321,7 @@ export const moveMove: Move<'move'> = (_c, g, e, _at, world, out) => {
   // What is moved lines up with what is around it, and keeps equal gaps with its neighbours;
   // along an axis where nothing is near enough for that, it goes by the grid.
   let fit: MoveSnap | undefined
-  if (g.moving && !e.altKey && usePrefs.getState().snapToObjects) {
+  if (g.moving && !e.altKey && !label && usePrefs.getState().snapToObjects) {
     fit = alignMove(g.moving, g.others, sub(world, g.start), ALIGN_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom)
     d = { x: fit.x ? round(fit.d.x) : d.x, y: fit.y ? round(fit.d.y) : d.y }
   }
@@ -512,9 +514,10 @@ export const scaleMove: Move<'scale'> = (_c, g, e, _at, world, out) => {
 export const rotateMove: Move<'rotate'> = (_c, g, e, _at, world, out) => {
   const s = get()
   const raw = ((Math.atan2(world.y - g.pivot.y, world.x - g.pivot.x) - g.from) * 180) / Math.PI
-  // Whole degrees; Shift keeps to steps of 15, Alt turns freely.
+  // Whole degrees; Shift stops at 0°, 15°, 30°… of the angle it ends at (not 15° more or less than
+  // it was, which left an object at 6° unable to stand straight again); Alt turns freely.
   const step = e.shiftKey ? 15 : e.altKey ? 0.01 : 1
-  const degrees = Math.round(raw / step) * step
+  const degrees = e.shiftKey ? Math.round((g.start + raw) / step) * step - g.start : Math.round(raw / step) * step
   out.previewed = preview(transformOps(s.base ?? s.doc, g.nodes, { pivot: g.pivot, rotation: degrees }, registry))
   // The box turns with what it holds, its knob staying with the pointer, rather than growing around it.
   if (g.box) out.turning = { ...g.box, origin: add(g.pivot, rotate(sub(g.box.origin, g.pivot), degrees)), rotation: g.box.rotation + degrees }

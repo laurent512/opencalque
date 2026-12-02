@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
 import furniture from '../../warehouse/extensions/furniture.json'
-import { applyOps, buildScene, cameraPrompt, copyNodes, createComponent, hitTest, itemsInside, lookedAt, pasteNodes, viewsLookingAt, createDocument, frameHeight, MARK_LENGTH, declarativeExtension, kindOf, massing, nodePrimitives, parseDocument, printedScene, readDocument, Registry, serializeDocument, solidAt, toDXF, toPDF, toSVG, transformOps, type Document, type Op } from '../src'
+import { applyEdit, applyOps, buildScene, cameraPrompt, moveOps, copyNodes, createComponent, hitTest, itemsInside, lookedAt, pasteNodes, viewsLookingAt, createDocument, frameHeight, MARK_LENGTH, declarativeExtension, kindOf, massing, nodePrimitives, parseDocument, printedScene, readDocument, Registry, serializeDocument, solidAt, toDXF, toPDF, toSVG, transformOps, type Document, type Op } from '../src'
 
 /*
  * Viewpoints: the plan raised to its heights (`massing`), how a viewpoint is drawn and moved, and
@@ -411,6 +411,42 @@ describe('a view on another page than its plan', () => {
     const view = ids.map((id) => out.nodes[id]).find((n) => n.type === 'camera')!
     expect(view).toMatchObject({ a: { x: 12500, y: 3500 }, frame: { x: 16000 } })
     expect(view).not.toHaveProperty('page')
+  })
+})
+
+describe('a viewpoint moved with a selection', () => {
+  const framed = { ...camera, frame: { x: 6000, y: 0, width: 4000, height: 2500 } }
+  const d = { x: 1000, y: 500 }
+
+  it('moves its view, where it stands left as it was: dragged with what is on a sheet, it still sees the same', () => {
+    const doc = add(room(), framed, { type: 'rect', id: 'box', x: 6000, y: 3000, width: 1000, height: 1000 })
+    const { doc: out } = applyEdit(doc, [...moveOps(doc, doc.nodes.c, d), ...moveOps(doc, doc.nodes.box, d)], registry)
+    expect(out.nodes.c).toMatchObject({ a: camera.a, b: camera.b, frame: { x: 7000, y: 500, width: 4000, height: 2500 } })
+  })
+
+  it('moved with the walls it looks at, its eye goes with them, as an elevation line does', () => {
+    const doc = add(room(), framed)
+    const ops = ['n', 'e', 's', 'w', 'win', 'door', 'r', 'c'].flatMap((id) => moveOps(doc, doc.nodes[id], d))
+    const { doc: out } = applyEdit(doc, ops, registry)
+    expect(out.nodes.c).toMatchObject({ a: { x: 3500, y: 4000 }, b: { x: 3500, y: 3000 }, frame: { x: 7000, y: 500 } })
+  })
+
+  it('left where it is when the whole plan it looks at is moved, its eye still goes with the plan', () => {
+    const doc = add(room(), framed)
+    const { doc: out } = applyEdit(doc, ['n', 'e', 's', 'w'].flatMap((id) => moveOps(doc, doc.nodes[id], d)), registry)
+    expect(out.nodes.c).toMatchObject({ a: { x: 3500, y: 4000 }, frame: framed.frame })
+  })
+
+  it('stays where it stands when the walls it looks at are made into a component, which moves them into its own coordinates', () => {
+    const doc = add(room(), framed)
+    const made = createComponent(doc, registry, ['n', 'e', 's', 'w'], 'Room')
+    const { doc: out } = applyEdit(doc, made.ops, registry)
+    expect(out.nodes.c).toMatchObject({ a: camera.a, b: camera.b, frame: framed.frame })
+  })
+
+  it('with no frame of its own, has only its eye to move', () => {
+    const doc = add(room(), camera)
+    expect(applyOps(doc, moveOps(doc, doc.nodes.c, d)).nodes.c).toMatchObject({ a: { x: 3500, y: 4000 }, b: { x: 3500, y: 3000 } })
   })
 })
 

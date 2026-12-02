@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyEdit, applyOps, buildScene, clonesOps, copyNodes, createDocument, dimensionChainOps, nodePrimitives, pasteNodes, quantities, readDocument, Registry, removeOps, serializeDocument, tableItems, tagOps, tagsOf, tagValues, turnedBox, type Document, type Extension, type NodeInput, type NodeOf, type Op, type Primitive } from '../src'
+import { applyEdit, applyOps, inverseTransform, primitiveBounds, unionBounds, buildScene, clonesOps, copyNodes, createDocument, dimensionChainOps, nodePrimitives, pasteNodes, quantities, readDocument, Registry, removeOps, serializeDocument, tableItems, tagOps, tagsOf, tagValues, turnedBox, type Document, type Extension, type NodeInput, type NodeOf, type Op, type Primitive } from '../src'
 
 // A stand-in for doors and windows: it cuts a wall over its width, draws the wall's two faces
 // across it, and opens to its own +Y unless flipped.
@@ -146,6 +146,27 @@ describe('the tag of a door or a window', () => {
     expect(Math.hypot(big.points[0].x - big.points[1].x, big.points[0].y - big.points[1].y)).toBeGreaterThan(400)
   })
 
+  it('starts its arrow on the edge of its turned box, not of the larger upright one around it', () => {
+    const { doc, tag } = tagged()
+    const placed = (rotation: number) => applyOps(doc, [{ op: 'update_node', id: tag, patch: { leader: true, x: -1000, y: -2000, rotation } }])
+    const start = (d: Document) => (nodePrimitives(d.nodes[tag], { doc: d, registry, depth: 0 }).find((p) => p.aside) as Extract<Primitive, { kind: 'path' }>).points[0]
+    // The box of the tag in its own terms, read from it upright.
+    const upright = placed(0)
+    const box = nodePrimitives(upright.nodes[tag], { doc: upright, registry, depth: 0 })
+      .filter((p) => !p.aside)
+      .map(primitiveBounds)
+      .reduce((all, one) => (one ? unionBounds(all!, one) : all))!
+    const [halfX, halfY] = [(box.maxX - box.minX) / 2, (box.maxY - box.minY) / 2]
+    const middle = { x: (box.minX + box.maxX) / 2 + 1000, y: (box.minY + box.maxY) / 2 + 2000 }
+    for (const rotation of [0, 20, -35]) {
+      const d = placed(rotation)
+      const local = inverseTransform(start(d), d.nodes[tag] as NodeOf<'instance'>)
+      // On a side of the box: as far out as it goes along one axis, within it along the other.
+      const out = Math.max(Math.abs(local.x - middle.x) / halfX, Math.abs(local.y - middle.y) / halfY)
+      expect(out).toBeCloseTo(1, 3)
+    }
+  })
+
   it('writes its sizes in its own unit and decimals', () => {
     const { doc, tag } = tagged()
     const said = (patch: Record<string, unknown>) => texts(applyOps(doc, [{ op: 'update_node', id: tag, patch }]), tag)[1].text
@@ -153,6 +174,9 @@ describe('the tag of a door or a window', () => {
     expect(said({ unit: 'cm', decimals: 0 })).toBe('101 × 211')
     expect(said({ unit: 'mm' })).toBe('1010 × 2110')
     expect(said({ unit: 'ft-in' })).toMatch(/'/)
+    // Its unit after each size when it asks, as a dimension's.
+    expect(said({ showUnit: true })).toBe('1.01 m × 2.11 m')
+    expect(said({ unit: 'cm', decimals: 0, showUnit: true })).toBe('101 cm × 211 cm')
   })
 
   it('goes past the wall on the side the door does not open to, upright, and one component serves every tag', () => {

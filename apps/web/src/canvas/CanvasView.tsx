@@ -2,8 +2,9 @@ import { keepScene, keptScene } from '../scenes'
 import { span } from '@opencalque/core'
 import { useWindows } from '../windows'
 import { stopBrowsing } from '../actions/instances'
+import { zoomToViewPicture } from '../actions/view'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { type NodeOf, type Primitive, type SceneItem, depthOf, dist, elevationItemsOf, elevationSides, elevationSplits, lookedAt, viewScale, rootOf, seenArea, shownInElevations, gridlineBubbles, wallEndState, boundsFrame, buildScene, connectedWalls, roomBounds, frameContains, frameGrips, hitTest, kindOf, modifierKind, modifierParams, newId, placedScene, resizeFrame, sceneAfterViewpoints, rotate, sceneBounds, turnedBox, wallEdgeLines, wallLength, wallMiddle } from '@opencalque/core'
+import { type NodeOf, type Primitive, type SceneItem, boundsContainPoint, depthOf, dist, elevationItemsOf, elevationSides, elevationSplits, lookedAt, viewScale, rootOf, seenArea, shownInElevations, gridlineBubbles, wallEndState, boundsFrame, buildScene, connectedWalls, roomBounds, frameContains, frameGrips, hitTest, kindOf, modifierKind, modifierParams, newId, placedScene, resizeFrame, sceneAfterViewpoints, rotate, sceneBounds, turnedBox, wallEdgeLines, wallLength, wallMiddle } from '@opencalque/core'
 import { t } from '../i18n'
 import { finishTextEdit, zoomToFit } from '../actions'
 import { commandFor, executeById, onCommand } from '../commands'
@@ -505,6 +506,13 @@ export function CanvasView() {
     }
     if (s.tool !== 'select') return
     const hit = hitTest(c.scene, toWorld(local(c, e), s.view), 5 / s.view.zoom)
+    // On an elevation's marker or line, however deep in groups, to its drawing, where it is shown:
+    // never to what the marker is printed over (the walls round a room, from its name).
+    const pointed = hit && pointedAt(c, local(c, e), toWorld(local(c, e), s.view))?.thing
+    if (pointed?.node.type === 'elevation' && pointed.bounds && !boundsContainPoint(pointed.bounds, toWorld(local(c, e), s.view))) {
+      useStore.setState({ selection: [pointed.id], corner: null, viewPart: null })
+      return zoomToViewPicture()
+    }
     // A double-click goes inside what was clicked (a component, a group, the words of a text), or,
     // on a wall, takes in the walls joined to it end to end: its run, then, once that is selected,
     // every wall that holds together with it; on a room's name, takes the walls and dividers round
@@ -627,7 +635,8 @@ export function CanvasView() {
     }
   }, [])
 
-  const cursor = tool === 'hand' ? 'grab' : tool === 'select' ? (gripCursor ?? 'default') : tool === 'eyedropper' ? EYEDROPPER_CURSOR : 'crosshair'
+  // The tag tool picks things, as the select tool does, rather than a point: the arrow (the owner's choice).
+  const cursor = tool === 'hand' ? 'grab' : tool === 'select' ? (gripCursor ?? 'default') : tool === 'tag' ? 'default' : tool === 'eyedropper' ? EYEDROPPER_CURSOR : 'crosshair'
   return (
     <canvas
       ref={canvasRef}
