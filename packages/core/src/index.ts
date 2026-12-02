@@ -69,4 +69,5 @@ export { DEFAULT_DEPTH, DEFAULT_WALL_HEIGHT, depthOf, depthPatch, depthThrough, 
 export { elevationWallAt, elevationWallEdgeAt, elevationWallHeight, elevationWallSideOps, type ElevationWall, type ElevationWallEdge } from './elevation'
 export { elevationSideOps, elevationSides, elevationSplitOps, elevationSplits, nearestEdge, type ElevationSide } from './elevation-grips'
 export * from './vectorize'
+export * from './derive'
 export * from './variants'

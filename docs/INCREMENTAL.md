@@ -1,0 +1,96 @@
+# What is worked out from the drawing, worked out again only where it changed
+
+A plan, not yet the design in use: ARCHITECTURE.md describes what runs today. This file says where the core goes from here, why, in what order, and what is done.
+
+## Why
+
+Issue #66: on a drawing of 1 331 objects with a sun, each step of a drag took about 450 ms, whatever was dragged, a dimension as much as a wall. The sun's shade, 3 593 solids through Clipper, was worked out again at every step, because a sun is drawn from every type of object (`DRAWN_FROM` in `scene.ts`) and its cache was let go when any object changed (`solidsOf` in `sunlight.ts`). Without the sun, a sofa dragged still drew again all 260 walls and 325 objects, since walls are drawn from every `parametric`; a wall dragged spent a third of its step looking for new rooms.
+
+The sun is the latest of a series. The core keeps 26 caches of its own (`WeakMap`s), nearly all keyed on `doc.nodes`, which every `applyOps` replaces: at each step of a drag the tree, the walls, the openings, the outlines of walls and the rooms are indexed again from nothing, and `keepsItem` with `DRAWN_FROM` wins back part of it, type by type. Each slowness has had a fix of its own, each cache its own rule of when it is out of date. Painting is not the cost: in Chrome's profile of the drag, `drawImage` and the canvas are a small part. A faster renderer would leave the drag at 450 ms.
+
+## The design
+
+**Queries.** All that is worked out from the drawing (the index of the walls, the outline of a wall, where a door is in its wall, the rooms, the solids of a page, the shade, an item of the scene) is a query: a pure function of a reader and a key, kept once worked out (`derive/` in the core). While it runs, every read goes through the reader, which writes down what was read:
+
+- `node(id)`: one object;
+- `childIds(parent)`: which objects a page, a group or a component holds, in order (ids only: what is read of each is read with `node`, and so depended on);
+- `part(key)`: a part of the drawing other than its objects (`layers`, `materials`, `settings`…);
+- `region(root, box)`: the objects of a page whose footprint meets a box, by id: what is near, which is what a wall, a door or a room is drawn from;
+- `get(query, key)`: another query;
+- `document()`: the whole drawing, for code not yet moved to the reader: it depends on any change, which is always right and never quick.
+
+**Revisions.** Each new state of the drawing is a revision. Setting it (`Database.set`) marks, at that revision, each object that changed, the lists of children that changed, the parts that changed, and where on its page each changed object was and is (its footprints, old and new). A query kept is still good when nothing it read was marked since it was last checked; it is checked only when asked for, its own queries first (as Salsa does, the incremental engine of rust-analyzer).
+
+**Early stop.** A query worked out again that gives a result equal to the one it had keeps the one it had, and what was worked out from it stays good. Moving a dimension leaves the solids of the page equal; the shade is then not worked out again, without a rule saying so.
+
+**Right by default.** Code that reads the drawing whole depends on everything; moved to the reader it depends on what it reads. A footprint not known (`null`) is everywhere. So code is moved over a part at a time, and nothing is ever drawn out of date for not having been moved.
+
+**Checked.** In tests, and when asked for in development, each query given is compared with the same query worked out from nothing (`check`); a read that went round the reader shows as a difference, naming the query and its key. A property test edits drawings at random and asks for the same.
+
+**Now or settled.** A query says whether it must be right at every frame or may be settled: during a gesture a settled one (the shade, rooms put in by themselves, tables of quantities, views) shows what it had and is worked out when the gesture ends, or when the app is idle, and later in a worker holding a copy of the drawing that it keeps by applying the same operations, as a collaborator would. Export, print, the CLI and the MCP server always ask for it now.
+
+**What is drawn.** The canvas files the items of the scene by where they are, once, for painting what is in view, picking, snapping and boxing, which each go through the whole scene today.
+
+**Measured.** `pnpm bench` replays gestures on drawings made for it and on any drawing given, and prints the time of a step and the work done in it (items drawn again, shades worked out, queries worked out again). Work is counted, not timed, for what the tests check (`packages/bench/test/budgets.test.ts`): a count is the same on every computer. Each stage lowers the budgets it was meant to lower.
+
+## Rules this brings (to CLAUDE.md as each stage lands)
+
+- What is worked out from the drawing is a query of `derive/`, never a new `WeakMap` keyed on `doc.nodes`.
+- A kind reads the drawing through its reader.
+- Anything slow says whether it is needed now or may be settled.
+- A change that may make a gesture slower runs `pnpm bench`, and a budget is never raised without saying why.
+
+## Kept open for a core in Rust
+
+Not decided, but not to be made hard. The engine is that of Salsa, which a core in Rust would use as it is. So:
+
+- reads are calls on the reader, never caught by a JavaScript `Proxy`;
+- what changed is said by revisions, never by comparing objects by identity outside the place where a state is set (`Database.set` compares them today; from operations later, which is what a Rust core would get);
+- queries are pure: nothing captured from outside, nothing changed in a result kept, nothing a garbage collector may take away; maps are iterated in an order set by the code;
+- keys are values (strings, numbers, records of them), results are values compared by `equal`;
+- the drawings with the SVGs they draw (`drawings.test.ts`), the check against a scene worked out from nothing and the fixtures of the benchmark are written to be run against any core: a core in another language is right when it draws the same from the same files.
+
+What would not port by itself is the geometry: walls and their joints, rooms, the shade, the kinds and the objects of architecture, some 27 000 lines.
+
+## Stages
+
+Each can be released alone, and is measured before and after.
+
+| | Stage | Done when | State |
+|---|---|---|---|
+| 0 | `pnpm bench`, its counts, drawings made for it, budgets in the tests | the counts of today are the budgets | started |
+| 1 | The engine: queries, revisions, footprints, early stop, check, property test | its tests pass; nothing uses it yet | started |
+| 2 | The indexes as queries: tree, walls, openings, fixtures on walls, outlines of walls, rooms | none is made again from nothing at a step that leaves its page alone | |
+| 3 | The items of the scene as queries; `DRAWN_FROM` and `keepsItem` removed | a sofa dragged draws again the sofa and the walls it meets | |
+| 4 | Settled queries: the shade, rooms put in by themselves, tables, views; then the worker | #66: a drag on a drawing with a sun as quick as without | |
+| 5 | The scene filed by place, for painting, picking and snapping | picking and snapping cost what is under the pointer | |
+
+### Stage 0, what there is
+
+`packages/bench`: `syntheticPlan` builds a building of flats of the size asked for (walls, doors, windows, a sofa and a table in a group, a bed, rooms, dimensions, and a sun when asked), `drag` replays a drag as the Select tool does it (`moveOps` and `wallFollowOps`, `applyEdit`, rooms put in by themselves looked for, the scene built from the one before) and gives the time of a step and its counts; `scenariosOf` chooses what to drag on any drawing. `pnpm bench` runs every scenario on the synthetic plans and on the drawings given on the command line, or kept in `packages/bench/drawings/`, which git leaves out: a drawing someone sent stays on the computer it was sent to. The counts of today are the budgets of `budgets.test.ts`.
+
+Measured when it was made (milliseconds of one computer; the counts are those of any):
+
+| A step of | 100 flats | 12 flats and a sun | #66 (1 331 objects, a sun) |
+|---|---|---|---|
+| dragging a dimension | 2.6 ms, 1 item | 32 ms, 2 items, 1 shade | 483 ms, 2 items, 1 shade |
+| dragging an object | 47 ms, 1 300 items | 27 ms, 157 items, 1 shade | 557 ms, 692 items, 1 shade |
+| dragging a wall | 83 ms, 1 302 items (42 ms looking for rooms) | 34 ms, 159 items, 1 shade | 552 ms, 705 items, 1 shade |
+
+Not there yet: what the editor does around the core during a gesture (snapping, picking, painting), which the browser shows; Chrome's profiler, driven by Playwright on the built editor, is how #66 was measured there, and is to come into `pnpm bench` as a second part.
+
+### Stage 1, what there is
+
+`packages/core/src/derive/`: `query`, `Database` (`set`, `get`, `check`, `forget`), the reader, footprints (`footprintOf`). Tested in `packages/core/test/derive.test.ts`: each kind of read, the early stop, a cycle, a read round the reader caught by `check`, and random edits on five seeds (moving, adding and removing walls, moving them in and out of a group, hiding it, adding layers), checked at every step; breaking the test of regions or of parts in the engine makes them fail.
+
+Still to do in stage 1: changes said by the operations as well as by comparing objects (`Database.set(doc, ops)`, checked against the comparison in tests), and the database of the editor and of the CLI made once per drawing.
+
+### Stage 2, first steps
+
+1. **Places kept by the database.** `set` already works out the footprint of each object that changed; it keeps them in a grid of each page, so that `region` costs what is in the box rather than a pass over the page, and a footprint is worked out once per change.
+2. **Footprints of objects placed**, from their kind (`DatabaseOptions.footprint`, given the registry): today an object placed is everywhere, which makes every region worked out again when one moves.
+3. **The walls of a page** as a query (`wallIndex`), then **the outline of a wall** as a query reading the region round its ends: dragging a wall works out again its outline and those of the walls it meets.
+4. **The doors and windows of a wall** (`openingIndex`) and **what is fixed on its faces** (`mountIndex`), read by region along the wall.
+5. **Rooms**: the walls round a room's point, by region, and rooms put in by themselves looked for only where walls moved.
+
+Each step: the query, its test against the code it replaces on the drawings of `test/fixtures`, the code it replaces taken out, and the budgets lowered.

@@ -4,7 +4,7 @@ import { leavesOf, rootOf } from './document'
 import { lookedAt } from './elevation'
 import { massing, type Solid } from './massing'
 import { openingSpan } from './walls/openings'
-import { span } from './perf'
+import { count, span } from './perf'
 import type { Registry } from './registry'
 import type { Document, NodeOf } from './schema'
 import { shadowReach, sunAt, towardsSun, type Site, type SunPosition } from './sun'
@@ -276,6 +276,7 @@ export function sunlight(doc: Document, pageId: string, registry: Registry, towa
     if (!kept) lights.set(solids, (kept = new Map()))
     const known = kept.get(key)
     if (known) return known
+    count('sun: shade worked out')
     const reach = shadowReach(Math.max(LOWEST, altitude))
     const push = { x: -towards.x * reach, y: -towards.y * reach }
     // A door or a window is a clean opening for the light: its frame, its sashes and its bars, thin
