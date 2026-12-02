@@ -258,6 +258,30 @@ export function roomPerimeter(node: Pick<NodeOf<'room'>, 'system' | 'decimal'>, 
   return `${value.toFixed(2).replace('.', node.decimal ?? drawing.decimal ?? '.')} ${unit}`
 }
 
+/**
+ * How long and how wide a room's floor is, as `roomArea` writes its area: the sides of the smallest
+ * rectangle round it, turned the way one of its sides runs (a room drawn at an angle is measured
+ * along its walls), the side nearer level on the page first: "3.60 × 4.20 m", or in ft.
+ */
+export function roomSize(node: Pick<NodeOf<'room'>, 'system' | 'decimal'>, outline: Vec2[], drawing: DrawingSettings = {}): string {
+  let best: { across: number; down: number; area: number } | null = null
+  for (let i = 0; i < outline.length; i++) {
+    const [p, q] = [outline[i], outline[(i + 1) % outline.length]]
+    if (Math.hypot(q.x - p.x, q.y - p.y) < 1) continue
+    // Each way a side runs, turned to within a quarter of level: the box along it and across it.
+    const angle = ((Math.atan2(q.y - p.y, q.x - p.x) % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2)
+    const [ux, uy] = [Math.cos(angle), Math.sin(angle)]
+    const us = outline.map((r) => r.x * ux + r.y * uy)
+    const vs = outline.map((r) => -r.x * uy + r.y * ux)
+    const [u, v] = [Math.max(...us) - Math.min(...us), Math.max(...vs) - Math.min(...vs)]
+    const level = angle <= Math.PI / 4
+    if (!best || u * v < best.area - 1e-6) best = { across: level ? u : v, down: level ? v : u, area: u * v }
+  }
+  const [scale, unit] = (node.system ?? drawing.system) === 'imperial' ? [304.8, 'ft'] : [1000, 'm']
+  const written = (mm: number) => (mm / scale).toFixed(2).replace('.', node.decimal ?? drawing.decimal ?? '.')
+  return best ? `${written(best.across)} × ${written(best.down)} ${unit}` : ''
+}
+
 /** The symbol at one end of a dimension line. `out` points along the line, away from its middle. */
 function dimensionMarker(type: NodeOf<'dimension'>['startMarker'], at: Vec2, out: Vec2, along: Vec2, size: number, style: object): Primitive[] {
   const back = sub(at, scale(out, size))
@@ -1021,8 +1045,12 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
       if (!region) return [name]
       // The room's stroke is the colour of its name: the floor keeps no outline whatever it is.
       const floor: Primitive = { kind: 'path', points: region.outline, closed: true, fill: ROOM_FILL, stroke: 'none', over: true, backdrop: 'floor' }
-      // Under the name, its area, then how far it is round it: each on the next line, as many as are shown.
-      const lines = [...(node.showArea === false ? [] : [roomArea(node, region.area, ctx.doc.settings)]), ...(node.showPerimeter ? [roomPerimeter(node, regionPerimeter(region), ctx.doc.settings)] : [])]
+      // Under the name, its area, how far it is round it, then how long and wide it is: each on the next line, as many as are shown.
+      const lines = [
+        ...(node.showArea === false ? [] : [roomArea(node, region.area, ctx.doc.settings)]),
+        ...(node.showPerimeter ? [roomPerimeter(node, regionPerimeter(region), ctx.doc.settings)] : []),
+        ...(node.showSize ? [roomSize(node, region.outline, ctx.doc.settings)] : []),
+      ]
       return [floor, name, ...lines.map((text, i) => label(text, i + 1))]
     },
     move: moveXY,

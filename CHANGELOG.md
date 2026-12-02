@@ -9,6 +9,8 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 ### New
 - Stairs can be numbered and cut on the plan, as floor plans draw them: Number the steps, in a stair's properties, writes 1, 2, 3… on its treads from the foot up (a landing is not counted); Break line after step draws the zig-zag break line across the flight after that tread, the treads beyond it dashed, as what is above the cut is (0 leaves it off). On an L-shaped or U-shaped stair, the break line stays in the first flight, everything after it dashed.
 
+- A room can write how long and wide it is under its name: Length × width, under Shown under the name in its properties, writes the sides of its floor ("3.60 × 4.20 m", or in feet as the drawing's units say), the side across the page first, and follows the walls as the area does. A room that is not a rectangle is measured by the smallest rectangle round its floor.
+
 ### Fixed
 - Every stair shows in sections, elevations and 3D views: the L-shaped, U-shaped and spiral stairs were missing from 3D views, and no stair was drawn in sections or elevations. Each is raised step by step up to the floor above in 3D, through an opening in the ceiling; a section or an elevation draws it from the side by its steps, from in front by the edge of each tread. The L-shaped, U-shaped and spiral stairs now have a Height (how high they climb, 2.70 m unless set) and Goes (Up, or Down to the floor below), as the straight stair had.
 

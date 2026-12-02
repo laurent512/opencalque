@@ -1,5 +1,6 @@
 /** Turkish. Keys are the English texts used in the source; see i18n.ts. */
 export const tr: Record<string, string> = {
+  "Length × width": "Uzunluk × genişlik",
   "Height {value}": "Yükseklik {value}",
   "Drag the top of the wall up or down to change its height": "Yüksekliğini değiştirmek için duvarın üst kenarını yukarı ya da aşağı sürükleyin",
   "Drag the side to move the end of the wall along it: the walls joined there follow": "Duvarın ucunu duvar boyunca taşımak için kenarı sürükleyin: orada birleşen duvarlar da gelir",

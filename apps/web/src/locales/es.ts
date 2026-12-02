@@ -1,5 +1,6 @@
 /** Spanish. Keys are the English texts used in the source; see i18n.ts. */
 export const es: Record<string, string> = {
+  "Length × width": "Largo × ancho",
   "Height {value}": "Altura {value}",
   "Drag the top of the wall up or down to change its height": "Arrastre la parte superior del muro hacia arriba o hacia abajo para cambiar su altura",
   "Drag the side to move the end of the wall along it: the walls joined there follow": "Arrastre el lado para mover el extremo del muro a lo largo de él: los muros unidos allí lo siguen",

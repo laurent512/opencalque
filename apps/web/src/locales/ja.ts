@@ -1,5 +1,6 @@
 /** Japanese. Keys are the English texts used in the source; see i18n.ts. */
 export const ja: Record<string, string> = {
+  "Length × width": "長さ × 幅",
   "Height {value}": "高さ {value}",
   "Drag the top of the wall up or down to change its height": "壁の上端を上下にドラッグして高さを変えます",
   "Drag the side to move the end of the wall along it: the walls joined there follow": "側辺をドラッグして壁の端を壁に沿って動かします。そこにつながる壁も追従します",

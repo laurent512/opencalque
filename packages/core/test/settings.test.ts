@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyOps, buildScene, dimensionLabel, drawingSettingsOps, numbersOps, parseDocument, roomArea,settingsOf, tableContent, unitless, type Document, type NodeOf, type Op } from '../src'
+import { applyOps, buildScene, dimensionLabel, drawingSettingsOps, numbersOps, parseDocument, roomArea, roomSize, settingsOf, tableContent, unitless, type Document, type NodeOf, type Op } from '../src'
 import { houseDoc, registry, wall } from './support/house'
 
 /** One room of 4.67 × 3.67 m between faces, a table of its rooms worded in French, and a dimension. */
@@ -105,6 +105,31 @@ describe('a room', () => {
     expect(texts(shown)).toEqual(['Séjour', '17.14 m²', '16.68 m'])
     expect(texts(set(shown, [{ op: 'set_document', settings: { system: 'imperial', decimal: ',' } }]))).toEqual(['Séjour', '184,48 ft²', '54,72 ft'])
     expect(texts(set(shown, [{ op: 'update_node', id: 'room', patch: { showArea: false } }]))).toEqual(['Séjour', '16.68 m'])
+  })
+
+  it('writes how long and wide its floor is under the rest when asked, the side across the page first', () => {
+    const texts = (doc: Document) =>
+      buildScene(doc, 'page_1', registry)
+        .find((item) => item.node.id === 'room')!
+        .prims.flatMap((p) => (p.kind === 'text' ? [p.text] : []))
+    const shown = set(house, [{ op: 'update_node', id: 'room', patch: { showSize: true } }])
+    expect(texts(shown)).toEqual(['Séjour', '17.14 m²', '4.67 × 3.67 m'])
+    expect(texts(set(shown, [{ op: 'set_document', settings: { system: 'imperial', decimal: ',' } }]))[2]).toBe('15,32 × 12,04 ft')
+    // Turned a quarter, the same room is written the other way round: its long side is now down the page.
+    const turned = set(shown, [
+      { op: 'update_node', id: 'n', patch: { a: { x: 0, y: 0 }, b: { x: 0, y: 5000 } } },
+      { op: 'update_node', id: 'e', patch: { a: { x: 0, y: 5000 }, b: { x: 4000, y: 5000 } } },
+      { op: 'update_node', id: 's', patch: { a: { x: 4000, y: 5000 }, b: { x: 4000, y: 0 } } },
+      { op: 'update_node', id: 'w', patch: { a: { x: 4000, y: 0 }, b: { x: 0, y: 0 } } },
+      { op: 'update_node', id: 'room', patch: { x: 2000, y: 2500 } },
+    ])
+    expect(texts(turned)[2]).toBe('3.67 × 4.67 m')
+  })
+
+  it('measures a room drawn at an angle along its walls', () => {
+    const r = Math.SQRT1_2
+    const rotated = [{ x: 0, y: 0 }, { x: 4000 * r, y: 4000 * r }, { x: 4000 * r - 3000 * r, y: 4000 * r + 3000 * r }, { x: -3000 * r, y: 3000 * r }]
+    expect(roomSize({}, rotated)).toBe('4.00 × 3.00 m')
   })
 })
 

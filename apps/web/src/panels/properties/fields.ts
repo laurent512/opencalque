@@ -178,7 +178,7 @@ const STYLE: FieldSpec[] = [...stroke(STROKE), fill('#ffffff', msg('default'))]
 
 /** A room in two parts: what is written in it (its name, its area), and its floor. */
 const ROOM_LABEL = msg('Label')
-/** What a room writes under its name: its area, its perimeter. */
+/** What a room writes under its name: its area, its perimeter, its length and width. */
 const UNDER_NAME = msg('Shown under the name')
 
 export const FLOOR = msg('Floor')
@@ -332,6 +332,7 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
     { path: 'style.stroke', label: msg('Color'), type: 'color', section: ROOM_LABEL, fallback: '#1f1f1f', unset: msg('from layer') },
     { path: 'showArea', label: msg('Area'), type: 'boolean', section: UNDER_NAME, fallback: true },
     { path: 'showPerimeter', label: msg('Perimeter'), type: 'boolean', section: UNDER_NAME, fallback: false },
+    { path: 'showSize', label: msg('Length × width'), type: 'boolean', section: UNDER_NAME, fallback: false },
     fill('#dfe6f0', msg('default'), { section: FLOOR }),
     { path: 'open', label: msg('Open to the sky'), type: 'boolean', fallback: false, section: FLOOR, note: msg('A courtyard or a terrace: no ceiling over it, in 3D views and for the sun, which lights its floor. Every other space the walls close has one.') },
   ],

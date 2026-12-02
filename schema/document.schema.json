@@ -2048,6 +2048,10 @@
                 "description": "Whether how far it is round the floor (along the faces of its walls, doors included) is written under the name and area, in m or ft as the drawing settings say. Defaults to false.",
                 "type": "boolean"
               },
+              "showSize": {
+                "description": "Whether how long and how wide the floor is (the sides of the smallest rectangle round it, the one nearer level on the page first) is written under the name, area and perimeter, as \"3.60 × 4.20 m\", in m or ft as the drawing settings say. Defaults to false.",
+                "type": "boolean"
+              },
               "system": {
                 "description": "'imperial' writes the floor area in square feet, 'metric' in square metres, in place of the drawing's \"settings\". Left out (as it should be), the drawing's.",
                 "type": "string",
