@@ -16,6 +16,8 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 - The Dimension tool's bar offers a third way to draw dimensions, In line, beside Single and Chain: after the first dimension, a click for each next point, every dimension measured along the first and placed on its line, as a string of dimensions is drawn in most CAD programs; Shift or Ortho holds the first level or upright. Chain still lets each dimension take its own end and line, to turn corners.
 
+- Two more examples to start from, beside the furnished flat: a house of three bedrooms in its garden, with its trees, its car and its levels, and an office floor with an open space of eight desks, two offices and a meeting room, each on its sheet. Start with an example, on the welcome window, lists the three.
+
 ### Fixed
 - Every stair shows in sections, elevations and 3D views: the L-shaped, U-shaped and spiral stairs were missing from 3D views, and no stair was drawn in sections or elevations. Each is raised step by step up to the floor above in 3D, through an opening in the ceiling; a section or an elevation draws it from the side by its steps, from in front by the edge of each tread. The L-shaped, U-shaped and spiral stairs now have a Height (how high they climb, 2.70 m unless set) and Goes (Up, or Down to the floor below), as the straight stair had.
 

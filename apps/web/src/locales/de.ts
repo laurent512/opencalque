@@ -1,5 +1,14 @@
 /** German. Keys are the English texts used in the source; see i18n.ts. */
 export const de: Record<string, string> = {
+  "Start with an example": "Mit einem Beispiel beginnen",
+  "A flat, a house or an office, to explore and take apart": "Eine Wohnung, ein Haus oder ein Büro zum Erkunden und Zerlegen",
+  "Examples": "Beispiele",
+  "A flat": "Eine Wohnung",
+  "Two rooms, furnished, with its sheet at 1:50": "Zwei Zimmer, möbliert, mit seinem Blatt im Maßstab 1:50",
+  "A house": "Ein Haus",
+  "Three bedrooms on one floor, in its garden, at 1:100": "Drei Schlafzimmer auf einer Ebene, im Garten, im Maßstab 1:100",
+  "An office": "Ein Büro",
+  "An open space of eight desks, offices and a meeting room, at 1:100": "Ein Großraum mit acht Arbeitsplätzen, Büros und ein Besprechungsraum, im Maßstab 1:100",
   "In line": "In einer Linie",
   "Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc": "Jedes Maß beginnt, wo das letzte endete, auf der Linie des ersten: ein Klick für jeden Punkt, bis Sie den letzten Punkt erneut anklicken oder Esc drücken",
   "Click the next point: it is measured along the line of the first dimension": "Klicken Sie auf den nächsten Punkt: Er wird entlang der Linie des ersten Maßes gemessen",
@@ -580,8 +589,6 @@ export const de: Record<string, string> = {
   "Start from an empty page": "Mit einer leeren Seite beginnen",
   "Open a drawing…": "Zeichnung öffnen…",
   "Carry on with a file from this computer": "Mit einer Datei von diesem Computer weiterarbeiten",
-  "Start with the example": "Mit dem Beispiel beginnen",
-  "A furnished flat to explore and take apart": "Eine möblierte Wohnung zum Erkunden und Zerlegen",
   "Recent drawings": "Zuletzt verwendete Zeichnungen",
   "Show this window when the app starts": "Dieses Fenster beim Start anzeigen",
   "New": "Neu",

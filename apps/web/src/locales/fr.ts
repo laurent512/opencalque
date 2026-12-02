@@ -1,5 +1,14 @@
 /** French. Keys are the English texts used in the source; see i18n.ts. */
 export const fr: Record<string, string> = {
+  "Start with an example": "Partir d'un exemple",
+  "A flat, a house or an office, to explore and take apart": "Un appartement, une maison ou un bureau, à explorer et à démonter",
+  "Examples": "Exemples",
+  "A flat": "Un appartement",
+  "Two rooms, furnished, with its sheet at 1:50": "Deux pièces, meublé, avec sa feuille au 1:50",
+  "A house": "Une maison",
+  "Three bedrooms on one floor, in its garden, at 1:100": "Trois chambres de plain-pied, dans son jardin, au 1:100",
+  "An office": "Un bureau",
+  "An open space of eight desks, offices and a meeting room, at 1:100": "Un open space de huit postes, des bureaux et une salle de réunion, au 1:100",
   "In line": "En ligne",
   "Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc": "Chaque cote part de là où la dernière s'arrête, sur la ligne de la première : un clic pour chaque point, jusqu'à ce que vous cliquiez de nouveau le dernier point ou appuyiez sur Échap",
   "Click the next point: it is measured along the line of the first dimension": "Cliquez le point suivant : il est mesuré le long de la ligne de la première cote",
@@ -580,8 +589,6 @@ export const fr: Record<string, string> = {
   "Start from an empty page": "Partir d’une page vide",
   "Open a drawing…": "Ouvrir un dessin…",
   "Carry on with a file from this computer": "Reprendre un fichier de cet ordinateur",
-  "Start with the example": "Partir de l’exemple",
-  "A furnished flat to explore and take apart": "Un appartement meublé à explorer et à démonter",
   "Recent drawings": "Dessins récents",
   "Show this window when the app starts": "Afficher cette fenêtre au démarrage",
   "New": "Nouveau",

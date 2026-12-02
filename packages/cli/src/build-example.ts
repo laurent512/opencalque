@@ -1,6 +1,7 @@
-// Generates examples/apartment.opencalque: a small furnished flat that shows most of what a
-// drawing can hold (walls, openings, rooms with floors of materials, components from the libraries,
-// dimensions, annotations and a paper). Run with `pnpm example` after changing it.
+// Generates the examples the welcome window offers (examples/*.opencalque): a small furnished flat
+// that shows most of what a drawing can hold (walls, openings, rooms with floors of materials,
+// components from the libraries, dimensions, annotations and a paper), a house in its garden and an
+// office floor. Run with `pnpm example` after changing it.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -104,6 +105,225 @@ doc = applyOps(doc, [
   add({ type: 'parametric', layer: 'furniture', kind: 'arch.showertray', x: 9875, y: 6875, rotation: 180, props: { width: 900, depth: 900 } }),
 ])
 
-const out = join(here, '../../../examples/apartment.opencalque')
-writeFileSync(out, serializeDocument(doc))
-console.log(`Wrote ${Object.keys(doc.nodes).length} nodes to ${out}`)
+write('apartment', doc)
+
+function write(name: string, drawing: Document) {
+  const out = join(here, `../../../examples/${name}.opencalque`)
+  writeFileSync(out, serializeDocument(drawing))
+  console.log(`Wrote ${Object.keys(drawing.nodes).length} nodes to ${out}`)
+}
+
+/**
+ * A drawing begun as the flat is, its layers named alike, and what adds to its page: walls, doors
+ * and windows on them (`turn` the wall's direction, 0 along the sheet and 90 down it), rooms with
+ * their floors, objects of the library on the furniture layer, and notes.
+ */
+function begin(name: string, page: string, materials: Op[]) {
+  let drawing = applyOps(createDocument(name), [
+    { op: 'update_node', id: 'page_1', patch: { name: page } },
+    { op: 'update_layer', id: 'layer_1', patch: { name: 'Walls' } },
+    { op: 'add_layer', layer: { id: 'rooms', name: 'Rooms' } },
+    { op: 'add_layer', layer: { id: 'furniture', name: 'Furniture', color: '#5b6472' } },
+    { op: 'add_layer', layer: { id: 'notes', name: 'Dimensions and notes', color: '#1d4ed8' } },
+    ...materials,
+  ])
+  return {
+    wall: (ax: number, ay: number, bx: number, by: number, thickness: number) => wall(ax, ay, bx, by, thickness),
+    door: (x: number, y: number, turn: number, props: Record<string, unknown> = {}) => opening('arch.door', x, y, turn, { width: 850, ...props }),
+    window: (x: number, y: number, turn: number, props: Record<string, unknown> = {}) => opening('arch.window', x, y, turn, props),
+    room: (name: string, x: number, y: number, material?: string) => room(name, x, y, material),
+    divider: (ax: number, ay: number, bx: number, by: number) => add({ type: 'divider', layer: 'rooms', a: { x: ax, y: ay }, b: { x: bx, y: by } }),
+    object: (kind: string, x: number, y: number, rotation: number, props: Record<string, unknown> = {}) => add({ type: 'parametric', layer: 'furniture', kind, x, y, rotation, props }),
+    note: (kind: string, x: number, y: number, props: Record<string, unknown> = {}) => add({ type: 'parametric', layer: 'notes', kind, x, y, props }),
+    dimension: (ax: number, ay: number, bx: number, by: number, offset: number) => add({ type: 'dimension', layer: 'notes', a: { x: ax, y: ay }, b: { x: bx, y: by }, offset, unit: 'm', decimals: 2, showUnit: true, size: 200 }),
+    text: (x: number, y: number, text: string, size: number) => add({ type: 'text', layer: 'notes', x, y, text, size }),
+    apply: (ops: Op[]) => {
+      drawing = applyOps(drawing, ops)
+    },
+    get doc() {
+      return drawing
+    },
+  }
+}
+
+/**
+ * A house of one storey in its garden, 12 m by 9 m: three bedrooms and a bathroom along a corridor,
+ * the living room open on its kitchen, a study; trees, a car on the drive and the levels inside and
+ * out, on an A4 sheet at 1:100.
+ */
+function house(): Document {
+  const h = begin('House', 'Ground floor', [
+    material('oak-parquet', 'Oak parquet', '#dcc095', 'Planks'),
+    material('tiles', 'Tiles', '#e8ebef', 'Tiles'),
+    material('hexagonal-tiles', 'Hexagonal tiles', '#e6e9ec', 'Hexagons'),
+  ])
+  h.apply([
+    { op: 'set_document', info: { author: 'OpenCalque' } },
+    add({ type: 'paper', name: 'Ground floor', x: -6500, y: -5500, width: 29700, height: 21000, scale: 100, titleBlock: { date: '{date}', number: '{page-number} / {pages}' } }),
+    // The outside walls, then the partitions: the bedrooms along the north, a corridor from the
+    // front door, the living room and the study along the garden.
+    h.wall(0, 0, 12000, 0, 300),
+    h.wall(12000, 0, 12000, 9000, 300),
+    h.wall(12000, 9000, 0, 9000, 300),
+    h.wall(0, 9000, 0, 0, 300),
+    h.wall(0, 4000, 12000, 4000, 100),
+    h.wall(3800, 0, 3800, 4000, 100),
+    h.wall(6400, 0, 6400, 4000, 100),
+    h.wall(9200, 0, 9200, 4000, 100),
+    h.wall(3800, 5200, 12000, 5200, 100),
+    h.wall(8400, 5200, 8400, 9000, 100),
+    // The corridor and the living room meet without a wall.
+    h.divider(3800, 4000, 3800, 5200),
+
+    h.door(12000, 4150, 90, { width: 950 }),
+    h.door(2850, 4000, 0, { flip: true }),
+    h.door(3950, 4000, 0, { width: 750, flip: true }),
+    h.door(6550, 4000, 0, { flip: true }),
+    h.door(9350, 4000, 0, { flip: true }),
+    h.door(9000, 5200, 0),
+    h.window(1300, 0, 0, { width: 1400 }),
+    h.window(4700, 0, 0, { width: 800, panes: 1 }),
+    h.window(7200, 0, 0, { width: 1200 }),
+    h.window(10000, 0, 0, { width: 1200 }),
+    h.window(800, 9000, 0, { width: 2400, panes: 3 }),
+    h.window(4400, 9000, 0, { width: 1600 }),
+    h.window(9600, 9000, 0, { width: 1200 }),
+    h.window(0, 5600, 90, { width: 1400 }),
+
+    h.room('Bedroom', 1900, 2400, 'oak-parquet'),
+    h.room('Bathroom', 5100, 2400, 'hexagonal-tiles'),
+    h.room('Bedroom', 7800, 2400, 'oak-parquet'),
+    h.room('Bedroom', 10600, 2400, 'oak-parquet'),
+    h.room('Corridor', 8000, 4600),
+    h.room('Living room', 2200, 7700, 'tiles'),
+    h.room('Study', 10200, 7600, 'oak-parquet'),
+
+    // Bedrooms: a bed against the north wall, a wardrobe beside the door.
+    h.object('furn.bed', 1100, 150, 0, { width: 1600, length: 2000 }),
+    h.object('arch.bedside', 600, 150, 0),
+    h.object('arch.bedside', 2750, 150, 0),
+    h.object('arch.wardrobe', 150, 3950, 270, { width: 1500, depth: 600 }),
+    h.object('furn.bed.single', 7400, 150, 0, { width: 900, length: 1900 }),
+    h.object('arch.desk', 6450, 3200, 270, { width: 1200, depth: 600 }),
+    h.object('furn.bed', 9900, 150, 0, { width: 1400, length: 2000 }),
+    h.object('arch.wardrobe', 11850, 2700, 90, { width: 1200, depth: 600 }),
+    // Bathroom: the bath along the partition, a basin and the toilet opposite.
+    h.object('arch.bathtub', 3850, 150, 0, { length: 1700, width: 750 }),
+    h.object('arch.washbasin', 5600, 150, 0, { width: 600, depth: 450, bowls: 1 }),
+    h.object('arch.toilet', 6350, 3100, 90),
+    // Living room: a corner sofa round a low table, the dining table by the window, the kitchen along the south wall.
+    h.object('arch.sofa.corner', 150, 5300, 0),
+    h.object('furn.table', 4400, 6300, 0, { length: 1800, width: 900, seats: 6 }),
+    h.object('arch.fridge', 8250, 8850, 180, { width: 600, depth: 650, doors: 1 }),
+    h.object('arch.baseunit', 7650, 8850, 180, { width: 600, depth: 600 }),
+    h.object('arch.hob', 7050, 8850, 180, { width: 600, depth: 600 }),
+    h.object('arch.sink', 6450, 8850, 180, { width: 1200, depth: 600, bowls: 1, drainer: 'Left' }),
+    // Study: a desk under the window, shelves on the partition.
+    h.object('arch.desk', 11850, 8850, 180, { width: 1600, depth: 700 }),
+    h.object('arch.officechair', 11050, 7450, 0),
+    h.object('furn.shelf', 10150, 5250, 0, { length: 1600, depth: 350 }),
+
+    // The garden: trees along the south, a car on the drive to the front door, the levels.
+    add({ type: 'parametric', layer: 'furniture', kind: 'out.tree', x: -2600, y: 11900, props: { diameter: 4000, height: 8000 } }),
+    add({ type: 'parametric', layer: 'furniture', kind: 'out.tree', x: 3500, y: 12300, props: { diameter: 3200 } }),
+    add({ type: 'parametric', layer: 'furniture', kind: 'out.tree', x: 8800, y: 11800, props: { diameter: 2600, height: 5000 } }),
+    add({ type: 'parametric', layer: 'furniture', kind: 'out.car', x: 14500, y: 6500, rotation: 270, props: {} }),
+    h.note('note.level.plan', 5000, 4600, { level: '±0.00' }),
+    h.note('note.level.plan', 13800, 2500, { level: '-0.15' }),
+    h.note('note.north', -4200, 4500, { size: 1500 }),
+
+    h.dimension(0, 0, 12000, 0, -1500),
+    h.dimension(0, 9000, 0, 0, -1500),
+    h.text(-5500, -3800, 'House, ground floor', 800),
+    h.text(-5500, -2900, '108 m², three bedrooms. Scale 1:100', 400),
+  ])
+  return h.doc
+}
+
+/**
+ * An office floor of 16 m by 10 m: an open space of eight desks, a meeting room, two offices, a
+ * kitchen and the toilets off a reception, on an A4 sheet at 1:100.
+ */
+function office(): Document {
+  const o = begin('Office', 'Second floor', [
+    material('carpet', 'Carpet', '#cfd5dc', 'Dots'),
+    material('tiles', 'Tiles', '#e8ebef', 'Tiles'),
+    material('oak-parquet', 'Oak parquet', '#dcc095', 'Planks'),
+  ])
+  o.apply([
+    { op: 'set_document', info: { author: 'OpenCalque' } },
+    add({ type: 'paper', name: 'Second floor', x: -5500, y: -5000, width: 29700, height: 21000, scale: 100, titleBlock: { date: '{date}', number: '{page-number} / {pages}' } }),
+    o.wall(0, 0, 16000, 0, 300),
+    o.wall(16000, 0, 16000, 10000, 300),
+    o.wall(16000, 10000, 0, 10000, 300),
+    o.wall(0, 10000, 0, 0, 300),
+    // Along the east: two offices and the meeting room; along the south: reception, kitchen, toilets.
+    o.wall(11000, 0, 11000, 10000, 100),
+    o.wall(11000, 3200, 16000, 3200, 100),
+    o.wall(11000, 6400, 16000, 6400, 100),
+    o.wall(0, 7000, 11000, 7000, 100),
+    o.wall(4000, 7000, 4000, 10000, 100),
+    o.wall(7500, 7000, 7500, 10000, 100),
+    o.wall(9200, 7000, 9200, 10000, 100),
+
+    o.door(4300, 10000, 0, { width: 1000, flip: true }),
+    o.door(11000, 2200, 90, { flip: true }),
+    o.door(11000, 4500, 90, { flip: true }),
+    o.door(11000, 7600, 90, { width: 950, flip: true }),
+    o.door(400, 7000, 0, { width: 900, flip: true }),
+    o.door(5500, 7000, 0, { width: 1200, type: 'Double', flip: true }),
+    o.door(8000, 7000, 0, { width: 800, flip: true }),
+    o.door(9800, 7000, 0, { width: 800, flip: true }),
+    ...[1000, 3700, 6400].map((x) => o.window(x, 0, 0, { width: 2000, panes: 2 })),
+    o.window(12500, 0, 0, { width: 2000, panes: 2 }),
+    o.window(16000, 1000, 90, { width: 1400 }),
+    o.window(16000, 4200, 90, { width: 1400 }),
+    o.window(16000, 7500, 90, { width: 1800 }),
+    o.window(0, 2500, 90, { width: 2000, panes: 2 }),
+    o.window(1200, 10000, 0, { width: 1600 }),
+
+    o.room('Open space', 5500, 5800, 'carpet'),
+    o.room('Office', 13500, 2500, 'carpet'),
+    o.room('Office', 13500, 4800, 'carpet'),
+    o.room('Meeting room', 12300, 9400, 'oak-parquet'),
+    o.room('Kitchen', 900, 8800, 'tiles'),
+    o.room('Reception', 5750, 8500, 'oak-parquet'),
+    o.room('Toilet', 8350, 8500, 'tiles'),
+    o.room('Toilet', 10100, 8500, 'tiles'),
+
+    // The open space: two rows of four desks back to back in its middle, a chair at the front of each.
+    ...[0, 1, 2, 3].flatMap((i) => [
+      o.object('arch.desk', 3900 + i * 1500, 3400, 180, { width: 1400, depth: 700 }),
+      o.object('arch.officechair', 3200 + i * 1500, 1900, 0),
+      o.object('arch.desk', 2500 + i * 1500, 3400, 0, { width: 1400, depth: 700 }),
+      o.object('arch.officechair', 3200 + i * 1500, 4900, 180),
+    ]),
+    // Each office: a desk by the window and a chair.
+    o.object('arch.desk', 12300, 150, 0, { width: 1600, depth: 800 }),
+    o.object('arch.officechair', 13100, 1650, 180),
+    o.object('arch.desk', 15850, 4200, 90, { width: 1600, depth: 800 }),
+    o.object('arch.officechair', 14200, 5000, 270),
+    // The meeting room: a table for eight.
+    o.object('furn.table', 13300, 7600, 0, { length: 2200, width: 1000, seats: 8 }),
+    // The kitchen along its outside wall, a table for four.
+    o.object('arch.fridge', 3850, 9850, 180, { width: 600, depth: 650, doors: 1 }),
+    o.object('arch.sink', 3250, 9850, 180, { width: 1200, depth: 600, bowls: 1, drainer: 'Left' }),
+    o.object('arch.baseunit', 2050, 9850, 180, { width: 600, depth: 600 }),
+    o.object('furn.table', 2300, 7550, 0, { length: 1200, width: 800, seats: 4 }),
+    // Reception: a sofa for visitors; the toilets.
+    o.object('arch.sofa', 7400, 9850, 180, { width: 1600, depth: 800, seats: 2 }),
+    o.object('arch.toilet', 8150, 9850, 180),
+    o.object('arch.washbasin', 9100, 7600, 90, { width: 500, depth: 400, bowls: 1 }),
+    o.object('arch.toilet', 9900, 9850, 180),
+    o.object('arch.washbasin', 10900, 7600, 90, { width: 500, depth: 400, bowls: 1 }),
+
+    o.dimension(0, 0, 16000, 0, -1500),
+    o.dimension(0, 10000, 0, 0, -1500),
+    o.text(-4500, -3100, 'Office, second floor', 800),
+    o.text(-4500, -2200, '160 m², eight desks. Scale 1:100', 400),
+  ])
+  return o.doc
+}
+
+write('house', house())
+write('office', office())

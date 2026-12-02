@@ -48,6 +48,20 @@ test('writes the drawing in the unit chosen in the welcome window, and in the on
   expect((await settings()).system).toBe('imperial')
 })
 
+test('opens one of the examples from the welcome window, listed once asked for', async ({ page }) => {
+  await startWith(page, { showWelcome: true })
+  await openEditor(page)
+  const welcome = page.locator('.dialog.welcome')
+  await expect(welcome.locator('.welcome-examples')).toHaveCount(0)
+  await welcome.getByRole('button', { name: /^Start with an example/ }).click()
+  await expect(welcome.locator('.welcome-examples button')).toHaveCount(3)
+  await welcome.getByRole('button', { name: /^A house/ }).click()
+  await expect(welcome).toHaveCount(0)
+  // The house, its title and the trees of its garden at the top of the list.
+  await expect(objectRows(page).filter({ hasText: 'House, ground floor' })).toHaveCount(1)
+  await expect(objectRows(page).filter({ hasText: 'Tree' })).toHaveCount(3)
+})
+
 test('saves a drawing, then saves each change by itself', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)

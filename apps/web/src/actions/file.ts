@@ -122,12 +122,22 @@ export const startUp = () =>
     }
   })
 
-/** Opens the drawing that comes with the app, as a new one with no file: a furnished flat to explore. */
-export const openExample = () =>
+/**
+ * The drawings that come with the app, to explore (`pnpm example` makes them): each fetched only
+ * when asked for, so that none weighs on every start.
+ */
+const EXAMPLES = {
+  apartment: () => import('../../../../examples/apartment.opencalque?raw'),
+  house: () => import('../../../../examples/house.opencalque?raw'),
+  office: () => import('../../../../examples/office.opencalque?raw'),
+}
+export type Example = keyof typeof EXAMPLES
+
+/** Opens a drawing that comes with the app, as a new one with no file: the furnished flat unless another is asked for. */
+export const openExample = (which: Example = 'apartment') =>
   guarded(async () => {
     if (!confirmDiscard()) return
-    // Fetched only when asked for, so that it does not weigh on every start.
-    const example = await import('../../../../examples/apartment.opencalque?raw')
+    const example = await EXAMPLES[which]()
     loadDocument(parseDocument(JSON.parse(example.default)), null)
     useWindows.setState({ welcomeOpen: false })
   })

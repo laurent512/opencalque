@@ -1,5 +1,14 @@
 /** Turkish. Keys are the English texts used in the source; see i18n.ts. */
 export const tr: Record<string, string> = {
+  "Start with an example": "Bir örnekle başla",
+  "A flat, a house or an office, to explore and take apart": "Keşfetmek ve parçalarına ayırmak için bir daire, bir ev ya da bir ofis",
+  "Examples": "Örnekler",
+  "A flat": "Bir daire",
+  "Two rooms, furnished, with its sheet at 1:50": "İki oda, eşyalı, 1:50 paftasıyla",
+  "A house": "Bir ev",
+  "Three bedrooms on one floor, in its garden, at 1:100": "Tek katta üç yatak odası, bahçesiyle, 1:100",
+  "An office": "Bir ofis",
+  "An open space of eight desks, offices and a meeting room, at 1:100": "Sekiz masalık açık ofis, odalar ve bir toplantı odası, 1:100",
   "In line": "Tek hizada",
   "Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc": "Her ölçü bir öncekinin bittiği yerden, ilkinin çizgisi üzerinde başlar: her nokta için bir tıklama, son noktaya yeniden tıklayana ya da Esc'ye basana kadar",
   "Click the next point: it is measured along the line of the first dimension": "Sonraki noktaya tıklayın: ilk ölçünün çizgisi boyunca ölçülür",
@@ -580,8 +589,6 @@ export const tr: Record<string, string> = {
   "Start from an empty page": "Boş bir sayfadan başla",
   "Open a drawing…": "Bir çizim aç…",
   "Carry on with a file from this computer": "Bu bilgisayardaki bir dosyayla devam et",
-  "Start with the example": "Örnekle başla",
-  "A furnished flat to explore and take apart": "Keşfedip parçalarına ayırabileceğiniz döşeli bir daire",
   "Recent drawings": "Son çizimler",
   "Show this window when the app starts": "Uygulama başlarken bu pencereyi göster",
   "New": "Yeni",

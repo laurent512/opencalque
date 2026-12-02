@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { FilePlus, FileText, FolderOpen, History, LayoutTemplate, MessageSquarePlus, Sparkles, TriangleAlert, X, type LucideIcon } from 'lucide-react'
-import { guarded, newDocument, openDocument, openExample, openRecent } from './actions'
-import { language, LANGUAGES, t } from './i18n'
+import { Briefcase, Building2, FilePlus, FileText, FolderOpen, History, House, LayoutTemplate, MessageSquarePlus, Sparkles, TriangleAlert, X, type LucideIcon } from 'lucide-react'
+import { guarded, newDocument, openDocument, openExample, openRecent, type Example } from './actions'
+import { language, LANGUAGES, msg, t } from './i18n'
 import { platform } from './platform'
 import { setPrefs, usePrefs } from './prefs'
 import { forget, recoverable, restore, type Kept } from './recovery'
@@ -37,10 +37,17 @@ function Choice(props: { icon: LucideIcon; title: string; note: string; onClick:
   )
 }
 
+/** The drawings that come with the app, as the welcome window lists them. */
+const EXAMPLES: [Example, LucideIcon, string, string][] = [
+  ['apartment', Building2, msg('A flat'), msg('Two rooms, furnished, with its sheet at 1:50')],
+  ['house', House, msg('A house'), msg('Three bedrooms on one floor, in its garden, at 1:100')],
+  ['office', Briefcase, msg('An office'), msg('An open space of eight desks, offices and a meeting room, at 1:100')],
+]
+
 /**
  * Where to begin, offered when the app starts without a file: an empty drawing, a file, one of
- * the drawings worked on lately (the desktop app keeps that list), or the example that comes
- * with the app.
+ * the drawings worked on lately (the desktop app keeps that list), or one of the examples that
+ * come with the app, listed once asked for.
  */
 export function Welcome() {
   const open = useWindows((s) => s.welcomeOpen)
@@ -49,6 +56,7 @@ export function Welcome() {
   const chosenUnit = usePrefs((p) => p.unit)
   const [recent, setRecent] = useState<{ name: string; path: string }[]>([])
   const [lost, setLost] = useState<Kept[]>([])
+  const [examples, setExamples] = useState(false)
 
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -130,8 +138,20 @@ export function Welcome() {
             }}
           />
           <Choice icon={FolderOpen} title={t('Open a drawing…')} note={t('Carry on with a file from this computer')} onClick={openFile} />
-          <Choice icon={LayoutTemplate} title={t('Start with the example')} note={t('A furnished flat to explore and take apart')} onClick={openExample} />
+          <Choice icon={LayoutTemplate} title={t('Start with an example')} note={t('A flat, a house or an office, to explore and take apart')} onClick={() => setExamples(!examples)} />
         </div>
+        {examples && (
+          <div className="welcome-recent welcome-examples">
+            <h3>{t('Examples')}</h3>
+            {EXAMPLES.map(([which, Icon, name, note]) => (
+              <button key={which} onClick={() => openExample(which)}>
+                <Icon size={14} />
+                <span>{t(name)}</span>
+                <span className="faint">{t(note)}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {recent.length > 0 && (
           <div className="welcome-recent">
             <h3>{t('Recent drawings')}</h3>

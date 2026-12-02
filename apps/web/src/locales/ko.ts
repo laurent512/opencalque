@@ -1,5 +1,14 @@
 /** Korean. Keys are the English texts used in the source; see i18n.ts. */
 export const ko: Record<string, string> = {
+  "Start with an example": "예제로 시작",
+  "A flat, a house or an office, to explore and take apart": "아파트, 주택 또는 사무실을 살펴보고 뜯어볼 수 있습니다",
+  "Examples": "예제",
+  "A flat": "아파트",
+  "Two rooms, furnished, with its sheet at 1:50": "방 두 개, 가구 배치, 1:50 도면 포함",
+  "A house": "주택",
+  "Three bedrooms on one floor, in its garden, at 1:100": "단층 침실 세 개, 정원 포함, 1:100",
+  "An office": "사무실",
+  "An open space of eight desks, offices and a meeting room, at 1:100": "좌석 여덟 개의 오픈 공간, 사무실과 회의실, 1:100",
   "In line": "한 줄로",
   "Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc": "각 치수는 이전 치수가 끝난 곳에서 첫 치수의 선 위에 이어집니다: 점마다 한 번 클릭하고, 마지막 점을 다시 클릭하거나 Esc를 누르면 끝납니다",
   "Click the next point: it is measured along the line of the first dimension": "다음 점을 클릭하세요: 첫 치수의 선을 따라 측정됩니다",
@@ -580,8 +589,6 @@ export const ko: Record<string, string> = {
   "Start from an empty page": "빈 페이지에서 시작",
   "Open a drawing…": "도면 열기…",
   "Carry on with a file from this computer": "이 컴퓨터의 파일로 이어서 작업",
-  "Start with the example": "예제로 시작",
-  "A furnished flat to explore and take apart": "가구가 배치된 아파트를 살펴보고 뜯어볼 수 있습니다",
   "Recent drawings": "최근 도면",
   "Show this window when the app starts": "앱을 시작할 때 이 창 표시",
   "New": "새 기능",

@@ -107,7 +107,7 @@ Last updated: 2026-11-11 (after 1.8.0).
 
 ### Application
 - Desktop app (Windows, macOS, Linux) and web app from the same code, with **installers** built and attached to a GitHub release for each version tag.
-- A **welcome window** at start (new drawing, open, recent drawings on desktop, or the bundled example) and an **About** window with the release notes, read from `CHANGELOG.md`.
+- A **welcome window** at start (new drawing, open, recent drawings on desktop, or one of the bundled examples: a flat, a house in its garden, an office floor; asked for in #65) and an **About** window with the release notes, read from `CHANGELOG.md`.
 - **Reporting a bug or an idea** from inside the app, without a GitHub account (welcome window, Preferences menu, About, the command list): the report becomes a public issue on GitHub, labelled `from-app`, with the version, web or desktop, system, language and screen, and, if ticked, the open drawing without its pictures, a picture of the drawing area and the app's recent errors. When it cannot be sent, GitHub's new-issue page is offered, filled in.
 - In the desktop app on Windows and macOS the menu bar is the window's title bar.
 - Two fingers on a trackpad move the view and a pinch zooms; a mouse wheel zooms, Shift with it moves sideways (Preferences › Keyboard shortcuts › Mouse and trackpad: say which you use when a mouse is taken for a trackpad).

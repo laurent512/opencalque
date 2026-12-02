@@ -1,5 +1,14 @@
 /** Spanish. Keys are the English texts used in the source; see i18n.ts. */
 export const es: Record<string, string> = {
+  "Start with an example": "Empezar con un ejemplo",
+  "A flat, a house or an office, to explore and take apart": "Un piso, una casa o una oficina, para explorar y desmontar",
+  "Examples": "Ejemplos",
+  "A flat": "Un piso",
+  "Two rooms, furnished, with its sheet at 1:50": "Dos habitaciones, amueblado, con su hoja a 1:50",
+  "A house": "Una casa",
+  "Three bedrooms on one floor, in its garden, at 1:100": "Tres dormitorios en una planta, en su jardín, a 1:100",
+  "An office": "Una oficina",
+  "An open space of eight desks, offices and a meeting room, at 1:100": "Un espacio abierto de ocho puestos, despachos y una sala de reuniones, a 1:100",
   "In line": "En línea",
   "Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc": "Cada cota empieza donde terminó la anterior, en la línea de la primera: un clic por cada punto, hasta que vuelva a hacer clic en el último punto o pulse Esc",
   "Click the next point: it is measured along the line of the first dimension": "Haga clic en el punto siguiente: se mide a lo largo de la línea de la primera cota",
@@ -580,8 +589,6 @@ export const es: Record<string, string> = {
   "Start from an empty page": "Empezar con una página vacía",
   "Open a drawing…": "Abrir un dibujo…",
   "Carry on with a file from this computer": "Continuar con un archivo de este equipo",
-  "Start with the example": "Empezar con el ejemplo",
-  "A furnished flat to explore and take apart": "Un piso amueblado para explorar y desmontar",
   "Recent drawings": "Dibujos recientes",
   "Show this window when the app starts": "Mostrar esta ventana al iniciar",
   "New": "Nuevo",

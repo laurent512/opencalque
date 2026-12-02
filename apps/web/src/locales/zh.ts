@@ -1,5 +1,14 @@
 /** Chinese (Simplified). Keys are the English texts used in the source; see i18n.ts. */
 export const zh: Record<string, string> = {
+  "Start with an example": "从示例开始",
+  "A flat, a house or an office, to explore and take apart": "一套公寓、一栋住宅或一间办公室，可供浏览和拆解",
+  "Examples": "示例",
+  "A flat": "公寓",
+  "Two rooms, furnished, with its sheet at 1:50": "两居室，带家具，附 1:50 图纸",
+  "A house": "住宅",
+  "Three bedrooms on one floor, in its garden, at 1:100": "单层三居室，带花园，1:100",
+  "An office": "办公室",
+  "An open space of eight desks, offices and a meeting room, at 1:100": "八个工位的开放办公区、独立办公室和会议室，1:100",
   "In line": "同一直线",
   "Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc": "每个尺寸从上一个结束处开始，位于第一个尺寸的线上：每个点单击一次，直到再次单击最后一个点或按 Esc",
   "Click the next point: it is measured along the line of the first dimension": "单击下一个点：沿第一个尺寸的线测量",
@@ -580,8 +589,6 @@ export const zh: Record<string, string> = {
   "Start from an empty page": "从空白页面开始",
   "Open a drawing…": "打开图纸…",
   "Carry on with a file from this computer": "继续编辑本机上的文件",
-  "Start with the example": "从示例开始",
-  "A furnished flat to explore and take apart": "一套带家具的公寓，可供浏览和拆解",
   "Recent drawings": "最近的图纸",
   "Show this window when the app starts": "启动应用时显示此窗口",
   "New": "新增",

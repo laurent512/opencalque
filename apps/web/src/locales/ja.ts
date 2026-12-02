@@ -1,5 +1,14 @@
 /** Japanese. Keys are the English texts used in the source; see i18n.ts. */
 export const ja: Record<string, string> = {
+  "Start with an example": "サンプルから始める",
+  "A flat, a house or an office, to explore and take apart": "アパート、住宅、オフィスを開いて、見たり分解したりできます",
+  "Examples": "サンプル",
+  "A flat": "アパート",
+  "Two rooms, furnished, with its sheet at 1:50": "2部屋、家具付き、1:50 の図面",
+  "A house": "住宅",
+  "Three bedrooms on one floor, in its garden, at 1:100": "平屋の3寝室、庭付き、1:100",
+  "An office": "オフィス",
+  "An open space of eight desks, offices and a meeting room, at 1:100": "8席のオープンスペース、個室、会議室、1:100",
   "In line": "一直線",
   "Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc": "各寸法は前の寸法が終わった点から、最初の寸法と同じ線上に続きます：点ごとに1回クリック。最後の点をもう一度クリックするか Esc キーで終わります",
   "Click the next point: it is measured along the line of the first dimension": "次の点をクリック：最初の寸法の線に沿って測ります",
@@ -580,8 +589,6 @@ export const ja: Record<string, string> = {
   "Start from an empty page": "白紙から始める",
   "Open a drawing…": "図面を開く…",
   "Carry on with a file from this computer": "このコンピューターのファイルで続ける",
-  "Start with the example": "サンプルから始める",
-  "A furnished flat to explore and take apart": "家具付きのマンションの図面を見たり分解したりできます",
   "Recent drawings": "最近の図面",
   "Show this window when the app starts": "起動時にこの画面を表示",
   "New": "新機能",
