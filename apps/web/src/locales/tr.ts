@@ -1579,4 +1579,12 @@ export const tr: Record<string, string> = {
   "Tag: click a door or a window to show its mark and size beside it": "Etiket: bir kapıya ya da pencereye tıklayarak işaretini ve boyutunu yanında gösterin",
   "{name} has a tag already: drag it with the select tool to move it": "{name} zaten bir etikete sahip: taşımak için seçim aracıyla sürükleyin",
   "Click to tag {name}": "{name} öğesini etiketlemek için tıklayın",
+  "Fill area": "Alan doldur",
+  "Fill area: click inside lines that close an area to fill it or hatch it": "Alan doldur: bir alanı kapatan çizgilerin içine tıklayarak doldurun ya da tarayın",
+  "Click inside an area that lines, shapes or walls close, to fill it": "Çizgilerin, şekillerin ya da duvarların kapattığı bir alanın içine tıklayarak doldurun",
+  "what stands inside it is left out": "içinde duran şey dışarıda bırakılır",
+  "its fill is chosen in the bar above the tools": "dolgusu araçların üstündeki çubukta seçilir",
+  "No closed area here: click inside lines, shapes or walls that close all the way round": "Burada kapalı bir alan yok: her yönden kapanan çizgilerin, şekillerin ya da duvarların içine tıklayın",
+  "Click to fill this area: {area}": "Bu alanı doldurmak için tıklayın: {area}",
+  "A large area, or none: click to look for it": "Büyük bir alan ya da hiç alan yok: aramak için tıklayın",
 }

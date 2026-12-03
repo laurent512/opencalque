@@ -18,6 +18,7 @@ import { offsetHover } from './offset'
 import { extendHover, filletHover } from './fit'
 import { connectHover } from './connect'
 import { tagHover } from './tag'
+import { fillHover } from './fill'
 
 /*
  * The tools that act where they are clicked, with nothing to drag: the eyedropper, putting down
@@ -304,6 +305,8 @@ export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
     connectHover(c, e, _at, world, out)
   } else if (s.tool === 'tag') {
     tagHover(c, e, _at, world, out)
+  } else if (s.tool === 'fill') {
+    fillHover(c, world, out)
   } else if (s.tool === 'offset') {
     offsetHover(c, world, out)
   } else if (s.tool === 'extend') {

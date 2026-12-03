@@ -418,6 +418,7 @@ const STATIC: Command[] = [
   tool('radial', msg('Radius dimension'), 'U', 'radius arc circle'),
   tool('angular', msg('Angle dimension'), 'Shift+U', 'angle degrees'),
   tool('construction', msg('Construction line'), 'Q', 'xline guide infinite'),
+  tool('fill', msg('Fill area'), 'Shift+G', 'hatch bhatch brush paint bucket pattern'),
   tool('measure', msg('Measure'), 'M'),
   tool('angle', msg('Measure an angle'), 'Shift+M'),
   tool('split', msg('Split'), 'K'),

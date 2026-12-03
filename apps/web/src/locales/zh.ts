@@ -1579,4 +1579,12 @@ export const zh: Record<string, string> = {
   "Tag: click a door or a window to show its mark and size beside it": "标签：点击门或窗，在其旁边显示编号和尺寸",
   "{name} has a tag already: drag it with the select tool to move it": "{name} 已有标签：用选择工具拖动即可移动",
   "Click to tag {name}": "点击为 {name} 加标签",
+  "Fill area": "填充区域",
+  "Fill area: click inside lines that close an area to fill it or hatch it": "填充区域：在围成一个区域的线条内部点击，以填充或绘制图案",
+  "Click inside an area that lines, shapes or walls close, to fill it": "在线条、图形或墙体围合的区域内点击以填充",
+  "what stands inside it is left out": "其中的物体会被留空",
+  "its fill is chosen in the bar above the tools": "填充在工具上方的栏中选择",
+  "No closed area here: click inside lines, shapes or walls that close all the way round": "此处没有封闭区域：请在四周闭合的线条、图形或墙体内点击",
+  "Click to fill this area: {area}": "点击填充此区域：{area}",
+  "A large area, or none: click to look for it": "区域很大，或没有区域：点击查找",
 }

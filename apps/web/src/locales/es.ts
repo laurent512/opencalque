@@ -1579,4 +1579,12 @@ export const es: Record<string, string> = {
   "Tag: click a door or a window to show its mark and size beside it": "Etiqueta: haga clic en una puerta o una ventana para mostrar su marca y su tamaño al lado",
   "{name} has a tag already: drag it with the select tool to move it": "{name} ya tiene una etiqueta: arrástrela con la herramienta de selección para moverla",
   "Click to tag {name}": "Haga clic para etiquetar {name}",
+  "Fill area": "Rellenar área",
+  "Fill area: click inside lines that close an area to fill it or hatch it": "Rellenar área: haga clic dentro de líneas que cierran un área para rellenarla o sombrearla",
+  "Click inside an area that lines, shapes or walls close, to fill it": "Haga clic dentro de un área que cierran líneas, formas o muros, para rellenarla",
+  "what stands inside it is left out": "lo que está dentro queda fuera",
+  "its fill is chosen in the bar above the tools": "su relleno se elige en la barra sobre las herramientas",
+  "No closed area here: click inside lines, shapes or walls that close all the way round": "Aquí no hay un área cerrada: haga clic dentro de líneas, formas o muros que cierren por completo",
+  "Click to fill this area: {area}": "Haga clic para rellenar esta área: {area}",
+  "A large area, or none: click to look for it": "Un área grande, o ninguna: haga clic para buscarla",
 }

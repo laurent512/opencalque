@@ -1579,4 +1579,12 @@ export const ko: Record<string, string> = {
   "Tag: click a door or a window to show its mark and size beside it": "태그: 문이나 창을 클릭해 그 옆에 기호와 크기를 표시합니다",
   "{name} has a tag already: drag it with the select tool to move it": "{name}에는 이미 태그가 있습니다: 선택 도구로 끌어 옮기세요",
   "Click to tag {name}": "클릭해 {name}에 태그 붙이기",
+  "Fill area": "영역 채우기",
+  "Fill area: click inside lines that close an area to fill it or hatch it": "영역 채우기: 선으로 닫힌 영역 안을 클릭해 채우거나 해칭합니다",
+  "Click inside an area that lines, shapes or walls close, to fill it": "선, 도형 또는 벽이 닫는 영역 안을 클릭해 채웁니다",
+  "what stands inside it is left out": "안에 있는 것은 제외됩니다",
+  "its fill is chosen in the bar above the tools": "채우기는 도구 위의 막대에서 고릅니다",
+  "No closed area here: click inside lines, shapes or walls that close all the way round": "여기에는 닫힌 영역이 없습니다: 빙 둘러 닫힌 선, 도형 또는 벽 안을 클릭하세요",
+  "Click to fill this area: {area}": "클릭해 이 영역 채우기: {area}",
+  "A large area, or none: click to look for it": "큰 영역이거나 영역이 없습니다: 클릭해 찾아보세요",
 }

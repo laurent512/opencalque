@@ -11,6 +11,7 @@ import { cornerMove, cropMove, dragUp, elevatedMove, gripMove, splitMove, endMov
 import { displaceMove, moveToolDown } from './move'
 import { connectDown, connectMove } from './connect'
 import { tagDown, tagMove } from './tag'
+import { fillDown } from './fill'
 import { edgeMove } from './edge'
 import { angularDown, angularMove, radialDown, radialMove } from './arcdims'
 import { rotateDown, turnMove } from './turn'
@@ -32,6 +33,7 @@ export const PRESSES: Partial<Record<Tool, Press>> = {
   elevation: elevationDown,
   connect: connectDown,
   tag: tagDown,
+  fill: fillDown,
   radial: radialDown,
   angular: angularDown,
   split: splitDown,

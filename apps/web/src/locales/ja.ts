@@ -1579,4 +1579,12 @@ export const ja: Record<string, string> = {
   "Tag: click a door or a window to show its mark and size beside it": "タグ：ドアまたは窓をクリックして、その横に記号と寸法を表示します",
   "{name} has a tag already: drag it with the select tool to move it": "{name} にはすでにタグがあります：選択ツールでドラッグして移動します",
   "Click to tag {name}": "クリックして {name} にタグを付けます",
+  "Fill area": "領域を塗る",
+  "Fill area: click inside lines that close an area to fill it or hatch it": "領域を塗る：線で閉じた領域の内側をクリックして、塗りつぶすかハッチングします",
+  "Click inside an area that lines, shapes or walls close, to fill it": "線・図形・壁で閉じた領域の内側をクリックして塗りつぶします",
+  "what stands inside it is left out": "内側にあるものは除かれます",
+  "its fill is chosen in the bar above the tools": "塗りはツールの上のバーで選びます",
+  "No closed area here: click inside lines, shapes or walls that close all the way round": "ここには閉じた領域がありません：一周閉じている線・図形・壁の内側をクリックしてください",
+  "Click to fill this area: {area}": "クリックしてこの領域を塗る：{area}",
+  "A large area, or none: click to look for it": "大きな領域か、領域がありません：クリックして探します",
 }

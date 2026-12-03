@@ -6,6 +6,9 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ## Unreleased
 
+### New
+- Fill area (`Shift+G`, with the shapes in the toolbar) fills or hatches the area that lines, shapes, walls and objects close round a click, as CAD programs hatch by a point picked inside: to hatch the walls of an elevation drawn in lines, a terrace, the cut of a section. The area is shown under the pointer, with how large it is, before the click; lines that nearly meet close it, and what stands inside it (a window in a wall, a table in a room) is left out. It takes the fill and pattern chosen in the bar above the tools, or a hatch of lines when none is chosen, and is a shape of its own, with no outline, to change or delete as any other.
+
 ### Improved
 - Stairs in sections and elevations are solid, as they are in 3D: they hide what is behind them instead of showing it through, and where the line of a section goes through a stair, it is cut there, in grey from the floor up to each tread, as a wall cut is, with what is in front of the line left out. Moving the line along a stair now shows it cut at that place, a spiral stair round its column.
 - How far the mouse wheel zooms can be set: Wheel speed, under Mouse and trackpad in Preferences › Keyboard shortcuts, makes a turn of the wheel go slower, faster or much faster than it does by default (Normal), Shift with the wheel moving the view as much further. A trackpad follows the fingers as before.

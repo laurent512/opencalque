@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { DEFAULT_INK, PAPER_SERIES, resolveColor, type PaperSeries } from '@opencalque/core'
 import { drawing } from './canvas/drawing'
 import { filletReach } from './canvas/gestures/fit'
+import { AREA_HATCH } from './canvas/shapes'
 import { ColorChoice } from './ColorChoice'
 import { FillChoice } from './FillChoice'
 import { msg, t } from './i18n'
@@ -54,6 +55,8 @@ const SIZES: Partial<Record<Tool, Size[]>> = {
   copy: run,
   // Nothing to type: the bar holds the choice of drawing dimensions one by one or in a chain.
   dimension: [],
+  // Nothing to type: the bar holds the fill a click gives the area.
+  fill: [],
 }
 /**
  * The tools whose shapes take the colour of lines chosen in the bar, and of those the ones that
@@ -61,7 +64,7 @@ const SIZES: Partial<Record<Tool, Size[]>> = {
  * kinds of line are set afterwards, in the properties.
  */
 const INKED: Tool[] = ['rect', 'ellipse', 'circle', 'line', 'curve', 'spline', 'arc', 'wall', 'gridline']
-const FILLED: Tool[] = ['rect', 'ellipse', 'circle', 'line', 'curve', 'spline']
+const FILLED: Tool[] = ['rect', 'ellipse', 'circle', 'line', 'curve', 'spline', 'fill']
 
 /**
  * One size of the shape being drawn. It follows the pointer until a value is typed into it; a
@@ -258,9 +261,9 @@ export function QuickBar() {
           />
         )}
       </div>
-      <div className="quick-group" hidden={!INKED.includes(tool)}>
-        {/* With no colour of their own, lines take the layer's: the swatch shows it, marked as the layer's. */}
-        <ColorChoice
+      <div className="quick-group" hidden={!INKED.includes(tool) && !FILLED.includes(tool)}>
+        {/* With no colour of their own, lines take the layer's: the swatch shows it, marked as the layer's. A fill area has no lines of its own. */}
+        {INKED.includes(tool) && <ColorChoice
           compact
           caption={t('Line')}
           title={t('Colour of the lines of the next shapes')}
@@ -268,7 +271,7 @@ export function QuickBar() {
           fallback={layerInk}
           layer={{ color: layerInk, several: false, byDefault: true }}
           commit={(next) => useStore.setState({ drawColor: (next as string | undefined) ?? null })}
-        />
+        />}
         {tool === 'wall' && (
           <span className="quick-field locked">
             <span>{t('Material')}</span>
@@ -282,7 +285,8 @@ export function QuickBar() {
             caption={t('Fill')}
             title={t('Fill of the next closed shapes')}
             fill={fill ?? undefined}
-            pattern={pattern ?? undefined}
+            // The Fill area tool hatches with lines when nothing is chosen, and says so.
+            pattern={pattern ?? (tool === 'fill' && !fill ? AREA_HATCH : undefined)}
             fallback="none"
             unset={msg('none')}
             layer={{ color: layerInk, several: false, byDefault: false }}

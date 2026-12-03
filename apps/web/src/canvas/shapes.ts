@@ -107,6 +107,9 @@ export function paperLabel(paper: { x: number; y: number; width: number; height:
   return [{ at: { x: paper.x + paper.width / 2, y: paper.y }, dx: 0, dy: -18, text: `1:${formatNumber(paper.scale ?? DEFAULT_PAPER_SCALE)}` }]
 }
 
+/** What the Fill area tool fills with when the bar gives no fill: a hatch of lines, as CAD programs hatch an area. */
+export const AREA_HATCH = { kind: 'Lines' } as const
+
 /**
  * The look given to what is drawn next, as chosen in the bar above the tools: the colour of its
  * lines and, for a closed shape, its fill. Nothing at all when its lines are left to the layer and

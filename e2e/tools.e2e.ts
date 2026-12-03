@@ -2154,3 +2154,30 @@ test('brings a dimension into an elevation by dropping its row there, and copies
   expect(copy.a.x).toBeCloseTo(drawn.a.x, 0)
   expect(copy.a.y).toBeCloseTo(drawn.a.y, 0)
 })
+
+test('fills the area lines close round a click, what stands inside left out, hatched unless a fill is chosen', async ({ page }) => {
+  const at = await blank(page)
+  // A square of 2 m with a rectangle inside it.
+  await page.keyboard.press('r')
+  await click(page, at(0, 0))
+  await click(page, at(2000, 2000))
+  await page.keyboard.press('r')
+  await click(page, at(500, 500))
+  await click(page, at(1000, 1000))
+  await page.keyboard.press('Shift+G')
+  // Shown before the click, with how large it is: 4 m² less the 0.25 m² inside.
+  await page.mouse.move(at(1500, 1500).x, at(1500, 1500).y, { steps: 4 })
+  await expect(status(page)).toContainText('3.75 m²')
+  await click(page, at(1500, 1500))
+  // Outside everything, nothing.
+  await page.mouse.move(at(3000, 1500).x, at(3000, 1500).y, { steps: 4 })
+  await expect(status(page)).toContainText('No closed area here')
+  await click(page, at(3000, 1500))
+  const fills = (await saved(page)).filter((n) => n.type === 'polyline')
+  expect(fills).toHaveLength(1)
+  expect(fills[0]).toMatchObject({ closed: true, style: { stroke: 'none', pattern: { kind: 'Lines' } } })
+  const xs = fills[0].points.map((p: { x: number }) => p.x)
+  expect([Math.min(...xs), Math.max(...xs)]).toEqual([0, 2000])
+  // It goes round the rectangle inside: its corners are among its points.
+  expect(fills[0].points).toEqual(expect.arrayContaining([{ x: 500, y: 500 }, { x: 1000, y: 1000 }]))
+})
