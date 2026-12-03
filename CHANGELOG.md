@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.12.0 — 2026-12-03
 
 ### New
 - Fill area (`Shift+G`, with the shapes in the toolbar) fills or hatches the area that lines, shapes, walls and objects close round a click, as CAD programs hatch by a point picked inside: to hatch the walls of an elevation drawn in lines, a terrace, the cut of a section. The area is shown under the pointer, with how large it is, before the click; lines that nearly meet close it, and what stands inside it (a window in a wall, a table in a room) is left out. It takes the fill and pattern chosen in the bar above the tools, or a hatch of lines when none is chosen, and is a shape of its own, with no outline, to change or delete as any other.
