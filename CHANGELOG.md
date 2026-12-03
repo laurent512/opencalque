@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Improved
+- How far the mouse wheel zooms can be set: Wheel speed, under Mouse and trackpad in Preferences › Keyboard shortcuts, makes a turn of the wheel go slower, faster or much faster than it does by default (Normal), Shift with the wheel moving the view as much further. A trackpad follows the fingers as before.
+
 ## 2.11.0 — 2026-12-02
 
 ### New

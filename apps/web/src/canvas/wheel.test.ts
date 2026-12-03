@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { looksLikeTrackpad, readScrollPref, wheelMove } from './wheel'
+import { looksLikeTrackpad, readScrollPref, readWheelSpeed, wheelMove } from './wheel'
 
 const event = (deltaY: number, more: Partial<{ deltaX: number; deltaMode: number; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }> = {}) => ({ deltaX: 0, deltaMode: 0, ctrlKey: false, metaKey: false, shiftKey: false, deltaY, ...more })
 /** A notch of a mouse wheel in Chromium, and steps of two fingers on a trackpad. */
@@ -55,5 +55,19 @@ describe('scrolling over the drawing', () => {
 
   it('reads what was stored before the device was asked: a wheel that zoomed is a mouse, one that moved the view a trackpad', () => {
     expect([readScrollPref('zoom'), readScrollPref('pan'), readScrollPref('mouse'), readScrollPref(undefined), readScrollPref('nonsense')]).toEqual(['mouse', 'trackpad', 'mouse', 'auto', 'auto'])
+  })
+
+  it("goes as far as the wheel's speed says with a mouse, and as the fingers go with a trackpad", () => {
+    const zoom = (speed: number) => (wheelMove(notch, 'mouse', null, 0, 800, speed).move as { zoom: number }).zoom
+    expect(zoom(1)).toBeCloseTo(Math.exp(-100 * 0.0015), 9)
+    expect(zoom(2)).toBeCloseTo(zoom(1) ** 2, 9)
+    expect(zoom(0.5)).toBeCloseTo(Math.sqrt(zoom(1)), 9)
+    // Shift moves the view sideways as much further; a trackpad is left as it is.
+    expect(wheelMove(event(100, { shiftKey: true }), 'mouse', null, 0, 800, 3).move).toEqual({ pan: { x: -300, y: 0 } })
+    expect(wheelMove(swipe, 'trackpad', null, 0, 800, 3).move).toEqual({ pan: { x: 3, y: -7.5 } })
+  })
+
+  it('reads a stored speed of the wheel, or the one it always had', () => {
+    expect([readWheelSpeed(2), readWheelSpeed(0.5), readWheelSpeed(undefined), readWheelSpeed(7), readWheelSpeed('2')]).toEqual([2, 0.5, 1, 1, 1])
   })
 })

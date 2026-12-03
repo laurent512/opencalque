@@ -14,6 +14,7 @@ import { useStore } from './store'
 import { toast, useWindows } from './windows'
 import { FRACTIONS, UNITS } from './units'
 import { ExtensionWarehouse } from './WarehouseDialog'
+import { WHEEL_SPEEDS } from './canvas/wheel'
 import { addEntry, ALL_ITEMS, canJoin, dropOn, itemOf, itemsIn, removeEntry, sameToolbar, saveToolbar, SEPARATOR, tidyToolbar, TOOLBAR_DEFAULT, type DragSource, type DropTarget, type SavedToolbar, type ToolbarLayout } from './toolbar'
 
 const close = () => useWindows.setState({ preferencesOpen: false })
@@ -618,9 +619,13 @@ const matches = (command: Command, query: string) => {
   return searchable(query).split(/\s+/).every((word) => text.includes(word))
 }
 
+/** The name of each speed of the wheel. */
+const WHEEL_SPEED_NAMES: Record<(typeof WHEEL_SPEEDS)[number], string> = { 0.5: msg('Slow'), 1: msg('Normal'), 2: msg('Fast'), 3: msg('Very fast') }
+
 /** What the drawing is scrolled with: a mouse, whose wheel zooms, or a trackpad, on which two fingers move the view (`canvas/wheel.ts`). */
 function PointingSetting() {
   const scroll = usePrefs((s) => s.scroll)
+  const wheelSpeed = usePrefs((s) => s.wheelSpeed)
   return (
     <Section title={t('Mouse and trackpad')}>
       <Setting
@@ -640,6 +645,13 @@ function PointingSetting() {
             { value: 'mouse', label: t('Mouse') },
             { value: 'trackpad', label: t('Trackpad') },
           ]}
+        />
+      </Setting>
+      <Setting label={t('Wheel speed')} hint={<p className="hint">{t('How far a turn of the mouse wheel zooms, or moves the view with Shift. A trackpad follows your fingers.')}</p>}>
+        <Select
+          value={String(wheelSpeed)}
+          onChange={(chosen) => setPrefs({ wheelSpeed: Number(chosen) })}
+          options={WHEEL_SPEEDS.map((speed) => ({ value: String(speed), label: t(WHEEL_SPEED_NAMES[speed]) }))}
         />
       </Setting>
     </Section>

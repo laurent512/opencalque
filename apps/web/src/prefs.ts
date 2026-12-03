@@ -3,7 +3,7 @@ import type { SecretStore } from './platform'
 import type { DeclarativeExtension, PaperSeries } from '@opencalque/core'
 import { msg } from './i18n'
 import type { Surroundings } from './surroundings'
-import { readScrollPref, type ScrollPref } from './canvas/wheel'
+import { readScrollPref, readWheelSpeed, type ScrollPref } from './canvas/wheel'
 import { TOOLBAR_DEFAULT, type SavedToolbar, type ToolbarLayout } from './toolbar'
 
 /**
@@ -77,6 +77,8 @@ export interface Prefs {
    * pinch or Ctrl with the wheel zoom whichever it is. Stored as `scroll`, read by `readScrollPref`.
    */
   scroll: ScrollPref
+  /** How far a notch of a mouse's wheel zooms or moves the view, a multiple of what it did before there was a choice (`WHEEL_SPEEDS`). */
+  wheelSpeed: number
   /** What the floating toolbar holds, from left to right (`toolbar.ts`): buttons, a tool or a list of tools each, and separators. */
   toolbar: ToolbarLayout
   /** Toolbars saved under a name in Preferences › Toolbar, to switch between. */
@@ -149,6 +151,7 @@ const DEFAULTS: Prefs = {
   exportMarks: false,
   perspective: { look: 'clay', preset: '', style: '', light: '' },
   scroll: 'auto',
+  wheelSpeed: 1,
   toolbar: TOOLBAR_DEFAULT,
   savedToolbars: [],
   extensions: { installed: {}, disabled: [] },
@@ -184,7 +187,7 @@ function load(): Prefs {
     unitChosen = stored.unit !== undefined
     const ai = { ...DEFAULTS.ai, ...stored.ai }
     for (const key of PROVIDERS) ai[key] = { ...DEFAULTS.ai[key], ...ai[key] }
-    return { ...DEFAULTS, ...stored, ai, extensions: { ...DEFAULTS.extensions, ...stored.extensions }, perspective: { ...DEFAULTS.perspective, ...stored.perspective }, scroll: readScrollPref(stored.scroll) }
+    return { ...DEFAULTS, ...stored, ai, extensions: { ...DEFAULTS.extensions, ...stored.extensions }, perspective: { ...DEFAULTS.perspective, ...stored.perspective }, scroll: readScrollPref(stored.scroll), wheelSpeed: readWheelSpeed(stored.wheelSpeed) }
   } catch {
     return DEFAULTS
   }

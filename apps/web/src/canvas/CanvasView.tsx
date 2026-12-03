@@ -557,7 +557,8 @@ export function CanvasView() {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
       const { view, viewport } = get()
-      const step = wheelMove(e, usePrefs.getState().scroll, stream, performance.now(), viewport.height)
+      const { scroll, wheelSpeed } = usePrefs.getState()
+      const step = wheelMove(e, scroll, stream, performance.now(), viewport.height, wheelSpeed)
       stream = step.stream
       if ('pan' in step.move) return useStore.setState({ view: { ...view, x: view.x + step.move.pan.x, y: view.y + step.move.pan.y } })
       const at = local(c, e)
