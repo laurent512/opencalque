@@ -1,6 +1,6 @@
 {
   "name": "@opencalque/ext-architecture",
-  "version": "2.12.0",
+  "version": "2.12.1",
   "license": "MIT",
   "type": "module",
   "exports": {

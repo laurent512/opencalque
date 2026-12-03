@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.12.1 — 2026-12-03
 
 ### Improved
 - Trees look like trees in 3D views: their crown is round, widest at its middle and narrowing to its top and to the trunk it sits on, as elevations draw it, where it was a cylinder.
