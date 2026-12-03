@@ -7,6 +7,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 ## Unreleased
 
 ### Improved
+- Stairs in sections and elevations are solid, as they are in 3D: they hide what is behind them instead of showing it through, and where the line of a section goes through a stair, it is cut there, in grey from the floor up to each tread, as a wall cut is, with what is in front of the line left out. Moving the line along a stair now shows it cut at that place, a spiral stair round its column.
 - How far the mouse wheel zooms can be set: Wheel speed, under Mouse and trackpad in Preferences › Keyboard shortcuts, makes a turn of the wheel go slower, faster or much faster than it does by default (Normal), Shift with the wheel moving the view as much further. A trackpad follows the fingers as before.
 
 ## 2.11.0 — 2026-12-02

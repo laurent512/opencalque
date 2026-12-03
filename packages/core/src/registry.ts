@@ -75,6 +75,17 @@ export interface ParamDef {
  * ('wall': a socket, a switch), or standing on the floor with its back against it ('floor': a hob,
  * a sink, a fridge, a washbasin).
  */
+/**
+ * Where the line of a view crosses an object, in the object's own coordinates (the `cut` of its
+ * `front`, `side` and `back`): a point p of it is in front of the line, between the line and whoever
+ * looks, where `toward.x * p.x + toward.y * p.y > at`, on the line where they are equal, and beyond
+ * it, seen, where less. `toward` points at the viewer: the further along it, the nearer.
+ */
+export interface ViewCut {
+  toward: Vec2
+  at: number
+}
+
 export interface Mount {
   on: 'wall' | 'floor'
   /** The Y of its own laid along the face. Defaults to 0. */
@@ -193,22 +204,23 @@ export interface ParametricKind {
    * Y down from its insertion point at the floor (a door goes up from 0 to minus its height), or
    * from its centre at its height above the floor for an object fixed on a wall (`mount`). Left
    * out, an elevation draws a door or a window as the box its opening and its height make, and
-   * what is fixed on a wall as a small square.
+   * what is fixed on a wall as a small square. `cut`, given when an elevation or a section draws it
+   * standing in view, says where the view's line crosses it, for a kind that draws itself cut there.
    */
-  front?(props: Record<string, any>): Primitive[]
+  front?(props: Record<string, any>, cut?: ViewCut): Primitive[]
   /**
    * How it looks in an elevation seen from its side (from either end of its own X, the elevation
    * mirroring it as it must): X along its own Y, from its back (0, against the wall) to its front,
    * Y as for `front`. An elevation that sees it more from the side than from in front (past 45°)
    * draws this; left out, the box its plan and its `height` make.
    */
-  side?(props: Record<string, any>): Primitive[]
+  side?(props: Record<string, any>, cut?: ViewCut): Primitive[]
   /**
    * How it looks in an elevation seen from behind, in the same terms as `front` (X along its own X,
    * which an elevation from behind mirrors). For what stands free: a table, a chair, an island.
    * Left out, the box its plan and its `height` make.
    */
-  back?(props: Record<string, any>): Primitive[]
+  back?(props: Record<string, any>, cut?: ViewCut): Primitive[]
   /**
    * How tall it stands on the floor, in mm: furniture, appliances. An elevation draws what stands
    * in front of the face it looks at as a box of its width and this height (or by its `front`).

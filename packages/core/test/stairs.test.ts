@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
-import { applyOps, createDocument, elevationPrimitives, massing, primitiveBounds, Registry, type Document, type NodeOf, type Op, type Primitive } from '../src'
+import { applyOps, createDocument, CUT_FILL, elevationPrimitives, massing, primitiveBounds, Registry, type Document, type NodeOf, type Op, type Primitive } from '../src'
 import { viewOps } from './view-nodes'
 
 /*
@@ -88,14 +88,67 @@ describe('a stair in views', () => {
         // A section across the room at y = 5000, looking north.
         const doc = add(room(stair, { goes }), ...viewOps({ id: 's', a: { x: 0, y: 7000 }, b: { x: 8000, y: 7000 }, depth: 7000, x: 0, y: 20000, dimensions: false }).map((op) => (op as { node: Record<string, unknown> }).node))
         // What stands in the room, drawn lighter than the walls: the stair alone here.
-        const drawn = elevationPrimitives(doc.nodes.sv as NodeOf<'elevation'>, doc, registry).filter((p) => p.kind === 'path' && p.strokeWidth === 0.6 && !p.fill)
+        const drawn = elevationPrimitives(doc.nodes.sv as NodeOf<'elevation'>, doc, registry).filter((p) => p.kind === 'path' && p.strokeWidth === 0.6)
         expect(drawn.length, stair).toBeGreaterThan(1)
         // Over the floor at y = 20 000, up towards the floor above; or under it, its top tread a
         // rise (200 for the straight stair) under this floor, down to the one below.
         const box = bounds(drawn)
         if (goes === 'Up') expect([box.maxY, box.minY < 20000 - 2000], `${stair} up`).toEqual([20000, true])
-        else expect([box.minY > 20000, box.maxY], `${stair} down`).toEqual([true, 22600])
+        // A spiral's column stands up to this floor, where its stair arrives.
+        else expect([box.minY >= 20000, box.maxY], `${stair} down`).toEqual([true, 22600])
       }
+    }
+  })
+})
+
+describe('a stair in a section through it', () => {
+  // The straight stair at (2000, 6000): 900 wide, 12 treads of 270 up the sheet, a rise of 200 each.
+  const section = (y: number) => {
+    const doc = add(room('arch.stair'), ...viewOps({ id: 's', a: { x: 0, y }, b: { x: 8000, y }, depth: 7000, x: 0, y: 20000, dimensions: false }).map((op) => (op as { node: Record<string, unknown> }).node))
+    return elevationPrimitives(doc.nodes.sv as NodeOf<'elevation'>, doc, registry)
+  }
+  const overStair = (p: Primitive) => {
+    const b = primitiveBounds(p)
+    return b !== null && b.minX >= 2000 - 1 && b.maxX <= 2900 + 1
+  }
+
+  it('hides what is behind it, as it does in 3D', () => {
+    const seen = kind('arch.stair').front!(props('arch.stair')).filter((p) => p.kind === 'path' && p.closed)
+    expect(seen.length).toBe(1)
+    expect(seen[0].kind === 'path' && seen[0].fill).toBe('#ffffff')
+  })
+
+  it('is cut where its line crosses it, what is in front of the line left out', () => {
+    // Across its 8th tread (1890 to 2160 up the flight), whose top is 1600 above the floor.
+    const cut = section(4000).filter((p) => p.kind === 'path' && p.fill === CUT_FILL && overStair(p))
+    expect(cut.length).toBe(1)
+    expect(bounds(cut)).toEqual({ minX: 2000, maxX: 2900, minY: 20000 - 1600, maxY: 20000 })
+    // The treads behind the line seen up to the 12th, 2400 up; those in front of it not drawn.
+    const treads = section(4000).filter((p) => p.kind === 'path' && !p.closed && overStair(p)).map((p) => 20000 - primitiveBounds(p)!.minY)
+    expect(Math.max(...treads)).toBe(2400)
+    expect(treads.filter((h) => h < 1600)).toEqual([])
+  })
+
+  it('looks different as its line is moved along it', () => {
+    // Across its 4th tread instead, 800 up.
+    const cut = section(5000).filter((p) => p.kind === 'path' && p.fill === CUT_FILL && overStair(p))
+    expect(bounds(cut).minY).toBe(20000 - 800)
+    // In front of it, nothing cut.
+    expect(section(7000).some((p) => p.kind === 'path' && p.fill === CUT_FILL && overStair(p))).toBe(false)
+  })
+
+  it('cuts every shape of stair the line goes through, and a spiral round its column', () => {
+    for (const stair of STAIRS) {
+      // Through the middle of the stair, wherever it starts: its plan's box.
+      const doc0 = room(stair)
+      const st = doc0.nodes.st as NodeOf<'parametric'>
+      const b = bounds(kind(stair).build(props(stair, { height: 2600 }), {}))
+      const y = st.y + (b.minY + b.maxY) / 2
+      const doc = add(doc0, ...viewOps({ id: 's', a: { x: 0, y }, b: { x: 8000, y }, depth: 7000, x: 0, y: 20000, dimensions: false }).map((op) => (op as { node: Record<string, unknown> }).node))
+      const prims = elevationPrimitives(doc.nodes.sv as NodeOf<'elevation'>, doc, registry)
+      const left = st.x + b.minX
+      const right = st.x + b.maxX
+      expect(prims.some((p) => p.kind === 'path' && p.fill === CUT_FILL && primitiveBounds(p)!.minX >= left - 1 && primitiveBounds(p)!.maxX <= right + 1), stair).toBe(true)
     }
   })
 })

@@ -1,4 +1,4 @@
-import { add, arcPoints, norm, perp, scale, sub, transformPrimitive, type KindSolid, type ParamDef, type ParametricKind, type Primitive, type Stairwell, type Vec2 } from '@opencalque/core'
+import { add, arcPoints, CUT_FILL, norm, perp, scale, sub, transformPrimitive, type KindSolid, type ParamDef, type ParametricKind, type Primitive, type Stairwell, type Vec2, type ViewCut } from '@opencalque/core'
 import { atLeast, clamp, count, HEIGHT, line, mirrorAlong, outline, pt, STEPS, TREAD, TURN, WIDTH } from './shared'
 
 /** The narrowest a stair is made by pulling its side, in mm. */
@@ -165,6 +165,8 @@ interface Flights {
   /** What it cuts out of the ceiling or the floor. */
   well: Vec2[]
   height: number
+  /** The radius of the column a spiral stair turns round, standing from its foot to the floor above; none when 0 or left out. */
+  column?: number
 }
 
 /** The treads of `n` surfaces one rise apart, climbing `height` in `n + 1` rises. */
@@ -184,31 +186,28 @@ function stairwell({ well, foot, height }: Flights): Stairwell {
   return foot < 0 ? { outline: well, way: 'down', depth: height } : { outline: well, way: 'up' }
 }
 
-/**
- * A stair seen in an elevation or a section: what its treads make seen from in front (its own X
- * across, looked at from its own +Y), from behind, or from the side (its own Y across). Its outline
- * is the highest of its treads at each point along the view, down to its foot; inside it, the edge
- * of each tread, a line at its height, where no tread nearer the viewer and higher hides it (from
- * the side, which an elevation draws from either end, all of them). Y goes down from the floor.
- */
-function profile({ treads, foot }: Flights, view: 'front' | 'back' | 'side'): Primitive[] {
-  const across = (p: Vec2) => (view === 'side' ? p.y : p.x)
-  const spans = treads.map(({ outline: ring, top }) => {
-    const ss = ring.map(across)
-    const ys = ring.map((p) => p.y)
-    return { from: Math.min(...ss), to: Math.max(...ss), top, depth: (Math.min(...ys) + Math.max(...ys)) / 2 }
-  })
-  // Plus 0, so that the floor is at 0 and not at -0.
-  const y = (h: number) => -(foot + h) + 0
+/** What a tread (or a spiral's column) takes of a view: where it is across it, how high its top is, how near the viewer, and whether its edge is drawn. */
+interface Span {
+  from: number
+  to: number
+  top: number
+  depth: number
+  edge: boolean
+}
+
+/** The stair is white where it is seen, so that it hides what is behind it, as its 3D solid does. */
+const SEEN = '#ffffff'
+
+/** The highest of `spans` at each point across the view, down to the floor (at height 0, `y`): a ring for each run of the view they take without a break. */
+function silhouette(spans: Span[], y: (h: number) => number): Vec2[][] {
   const marks = [...new Set(spans.flatMap((s) => [s.from, s.to]))].sort((a, b) => a - b)
-  const prims: Primitive[] = []
-  // The outline, a closed shape for each run of the view the stair takes without a break.
+  const rings: Vec2[][] = []
   let run: Vec2[] = []
   let last: number | null = null
   const close = (s: number) => {
     if (run.length === 0) return
     run.push(pt(s, y(last!)), pt(s, y(0)))
-    prims.push(outline(tidy(run)))
+    rings.push(tidy(run))
     run = []
     last = null
   }
@@ -226,13 +225,75 @@ function profile({ treads, foot }: Flights, view: 'front' | 'back' | 'side'): Pr
     last = h
   }
   close(marks[marks.length - 1])
+  return rings
+}
+
+/** The part of a ring where `f` is not above 0, cut along where it is 0. */
+function behind(ring: Vec2[], f: (p: Vec2) => number): Vec2[] {
+  const out: Vec2[] = []
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % ring.length]
+    const [fp, fq] = [f(p), f(q)]
+    if (fp <= 0) out.push(p)
+    if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0)) out.push(pt(p.x + ((q.x - p.x) * fp) / (fp - fq), p.y + ((q.y - p.y) * fp) / (fp - fq)))
+  })
+  return out
+}
+
+/** The stretches across the view, `across`, of where `f` is 0 inside a ring: between where it crosses the ring's edges, in pairs. */
+function crossings(ring: Vec2[], f: (p: Vec2) => number, across: (p: Vec2) => number): [number, number][] {
+  const hits: number[] = []
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % ring.length]
+    const [fp, fq] = [f(p), f(q)]
+    if (fp > 0 !== fq > 0) hits.push(across(pt(p.x + ((q.x - p.x) * fp) / (fp - fq), p.y + ((q.y - p.y) * fp) / (fp - fq))))
+  })
+  hits.sort((a, b) => a - b)
+  const out: [number, number][] = []
+  for (let i = 0; i + 1 < hits.length; i += 2) if (hits[i + 1] - hits[i] > 1) out.push([hits[i], hits[i + 1]])
+  return out
+}
+
+const area = (ring: Vec2[]) => Math.abs(ring.reduce((sum, p, i) => sum + p.x * ring[(i + 1) % ring.length].y - ring[(i + 1) % ring.length].x * p.y, 0)) / 2
+
+/**
+ * A stair seen in an elevation or a section: what its treads make seen from in front (its own X
+ * across, looked at from its own +Y), from behind, or from the side (its own Y across). It is
+ * solid, as in 3D: under each tread from its top down to the stair's foot. Its outline is the
+ * highest of its treads at each point along the view, filled so that it hides what is behind it;
+ * inside it, the edge of each tread, a line at its height, where no tread nearer the viewer and
+ * higher hides it. Where the view's line crosses it (`cut`), what is in front of the line is not
+ * drawn, and where the line goes through its treads, it is cut: grey from the foot up to each
+ * tread, as a wall cut is. Without a cut, from the side (which an elevation draws from either end)
+ * every edge is drawn. Y goes down from the floor.
+ */
+function profile({ treads, foot, column, height }: Flights, view: 'front' | 'back' | 'side', cut?: ViewCut): Primitive[] {
+  const across = (p: Vec2) => (view === 'side' ? p.y : p.x)
+  // How far in front of the line, and how near the viewer.
+  const ahead = cut ? (p: Vec2) => cut.toward.x * p.x + cut.toward.y * p.y - cut.at : () => -1
+  const near = (p: Vec2) => (cut ? cut.toward.x * p.x + cut.toward.y * p.y : view === 'front' ? p.y : -p.y)
+  const solids = [...treads.map(({ outline: ring, top }) => ({ ring, top, edge: true })), ...(column ? [{ ring: arcPoints(pt(0, 0), column, 0, 360, 24).slice(0, 24), top: height, edge: false }] : [])]
+  const spans: Span[] = []
+  const cuts: Span[] = []
+  for (const { ring, top, edge } of solids) {
+    // Cut where the line goes through it, or runs along its back edge (between two treads).
+    if (cut) for (const [from, to] of crossings(ring, ahead, across)) cuts.push({ from, to, top, depth: 0, edge: false })
+    const seen = cut ? behind(ring, ahead) : ring
+    if (seen.length < 3 || area(seen) < 1) continue
+    const ss = seen.map(across)
+    const middle = seen.reduce((sum, p) => add(sum, p), pt(0, 0))
+    spans.push({ from: Math.min(...ss), to: Math.max(...ss), top, depth: near(scale(middle, 1 / seen.length)), edge })
+  }
+  // Plus 0, so that the floor is at 0 and not at -0.
+  const y = (h: number) => -(foot + h) + 0
+  const prims: Primitive[] = silhouette(spans, y).map((ring) => ({ ...outline(ring), fill: SEEN }))
   // The edge of each tread, less where one nearer and higher stands in front of it.
-  const nearer = (a: (typeof spans)[number], b: (typeof spans)[number]) => (view === 'front' ? b.depth > a.depth : b.depth < a.depth)
   for (const tread of spans) {
+    if (!tread.edge) continue
     let pieces: [number, number][] = [[tread.from, tread.to]]
-    if (view !== 'side') {
+    if (view !== 'side' || cut) {
       for (const other of spans) {
-        if (other === tread || other.top <= tread.top || !nearer(tread, other)) continue
+        if (other === tread || other.top <= tread.top || other.depth <= tread.depth) continue
         pieces = pieces.flatMap(([s0, s1]): [number, number][] => {
           if (other.to <= s0 || other.from >= s1) return [[s0, s1]]
           return [
@@ -244,6 +305,8 @@ function profile({ treads, foot }: Flights, view: 'front' | 'back' | 'side'): Pr
     }
     for (const [s0, s1] of pieces) prims.push(line([pt(s0, y(tread.top)), pt(s1, y(tread.top))]))
   }
+  // Where the line cuts through it, over all of that.
+  for (const ring of silhouette(cuts, y)) prims.push({ ...outline(ring, { strokeWidth: 1 }), fill: CUT_FILL })
   return prims
 }
 
@@ -253,9 +316,9 @@ function inViews(flights: (props: Record<string, any>) => Flights): Pick<Paramet
     height: ({ height }) => atLeast(1, height),
     solids: (props) => stairSolids(flights(props)),
     stairwell: (props) => stairwell(flights(props)),
-    front: (props) => profile(flights(props), 'front'),
-    back: (props) => profile(flights(props), 'back'),
-    side: (props) => profile(flights(props), 'side'),
+    front: (props, cut) => profile(flights(props), 'front', cut),
+    back: (props, cut) => profile(flights(props), 'back', cut),
+    side: (props, cut) => profile(flights(props), 'side', cut),
   }
 }
 

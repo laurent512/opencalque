@@ -3,7 +3,7 @@ import { isVisible, leavesOf, rootOf } from './document'
 import { applyTransform, boundsOfPoints, dist, norm, perp, pointInPolygon, sub, unionBounds, type Bounds, type Vec2 } from './geometry'
 import type { Op } from './ops'
 import { primitiveBounds, transformPrimitive, type Primitive } from './primitives'
-import type { ParametricKind, Registry } from './registry'
+import type { ParametricKind, Registry, ViewCut } from './registry'
 import { leavesOf as everythingIn } from './document'
 import { middleOf, roomAt, roomRegions, type Region } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
@@ -41,8 +41,10 @@ export const DEFAULT_DEPTH = 6000
 export const ELEVATION_DEPTH = 1000
 /** The faces a view sees, filled so that nearer ones hide those behind. */
 const WALL_SEEN = '#ffffff'
+/** What a view's line cuts through: a wall, or an object that draws itself cut (`ViewCut`), plain grey, all alike. */
+export const CUT_FILL = '#e8ecf1'
 /** The walls in front of them, cut by its line or in the way of what it sees: plain grey, all alike. */
-const WALL_GREY = '#e8ecf1'
+const WALL_GREY = CUT_FILL
 
 export { DEFAULT_WALL_HEIGHT, heightOf }
 /** How far a wall may be turned from the line of a view, as a sine (30°), and be a face it looks at, at a slant; turned further, it is at the side. */
@@ -1127,7 +1129,9 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
     const ownY = sub(applyTransform({ x: 0, y: 1 }, object), origin)
     const facing = mountOf(object, registry)?.out === 'up' ? { x: -ownY.x, y: -ownY.y } : ownY
     const from = seenFrom(facing, front)
-    const shapes = from === 'front' ? kind.front?.(props) : from === 'side' ? kind.side?.(props) : kind.back?.(props)
+    // Its own point p is as far in front of the line as off(origin) + p.x * (ownX · front) + p.y * (ownY · front).
+    const cut: ViewCut = { toward: { x: dot(ownX, front), y: dot(ownY, front) }, at: -off(origin) }
+    const shapes = from === 'front' ? kind.front?.(props, cut) : from === 'side' ? kind.side?.(props, cut) : kind.back?.(props, cut)
     if (!shapes) return null
     // A side is drawn along the way it faces, from its own Y = 0; a front or a back along its own X.
     const mirrored = dot(from === 'side' ? facing : ownX, d) < 0
