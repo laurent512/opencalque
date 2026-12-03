@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
 import furniture from '../../warehouse/extensions/furniture.json'
 import electrical from '../../warehouse/extensions/electrical.json'
+import outdoor from '../../warehouse/extensions/outdoor.json'
 import { applyEdit, applyOps, buildScene, cameraPrompt, moveOps, copyNodes, createComponent, hitTest, itemsInside, lookedAt, pasteNodes, viewsLookingAt, createDocument, frameHeight, MARK_LENGTH, declarativeExtension, kindOf, massing, nodePrimitives, parseDocument, printedScene, readDocument, Registry, serializeDocument, solidAt, toDXF, toPDF, toSVG, transformOps, type Document, type Op } from '../src'
 
 /*
@@ -177,6 +178,22 @@ describe('the plan raised to its heights', () => {
     expect(seen.has('other') || seen.has('far')).toBe(false)
     // Standing in the other plan, it is the room that is left out.
     expect(nodes(massing(doc, 'page_1', registry, [], { x: 8500, y: 2000 })).has('n')).toBe(false)
+  })
+
+  it('raises, looked at from a point, what stands round the building whole or not at all', () => {
+    const outside = new Registry().use(architecture).use(declarativeExtension(outdoor))
+    // Trees south of the room, their trunks further than a metre from its walls: the crown of one reaches nearer, the other's does not.
+    const doc = add(
+      room(),
+      { type: 'parametric', id: 'near', kind: 'out.tree', props: { diameter: 4000 }, x: 2000, y: 5600 },
+      { type: 'parametric', id: 'far', kind: 'out.tree', props: { diameter: 4000 }, x: 2000, y: 8000 },
+    )
+    const seen = massing(doc, 'page_1', outside, [], { x: 2500, y: 2000 })
+    const near = seen.filter((s) => s.node === 'near')
+    expect(near).toHaveLength(11)
+    // Its trunk too, standing on the ground: else its crown floated over nothing.
+    expect(near.some((s) => s.bottom === 0)).toBe(true)
+    expect(seen.some((s) => s.node === 'far')).toBe(false)
   })
 
   it('leaves out what the plan hides', () => {

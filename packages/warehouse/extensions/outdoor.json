@@ -122,8 +122,8 @@
           "path": [
             ["-max(60, diameter * 0.04)", 0],
             ["max(60, diameter * 0.04)", 0],
-            ["max(60, diameter * 0.04)", "-height * 0.45"],
-            ["-max(60, diameter * 0.04)", "-height * 0.45"]
+            ["max(60, diameter * 0.04)", "-height * 0.35"],
+            ["-max(60, diameter * 0.04)", "-height * 0.35"]
           ]
         },
         { "ellipse": { "cx": 0, "cy": "-height * 0.675", "rx": "0.9 * diameter / 2", "ry": "height * 0.325" } }
@@ -134,15 +134,63 @@
           "path": [
             ["-max(60, diameter * 0.04)", 0],
             ["max(60, diameter * 0.04)", 0],
-            ["max(60, diameter * 0.04)", "-height * 0.45"],
-            ["-max(60, diameter * 0.04)", "-height * 0.45"]
+            ["max(60, diameter * 0.04)", "-height * 0.35"],
+            ["-max(60, diameter * 0.04)", "-height * 0.35"]
           ]
         },
         { "ellipse": { "cx": 0, "cy": "-height * 0.675", "rx": "0.9 * diameter / 2", "ry": "height * 0.325" } }
       ],
       "solids": [
         { "ellipse": { "cx": 0, "cy": 0, "rx": "max(60, diameter * 0.04)", "ry": "max(60, diameter * 0.04)" }, "bottom": 0, "top": "height * 0.45" },
-        { "ellipse": { "cx": 0, "cy": 0, "rx": "0.9 * diameter / 2", "ry": "0.9 * diameter / 2" }, "bottom": "height * 0.35", "top": "height" }
+        {
+          "repeat": { "count": 10 },
+          "path": [
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(0)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(0)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(18)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(18)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(36)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(36)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(54)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(54)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(72)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(72)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(90)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(90)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(108)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(108)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(126)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(126)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(144)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(144)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(162)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(162)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(180)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(180)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(198)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(198)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(216)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(216)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(234)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(234)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(252)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(252)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(270)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(270)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(288)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(288)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(306)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(306)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(324)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(324)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(342)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(342)"]
+          ],
+          "upper": [
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(0)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(0)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(18)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(18)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(36)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(36)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(54)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(54)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(72)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(72)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(90)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(90)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(108)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(108)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(126)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(126)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(144)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(144)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(162)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(162)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(180)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(180)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(198)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(198)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(216)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(216)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(234)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(234)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(252)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(252)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(270)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(270)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(288)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(288)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(306)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(306)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(324)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(324)"],
+            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(342)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(342)"]
+          ],
+          "bottom": "height * (0.675 - 0.325 * cos(i * 18))",
+          "top": "height * (0.675 - 0.325 * cos((i + 1) * 18))"
+        }
       ]
     },
     {

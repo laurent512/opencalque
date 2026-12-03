@@ -122,8 +122,11 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
       if (leaf.type === 'parametric') solids.push(...openingSolids(doc, leaf, registry, from).filter((solid) => near(solid.outline)))
       continue
     }
-    for (const solid of objectSolids(doc, leaf, registry)) {
-      if (!near(solid.outline)) continue
+    // An object is raised whole or not at all: kept slab by slab, a tree whose crown reached the
+    // building lost its trunk, and stood in the air.
+    const own = objectSolids(doc, leaf, registry)
+    if (!own.some((solid) => near(solid.outline))) continue
+    for (const solid of own) {
       // What goes up to the ceiling is made to, a copy of what is kept.
       if (!(TO_CEILING in solid)) solids.push(solid)
       else {

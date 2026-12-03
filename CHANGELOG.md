@@ -4,6 +4,14 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Improved
+- Trees look like trees in 3D views: their crown is round, widest at its middle and narrowing to its top and to the trunk it sits on, as elevations draw it, where it was a cylinder.
+
+### Fixed
+- In a 3D view, a tree, a car or any object standing a little way out from the building is shown whole: one partly more than a metre from the walls lost what was further out, so that a tree whose crown came near the house floated in the air without its trunk.
+
 ## 2.12.0 — 2026-12-03
 
 ### New

@@ -58,3 +58,27 @@ describe('the curtain', () => {
     expect(depth({ opened: 100 })).toBeGreaterThan(depth({ opened: 0 }) * 1.5)
   })
 })
+
+describe('the tree', () => {
+  const registry = standardRegistry()
+  const tree = registry.parametric.get('out.tree')!
+  const solids = tree.solids!(registry.resolveProps(tree, { diameter: 4000, height: 6000 }), {})
+  const widest = (ring: { x: number; y: number }[]) => Math.max(...ring.map((p) => Math.hypot(p.x, p.y)))
+
+  it('stands its crown round in 3D, on its trunk, not as a cylinder', () => {
+    const [trunk, ...crown] = solids
+    expect(trunk.bottom).toBe(0)
+    expect(crown).toHaveLength(10)
+    // Slices one on the other from where the crown starts to the top of the tree, each leaning from its foot to its top.
+    expect(crown[0].bottom).toBeCloseTo(6000 * 0.35)
+    expect(crown.at(-1)!.top).toBeCloseTo(6000)
+    for (const [i, slice] of crown.entries()) {
+      expect(slice.upper).toHaveLength(slice.outline.length)
+      if (i > 0) expect(slice.bottom).toBeCloseTo(crown[i - 1].top)
+    }
+    // Narrow where it sits on the trunk and at its top, as wide as the crown drawn in elevations at its middle.
+    expect(widest(crown[0].outline)).toBeCloseTo(160)
+    expect(widest(crown[5].outline)).toBeCloseTo(0.9 * 2000)
+    expect(widest(crown.at(-1)!.upper!)).toBeCloseTo(160)
+  })
+})
