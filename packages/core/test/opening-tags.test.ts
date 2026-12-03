@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyEdit, applyOps, inverseTransform, primitiveBounds, unionBounds, buildScene, clonesOps, copyNodes, createDocument, dimensionChainOps, nodePrimitives, pasteNodes, quantities, readDocument, Registry, removeOps, serializeDocument, tableItems, tagOps, tagsOf, tagValues, turnedBox, type Document, type Extension, type NodeInput, type NodeOf, type Op, type Primitive } from '../src'
+import { applyEdit, applyOps, dimensionLabel, dinLength, pdfFontCharacters, toDXF, FORMAT_VERSION, inverseTransform, primitiveBounds, unionBounds, buildScene, clonesOps, copyNodes, createDocument, dimensionChainOps, nodePrimitives, pasteNodes, quantities, readDocument, Registry, removeOps, serializeDocument, tableItems, tagOps, tagsOf, tagValues, turnedBox, type Document, type Extension, type NodeInput, type NodeOf, type Op, type Primitive } from '../src'
 
 // A stand-in for doors and windows: it cuts a wall over its width, draws the wall's two faces
 // across it, and opens to its own +Y unless flipped.
@@ -43,6 +43,44 @@ const plan = (door: Record<string, unknown> = {}, dimension: Record<string, unkn
 
 const texts = (doc: Document, id: string) =>
   nodePrimitives(doc.nodes[id], { doc, registry, depth: 0 }).filter((p): p is Extract<Primitive, { kind: 'text' }> => p.kind === 'text')
+
+describe('dimensions written as DIN 1356-1 has them', () => {
+  it('in metres from 1 m and centimetres below, the millimetres raised', () => {
+    expect([2015, 1000, 1010, 2110, 365, 240, 115, 5, 0, 12_345].map((mm) => dinLength(mm))).toEqual(['2,01⁵', '1,00', '1,01', '2,11', '36⁵', '24', '11⁵', '0⁵', '0', '12,34⁵'])
+    // To the nearest millimetre, with the decimal mark asked.
+    expect(dinLength(2014.6, '.')).toBe('2.01⁵')
+    expect(dinLength(-365)).toBe('-36⁵')
+  })
+
+  it('with the decimal mark of the dimension, else of the drawing, else a comma, and no unit nor decimals of their own', () => {
+    expect(dimensionLabel({ unit: 'din' }, 2015)).toBe('2,01⁵')
+    expect(dimensionLabel({ unit: 'din' }, 2015, { decimal: '.' })).toBe('2.01⁵')
+    expect(dimensionLabel({ unit: 'din', decimal: ',', decimals: 3, showUnit: true }, 2015, { decimal: '.' })).toBe('2,01⁵')
+  })
+
+  it('across a door, its width over its height, as German plans have it, from a dimension style', () => {
+    const doc = plan({ props: { width: 885, height: 2135 } }, { b: { x: 1885, y: -150 } })
+    const styled = applyOps({ ...doc, dimensionStyles: { din: { id: 'din', name: 'DIN 1356', unit: 'din', openingHeight: true } } }, [{ op: 'update_node', id: 'd', patch: { dimensionStyle: 'din' } }])
+    expect(texts(styled, 'd').map((p) => p.text)).toEqual(['88⁵', '2,13⁵'])
+  })
+
+  it('is saved in version 13 of the format, which older versions refuse, only when a dimension or a style is in DIN', () => {
+    const version = (doc: Document) => JSON.parse(serializeDocument(doc)).version
+    expect(FORMAT_VERSION).toBe(13)
+    expect(version(plan({}, { unit: 'din' }))).toBe(13)
+    expect(version({ ...plan(), dimensionStyles: { din: { id: 'din', name: 'DIN', unit: 'din' } } })).toBe(13)
+    expect(version(plan({}, { unit: 'm' }))).toBeLessThan(13)
+    // Read back as it was.
+    expect(readDocument(JSON.parse(serializeDocument(plan({}, { unit: 'din' })))).doc.nodes.d).toMatchObject({ unit: 'din' })
+  })
+
+  it('prints the raised millimetres in a PDF from the font that has them, and writes them in a DXF', () => {
+    const doc = applyOps(plan({}, { unit: 'din', b: { x: 2015, y: -150 } }), [add({ type: 'paper', id: 'sheet', x: -1000, y: -3000, width: 8000, height: 6000, scale: 50 })])
+    // The standard fonts of a PDF have no ⁵: Noto Sans, which the app ships, is taken for it.
+    expect(pdfFontCharacters(doc, registry)).toEqual(['⁵'])
+    expect(toDXF(doc, 'page_1', registry)).toContain('1,01\\U+2075')
+  })
+})
 
 describe('the height of a door or a window under its width', () => {
   it('is written on the other side of the line from the width when the dimension asks', () => {

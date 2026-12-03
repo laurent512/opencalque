@@ -1587,4 +1587,5 @@ export const zh: Record<string, string> = {
   "No closed area here: click inside lines, shapes or walls that close all the way round": "此处没有封闭区域：请在四周闭合的线条、图形或墙体内点击",
   "Click to fill this area: {area}": "点击填充此区域：{area}",
   "A large area, or none: click to look for it": "区域很大，或没有区域：点击查找",
+  "DIN 1356 (2,01⁵ and 36⁵)": "DIN 1356（2,01⁵ 和 36⁵）",
 }

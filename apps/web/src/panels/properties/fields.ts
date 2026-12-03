@@ -142,6 +142,11 @@ const len = (path: string, label: string, fallback?: number, section?: string): 
 
 const options = (...pairs: [string, string][]): Option[] => pairs.map(([value, label]) => ({ value, label }))
 
+/** The units a dimension writes its value in; DIN 1356 writes it as German plans do, 2,01⁵, its unit and decimals its own. */
+const DIMENSION_UNITS = options(['mm', 'mm'], ['cm', 'cm'], ['m', 'm'], ['in', 'in'], ['ft', 'ft'], ['ft-in', msg('ft and in')], ['din', msg('DIN 1356 (2,01⁵ and 36⁵)')])
+/** Whether a dimension writes its own decimals and unit: not in DIN 1356, whose are set. */
+const notDin = (node: Node) => (node as { unit?: string }).unit !== 'din'
+
 export const FONTS = options(['', msg('Sans-serif')], ['"Arial Narrow", sans-serif', msg('Condensed')], ['serif', msg('Serif')], ['monospace', msg('Monospace')])
 
 const MARKERS = options(['tick', msg('Tick')], ['arrow', msg('Arrow')], ['open-arrow', msg('Open arrow')], ['dot', msg('Dot')], ['none', msg('None')])
@@ -212,9 +217,9 @@ export const DIMENSION: FieldSpec[] = [
     fallback: 'down',
     options: options(['up', msg('Bottom to top (head turned left)')], ['down', msg('Top to bottom (head turned right)')]),
   },
-  { path: 'unit', label: msg('Unit'), type: 'string', section: msg('Text'), fallback: 'mm', options: options(['mm', 'mm'], ['cm', 'cm'], ['m', 'm'], ['in', 'in'], ['ft', 'ft'], ['ft-in', msg('ft and in')]) },
-  { ...num('decimals', msg('Decimals'), undefined, msg('Text')), optional: true },
-  { path: 'showUnit', label: msg('Show unit'), type: 'boolean', section: msg('Text'), fallback: false },
+  { path: 'unit', label: msg('Unit'), type: 'string', section: msg('Text'), fallback: 'mm', options: DIMENSION_UNITS },
+  { ...num('decimals', msg('Decimals'), undefined, msg('Text')), optional: true, when: notDin },
+  { path: 'showUnit', label: msg('Show unit'), type: 'boolean', section: msg('Text'), fallback: false, when: notDin },
   // 1,01 over 2,11: across a door or a window, its height on the other side of the line.
   { path: 'openingHeight', label: msg('Opening height'), type: 'boolean', section: msg('Text'), fallback: false },
 ]
@@ -234,9 +239,9 @@ export const RADIAL_DIMENSION: FieldSpec[] = [
   { path: 'startMarker', label: msg('On the arc'), type: 'string', section: msg('Ends'), fallback: 'arrow', options: MARKERS, ends: 'start' },
   len('markerSize', msg('Size'), 100, msg('Ends')),
   ...MEASURE_TEXT,
-  { path: 'unit', label: msg('Unit'), type: 'string', section: msg('Text'), fallback: 'mm', options: options(['mm', 'mm'], ['cm', 'cm'], ['m', 'm'], ['in', 'in'], ['ft', 'ft'], ['ft-in', msg('ft and in')]) },
-  { ...num('decimals', msg('Decimals'), undefined, msg('Text')), optional: true },
-  { path: 'showUnit', label: msg('Show unit'), type: 'boolean', section: msg('Text'), fallback: false },
+  { path: 'unit', label: msg('Unit'), type: 'string', section: msg('Text'), fallback: 'mm', options: DIMENSION_UNITS },
+  { ...num('decimals', msg('Decimals'), undefined, msg('Text')), optional: true, when: notDin },
+  { path: 'showUnit', label: msg('Show unit'), type: 'boolean', section: msg('Text'), fallback: false, when: notDin },
 ]
 
 /** An angle dimension: how far out its arc is, its end symbols, its extension lines and its words, in degrees. */
@@ -619,7 +624,7 @@ function autoDimensionFields(doc: Document): FieldSpec[] {
     { path: 'overall', label: msg('End to end'), type: 'boolean', fallback: true, section: ROWS_OF, note: msg('The face from end to end, and its height.') },
     { path: 'heights', label: msg('Heights'), type: 'boolean', fallback: true, section: ROWS_OF, note: msg('Of what is fixed on the face, and of a door\'s or a window\'s sill and top.') },
     { path: 'dimensionStyle', label: msg('Dimension style'), type: 'string', section: ROWS_OF, options: [{ value: '', label: msg('default') }, ...styles.map((style) => ({ value: style.id, label: style.name }))] },
-    { path: 'unit', label: msg('Unit'), type: 'string', section: ROWS_OF, fallback: 'mm', options: options(['mm', 'mm'], ['cm', 'cm'], ['m', 'm'], ['in', 'in'], ['ft', 'ft'], ['ft-in', msg('ft and in')]), note: msg('Unless their dimension style gives one.') },
+    { path: 'unit', label: msg('Unit'), type: 'string', section: ROWS_OF, fallback: 'mm', options: DIMENSION_UNITS, note: msg('Unless their dimension style gives one.') },
   ]
 }
 

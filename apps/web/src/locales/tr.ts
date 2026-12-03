@@ -1587,4 +1587,5 @@ export const tr: Record<string, string> = {
   "No closed area here: click inside lines, shapes or walls that close all the way round": "Burada kapalı bir alan yok: her yönden kapanan çizgilerin, şekillerin ya da duvarların içine tıklayın",
   "Click to fill this area: {area}": "Bu alanı doldurmak için tıklayın: {area}",
   "A large area, or none: click to look for it": "Büyük bir alan ya da hiç alan yok: aramak için tıklayın",
+  "DIN 1356 (2,01⁵ and 36⁵)": "DIN 1356 (2,01⁵ ve 36⁵)",
 }

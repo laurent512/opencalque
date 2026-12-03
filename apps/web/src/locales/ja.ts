@@ -1587,4 +1587,5 @@ export const ja: Record<string, string> = {
   "No closed area here: click inside lines, shapes or walls that close all the way round": "ここには閉じた領域がありません：一周閉じている線・図形・壁の内側をクリックしてください",
   "Click to fill this area: {area}": "クリックしてこの領域を塗る：{area}",
   "A large area, or none: click to look for it": "大きな領域か、領域がありません：クリックして探します",
+  "DIN 1356 (2,01⁵ and 36⁵)": "DIN 1356（2,01⁵ と 36⁵）",
 }

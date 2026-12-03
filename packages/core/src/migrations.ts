@@ -508,4 +508,6 @@ export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   withTagsPlaced,
   // Version 12: a sun's shade may be shorter than a quarter of the real sun's (`reach` from 0, where it was from 0.25), which older versions refuse. Nothing else changes.
   (doc) => doc,
+  // Version 13 brings dimensions written as DIN 1356-1 has them (a `unit` of 'din'), which older versions refuse. Nothing else changes.
+  (doc) => doc,
 ]

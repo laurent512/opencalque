@@ -1587,4 +1587,5 @@ export const ko: Record<string, string> = {
   "No closed area here: click inside lines, shapes or walls that close all the way round": "여기에는 닫힌 영역이 없습니다: 빙 둘러 닫힌 선, 도형 또는 벽 안을 클릭하세요",
   "Click to fill this area: {area}": "클릭해 이 영역 채우기: {area}",
   "A large area, or none: click to look for it": "큰 영역이거나 영역이 없습니다: 클릭해 찾아보세요",
+  "DIN 1356 (2,01⁵ and 36⁵)": "DIN 1356 (2,01⁵ 및 36⁵)",
 }

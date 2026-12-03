@@ -1587,4 +1587,5 @@ export const fr: Record<string, string> = {
   "No closed area here: click inside lines, shapes or walls that close all the way round": "Pas de zone fermée ici : cliquez à l’intérieur de lignes, de formes ou de murs qui ferment tout autour",
   "Click to fill this area: {area}": "Cliquez pour remplir cette zone : {area}",
   "A large area, or none: click to look for it": "Une grande zone, ou aucune : cliquez pour la chercher",
+  "DIN 1356 (2,01⁵ and 36⁵)": "DIN 1356 (2,01⁵ et 36⁵)",
 }

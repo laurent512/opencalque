@@ -6,7 +6,7 @@ z.config({ jitless: true })
 export const FORMAT = 'opencalque'
 /** What `format` was before the project was renamed. Such drawings are still read. */
 export const FORMER_FORMAT = 'opencad'
-export const FORMAT_VERSION = 12
+export const FORMAT_VERSION = 13
 
 const Id = z.string().min(1)
 
@@ -176,7 +176,7 @@ const dimensionLook = {
     .describe(
       "Which way text along a vertical dimension line reads: 'up', from bottom to top, read with the head turned to the left or from the right-hand side of the sheet (as ISO 129 asks); 'down' (the default), from top to bottom, read with the head turned to the right. A line within a degree of vertical counts as vertical; text along any other line reads from below.",
     ),
-  unit: z.enum(['mm', 'cm', 'm', 'in', 'ft', 'ft-in']).optional().describe("Unit the measured value is shown in. Defaults to 'mm'. 'ft-in' writes feet and inches with a fraction, as 7' 6 1/2\". Coordinates stay in mm whatever this is."),
+  unit: z.enum(['mm', 'cm', 'm', 'in', 'ft', 'ft-in', 'din']).optional().describe("Unit the measured value is shown in. Defaults to 'mm'. 'ft-in' writes feet and inches with a fraction, as 7' 6 1/2\". 'din' (version 13) writes it as German plans do (DIN 1356-1): in metres from 1 m, in centimetres below, the millimetres raised, as 2,01⁵ or 36⁵, \"decimals\" and \"showUnit\" saying nothing. Coordinates stay in mm whatever this is."),
   fraction: z.number().int().positive().optional().describe("With unit 'ft-in': the fraction of an inch the value is rounded to, as its lower number (2, 4, 8, 16, 32). Defaults to 16."),
   decimals: z.number().int().min(0).max(6).optional().describe('Decimal places. Defaults to 0 for mm, 1 for cm and in, 2 for m and ft.'),
   showUnit: z.boolean().optional().describe('Append the unit to the value.'),
@@ -405,7 +405,7 @@ export const NodeSchema = z
         overall: z.boolean().optional().describe('false leaves out the face from end to end and its height. Shown when left out.'),
         heights: z.boolean().optional().describe('false leaves out the heights: of what is fixed on the face, and of a door\'s or window\'s sill and top. Shown when left out.'),
         dimensionStyle: Id.optional().describe('The id of the dimension style they are drawn in (a key of the drawing\'s "dimensionStyles"). Left out, the drawing\'s default.'),
-        unit: z.enum(['mm', 'cm', 'm', 'in', 'ft', 'ft-in']).optional().describe("Unit their values are shown in, unless their dimension style gives one. Defaults to 'mm'. Coordinates stay in mm whatever this is."),
+        unit: z.enum(['mm', 'cm', 'm', 'in', 'ft', 'ft-in', 'din']).optional().describe("Unit their values are shown in, unless their dimension style gives one ('din' as a dimension's, version 13). Defaults to 'mm'. Coordinates stay in mm whatever this is."),
       })
       .describe(
         "The dimensions an elevation or a section draws by itself, worked out from the plan each time: one of what it holds (its parent must be an \"elevation\"), with no position of its own, drawn in the view's coordinates under its floor and beside what it measures. Remove it for none; one is put in each view the tool makes.",

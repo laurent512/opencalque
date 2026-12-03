@@ -10,7 +10,7 @@
     },
     "version": {
       "type": "number",
-      "const": 12
+      "const": 13
     },
     "id": {
       "type": "string",
@@ -314,7 +314,7 @@
             ]
           },
           "unit": {
-            "description": "Unit the measured value is shown in. Defaults to 'mm'. 'ft-in' writes feet and inches with a fraction, as 7' 6 1/2\". Coordinates stay in mm whatever this is.",
+            "description": "Unit the measured value is shown in. Defaults to 'mm'. 'ft-in' writes feet and inches with a fraction, as 7' 6 1/2\". 'din' (version 13) writes it as German plans do (DIN 1356-1): in metres from 1 m, in centimetres below, the millimetres raised, as 2,01⁵ or 36⁵, \"decimals\" and \"showUnit\" saying nothing. Coordinates stay in mm whatever this is.",
             "type": "string",
             "enum": [
               "mm",
@@ -322,7 +322,8 @@
               "m",
               "in",
               "ft",
-              "ft-in"
+              "ft-in",
+              "din"
             ]
           },
           "fraction": {
@@ -3376,7 +3377,7 @@
                 "minLength": 1
               },
               "unit": {
-                "description": "Unit their values are shown in, unless their dimension style gives one. Defaults to 'mm'. Coordinates stay in mm whatever this is.",
+                "description": "Unit their values are shown in, unless their dimension style gives one ('din' as a dimension's, version 13). Defaults to 'mm'. Coordinates stay in mm whatever this is.",
                 "type": "string",
                 "enum": [
                   "mm",
@@ -3384,7 +3385,8 @@
                   "m",
                   "in",
                   "ft",
-                  "ft-in"
+                  "ft-in",
+                  "din"
                 ]
               }
             },
@@ -5887,7 +5889,7 @@
                 ]
               },
               "unit": {
-                "description": "Unit the measured value is shown in. Defaults to 'mm'. 'ft-in' writes feet and inches with a fraction, as 7' 6 1/2\". Coordinates stay in mm whatever this is.",
+                "description": "Unit the measured value is shown in. Defaults to 'mm'. 'ft-in' writes feet and inches with a fraction, as 7' 6 1/2\". 'din' (version 13) writes it as German plans do (DIN 1356-1): in metres from 1 m, in centimetres below, the millimetres raised, as 2,01⁵ or 36⁵, \"decimals\" and \"showUnit\" saying nothing. Coordinates stay in mm whatever this is.",
                 "type": "string",
                 "enum": [
                   "mm",
@@ -5895,7 +5897,8 @@
                   "m",
                   "in",
                   "ft",
-                  "ft-in"
+                  "ft-in",
+                  "din"
                 ]
               },
               "fraction": {
@@ -6268,7 +6271,7 @@
                 ]
               },
               "unit": {
-                "description": "Unit the measured value is shown in. Defaults to 'mm'. 'ft-in' writes feet and inches with a fraction, as 7' 6 1/2\". Coordinates stay in mm whatever this is.",
+                "description": "Unit the measured value is shown in. Defaults to 'mm'. 'ft-in' writes feet and inches with a fraction, as 7' 6 1/2\". 'din' (version 13) writes it as German plans do (DIN 1356-1): in metres from 1 m, in centimetres below, the millimetres raised, as 2,01⁵ or 36⁵, \"decimals\" and \"showUnit\" saying nothing. Coordinates stay in mm whatever this is.",
                 "type": "string",
                 "enum": [
                   "mm",
@@ -6276,7 +6279,8 @@
                   "m",
                   "in",
                   "ft",
-                  "ft-in"
+                  "ft-in",
+                  "din"
                 ]
               },
               "fraction": {
@@ -6666,7 +6670,7 @@
                 ]
               },
               "unit": {
-                "description": "Unit the measured value is shown in. Defaults to 'mm'. 'ft-in' writes feet and inches with a fraction, as 7' 6 1/2\". Coordinates stay in mm whatever this is.",
+                "description": "Unit the measured value is shown in. Defaults to 'mm'. 'ft-in' writes feet and inches with a fraction, as 7' 6 1/2\". 'din' (version 13) writes it as German plans do (DIN 1356-1): in metres from 1 m, in centimetres below, the millimetres raised, as 2,01⁵ or 36⁵, \"decimals\" and \"showUnit\" saying nothing. Coordinates stay in mm whatever this is.",
                 "type": "string",
                 "enum": [
                   "mm",
@@ -6674,7 +6678,8 @@
                   "m",
                   "in",
                   "ft",
-                  "ft-in"
+                  "ft-in",
+                  "din"
                 ]
               },
               "fraction": {

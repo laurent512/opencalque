@@ -209,12 +209,31 @@ function symbolPrimitives(object: { kind: 'component' | 'parametric'; id: string
   return nodePrimitives(node as Node, { ...ctx, depth: ctx.depth + 1 })
 }
 
+/** The digits raised, by value, as DIN 1356-1 writes the millimetres. */
+const RAISED = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹']
+
+/**
+ * A length in mm as German plans write it (DIN 1356-1): in metres with two decimals from 1 m,
+ * in whole centimetres below, the millimetres left over raised after them when there are any:
+ * 2,01⁵ for 2015 mm, 1,00 for a metre, 36⁵ for 365 mm, 24 for 240 mm. `decimal` is the mark
+ * between metres and centimetres.
+ */
+export function dinLength(mm: number, decimal = ','): string {
+  const whole = Math.round(Math.abs(mm))
+  const sign = mm < 0 && whole > 0 ? '-' : ''
+  const raised = whole % 10 === 0 ? '' : RAISED[whole % 10]
+  const cm = Math.floor(whole / 10)
+  const value = cm >= 100 ? `${Math.floor(cm / 100)}${decimal}${String(cm % 100).padStart(2, '0')}` : String(cm)
+  return `${sign}${value}${raised}`
+}
+
 /** The text a dimension shows for a measured length in mm, with its own decimal mark or else the drawing's (`drawing`). */
 export function dimensionLabel(node: Pick<NodeOf<'dimension'>, 'text' | 'unit' | 'decimals' | 'showUnit' | 'fraction' | 'decimal'>, length: number, drawing: DrawingSettings = {}): string {
   if (node.text) return node.text
   const unit = node.unit ?? 'mm'
   // Feet and inches say their own units with their marks.
   if (unit === 'ft-in') return formatFeetInches(length, node.fraction ?? 16)
+  if (unit === 'din') return dinLength(length, node.decimal ?? drawing.decimal ?? ',')
   const value = (length / { mm: 1, cm: 10, m: 1000, in: 25.4, ft: 304.8 }[unit]).toFixed(node.decimals ?? { mm: 0, cm: 1, m: 2, in: 1, ft: 2 }[unit]).replace('.', node.decimal ?? drawing.decimal ?? '.')
   return node.showUnit ? `${value} ${unit}` : value
 }
