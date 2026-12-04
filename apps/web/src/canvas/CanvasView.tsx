@@ -16,7 +16,7 @@ import { apply, commit, preview, select, setTool, useStore } from '../store'
 import { useTheme } from '../theme'
 import { formatLength, formatNumber, unitSuffix } from '../units'
 import { toWorld } from '../view'
-import { trackedPoints } from './aim'
+import { trackedLines, trackedPoints } from './aim'
 import { DARK_AROUND_CANVAS, DARK_CANVAS, drawScene, LIGHT_CANVAS, MAX_LINKED_WALLS, onPictureReady, onRepaint, type Overlay, type SizeLabel, type WallLinks } from './draw'
 import { framesOf } from '../perspective/seen'
 import { drawing } from './drawing'
@@ -285,6 +285,7 @@ export function CanvasView() {
     gesture: { kind: 'idle' },
     pan: null,
     lastPointer: null,
+    pointerIn: false,
     lastWorld: { world: { x: 0, y: 0 }, altKey: false, shiftKey: false },
     space: false,
     spaceTap: null,
@@ -292,7 +293,7 @@ export function CanvasView() {
     lastClick: null,
     endedLine: null,
     placed: newId(),
-    tracked: { tool: 'select', points: [], resting: null },
+    tracked: { tool: 'select', points: [], lines: [], resting: null },
     scene: [],
     snappable: [],
     titles: [],
@@ -394,9 +395,12 @@ export function CanvasView() {
       syncStep(c)
     }
     drawing.refresh = () => c.lastPointer && moveTo(c.lastPointer)
+    // Worked out from where it is on the screen and the view as it is now, which keys may have moved since.
+    drawing.pointer = () => (c.lastPointer && c.pointerIn ? toWorld(local(c, c.lastPointer), get().view) : null)
     return () => {
       drawing.commit = null
       drawing.refresh = null
+      drawing.pointer = null
     }
   }, [])
 
@@ -464,7 +468,8 @@ export function CanvasView() {
     // A finished measurement stays on screen until the next one starts.
     const { marker } = out
     const tracked = trackedPoints(c)
-    setOverlay((o) => ({ tracked: tracked.length > 0 ? tracked : undefined, cut: out.cut, trim: out.trim, lit: out.lit, ends: out.ends, note: out.note, blocked: out.blocked, hovered: out.hovered, loose: out.loose, face: out.face, box: out.turning, marker: marker && { ...marker, label: snapName(marker.kind) }, smart: out.smart ?? (marker?.guides ? { lines: marker.guides, gaps: [], dashed: marker.kind === 'extension' } : undefined), link: out.link, labels: out.labels, angle: out.angle, axis: out.axis, guide: out.guide, ghosts: out.ghosts, marquee: out.marquee, clearanceHover: out.clearanceHover, viewHover: out.viewHover, measure: out.measure ?? o.measure, angleReading: out.angleReading ?? o.angleReading }))
+    const lines = trackedLines(c)
+    setOverlay((o) => ({ tracked: tracked.length > 0 ? tracked : undefined, trackedLines: lines.length > 0 ? lines : undefined, cut: out.cut, trim: out.trim, lit: out.lit, ends: out.ends, note: out.note, blocked: out.blocked, hovered: out.hovered, loose: out.loose, face: out.face, box: out.turning, marker: marker && { ...marker, label: snapName(marker.kind) }, smart: out.smart ?? (marker?.guides ? { lines: marker.guides, gaps: [], dashed: marker.kind === 'extension' || marker.kind === 'parallel' } : undefined), link: out.link, labels: out.labels, angle: out.angle, axis: out.axis, guide: out.guide, ghosts: out.ghosts, marquee: out.marquee, clearanceHover: out.clearanceHover, viewHover: out.viewHover, measure: out.measure ?? o.measure, angleReading: out.angleReading ?? o.angleReading }))
     // A failed preview has put its reason in the status bar; keep it there.
     if (out.previewed) useStore.setState({ status: out.status, drawLive: out.live })
   }
@@ -649,10 +654,14 @@ export function CanvasView() {
       // A press that has just opened words to type in place (a text, a note) leaves the focus in
       // them: the browser would otherwise move it as the mouse goes down, after the box took it.
       onMouseDown={(e) => e.button === 0 && get().editingText && e.preventDefault()}
-      onPointerMove={(e) => touch.current!.move(e) || moveTo(e)}
+      onPointerMove={(e) => {
+        c.pointerIn = true
+        return touch.current!.move(e) || moveTo(e)
+      }}
       onPointerUp={(e) => touch.current!.up(e) || (onPointerUp(e), syncStep(c))}
       onPointerCancel={(e) => touch.current!.up(e)}
       onPointerLeave={() => {
+        c.pointerIn = false
         // A face or a thing pointed at is no longer once the pointer has gone, to the panels or elsewhere.
         setOverlay((o) => (o.hovered ? { ...o, hovered: undefined } : o))
         if (c.gesture.kind !== 'idle' || !get().wallFace) return

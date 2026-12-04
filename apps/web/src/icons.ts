@@ -48,3 +48,86 @@ export const AngleDimension = createLucideIcon('angle-dimension', [
   ['path', { d: 'M3 21 15 5', key: 'two' }],
   ['path', { d: 'M13 21a10 10 0 0 0-4-8', key: 'arc' }],
 ])
+
+/*
+ * The kinds of snap, each a little of what it holds to with the sign the canvas shows there
+ * (`drawOverlay` in `canvas/draw.ts`): a square at a point, a triangle at a middle, a cross at a
+ * crossing, a diamond on a curve's quarter, as CAD programs mark them.
+ */
+
+/** To the grid: its points, the pointer held on one. */
+export const SnapGrid = createLucideIcon('snap-grid', [
+  ['path', { d: 'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01', key: 'dots' }],
+  ['rect', { x: '9', y: '9', width: '6', height: '6', key: 'held' }],
+])
+
+/** To a point of an object: a line, and the square at its end. */
+export const SnapPoint = createLucideIcon('snap-point', [
+  ['path', { d: 'M3 21 14 10', key: 'line' }],
+  ['rect', { x: '14', y: '4', width: '6', height: '6', key: 'end' }],
+])
+
+/** To the middle of a line: the triangle standing on it halfway. */
+export const SnapMiddle = createLucideIcon('snap-middle', [
+  ['path', { d: 'M2 19h20', key: 'line' }],
+  ['path', { d: 'M12 9l5 10H7z', key: 'middle' }],
+])
+
+/** To a centre: a circle, and the small cross in it. */
+export const SnapCentre = createLucideIcon('snap-centre', [
+  ['circle', { cx: '12', cy: '12', r: '9', key: 'circle' }],
+  ['path', { d: 'M12 9.5v5M9.5 12h5', key: 'centre' }],
+])
+
+/** To a quadrant point: a circle, and the diamond at its top. */
+export const SnapQuadrant = createLucideIcon('snap-quadrant', [
+  ['circle', { cx: '12', cy: '14', r: '8', key: 'circle' }],
+  ['path', { d: 'M12 2l4 4-4 4-4-4z', key: 'quadrant' }],
+])
+
+/** To a crossing: a line through a circle, and the cross where they meet. */
+export const SnapCrossing = createLucideIcon('snap-crossing', [
+  ['circle', { cx: '9', cy: '9.5', r: '7.5', key: 'circle' }],
+  ['path', { d: 'M1 14h11M18 14h5', key: 'line' }],
+  ['path', { d: 'M12.5 11.5l5 5M17.5 11.5l-5 5', key: 'crossing' }],
+])
+
+/** To a perpendicular: a line standing square on another, the corner marked. */
+export const SnapPerpendicular = createLucideIcon('snap-perpendicular', [
+  ['path', { d: 'M3 20h18', key: 'base' }],
+  ['path', { d: 'M10 20V4', key: 'upright' }],
+  ['path', { d: 'M10 15h5v5', key: 'square' }],
+])
+
+/** To a tangent: a line resting on a circle. */
+export const SnapTangent = createLucideIcon('snap-tangent', [
+  ['circle', { cx: '12', cy: '14', r: '7', key: 'circle' }],
+  ['path', { d: 'M2 7h20', key: 'line' }],
+])
+
+/** Onto a line: the diamond anywhere along it. */
+export const SnapEdge = createLucideIcon('snap-edge', [
+  ['path', { d: 'M2 15h5M17 15h5', key: 'line' }],
+  ['path', { d: 'M12 9l6 6-6 6-6-6z', key: 'along' }],
+])
+
+/** Past the end of a line: the line, carried on in dashes to the pointer's cross. */
+export const SnapExtension = createLucideIcon('snap-extension', [
+  ['path', { d: 'M2 22l7-7', key: 'line' }],
+  ['path', { d: 'M12 12l1.5-1.5M16 8l1-1', key: 'dashes' }],
+  ['path', { d: 'M20 1v6M17 4h6', key: 'pointer' }],
+])
+
+/** Lined up with a point: the point, and dashes level with it over to the pointer's cross. */
+export const SnapAligned = createLucideIcon('snap-aligned', [
+  ['rect', { x: '2', y: '9', width: '6', height: '6', key: 'point' }],
+  ['path', { d: 'M10.5 12h2M15 12h.5', key: 'dashes' }],
+  ['path', { d: 'M20 9v6M17 12h6', key: 'pointer' }],
+])
+
+/** Parallel to a line: the line, another going alongside in dashes, and the sign of a parallel. */
+export const SnapParallel = createLucideIcon('snap-parallel', [
+  ['path', { d: 'M2 13 13 2', key: 'line' }],
+  ['path', { d: 'M8 19l2-2M13 14l2-2M18 9l2-2', key: 'dashes' }],
+  ['path', { d: 'M15 23l3-6M19 23l3-6', key: 'sign' }],
+])

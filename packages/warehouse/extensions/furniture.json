@@ -23,7 +23,11 @@
       "Two panels": "Deux pans",
       "Opened": "Ouverture",
       "Rail height": "Hauteur du rail",
-      "Distance from wall": "Distance au mur"
+      "Distance from wall": "Distance au mur",
+      "Wall shelf": "Étagère murale",
+      "A board fixed on the wall on its brackets, at eye height over a worktop or anywhere: for jars, spices, utensils. Its height above the floor is that of its underside.": "Une planche fixée au mur sur ses équerres, à hauteur des yeux au-dessus d’un plan de travail ou ailleurs : pour les pots, les épices, les ustensiles. Sa hauteur au-dessus du sol est celle de son dessous.",
+      "Thickness": "Épaisseur",
+      "Brackets": "Équerres"
     },
     "es": {
       "Adjustable furniture": "Mobiliario ajustable",
@@ -41,7 +45,11 @@
       "Two panels": "Dos paños",
       "Opened": "Apertura",
       "Rail height": "Altura del riel",
-      "Distance from wall": "Distancia a la pared"
+      "Distance from wall": "Distancia a la pared",
+      "Wall shelf": "Estante de pared",
+      "A board fixed on the wall on its brackets, at eye height over a worktop or anywhere: for jars, spices, utensils. Its height above the floor is that of its underside.": "Una tabla fijada a la pared sobre sus escuadras, a la altura de los ojos sobre una encimera o en cualquier otro lugar: para tarros, especias, utensilios. Su altura sobre el suelo es la de su cara inferior.",
+      "Thickness": "Grosor",
+      "Brackets": "Escuadras"
     },
     "de": {
       "Adjustable furniture": "Anpassbare Möbel",
@@ -59,7 +67,11 @@
       "Two panels": "Zweiteilig",
       "Opened": "Öffnung",
       "Rail height": "Schienenhöhe",
-      "Distance from wall": "Wandabstand"
+      "Distance from wall": "Wandabstand",
+      "Wall shelf": "Wandregal",
+      "A board fixed on the wall on its brackets, at eye height over a worktop or anywhere: for jars, spices, utensils. Its height above the floor is that of its underside.": "Ein Brett, auf seinen Konsolen an der Wand befestigt, in Augenhöhe über einer Arbeitsplatte oder anderswo: für Gläser, Gewürze, Küchenhelfer. Seine Höhe über dem Boden ist die seiner Unterseite.",
+      "Thickness": "Dicke",
+      "Brackets": "Konsolen"
     },
     "zh": {
       "Adjustable furniture": "可调家具",
@@ -77,7 +89,11 @@
       "Two panels": "双开",
       "Opened": "开启",
       "Rail height": "轨道高度",
-      "Distance from wall": "离墙距离"
+      "Distance from wall": "离墙距离",
+      "Wall shelf": "墙面搁板",
+      "A board fixed on the wall on its brackets, at eye height over a worktop or anywhere: for jars, spices, utensils. Its height above the floor is that of its underside.": "用托架固定在墙上的一块板，位于台面上方齐眼高度或其他位置：放罐子、调料、厨具。其离地高度为其底面的高度。",
+      "Thickness": "厚度",
+      "Brackets": "托架"
     },
     "ja": {
       "Adjustable furniture": "サイズ可変の家具",
@@ -95,7 +111,11 @@
       "Two panels": "両開き",
       "Opened": "開き",
       "Rail height": "レールの高さ",
-      "Distance from wall": "壁からの距離"
+      "Distance from wall": "壁からの距離",
+      "Wall shelf": "壁付け棚",
+      "A board fixed on the wall on its brackets, at eye height over a worktop or anywhere: for jars, spices, utensils. Its height above the floor is that of its underside.": "ブラケットで壁に固定した板。調理台の上の目の高さなどに：瓶、スパイス、調理器具のために。床からの高さは下面までの高さです。",
+      "Thickness": "厚さ",
+      "Brackets": "ブラケット"
     },
     "ko": {
       "Adjustable furniture": "크기 조절 가구",
@@ -113,7 +133,11 @@
       "Two panels": "양개",
       "Opened": "열림",
       "Rail height": "레일 높이",
-      "Distance from wall": "벽과의 거리"
+      "Distance from wall": "벽과의 거리",
+      "Wall shelf": "벽 선반",
+      "A board fixed on the wall on its brackets, at eye height over a worktop or anywhere: for jars, spices, utensils. Its height above the floor is that of its underside.": "브래킷으로 벽에 고정한 판으로, 조리대 위 눈높이나 다른 곳에: 병, 향신료, 조리도구를 위해. 바닥에서의 높이는 아랫면까지의 높이입니다.",
+      "Thickness": "두께",
+      "Brackets": "브래킷"
     },
     "tr": {
       "Adjustable furniture": "Ayarlanabilir mobilya",
@@ -131,7 +155,11 @@
       "Two panels": "İki kanat",
       "Opened": "Açıklık",
       "Rail height": "Ray yüksekliği",
-      "Distance from wall": "Duvara uzaklık"
+      "Distance from wall": "Duvara uzaklık",
+      "Wall shelf": "Duvar rafı",
+      "A board fixed on the wall on its brackets, at eye height over a worktop or anywhere: for jars, spices, utensils. Its height above the floor is that of its underside.": "Konsolları üzerinde duvara sabitlenmiş bir tahta; tezgâhın üzerinde göz hizasında ya da başka bir yerde: kavanozlar, baharatlar, mutfak gereçleri için. Yerden yüksekliği alt yüzünün yüksekliğidir.",
+      "Thickness": "Kalınlık",
+      "Brackets": "Konsollar"
     }
   },
   "objects": [
@@ -385,6 +413,36 @@
       "side": [
         { "closed": true, "path": [[0, 0], ["depth", 0], ["depth", -2000], [0, -2000]] },
         { "repeat": { "count": 5 }, "path": [[0, "-(i + 1) * 2000 / 6"], ["depth", "-(i + 1) * 2000 / 6"]] }
+      ]
+    },
+    {
+      "kind": "furn.wallshelf",
+      "mount": {"on": "wall", "height": 1500, "measured": "bottom"},
+      "height": "max(1, thickness)",
+      "category": "kitchen",
+      "label": "Wall shelf",
+      "description": "A board fixed on the wall on its brackets, at eye height over a worktop or anywhere: for jars, spices, utensils. Its height above the floor is that of its underside.",
+      "params": [
+        {"key": "length", "label": "Length", "type": "number", "default": 1200, "unit": "length"},
+        {"key": "depth", "label": "Depth", "type": "number", "default": 200, "unit": "length"},
+        {"key": "thickness", "label": "Thickness", "type": "number", "default": 30, "unit": "length"},
+        {"key": "brackets", "label": "Brackets", "type": "number", "default": 2}
+      ],
+      "box": {"width": "length", "height": "depth"},
+      "draw": [
+        {"closed": true, "dash": [6, 4], "path": [[0, 0], ["length", 0], ["length", "depth"], [0, "depth"]]}
+      ],
+      "front": [
+        {"closed": true, "path": [[0, 0], ["length", 0], ["length", "-max(1, thickness)"], [0, "-max(1, thickness)"]]},
+        {"repeat": {"count": "min(8, max(0, round(brackets)))"}, "closed": true, "strokeWidth": 0.5, "path": [["(min(8, max(0, round(brackets))) <= 1 ? length / 2 : min(150, length / 6) + i * (length - 2 * min(150, length / 6)) / (min(8, max(0, round(brackets))) - 1)) - 10", 0], ["(min(8, max(0, round(brackets))) <= 1 ? length / 2 : min(150, length / 6) + i * (length - 2 * min(150, length / 6)) / (min(8, max(0, round(brackets))) - 1)) + 10", 0], ["(min(8, max(0, round(brackets))) <= 1 ? length / 2 : min(150, length / 6) + i * (length - 2 * min(150, length / 6)) / (min(8, max(0, round(brackets))) - 1)) + 10", "min(200, depth * 0.75)"], ["(min(8, max(0, round(brackets))) <= 1 ? length / 2 : min(150, length / 6) + i * (length - 2 * min(150, length / 6)) / (min(8, max(0, round(brackets))) - 1)) - 10", "min(200, depth * 0.75)"]]}
+      ],
+      "side": [
+        {"closed": true, "path": [[0, 0], ["depth", 0], ["depth", "-max(1, thickness)"], [0, "-max(1, thickness)"]]},
+        {"when": "min(8, max(0, round(brackets))) > 0", "closed": true, "strokeWidth": 0.5, "path": [[0, 0], ["depth * 0.8", 0], [0, "min(200, depth * 0.75)"]]}
+      ],
+      "solids": [
+        {"path": [[0, 0], ["length", 0], ["length", "depth"], [0, "depth"]], "bottom": 0, "top": "max(1, thickness)"},
+        {"repeat": {"count": "min(8, max(0, round(brackets)))"}, "path": [["(min(8, max(0, round(brackets))) <= 1 ? length / 2 : min(150, length / 6) + i * (length - 2 * min(150, length / 6)) / (min(8, max(0, round(brackets))) - 1)) - 10", 0], ["(min(8, max(0, round(brackets))) <= 1 ? length / 2 : min(150, length / 6) + i * (length - 2 * min(150, length / 6)) / (min(8, max(0, round(brackets))) - 1)) + 10", 0], ["(min(8, max(0, round(brackets))) <= 1 ? length / 2 : min(150, length / 6) + i * (length - 2 * min(150, length / 6)) / (min(8, max(0, round(brackets))) - 1)) + 10", 20], ["(min(8, max(0, round(brackets))) <= 1 ? length / 2 : min(150, length / 6) + i * (length - 2 * min(150, length / 6)) / (min(8, max(0, round(brackets))) - 1)) - 10", 20]], "upper": [["(min(8, max(0, round(brackets))) <= 1 ? length / 2 : min(150, length / 6) + i * (length - 2 * min(150, length / 6)) / (min(8, max(0, round(brackets))) - 1)) - 10", 0], ["(min(8, max(0, round(brackets))) <= 1 ? length / 2 : min(150, length / 6) + i * (length - 2 * min(150, length / 6)) / (min(8, max(0, round(brackets))) - 1)) + 10", 0], ["(min(8, max(0, round(brackets))) <= 1 ? length / 2 : min(150, length / 6) + i * (length - 2 * min(150, length / 6)) / (min(8, max(0, round(brackets))) - 1)) + 10", "depth * 0.8"], ["(min(8, max(0, round(brackets))) <= 1 ? length / 2 : min(150, length / 6) + i * (length - 2 * min(150, length / 6)) / (min(8, max(0, round(brackets))) - 1)) - 10", "depth * 0.8"]], "bottom": "-min(200, depth * 0.75)", "top": 0}
       ]
     },
     {

@@ -6,7 +6,11 @@ dist
 .DS_Store
 test-results
 playwright-report
-.claude/
+.claude/*
+# Skills meant for everyone who works on the app, with whatever agent, are kept; the rest stays local.
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/objects/
 packages/cli/npm
 packages/evals/results
 packages/bench/drawings

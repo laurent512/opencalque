@@ -1,6 +1,7 @@
 import { generateKeyBetween } from 'fractional-indexing'
 import { LAYER_COLOR } from './colors'
 import { deskDrewChair, isOrderKey, newId } from './document'
+import { withCurrentKind } from './former-kinds'
 import { applyTransform, norm, sub as minus } from './geometry'
 import { tagComponentNodes } from './tags'
 import { DEFAULT_MATERIAL } from './schema'
@@ -485,6 +486,22 @@ function withTagsPlaced(doc: Raw): Raw {
   return { ...doc, nodes }
 }
 
+/**
+ * Version 13 to 14: the sink, the hob and the dishwasher of the built-in extension are base units
+ * (`former-kinds.ts`), each given the parameters that draw it as it was drawn.
+ */
+function withKitchenUnitsMerged(doc: Raw): Raw {
+  if (!isPlain(doc.nodes)) return doc
+  let nodes: Raw | null = null
+  for (const [key, node] of Object.entries(doc.nodes)) {
+    const now = withCurrentKind(node)
+    if (now === node) continue
+    nodes ??= { ...doc.nodes }
+    nodes[key] = now
+  }
+  return nodes ? { ...doc, nodes } : doc
+}
+
 export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   (doc) => toVersion2(withoutWallTypes(doc)),
   // Version 3 brings elevations and sections (the `viewline` and `elevation` node types) and nothing that changes what was there.
@@ -510,4 +527,6 @@ export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   (doc) => doc,
   // Version 13 brings dimensions written as DIN 1356-1 has them (a `unit` of 'din'), which older versions refuse. Nothing else changes.
   (doc) => doc,
+  // Version 14: the sink, the hob and the dishwasher are base units with a sink or a hob on them, or a dishwasher behind their front.
+  withKitchenUnitsMerged,
 ]

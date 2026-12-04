@@ -97,9 +97,13 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
   const shown = wallsIn(doc, pageId).filter((wall) => shownOnPlan(doc, wall))
   const building = from ? buildingAround(shown, from) : null
   const walls = building?.walls ?? shown
+  // What stands outside belongs to the building it is nearest: a tree at the end of the garden goes
+  // with the house, a bed in another plan laid beside it on the page with that plan.
   const near = (outline: Vec2[]) => {
     const box = building && boundsOfPoints(outline)
-    return !building || !box || boundsTouch(box, building.bounds)
+    if (!building || !box) return true
+    const here = boundsApart(box, building.bounds)
+    return building.others.every((other) => here <= boundsApart(box, other))
   }
   // A ceiling over each room, as high as the highest wall, so that what is seen from inside is closed.
   const ceiling = walls.length > 0 ? Math.max(...walls.map((wall) => heightOf(doc, wall))) : DEFAULT_WALL_HEIGHT
@@ -201,40 +205,47 @@ function stairwellOf(node: NodeOf<'parametric'>, registry: Registry): { outline:
 
 /** How far apart two walls may be and still be of one building, in mm: past a gap left by mistake, short of the space between two plans. */
 const SAME_BUILDING = 300
-/** How far past its walls a building takes in what stands around it, in mm: a table on a terrace. */
-const AROUND_BUILDING = 1000
-
 /**
  * The building at `p`: the wall nearest to it, the walls that meet or nearly meet it (within 300
- * mm, their thickness aside), those that meet them, and so on, and the box round them grown by a
- * metre, within which what stands belongs to it. Plans drawn apart on one page are other buildings.
+ * mm, their thickness aside), those that meet them, and so on, with the box round them (`bounds`);
+ * and the boxes of the page's other buildings (`others`), walls that meet in the same way. Plans
+ * drawn apart on one page are other buildings.
  */
-export function buildingAround(walls: NodeOf<'wall'>[], p: Vec2): { walls: NodeOf<'wall'>[]; bounds: Bounds } | null {
+export function buildingAround(walls: NodeOf<'wall'>[], p: Vec2): { walls: NodeOf<'wall'>[]; bounds: Bounds; others: Bounds[] } | null {
   if (walls.length === 0) return null
   const reach = (wall: NodeOf<'wall'>) => wall.thickness + SAME_BUILDING
   const boxes = walls.map((wall) => {
     const r = reach(wall)
     return { minX: Math.min(wall.a.x, wall.b.x) - r, minY: Math.min(wall.a.y, wall.b.y) - r, maxX: Math.max(wall.a.x, wall.b.x) + r, maxY: Math.max(wall.a.y, wall.b.y) + r }
   })
+  /** The walls of one building, from one of them. */
+  const joined = (first: number, kept: Set<number>): number[] => {
+    const found = [first]
+    kept.add(first)
+    for (let at = 0; at < found.length; at++) {
+      const i = found[at]
+      for (let j = 0; j < walls.length; j++) {
+        if (kept.has(j) || !boundsTouch(boxes[i], boxes[j])) continue
+        if (segmentsApart(walls[i].a, walls[i].b, walls[j].a, walls[j].b) > (walls[i].thickness + walls[j].thickness) / 2 + SAME_BUILDING) continue
+        kept.add(j)
+        found.push(j)
+      }
+    }
+    return found
+  }
+  const boxOf = (found: number[]): Bounds => boundsOfPoints(found.flatMap((i) => [walls[i].a, walls[i].b]))!
   let first = 0
   for (let i = 1; i < walls.length; i++) if (distToSegment(p, walls[i].a, walls[i].b) < distToSegment(p, walls[first].a, walls[first].b)) first = i
-  const kept = new Set([first])
-  const queue = [first]
-  while (queue.length > 0) {
-    const i = queue.pop()!
-    for (let j = 0; j < walls.length; j++) {
-      if (kept.has(j) || !boundsTouch(boxes[i], boxes[j])) continue
-      if (segmentsApart(walls[i].a, walls[i].b, walls[j].a, walls[j].b) > (walls[i].thickness + walls[j].thickness) / 2 + SAME_BUILDING) continue
-      kept.add(j)
-      queue.push(j)
-    }
-  }
-  const inside = [...kept].map((i) => walls[i])
-  const box = boundsOfPoints(inside.flatMap((wall) => [wall.a, wall.b]))!
-  return {
-    walls: inside,
-    bounds: { minX: box.minX - AROUND_BUILDING, minY: box.minY - AROUND_BUILDING, maxX: box.maxX + AROUND_BUILDING, maxY: box.maxY + AROUND_BUILDING },
-  }
+  const kept = new Set<number>()
+  const inside = joined(first, kept)
+  const others: Bounds[] = []
+  for (let i = 0; i < walls.length; i++) if (!kept.has(i)) others.push(boxOf(joined(i, kept)))
+  return { walls: inside.map((i) => walls[i]), bounds: boxOf(inside), others }
+}
+
+/** How far apart two boxes are: 0 when they touch or overlap. */
+function boundsApart(a: Bounds, b: Bounds): number {
+  return Math.hypot(Math.max(0, a.minX - b.maxX, b.minX - a.maxX), Math.max(0, a.minY - b.maxY, b.minY - a.maxY))
 }
 
 /** How far apart two segments are: 0 when they cross. */

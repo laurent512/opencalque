@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { SecretStore } from './platform'
-import type { DeclarativeExtension, PaperSeries } from '@opencalque/core'
+import type { DeclarativeExtension, PaperSeries, SnapKind } from '@opencalque/core'
 import { msg } from './i18n'
 import type { Surroundings } from './surroundings'
 import { readScrollPref, readWheelSpeed, type ScrollPref } from './canvas/wheel'
@@ -34,6 +34,8 @@ export interface Prefs {
   showGrid: boolean
   snapToGrid: boolean
   snapToObjects: boolean
+  /** The kinds of object snap switched off (View › Snapping): the others are offered while snapping to objects is on. */
+  snapsOff: SnapKind[]
   /** Ortho (F8): what is drawn, moved or dragged goes only level or upright, along whichever the pointer has gone further. */
   ortho: boolean
   /** Show how far the one object selected stands from the walls around it, as dimensions to type into. */
@@ -136,6 +138,7 @@ const DEFAULTS: Prefs = {
   showGrid: true,
   snapToGrid: true,
   snapToObjects: true,
+  snapsOff: [],
   ortho: false,
   showClearances: true,
   autoRooms: true,
@@ -187,11 +190,18 @@ function load(): Prefs {
     unitChosen = stored.unit !== undefined
     const ai = { ...DEFAULTS.ai, ...stored.ai }
     for (const key of PROVIDERS) ai[key] = { ...DEFAULTS.ai[key], ...ai[key] }
-    return { ...DEFAULTS, ...stored, ai, extensions: { ...DEFAULTS.extensions, ...stored.extensions }, perspective: { ...DEFAULTS.perspective, ...stored.perspective }, scroll: readScrollPref(stored.scroll), wheelSpeed: readWheelSpeed(stored.wheelSpeed) }
+    return { ...DEFAULTS, ...stored, ai, extensions: { ...DEFAULTS.extensions, ...stored.extensions }, perspective: { ...DEFAULTS.perspective, ...stored.perspective }, scroll: readScrollPref(stored.scroll), wheelSpeed: readWheelSpeed(stored.wheelSpeed), snapsOff: readSnapsOff(stored.snapsOff) }
   } catch {
     return DEFAULTS
   }
 }
+
+/**
+ * The kinds of snap switched off, as stored: names, each once. One this version does not know
+ * switches nothing off, and is dropped when a kind is next switched (`toggleSnap`). Only types are
+ * taken from the core here, which the preferences load without.
+ */
+const readSnapsOff = (value: unknown): SnapKind[] => (Array.isArray(value) ? [...new Set(value.filter((kind): kind is SnapKind => typeof kind === 'string'))] : [])
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 

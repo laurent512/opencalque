@@ -1552,12 +1552,58 @@ export function elevationMovePatch(view: Elevation, doc: Document, registry: Reg
   return { ...moved, z: z > 0 ? z : null }
 }
 
+/** How far past the boxes of what a view draws a point still counts as in the view, in the drawing's mm. */
+const IN_VIEW_MARGIN = 200
+
+/**
+ * Where copies just pasted where their originals are (`ids`) go when they were copied from what the
+ * view draws, so that they are seen there rather than only on the plan: along the view, by what
+ * `elevationMovePatch` does, at the same height. At `at`, a point of the drawing within the view
+ * (where the pointer is, or the right-click a paste was chosen from), they are centred across on it;
+ * else, and when `at` is on the originals themselves (just clicked), they go right beside them, on
+ * their right as the view draws it, past the copies of them already pasted there, so that a unit
+ * pasted again and again makes a run of units, but never past anything else: a radiator pasted
+ * stays by the one it was copied from. Moved to a point, by whole steps of `step` (the grid's), as a
+ * drag in a view is. Null when the view does not show them all.
+ */
+export function elevationPasteOps(view: Elevation, doc: Document, registry: Registry, ids: string[], at?: Vec2, step = 0): Op[] | null {
+  const { items, walls } = layout(view, doc, registry)
+  const wanted = new Set(ids)
+  const pasted = ids.map((id) => items.find((item) => item.node.id === id))
+  if (pasted.length === 0 || pasted.some((item) => !item)) return null
+  const box = pasted.reduce<Bounds | null>((all, item) => unionBounds(all, item!.box), null)!
+  const area = [...items, ...walls].reduce<Bounds | null>((all, seen) => unionBounds(all, seen.box), null)
+  const within = (b: Bounds | null, p: Vec2, margin: number) => !!b && p.x >= b.minX - margin && p.x <= b.maxX + margin && p.y >= b.minY - margin && p.y <= b.maxY + margin
+  let along = 0
+  if (at && within(area, at, IN_VIEW_MARGIN) && !within(box, at, 0)) {
+    along = at.x - (box.minX + box.maxX) / 2
+    if (step > 0) along = Math.round(along / step) * step
+  }
+  else {
+    // Beside them, then past each copy of them already there (the same thing, as large, at the same height).
+    const width = box.maxX - box.minX
+    const same = (a: ElevationItem, b: ElevationItem) =>
+      (a.node.type === 'parametric' ? b.node.type === 'parametric' && a.node.kind === b.node.kind : b.node.type === 'instance' && a.node.component === (b.node as NodeOf<'instance'>).component) &&
+      [a.box.minY - b.box.minY, a.box.maxY - b.box.maxY, a.box.maxX - a.box.minX - (b.box.maxX - b.box.minX)].every((d) => Math.abs(d) < 0.5)
+    const copies = items.filter((item) => !wanted.has(item.node.id) && pasted.some((one) => same(one!, item)))
+    const taken = (d: number) => pasted.every((one) => copies.some((item) => Math.abs(item.box.minX - (one!.box.minX + d)) < 0.5))
+    along = width
+    for (let tries = 0; tries < 50 && taken(along); tries++) along += width
+  }
+  if (Math.abs(along) < 1e-9) return []
+  return pasted.flatMap((item): Op[] => {
+    const patch = elevationMovePatch(view, doc, registry, item!.node, along, 0)
+    return patch ? [{ op: 'update_node', id: item!.node.id, patch }] : []
+  })
+}
+
 /**
  * What raising the top of an object shown in an elevation by `dh` mm does to it, its bottom staying
  * where it is: a parametric object whose kind has a `height` (a tall unit, a door, a wall cabinet)
- * is made that much taller, and what is fixed on a wall by its centre goes up half as much; a
- * placement of a component makes the component taller, and with it every placement of it. Never
- * less than 1 mm tall. Null for what has no height to change.
+ * is made that much taller, and what is fixed on a wall by its centre goes up half as much; one
+ * whose height its kind works out from others is given what makes it so tall (`heightSet`: a range
+ * hood's chimney); a placement of a component makes the component taller, and with it every
+ * placement of it. Never less than 1 mm tall. Null for what has no height to change.
  */
 export function elevationHeightOps(doc: Document, registry: Registry, object: ElevationItem['node'], dh: number): Op[] | null {
   if (object.type === 'instance') {
@@ -1568,10 +1614,22 @@ export function elevationHeightOps(doc: Document, registry: Registry, object: El
     return [{ op: 'update_node', id: component.id, patch: { height: tidy(height) } }]
   }
   const kind = registry.parametric.get(object.kind)
-  if (!kind?.params.some((p) => p.key === 'height' && p.type === 'number')) return null
+  if (!kind) return null
+  const mount = mountOf(object, registry)
+  if (!kind.params.some((p) => p.key === 'height' && p.type === 'number')) {
+    // Its height worked out from others: what makes it so tall, by what its kind says it then is.
+    if (!kind.height || !kind.heightSet) return null
+    const props = propsInPlace(doc, object, registry)
+    const was = Number(kind.height(props)) || 0
+    const set = kind.heightSet(props, Math.max(1, tidy(was + dh)))
+    if (!set) return null
+    const patch: Record<string, unknown> = { props: { ...object.props, ...set } }
+    const now = Number(kind.height({ ...props, ...set })) || was
+    if (mount?.on === 'wall' && mount.measured !== 'bottom') patch.z = tidy((heightAboveFloor(object, registry) ?? 0) + (now - was) / 2)
+    return [{ op: 'update_node', id: object.id, patch }]
+  }
   const was = Number(propsInPlace(doc, object, registry).height) || 0
   const height = Math.max(1, tidy(was + dh))
-  const mount = mountOf(object, registry)
   // Where its height is worked out, what its kind says makes it that high (a wall cabinet no longer
   // up to the ceiling), or nothing: a tall unit of sections is as high as they are.
   const set = heightInPlace(doc, object, registry) === null ? { height } : kind.heightSet?.(registry.resolveProps(kind, object.props), height)

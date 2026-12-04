@@ -1045,9 +1045,9 @@ body > .dv-tab-ghost-drag::after {
   opacity: 0.5;
 }
 
-/* Where the row dragged would go: a line before this one, or after the last. */
-.list-row.drop-before::before,
-.list-row.drop-after::after {
+/* Where the row dragged would go: a line before this one or after it. */
+.list-row.drop-above::before,
+.list-row.drop-below::after {
   position: absolute;
   right: 0;
   left: 0;
@@ -1057,11 +1057,11 @@ body > .dv-tab-ghost-drag::after {
   content: '';
 }
 
-.list-row.drop-before::before {
+.list-row.drop-above::before {
   top: -1px;
 }
 
-.list-row.drop-after::after {
+.list-row.drop-below::after {
   bottom: -1px;
 }
 
@@ -1106,35 +1106,211 @@ body > .dv-tab-ghost-drag::after {
   right: 6px;
 }
 
-/* The switch that puts in and takes out a row of its own (a tall unit's filler), over the list. */
-/* What a list puts in by a click (a tall unit's filler): a link under its rows. */
-.list-add-link {
-  align-self: flex-start;
-  margin: 4px 12px 2px var(--inset);
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  cursor: pointer;
-}
-
-.list-add-link:hover {
-  text-decoration: underline;
-}
-
 /* A number shown, not typed: a tall unit's height, which its sections make. */
 .field > input[readonly] {
   color: var(--muted);
   font-style: italic;
 }
 
-/* What the switch made a row: said where its choice would be. */
-.list-fixed {
-  padding: 0 6px;
+/*
+ * What changes with the choice over it (a sink's width under what is on the worktop): a line down
+ * its left, in the margin, its names where the others are so that none is cut shorter.
+ */
+.field-nest {
+  margin: 0 0 2px calc(var(--inset) - 7px);
+  border-left: 2px solid var(--border);
+}
+
+.field-nest > .field {
+  padding-left: 5px;
+}
+
+/*
+ * Rows that stand one over the other (a kitchen unit's sections): a picture of them, a block for
+ * each as high as it is, the top one first; the one picked edited under it.
+ */
+.stack-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 0 4px;
+}
+
+.stack-picture {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 12px 0 var(--inset);
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--hover);
+}
+
+.stack-block {
+  position: relative;
+  display: flex;
+  flex-basis: 0;
+  align-items: center;
+  min-height: 20px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg);
+}
+
+.stack-block:hover {
+  border-color: var(--muted);
+}
+
+.stack-block.picked {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* One with no room left is drawn, faint, so that it can still be picked and taken out. */
+.stack-block.empty {
+  opacity: 0.55;
+}
+
+.stack-block.dragged {
+  opacity: 0.4;
+}
+
+/* Where a block dragged would go: a line along its top or its bottom, inside it (a block clips what goes past it). */
+.stack-block.drop-above::before,
+.stack-block.drop-below::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--accent);
+}
+
+.stack-block.drop-above::before {
+  top: 0;
+}
+
+.stack-block.drop-below::after {
+  bottom: 0;
+}
+
+/* Its grip on its left and its bin on its right, faint until the pointer is on the block. */
+.stack-grip {
+  display: flex;
+  flex: none;
+  align-self: stretch;
+  align-items: center;
+  padding: 0 1px 0 3px;
+  color: var(--muted);
+  opacity: 0.45;
+  cursor: grab;
+}
+
+.stack-block > .icon-button {
+  flex: none;
+  width: 20px;
+  height: 18px;
+  margin-right: 2px;
+  opacity: 0.45;
+}
+
+.stack-block:hover > .stack-grip,
+.stack-block:hover > .icon-button:not(:disabled) {
+  opacity: 1;
+}
+
+.stack-pick {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stack-name,
+.stack-height {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.stack-height {
+  flex: none;
+  color: var(--muted);
+}
+
+.stack-block.shared .stack-height {
+  font-style: italic;
+}
+
+.stack-head {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 12px -3px var(--inset);
+}
+
+.select.stack-add {
+  width: auto;
+  height: 22px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+
+.select.stack-add:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.stack-add-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.stack-row {
+  display: flex;
+  flex-direction: column;
+}
+
+.stack-field > .hint {
+  margin: 0 12px 0 var(--inset);
+}
+
+/* Each choice pictured as the object would be with it (a base unit's fronts); more than a few under its name, the width of the panel. */
+.field.pictured-field.wide {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.field.pictured-field.wide > span:first-child {
+  width: 100%;
+}
+
+.field.pictured-field.wide > .picture-row {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.end-picker.object-picker.front > button {
+  height: 40px;
+}
+
+.end-picker.object-picker.plan > button {
+  height: 32px;
 }
 
 /* A value worked out (a filler's height): shown where its box would be, faint, not to be typed. */
@@ -1652,6 +1828,38 @@ body.scrubbing .quick-field input[title] {
   border-top: 1px solid var(--border);
 }
 
+/* A menu inside a menu: beside its line, opened while it is pointed at or holds the focus. The menu holding it does not scroll, or it would cut it off. */
+.menu-list:has(> .menu-sub) {
+  overflow: visible;
+}
+
+.menu-sub {
+  position: relative;
+}
+
+.menu-sub > button {
+  align-items: center;
+}
+
+.menu-sublist {
+  display: none;
+  top: -7px;
+  left: 100%;
+  width: 270px;
+  overflow-y: visible;
+}
+
+.menu-sub:hover > .menu-sublist,
+.menu-sub:focus-within > .menu-sublist {
+  display: block;
+}
+
+.menu-sub:hover > button,
+.menu-sub:focus-within > button {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 /* Canvas area */
 
 .stage {
@@ -1778,6 +1986,76 @@ body.scrubbing .quick-field input[title] {
 .view-more .icon-button {
   width: 28px;
   height: 28px;
+}
+
+/* What the pointer holds to, opened by the magnet to the left of the bar, its foot level with the bar's, the bar staying open while it is. */
+.view-bar:has(.view-snaps-list) .view-more {
+  display: flex;
+}
+
+.view-snaps-list {
+  top: auto;
+  right: calc(100% + 10px);
+  bottom: 0;
+  left: auto;
+  width: 250px;
+  overflow: visible;
+}
+
+/* A bridge over the gap to the bar, so that going from the magnet to the list stays over the menu. */
+.view-snaps-list::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: 16px;
+}
+
+/* Taller than the bar in one column: in two, the switches for the grid and for objects side by side above the kinds. */
+.view-snaps-list.wide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 4px;
+  width: 470px;
+}
+
+.view-snaps-list.wide > hr {
+  grid-column: 1 / -1;
+  order: 1;
+  width: 100%;
+}
+
+.view-snaps-list.wide > .snap-kind {
+  order: 2;
+}
+
+.view-snaps-list.wide .snap-kind .menu-icon {
+  margin-left: 0;
+}
+
+/* A line of the list of snapping (the view bar's, View › Snapping): its tick, its icon, its name; the kinds of object snap set in under Snap to objects. */
+.snap-row {
+  align-items: center;
+}
+
+.snap-row .menu-check {
+  display: flex;
+  align-items: center;
+}
+
+.menu-icon {
+  flex: none;
+  margin-right: 8px;
+  opacity: 0.85;
+}
+
+.snap-kind .menu-icon {
+  margin-left: 12px;
+}
+
+.menu-list button.snap-row.faint {
+  opacity: 0.5;
 }
 
 /* A setting that is on: lit, but quieter than the tool in use. */

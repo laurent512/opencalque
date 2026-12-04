@@ -118,9 +118,9 @@ const HEADINGS: [heading: string, sections: string[]][] = [
 const SECTION_KEY = 'opencalque.librarySection'
 
 /** The size a parametric object is placed at, in the unit the user works in: its box, or its length along a wall. */
-function defaultSize(kind: ParametricKind): string {
+function defaultSize(kind: ParametricKind, given: Record<string, unknown> = {}): string {
   try {
-    const props = registry.resolveProps(kind, {})
+    const props = registry.resolveProps(kind, given)
     if (kind.box) {
       const box = kind.box.bounds(props)
       return `${formatNumber(box.right - box.left)} × ${formatNumber(box.bottom - box.top)} ${unitSuffix()}`.trim()
@@ -208,20 +208,35 @@ function Components({ libraries }: { libraries: Library[] }) {
   }
   const groups = lists.flatMap((list) => list.ids).map((id) => ({ id, name: nameOf(id) }))
 
-  // Pictures are the objects themselves, rendered the way the drawing renders them.
+  // Pictures are the objects themselves, rendered the way the drawing renders them. A kind's ready
+  // configurations (a base unit with a sink, with a hob) follow it, each under its own name.
   const objectCards = useMemo(
     () =>
-      kinds.map((kind): Card => ({
-        key: `kind ${kind.kind}`,
-        group: kind.category ?? OBJECTS,
-        parametric: true,
-        name: t(kind.label),
-        // The size it comes at; how it is placed and changed is said by its tooltip.
-        description: defaultSize(kind),
-        about: kind.description ? t(kind.description) : undefined,
-        picture: parametricPicture(kind),
-        place: (carried) => (close(), setTool('place', { type: 'parametric', kind: kind.kind, carried })),
-      })),
+      kinds.flatMap((kind): Card[] => [
+        {
+          key: `kind ${kind.kind}`,
+          group: kind.category ?? OBJECTS,
+          parametric: true,
+          name: t(kind.label),
+          // The size it comes at; how it is placed and changed is said by its tooltip.
+          description: defaultSize(kind),
+          about: kind.description ? t(kind.description) : undefined,
+          picture: parametricPicture(kind),
+          place: (carried) => (close(), setTool('place', { type: 'parametric', kind: kind.kind, carried })),
+        },
+        ...(kind.models ?? []).map(
+          (model): Card => ({
+            key: `model ${model.id}`,
+            group: kind.category ?? OBJECTS,
+            parametric: true,
+            name: t(model.label),
+            description: defaultSize(kind, model.props),
+            about: model.description ? t(model.description) : undefined,
+            picture: parametricPicture(kind, model.props),
+            place: (carried) => (close(), setTool('place', { type: 'parametric', kind: kind.kind, props: model.props, carried })),
+          }),
+        ),
+      ]),
     [version, lengthUnit],
   )
   // Tables of quantities, which count what the drawing holds and stay up to date.

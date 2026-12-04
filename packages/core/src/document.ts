@@ -1,6 +1,7 @@
 import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing'
 import { host } from './host'
 import { pictureOfFill } from './pattern-families'
+import { baseUnitOf14 } from './former-kinds'
 import { FORMAT, FORMAT_VERSION, type ContainerNode, type Document, type DrawingSettings, type Layer, type Node } from './schema'
 
 export function newId(prefix = 'n'): string {
@@ -239,12 +240,12 @@ export function serializeDocument(doc: Document): string {
   const assets = Object.fromEntries(Object.entries(doc.assets ?? {}).filter(([id]) => used.has(id)))
   const { assets: _, ...rest } = doc
   // A drawing says the oldest version that knows all it holds, so that older versions of the app
-  // still open it: 13 with a dimension written as DIN 1356-1 has it (2.12), 12 with a sun's shade shorter than a quarter of the real sun's (2.10), 11 with a tag (an instance of an object, 2.9), 10 with a material of id "default", which an older one would give the walls of none (2.5), 9 with a pattern of a picture (2.5), which an older one would drop on saving, 8 with a sun (2.4), 7 with a spline pulled by its points (2.3), 6 with a viewpoint or an elevation (2.2; from 1.9 to 2.1 an elevation was the
+  // still open it: 14 with a base unit holding a sink, a hob, a dishwasher or nothing under its worktop (2.13), 13 with a dimension written as DIN 1356-1 has it (2.12), 12 with a sun's shade shorter than a quarter of the real sun's (2.10), 11 with a tag (an instance of an object, 2.9), 10 with a material of id "default", which an older one would give the walls of none (2.5), 9 with a pattern of a picture (2.5), which an older one would drop on saving, 8 with a sun (2.4), 7 with a spline pulled by its points (2.3), 6 with a viewpoint or an elevation (2.2; from 1.9 to 2.1 an elevation was the
   // view of a line of its own, which they would misread), 5 with a desk that an older version would
   // draw with an office chair (1.12), 4 with a link (1.10), else 2 (1.2).
   const nodes = Object.values(doc.nodes)
   const din = nodes.some((n) => (n.type === 'dimension' || n.type === 'radialDimension' || n.type === 'angleDimension' || n.type === 'autodimensions') && n.unit === 'din') || Object.values(doc.dimensionStyles ?? {}).some((style) => style.unit === 'din')
-  const needed = din ? 13 : nodes.some((n) => n.type === 'sun' && n.reach !== undefined && n.reach < 0.25) ? 12 : nodes.some((n) => (n.type === 'instance' && n.of !== undefined) || n.type === 'radialDimension' || n.type === 'angleDimension' || n.type === 'construction') ? 11 : doc.materials?.default ? 10 : pictured.length > 0 ? 9 : nodes.some((n) => n.type === 'sun') ? 8 : nodes.some((n) => n.type === 'polyline' && n.smooth === 'spline') ? 7 : nodes.some((n) => n.type === 'camera' || n.type === 'elevation') ? 6 : nodes.some(deskDrewChair) ? 5 : nodes.some((n) => n.type === 'link') ? 4 : 2
+  const needed = nodes.some(baseUnitOf14) ? 14 : din ? 13 : nodes.some((n) => n.type === 'sun' && n.reach !== undefined && n.reach < 0.25) ? 12 : nodes.some((n) => (n.type === 'instance' && n.of !== undefined) || n.type === 'radialDimension' || n.type === 'angleDimension' || n.type === 'construction') ? 11 : doc.materials?.default ? 10 : pictured.length > 0 ? 9 : nodes.some((n) => n.type === 'sun') ? 8 : nodes.some((n) => n.type === 'polyline' && n.smooth === 'spline') ? 7 : nodes.some((n) => n.type === 'camera' || n.type === 'elevation') ? 6 : nodes.some(deskDrewChair) ? 5 : nodes.some((n) => n.type === 'link') ? 4 : 2
   const version = Math.min(doc.version, needed)
   return JSON.stringify(used.size > 0 ? { ...rest, version, assets } : { ...rest, version }, null, 2) + '\n'
 }

@@ -19,6 +19,7 @@ pnpm bench        # drags replayed on plans made for it and on drawings in packa
 pnpm schema       # regenerate schema/*.json after changing packages/core/src/schema.ts
 pnpm rooms:gallery # draw the plans rooms are tested on, to look them over
 pnpm warehouse && pnpm warehouse:gallery # regenerate the bundled component libraries, then draw every symbol on one page
+pnpm objects <kind> # an object's plan, elevations and 3D side by side at several sizes, as PNGs to look at (--props, --all)
 pnpm package:npm  # the CLI and MCP server as the npm package `opencalque`, in packages/cli/npm (a version tag publishes it)
 pnpm evals        # requests run through the assistant and the MCP server against a real model, graded (ANTHROPIC_API_KEY; costs tokens; --list, --repeat, --surface both)
 ```
@@ -45,6 +46,7 @@ The owner works at the computer tests run on: no test may put a window in front 
 - Anything only the desktop app can do goes through an optional capability on `Platform` and is checked for (`platform.claudeCli`), so the web build keeps working.
 - Every user-triggerable action is a command in `apps/web/src/commands.ts`. Do not add keyboard handling elsewhere (the canvas keeps only Escape, Enter and Space).
 - What a tool does on the canvas is a gesture in `apps/web/src/canvas/gestures/` (`PRESSES`, `MOVES`, `RELEASES` in `index.ts`); `CanvasView.tsx` only dispatches. The windows over the editor and the toast are `useWindows` (`windows.ts`), the extensions in use `registry` and `useExtensions` (`extensions.ts`); neither belongs in the store.
+- An object that ships is drawn to the standard of `.claude/skills/objects/SKILL.md` in all three of its views (plan, elevations, 3D), and looked at with `pnpm objects` at several sizes before it ships; `packages/warehouse/test/views.test.ts` holds the views to one another.
 - Every object that ships either goes against walls (`mount`, its back at its own Y = 0) or is listed in `packages/warehouse/test/walls.test.ts` with why it does not; decide it for each new one. What should go against walls must be a parametric object: a library component cannot.
 - New object types should be parametric objects unless they need custom editing behaviour. Write them as data in `packages/warehouse/extensions` (listed in `packages/warehouse/src/index.ts`) when expressions can describe the geometry, else in code in `packages/ext-architecture`. What ships is part of the app, always loaded (`SHIPPED` in `apps/web/src/extensions.ts`), never presented as an extension to install or switch off: to the owner, an extension changes how the app works, and objects that are good to have are simply there. Never make the app download and run extension code.
 - Read a drawing for AI or tooling purposes with `withoutAssets(doc)`: assets are megabytes of base64.

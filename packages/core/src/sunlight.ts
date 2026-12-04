@@ -151,6 +151,8 @@ function hull(points: Path): Path {
  * falls. Sweeping its foot to the top's height would cast a gable's eaves as high as its ridge.
  */
 function sweep(solid: Caster, push: Vec2): Path[] {
+  // A convex stack: the hull of where each of its rings falls, as for one slab that narrows.
+  if (solid.rings) return [hull(solid.rings.flatMap(({ at, z }) => moved(toPath(at), { x: push.x * Math.max(0, z), y: push.y * Math.max(0, z) })))]
   const bottom = Math.max(0, solid.bottom)
   const low = { x: push.x * bottom, y: push.y * bottom }
   const high = { x: push.x * solid.top, y: push.y * solid.top }
@@ -345,8 +347,12 @@ export function onlySunsMoved(before: Document['nodes'], after: Document['nodes'
   return keys.every((id) => before[id] === after[id] || (free(after[id].type) && free(before[id]?.type)))
 }
 
-/** What casts shade, as the shade needs it: where it stands, how high, and what it is. */
-export type Caster = Pick<Solid, 'outline' | 'upper' | 'bottom' | 'top' | 'role'>
+/**
+ * What casts shade, as the shade needs it: where it stands, how high, and what it is. `rings`, for
+ * slabs of one object stacked into a convex whole (a round crown in slices, `stacked`): each ring
+ * of the stack and its height, cast as one.
+ */
+export type Caster = Pick<Solid, 'outline' | 'upper' | 'bottom' | 'top' | 'role'> & { rings?: { at: Vec2[]; z: number }[] }
 
 /**
  * All the shade of a plan is worked out from, as plain numbers: what casts it (no glass, nothing
@@ -376,14 +382,72 @@ function inputOf(solids: Solid[], doc: Document, registry: Registry): ShadeInput
       if (is === undefined) openings.set(node, (is = openingSpan(node, registry) !== null))
       return is
     }
-    const pick = ({ outline, upper, bottom, top, role }: Solid): Caster => (upper ? { outline, upper, bottom, top, role } : { outline, bottom, top, role })
     input = {
-      casting: solids.filter((solid) => solid.role !== 'glass' && solid.top > 0 && !opening(solid.node)).slice(0, MOST_SHADING).map(pick),
+      casting: stacked(solids.filter((solid) => solid.role !== 'glass' && solid.top > 0 && !opening(solid.node)).slice(0, MOST_SHADING)),
       ceilings: solids.filter((solid) => solid.role === 'ceiling').map(({ outline, bottom }) => ({ outline, bottom })),
     }
     inputs.set(solids, input)
   }
   return input
+}
+
+const pick = ({ outline, upper, bottom, top, role }: Solid): Caster => (upper ? { outline, upper, bottom, top, role } : { outline, bottom, top, role })
+
+/** How far apart, in mm, the top of a slab and the foot of the next may be and still be one stack. */
+const STACKED = 0.5
+
+/** Whether `next` stands on `slab` as the next slice of one object: its foot the top of the one under it, point for point. */
+function continues(slab: Solid, next: Solid): boolean {
+  const top = slab.upper ?? slab.outline
+  if (slab.node !== next.node || slab.role !== 'object' || next.role !== 'object' || slab.holes?.length || next.holes?.length) return false
+  if (Math.abs(slab.top - next.bottom) > STACKED || top.length !== next.outline.length || top.length < 3) return false
+  return top.every((p, i) => Math.abs(p.x - next.outline[i].x) <= STACKED && Math.abs(p.y - next.outline[i].y) <= STACKED)
+}
+
+/**
+ * Whether the rings of a stack, each at its height, make a convex whole: each ring convex, and each
+ * one, point for point, as far out from its middle as the line from the ring under it to the ring
+ * over it, or further (it bulges, it has no waist). The shade of a convex whole is the hull of
+ * where its rings fall.
+ */
+function convexStack(rings: { at: Vec2[]; z: number }[]): boolean {
+  if (!rings.every((ring) => convex(toPath(ring.at)))) return false
+  for (let k = 1; k < rings.length - 1; k++) {
+    const [below, ring, above] = [rings[k - 1], rings[k], rings[k + 1]]
+    const t = above.z > below.z ? (ring.z - below.z) / (above.z - below.z) : 0
+    const middle = middleOf(ring.at)
+    for (let i = 0; i < ring.at.length; i++) {
+      const [p, q] = [below.at[i], above.at[i]]
+      const between = { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t }
+      if (Math.hypot(ring.at[i].x - middle.x, ring.at[i].y - middle.y) < Math.hypot(between.x - middle.x, between.y - middle.y) - STACKED) return false
+    }
+  }
+  return true
+}
+
+/**
+ * What casts shade, the slabs of one object stacked each on the last (a round crown in slices, a
+ * column narrowing) cast as one where together they are convex: one outline swept instead of one
+ * for each slice, for the same shade. A tree's crown of nine clumps in eight slices each was 72
+ * outlines to unite, and a garden of trees took four times as long to shade.
+ */
+function stacked(solids: Solid[]): Caster[] {
+  const out: Caster[] = []
+  let run: Solid[] = []
+  const flush = () => {
+    const rings = run.length > 1 ? [{ at: run[0].outline, z: run[0].bottom }, ...run.map((slab) => ({ at: slab.upper ?? slab.outline, z: slab.top }))] : null
+    if (rings && convexStack(rings)) {
+      const [first, last] = [run[0], run[run.length - 1]]
+      out.push({ outline: first.outline, upper: last.upper ?? last.outline, bottom: first.bottom, top: last.top, role: first.role, rings })
+    } else out.push(...run.map(pick))
+    run = []
+  }
+  for (const solid of solids) {
+    if (run.length > 0 && !continues(run[run.length - 1], solid)) flush()
+    run.push(solid)
+  }
+  flush()
+  return out
 }
 
 /** The shades worked out from each input, by the way to the sun (`shadeKey`); the latest few. */

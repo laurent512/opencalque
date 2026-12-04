@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
 import electrical from '../../warehouse/extensions/electrical.json'
-import { applyOps, childrenOf, createDocument, declarativeExtension, elevationItemAt, nodePrimitives, shownInElevations, Registry, transformOps, viewOfFace, wallFaceAt, type Document, type NodeOf, type Op, type Primitive } from '../src'
+import { asBaseUnit, applyOps, childrenOf, createDocument, declarativeExtension, elevationItemAt, nodePrimitives, shownInElevations, Registry, transformOps, viewOfFace, wallFaceAt, type Document, type NodeOf, type Op, type Primitive } from '../src'
 import { viewNodes } from './view-nodes'
 
 /*
@@ -76,7 +76,7 @@ const pentagonDoc = (): Document =>
 describe('a view across a room with no square corner', () => {
   it('hides a cooktop behind the wall at a sharp angle, which the line of sight reaches first', () => {
     // A cooktop in the corner of 64°, against the bottom wall.
-    const doc = add(pentagonDoc(), { type: 'parametric', id: 'hob', kind: 'arch.hob', props: {}, x: 1145.1, y: 317.61, rotation: 200.329333 })
+    const doc = add(pentagonDoc(), { type: 'parametric', id: 'hob', ...asBaseUnit('arch.hob', {}), x: 1145.1, y: 317.61, rotation: 200.329333 })
     const all = boxes(drawn(doc))
     const hob = all.find(standing)!
     expect(hob).toBeDefined()
@@ -101,7 +101,7 @@ describe('a view across a room with no square corner', () => {
   })
 
   it('without its walls, shows the whole face: no wall drawn at all, and the cooktop behind the wall now seen', () => {
-    const doc = applyOps(add(pentagonDoc(), { type: 'parametric', id: 'hob', kind: 'arch.hob', props: {}, x: 1145.1, y: 317.61, rotation: 200.329333 }), [{ op: 'update_node', id: 'vv', patch: { walls: false } }])
+    const doc = applyOps(add(pentagonDoc(), { type: 'parametric', id: 'hob', ...asBaseUnit('arch.hob', {}), x: 1145.1, y: 317.61, rotation: 200.329333 }), [{ op: 'update_node', id: 'vv', patch: { walls: false } }])
     const all = boxes(drawn(doc))
     expect(ways(all)).toEqual([])
     const face = all.find(seenSurface)!
@@ -164,7 +164,7 @@ describe('a view across a room with no square corner', () => {
 
 describe('a view of a plan turned', () => {
   it('is the same view, whichever way the plan and its line are turned', () => {
-    const doc = add(pentagonDoc(), { type: 'parametric', id: 'hob', kind: 'arch.hob', props: {}, x: 1145.1, y: 317.61, rotation: 200.329333 }, { type: 'parametric', id: 'c', kind: 'arch.wallcabinet', props: {}, x: 2176.58, y: 699.76, rotation: 200.329333, z: 950 })
+    const doc = add(pentagonDoc(), { type: 'parametric', id: 'hob', ...asBaseUnit('arch.hob', {}), x: 1145.1, y: 317.61, rotation: 200.329333 }, { type: 'parametric', id: 'c', kind: 'arch.wallcabinet', props: {}, x: 2176.58, y: 699.76, rotation: 200.329333, z: 950 })
     // Each box where it is from the point the view is drawn from, in the order painted.
     const seen = (d: Document) => {
       const view = d.nodes.vv as NodeOf<'elevation'>

@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { canvas, choose, drawing, drawingOnScreen, failOnErrors, openEditor, pickIn, recordSaves, startWith } from './support'
+import { canvas, choose, drawing, drawingOnScreen, failOnErrors, objectRows, openEditor, pickIn, recordSaves, startWith } from './support'
 
 /*
- * A tall unit made of sections: edited as a list in Properties, and by the lines between its
- * sections where an elevation draws it.
+ * A tall unit made of sections: edited in Properties as a picture of them, and by the lines between
+ * its sections where an elevation draws it.
  */
 failOnErrors()
 
@@ -12,89 +12,146 @@ const plan = drawing(
   {
     n: { id: 'n', type: 'wall', parent: 'page_1', order: 'a1', a: { x: 0, y: 0 }, b: { x: 5000, y: 0 }, thickness: 200 },
     t: { id: 't', type: 'parametric', parent: 'page_1', order: 'a2', kind: 'arch.tallunit', props: {}, x: 3000, y: 100 },
+    h: { id: 'h', type: 'parametric', parent: 'page_1', order: 'a5', kind: 'arch.hob', props: {}, x: 1000, y: 100 },
     v: { id: 'v', type: 'viewline', parent: 'page_1', order: 'a3', a: { x: 100, y: 1100 }, b: { x: 4900, y: 1100 }, depth: 1000 },
     vv: { id: 'vv', type: 'elevation', parent: 'page_1', order: 'a4', line: 'v', x: 100, y: 4000 },
   },
   { version: 3 },
 )
 
-/** The sections of the tall unit as the drawing is saved. */
-async function savedSections(page: Page): Promise<{ type: string; height: number }[]> {
+/** The sections of the tall unit (or of another object) as the drawing is saved. */
+async function savedSections(page: Page, id = 't'): Promise<{ type: string; height: number }[] | undefined> {
   const before = await page.evaluate(() => (window as any).saves.length)
   await page.keyboard.press('Control+s')
   await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(before + 1)
-  return JSON.parse(await page.evaluate(() => (window as any).saves.at(-1))).nodes.t.props.sections
+  return JSON.parse(await page.evaluate(() => (window as any).saves.at(-1))).nodes[id].props.sections
 }
 
-test('a tall unit’s sections are a list in Properties, as they stand: its Contents first, then each changed, one added on top and dragged into place', async ({ page }) => {
+/** The sections of the unit selected as Properties pictures them, the top one first; the one picked edited under them. */
+function stackOf(page: Page) {
+  const stack = page.locator('.stack-field')
+  const editor = stack.locator('.stack-row')
+  return {
+    stack,
+    blocks: stack.locator('.stack-block'),
+    /** The block shown at `place`, clicked to edit it. */
+    pick: (place: number) => stack.locator('.stack-block').nth(place).locator('.stack-pick'),
+    editor,
+    input: (name: string) => editor.locator('.field', { has: page.locator(`span:text-is("${name}")`) }).locator('input'),
+    choice: (name: string) => editor.locator('.field', { has: page.locator(`span:text-is("${name}")`) }).locator('.select'),
+  }
+}
+
+test('a tall unit’s sections are a picture in Properties, as they stand: its Contents first, then each picked and changed, one added on top and moved into place, and its Contents chosen again', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)
   await openEditor(page)
   await choose(page, () => page.keyboard.press('Control+o'), 'kitchen.opencalque', plan)
   const onScreen = await drawingOnScreen(page)
   await page.mouse.click(...onScreen(3300, 400))
-  const list = page.locator('.list-field')
-  const rows = list.locator('.list-row')
-  const input = (row: number, name: string) => rows.nth(row).locator('.field', { has: page.locator(`span:text-is("${name}")`) }).locator('input')
-  // Those its Contents says, the top one first: a door as high as the others leave, the microwave, the oven, a door.
-  await expect(rows).toHaveCount(4)
-  await expect(rows.nth(0).locator('.select')).toHaveText('Door')
-  await expect(input(0, 'Height')).toHaveValue('315')
-  await expect(rows.nth(1).locator('.select')).toHaveText('Microwave')
+  const { stack, blocks, pick, editor, input, choice } = stackOf(page)
+  // Those its Contents says, the top one first: a door sharing what the others leave, the microwave, the oven, a door.
+  await expect(blocks).toHaveCount(4)
+  await expect(blocks.nth(0)).toContainText('Door')
+  await expect(blocks.nth(0)).toContainText('auto · 315 mm')
+  await expect(blocks.nth(1)).toContainText('Microwave')
+  // Its Contents, each pictured: the one it has lit.
   const contents = page.locator('.field', { has: page.locator('span:text-is("Contents")') })
-  await expect(contents).toHaveCount(1)
-  // The bottom one made a drawer 72 cm high: they are its own now, and Contents goes.
-  await pickIn(page, rows.nth(3).locator('.select'), 'Drawer')
-  await expect(contents).toHaveCount(0)
+  await expect(contents.getByRole('radio', { name: 'Oven and microwave' })).toHaveAttribute('aria-checked', 'true')
+  // Nothing picked, nothing edited.
+  await expect(editor).toHaveCount(0)
+  // The bottom one picked and made a drawer: they are its own now, and no Contents is lit.
+  await pick(3).click()
+  await pickIn(page, choice('Section'), 'Drawer')
+  await expect(contents.getByRole('radio', { checked: true })).toHaveCount(0)
   // Chosen, it is made a drawer's usual height, then the height typed.
-  await expect(input(3, 'Height')).toHaveValue('240')
-  await input(3, 'Height').fill('720')
-  await input(3, 'Height').press('Enter')
-  // One added, on top; made an open niche 280 high.
-  await list.getByRole('button', { name: 'Add a section' }).click()
-  await expect(rows).toHaveCount(5)
-  await pickIn(page, rows.nth(0).locator('.select'), 'Open')
-  await expect(input(0, 'Height')).toHaveValue('380')
-  await input(0, 'Height').fill('280')
-  await input(0, 'Height').press('Enter')
-  // Dragged by its grip onto the lower half of the microwave: it goes under it, over the oven.
-  const [grip, target] = [(await rows.nth(0).locator('.list-grip').boundingBox())!, (await rows.nth(2).boundingBox())!]
+  await expect(input('Height')).toHaveValue('240')
+  await input('Height').fill('720')
+  await input('Height').press('Enter')
+  // One added, on top, and picked; made 280 high, then dragged by its grip onto the lower half of
+  // the microwave: it goes under it, over the oven, still picked.
+  await pickIn(page, stack.locator('.stack-add'), 'Open')
+  await expect(blocks).toHaveCount(5)
+  await expect(pick(0)).toHaveAttribute('aria-pressed', 'true')
+  await expect(input('Height')).toHaveValue('380')
+  await input('Height').fill('280')
+  await input('Height').press('Enter')
+  const [grip, target] = [(await blocks.nth(0).locator('.stack-grip').boundingBox())!, (await blocks.nth(2).boundingBox())!]
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
   await page.mouse.down()
-  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + 10, { steps: 3 })
-  await page.mouse.move(target.x + 40, target.y + target.height * 0.8, { steps: 5 })
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + 6, { steps: 3 })
+  // Over the top of the block under it, it would stay where it is: no line says it would go there.
+  const next = (await blocks.nth(1).boundingBox())!
+  await page.mouse.move(next.x + 60, next.y + next.height * 0.25, { steps: 3 })
+  await expect(stack.locator('.drop-above, .drop-below')).toHaveCount(0)
+  await page.mouse.move(target.x + 60, target.y + target.height * 0.8, { steps: 5 })
+  await expect(blocks.nth(2)).toHaveClass(/drop-below/)
   await page.mouse.up()
-  await expect(rows.nth(2).locator('.select')).toHaveText('Open')
-  // As high as its sections, its height shown, not typed; a filler is not one of the choices.
+  await expect(blocks.nth(2)).toContainText('Open')
+  await expect(pick(2)).toHaveAttribute('aria-pressed', 'true')
+  // The door at the top shares what is left: the unit is as high as it says, which may be typed.
   const height = page.locator('.field-pair', { has: page.locator('.field-pair-name:text-is("W, D, H")') }).locator('input').nth(2)
+  await expect(height).toHaveValue('2150')
+  await expect(height).not.toHaveAttribute('readonly', '')
+  // Given a height, as every other: the unit is as high as its sections, shown, not typed.
+  await pick(0).click()
+  await input('Height').fill('315')
+  await input('Height').press('Enter')
   await expect(height).toHaveValue('2400')
   await expect(height).toHaveAttribute('readonly', '')
-  await rows.nth(1).locator('.select').click()
-  await expect(page.getByRole('listbox').getByRole('option', { name: 'Filler', exact: true })).toHaveCount(0)
-  await page.keyboard.press('Escape')
-  // The link under the list puts a filler on top: the unit goes up to the ceiling (2500), the filler as high as what the others leave.
-  const filler = list.getByRole('button', { name: 'Add a full-height filler' })
-  await filler.click()
-  await expect(filler).toHaveCount(0)
-  await expect(rows).toHaveCount(6)
-  await expect(rows.nth(0).locator('.list-fixed')).toHaveText('Filler')
-  await expect(rows.nth(0).locator('.list-auto')).toHaveText('100 mm')
+  // A filler added on top: the unit goes up to the ceiling (2500), the filler as high as what the others leave.
+  await pickIn(page, stack.locator('.stack-add'), 'Filler')
+  await expect(blocks).toHaveCount(6)
+  await expect(blocks.nth(0)).toContainText('Filler')
+  await expect(blocks.nth(0)).toContainText('auto · 100 mm')
   await expect(height).toHaveValue('2500')
-  expect(await savedSections(page)).toEqual([
+  expect(await savedSections(page)).toMatchObject([
     { type: 'Drawer', height: 720 },
     { type: 'Oven', height: 595 },
     { type: 'Open', height: 280 },
     { type: 'Microwave', height: 390 },
     { type: 'Door', height: 315 },
-    { type: 'Filler', height: 720 },
+    { type: 'Filler' },
   ])
-  // Taken out by its cross, the link comes back.
-  await rows.nth(0).getByRole('button', { name: 'Remove' }).click()
-  await expect(filler).toBeVisible()
-  await expect(rows).toHaveCount(5)
+  // Taken out by the bin on its right, the picture holds five again.
+  await blocks.nth(0).getByRole('button', { name: 'Remove' }).click()
+  await expect(blocks).toHaveCount(5)
+  // A Contents chosen again takes its own sections out: a door, the oven, the doors at the top.
+  await contents.getByRole('radio', { name: 'Oven', exact: true }).click()
+  await expect(blocks).toHaveCount(3)
+  await expect(blocks.nth(1)).toContainText('Oven')
+  expect(await savedSections(page)).toBeUndefined()
 })
 
-test('the line between two sections of a tall unit is dragged up and down in an elevation', async ({ page }) => {
+test('a base unit with a hob, a hob of format 3 opened, is made of sections too, from what its Fronts says', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'kitchen.opencalque', plan)
+  const onScreen = await drawingOnScreen(page)
+  await page.mouse.click(...onScreen(1300, 400))
+  const { blocks, pick, choice } = stackOf(page)
+  // Its fronts pictured under their heading, which names them.
+  const fronts = page.getByRole('radiogroup', { name: 'Fronts' })
+  // An oven over a drawer, the top one first.
+  await expect(fronts.getByRole('radio', { name: 'Oven', exact: true })).toHaveAttribute('aria-checked', 'true')
+  await expect(blocks).toHaveCount(2)
+  await expect(blocks.nth(0)).toContainText('Oven')
+  // The drawer made an open niche, sharing what the oven leaves as it did: its own sections, no Fronts lit.
+  await pick(1).click()
+  await pickIn(page, choice('Section'), 'Open')
+  await expect(fronts.getByRole('radio', { checked: true })).toHaveCount(0)
+  expect(await savedSections(page, 'h')).toMatchObject([
+    { type: 'Open', height: 0 },
+    { type: 'Oven', height: 595 },
+  ])
+  // Nothing under it: no unit, and no sections to show.
+  await fronts.getByRole('radio', { name: 'Nothing under it' }).click()
+  await expect(blocks).toHaveCount(0)
+  expect(await savedSections(page, 'h')).toBeUndefined()
+})
+
+test('the line between two sections of a tall unit is dragged up and down in an elevation, an oven over it moved whole', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)
   await openEditor(page)
@@ -108,6 +165,42 @@ test('the line between two sections of a tall unit is dragged up and down in an 
   await page.mouse.down()
   await page.mouse.move(...onScreen(3300, 4000 - 1050), { steps: 5 })
   await page.mouse.up()
-  // Taken up 200 mm, by whole steps of the grid: the doors under it 950, the oven over it 395, its top where it was.
-  expect((await savedSections(page)).map((row) => row.height)).toEqual([950, 395, 390, 315])
+  // Taken up 200 mm, by whole steps of the grid: the doors under it 950, the oven and the microwave
+  // over it go up as they are, the doors at the top 200 lower, its top where it was.
+  expect((await savedSections(page))!.map((row) => row.height)).toEqual([950, 595, 390, 115])
+})
+
+test('a unit copied where an elevation draws it is pasted in that view, beside it while the pointer is on it, the next beside that one, then where the pointer is', { tag: '@clipboard' }, async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'kitchen.opencalque', plan)
+  const onScreen = await drawingOnScreen(page)
+  // Selected on the plan, which opens the view that shows it; then picked in the elevation, where it is drawn from x = 3000 to 3600.
+  await page.mouse.click(...onScreen(3300, 400))
+  await page.mouse.click(...onScreen(3300, 4000 - 1500))
+  const objects = objectRows(page)
+  const count = await objects.count()
+  await page.keyboard.press('Control+c')
+  await page.keyboard.press('Control+v')
+  await expect(objects).toHaveCount(count + 1)
+  await page.keyboard.press('Control+v')
+  await expect(objects).toHaveCount(count + 2)
+  // The pointer taken to the left of the view: the next is pasted there, centred on it.
+  await page.mouse.move(...onScreen(1500, 4000 - 1000))
+  await page.keyboard.press('Control+v')
+  await expect(objects).toHaveCount(count + 3)
+  const before = await page.evaluate(() => (window as any).saves.length)
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBeGreaterThan(before)
+  const nodes = Object.values(JSON.parse(await page.evaluate(() => (window as any).saves.at(-1))).nodes) as { kind?: string; x: number; y: number }[]
+  // Along the wall, against it: the one where the pointer was, from 1200; the original and the two beside it, 3000, 3600, 4200.
+  const units = nodes.filter((node) => node.kind === 'arch.tallunit').map((node) => [node.x, node.y])
+  expect(units.sort((p, q) => p[0] - q[0])).toEqual([
+    [1200, 100],
+    [3000, 100],
+    [3600, 100],
+    [4200, 100],
+  ])
 })

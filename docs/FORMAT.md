@@ -59,6 +59,8 @@ From 1.0 on:
 
 Format version 13 (2.12) lets a dimension be written as DIN 1356-1 has it (`unit` 'din': 2,01⁵, 36⁵): a drawing with such a dimension or dimension style is saved as version 13, which 2.11 and earlier refuse to open, saying so; one without stays of the version it needs.
 
+Format version 14 (2.13) makes the sink, the hob and the dishwasher base units (`arch.baseunit`): `top` 'Sink' or 'Hob' puts one on the worktop, `sinkWidth` or `hobWidth` its width, `align` and `inset` where it sits along the unit, and `fronts` 'Dishwasher' (or a section of that type) a dishwasher under it. Drawings of earlier versions are converted as they open, and an `add_node` of `arch.sink`, `arch.hob` or `arch.dishwasher` given to `applyEdit` adds the base unit that draws it, so that operations written before still work. A drawing with such a unit is saved as version 14, which 2.12 and earlier refuse to open, saying so.
+
 Format version 12 (2.10) lets a sun's shade be shorter than a quarter of the real sun's, down to none (`reach` from 0): a drawing with such a sun is saved as version 12, which 2.9 and earlier refuse to open, saying so; one without stays of the version it needs.
 
 Format version 11 (2.9) makes the tag of a door or a window an object of its own (a component placed with `of`, the id of what it is the tag of), which 2.8 drew as part of the door (`tag`): a drawing with a tag is saved as version 11, which 2.8 and earlier refuse to open, saying so, and a drawing of 2.8 opens with each tag where it was drawn, the mark of each door or window (`mark`) its name.

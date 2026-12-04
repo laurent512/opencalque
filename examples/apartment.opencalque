@@ -1,7 +1,7 @@
 {
   "format": "opencalque",
-  "version": 2,
-  "id": "doc_u66gmif8ym",
+  "version": 14,
+  "id": "doc_bt9cbj241b",
   "name": "Apartment",
   "unit": "mm",
   "layers": {
@@ -36,8 +36,8 @@
       "order": "a0",
       "type": "page"
     },
-    "n_0fdcrg8449": {
-      "id": "n_0fdcrg8449",
+    "n_miqgy0cr4q": {
+      "id": "n_miqgy0cr4q",
       "name": "Ground floor",
       "parent": "page_1",
       "order": "a0",
@@ -52,8 +52,8 @@
         "number": "{page-number} / {pages}"
       }
     },
-    "n_s8z4zjx27l": {
-      "id": "n_s8z4zjx27l",
+    "n_vkb2y3zw0a": {
+      "id": "n_vkb2y3zw0a",
       "parent": "page_1",
       "order": "a1",
       "layer": "layer_1",
@@ -68,8 +68,8 @@
       },
       "thickness": 250
     },
-    "n_w8yviaglki": {
-      "id": "n_w8yviaglki",
+    "n_w70bnki52f": {
+      "id": "n_w70bnki52f",
       "parent": "page_1",
       "order": "a2",
       "layer": "layer_1",
@@ -84,8 +84,8 @@
       },
       "thickness": 250
     },
-    "n_f3f50u9h1q": {
-      "id": "n_f3f50u9h1q",
+    "n_jdebitu3hl": {
+      "id": "n_jdebitu3hl",
       "parent": "page_1",
       "order": "a3",
       "layer": "layer_1",
@@ -100,8 +100,8 @@
       },
       "thickness": 250
     },
-    "n_lzwwhtzb2y": {
-      "id": "n_lzwwhtzb2y",
+    "n_s8qlyppiud": {
+      "id": "n_s8qlyppiud",
       "parent": "page_1",
       "order": "a4",
       "layer": "layer_1",
@@ -116,8 +116,8 @@
       },
       "thickness": 250
     },
-    "n_g0yprli85y": {
-      "id": "n_g0yprli85y",
+    "n_b0qpdq0pm0": {
+      "id": "n_b0qpdq0pm0",
       "parent": "page_1",
       "order": "a5",
       "layer": "layer_1",
@@ -132,8 +132,8 @@
       },
       "thickness": 100
     },
-    "n_p9tf4u3987": {
-      "id": "n_p9tf4u3987",
+    "n_1nynt44e4o": {
+      "id": "n_1nynt44e4o",
       "parent": "page_1",
       "order": "a6",
       "layer": "layer_1",
@@ -148,8 +148,8 @@
       },
       "thickness": 100
     },
-    "n_z3x1j8xvpm": {
-      "id": "n_z3x1j8xvpm",
+    "n_w2nyvgfbjl": {
+      "id": "n_w2nyvgfbjl",
       "parent": "page_1",
       "order": "a7",
       "layer": "layer_1",
@@ -164,8 +164,8 @@
       },
       "thickness": 100
     },
-    "n_xvz2w7787v": {
-      "id": "n_xvz2w7787v",
+    "n_ghgcbnx3al": {
+      "id": "n_ghgcbnx3al",
       "parent": "page_1",
       "order": "a8",
       "layer": "rooms",
@@ -179,8 +179,8 @@
         "y": 4300
       }
     },
-    "n_gwnutvsdf2": {
-      "id": "n_gwnutvsdf2",
+    "n_rgv3f8jezl": {
+      "id": "n_rgv3f8jezl",
       "parent": "page_1",
       "order": "a9",
       "layer": "rooms",
@@ -194,8 +194,8 @@
         "y": 7000
       }
     },
-    "n_zj4m0btko3": {
-      "id": "n_zj4m0btko3",
+    "n_lxc7v1dhvq": {
+      "id": "n_lxc7v1dhvq",
       "parent": "page_1",
       "order": "aA",
       "layer": "layer_1",
@@ -209,8 +209,8 @@
       "y": 7000,
       "rotation": 0
     },
-    "n_8i27u7mct6": {
-      "id": "n_8i27u7mct6",
+    "n_a86tnlqwhb": {
+      "id": "n_a86tnlqwhb",
       "parent": "page_1",
       "order": "aB",
       "layer": "layer_1",
@@ -223,8 +223,8 @@
       "y": 4350,
       "rotation": 90
     },
-    "n_a5gl5g7vx4": {
-      "id": "n_a5gl5g7vx4",
+    "n_yai7ygrfkw": {
+      "id": "n_yai7ygrfkw",
       "parent": "page_1",
       "order": "aC",
       "layer": "layer_1",
@@ -238,8 +238,8 @@
       "y": 3800,
       "rotation": 0
     },
-    "n_qq1a2bzp1a": {
-      "id": "n_qq1a2bzp1a",
+    "n_xfjixpf4i5": {
+      "id": "n_xfjixpf4i5",
       "parent": "page_1",
       "order": "aD",
       "layer": "layer_1",
@@ -253,8 +253,8 @@
       "y": 4900,
       "rotation": 90
     },
-    "n_tvgoa13rzn": {
-      "id": "n_tvgoa13rzn",
+    "n_ahrs57yfh1": {
+      "id": "n_ahrs57yfh1",
       "parent": "page_1",
       "order": "aE",
       "layer": "layer_1",
@@ -268,8 +268,8 @@
       "y": 0,
       "rotation": 0
     },
-    "n_hq8zmmywko": {
-      "id": "n_hq8zmmywko",
+    "n_csh5meowar": {
+      "id": "n_csh5meowar",
       "parent": "page_1",
       "order": "aF",
       "layer": "layer_1",
@@ -282,8 +282,8 @@
       "y": 0,
       "rotation": 0
     },
-    "n_ifug3jk8ln": {
-      "id": "n_ifug3jk8ln",
+    "n_l8kk6owc0u": {
+      "id": "n_l8kk6owc0u",
       "parent": "page_1",
       "order": "aG",
       "layer": "layer_1",
@@ -296,8 +296,8 @@
       "y": 1600,
       "rotation": 90
     },
-    "n_yumyv5hbmn": {
-      "id": "n_yumyv5hbmn",
+    "n_e15va20c3m": {
+      "id": "n_e15va20c3m",
       "parent": "page_1",
       "order": "aH",
       "layer": "layer_1",
@@ -310,8 +310,8 @@
       "y": 7000,
       "rotation": 0
     },
-    "n_9oewcb0m0d": {
-      "id": "n_9oewcb0m0d",
+    "n_b2zfucblkq": {
+      "id": "n_b2zfucblkq",
       "parent": "page_1",
       "order": "aI",
       "layer": "layer_1",
@@ -325,8 +325,8 @@
       "y": 5000,
       "rotation": 90
     },
-    "n_kzdxqn6zxj": {
-      "id": "n_kzdxqn6zxj",
+    "n_dic21z4ddw": {
+      "id": "n_dic21z4ddw",
       "name": "Living room",
       "parent": "page_1",
       "order": "aJ",
@@ -337,8 +337,8 @@
       "size": 220,
       "material": "oak-parquet"
     },
-    "n_mdrobbdcq3": {
-      "id": "n_mdrobbdcq3",
+    "n_dst30p2cam": {
+      "id": "n_dst30p2cam",
       "name": "Kitchen",
       "parent": "page_1",
       "order": "aK",
@@ -349,8 +349,8 @@
       "size": 220,
       "material": "tiles"
     },
-    "n_h7uuf9o9vx": {
-      "id": "n_h7uuf9o9vx",
+    "n_0pv9iwhwn6": {
+      "id": "n_0pv9iwhwn6",
       "name": "Bedroom",
       "parent": "page_1",
       "order": "aL",
@@ -361,8 +361,8 @@
       "size": 220,
       "material": "herringbone-parquet"
     },
-    "n_g9oisf3u2w": {
-      "id": "n_g9oisf3u2w",
+    "n_pel7bws47j": {
+      "id": "n_pel7bws47j",
       "name": "Bathroom",
       "parent": "page_1",
       "order": "aM",
@@ -373,8 +373,8 @@
       "size": 220,
       "material": "hexagonal-tiles"
     },
-    "n_2cw6r0v6kp": {
-      "id": "n_2cw6r0v6kp",
+    "n_0usa1n1ppj": {
+      "id": "n_0usa1n1ppj",
       "name": "Hall",
       "parent": "page_1",
       "order": "aN",
@@ -384,8 +384,8 @@
       "y": 5450,
       "size": 220
     },
-    "n_kamrzmtjxn": {
-      "id": "n_kamrzmtjxn",
+    "n_r1w4ia6k4m": {
+      "id": "n_r1w4ia6k4m",
       "parent": "page_1",
       "order": "aO",
       "layer": "notes",
@@ -404,8 +404,8 @@
       "decimals": 2,
       "showUnit": true
     },
-    "n_qatk0qtj8l": {
-      "id": "n_qatk0qtj8l",
+    "n_1s2povwy6w": {
+      "id": "n_1s2povwy6w",
       "parent": "page_1",
       "order": "aP",
       "layer": "notes",
@@ -424,8 +424,8 @@
       "decimals": 2,
       "showUnit": true
     },
-    "n_nl77kbcoiy": {
-      "id": "n_nl77kbcoiy",
+    "n_04x1s2npjk": {
+      "id": "n_04x1s2npjk",
       "parent": "page_1",
       "order": "aQ",
       "layer": "notes",
@@ -442,8 +442,8 @@
       "size": 220,
       "bend": 0.12
     },
-    "n_w7p97ga5r5": {
-      "id": "n_w7p97ga5r5",
+    "n_glmtzmf1n1": {
+      "id": "n_glmtzmf1n1",
       "parent": "page_1",
       "order": "aR",
       "layer": "notes",
@@ -460,8 +460,8 @@
       "size": 220,
       "bend": 0.15
     },
-    "n_e6cow9kpy4": {
-      "id": "n_e6cow9kpy4",
+    "n_3y81n3c931": {
+      "id": "n_3y81n3c931",
       "parent": "page_1",
       "order": "aS",
       "layer": "notes",
@@ -478,8 +478,8 @@
       "size": 220,
       "bend": -0.2
     },
-    "n_c4609p5f9q": {
-      "id": "n_c4609p5f9q",
+    "n_6596mbiuj3": {
+      "id": "n_6596mbiuj3",
       "parent": "page_1",
       "order": "aT",
       "layer": "notes",
@@ -489,8 +489,8 @@
       "text": "Apartment, ground floor",
       "size": 520
     },
-    "n_zywjkwybgr": {
-      "id": "n_zywjkwybgr",
+    "n_bbqpoae2vv": {
+      "id": "n_bbqpoae2vv",
       "parent": "page_1",
       "order": "aU",
       "layer": "notes",
@@ -500,8 +500,8 @@
       "text": "70 m², two rooms. Scale 1:50",
       "size": 260
     },
-    "component_w89nsvh5mz": {
-      "id": "component_w89nsvh5mz",
+    "component_q4zcc5wczi": {
+      "id": "component_q4zcc5wczi",
       "name": "Coffee table, round",
       "parent": null,
       "order": "a1",
@@ -512,9 +512,9 @@
       "description": "Ø 900",
       "height": 400
     },
-    "n_37mtbl11ew": {
-      "id": "n_37mtbl11ew",
-      "parent": "component_w89nsvh5mz",
+    "n_qiwd8h4grz": {
+      "id": "n_qiwd8h4grz",
+      "parent": "component_q4zcc5wczi",
       "order": "a0",
       "type": "ellipse",
       "cx": 450,
@@ -522,9 +522,9 @@
       "rx": 450,
       "ry": 450
     },
-    "n_ta00b4bbmx": {
-      "id": "n_ta00b4bbmx",
-      "parent": "component_w89nsvh5mz",
+    "n_eh8adhw1f2": {
+      "id": "n_eh8adhw1f2",
+      "parent": "component_q4zcc5wczi",
       "order": "a1",
       "style": {
         "strokeWidth": 0.5
@@ -535,8 +535,8 @@
       "rx": 410,
       "ry": 410
     },
-    "n_ccirnis79z": {
-      "id": "n_ccirnis79z",
+    "n_u10f3q3dwa": {
+      "id": "n_u10f3q3dwa",
       "parent": "page_1",
       "order": "aV",
       "layer": "furniture",
@@ -550,19 +550,19 @@
       "x": 500,
       "y": 500
     },
-    "n_yzukz8detb": {
-      "id": "n_yzukz8detb",
+    "n_d49xmcsnpu": {
+      "id": "n_d49xmcsnpu",
       "parent": "page_1",
       "order": "aW",
       "layer": "furniture",
       "type": "instance",
-      "component": "component_w89nsvh5mz",
+      "component": "component_q4zcc5wczi",
       "x": 850,
       "y": 1650,
       "rotation": 0
     },
-    "n_wkrtx5vpfv": {
-      "id": "n_wkrtx5vpfv",
+    "n_8lc543ju5w": {
+      "id": "n_8lc543ju5w",
       "parent": "page_1",
       "order": "aX",
       "layer": "furniture",
@@ -576,8 +576,8 @@
       "y": 1550,
       "rotation": 90
     },
-    "n_pgtskyze22": {
-      "id": "n_pgtskyze22",
+    "n_ff6bfcxp10": {
+      "id": "n_ff6bfcxp10",
       "parent": "page_1",
       "order": "aY",
       "layer": "furniture",
@@ -591,8 +591,8 @@
       "x": 3500,
       "y": 1130
     },
-    "n_samthubcst": {
-      "id": "n_samthubcst",
+    "n_6xhw2nw6uv": {
+      "id": "n_6xhw2nw6uv",
       "parent": "page_1",
       "order": "aZ",
       "layer": "furniture",
@@ -605,8 +605,8 @@
       "x": 7800,
       "y": 250
     },
-    "n_f9ypwg1x5a": {
-      "id": "n_f9ypwg1x5a",
+    "n_kiy9504ojl": {
+      "id": "n_kiy9504ojl",
       "parent": "page_1",
       "order": "aa",
       "layer": "furniture",
@@ -621,8 +621,8 @@
       "y": 3700,
       "rotation": 180
     },
-    "n_nbxoxstqdp": {
-      "id": "n_nbxoxstqdp",
+    "n_cvb6ldvc0b": {
+      "id": "n_cvb6ldvc0b",
       "parent": "page_1",
       "order": "ab",
       "layer": "furniture",
@@ -637,40 +637,46 @@
       "y": 6850,
       "rotation": 180
     },
-    "n_qmtjyy03w4": {
-      "id": "n_qmtjyy03w4",
+    "n_mo50jsw46d": {
+      "id": "n_mo50jsw46d",
       "parent": "page_1",
       "order": "ac",
       "layer": "furniture",
       "type": "parametric",
-      "kind": "arch.sink",
+      "kind": "arch.baseunit",
       "props": {
         "width": 1200,
         "depth": 600,
+        "top": "Sink",
+        "sinkWidth": 1200,
         "bowls": 1,
-        "drainer": "Right"
+        "drainer": "Right",
+        "doors": 2
       },
       "x": 2150,
       "y": 6850,
       "rotation": 180
     },
-    "n_o7u0vv3g7y": {
-      "id": "n_o7u0vv3g7y",
+    "n_qzireddx56": {
+      "id": "n_qzireddx56",
       "parent": "page_1",
       "order": "ad",
       "layer": "furniture",
       "type": "parametric",
-      "kind": "arch.hob",
+      "kind": "arch.baseunit",
       "props": {
         "width": 600,
-        "depth": 600
+        "depth": 600,
+        "top": "Hob",
+        "hobWidth": 550,
+        "fronts": "Oven"
       },
       "x": 2850,
       "y": 6850,
       "rotation": 180
     },
-    "n_vzjlxusa1u": {
-      "id": "n_vzjlxusa1u",
+    "n_p2k04fn10t": {
+      "id": "n_p2k04fn10t",
       "parent": "page_1",
       "order": "ae",
       "layer": "furniture",
@@ -684,8 +690,8 @@
       "y": 6850,
       "rotation": 180
     },
-    "n_do34zrzkpt": {
-      "id": "n_do34zrzkpt",
+    "n_a603cf1bcm": {
+      "id": "n_a603cf1bcm",
       "parent": "page_1",
       "order": "af",
       "layer": "furniture",
@@ -700,8 +706,8 @@
       "y": 3900,
       "rotation": 0
     },
-    "n_365d2emidf": {
-      "id": "n_365d2emidf",
+    "n_z0tkfqdooi": {
+      "id": "n_z0tkfqdooi",
       "parent": "page_1",
       "order": "ag",
       "layer": "furniture",
@@ -714,8 +720,8 @@
       "x": 8950,
       "y": 3850
     },
-    "n_1cv9wms6lv": {
-      "id": "n_1cv9wms6lv",
+    "n_janep0hx82": {
+      "id": "n_janep0hx82",
       "parent": "page_1",
       "order": "ah",
       "layer": "furniture",

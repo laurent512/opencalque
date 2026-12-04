@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { platform } from './platform'
-import { buildScene, childrenOf, componentsOf, pagesOf, rootOf, unusedComponents } from '@opencalque/core'
+import { buildScene, childrenOf, componentsOf, pagesOf, rootOf, SNAP_KINDS, unusedComponents } from '@opencalque/core'
 import {
   addPage,
   deleteSelection,
@@ -78,6 +78,7 @@ import { importFile } from './drop'
 import { importFloorPlan } from './floorplan'
 import { msg, t } from './i18n'
 import { setPrefs, usePrefs } from './prefs'
+import { SNAP_CHOICES, snapCommand, snapOn, toggleSnap } from './snaps'
 import { toggleTheme, useTheme } from './theme'
 import { labelOf } from './ui'
 import { checkForUpdate, useUpdate } from './updates'
@@ -95,7 +96,8 @@ export interface Command {
   title: string
   /**
    * What the right-click menu calls it, where it is plain that it acts on what was clicked: "Delete"
-   * rather than "Delete selection". The menu bar and the palette keep the title.
+   * rather than "Delete selection"; and a submenu, where its title says the rest ("Tangents" under
+   * Snapping). The menu bar and the palette keep the title.
    */
   short?: string
   category: string
@@ -339,6 +341,17 @@ const STATIC: Command[] = [
     checked: () => prefs().snapToObjects,
     run: () => setPrefs({ snapToObjects: !prefs().snapToObjects }),
   },
+  ...SNAP_KINDS.map(
+    (kind): Command => ({
+      id: snapCommand(kind),
+      title: SNAP_CHOICES[kind].title,
+      short: SNAP_CHOICES[kind].short,
+      category: 'View',
+      keywords: 'object snap osnap',
+      checked: () => snapOn(kind),
+      run: () => toggleSnap(kind),
+    }),
+  ),
   {
     id: 'view.toggleOrtho',
     title: msg('Ortho'),
@@ -491,6 +504,16 @@ export function allCommands(): Command[] {
       category: 'Insert',
       run: () => setTool('place', { type: 'parametric', kind: kind.kind }),
     })),
+    // Its ready configurations, each a command of its own: Place: Sink places a base unit with a sink.
+    ...[...registry.parametric.values()].filter((kind) => !kind.drawnBy).flatMap((kind) =>
+      (kind.models ?? []).map((model): Command => ({
+        id: `place.${model.id}`,
+        title: t('Place: {name}', { name: t(model.label) }),
+        keywords: `Place ${model.label}`,
+        category: 'Insert',
+        run: () => setTool('place', { type: 'parametric', kind: kind.kind, props: model.props }),
+      })),
+    ),
     // Modifier kinds brought by extensions; the built-in ones have commands of their own above.
     ...[...registry.modifiers.values()].map((kind): Command => ({
       id: `modifier.${kind.type}`,

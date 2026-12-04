@@ -3,7 +3,7 @@ import { architecture } from '../../ext-architecture/src'
 import furniture from '../../warehouse/extensions/furniture.json'
 import electrical from '../../warehouse/extensions/electrical.json'
 import outdoor from '../../warehouse/extensions/outdoor.json'
-import { applyEdit, applyOps, buildScene, cameraPrompt, moveOps, copyNodes, createComponent, hitTest, itemsInside, lookedAt, pasteNodes, viewsLookingAt, createDocument, frameHeight, MARK_LENGTH, declarativeExtension, kindOf, massing, nodePrimitives, parseDocument, printedScene, readDocument, Registry, serializeDocument, solidAt, toDXF, toPDF, toSVG, transformOps, type Document, type Op } from '../src'
+import { asBaseUnit, applyEdit, applyOps, buildScene, cameraPrompt, moveOps, copyNodes, createComponent, hitTest, itemsInside, lookedAt, pasteNodes, viewsLookingAt, createDocument, frameHeight, MARK_LENGTH, declarativeExtension, kindOf, massing, nodePrimitives, parseDocument, printedScene, readDocument, Registry, serializeDocument, solidAt, toDXF, toPDF, toSVG, transformOps, type Document, type Op } from '../src'
 
 /*
  * Viewpoints: the plan raised to its heights (`massing`), how a viewpoint is drawn and moved, and
@@ -147,7 +147,7 @@ describe('the plan raised to its heights', () => {
   })
 
   it('raises again only the objects an edit changed: the others keep the solids they had', () => {
-    const doc = add(room(), { type: 'parametric', id: 'bed', kind: 'furn.bed', props: {}, x: 1000, y: 1000 }, { type: 'parametric', id: 'sink', kind: 'arch.sink', props: {}, x: 1000, y: 100 })
+    const doc = add(room(), { type: 'parametric', id: 'bed', kind: 'furn.bed', props: {}, x: 1000, y: 1000 }, { type: 'parametric', id: 'sink', ...asBaseUnit('arch.sink', {}), x: 1000, y: 100 })
     const before = massing(doc, 'page_1', registry)
     const moved = applyOps(doc, [{ op: 'update_node', id: 'bed', patch: { x: 1500 } }])
     const after = massing(moved, 'page_1', registry)
@@ -180,20 +180,39 @@ describe('the plan raised to its heights', () => {
     expect(nodes(massing(doc, 'page_1', registry, [], { x: 8500, y: 2000 })).has('n')).toBe(false)
   })
 
-  it('raises, looked at from a point, what stands round the building whole or not at all', () => {
+  it('raises, looked at from a point, what stands round the building whole, however far out in the garden', () => {
     const outside = new Registry().use(architecture).use(declarativeExtension(outdoor))
-    // Trees south of the room, their trunks further than a metre from its walls: the crown of one reaches nearer, the other's does not.
+    // Trees south of the room: one whose crown comes near its walls, one far down the garden, and a
+    // narrow one (#76: made 1.5 m across, it was left out of the view and seemed to vanish).
     const doc = add(
       room(),
       { type: 'parametric', id: 'near', kind: 'out.tree', props: { diameter: 4000 }, x: 2000, y: 5600 },
-      { type: 'parametric', id: 'far', kind: 'out.tree', props: { diameter: 4000 }, x: 2000, y: 8000 },
+      { type: 'parametric', id: 'far', kind: 'out.tree', props: { diameter: 4000 }, x: 2000, y: 15000 },
+      { type: 'parametric', id: 'narrow', kind: 'out.tree', props: { diameter: 1500, height: 6000 }, x: 4000, y: 7000 },
     )
     const seen = massing(doc, 'page_1', outside, [], { x: 2500, y: 2000 })
-    const near = seen.filter((s) => s.node === 'near')
-    expect(near).toHaveLength(11)
-    // Its trunk too, standing on the ground: else its crown floated over nothing.
-    expect(near.some((s) => s.bottom === 0)).toBe(true)
-    expect(seen.some((s) => s.node === 'far')).toBe(false)
+    for (const id of ['near', 'far', 'narrow']) {
+      const tree = seen.filter((s) => s.node === id)
+      expect(tree.length, id).toBeGreaterThan(1)
+      // Its trunk too, standing on the ground: else its crown floated over nothing.
+      expect(tree.some((s) => s.bottom === 0), id).toBe(true)
+    }
+  })
+
+  it('raises, looked at from a point, what stands outside with the building it is nearest', () => {
+    const outside = new Registry().use(architecture).use(declarativeExtension(outdoor))
+    // Another plan 3 m to the east of the room, a tree in front of each.
+    const doc = add(
+      room(),
+      wall('other', [8000, 0], [8000, 4000]),
+      { type: 'parametric', id: 'ours', kind: 'out.tree', props: {}, x: 2000, y: 9000 },
+      { type: 'parametric', id: 'theirs', kind: 'out.tree', props: {}, x: 9500, y: 5000 },
+    )
+    const nodes = (from: { x: number; y: number }) => new Set(massing(doc, 'page_1', outside, [], from).map((s) => s.node))
+    expect(nodes({ x: 2500, y: 2000 }).has('ours')).toBe(true)
+    expect(nodes({ x: 2500, y: 2000 }).has('theirs')).toBe(false)
+    expect(nodes({ x: 8500, y: 2000 }).has('theirs')).toBe(true)
+    expect(nodes({ x: 8500, y: 2000 }).has('ours')).toBe(false)
   })
 
   it('leaves out what the plan hides', () => {
@@ -214,6 +233,23 @@ describe('a wall cabinet in 3D', () => {
     const doc = add(room(), cabinet({ ceiling: true }))
     expect(heights(doc)).toEqual([[1450, 2600]])
     expect(heights(applyOps(doc, [{ op: 'update_node', id: 'n', patch: { height: 2800 } }]))).toEqual([[1450, 2800]])
+  })
+
+  it('has a splashback under it and a boiler beside it as high as they say, not plates', () => {
+    const on = (kind: string, props: Record<string, unknown>) => heights(add(room(), { ...cabinet(props), kind }))
+    expect(on('arch.splashback', { height: 550 })).toEqual([[900, 1450]])
+    expect(on('arch.boiler', {})).toEqual([[1000, 1700]])
+  })
+
+  it('has a wall shelf at eye height, its board on its brackets under it', () => {
+    const slabs = heights(add(room(), { ...cabinet({}), kind: 'furn.wallshelf' }))
+    // Its board from its underside, 1500, as thick as it is; two brackets under it, 150 down.
+    expect(slabs).toEqual([
+      [1500, 1530],
+      [1350, 1500],
+      [1350, 1500],
+    ])
+    expect(heights(add(room(), { ...cabinet({ brackets: 0 }), kind: 'furn.wallshelf' }))).toEqual([[1500, 1530]])
   })
 })
 
@@ -565,8 +601,10 @@ describe('furniture in 3D', () => {
   })
 
   it('gives the sink one door or two, a single one hinged on the side chosen', () => {
-    const sink = registry.parametric.get('arch.sink')!
-    const front = (props: Record<string, unknown>) => sink.front!(registry.resolveProps(sink, props))
+    // A sink as the library places it, which format 13 had as a kind of its own.
+    const sink = registry.parametric.get('arch.baseunit')!
+    const { props: placed } = asBaseUnit('arch.sink', {})
+    const front = (props: Record<string, unknown>) => sink.front!(registry.resolveProps(sink, { ...placed, ...props }))
     // A handle is a heavy line; one door has one, two have two.
     const handles = (prims: ReturnType<typeof front>) => prims.filter((p) => p.kind === 'path' && p.strokeWidth === 2 && p.points.length === 2 && p.points[0].x === p.points[1].x)
     expect(handles(front({}))).toHaveLength(2)
@@ -576,7 +614,7 @@ describe('furniture in 3D', () => {
     // Hinged on its left, it opens from its right, its handle there; hinged on the right, the other way.
     expect((left[0] as { points: { x: number }[] }).points[0].x).toBeGreaterThan(400)
     expect((right[0] as { points: { x: number }[] }).points[0].x).toBeLessThan(400)
-    expect(sink.params.find((p) => p.key === 'hinge')!.shown!(registry.resolveProps(sink, { doors: 2 }))).toBe(false)
+    expect(sink.params.find((p) => p.key === 'hinge')!.shown!(registry.resolveProps(sink, { ...placed, doors: 2 }))).toBe(false)
   })
 
   it('makes a table written as data of its slabs: its top on its legs, and its chairs', () => {
@@ -591,7 +629,7 @@ describe('furniture in 3D', () => {
 
 describe('the drawings painted on an object', () => {
   it('are its plan for its top and what its kind draws from the front and the side, placed as elevations place them', () => {
-    const doc = add(room(), { type: 'parametric', id: 'sink', kind: 'arch.sink', props: {}, x: 1000, y: 100 })
+    const doc = add(room(), { type: 'parametric', id: 'sink', ...asBaseUnit('arch.sink', {}), x: 1000, y: 100 })
     const sink = massing(doc, 'page_1', registry).find((s) => s.node === 'sink')!
     const drawings = sink.drawings!
     expect(drawings.top.length).toBeGreaterThan(0)
@@ -608,7 +646,7 @@ describe('the drawings painted on an object', () => {
 
 describe('an object its kind gives a shape in 3D', () => {
   it('is made of its slabs where it stands: a sink its bowl sunk into the worktop and its tap standing over it', () => {
-    const doc = add(room(), { type: 'parametric', id: 'sink', kind: 'arch.sink', props: {}, x: 1000, y: 100 })
+    const doc = add(room(), { type: 'parametric', id: 'sink', ...asBaseUnit('arch.sink', {}), x: 1000, y: 100 })
     const slabs = massing(doc, 'page_1', registry).filter((s) => s.node === 'sink')
     // The worktop and the top of the unit under it, cut through by the bowl.
     const cut = slabs.filter((s) => (s.holes?.length ?? 0) > 0)

@@ -96,8 +96,8 @@ doc = applyOps(doc, [
   // round, placed by the corner that was their top left.
   add({ type: 'parametric', layer: 'furniture', kind: 'arch.wardrobe', x: 9850, y: 3700, rotation: 180, props: { width: 1800, depth: 600, doors: 4 } }),
   add({ type: 'parametric', layer: 'furniture', kind: 'arch.fridge', x: 850, y: 6850, rotation: 180, props: { width: 600, depth: 650, doors: 1 } }),
-  add({ type: 'parametric', layer: 'furniture', kind: 'arch.sink', x: 2150, y: 6850, rotation: 180, props: { width: 1200, depth: 600, bowls: 1, drainer: 'Right' } }),
-  add({ type: 'parametric', layer: 'furniture', kind: 'arch.hob', x: 2850, y: 6850, rotation: 180, props: { width: 600, depth: 600 } }),
+  add({ type: 'parametric', layer: 'furniture', kind: 'arch.baseunit', x: 2150, y: 6850, rotation: 180, props: { width: 1200, depth: 600, top: 'Sink', sinkWidth: 1200, bowls: 1, drainer: 'Right', doors: 2 } }),
+  add({ type: 'parametric', layer: 'furniture', kind: 'arch.baseunit', x: 2850, y: 6850, rotation: 180, props: { width: 600, depth: 600, top: 'Hob', hobWidth: 550, fronts: 'Oven' } }),
   add({ type: 'parametric', layer: 'furniture', kind: 'arch.baseunit', x: 3550, y: 6850, rotation: 180, props: { width: 600, depth: 600 } }),
   add({ type: 'parametric', layer: 'furniture', kind: 'arch.washbasin', x: 7850, y: 3900, rotation: 0, props: { width: 600, depth: 450, bowls: 1 } }),
   // The toilet against the partition above it, the shower tray in the corner against the outside wall below it.
@@ -216,8 +216,8 @@ function house(): Document {
     h.object('furn.table', 4400, 6300, 0, { length: 1800, width: 900, seats: 6 }),
     h.object('arch.fridge', 8250, 8850, 180, { width: 600, depth: 650, doors: 1 }),
     h.object('arch.baseunit', 7650, 8850, 180, { width: 600, depth: 600 }),
-    h.object('arch.hob', 7050, 8850, 180, { width: 600, depth: 600 }),
-    h.object('arch.sink', 6450, 8850, 180, { width: 1200, depth: 600, bowls: 1, drainer: 'Left' }),
+    h.object('arch.baseunit', 7050, 8850, 180, { width: 600, depth: 600, top: 'Hob', hobWidth: 550, fronts: 'Oven' }),
+    h.object('arch.baseunit', 6450, 8850, 180, { width: 1200, depth: 600, top: 'Sink', sinkWidth: 1200, bowls: 1, drainer: 'Left', doors: 2 }),
     // Study: a desk under the window, shelves on the partition.
     h.object('arch.desk', 11850, 8850, 180, { width: 1600, depth: 700 }),
     h.object('arch.officechair', 11050, 7450, 0),
@@ -307,7 +307,7 @@ function office(): Document {
     o.object('furn.table', 13300, 7600, 0, { length: 2200, width: 1000, seats: 8 }),
     // The kitchen along its outside wall, a table for four.
     o.object('arch.fridge', 3850, 9850, 180, { width: 600, depth: 650, doors: 1 }),
-    o.object('arch.sink', 3250, 9850, 180, { width: 1200, depth: 600, bowls: 1, drainer: 'Left' }),
+    o.object('arch.baseunit', 3250, 9850, 180, { width: 1200, depth: 600, top: 'Sink', sinkWidth: 1200, bowls: 1, drainer: 'Left', doors: 2 }),
     o.object('arch.baseunit', 2050, 9850, 180, { width: 600, depth: 600 }),
     o.object('furn.table', 2300, 7550, 0, { length: 1200, width: 800, seats: 4 }),
     // Reception: a sofa for visitors; the toilets.

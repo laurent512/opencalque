@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { viewOps } from './view-nodes'
-import { applyOps, checkIntegrity, childrenOf, createDocument, FORMAT_VERSION, isOrderKey, NewerFormatError, parseDocument, readDocument, removeOps, serializeDocument, unknownProperties, type Document, type NodeInput, type Op } from '../src'
+import { architecture } from '../../ext-architecture/src'
+import { applyEdit, applyOps, checkIntegrity, childrenOf, createDocument, FORMAT_VERSION, isOrderKey, NewerFormatError, parseDocument, readDocument, removeOps, Registry, serializeDocument, unknownProperties, type Document, type NodeInput, type NodeOf, type Op } from '../src'
 
 /** A drawing as its file holds it, to be spoilt the way a hand, a script or another program might. */
 const file = (doc: Document = createDocument('Plan')): any => JSON.parse(serializeDocument(doc))
@@ -197,5 +198,39 @@ describe('operations', () => {
     ]
     expect(unknownProperties(doc, ops)).toEqual(['new wall: "hieght"', 'wall "w": "style.colour"', 'new layer "Doors": "colour"', 'rect "r": "radius"'])
     expect(unknownProperties(doc, [wall('w2'), { op: 'update_node', id: 'w', patch: { thickness: 300, wallType: null } }])).toEqual([])
+  })
+})
+
+describe('the sink, the hob and the dishwasher of format 13', () => {
+  const registry = new Registry().use(architecture)
+  const unit = (kind: string, props: Record<string, unknown>) => ({ id: 'u', type: 'parametric', parent: 'page_1', order: 'a1', kind, props, x: 0, y: 0 })
+  /** The object as a drawing of version 13 holding it opens. */
+  const opened = (kind: string, props: Record<string, unknown>) => {
+    const raw = file()
+    return parseDocument({ ...raw, version: 13, nodes: { ...raw.nodes, u: unit(kind, props) } }).nodes.u as NodeOf<'parametric'>
+  }
+
+  it('open as base units with a sink or a hob on them, or a dishwasher behind their front, given what draws them as they were', () => {
+    expect(opened('arch.sink', { width: 1200, drainer: 'Right', below: 'Drawers' })).toMatchObject({ kind: 'arch.baseunit', props: { width: 1200, top: 'Sink', sinkWidth: 1200, drainer: 'Right', fronts: 'Drawers', doors: 2 } })
+    expect(opened('arch.hob', { width: 900, below: 'None' })).toMatchObject({ kind: 'arch.baseunit', props: { width: 900, top: 'Hob', hobWidth: 850, fronts: 'None', doors: 2 } })
+    expect(opened('arch.hob', {})).toMatchObject({ props: { width: 600, hobWidth: 550, fronts: 'Oven', doors: 1 } })
+    expect(opened('arch.dishwasher', { width: 450, worktop: false })).toMatchObject({ kind: 'arch.baseunit', props: { width: 450, worktop: false, fronts: 'Dishwasher' } })
+    // What meant nothing to it is left out, rather than change what it draws now. (drawings.test.ts holds a plan of 1.0 with a sink and a hob, drawn as it was.)
+    expect(opened('arch.hob', { height: 700, hinge: 'Right' }).props).not.toHaveProperty('height')
+    expect(opened('arch.hob', { height: 700, hinge: 'Right' }).props).not.toHaveProperty('hinge')
+  })
+
+  it('are saved as version 14, which 2.12 refuses rather than draw a plain unit; a drawing of plain units as the version it needs', () => {
+    const saved = (props: Record<string, unknown>) => JSON.parse(serializeDocument(applyOps(createDocument(), [{ op: 'add_node', node: unit('arch.baseunit', props) as NodeInput }]))).version
+    for (const props of [{ top: 'Sink' }, { top: 'Hob' }, { fronts: 'Dishwasher' }, { fronts: 'None' }, { sections: [{ type: 'Drawer', height: 200 }, { type: 'Dishwasher', height: 562 }] }]) expect(saved(props), JSON.stringify(props)).toBe(14)
+    expect(saved({ fronts: 'Drawers' })).toBeLessThan(14)
+  })
+
+  it('added by an operation, as a script written before adds them, are the base unit that draws them', () => {
+    const doc = applyEdit(createDocument(), [{ op: 'add_node', node: unit('arch.hob', { width: 800 }) as NodeInput }], registry).doc
+    expect(doc.nodes.u).toMatchObject({ kind: 'arch.baseunit', props: { width: 800, top: 'Hob', hobWidth: 750 } })
+    // An object made a sink is a base unit with a sink, as wide as it is.
+    const made = applyEdit(doc, [{ op: 'update_node', id: 'u', patch: { kind: 'arch.sink' } }], registry).doc
+    expect(made.nodes.u).toMatchObject({ kind: 'arch.baseunit', props: { width: 800, top: 'Sink', sinkWidth: 800, fronts: 'Doors' } })
   })
 })

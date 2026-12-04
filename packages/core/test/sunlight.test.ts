@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
-import { applyOps, cameraSun, createComponent, drawnAltitude, createDocument, kindOf, nearestPair, nodePrimitives, onlySunsMoved, printedPrims, shadeShapes, type Primitive, parseDocument, pointInPolygon, readDocument, Registry, serializeDocument, SHADE_FILL, SOFT_LAYERS, sunFor, sunlight, sunOf, sunSpot, timeNear, type Document, type NodeOf, type Op } from '../src'
+import { applyOps, cameraSun, createComponent, declarativeExtension, drawnAltitude, createDocument, kindOf, nearestPair, nodePrimitives, onlySunsMoved, printedPrims, shadeShapes, type Primitive, parseDocument, pointInPolygon, readDocument, Registry, serializeDocument, SHADE_FILL, SOFT_LAYERS, sunFor, sunlight, sunOf, sunSpot, timeNear, type Document, type NodeOf, type Op } from '../src'
 
 /*
  * The sun (ARCHITECTURE, "The sun"): the shade it casts on the plan, the floors it lights through the
@@ -112,6 +112,57 @@ describe('the shade of the sun on the plan', () => {
     const later = applyOps(doc, [{ op: 'update_node', id: 'sun', patch: { time: '16:00' } }])
     expect(onlySunsMoved(doc.nodes, later.nodes)).toBe(true)
     expect(onlySunsMoved(doc.nodes, applyOps(doc, [{ op: 'update_node', id: 'n', patch: { height: 3000 } }]).nodes)).toBe(false)
+  })
+})
+
+/*
+ * Slabs of one object stacked each on the last, as a tree's clumps are cut in slices, are cast as
+ * one where together they are convex: the same shade, one outline to unite instead of one a slice.
+ * Here a ball in slices and an hourglass, each against the same slabs as objects of their own, which
+ * are never cast together.
+ */
+describe('the shade of slabs stacked into one object', () => {
+  const ring = (r: string) => Array.from({ length: 16 }, (_, k) => [`${r} * cos(${k * 22.5})`, `${r} * sin(${k * 22.5})`])
+  const slab = (r0: string, r1: string, z0: string, z1: string) => ({ path: ring(r0), upper: ring(r1), bottom: z0, top: z1 })
+  /** A ball 2 m across from the ground in eight slices, the angle of each from its foot to its top. */
+  const BALL = Array.from({ length: 8 }, (_, k) => [-90 + k * 22.5, -90 + (k + 1) * 22.5])
+  const ballSlab = ([a, b]: number[]) => slab(`1000 * cos(${a})`, `1000 * cos(${b})`, `1000 + 1000 * sin(${a})`, `1000 + 1000 * sin(${b})`)
+  const shapes = new Registry().use(architecture).use(
+    declarativeExtension({
+      format: 'opencalque-extension',
+      formatVersion: 1,
+      id: 'test.stacks',
+      name: 'Stacks',
+      version: '1.0.0',
+      objects: [
+        { kind: 'test.ball', label: 'Ball', params: [], draw: [{ ellipse: { cx: 0, cy: 0, rx: 1000, ry: 1000 } }], solids: BALL.map(ballSlab) },
+        // Narrowing to a waist 200 across a metre up, then widening again: no hull of it is its shade.
+        { kind: 'test.hourglass', label: 'Hourglass', params: [], draw: [{ ellipse: { cx: 0, cy: 0, rx: 1000, ry: 1000 } }], solids: [slab('1000', '100', '0', '1000'), slab('100', '1000', '1000', '2000')] },
+        {
+          kind: 'test.slab',
+          label: 'Slab',
+          params: ['r0', 'r1', 'z0', 'z1'].map((key) => ({ key, label: key, type: 'number', default: 1 })),
+          draw: [{ ellipse: { cx: 0, cy: 0, rx: 'r0', ry: 'r0' } }],
+          solids: [slab('r0', 'r1', 'z0', 'z1')],
+        },
+      ],
+    } as never),
+  )
+  const shadeOfAll = (...nodes: Record<string, unknown>[]) => total(sunlight(add(createDocument('Stacks'), ...nodes), 'page_1', shapes, FROM_SOUTH, 40)!.shade)
+  /** The slabs of a stack as objects of their own, from the rings and heights given. */
+  const apart = (slabs: [number, number, number, number][]) => slabs.map(([r0, r1, z0, z1], i) => ({ type: 'parametric', id: `s${i}`, kind: 'test.slab', props: { r0, r1, z0, z1 }, x: 0, y: 0 }))
+  const at = (deg: number) => (deg * Math.PI) / 180
+
+  it('casts a convex stack as it casts its slices', () => {
+    const slices = BALL.map(([a, b]): [number, number, number, number] => [1000 * Math.cos(at(a)), 1000 * Math.cos(at(b)), 1000 + 1000 * Math.sin(at(a)), 1000 + 1000 * Math.sin(at(b))])
+    const whole = shadeOfAll({ type: 'parametric', id: 'b', kind: 'test.ball', props: {}, x: 0, y: 0 })
+    expect(whole).toBeGreaterThan(0)
+    expect(Math.abs(whole - shadeOfAll(...apart(slices))) / whole).toBeLessThan(0.005)
+  })
+
+  it('casts a stack with a waist slice by slice, not as the hull of it', () => {
+    const whole = shadeOfAll({ type: 'parametric', id: 'h', kind: 'test.hourglass', props: {}, x: 0, y: 0 })
+    expect(Math.abs(whole - shadeOfAll(...apart([[1000, 100, 0, 1000], [100, 1000, 1000, 2000]]))) / whole).toBeLessThan(0.005)
   })
 })
 

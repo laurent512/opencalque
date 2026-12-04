@@ -65,20 +65,46 @@ describe('the tree', () => {
   const solids = tree.solids!(registry.resolveProps(tree, { diameter: 4000, height: 6000 }), {})
   const widest = (ring: { x: number; y: number }[]) => Math.max(...ring.map((p) => Math.hypot(p.x, p.y)))
 
-  it('stands its crown round in 3D, on its trunk, not as a cylinder', () => {
-    const [trunk, ...crown] = solids
-    expect(trunk.bottom).toBe(0)
-    expect(crown).toHaveLength(10)
-    // Slices one on the other from where the crown starts to the top of the tree, each leaning from its foot to its top.
-    expect(crown[0].bottom).toBeCloseTo(6000 * 0.35)
-    expect(crown.at(-1)!.top).toBeCloseTo(6000)
-    for (const [i, slice] of crown.entries()) {
-      expect(slice.upper).toHaveLength(slice.outline.length)
-      if (i > 0) expect(slice.bottom).toBeCloseTo(crown[i - 1].top)
+  // #76: a ball on a cylinder did not look like a tree.
+  it('stands in 3D as a tree: a trunk flared at its foot, forking into limbs that hold a crown of clumps', () => {
+    const [foot, trunk, ...rest] = solids
+    expect(foot.bottom).toBe(0)
+    expect(widest(foot.outline)).toBeGreaterThan(widest(foot.upper!))
+    expect(trunk.bottom).toBeCloseTo(foot.top)
+    expect(widest(trunk.upper!)).toBeLessThan(widest(trunk.outline))
+    const limbs = rest.filter((s) => s.outline.length === 6)
+    const clumps = rest.filter((s) => s.outline.length === 16)
+    expect(limbs).toHaveLength(3)
+    // The limbs start below the top of the trunk and lean out into the crown, above where it starts.
+    for (const limb of limbs) {
+      expect(limb.bottom).toBeLessThan(trunk.top)
+      expect(limb.top).toBeGreaterThan(6000 * 0.35)
+      expect(widest(limb.upper!)).toBeGreaterThan(widest(limb.outline) * 5)
     }
-    // Narrow where it sits on the trunk and at its top, as wide as the crown drawn in elevations at its middle.
-    expect(widest(crown[0].outline)).toBeCloseTo(160)
-    expect(widest(crown[5].outline)).toBeCloseTo(0.9 * 2000)
-    expect(widest(crown.at(-1)!.upper!)).toBeCloseTo(160)
+    // Nine clumps of eight slices, none turning more than 22.5° from the next (a line view draws a crease where faces turn more): the crown is wide and tall as the plan and its height say, starting where its leaves do.
+    expect(clumps).toHaveLength(72)
+    expect(Math.min(...clumps.map((s) => s.bottom))).toBeCloseTo(6000 * 0.35)
+    expect(Math.max(...clumps.map((s) => s.top))).toBeCloseTo(6000)
+    expect(Math.max(...clumps.map((s) => widest(s.outline)))).toBeCloseTo(2000)
+  })
+
+  // #76: a shrub, a column, a fir, as well as a round tree, each an object of its own, standing on the ground.
+  const sized = (kind: string, size: Record<string, number> = {}) => {
+    const object = registry.parametric.get(kind)!
+    return object.solids!(registry.resolveProps(object, { diameter: 3000, height: 8000, ...size }), {})
+  }
+  it.each(['out.tree', 'out.tree.columnar', 'out.tree.conifer', 'out.shrub'])('%s stands on the ground, as tall as it is said to be and as wide as its crown on the plan', (kind) => {
+    const solids = sized(kind)
+    expect(Math.min(...solids.map((s) => s.bottom))).toBeCloseTo(0)
+    expect(Math.max(...solids.map((s) => s.top))).toBeCloseTo(8000)
+    // Within 1%: the slices of a shrub are not cut at its widest.
+    expect(Math.max(...solids.map((s) => widest(s.outline)))).toBeGreaterThan(1485)
+    expect(Math.max(...solids.map((s) => widest(s.outline)))).toBeLessThanOrEqual(1500.01)
+  })
+
+  it('has no trunk as a shrub', () => {
+    // What stands on the ground of a shrub is its lowest clumps, out from the middle: no trunk there.
+    const shrub = sized('out.shrub', { diameter: 1200, height: 900 })
+    expect(shrub.filter((s) => s.bottom < 1).every((s) => widest(s.outline) > 300)).toBe(true)
   })
 })

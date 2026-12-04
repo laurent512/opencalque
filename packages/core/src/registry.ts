@@ -31,17 +31,12 @@ export interface ParamDef {
    * no sections of its own has those its Contents says). Editors show them, and an edit starts from them.
    */
   emptyAs?: (props: Record<string, any>) => ParamRow[]
-  /**
-   * For a list: a row of its own, at most one, put in by a link under the list while it has none and
-   * taken out by its cross, rather than chosen (a tall unit's filler): `row` the fields that make a
-   * row it, `label` what the link says. Its choice is not offered for the other rows.
-   */
-  toggle?: { row: ParamRow; label: string }
-  /** For a list: what the button that adds a row says ("Add a section"), in English, translated as the kind's other texts are. */
+  /** For a list: what the button that adds a row says ("Add on top"), in English, translated as the kind's other texts are. */
   adding?: string
   /**
    * For a list whose rows stand one over the other from the first up (a tall unit's sections):
-   * editors show them as they stand, the last at the top, and add a row on top.
+   * editors show them as they stand, the last at the top, as a picture of the stack whose blocks are
+   * picked to be edited, and add a row on top.
    */
   upward?: boolean
   /**
@@ -52,10 +47,22 @@ export interface ParamDef {
   auto?: (row: ParamRow) => boolean
   /** For a choice among the fields of a row: what the row's other fields become when it is chosen (a fridge its usual height). */
   sets?: (value: string) => ParamRow
+  /**
+   * For a choice that stands for the rows of a list until the list has its own (a base unit's Fronts,
+   * which gives its sections): the list's key. Editors show the choice as Custom while the list has
+   * rows of its own, and choosing a value takes them out, so that what is chosen is drawn again.
+   */
+  presets?: string
   /** For a list: its rows with the values the kind works out filled in (`auto`), as many and in the same order, given every value of the object. */
   laid?: (props: Record<string, any>) => ParamRow[]
   /** For a string parameter: the allowed values, shown as a dropdown. */
   options?: string[]
+  /**
+   * For a choice: those of its `options` editors offer, given every value of the object (defaults
+   * filled in), for a field of a list's rows those of the object, not of the row: what may go under a
+   * sink. A value already chosen stays shown and drawn; `options` alone says what is valid.
+   */
+  offered?: (props: Record<string, any>) => string[]
   /**
    * Set on a number that is a length in mm, so editors can show and take it in the user's unit; an
    * angle, in degrees, so they can say so; or a percentage, from 0 to 100, which editors keep
@@ -68,6 +75,31 @@ export interface ParamDef {
    * in code have it; with none, it is always shown.
    */
   shown?: (props: Record<string, any>) => boolean
+  /**
+   * The heading editors show it under, in English, translated as the kind's other texts are, given
+   * every value of the object: a base unit's Worktop, its Sink or its Hob, its Fronts. Those that say
+   * none are under the kind's name.
+   */
+  group?: string | ((props: Record<string, any>) => string)
+  /**
+   * For a choice: the key of a yes-or-no whose false editors offer as its first value, None (a base
+   * unit with no worktop, before a plain worktop, a sink and a hob): chosen, it sets that false; any
+   * other value sets it back to true. The two are kept apart in the object as they always were.
+   */
+  none?: string
+  /** For a choice among a few short words: shown as buttons side by side rather than a list to open (Left, Centre, Right). */
+  segmented?: boolean
+  /**
+   * For a choice: each value shown as a picture of the object with it, seen from above ('plan': a
+   * base unit's sink or hob, its draining board) or from in front ('front'), rather than by its word.
+   * A choice that stands for a list's rows (`presets`) is pictured from in front by itself.
+   */
+  pictures?: 'plan' | 'front'
+  /**
+   * The key of the choice it says more about (a base unit's sink width, under what is on its
+   * worktop): editors show it set in under that choice, as what changes with it.
+   */
+  under?: string
 }
 
 /**
@@ -124,6 +156,14 @@ export interface BuildEnv {
   wallThickness?: number
 }
 
+/** A ready configuration of a parametric kind (`ParametricKind.models`): its name, what it is, and the parameters it is placed with. */
+export interface KindModel {
+  id: string
+  label: string
+  description?: string
+  props: Record<string, ParamValue>
+}
+
 /** An object type drawn from parameters. `build` returns primitives in local coordinates (origin = insertion point). */
 export interface ParametricKind {
   kind: string
@@ -142,6 +182,13 @@ export interface ParametricKind {
    */
   drawnBy?: string
   params: ParamDef[]
+  /**
+   * Ready configurations of it, offered in the object library and as commands beside it, each under
+   * its own name: a base unit with a sink on it, with a hob, a dishwasher behind its front. They are
+   * the same kind, only placed with other parameters (`props`, over its defaults), and once placed
+   * nothing tells them apart from one set so by hand. `id` names its command (`place.<id>`).
+   */
+  models?: KindModel[]
   /**
    * Makes the object a wall opening (door, window): the stretch of its local X axis that it cuts
    * out of a wall it is placed on. Such objects also snap to walls when placed or dragged.
@@ -237,8 +284,10 @@ export interface ParametricKind {
   heightIn?(props: Record<string, any>, room: number): number | null
   /**
    * The parameters that make it `height` tall where its height is worked out (`heightIn`), when a
-   * height is typed or dragged: a wall cabinet that no longer goes up to the ceiling. Left out, or
-   * null, its height cannot be set there: it is shown, not typed.
+   * height is typed or dragged: a wall cabinet that no longer goes up to the ceiling. For a kind
+   * with no `height` parameter, the parameters that make its `height` that much when its top or
+   * bottom is dragged in an elevation: a range hood's chimney. Left out, or null, its height cannot
+   * be set there: it is shown, not typed.
    */
   heightSet?(props: Record<string, any>, height: number): Record<string, unknown> | null
   /**

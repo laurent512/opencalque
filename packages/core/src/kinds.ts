@@ -15,6 +15,7 @@ import { styledLines } from './richtext'
 import { tidy, turned, type Placing } from './similarity'
 import { sheetContentOf } from './templates'
 import type { Op } from './ops'
+import type { Round } from './round'
 import type { Registry } from './registry'
 import { DEFAULT_MATERIAL, type Asset, type Document, type DrawingSettings, type Node, type NodeOf, type NodeType, type WallEdge } from './schema'
 import { DEFAULT_PAPER_SCALE, paperFormat, paperSheet } from './papers'
@@ -119,6 +120,12 @@ export interface NodeKind<N> {
    * a kind does not say.
    */
   snapLines?(node: N, drawn: Vec2[][]): Vec2[][]
+  /**
+   * The circles, ellipses and arcs other geometry snaps onto, worked out on the curve itself
+   * (`round.ts`). When a kind does not say, the ellipses it draws, unless it says what its lines
+   * are (`snapLines`), which then are all there is to snap onto.
+   */
+  snapRounds?(node: N): Round[]
   /**
    * The centre of a shape, snapped to as such (as a CAD program's centre and geometric centre):
    * of a circle or an arc, a rectangle, a closed polygon or curve. Null or absent where a node has
@@ -1245,6 +1252,9 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
       return arc ? [{ kind: 'path', points: ellipseArc({ ...node, ...arc }) }] : [{ kind: 'ellipse', cx: node.cx, cy: node.cy, rx: node.rx, ry: node.ry, rotation: node.rotation }]
     },
     move: (node, d) => ({ cx: node.cx + d.x, cy: node.cy + d.y }),
+    // Snapped onto as the curve it is, not as the short lines an arc is drawn with.
+    snapLines: () => [],
+    snapRounds: (node) => [{ cx: node.cx, cy: node.cy, rx: node.rx, ry: node.ry, rotation: node.rotation, from: node.from, to: node.to }],
     snapPoints: (node) => {
       const centre = { x: node.cx, y: node.cy }
       const arc = arcOf(node)

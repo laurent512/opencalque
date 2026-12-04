@@ -126,9 +126,23 @@ export function microwave(x0: number, x1: number, y0: number, y1: number): Primi
   ]
 }
 
-/** What a kitchen unit holds behind its fronts, from the plinth up to the worktop. */
-export type Fronts = 'Doors' | 'Drawers' | 'Door and drawer' | 'Oven' | 'None'
-export const FRONTS: Fronts[] = ['Doors', 'Drawers', 'Door and drawer', 'Oven']
+/**
+ * What a kitchen unit holds behind its fronts, from the plinth up to the worktop: a dishwasher
+ * behind a panel of its own, or nothing, the worktop alone over what stands under it.
+ */
+export type Fronts = 'Doors' | 'Drawers' | 'Door and drawer' | 'Oven' | 'Dishwasher' | 'None'
+export const FRONTS: Fronts[] = ['Doors', 'Drawers', 'Door and drawer', 'Oven', 'Dishwasher', 'None']
+
+/**
+ * The front of a built-in dishwasher from y0 (its bottom) up to y1: one panel, its controls along
+ * the top of it behind a strip, the handle across under them.
+ */
+export function dishwasher(x0: number, x1: number, y0: number, y1: number): Primitive[] {
+  const strip = Math.min(70, (y0 - y1) / 6)
+  const reach = Math.min(90, (x1 - x0) / 4)
+  const middle = (x0 + x1) / 2
+  return [rect(x0, y0, x1, y1, THIN), line([pt(x0, y1 + strip), pt(x1, y1 + strip)], THIN), bar(middle - reach, y1 + strip + 30, middle + reach, y1 + strip + 30)]
+}
 
 /** Where the oven of a unit with fronts `layout` from y0 to y1 stands: 595 mm under the worktop, or most of it on a low one. */
 const ovenFrom = (y0: number, y1: number) => {
@@ -142,6 +156,7 @@ export function frontsOf(layout: string, x0: number, x1: number, y0: number, y1:
   if (b >= a) return []
   if (layout === 'None') return []
   if (layout === 'Drawers') return drawers(x0, x1, a, b, rows)
+  if (layout === 'Dishwasher') return dishwasher(x0, x1, a, b)
   // A drawer of 150 mm along the top, the doors under it.
   if (layout === 'Door and drawer') return [...drawer(x0, x1, b + Math.min(150, (a - b) / 3), b), ...doors(x0, x1, a, b + Math.min(150, (a - b) / 3) + GAP, leaves, hinge)]
   // An oven of 595 mm under the worktop, a drawer under it.

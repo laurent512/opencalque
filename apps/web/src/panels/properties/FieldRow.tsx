@@ -12,10 +12,12 @@ import { MaterialChoice, type MaterialOption } from '../../MaterialChoice'
 import { materialChoices, materialInOps, unfilledPatch } from '../../materials'
 import { showPanel } from '../../dock'
 import { WeightChoice } from '../../WeightChoice'
-import { DashPicker, Field, FieldPair, IconButton, OpacitySlider, PercentField, PictureRow, ProportionLock, Section, YesNo } from '../../ui'
+import { DashPicker, Field, FieldPair, IconButton, OneOf, OpacitySlider, PercentField, PictureRow, ProportionLock, Section, YesNo } from '../../ui'
 import { formatAngle, formatLength } from '../../units'
 import { GEOMETRY, LOOK_SECTIONS, rowName, rowsOf, STROKE, type FieldSpec, type Option } from './fields'
 import { ListField } from './ListField'
+import { ObjectPicture } from './objectPicture'
+import { StackField } from './StackField'
 import { WallEdges } from './walls'
 import { Select } from '../../Select'
 
@@ -76,7 +78,36 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
     update((n) => patchFor(n, field.path, next))
   }
   // A list's rows, which a change sets as a whole on every object selected.
-  if (field.type === 'list') return <ListField node={node} doc={doc} field={field} mixed={mixed} commit={commit} />
+  // Rows that stand one over the other (a unit's sections) as a picture of them; any other list as rows of fields.
+  if (field.type === 'list') return field.list?.upward ? <StackField node={node} doc={doc} field={field} mixed={mixed} commit={commit} /> : <ListField node={node} doc={doc} field={field} mixed={mixed} commit={commit} />
+  if (field.type === 'string' && field.options && field.segmented) {
+    return (
+      <div className="field">
+        <span>{t(field.label)}</span>
+        <OneOf label={t(field.label)} value={(mixed ? '' : String(value ?? '')) as string} onChange={commit} options={field.options.map((option) => ({ value: option.value, word: t(option.label), title: t(option.label) }))} />
+      </div>
+    )
+  }
+  if (field.type === 'string' && field.options && field.pictured && node.type === 'parametric') {
+    // Each choice as the object would be with it: what it stands for is seen before it is chosen.
+    // Under a heading that says what it is (a base unit's Fronts), it has no name of its own; with
+    // more than a few, its pictures go under its name, the width of the panel.
+    const { view, props, crossed } = field.pictured
+    return (
+      <div className={`field pictured-field${field.options.length > 3 ? ' wide' : ''}`}>
+        {field.label !== field.section && <span>{t(field.label)}</span>}
+        <PictureRow
+          className={`object-picker ${view}`}
+          label={t(field.label)}
+          value={mixed ? undefined : (value as string | undefined)}
+          onPick={commit}
+          choices={field.options
+            .filter((option) => !option.disabled)
+            .map((option) => ({ value: option.value, name: t(option.label), picture: <ObjectPicture node={node} view={view} props={props(option.value)} crossed={option.value === crossed} /> }))}
+        />
+      </div>
+    )
+  }
   if (field.type === 'number' && field.percent) {
     return <PercentField label={t(field.label)} value={typeof value === 'number' ? value : mixed ? undefined : Number(value) || 0} onChange={commit} />
   }
@@ -186,7 +217,7 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
           value={mixed ? 'mixed' : value === 'sans-serif' && !field.options!.some((option) => option.value === value) ? '' : ((value as string | undefined) ?? '')}
           placeholder={mixed ? t('Mixed') : undefined}
           onChange={(chosen) => commit(chosen || undefined)}
-          options={field.options!.map((option) => ({ value: option.value, label: t(option.label) }))}
+          options={field.options!.map((option) => ({ value: option.value, label: t(option.label), disabled: option.disabled }))}
         />
       )}
       {field.type === 'color' && (
@@ -397,9 +428,19 @@ export function Sections({ node, nodes = [node], fields, update, pick, extras = 
           }
         >
           {extras.map((extra, i) => extra.title === title && <Fragment key={`before ${i}`}>{extra.before}</Fragment>)}
-          {rowsOf(shown.filter((f) => (f.section ?? GEOMETRY) === title)).map((row) =>
-            row.length > 1 ? <GroupRow key={row[0].path} node={node} nodes={nodes} fields={row} update={update} /> : <TypedRow key={row[0].path} node={node} nodes={nodes} field={row[0]} update={update} />,
-          )}
+          {nests(rowsOf(shown.filter((f) => (f.section ?? GEOMETRY) === title))).map((rows) => {
+            const drawn = rows.map((row) =>
+              row.length > 1 ? <GroupRow key={row[0].path} node={node} nodes={nodes} fields={row} update={update} /> : <TypedRow key={row[0].path} node={node} nodes={nodes} field={row[0]} update={update} />,
+            )
+            // What changes with the choice over it, set in under it.
+            return rows[0][0].nested ? (
+              <div key={rows[0][0].path} className="field-nest">
+                {drawn}
+              </div>
+            ) : (
+              drawn
+            )
+          })}
           {title === STROKE && wall && split && <WallEdges wall={wall} />}
           {/* A view's a-b is the line on the plan it looks at, not a length of its own to set. */}
           {title === GEOMETRY && nodes.length === 1 && 'a' in node && node.type !== 'elevation' && node.type !== 'camera' && <LengthRow node={node} />}
@@ -409,6 +450,17 @@ export function Sections({ node, nodes = [node], fields, update, pick, extras = 
       ))}
     </>
   )
+}
+
+/** The rows of a section in runs: those set in under a choice (`nested`) together, each other one alone. */
+function nests(rows: FieldSpec[][]): FieldSpec[][][] {
+  const runs: FieldSpec[][][] = []
+  for (const row of rows) {
+    const last = runs.at(-1)
+    if (row[0].nested && last?.[0][0].nested) last.push(row)
+    else runs.push([row])
+  }
+  return runs
 }
 
 /** How far off level or upright, in degrees, a line is said to be nearly so: further, the angle is meant. */

@@ -67,7 +67,7 @@ import { flipOpening } from '../../actions/walls'
 import { registry } from '../../extensions'
 import { msg, t } from '../../i18n'
 import { usePrefs } from '../../prefs'
-import { commit, preview, select, selectCorner, useStore, cancel } from '../../store'
+import { commit, preview, select, selectCorner, selectInView, useStore, cancel } from '../../store'
 import { gridStep } from '../../view'
 import { formatLength, formatNumber } from '../../units'
 import { heldAxis, heldBySteps, heldNearest, lineEnd, snap, squareFrom, type Target } from '../aim'
@@ -210,7 +210,8 @@ export const selectDown: Press = (c, e, at, world) => {
   }
   const shown = e.shiftKey || e.ctrlKey || e.metaKey ? null : elevationAt(c, world)
   if (shown) {
-    select([shown.item.node.id])
+    // Picked in the view: a copy of it pasted goes there too.
+    selectInView([shown.item.node.id], shown.view.id)
     const edges = elevationEdges(shown.view, s.doc, registry, shown.item.node.id)
     c.gesture = { kind: 'elevated', view: shown.view, node: shown.item.node, start: world, role: shown.item.role, raises: shown.item.raises, box: shown.item.box, levels: shown.item.levels, edges }
     return
@@ -434,7 +435,7 @@ export const faceMove: Move<'face'> = (c, g, e, _at, world, out) => {
   // Alt, as everywhere, leaves out both. With Ctrl (Cmd on a Mac) the wall grows both ways,
   // its middle line staying put, as Ctrl resizes from the middle in office programs.
   const both = e.ctrlKey || e.metaKey
-  const hit = !e.altKey && usePrefs.getState().snapToObjects ? snapTo(c.snappable, world, SNAP_REACH / s.view.zoom, { exclude: g.moving }) : null
+  const hit = !e.altKey && usePrefs.getState().snapToObjects ? snapTo(c.snappable, world, SNAP_REACH / s.view.zoom, { exclude: g.moving, off: usePrefs.getState().snapsOff }) : null
   const across = wallSpot(g.wall, hit ? hit.p : world).across
   // From the face that stays to the pointer; or, both ways, twice as far as the pointer is from the middle of the thickness.
   const middle = (faceAcross(g.wall, 'right') + faceAcross(g.wall, 'left')) / 2
@@ -460,7 +461,7 @@ export const endMove: Move<'end'> = (c, g, e, _at, world, out) => {
   // walls it meets at that end follow it, to stay joined.
   const fixed = g.end === 'a' ? g.wall.b : g.wall.a
   const along = norm(sub(g.wall[g.end], fixed))
-  const hit = !e.altKey && usePrefs.getState().snapToObjects ? snapTo(c.snappable, world, SNAP_REACH / s.view.zoom, { exclude: [g.wall.id, ...g.joined.map((other) => other.id)] }) : null
+  const hit = !e.altKey && usePrefs.getState().snapToObjects ? snapTo(c.snappable, world, SNAP_REACH / s.view.zoom, { exclude: [g.wall.id, ...g.joined.map((other) => other.id)], off: usePrefs.getState().snapsOff }) : null
   const target = hit ? hit.p : world
   const raw = (target.x - fixed.x) * along.x + (target.y - fixed.y) * along.y
   const step = gridStep(s.view.zoom, s.doc.settings?.grid)
@@ -841,7 +842,7 @@ export function dragUp(c: Canvas): void {
   if (s.axisLock) useStore.setState({ axisLock: null })
   if (s.wallFace) useStore.setState({ wallFace: null })
   // The points rested on were for this drag; the next starts afresh.
-  c.tracked = { tool: s.tool, points: [], resting: null }
+  c.tracked = { tool: s.tool, points: [], lines: [], resting: null }
   commit()
   c.gesture = { kind: 'idle' }
   c.setOverlay({})

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { applyOps, createDocument, elevationEdges, elevationItemsOf, elevationSideOps, elevationSides, nearestEdge, Registry, type Document, type NodeOf, type Op } from '../src'
+import { applyOps, createDocument, elevationEdges, elevationItemsOf, elevationPasteOps, elevationSideOps, elevationSides, nearestEdge, Registry, type Document, type NodeOf, type Op } from '../src'
+import { architecture } from '../../ext-architecture/src'
 import { viewNodes, type ViewSpec } from './view-nodes'
 
 /*
@@ -134,6 +135,46 @@ describe('the sides of what an elevation shows', () => {
   })
 })
 
+// A range hood has no height of its own: it is as tall as its canopy and its chimney.
+describe('a range hood in an elevation', () => {
+  const kitchen = new Registry().use(architecture)
+  /** A wall along y = 0, a hood of the given style against its lower face, seen by an elevation of that face drawn with its floor at y = 10 000. */
+  const hung = (style: string) =>
+    applyOps(createDocument('Kitchen'), [
+      ...[
+        { type: 'wall', id: 'w', a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, thickness: 200 },
+        { type: 'parametric', id: 'h', kind: 'arch.hood', props: { style }, x: 1000, y: 100 },
+        ...viewNodes({ id: 'e', a: { x: 0, y: 1100 }, b: { x: 3000, y: 1100 }, depth: 1000, x: 0, y: 10000 } as ViewSpec),
+      ].map((node): Op => ({ op: 'add_node', node: { parent: 'page_1', ...node } as never })),
+    ])
+  const seen = (doc: Document) => elevationItemsOf(doc, kitchen, 'h')[0]
+  const sides = (doc: Document) => {
+    const { view, item } = seen(doc)
+    return elevationSides(view, doc, kitchen, item)
+  }
+  const drag = (doc: Document, side: 'top' | 'bottom', delta: number) => {
+    const { view, item } = seen(doc)
+    const ops = elevationSideOps(view, doc, kitchen, item, side, delta)
+    return ops ? applyOps(doc, ops) : null
+  }
+
+  it('is made taller by its top, its chimney going up, and lower by its bottom, its top staying', () => {
+    const doc = hung('Chimney')
+    expect(sides(doc)).toEqual(['left', 'right', 'top', 'bottom'])
+    // Its underside 1550 above the floor, its canopy 350 and its chimney 700 over it.
+    expect(drag(doc, 'top', 200)!.nodes.h).toMatchObject({ props: { chimney: 900 } })
+    const lower = drag(doc, 'bottom', -100)!.nodes.h
+    expect(lower).toMatchObject({ z: 1450, props: { chimney: 800 } })
+    // Never shorter than its canopy.
+    expect(drag(doc, 'top', -800)).toBeNull()
+    expect(drag(hung('Boxed'), 'top', 100)!.nodes.h).toMatchObject({ props: { chimney: 800 } })
+  })
+
+  it('has no height to drag when it is flat', () => {
+    expect(sides(hung('Flat'))).toEqual(['left', 'right'])
+  })
+})
+
 describe('what an elevation leaves out', () => {
   it('is what the plan does not show: an object hidden, on a hidden layer or in a hidden group, a hidden wall', () => {
     const doc = applyOps(plan(), [
@@ -179,5 +220,41 @@ describe('lining up in an elevation', () => {
     expect(nearestEdge([2000, 2600], [2990, 1400], 20)).toBeNull()
     expect(nearestEdge([2000, 2600], [2610, 1985], 20)).toEqual({ delta: 10, at: 2610 })
     expect(nearestEdge([2000, 2600], [2604, 1990], 20)).toEqual({ delta: 4, at: 2604 })
+  })
+})
+
+describe('a copy pasted in the view it was copied from', () => {
+  /** The plan with a copy of the unit where the unit is, as a paste puts it first. */
+  const withCopy = () => applyOps(plan(), [{ op: 'add_node', node: { type: 'parametric', id: 'u2', parent: 'page_1', kind: 'test.unit', props: {}, x: 2000, y: 100 } as never }])
+  const pasted = (at?: { x: number; y: number }) => {
+    const doc = withCopy()
+    const ops = elevationPasteOps(doc.nodes.ev as NodeOf<'elevation'>, doc, registry, ['u2'], at)
+    expect(ops).not.toBeNull()
+    return applyOps(doc, ops!)
+  }
+
+  it('goes right beside what it was copied from, at the same height, never past what else stands there', () => {
+    // On the unit's right, from 2600, even where the placement from 3000 to 3400 stands.
+    expect(box(pasted(), 'u2')).toEqual([2600, 9100, 3200, 10000])
+    expect(pasted().nodes.u2).toMatchObject({ x: 2600, y: 100 })
+  })
+
+  it('goes past the copies already pasted there, so that pasting again makes a run', () => {
+    const doc = applyOps(withCopy(), [{ op: 'add_node', node: { type: 'parametric', id: 'u1', parent: 'page_1', kind: 'test.unit', props: {}, x: 2600, y: 100 } as never }])
+    const ops = elevationPasteOps(doc.nodes.ev as NodeOf<'elevation'>, doc, registry, ['u2'])!
+    expect(box(applyOps(doc, ops), 'u2')).toEqual([3200, 9100, 3800, 10000])
+  })
+
+  it('goes where the pointer is in the view, centred across on it, but beside when it is on the original', () => {
+    expect(box(pasted({ x: 1000, y: 9500 }), 'u2')).toEqual([700, 9100, 1300, 10000])
+    // On the unit itself, just clicked: beside it, not on it.
+    expect(box(pasted({ x: 2300, y: 9500 }), 'u2')).toEqual([2600, 9100, 3200, 10000])
+    // A point outside the view is not in it: beside.
+    expect(box(pasted({ x: 1000, y: 0 }), 'u2')).toEqual([2600, 9100, 3200, 10000])
+  })
+
+  it('is not placed by a view that does not draw it', () => {
+    const doc = applyOps(withCopy(), [{ op: 'update_node', id: 'u2', patch: { y: 5000 } }])
+    expect(elevationPasteOps(doc.nodes.ev as NodeOf<'elevation'>, doc, registry, ['u2'])).toBeNull()
   })
 })

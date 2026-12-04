@@ -8,6 +8,8 @@ import { frameShown } from '../../perspective/seen'
 export interface Option {
   value: string
   label: string
+  /** Shown, not to be chosen: what a choice says it is when none of the others is (Custom). */
+  disabled?: boolean
 }
 
 export interface FieldSpec {
@@ -59,7 +61,17 @@ export interface FieldSpec {
   row?: { id: string; name: string; size?: boolean; label?: string }
   /** Shown, not typed, for objects this is true of: the height of a tall unit, which its sections make. */
   readOnly?: (node: Node, doc: Document) => boolean
-  /** For a list: the parameter it is, which says the fields of its rows (`ListField`). */
+  /** For a choice among a few short words: buttons side by side (`OneOf`) rather than a list to open. */
+  segmented?: boolean
+  /** Set in under the choice before it, as what changes with it (a base unit's sink width, under what is on its worktop). */
+  nested?: boolean
+  /**
+   * For a choice of a parametric object: each value shown as a picture of the object with it, seen
+   * from above or from in front (`ObjectPicture`), with the props each value gives it (`props`), the
+   * value `crossed` struck through (a choice of none).
+   */
+  pictured?: { view: 'plan' | 'front'; props: (value: string) => Record<string, unknown>; crossed?: string }
+  /** For a list: the parameter it is, which says the fields of its rows (`ListField`, or `StackField` for rows that stand one over the other). */
   list?: ParametricKind['params'][number]
   /** For what is not a property of the node itself (a placement's width, its component's height): how it is read, and the operations that set it. */
   get?: (node: Node, doc: Document) => unknown
@@ -588,9 +600,64 @@ function sizeKeys(kind: ParametricKind, props: Record<string, unknown>): { W?: s
   }
 }
 
-/** The choices of a parameter, each said as "Parameter: Value" where its kind says it so for that parameter: "Single" glazing is not a "Single" door. */
-export const paramOptions = (p: ParametricKind['params'][number]): Option[] | undefined =>
-  p.options?.map((value) => ({ value, label: t(`${p.label}: ${value}`) !== `${p.label}: ${value}` ? `${p.label}: ${value}` : value }))
+/**
+ * The choices of a parameter, each said as "Parameter: Value" where its kind says it so for that
+ * parameter: "Single" glazing is not a "Single" door. Given the object's parameters, only those its
+ * kind offers for it (`offered`: what goes under a sink), and `chosen`, the value it has, whatever it is.
+ */
+export const paramOptions = (p: ParametricKind['params'][number], props?: Record<string, any>, chosen?: unknown): Option[] | undefined => {
+  const offered = props && p.offered ? p.offered(props) : null
+  return p.options
+    ?.filter((value) => !offered || offered.includes(value) || value === chosen)
+    .map((value) => ({ value, label: t(`${p.label}: ${value}`) !== `${p.label}: ${value}` ? `${p.label}: ${value}` : value }))
+}
+
+/** What a choice is shown as while the list it stands for has rows of its own. */
+const OWN_ROWS = '\u0000own'
+
+/**
+ * A choice that stands for the rows of the list `list` until it has its own (`presets`: a base
+ * unit's Fronts, its sections): Custom while it has, and chosen, the list's own rows taken out so
+ * that what is chosen is drawn again.
+ */
+function presetChoice(field: FieldSpec, key: string, list: string, shown: Node): FieldSpec {
+  const own = (node: Node) => node.type === 'parametric' && Array.isArray(node.props[list]) && (node.props[list] as unknown[]).length > 0
+  return {
+    ...field,
+    options: own(shown) ? [...(field.options ?? []), { value: OWN_ROWS, label: msg('Custom'), disabled: true }] : field.options,
+    get: (node) => (own(node) ? OWN_ROWS : node.type === 'parametric' ? node.props[key] : undefined),
+    set: (node, value) => {
+      if (node.type !== 'parametric' || typeof value !== 'string' || value === OWN_ROWS) return []
+      const props: Record<string, unknown> = { ...node.props, [key]: value }
+      delete props[list]
+      return [{ op: 'update_node', id: node.id, patch: { props } }]
+    },
+  }
+}
+
+/** What a choice offered with None (`none`) stands for: None, the yes-or-no `none` false; any other value, that value with it true. */
+const NONE = '\u0000none'
+const noneProps = (key: string, none: string, value: string): Record<string, unknown> => (value === NONE ? { [none]: false } : { [key]: value, [none]: true })
+
+/**
+ * A choice that offers first None, which stands for the yes-or-no `none` false (a base unit with no
+ * worktop, before a plain one, a sink and a hob): shown as None while it is false; chosen, it sets
+ * it false, and any other value sets it back, the two kept apart in the object as they were.
+ */
+function noneChoice(field: FieldSpec, key: string, none: string, label: string): FieldSpec {
+  return {
+    ...field,
+    options: [{ value: NONE, label: `${label}: None` }, ...(field.options ?? [])],
+    get: (node) => (node.type !== 'parametric' ? undefined : node.props[none] === false ? NONE : node.props[key]),
+    set: (node, value) => {
+      if (node.type !== 'parametric' || typeof value !== 'string') return []
+      const props: Record<string, unknown> = { ...node.props, ...noneProps(key, none, value) }
+      // True is what it says when it says nothing.
+      if (props[none] === true) delete props[none]
+      return [{ op: 'update_node', id: node.id, patch: { props } }]
+    },
+  }
+}
 
 /**
  * The height of what its kind may work out where it stands (`heightIn`): when it does, the height it
@@ -639,19 +706,33 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
   if (node.type !== 'parametric') return drawnSolid(doc, node.parent) ? fields.map(placedFill) : fields
   const kind = registry.parametric.get(node.kind)
   const params = kind?.params ?? []
-  const asField = (p: ParametricKind['params'][number]): FieldSpec =>
-    p.type === 'list'
-      ? { path: `props.${p.key}`, label: p.label, type: 'list', list: p }
-      : {
-          path: `props.${p.key}`,
-          label: p.label,
-          type: p.type,
-          length: p.unit === 'length',
-          angle: p.unit === 'angle',
-          percent: p.unit === 'percent',
-          fallback: Array.isArray(p.default) ? undefined : p.default,
-          options: paramOptions(p),
-        }
+  const props = kind ? registry.resolveProps(kind, node.props) : {}
+  const asField = (p: ParametricKind['params'][number]): FieldSpec => {
+    if (p.type === 'list') return { path: `props.${p.key}`, label: p.label, type: 'list', list: p }
+    const field: FieldSpec = {
+      path: `props.${p.key}`,
+      label: p.label,
+      type: p.type,
+      length: p.unit === 'length',
+      angle: p.unit === 'angle',
+      percent: p.unit === 'percent',
+      fallback: Array.isArray(p.default) ? undefined : p.default,
+      options: paramOptions(p, props, props[p.key]),
+      ...(p.segmented && p.options ? { segmented: true } : {}),
+      ...(p.under ? { nested: true } : {}),
+      // Pictured as the object would be with each value: as it says (None, `none`, struck through:
+      // without it, what is left may look much the same, a unit with no worktop), or for what stands
+      // for a list's rows (a base unit's Fronts), from in front, for a kind that has a front.
+      ...(p.options && p.pictures
+        ? { pictured: { view: p.pictures, props: (value: string) => (p.none ? noneProps(p.key, p.none, value) : { [p.key]: value }), ...(p.none ? { crossed: NONE } : {}) } }
+        : p.presets && kind?.front
+          ? { pictured: { view: 'front' as const, props: (value: string) => ({ [p.key]: value, [p.presets!]: [] }) } }
+          : {}),
+    }
+    return p.presets ? presetChoice(field, p.key, p.presets, node) : p.none ? noneChoice(field, p.key, p.none, p.label) : field
+  }
+  // The heading a parameter says it goes under (a base unit's Top, its Fronts), else the kind's name.
+  const groupOf = (p: ParametricKind['params'][number]) => (typeof p.group === 'function' ? p.group(props) : p.group) || kind!.label
   // A door or a window is as high above the floor as its sill: that parameter is its Z, beside X and Y
   // (it is kept with the rest of its parameters, where elevations and extensions read it).
   const sill = kind?.sill ? params.find((p) => p.key === kind.sill && p.type === 'number') : undefined
@@ -661,7 +742,6 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
       : []
     : [aboveFloor(kind?.mount)]
   const shown = kind?.mount?.on === 'wall' ? [{ path: 'showHeight', label: msg('Height on plan'), type: 'boolean' as const, fallback: false }] : []
-  const props = kind ? registry.resolveProps(kind, node.props) : {}
   const keys = kind ? sizeKeys(kind, props) : {}
   const sized = (['W', 'D', 'H'] as const).flatMap((name): FieldSpec[] => {
     const param = params.find((p) => p.key === keys[name])
@@ -670,6 +750,6 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
     return [name === 'H' && kind?.heightIn ? heightThere(field) : field]
   })
   // The rest of its parameters, under its own name, those that mean something with the values it has.
-  const own = params.filter((p) => !Object.values(keys).includes(p.key) && p !== sill && (p.shown?.(props) ?? true)).map((p): FieldSpec => ({ ...asField(p), section: kind!.label }))
+  const own = params.filter((p) => !Object.values(keys).includes(p.key) && p !== sill && (p.shown?.(props) ?? true)).map((p): FieldSpec => ({ ...asField(p), section: groupOf(p) }))
   return [x, y, ...z, rotation, ...shown, ...sized, ...own, ...STYLE]
 }

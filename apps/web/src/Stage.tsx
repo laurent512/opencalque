@@ -29,9 +29,7 @@ import {
   ArrowUpToLine,
   BringToFront,
   AlignVerticalSpaceAround,
-  Crosshair,
   Grid3x3,
-  Magnet,
   Move,
   Plus,
   SlidersHorizontal,
@@ -55,6 +53,7 @@ import { IconButton, labelOf, TypeIcon } from './ui'
 import { useWindows } from './windows'
 import { setPrefs, usePrefs, type Prefs } from './prefs'
 import { screenScale } from './view'
+import { SnapMenu } from './SnapMenu'
 
 
 /**
@@ -400,8 +399,6 @@ function Toolbar() {
 /** The view settings the view bar switches on and off, each by the command that does it elsewhere. */
 const VIEW_TOGGLES: [command: string, title: string, pref: keyof Prefs, icon: LucideIcon][] = [
   ['view.toggleGrid', msg('Show grid'), 'showGrid', Grid3x3],
-  ['view.toggleSnapGrid', msg('Snap to grid'), 'snapToGrid', Magnet],
-  ['view.toggleSnapObjects', msg('Snap to objects'), 'snapToObjects', Crosshair],
   ['view.toggleOrtho', msg('Ortho'), 'ortho', Move],
   ['view.toggleClearances', msg('Show temporary dimensions'), 'showClearances', RulerDimensionLine],
 ]
@@ -423,9 +420,13 @@ function ViewBar() {
     <div className="view-bar">
       <div className="view-more" role="toolbar" aria-label={t('View')}>
         {VIEW_TOGGLES.map(([command, title, pref, Icon]) => (
-          <ViewToggle key={command} command={command} title={t(title)} on={prefs[pref] === true} flip={() => setPrefs({ [pref]: !prefs[pref] })}>
-            <Icon size={16} />
-          </ViewToggle>
+          <Fragment key={command}>
+            <ViewToggle command={command} title={t(title)} on={prefs[pref] === true} flip={() => setPrefs({ [pref]: !prefs[pref] })}>
+              <Icon size={16} />
+            </ViewToggle>
+            {/* Snapping, to the grid and to objects, is one button, which opens the list of what the pointer holds to. */}
+            {command === 'view.toggleGrid' && <SnapMenu />}
+          </Fragment>
         ))}
         <hr />
         <CommandButton command="view.zoomIn" title={t('Zoom in')} onClick={() => zoomBy(1.25)}>

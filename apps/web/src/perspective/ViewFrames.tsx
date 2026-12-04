@@ -226,7 +226,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
       if (!on || !picture) return
       soft.current = picture
       viewPictures.set(camera.id, picture)
-      viewPainted()
+      viewPainted(camera.id)
     })
     return () => {
       on = false
@@ -240,7 +240,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     given.current = null
     if (soft.current) viewPictures.set(camera.id, soft.current)
     else viewPictures.delete(camera.id)
-    viewPainted()
+    viewPainted(camera.id)
     setReady(false)
     setWarm(false)
     setLive(false)
@@ -318,7 +318,11 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     // Drawn twice as large as shown, its lines two pixels apart: one on the screen, smooth; while
     // something is dragged, as large as shown, to keep up.
     const scale = Math.min(Math.min(2, window.devicePixelRatio || 1) * (editing ? 1 : 2), MOST_PIXELS / drawn.width)
-    const id = requestAnimationFrame(() => {
+    // Drawn once the frame that shows the change is painted, unless something is dragged, which the
+    // view follows frame by frame: drawn in that frame, it held back what a click changed elsewhere
+    // (a choice lit in Properties, the plan) until the view was drawn too.
+    let after = 0
+    const draw = () => {
       if (!drawer.current) return
       drawer.current.setSun(sunOf(seen.doc, camera))
       span('views: drawn', () => drawer.current?.render(camera, look, drawn.width * scale, drawn.height * scale, Math.max(1, Math.floor(scale))))
@@ -327,9 +331,16 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
         viewPictures.set(camera.id, canvas.current)
         setLive(true)
       }
-      viewPainted()
+      viewPainted(camera.id)
+    }
+    const id = requestAnimationFrame(() => {
+      if (editing) draw()
+      else after = window.setTimeout(draw)
     })
-    return () => cancelAnimationFrame(id)
+    return () => {
+      cancelAnimationFrame(id)
+      clearTimeout(after)
+    }
   }, [ready, warm, seen, camera, look, drawn, editing, lit, shown])
 
   /*

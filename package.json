@@ -1,6 +1,6 @@
 {
   "name": "opencalque",
-  "version": "2.12.1",
+  "version": "2.13.0",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@9.14.2",
@@ -23,6 +23,7 @@
     "bench": "tsx packages/bench/src/cli.ts",
     "warehouse": "tsx packages/cli/src/build-warehouse.ts",
     "warehouse:gallery": "tsx packages/cli/src/warehouse-gallery.ts",
+    "objects": "tsx packages/cli/src/object-views.ts",
     "example": "tsx packages/cli/src/build-example.ts",
     "notices": "pnpm --filter @opencalque/web notices",
     "package:npm": "tsx packages/cli/src/build-package.ts",

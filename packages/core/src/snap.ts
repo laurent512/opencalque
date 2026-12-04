@@ -1,5 +1,6 @@
 import { boundsContainPoint, dist, type Bounds, type Vec2 } from './geometry'
 import { kindOf } from './kinds'
+import { lineMeetsRound, nearestOnRound, normalFeet, quadrantsOf, roundsCross, tangentPoints, type OnRound, type Round } from './round'
 import type { Registry } from './registry'
 import { heldItems, sceneBounds, snapPointsOf, type SceneItem } from './scene'
 import type { Document, Node } from './schema'
@@ -7,21 +8,29 @@ import type { Document, Node } from './schema'
 /**
  * Snapping: where a point being placed lands on what is already drawn, and how something being
  * moved lines up with the things around it. Both are worked out from the scene alone, so they
- * know nothing of node types beyond what each kind says of itself (`snapPoints`, `snapLines`).
+ * know nothing of node types beyond what each kind says of itself (`snapPoints`, `snapLines`,
+ * `snapRounds`).
  */
 
 /**
  * What a point snapped to: a point of an object, the centre of a shape, the middle of a line,
- * where two lines cross, the foot of a perpendicular, the nearest place on a line, a place
- * lined up with points around it, or a place on a line carried on past its end.
+ * a quadrant point of a circle or an ellipse (the end of one of its axes), where two lines cross,
+ * the foot of a perpendicular, where a line touches a circle, the nearest place on a line, a place
+ * lined up with points around it, a place on a line carried on past its end, or a place on the
+ * line through the start parallel to a line the pointer rested on.
  */
-export type SnapKind = 'point' | 'centre' | 'middle' | 'crossing' | 'perpendicular' | 'edge' | 'aligned' | 'extension'
+export type SnapKind = 'point' | 'centre' | 'quadrant' | 'middle' | 'crossing' | 'perpendicular' | 'tangent' | 'edge' | 'aligned' | 'extension' | 'parallel'
+
+/** Every kind of snap, in the order they are listed to be switched on and off. */
+export const SNAP_KINDS: readonly SnapKind[] = ['point', 'middle', 'centre', 'quadrant', 'crossing', 'perpendicular', 'tangent', 'edge', 'extension', 'parallel', 'aligned']
 
 export interface Snap {
   p: Vec2
   kind: SnapKind
   /** For a place lined up with points around it: the lines from each of those points to it, to be shown. */
   guides?: [Vec2, Vec2][]
+  /** For the nearest place on a straight line: the stretch of it, which a line drawn next may be held parallel to. */
+  along?: [Vec2, Vec2]
 }
 
 export interface SnapOptions {
@@ -43,21 +52,44 @@ export interface SnapOptions {
    * of the lines ending at a point the pointer rested on. A point near one is taken on it.
    */
   extensions?: { from: Vec2; dir: Vec2 }[]
+  /**
+   * Lines through the start of what is drawn, each going the way of a line `to` (its two ends):
+   * in the editor, those the pointer rested on lately. A point near one is taken on it, both ways
+   * from the start, `to` shown with it.
+   */
+  parallels?: { from: Vec2; dir: Vec2; to: [Vec2, Vec2] }[]
+  /** Kinds of snap not offered (switched off by the user). */
+  off?: readonly SnapKind[]
   /** The pointer as the grid would have it. A line with nothing more precise nearby is then taken at the place nearest to this, so that going along a level or upright line still goes by grid steps. */
   gridded?: Vec2
 }
 
 /** Which is kept of two places equally near the pointer: the more specific. The centre of a circle is also one of its points, and is called its centre. */
-const RANK: Record<SnapKind, number> = { centre: 0, point: 1, crossing: 2, middle: 3, perpendicular: 4, edge: 5, aligned: 6, extension: 7 }
+const RANK: Record<SnapKind, number> = { centre: 0, point: 1, quadrant: 2, crossing: 3, middle: 4, perpendicular: 5, tangent: 6, edge: 7, aligned: 8, extension: 9, parallel: 10 }
 /** A line that turns by less than this (radians, 12°) at a point is a curve passing through it, not a corner. */
 const CORNER = Math.PI / 15
 /** No more than this many stretches of line near the pointer are tried against one another for crossings. */
 const MAX_NEAR = 60
+/** No more than this many rounds near the pointer are tried against one another and against those stretches. */
+const MAX_ROUNDS = 20
+/** How many lines a line drawn may be held parallel to at once (each gives two ways). */
+const MAX_PARALLELS = 4
 
 /** The lines of an item that can be snapped onto, each as the points it goes through. */
 export function snapLinesOf(item: SceneItem): Vec2[][] {
   const drawn = item.prims.flatMap((p) => (p.kind === 'path' && !p.texture && p.backdrop !== 'floor' && p.points.length > 1 ? [p.closed ? [...p.points, p.points[0]] : p.points] : []))
   return kindOf(item.node).snapLines?.(item.node, drawn) ?? drawn
+}
+
+/**
+ * The circles, ellipses and arcs of an item that can be snapped onto, as they are (`round.ts`):
+ * those its kind gives, else the ellipses it draws, unless its kind says what its lines are.
+ */
+export function snapRoundsOf(item: SceneItem): Round[] {
+  const kind = kindOf(item.node)
+  if (kind.snapRounds) return kind.snapRounds(item.node)
+  if (kind.snapLines) return []
+  return item.prims.flatMap((p) => (p.kind === 'ellipse' && !p.texture && !p.backdrop && p.rx > 0 && p.ry > 0 ? [{ cx: p.cx, cy: p.cy, rx: p.rx, ry: p.ry, rotation: p.rotation }] : []))
 }
 
 /** The point of a-b nearest to `p`, and how far along it is as a fraction. */
@@ -87,21 +119,24 @@ function isCorner(line: Vec2[], i: number): boolean {
  * number of screen pixels at the current zoom), or null when nothing is near enough.
  *
  * Offered, nearest first and the more specific first when equally near: the points each object
- * gives to snap to and the corners of its lines, the places where two lines cross, the middle of
- * a straight line, and the foot of the perpendicular from `from` (from each, when several). With none of those in reach, the
+ * gives to snap to and the corners of its lines, the centre and the quadrant points of a circle or
+ * an ellipse, the places where two lines cross (a circle and a line, or two circles, worked out on
+ * the curves), the middle of a straight line, and the foot of the perpendicular from `from` (from
+ * each, when several) and where a line from it touches a circle. With none of those in reach, the
  * place upright from one point and level with another, of `aligners` and `from`, where both are in
- * reach; then a line of `extensions` carried on, where it meets a line or one of those levels if
- * that is in reach; then a line itself, the place on it nearest to the pointer; then a place upright or level
+ * reach; then a line of `extensions` carried on, or of `parallels` through the start, where it
+ * meets a line or one of those levels if that is in reach; then a line itself, the place on it nearest to the pointer; then a place upright or level
  * with one of them, the grid saying where along.
  */
 export function snapTo(scene: SceneItem[], at: Vec2, reach: number, options: SnapOptions = {}): Snap | null {
-  const { exclude = [], gridded, aligners = [], extensions = [] } = options
+  const { exclude = [], gridded, aligners = [], extensions = [], parallels = [], off = [] } = options
   const starts = options.from === undefined ? [] : Array.isArray(options.from) ? options.from : [options.from]
+  const wanted = (kind: SnapKind) => !off.includes(kind)
   let best: Snap | null = null
   let nearest = Infinity
   const offer = (p: Vec2, kind: SnapKind) => {
     const d = dist(p, at)
-    if (d > reach) return
+    if (d > reach || !wanted(kind)) return
     if (d < nearest - 1e-9 || (best !== null && Math.abs(d - nearest) <= 1e-9 && RANK[kind] < RANK[best.kind])) {
       best = { p, kind }
       nearest = d
@@ -109,12 +144,28 @@ export function snapTo(scene: SceneItem[], at: Vec2, reach: number, options: Sna
   }
 
   const near: Stretch[] = []
+  /** The rounds near the pointer, with the place on each nearest to it. */
+  const rounds: { round: Round; here: OnRound }[] = []
   for (const item of scene) {
     if (exclude.includes(item.id)) continue
-    for (const q of snapPointsOf(item)) offer(q, 'point')
     const centre = kindOf(item.node).centre?.(item.node)
+    // The centre of a circle is one of its points too, and goes with centres when they are switched off.
+    for (const q of snapPointsOf(item)) if (!centre || wanted('centre') || dist(q, centre) > 1e-9) offer(q, 'point')
     if (centre) offer(centre, 'centre')
     if (!item.bounds || !boundsContainPoint(item.bounds, at, reach)) continue
+    for (const round of snapRoundsOf(item)) {
+      // A round smaller than the reach is a mark (a dot at the end of a line), not a shape to point at.
+      if (Math.max(round.rx, round.ry) < reach) continue
+      offer({ x: round.cx, y: round.cy }, 'centre')
+      const here = nearestOnRound(round, at)
+      if (dist(here.p, at) > reach) continue
+      rounds.push({ round, here })
+      for (const q of quadrantsOf(round)) offer(q, 'quadrant')
+      for (const from of starts) {
+        for (const foot of normalFeet(round, from)) if (dist(foot.p, from) > 1e-6) offer(foot.p, 'perpendicular')
+        for (const touch of tangentPoints(round, from)) offer(touch.p, 'tangent')
+      }
+    }
     for (const line of snapLinesOf(item)) {
       for (let i = 0; i + 1 < line.length; i++) {
         const [a, b] = [line[i], line[i + 1]]
@@ -157,6 +208,15 @@ export function snapTo(scene: SceneItem[], at: Vec2, reach: number, options: Sna
       offer({ x: p.a.x + r.x * t, y: p.a.y + r.y * t }, 'crossing')
     }
   }
+  // Where a round crosses a line, or another round, on the curve itself.
+  const roundsTried = rounds.slice(0, MAX_ROUNDS)
+  for (let i = 0; i < roundsTried.length; i++) {
+    const { round, here } = roundsTried[i]
+    for (const { a, b } of tried) {
+      for (const meeting of lineMeetsRound(round, a, { x: b.x - a.x, y: b.y - a.y })) if (meeting.t >= -1e-9 && meeting.t <= 1 + 1e-9) offer(meeting.p, 'crossing')
+    }
+    for (let j = i + 1; j < roundsTried.length; j++) for (const p of roundsCross(round, roundsTried[j].round, { angle: here.angle, reach })) offer(p, 'crossing')
+  }
   if (best) return best
 
   // Lined up with the points given: upright from the nearest across, level with the nearest up and down.
@@ -170,7 +230,7 @@ export function snapTo(scene: SceneItem[], at: Vec2, reach: number, options: Sna
   }
   for (const q of aligners) line(q)
   for (const q of starts) line(q)
-  const [x, y] = [upright as Vec2 | null, level as Vec2 | null]
+  const [x, y] = wanted('aligned') ? [upright as Vec2 | null, level as Vec2 | null] : [null, null]
   if (x && y) {
     const p = { x: x.x, y: y.y }
     return { p, kind: 'aligned', guides: [[x, p], [y, p]] }
@@ -182,13 +242,23 @@ export function snapTo(scene: SceneItem[], at: Vec2, reach: number, options: Sna
   let meeting = false
   let gap = Infinity
   // A place where it meets something is preferred to one merely on it; of those alike, the nearer.
+  // Parallels go the same way: lines through the start, each way, the line they follow shown too.
+  const lines = [
+    ...(wanted('extension') ? extensions.map((line) => ({ ...line, kind: 'extension' as const, shown: [] as [Vec2, Vec2][] })) : []),
+    ...(wanted('parallel') ? parallels.slice(0, MAX_PARALLELS).flatMap(({ from, dir, to }) => [dir, { x: -dir.x, y: -dir.y }].map((way) => ({ from, dir: way, kind: 'parallel' as const, shown: [to] }))) : []),
+  ]
+  let kind: SnapKind = 'extension'
+  let shown: [Vec2, Vec2][] = []
   const take = (p: Vec2, guides: [Vec2, Vec2][], meets: boolean, d = dist(p, at)) => {
     if (d > reach || (meeting && !meets) || (meets === meeting && d >= gap)) return
-    carried = { p, kind: 'extension', guides }
+    carried = { p, kind, guides: [...guides, ...shown] }
     meeting = meets
     gap = d
   }
-  for (const { from: q, dir } of extensions) {
+  for (const line of lines) {
+    const { from: q, dir } = line
+    kind = line.kind
+    shown = line.shown
     const ahead = (at.x - q.x) * dir.x + (at.y - q.y) * dir.y
     const foot = { x: q.x + dir.x * ahead, y: q.y + dir.y * ahead }
     // Over the end itself, the end is what is pointed at.
@@ -211,19 +281,27 @@ export function snapTo(scene: SceneItem[], at: Vec2, reach: number, options: Sna
       take(p, guide ? [[q, p], [guide, p]] : [[q, p]], true)
     }
     for (const { a, b } of near) meets(a, b)
+    // Where it meets a round near the pointer, ahead of the end.
+    for (const { round } of rounds) for (const meeting of lineMeetsRound(round, q, dir)) if (meeting.t > 0) take(meeting.p, [[q, meeting.p]], true)
     if (x) meets(x, { x: x.x, y: x.y + 1 }, x)
     if (y) meets(y, { x: y.x + 1, y: y.y }, y)
   }
   if (carried) return carried
 
   let edge: Snap | null = null
-  let off = Infinity
-  for (const { a, b } of near) {
+  let closest = Infinity
+  for (const { a, b } of wanted('edge') ? near : []) {
     const here = nearestOn(at, a, b).at
-    if (dist(here, at) >= off) continue
-    off = dist(here, at)
+    if (dist(here, at) >= closest) continue
+    closest = dist(here, at)
     const stepped = gridded ? nearestOn(gridded, a, b).at : here
-    edge = { p: dist(stepped, at) <= 3 * reach ? stepped : here, kind: 'edge' }
+    edge = { p: dist(stepped, at) <= 3 * reach ? stepped : here, kind: 'edge', along: [a, b] }
+  }
+  // On a round, the place nearest to the pointer, never by grid steps: they are not along it.
+  for (const { here } of wanted('edge') ? rounds : []) {
+    if (dist(here.p, at) >= closest) continue
+    closest = dist(here.p, at)
+    edge = { p: here.p, kind: 'edge' }
   }
   if (edge || (!x && !y)) return edge
   const along = gridded ?? at

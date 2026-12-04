@@ -1,5 +1,5 @@
 import { searchable } from '../search'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Camera, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Funnel, Eye, EyeOff, Image, MoveHorizontal, LayoutGrid, List, Lock, LockOpen, Pencil, Plus, Replace, ScanEye, Trash2, Copy } from 'lucide-react'
 import { childrenOf, componentPlacements, componentsOf, isLocked, isVisible, layersOf, lookedAt, pagesOf, rootOf, viewsLookingAt, toSVG, type Document, type Node, type NodeOf, type Op, type Variant, colorsOf, colorUses } from '@opencalque/core'
 import { addPage, browseInstances, deleteEntry, deleteUnusedComponents, editModel, moveInOrder, duplicatePage, openComponent, placeIn, replaceInstances, stopBrowsing, zoomToViewMark, zoomToViewPicture } from '../actions'
@@ -17,6 +17,7 @@ import { apply, select, selectViewPart, setTool, useSettledDoc, useStore, type V
 import { EditableText, IconButton, labelOf, TypeIcon } from '../ui'
 import { useWindows } from '../windows'
 import { PanelActions, PanelSearch, SearchToggle } from '../panelHead'
+import { useRowDrag } from '../rowDrag'
 
 const rename = (id: string) => (name: string) => apply([{ op: 'update_node', id, patch: { name } }])
 /**
@@ -56,71 +57,13 @@ export function Colors() {
   )
 }
 
-/** Marks a drag as one of our rows, so nothing else reacts to it. */
-const ROW_DRAG = 'application/x-opencalque-node'
-
-/** The rows being dragged, and the list they come from: pages are not dropped among objects. */
-let dragged: { list: 'pages' | 'objects'; ids: string[] } | null = null
-
-type Drop = 'above' | 'below' | 'into'
-
-/** Where over a row the pointer is: in its top or bottom half; or, on a row that can hold others, in its middle half, which is into it. */
-const where = (e: DragEvent, holds: boolean): Drop => {
-  const box = e.currentTarget.getBoundingClientRect()
-  const at = (e.clientY - box.top) / box.height
-  return holds && at > 0.25 && at < 0.75 ? 'into' : at < 0.5 ? 'above' : 'below'
-}
-
-/**
- * Makes a row of a list draggable, taking `take()` along (the rows selected with it), and lets
- * rows of the same list be dropped above or below it, or into it when it `holds` others (a
- * group); `place` is told which. A row being dragged, or inside one (`within`), is not a place to drop.
- */
-function useRowDrag(list: 'pages' | 'objects', id: string, enabled: boolean, take: () => string[], place: (ids: string[], where: Drop) => void, holds = false, within: (ids: string[]) => boolean = () => false) {
-  const [drop, setDrop] = useState<Drop | null>(null)
-  // Only a drag that carries rows: a row dragged out of sight in a long list is no longer drawn, so
-  // its dragend never comes and `dragged` may be left over from it.
-  const accepts = (e: DragEvent) => enabled && e.dataTransfer.types.includes(ROW_DRAG) && dragged?.list === list && !dragged.ids.includes(id) && !within(dragged.ids)
-  return {
-    drop,
-    handlers: {
-      draggable: enabled,
-      onDragStart: (e: DragEvent) => {
-        dragged = { list, ids: take() }
-        e.dataTransfer.setData(ROW_DRAG, dragged.ids.join(' '))
-        e.dataTransfer.effectAllowed = 'move'
-      },
-      onDragEnd: () => {
-        dragged = null
-      },
-      onDragOver: (e: DragEvent) => {
-        if (!accepts(e)) return
-        e.preventDefault()
-        e.dataTransfer.dropEffect = 'move'
-        setDrop(where(e, holds))
-      },
-      // Going over the name or a button of the row is not leaving it.
-      onDragLeave: (e: DragEvent) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Element | null)) setDrop(null)
-      },
-      onDrop: (e: DragEvent) => {
-        setDrop(null)
-        if (!accepts(e)) return
-        e.preventDefault()
-        place(dragged!.ids, where(e, holds))
-        dragged = null
-      },
-    },
-  }
-}
-
 /** A page in the list: a click shows it; dragged, it takes its place among the others. */
 function PageRow({ id, count }: { id: string; count: number }) {
   const doc = useSettledDoc()
   const scope = useStore((s) => s.scope)
   const page = doc.nodes[id]
   // The first page comes first: dropped above a page, a page goes before it.
-  const { drop, handlers } = useRowDrag('pages', id, count > 1, () => [id], (ids, at) => moveInOrder(ids, id, at === 'below'))
+  const { drop, handlers } = useRowDrag({ list: 'pages', id, draggable: count > 1, take: () => [id], place: (ids, at) => moveInOrder(ids, id, at === 'below') })
   return (
     <div className={`row clickable${id === scope ? ' selected' : ''}${drop ? ` drop-${drop}` : ''}`} onClick={() => showPage(id)} {...handlers}>
       <EditableText value={labelOf(doc, page)} onChange={rename(id)} />
@@ -490,18 +433,17 @@ function ObjectRow({ node, depth, open, toggle, show, twists }: { node: Node; de
   // A selected row takes the whole selection along; any other is picked up on its own (one inside a
   // group without being selected, which would mean going into the group). The list is topmost
   // first, so dropped above a row, objects go just after it in the stacking order.
-  const { drop, handlers } = useRowDrag(
-    'objects',
-    node.id,
-    true,
-    () => {
+  const { drop, handlers } = useRowDrag({
+    list: 'objects',
+    id: node.id,
+    take: () => {
       if (selected) return selection
       if (!top) return [node.id]
       anchor = node.id
       select([node.id])
       return [node.id]
     },
-    (ids, at) => {
+    place: (ids, at) => {
       if (at === 'into') {
         placeIn(ids, node.id)
         // What went in is shown there.
@@ -509,13 +451,13 @@ function ObjectRow({ node, depth, open, toggle, show, twists }: { node: Node; de
       } else placeIn(ids, node.parent!, { id: node.id, after: at === 'above' })
     },
     // A group, or a view (what is dropped in it is brought into its coordinates, `placeInOps`).
-    node.type === 'group' || node.type === 'elevation',
+    holds: node.type === 'group' || node.type === 'elevation',
     // A group is not dropped into what it holds.
-    (ids) => {
+    within: (ids) => {
       for (let up = node.parent; up; up = doc.nodes[up]?.parent ?? null) if (ids.includes(up)) return true
       return false
     },
-  )
+  })
 
   return (
     <div

@@ -1691,7 +1691,8 @@ test('puts a hob against the wall beside the pointer, its back on the face and i
   await page.locator('.warehouse-card', { has: page.locator('strong', { hasText: /^Hob$/ }) }).click()
   await click(page, at(2030, 300))
   await page.keyboard.press('Escape')
-  expect((await saved(page)).find((n) => n.type === 'parametric')).toMatchObject({ kind: 'arch.hob', x: 1700, y: 100, rotation: 0 })
+  // A base unit with a hob on it: the library's Hob is one of its ready configurations.
+  expect((await saved(page)).find((n) => n.type === 'parametric')).toMatchObject({ kind: 'arch.baseunit', props: { top: 'Hob' }, x: 1700, y: 100, rotation: 0 })
 })
 
 test('turns a unit dragged to the wall to stand against it, and sets it against the next one, wherever it was taken', async ({ page }) => {

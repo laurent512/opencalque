@@ -339,7 +339,8 @@ function DrawingSettings() {
           onChange={(snapToObjects) => setPrefs({ snapToObjects })}
           hint={
             <>
-              <p className="hint">{t('A point being placed snaps to the points of objects, the middle of a line, where two lines cross, the foot of a perpendicular, or the line itself. An object being moved lines up with the sides and middles of the others, and keeps equal gaps with its neighbours.')}</p>
+              <p className="hint">{t('A point being placed snaps to the points of objects, the middle of a line, the centre and the quadrant points of a circle, where two lines or circles cross, the foot of a perpendicular, where a line touches a circle, or the line itself. An object being moved lines up with the sides and middles of the others, and keeps equal gaps with its neighbours.')}</p>
+              <p className="hint">{t('Each of these is switched on and off in View › Snapping, or from the magnet of the view bar.')}</p>
               <p className="hint">{t('Holding Alt while drawing or moving turns snapping off for that moment.')}</p>
             </>
           }

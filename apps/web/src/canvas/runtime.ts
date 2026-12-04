@@ -39,6 +39,8 @@ export interface Canvas {
   /** A view being dragged, tracked apart from the gesture so that panning can interrupt a drawing without losing it. */
   pan: { at: Vec2; view: View } | null
   lastPointer: PointerAt | null
+  /** Whether the pointer is over the canvas, not gone to the panels or out of the window. */
+  pointerIn: boolean
   /** Where the pointer last was, for finishing a shape from the keyboard. */
   lastWorld: { world: Vec2 } & Keys
   space: boolean
@@ -53,7 +55,8 @@ export interface Canvas {
   /** Id of the object following the cursor while the place tool is active. */
   placed: string
   /** The points the pointer rested on lately with a tool, the latest first, which what it draws lines up with (`snap`), and the one it rests on now. */
-  tracked: { tool: string; points: Vec2[]; resting: { p: Vec2; since: number } | null }
+  /** What the pointer rested on lately, for what is drawn to line up with: points, and straight lines to go parallel to (`aim.ts`). */
+  tracked: { tool: string; points: Vec2[]; lines: [Vec2, Vec2][]; resting: { p?: Vec2; line?: [Vec2, Vec2]; since: number } | null }
 
   /** What the canvas shows, as worked out for the latest render. */
   scene: SceneItem[]
@@ -144,7 +147,7 @@ export function syncStep(c: Canvas): void {
 /** Abandons the gesture in progress. */
 export function reset(c: Canvas): void {
   cancel()
-  c.tracked = { tool: get().tool, points: [], resting: null }
+  c.tracked = { tool: get().tool, points: [], lines: [], resting: null }
   if (get().axisLock) useStore.setState({ axisLock: null })
   if (get().wallFace) useStore.setState({ wallFace: null })
   c.gesture = { kind: 'idle' }

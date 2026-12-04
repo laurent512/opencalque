@@ -310,6 +310,8 @@ export const gasBoiler: ParametricKind = {
   params: [{ ...WIDTH, default: 400 }, DEPTH(300), HEIGHT(700)],
   box: sizedBox('width', 'depth', MIN_BOILER),
   mount: { on: 'wall', height: 1000, measured: 'bottom' },
+  // As tall in 3D as elevations draw it: without, it was raised as a plate.
+  height: ({ height }) => atLeast(1, height),
   build({ width, depth }) {
     const w = atLeast(1, width)
     const d = atLeast(1, depth)

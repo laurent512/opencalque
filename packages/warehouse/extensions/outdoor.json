@@ -16,7 +16,12 @@
       "Height": "Hauteur",
       "Length": "Longueur",
       "Width": "Largeur",
-      "Seen from above, its front to the right.": "Vue de dessus, l’avant à droite."
+      "Seen from above, its front to the right.": "Vue de dessus, l’avant à droite.",
+      "Columnar tree": "Arbre en colonne",
+      "Conifer": "Conifère",
+      "Shrub": "Arbuste",
+      "Its diameter is the width of its crown, its height to its top.": "Son diamètre est la largeur de sa couronne, sa hauteur va jusqu’à son sommet.",
+      "Its diameter is its width, its height to its top.": "Son diamètre est sa largeur, sa hauteur va jusqu’à son sommet."
     },
     "es": {
       "Outdoor": "Exterior",
@@ -27,7 +32,12 @@
       "Height": "Altura",
       "Length": "Longitud",
       "Width": "Anchura",
-      "Seen from above, its front to the right.": "Visto desde arriba, el frente a la derecha."
+      "Seen from above, its front to the right.": "Visto desde arriba, el frente a la derecha.",
+      "Columnar tree": "Árbol columnar",
+      "Conifer": "Conífera",
+      "Shrub": "Arbusto",
+      "Its diameter is the width of its crown, its height to its top.": "Su diámetro es el ancho de su copa, su altura llega hasta la cima.",
+      "Its diameter is its width, its height to its top.": "Su diámetro es su ancho, su altura llega hasta la cima."
     },
     "de": {
       "Outdoor": "Außenbereich",
@@ -38,7 +48,12 @@
       "Height": "Höhe",
       "Length": "Länge",
       "Width": "Breite",
-      "Seen from above, its front to the right.": "Von oben gesehen, die Front rechts."
+      "Seen from above, its front to the right.": "Von oben gesehen, die Front rechts.",
+      "Columnar tree": "Säulenbaum",
+      "Conifer": "Nadelbaum",
+      "Shrub": "Strauch",
+      "Its diameter is the width of its crown, its height to its top.": "Der Durchmesser ist die Breite der Krone, die Höhe reicht bis zur Spitze.",
+      "Its diameter is its width, its height to its top.": "Der Durchmesser ist seine Breite, die Höhe reicht bis zur Spitze."
     },
     "zh": {
       "Outdoor": "室外",
@@ -49,7 +64,12 @@
       "Height": "高度",
       "Length": "长度",
       "Width": "宽度",
-      "Seen from above, its front to the right.": "俯视，车头朝右。"
+      "Seen from above, its front to the right.": "俯视，车头朝右。",
+      "Columnar tree": "柱形树",
+      "Conifer": "针叶树",
+      "Shrub": "灌木",
+      "Its diameter is the width of its crown, its height to its top.": "直径是树冠的宽度，高度量到树顶。",
+      "Its diameter is its width, its height to its top.": "直径是它的宽度，高度量到顶部。"
     },
     "ja": {
       "Outdoor": "屋外",
@@ -60,7 +80,12 @@
       "Height": "高さ",
       "Length": "長さ",
       "Width": "幅",
-      "Seen from above, its front to the right.": "上から見た図、前が右。"
+      "Seen from above, its front to the right.": "上から見た図、前が右。",
+      "Columnar tree": "円柱形の木",
+      "Conifer": "針葉樹",
+      "Shrub": "低木",
+      "Its diameter is the width of its crown, its height to its top.": "直径は樹冠の幅、高さは頂部までです。",
+      "Its diameter is its width, its height to its top.": "直径はその幅、高さは頂部までです。"
     },
     "ko": {
       "Outdoor": "실외",
@@ -71,7 +96,12 @@
       "Height": "높이",
       "Length": "길이",
       "Width": "너비",
-      "Seen from above, its front to the right.": "위에서 본 모습, 앞쪽이 오른쪽."
+      "Seen from above, its front to the right.": "위에서 본 모습, 앞쪽이 오른쪽.",
+      "Columnar tree": "원주형 나무",
+      "Conifer": "침엽수",
+      "Shrub": "관목",
+      "Its diameter is the width of its crown, its height to its top.": "지름은 수관의 폭이고, 높이는 꼭대기까지입니다.",
+      "Its diameter is its width, its height to its top.": "지름은 그 폭이고, 높이는 꼭대기까지입니다."
     },
     "tr": {
       "Outdoor": "Dış mekân",
@@ -82,7 +112,12 @@
       "Height": "Yükseklik",
       "Length": "Uzunluk",
       "Width": "Genişlik",
-      "Seen from above, its front to the right.": "Üstten görünüş, önü sağda."
+      "Seen from above, its front to the right.": "Üstten görünüş, önü sağda.",
+      "Columnar tree": "Sütun biçimli ağaç",
+      "Conifer": "Kozalaklı ağaç",
+      "Shrub": "Çalı",
+      "Its diameter is the width of its crown, its height to its top.": "Çapı tacının genişliği, yüksekliği tepesine kadardır.",
+      "Its diameter is its width, its height to its top.": "Çapı genişliği, yüksekliği tepesine kadardır."
     }
   },
   "objects": [
@@ -90,6 +125,7 @@
       "kind": "out.tree",
       "category": "outdoor",
       "label": "Tree",
+      "description": "Its diameter is the width of its crown, its height to its top.",
       "params": [
         { "key": "diameter", "label": "Diameter", "type": "number", "default": 4000, "unit": "length" },
         { "key": "height", "label": "Height", "type": "number", "default": 6000, "unit": "length" }
@@ -102,94 +138,2239 @@
             "cx": "0.73 * diameter / 2 * cos(i * 36)",
             "cy": "0.73 * diameter / 2 * sin(i * 36)",
             "r": "0.27 * diameter / 2",
-            "from": "i * 36 - 74.7",
-            "to": "i * 36 + 74.7"
+            "from": "i * 36 - 74.6669",
+            "to": "i * 36 + 74.6669"
           }
         },
         {
           "repeat": { "count": 5 },
           "strokeWidth": 0.5,
           "path": [
-            ["max(60, diameter * 0.04) * cos(i * 72 + 20)", "max(60, diameter * 0.04) * sin(i * 72 + 20)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(i * 72 + 20)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(i * 72 + 20)"],
             ["0.45 * diameter / 2 * cos(i * 72 + 20)", "0.45 * diameter / 2 * sin(i * 72 + 20)"]
           ]
         },
-        { "ellipse": { "cx": 0, "cy": 0, "rx": "max(60, diameter * 0.04)", "ry": "max(60, diameter * 0.04)" } }
+        { "ellipse": { "cx": 0, "cy": 0, "rx": "max(40, min(diameter * 0.04, height * 0.03))", "ry": "max(40, min(diameter * 0.04, height * 0.03))" } }
       ],
       "front": [
         {
-          "closed": true,
           "path": [
-            ["-max(60, diameter * 0.04)", 0],
-            ["max(60, diameter * 0.04)", 0],
-            ["max(60, diameter * 0.04)", "-height * 0.35"],
-            ["-max(60, diameter * 0.04)", "-height * 0.35"]
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.35"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"]
           ]
         },
-        { "ellipse": { "cx": 0, "cy": "-height * 0.675", "rx": "0.9 * diameter / 2", "ry": "height * 0.325" } }
+        {
+          "path": [
+            ["-1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["-1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.35"],
+            ["-0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["0 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["0 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["-0.3897 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["-0.3897 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["0.3897 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["0.3897 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "0.17 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.3 * (height - height * 0.35))",
+            "rx": "0.45 * diameter / 2",
+            "ry": "0.3 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "0.0366 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.6 * (height - height * 0.35))",
+            "rx": "0.42 * diameter / 2",
+            "ry": "0.28 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "-0.445 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.3 * (height - height * 0.35))",
+            "rx": "0.45 * diameter / 2",
+            "ry": "0.3 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "0.55 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.3 * (height - height * 0.35))",
+            "rx": "0.45 * diameter / 2",
+            "ry": "0.3 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": { "cx": 0, "cy": "-(height * 0.35 + 0.8 * (height - height * 0.35))", "rx": "0.35 * diameter / 2", "ry": "0.2 * (height - height * 0.35)" }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "-0.3197 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.6 * (height - height * 0.35))",
+            "rx": "0.42 * diameter / 2",
+            "ry": "0.28 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "0.2832 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.6 * (height - height * 0.35))",
+            "rx": "0.42 * diameter / 2",
+            "ry": "0.28 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "-0.445 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.3 * (height - height * 0.35))",
+            "rx": "0.45 * diameter / 2",
+            "ry": "0.3 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "0.17 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.3 * (height - height * 0.35))",
+            "rx": "0.45 * diameter / 2",
+            "ry": "0.3 * (height - height * 0.35)"
+          }
+        }
       ],
       "side": [
         {
-          "closed": true,
           "path": [
-            ["-max(60, diameter * 0.04)", 0],
-            ["max(60, diameter * 0.04)", 0],
-            ["max(60, diameter * 0.04)", "-height * 0.35"],
-            ["-max(60, diameter * 0.04)", "-height * 0.35"]
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.35"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"]
           ]
         },
-        { "ellipse": { "cx": 0, "cy": "-height * 0.675", "rx": "0.9 * diameter / 2", "ry": "height * 0.325" } }
+        {
+          "path": [
+            ["-1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["-1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.35"],
+            ["-0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["0.45 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["0.45 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["-0.225 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["-0.225 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["-0.225 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["-0.225 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "-0.3233 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.3 * (height - height * 0.35))",
+            "rx": "0.45 * diameter / 2",
+            "ry": "0.3 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "0.3233 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.3 * (height - height * 0.35))",
+            "rx": "0.45 * diameter / 2",
+            "ry": "0.3 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "0.1424 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.6 * (height - height * 0.35))",
+            "rx": "0.42 * diameter / 2",
+            "ry": "0.28 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": { "cx": 0, "cy": "-(height * 0.35 + 0.8 * (height - height * 0.35))", "rx": "0.35 * diameter / 2", "ry": "0.2 * (height - height * 0.35)" }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "-0.3481 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.6 * (height - height * 0.35))",
+            "rx": "0.42 * diameter / 2",
+            "ry": "0.28 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "-0.5231 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.3 * (height - height * 0.35))",
+            "rx": "0.45 * diameter / 2",
+            "ry": "0.3 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "0.5231 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.3 * (height - height * 0.35))",
+            "rx": "0.45 * diameter / 2",
+            "ry": "0.3 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "0.2057 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.6 * (height - height * 0.35))",
+            "rx": "0.42 * diameter / 2",
+            "ry": "0.28 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "0 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.3 * (height - height * 0.35))",
+            "rx": "0.45 * diameter / 2",
+            "ry": "0.3 * (height - height * 0.35)"
+          }
+        }
+      ],
+      "back": [
+        {
+          "path": [
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.35"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"]
+          ]
+        },
+        {
+          "path": [
+            ["-1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["-1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.35"],
+            ["-0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["0 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["0 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["-0.3897 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["-0.3897 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["0.3897 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.35"],
+            ["0.3897 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.35 + 0.5 * (height - height * 0.35))"]
+          ]
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "0.17 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.3 * (height - height * 0.35))",
+            "rx": "0.45 * diameter / 2",
+            "ry": "0.3 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "-0.445 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.3 * (height - height * 0.35))",
+            "rx": "0.45 * diameter / 2",
+            "ry": "0.3 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "0.2832 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.6 * (height - height * 0.35))",
+            "rx": "0.42 * diameter / 2",
+            "ry": "0.28 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "-0.3197 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.6 * (height - height * 0.35))",
+            "rx": "0.42 * diameter / 2",
+            "ry": "0.28 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "0.55 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.3 * (height - height * 0.35))",
+            "rx": "0.45 * diameter / 2",
+            "ry": "0.3 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": { "cx": 0, "cy": "-(height * 0.35 + 0.8 * (height - height * 0.35))", "rx": "0.35 * diameter / 2", "ry": "0.2 * (height - height * 0.35)" }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "-0.445 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.3 * (height - height * 0.35))",
+            "rx": "0.45 * diameter / 2",
+            "ry": "0.3 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "0.0366 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.6 * (height - height * 0.35))",
+            "rx": "0.42 * diameter / 2",
+            "ry": "0.28 * (height - height * 0.35)"
+          }
+        },
+        {
+          "fill": "#ffffff",
+          "ellipse": {
+            "cx": "0.17 * diameter / 2",
+            "cy": "-(height * 0.35 + 0.3 * (height - height * 0.35))",
+            "rx": "0.45 * diameter / 2",
+            "ry": "0.3 * (height - height * 0.35)"
+          }
+        }
       ],
       "solids": [
-        { "ellipse": { "cx": 0, "cy": 0, "rx": "max(60, diameter * 0.04)", "ry": "max(60, diameter * 0.04)" }, "bottom": 0, "top": "height * 0.45" },
+        {
+          "path": [
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(0)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(0)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(36)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(36)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(72)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(72)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(108)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(108)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(144)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(144)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(180)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(180)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(216)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(216)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(252)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(252)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(288)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(288)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(324)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(324)"]
+          ],
+          "upper": [
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(0)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(0)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(36)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(36)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(72)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(72)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(108)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(108)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(144)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(144)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(180)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(180)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(216)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(216)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(252)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(252)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(288)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(288)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(324)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(324)"]
+          ],
+          "bottom": 0,
+          "top": "0.1 * 0.7 * height * 0.35"
+        },
+        {
+          "path": [
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(0)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(0)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(36)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(36)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(72)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(72)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(108)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(108)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(144)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(144)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(180)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(180)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(216)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(216)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(252)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(252)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(288)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(288)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(324)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(324)"]
+          ],
+          "upper": [
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(0)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(0)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(36)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(36)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(72)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(72)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(108)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(108)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(144)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(144)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(180)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(180)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(216)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(216)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(252)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(252)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(288)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(288)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(324)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(324)"]
+          ],
+          "bottom": "0.1 * 0.7 * height * 0.35",
+          "top": "0.7 * height * 0.35"
+        },
+        {
+          "repeat": { "count": 3 },
+          "path": [
+            ["0.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(0)", "0.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(0)"],
+            ["0.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(60)", "0.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(60)"],
+            ["0.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(120)", "0.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(120)"],
+            ["0.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(180)", "0.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(180)"],
+            ["0.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(240)", "0.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(240)"],
+            ["0.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(300)", "0.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(300)"]
+          ],
+          "upper": [
+            [
+              "0.45 * diameter / 2 * cos(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * cos(0)",
+              "0.45 * diameter / 2 * sin(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * sin(0)"
+            ],
+            [
+              "0.45 * diameter / 2 * cos(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * cos(60)",
+              "0.45 * diameter / 2 * sin(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * sin(60)"
+            ],
+            [
+              "0.45 * diameter / 2 * cos(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * cos(120)",
+              "0.45 * diameter / 2 * sin(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * sin(120)"
+            ],
+            [
+              "0.45 * diameter / 2 * cos(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * cos(180)",
+              "0.45 * diameter / 2 * sin(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * sin(180)"
+            ],
+            [
+              "0.45 * diameter / 2 * cos(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * cos(240)",
+              "0.45 * diameter / 2 * sin(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * sin(240)"
+            ],
+            [
+              "0.45 * diameter / 2 * cos(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * cos(300)",
+              "0.45 * diameter / 2 * sin(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * sin(300)"
+            ]
+          ],
+          "bottom": "0.9 * 0.7 * height * 0.35",
+          "top": "height * 0.35 + 0.5 * (height - height * 0.35)"
+        },
+        {
+          "repeat": { "count": 40 },
+          "path": [
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(0)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(0)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(22.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(22.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(45)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(45)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(67.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(67.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(90)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(90)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(112.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(112.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(135)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(135)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(157.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(157.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(180)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(180)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(202.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(202.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(225)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(225)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(247.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(247.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(270)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(270)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(292.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(292.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(315)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(315)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(337.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(337.5)"
+            ]
+          ],
+          "upper": [
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(0)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(0)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(22.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(22.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(45)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(45)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(67.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(67.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(90)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(90)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(112.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(112.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(135)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(135)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(157.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(157.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(180)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(180)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(202.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(202.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(225)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(225)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(247.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(247.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(270)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(270)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(292.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(292.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(315)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(315)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(337.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(337.5)"
+            ]
+          ],
+          "bottom": "height * 0.35 + 0.3 * (height - height * 0.35) + 0.3 * (height - height * 0.35) * sin((-90 + ((i % 8) + 0) * 22.5))",
+          "top": "height * 0.35 + 0.3 * (height - height * 0.35) + 0.3 * (height - height * 0.35) * sin((-90 + ((i % 8) + 1) * 22.5))"
+        },
+        {
+          "repeat": { "count": 24 },
+          "path": [
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(0)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(0)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(22.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(22.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(45)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(45)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(67.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(67.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(90)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(90)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(112.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(112.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(135)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(135)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(157.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(157.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(180)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(180)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(202.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(202.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(225)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(225)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(247.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(247.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(270)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(270)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(292.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(292.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(315)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(315)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(337.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(337.5)"
+            ]
+          ],
+          "upper": [
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(0)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(0)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(22.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(22.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(45)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(45)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(67.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(67.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(90)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(90)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(112.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(112.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(135)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(135)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(157.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(157.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(180)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(180)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(202.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(202.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(225)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(225)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(247.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(247.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(270)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(270)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(292.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(292.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(315)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(315)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(337.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(337.5)"
+            ]
+          ],
+          "bottom": "height * 0.35 + 0.6 * (height - height * 0.35) + 0.28 * (height - height * 0.35) * sin((-90 + ((i % 8) + 0) * 22.5))",
+          "top": "height * 0.35 + 0.6 * (height - height * 0.35) + 0.28 * (height - height * 0.35) * sin((-90 + ((i % 8) + 1) * 22.5))"
+        },
+        {
+          "repeat": { "count": 8 },
+          "path": [
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(0)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(0)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(22.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(22.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(45)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(45)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(67.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(67.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(90)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(90)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(112.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(112.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(135)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(135)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(157.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(157.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(180)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(180)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(202.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(202.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(225)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(225)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(247.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(247.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(270)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(270)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(292.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(292.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(315)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(315)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(337.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(337.5)"
+            ]
+          ],
+          "upper": [
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(0)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(0)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(22.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(22.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(45)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(45)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(67.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(67.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(90)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(90)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(112.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(112.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(135)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(135)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(157.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(157.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(180)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(180)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(202.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(202.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(225)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(225)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(247.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(247.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(270)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(270)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(292.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(292.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(315)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(315)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(337.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(337.5)"
+            ]
+          ],
+          "bottom": "height * 0.35 + 0.8 * (height - height * 0.35) + 0.2 * (height - height * 0.35) * sin((-90 + ((i % 8) + 0) * 22.5))",
+          "top": "height * 0.35 + 0.8 * (height - height * 0.35) + 0.2 * (height - height * 0.35) * sin((-90 + ((i % 8) + 1) * 22.5))"
+        }
+      ]
+    },
+    {
+      "kind": "out.tree.columnar",
+      "category": "outdoor",
+      "label": "Columnar tree",
+      "description": "Its diameter is the width of its crown, its height to its top.",
+      "params": [
+        { "key": "diameter", "label": "Diameter", "type": "number", "default": 1500, "unit": "length" },
+        { "key": "height", "label": "Height", "type": "number", "default": 8000, "unit": "length" }
+      ],
+      "height": "height",
+      "draw": [
+        {
+          "repeat": { "count": 10 },
+          "arc": {
+            "cx": "0.73 * diameter / 2 * cos(i * 36)",
+            "cy": "0.73 * diameter / 2 * sin(i * 36)",
+            "r": "0.27 * diameter / 2",
+            "from": "i * 36 - 74.6669",
+            "to": "i * 36 + 74.6669"
+          }
+        },
+        {
+          "repeat": { "count": 5 },
+          "strokeWidth": 0.5,
+          "path": [
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(i * 72 + 20)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(i * 72 + 20)"],
+            ["0.45 * diameter / 2 * cos(i * 72 + 20)", "0.45 * diameter / 2 * sin(i * 72 + 20)"]
+          ]
+        },
+        { "ellipse": { "cx": 0, "cy": 0, "rx": "max(40, min(diameter * 0.04, height * 0.03))", "ry": "max(40, min(diameter * 0.04, height * 0.03))" } }
+      ],
+      "front": [
+        {
+          "path": [
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.12"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"]
+          ]
+        },
+        {
+          "path": [
+            ["-1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["-1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.12"],
+            ["-0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["0 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["0 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["-0.3897 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["-0.3897 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["0.3897 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["0.3897 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "fill": "#ffffff",
+          "closed": true,
+          "path": [
+            ["0 * diameter / 2", "-(height * 0.12 + 0 * (height - height * 0.12))"],
+            ["0.4834 * diameter / 2", "-(height * 0.12 + 0.05 * (height - height * 0.12))"],
+            ["0.6638 * diameter / 2", "-(height * 0.12 + 0.1 * (height - height * 0.12))"],
+            ["0.7856 * diameter / 2", "-(height * 0.12 + 0.15 * (height - height * 0.12))"],
+            ["0.8723 * diameter / 2", "-(height * 0.12 + 0.2 * (height - height * 0.12))"],
+            ["0.9331 * diameter / 2", "-(height * 0.12 + 0.25 * (height - height * 0.12))"],
+            ["0.9728 * diameter / 2", "-(height * 0.12 + 0.3 * (height - height * 0.12))"],
+            ["0.9943 * diameter / 2", "-(height * 0.12 + 0.35 * (height - height * 0.12))"],
+            ["0.9999 * diameter / 2", "-(height * 0.12 + 0.4 * (height - height * 0.12))"],
+            ["0.991 * diameter / 2", "-(height * 0.12 + 0.45 * (height - height * 0.12))"],
+            ["0.969 * diameter / 2", "-(height * 0.12 + 0.5 * (height - height * 0.12))"],
+            ["0.9351 * diameter / 2", "-(height * 0.12 + 0.55 * (height - height * 0.12))"],
+            ["0.8901 * diameter / 2", "-(height * 0.12 + 0.6 * (height - height * 0.12))"],
+            ["0.835 * diameter / 2", "-(height * 0.12 + 0.65 * (height - height * 0.12))"],
+            ["0.7704 * diameter / 2", "-(height * 0.12 + 0.7 * (height - height * 0.12))"],
+            ["0.6966 * diameter / 2", "-(height * 0.12 + 0.75 * (height - height * 0.12))"],
+            ["0.6135 * diameter / 2", "-(height * 0.12 + 0.8 * (height - height * 0.12))"],
+            ["0.5202 * diameter / 2", "-(height * 0.12 + 0.85 * (height - height * 0.12))"],
+            ["0.4136 * diameter / 2", "-(height * 0.12 + 0.9 * (height - height * 0.12))"],
+            ["0.2831 * diameter / 2", "-(height * 0.12 + 0.95 * (height - height * 0.12))"],
+            ["0 * diameter / 2", "-(height * 0.12 + 1 * (height - height * 0.12))"],
+            ["-0.2831 * diameter / 2", "-(height * 0.12 + 0.95 * (height - height * 0.12))"],
+            ["-0.4136 * diameter / 2", "-(height * 0.12 + 0.9 * (height - height * 0.12))"],
+            ["-0.5202 * diameter / 2", "-(height * 0.12 + 0.85 * (height - height * 0.12))"],
+            ["-0.6135 * diameter / 2", "-(height * 0.12 + 0.8 * (height - height * 0.12))"],
+            ["-0.6966 * diameter / 2", "-(height * 0.12 + 0.75 * (height - height * 0.12))"],
+            ["-0.7704 * diameter / 2", "-(height * 0.12 + 0.7 * (height - height * 0.12))"],
+            ["-0.835 * diameter / 2", "-(height * 0.12 + 0.65 * (height - height * 0.12))"],
+            ["-0.8901 * diameter / 2", "-(height * 0.12 + 0.6 * (height - height * 0.12))"],
+            ["-0.9351 * diameter / 2", "-(height * 0.12 + 0.55 * (height - height * 0.12))"],
+            ["-0.969 * diameter / 2", "-(height * 0.12 + 0.5 * (height - height * 0.12))"],
+            ["-0.991 * diameter / 2", "-(height * 0.12 + 0.45 * (height - height * 0.12))"],
+            ["-0.9999 * diameter / 2", "-(height * 0.12 + 0.4 * (height - height * 0.12))"],
+            ["-0.9943 * diameter / 2", "-(height * 0.12 + 0.35 * (height - height * 0.12))"],
+            ["-0.9728 * diameter / 2", "-(height * 0.12 + 0.3 * (height - height * 0.12))"],
+            ["-0.9331 * diameter / 2", "-(height * 0.12 + 0.25 * (height - height * 0.12))"],
+            ["-0.8723 * diameter / 2", "-(height * 0.12 + 0.2 * (height - height * 0.12))"],
+            ["-0.7856 * diameter / 2", "-(height * 0.12 + 0.15 * (height - height * 0.12))"],
+            ["-0.6638 * diameter / 2", "-(height * 0.12 + 0.1 * (height - height * 0.12))"],
+            ["-0.4834 * diameter / 2", "-(height * 0.12 + 0.05 * (height - height * 0.12))"]
+          ]
+        }
+      ],
+      "side": [
+        {
+          "path": [
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.12"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"]
+          ]
+        },
+        {
+          "path": [
+            ["-1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["-1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.12"],
+            ["-0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["0.45 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["0.45 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["-0.225 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["-0.225 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["-0.225 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["-0.225 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "fill": "#ffffff",
+          "closed": true,
+          "path": [
+            ["0 * diameter / 2", "-(height * 0.12 + 0 * (height - height * 0.12))"],
+            ["0.4834 * diameter / 2", "-(height * 0.12 + 0.05 * (height - height * 0.12))"],
+            ["0.6638 * diameter / 2", "-(height * 0.12 + 0.1 * (height - height * 0.12))"],
+            ["0.7856 * diameter / 2", "-(height * 0.12 + 0.15 * (height - height * 0.12))"],
+            ["0.8723 * diameter / 2", "-(height * 0.12 + 0.2 * (height - height * 0.12))"],
+            ["0.9331 * diameter / 2", "-(height * 0.12 + 0.25 * (height - height * 0.12))"],
+            ["0.9728 * diameter / 2", "-(height * 0.12 + 0.3 * (height - height * 0.12))"],
+            ["0.9943 * diameter / 2", "-(height * 0.12 + 0.35 * (height - height * 0.12))"],
+            ["0.9999 * diameter / 2", "-(height * 0.12 + 0.4 * (height - height * 0.12))"],
+            ["0.991 * diameter / 2", "-(height * 0.12 + 0.45 * (height - height * 0.12))"],
+            ["0.969 * diameter / 2", "-(height * 0.12 + 0.5 * (height - height * 0.12))"],
+            ["0.9351 * diameter / 2", "-(height * 0.12 + 0.55 * (height - height * 0.12))"],
+            ["0.8901 * diameter / 2", "-(height * 0.12 + 0.6 * (height - height * 0.12))"],
+            ["0.835 * diameter / 2", "-(height * 0.12 + 0.65 * (height - height * 0.12))"],
+            ["0.7704 * diameter / 2", "-(height * 0.12 + 0.7 * (height - height * 0.12))"],
+            ["0.6966 * diameter / 2", "-(height * 0.12 + 0.75 * (height - height * 0.12))"],
+            ["0.6135 * diameter / 2", "-(height * 0.12 + 0.8 * (height - height * 0.12))"],
+            ["0.5202 * diameter / 2", "-(height * 0.12 + 0.85 * (height - height * 0.12))"],
+            ["0.4136 * diameter / 2", "-(height * 0.12 + 0.9 * (height - height * 0.12))"],
+            ["0.2831 * diameter / 2", "-(height * 0.12 + 0.95 * (height - height * 0.12))"],
+            ["0 * diameter / 2", "-(height * 0.12 + 1 * (height - height * 0.12))"],
+            ["-0.2831 * diameter / 2", "-(height * 0.12 + 0.95 * (height - height * 0.12))"],
+            ["-0.4136 * diameter / 2", "-(height * 0.12 + 0.9 * (height - height * 0.12))"],
+            ["-0.5202 * diameter / 2", "-(height * 0.12 + 0.85 * (height - height * 0.12))"],
+            ["-0.6135 * diameter / 2", "-(height * 0.12 + 0.8 * (height - height * 0.12))"],
+            ["-0.6966 * diameter / 2", "-(height * 0.12 + 0.75 * (height - height * 0.12))"],
+            ["-0.7704 * diameter / 2", "-(height * 0.12 + 0.7 * (height - height * 0.12))"],
+            ["-0.835 * diameter / 2", "-(height * 0.12 + 0.65 * (height - height * 0.12))"],
+            ["-0.8901 * diameter / 2", "-(height * 0.12 + 0.6 * (height - height * 0.12))"],
+            ["-0.9351 * diameter / 2", "-(height * 0.12 + 0.55 * (height - height * 0.12))"],
+            ["-0.969 * diameter / 2", "-(height * 0.12 + 0.5 * (height - height * 0.12))"],
+            ["-0.991 * diameter / 2", "-(height * 0.12 + 0.45 * (height - height * 0.12))"],
+            ["-0.9999 * diameter / 2", "-(height * 0.12 + 0.4 * (height - height * 0.12))"],
+            ["-0.9943 * diameter / 2", "-(height * 0.12 + 0.35 * (height - height * 0.12))"],
+            ["-0.9728 * diameter / 2", "-(height * 0.12 + 0.3 * (height - height * 0.12))"],
+            ["-0.9331 * diameter / 2", "-(height * 0.12 + 0.25 * (height - height * 0.12))"],
+            ["-0.8723 * diameter / 2", "-(height * 0.12 + 0.2 * (height - height * 0.12))"],
+            ["-0.7856 * diameter / 2", "-(height * 0.12 + 0.15 * (height - height * 0.12))"],
+            ["-0.6638 * diameter / 2", "-(height * 0.12 + 0.1 * (height - height * 0.12))"],
+            ["-0.4834 * diameter / 2", "-(height * 0.12 + 0.05 * (height - height * 0.12))"]
+          ]
+        }
+      ],
+      "back": [
+        {
+          "path": [
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.12"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"]
+          ]
+        },
+        {
+          "path": [
+            ["-1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["-1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.12"],
+            ["-0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["0 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["0 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["-0.3897 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["-0.3897 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "path": [
+            ["0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["0.3897 * diameter / 2 + 0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "path": [
+            ["-0.45 * max(40, min(diameter * 0.04, height * 0.03))", "-0.7 * height * 0.12"],
+            ["0.3897 * diameter / 2 + -0.3 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.12 + 0.5 * (height - height * 0.12))"]
+          ]
+        },
+        {
+          "fill": "#ffffff",
+          "closed": true,
+          "path": [
+            ["0 * diameter / 2", "-(height * 0.12 + 0 * (height - height * 0.12))"],
+            ["0.4834 * diameter / 2", "-(height * 0.12 + 0.05 * (height - height * 0.12))"],
+            ["0.6638 * diameter / 2", "-(height * 0.12 + 0.1 * (height - height * 0.12))"],
+            ["0.7856 * diameter / 2", "-(height * 0.12 + 0.15 * (height - height * 0.12))"],
+            ["0.8723 * diameter / 2", "-(height * 0.12 + 0.2 * (height - height * 0.12))"],
+            ["0.9331 * diameter / 2", "-(height * 0.12 + 0.25 * (height - height * 0.12))"],
+            ["0.9728 * diameter / 2", "-(height * 0.12 + 0.3 * (height - height * 0.12))"],
+            ["0.9943 * diameter / 2", "-(height * 0.12 + 0.35 * (height - height * 0.12))"],
+            ["0.9999 * diameter / 2", "-(height * 0.12 + 0.4 * (height - height * 0.12))"],
+            ["0.991 * diameter / 2", "-(height * 0.12 + 0.45 * (height - height * 0.12))"],
+            ["0.969 * diameter / 2", "-(height * 0.12 + 0.5 * (height - height * 0.12))"],
+            ["0.9351 * diameter / 2", "-(height * 0.12 + 0.55 * (height - height * 0.12))"],
+            ["0.8901 * diameter / 2", "-(height * 0.12 + 0.6 * (height - height * 0.12))"],
+            ["0.835 * diameter / 2", "-(height * 0.12 + 0.65 * (height - height * 0.12))"],
+            ["0.7704 * diameter / 2", "-(height * 0.12 + 0.7 * (height - height * 0.12))"],
+            ["0.6966 * diameter / 2", "-(height * 0.12 + 0.75 * (height - height * 0.12))"],
+            ["0.6135 * diameter / 2", "-(height * 0.12 + 0.8 * (height - height * 0.12))"],
+            ["0.5202 * diameter / 2", "-(height * 0.12 + 0.85 * (height - height * 0.12))"],
+            ["0.4136 * diameter / 2", "-(height * 0.12 + 0.9 * (height - height * 0.12))"],
+            ["0.2831 * diameter / 2", "-(height * 0.12 + 0.95 * (height - height * 0.12))"],
+            ["0 * diameter / 2", "-(height * 0.12 + 1 * (height - height * 0.12))"],
+            ["-0.2831 * diameter / 2", "-(height * 0.12 + 0.95 * (height - height * 0.12))"],
+            ["-0.4136 * diameter / 2", "-(height * 0.12 + 0.9 * (height - height * 0.12))"],
+            ["-0.5202 * diameter / 2", "-(height * 0.12 + 0.85 * (height - height * 0.12))"],
+            ["-0.6135 * diameter / 2", "-(height * 0.12 + 0.8 * (height - height * 0.12))"],
+            ["-0.6966 * diameter / 2", "-(height * 0.12 + 0.75 * (height - height * 0.12))"],
+            ["-0.7704 * diameter / 2", "-(height * 0.12 + 0.7 * (height - height * 0.12))"],
+            ["-0.835 * diameter / 2", "-(height * 0.12 + 0.65 * (height - height * 0.12))"],
+            ["-0.8901 * diameter / 2", "-(height * 0.12 + 0.6 * (height - height * 0.12))"],
+            ["-0.9351 * diameter / 2", "-(height * 0.12 + 0.55 * (height - height * 0.12))"],
+            ["-0.969 * diameter / 2", "-(height * 0.12 + 0.5 * (height - height * 0.12))"],
+            ["-0.991 * diameter / 2", "-(height * 0.12 + 0.45 * (height - height * 0.12))"],
+            ["-0.9999 * diameter / 2", "-(height * 0.12 + 0.4 * (height - height * 0.12))"],
+            ["-0.9943 * diameter / 2", "-(height * 0.12 + 0.35 * (height - height * 0.12))"],
+            ["-0.9728 * diameter / 2", "-(height * 0.12 + 0.3 * (height - height * 0.12))"],
+            ["-0.9331 * diameter / 2", "-(height * 0.12 + 0.25 * (height - height * 0.12))"],
+            ["-0.8723 * diameter / 2", "-(height * 0.12 + 0.2 * (height - height * 0.12))"],
+            ["-0.7856 * diameter / 2", "-(height * 0.12 + 0.15 * (height - height * 0.12))"],
+            ["-0.6638 * diameter / 2", "-(height * 0.12 + 0.1 * (height - height * 0.12))"],
+            ["-0.4834 * diameter / 2", "-(height * 0.12 + 0.05 * (height - height * 0.12))"]
+          ]
+        }
+      ],
+      "solids": [
+        {
+          "path": [
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(0)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(0)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(36)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(36)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(72)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(72)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(108)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(108)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(144)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(144)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(180)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(180)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(216)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(216)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(252)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(252)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(288)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(288)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(324)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(324)"]
+          ],
+          "upper": [
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(0)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(0)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(36)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(36)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(72)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(72)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(108)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(108)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(144)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(144)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(180)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(180)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(216)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(216)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(252)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(252)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(288)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(288)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(324)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(324)"]
+          ],
+          "bottom": 0,
+          "top": "0.1 * 0.7 * height * 0.12"
+        },
+        {
+          "path": [
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(0)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(0)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(36)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(36)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(72)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(72)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(108)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(108)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(144)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(144)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(180)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(180)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(216)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(216)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(252)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(252)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(288)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(288)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(324)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(324)"]
+          ],
+          "upper": [
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(0)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(0)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(36)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(36)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(72)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(72)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(108)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(108)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(144)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(144)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(180)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(180)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(216)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(216)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(252)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(252)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(288)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(288)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(324)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(324)"]
+          ],
+          "bottom": "0.1 * 0.7 * height * 0.12",
+          "top": "0.7 * height * 0.12"
+        },
+        {
+          "repeat": { "count": 3 },
+          "path": [
+            ["0.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(0)", "0.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(0)"],
+            ["0.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(60)", "0.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(60)"],
+            ["0.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(120)", "0.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(120)"],
+            ["0.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(180)", "0.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(180)"],
+            ["0.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(240)", "0.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(240)"],
+            ["0.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(300)", "0.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(300)"]
+          ],
+          "upper": [
+            [
+              "0.45 * diameter / 2 * cos(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * cos(0)",
+              "0.45 * diameter / 2 * sin(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * sin(0)"
+            ],
+            [
+              "0.45 * diameter / 2 * cos(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * cos(60)",
+              "0.45 * diameter / 2 * sin(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * sin(60)"
+            ],
+            [
+              "0.45 * diameter / 2 * cos(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * cos(120)",
+              "0.45 * diameter / 2 * sin(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * sin(120)"
+            ],
+            [
+              "0.45 * diameter / 2 * cos(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * cos(180)",
+              "0.45 * diameter / 2 * sin(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * sin(180)"
+            ],
+            [
+              "0.45 * diameter / 2 * cos(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * cos(240)",
+              "0.45 * diameter / 2 * sin(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * sin(240)"
+            ],
+            [
+              "0.45 * diameter / 2 * cos(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * cos(300)",
+              "0.45 * diameter / 2 * sin(90 + i * 120) + 0.3 * max(40, min(diameter * 0.04, height * 0.03)) * sin(300)"
+            ]
+          ],
+          "bottom": "0.9 * 0.7 * height * 0.12",
+          "top": "height * 0.12 + 0.5 * (height - height * 0.12)"
+        },
         {
           "repeat": { "count": 10 },
           "path": [
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(0)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(0)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(18)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(18)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(36)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(36)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(54)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(54)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(72)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(72)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(90)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(90)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(108)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(108)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(126)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(126)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(144)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(144)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(162)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(162)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(180)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(180)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(198)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(198)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(216)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(216)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(234)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(234)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(252)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(252)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(270)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(270)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(288)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(288)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(306)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(306)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(324)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(324)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * cos(342)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin(i * 18)) * sin(342)"]
+            [
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * cos(0)",
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * sin(0)"
+            ],
+            [
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * cos(22.5)",
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * sin(22.5)"
+            ],
+            [
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * cos(45)",
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * sin(45)"
+            ],
+            [
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * cos(67.5)",
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * sin(67.5)"
+            ],
+            [
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * cos(90)",
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * sin(90)"
+            ],
+            [
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * cos(112.5)",
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * sin(112.5)"
+            ],
+            [
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * cos(135)",
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * sin(135)"
+            ],
+            [
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * cos(157.5)",
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * sin(157.5)"
+            ],
+            [
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * cos(180)",
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * sin(180)"
+            ],
+            [
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * cos(202.5)",
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * sin(202.5)"
+            ],
+            [
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * cos(225)",
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * sin(225)"
+            ],
+            [
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * cos(247.5)",
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * sin(247.5)"
+            ],
+            [
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * cos(270)",
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * sin(270)"
+            ],
+            [
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * cos(292.5)",
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * sin(292.5)"
+            ],
+            [
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * cos(315)",
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * sin(315)"
+            ],
+            [
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * cos(337.5)",
+              "max(max(40, min(diameter * 0.04, height * 0.03)), diameter / 2 * sqrt(max(0, sin(180 * (i / 10)))) * (1 - 0.45 * (i / 10)) / 0.7998) * sin(337.5)"
+            ]
           ],
           "upper": [
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(0)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(0)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(18)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(18)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(36)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(36)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(54)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(54)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(72)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(72)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(90)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(90)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(108)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(108)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(126)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(126)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(144)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(144)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(162)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(162)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(180)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(180)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(198)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(198)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(216)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(216)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(234)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(234)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(252)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(252)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(270)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(270)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(288)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(288)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(306)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(306)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(324)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(324)"],
-            ["max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * cos(342)", "max(max(60, diameter * 0.04), 0.45 * diameter * sin((i + 1) * 18)) * sin(342)"]
+            [
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * cos(0)",
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * sin(0)"
+            ],
+            [
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * cos(22.5)",
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * sin(22.5)"
+            ],
+            [
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * cos(45)",
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * sin(45)"
+            ],
+            [
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * cos(67.5)",
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * sin(67.5)"
+            ],
+            [
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * cos(90)",
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * sin(90)"
+            ],
+            [
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * cos(112.5)",
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * sin(112.5)"
+            ],
+            [
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * cos(135)",
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * sin(135)"
+            ],
+            [
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * cos(157.5)",
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * sin(157.5)"
+            ],
+            [
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * cos(180)",
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * sin(180)"
+            ],
+            [
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * cos(202.5)",
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * sin(202.5)"
+            ],
+            [
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * cos(225)",
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * sin(225)"
+            ],
+            [
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * cos(247.5)",
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * sin(247.5)"
+            ],
+            [
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * cos(270)",
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * sin(270)"
+            ],
+            [
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * cos(292.5)",
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * sin(292.5)"
+            ],
+            [
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * cos(315)",
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * sin(315)"
+            ],
+            [
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * cos(337.5)",
+              "max(20, diameter / 2 * sqrt(max(0, sin(180 * ((i + 1) / 10)))) * (1 - 0.45 * ((i + 1) / 10)) / 0.7998) * sin(337.5)"
+            ]
           ],
-          "bottom": "height * (0.675 - 0.325 * cos(i * 18))",
-          "top": "height * (0.675 - 0.325 * cos((i + 1) * 18))"
+          "bottom": "height * 0.12 + i / 10 * (height - height * 0.12)",
+          "top": "height * 0.12 + (i + 1) / 10 * (height - height * 0.12)"
+        }
+      ]
+    },
+    {
+      "kind": "out.tree.conifer",
+      "category": "outdoor",
+      "label": "Conifer",
+      "description": "Its diameter is the width of its crown, its height to its top.",
+      "params": [
+        { "key": "diameter", "label": "Diameter", "type": "number", "default": 3500, "unit": "length" },
+        { "key": "height", "label": "Height", "type": "number", "default": 9000, "unit": "length" }
+      ],
+      "height": "height",
+      "draw": [
+        {
+          "repeat": { "count": 16 },
+          "path": [
+            ["diameter / 2 * cos(i * 22.5)", "diameter / 2 * sin(i * 22.5)"],
+            ["0.8 * diameter / 2 * cos(i * 22.5 + 11.25)", "0.8 * diameter / 2 * sin(i * 22.5 + 11.25)"],
+            ["diameter / 2 * cos(i * 22.5 + 22.5)", "diameter / 2 * sin(i * 22.5 + 22.5)"]
+          ]
+        },
+        {
+          "repeat": { "count": 8 },
+          "strokeWidth": 0.5,
+          "path": [
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(i * 45)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(i * 45)"],
+            ["0.7 * diameter / 2 * cos(i * 45)", "0.7 * diameter / 2 * sin(i * 45)"]
+          ]
+        },
+        { "ellipse": { "cx": 0, "cy": 0, "rx": "max(40, min(diameter * 0.04, height * 0.03))", "ry": "max(40, min(diameter * 0.04, height * 0.03))" } }
+      ],
+      "front": [
+        {
+          "path": [
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.08"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.08 + 0.2 * (height - height * 0.08))"]
+          ]
+        },
+        {
+          "path": [
+            ["-1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["-1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.08"],
+            ["-0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.08 + 0.2 * (height - height * 0.08))"]
+          ]
+        },
+        {
+          "fill": "#ffffff",
+          "closed": true,
+          "path": [
+            ["1 * diameter / 2", "-(height * 0.08 + 0 * (height - height * 0.08))"],
+            ["0.5325 * diameter / 2", "-(height * 0.08 + 0.17 * (height - height * 0.08))"],
+            ["0.82 * diameter / 2", "-(height * 0.08 + 0.17 * (height - height * 0.08))"],
+            ["0.4366 * diameter / 2", "-(height * 0.08 + 0.34 * (height - height * 0.08))"],
+            ["0.64 * diameter / 2", "-(height * 0.08 + 0.34 * (height - height * 0.08))"],
+            ["0.3408 * diameter / 2", "-(height * 0.08 + 0.51 * (height - height * 0.08))"],
+            ["0.46 * diameter / 2", "-(height * 0.08 + 0.51 * (height - height * 0.08))"],
+            ["0.245 * diameter / 2", "-(height * 0.08 + 0.68 * (height - height * 0.08))"],
+            ["0.28 * diameter / 2", "-(height * 0.08 + 0.68 * (height - height * 0.08))"],
+            ["0 * diameter / 2", "-(height * 0.08 + 1 * (height - height * 0.08))"],
+            ["-0.28 * diameter / 2", "-(height * 0.08 + 0.68 * (height - height * 0.08))"],
+            ["-0.245 * diameter / 2", "-(height * 0.08 + 0.68 * (height - height * 0.08))"],
+            ["-0.46 * diameter / 2", "-(height * 0.08 + 0.51 * (height - height * 0.08))"],
+            ["-0.3408 * diameter / 2", "-(height * 0.08 + 0.51 * (height - height * 0.08))"],
+            ["-0.64 * diameter / 2", "-(height * 0.08 + 0.34 * (height - height * 0.08))"],
+            ["-0.4366 * diameter / 2", "-(height * 0.08 + 0.34 * (height - height * 0.08))"],
+            ["-0.82 * diameter / 2", "-(height * 0.08 + 0.17 * (height - height * 0.08))"],
+            ["-0.5325 * diameter / 2", "-(height * 0.08 + 0.17 * (height - height * 0.08))"],
+            ["-1 * diameter / 2", "-(height * 0.08 + 0 * (height - height * 0.08))"]
+          ]
+        }
+      ],
+      "side": [
+        {
+          "path": [
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.08"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.08 + 0.2 * (height - height * 0.08))"]
+          ]
+        },
+        {
+          "path": [
+            ["-1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["-1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.08"],
+            ["-0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.08 + 0.2 * (height - height * 0.08))"]
+          ]
+        },
+        {
+          "fill": "#ffffff",
+          "closed": true,
+          "path": [
+            ["1 * diameter / 2", "-(height * 0.08 + 0 * (height - height * 0.08))"],
+            ["0.5325 * diameter / 2", "-(height * 0.08 + 0.17 * (height - height * 0.08))"],
+            ["0.82 * diameter / 2", "-(height * 0.08 + 0.17 * (height - height * 0.08))"],
+            ["0.4366 * diameter / 2", "-(height * 0.08 + 0.34 * (height - height * 0.08))"],
+            ["0.64 * diameter / 2", "-(height * 0.08 + 0.34 * (height - height * 0.08))"],
+            ["0.3408 * diameter / 2", "-(height * 0.08 + 0.51 * (height - height * 0.08))"],
+            ["0.46 * diameter / 2", "-(height * 0.08 + 0.51 * (height - height * 0.08))"],
+            ["0.245 * diameter / 2", "-(height * 0.08 + 0.68 * (height - height * 0.08))"],
+            ["0.28 * diameter / 2", "-(height * 0.08 + 0.68 * (height - height * 0.08))"],
+            ["0 * diameter / 2", "-(height * 0.08 + 1 * (height - height * 0.08))"],
+            ["-0.28 * diameter / 2", "-(height * 0.08 + 0.68 * (height - height * 0.08))"],
+            ["-0.245 * diameter / 2", "-(height * 0.08 + 0.68 * (height - height * 0.08))"],
+            ["-0.46 * diameter / 2", "-(height * 0.08 + 0.51 * (height - height * 0.08))"],
+            ["-0.3408 * diameter / 2", "-(height * 0.08 + 0.51 * (height - height * 0.08))"],
+            ["-0.64 * diameter / 2", "-(height * 0.08 + 0.34 * (height - height * 0.08))"],
+            ["-0.4366 * diameter / 2", "-(height * 0.08 + 0.34 * (height - height * 0.08))"],
+            ["-0.82 * diameter / 2", "-(height * 0.08 + 0.17 * (height - height * 0.08))"],
+            ["-0.5325 * diameter / 2", "-(height * 0.08 + 0.17 * (height - height * 0.08))"],
+            ["-1 * diameter / 2", "-(height * 0.08 + 0 * (height - height * 0.08))"]
+          ]
+        }
+      ],
+      "back": [
+        {
+          "path": [
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.08"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.08 + 0.2 * (height - height * 0.08))"]
+          ]
+        },
+        {
+          "path": [
+            ["-1.5 * max(40, min(diameter * 0.04, height * 0.03))", 0],
+            ["-1 * max(40, min(diameter * 0.04, height * 0.03))", "-0.1 * 0.7 * height * 0.08"],
+            ["-0.75 * max(40, min(diameter * 0.04, height * 0.03))", "-(height * 0.08 + 0.2 * (height - height * 0.08))"]
+          ]
+        },
+        {
+          "fill": "#ffffff",
+          "closed": true,
+          "path": [
+            ["1 * diameter / 2", "-(height * 0.08 + 0 * (height - height * 0.08))"],
+            ["0.5325 * diameter / 2", "-(height * 0.08 + 0.17 * (height - height * 0.08))"],
+            ["0.82 * diameter / 2", "-(height * 0.08 + 0.17 * (height - height * 0.08))"],
+            ["0.4366 * diameter / 2", "-(height * 0.08 + 0.34 * (height - height * 0.08))"],
+            ["0.64 * diameter / 2", "-(height * 0.08 + 0.34 * (height - height * 0.08))"],
+            ["0.3408 * diameter / 2", "-(height * 0.08 + 0.51 * (height - height * 0.08))"],
+            ["0.46 * diameter / 2", "-(height * 0.08 + 0.51 * (height - height * 0.08))"],
+            ["0.245 * diameter / 2", "-(height * 0.08 + 0.68 * (height - height * 0.08))"],
+            ["0.28 * diameter / 2", "-(height * 0.08 + 0.68 * (height - height * 0.08))"],
+            ["0 * diameter / 2", "-(height * 0.08 + 1 * (height - height * 0.08))"],
+            ["-0.28 * diameter / 2", "-(height * 0.08 + 0.68 * (height - height * 0.08))"],
+            ["-0.245 * diameter / 2", "-(height * 0.08 + 0.68 * (height - height * 0.08))"],
+            ["-0.46 * diameter / 2", "-(height * 0.08 + 0.51 * (height - height * 0.08))"],
+            ["-0.3408 * diameter / 2", "-(height * 0.08 + 0.51 * (height - height * 0.08))"],
+            ["-0.64 * diameter / 2", "-(height * 0.08 + 0.34 * (height - height * 0.08))"],
+            ["-0.4366 * diameter / 2", "-(height * 0.08 + 0.34 * (height - height * 0.08))"],
+            ["-0.82 * diameter / 2", "-(height * 0.08 + 0.17 * (height - height * 0.08))"],
+            ["-0.5325 * diameter / 2", "-(height * 0.08 + 0.17 * (height - height * 0.08))"],
+            ["-1 * diameter / 2", "-(height * 0.08 + 0 * (height - height * 0.08))"]
+          ]
+        }
+      ],
+      "solids": [
+        {
+          "path": [
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(0)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(0)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(36)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(36)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(72)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(72)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(108)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(108)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(144)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(144)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(180)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(180)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(216)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(216)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(252)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(252)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(288)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(288)"],
+            ["1.5 * max(40, min(diameter * 0.04, height * 0.03)) * cos(324)", "1.5 * max(40, min(diameter * 0.04, height * 0.03)) * sin(324)"]
+          ],
+          "upper": [
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(0)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(0)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(36)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(36)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(72)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(72)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(108)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(108)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(144)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(144)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(180)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(180)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(216)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(216)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(252)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(252)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(288)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(288)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(324)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(324)"]
+          ],
+          "bottom": 0,
+          "top": "0.1 * 0.7 * height * 0.08"
+        },
+        {
+          "path": [
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(0)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(0)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(36)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(36)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(72)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(72)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(108)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(108)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(144)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(144)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(180)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(180)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(216)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(216)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(252)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(252)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(288)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(288)"],
+            ["max(40, min(diameter * 0.04, height * 0.03)) * cos(324)", "max(40, min(diameter * 0.04, height * 0.03)) * sin(324)"]
+          ],
+          "upper": [
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(0)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(0)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(36)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(36)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(72)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(72)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(108)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(108)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(144)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(144)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(180)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(180)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(216)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(216)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(252)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(252)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(288)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(288)"],
+            ["0.75 * max(40, min(diameter * 0.04, height * 0.03)) * cos(324)", "0.75 * max(40, min(diameter * 0.04, height * 0.03)) * sin(324)"]
+          ],
+          "bottom": "0.1 * 0.7 * height * 0.08",
+          "top": "(height * 0.08 + 0.2 * (height - height * 0.08))"
+        },
+        {
+          "repeat": { "count": 5 },
+          "path": [
+            ["(1 - 0.18 * i) * diameter / 2 * cos(0)", "(1 - 0.18 * i) * diameter / 2 * sin(0)"],
+            ["(1 - 0.18 * i) * diameter / 2 * cos(22.5)", "(1 - 0.18 * i) * diameter / 2 * sin(22.5)"],
+            ["(1 - 0.18 * i) * diameter / 2 * cos(45)", "(1 - 0.18 * i) * diameter / 2 * sin(45)"],
+            ["(1 - 0.18 * i) * diameter / 2 * cos(67.5)", "(1 - 0.18 * i) * diameter / 2 * sin(67.5)"],
+            ["(1 - 0.18 * i) * diameter / 2 * cos(90)", "(1 - 0.18 * i) * diameter / 2 * sin(90)"],
+            ["(1 - 0.18 * i) * diameter / 2 * cos(112.5)", "(1 - 0.18 * i) * diameter / 2 * sin(112.5)"],
+            ["(1 - 0.18 * i) * diameter / 2 * cos(135)", "(1 - 0.18 * i) * diameter / 2 * sin(135)"],
+            ["(1 - 0.18 * i) * diameter / 2 * cos(157.5)", "(1 - 0.18 * i) * diameter / 2 * sin(157.5)"],
+            ["(1 - 0.18 * i) * diameter / 2 * cos(180)", "(1 - 0.18 * i) * diameter / 2 * sin(180)"],
+            ["(1 - 0.18 * i) * diameter / 2 * cos(202.5)", "(1 - 0.18 * i) * diameter / 2 * sin(202.5)"],
+            ["(1 - 0.18 * i) * diameter / 2 * cos(225)", "(1 - 0.18 * i) * diameter / 2 * sin(225)"],
+            ["(1 - 0.18 * i) * diameter / 2 * cos(247.5)", "(1 - 0.18 * i) * diameter / 2 * sin(247.5)"],
+            ["(1 - 0.18 * i) * diameter / 2 * cos(270)", "(1 - 0.18 * i) * diameter / 2 * sin(270)"],
+            ["(1 - 0.18 * i) * diameter / 2 * cos(292.5)", "(1 - 0.18 * i) * diameter / 2 * sin(292.5)"],
+            ["(1 - 0.18 * i) * diameter / 2 * cos(315)", "(1 - 0.18 * i) * diameter / 2 * sin(315)"],
+            ["(1 - 0.18 * i) * diameter / 2 * cos(337.5)", "(1 - 0.18 * i) * diameter / 2 * sin(337.5)"]
+          ],
+          "upper": [
+            [
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * cos(0)",
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * sin(0)"
+            ],
+            [
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * cos(22.5)",
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * sin(22.5)"
+            ],
+            [
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * cos(45)",
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * sin(45)"
+            ],
+            [
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * cos(67.5)",
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * sin(67.5)"
+            ],
+            [
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * cos(90)",
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * sin(90)"
+            ],
+            [
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * cos(112.5)",
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * sin(112.5)"
+            ],
+            [
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * cos(135)",
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * sin(135)"
+            ],
+            [
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * cos(157.5)",
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * sin(157.5)"
+            ],
+            [
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * cos(180)",
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * sin(180)"
+            ],
+            [
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * cos(202.5)",
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * sin(202.5)"
+            ],
+            [
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * cos(225)",
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * sin(225)"
+            ],
+            [
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * cos(247.5)",
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * sin(247.5)"
+            ],
+            [
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * cos(270)",
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * sin(270)"
+            ],
+            [
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * cos(292.5)",
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * sin(292.5)"
+            ],
+            [
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * cos(315)",
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * sin(315)"
+            ],
+            [
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * cos(337.5)",
+              "max(20, (i == 4 ? 0.02 : 0.12 * (1 - 0.18 * i)) * diameter / 2) * sin(337.5)"
+            ]
+          ],
+          "bottom": "height * 0.08 + 0.17 * i * (height - height * 0.08)",
+          "top": "height * 0.08 + (i == 4 ? 1 : 0.17 * i + 0.32) * (height - height * 0.08)"
+        }
+      ]
+    },
+    {
+      "kind": "out.shrub",
+      "category": "outdoor",
+      "label": "Shrub",
+      "description": "Its diameter is its width, its height to its top.",
+      "params": [
+        { "key": "diameter", "label": "Diameter", "type": "number", "default": 1200, "unit": "length" },
+        { "key": "height", "label": "Height", "type": "number", "default": 1000, "unit": "length" }
+      ],
+      "height": "height",
+      "draw": [
+        {
+          "repeat": { "count": 14 },
+          "arc": {
+            "cx": "0.8 * diameter / 2 * cos(i * 25.7143)",
+            "cy": "0.8 * diameter / 2 * sin(i * 25.7143)",
+            "r": "0.2 * diameter / 2",
+            "from": "i * 25.7143 - 75.7409",
+            "to": "i * 25.7143 + 75.7409"
+          }
+        }
+      ],
+      "front": [
+        { "fill": "#ffffff", "ellipse": { "cx": "0.17 * diameter / 2", "cy": "-(0 + 0.3 * height)", "rx": "0.45 * diameter / 2", "ry": "0.3 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "0.0366 * diameter / 2", "cy": "-(0 + 0.6 * height)", "rx": "0.42 * diameter / 2", "ry": "0.28 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "-0.445 * diameter / 2", "cy": "-(0 + 0.3 * height)", "rx": "0.45 * diameter / 2", "ry": "0.3 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "0.55 * diameter / 2", "cy": "-(0 + 0.3 * height)", "rx": "0.45 * diameter / 2", "ry": "0.3 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": 0, "cy": "-(0 + 0.8 * height)", "rx": "0.35 * diameter / 2", "ry": "0.2 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "-0.3197 * diameter / 2", "cy": "-(0 + 0.6 * height)", "rx": "0.42 * diameter / 2", "ry": "0.28 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "0.2832 * diameter / 2", "cy": "-(0 + 0.6 * height)", "rx": "0.42 * diameter / 2", "ry": "0.28 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "-0.445 * diameter / 2", "cy": "-(0 + 0.3 * height)", "rx": "0.45 * diameter / 2", "ry": "0.3 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "0.17 * diameter / 2", "cy": "-(0 + 0.3 * height)", "rx": "0.45 * diameter / 2", "ry": "0.3 * height" } }
+      ],
+      "side": [
+        { "fill": "#ffffff", "ellipse": { "cx": "-0.3233 * diameter / 2", "cy": "-(0 + 0.3 * height)", "rx": "0.45 * diameter / 2", "ry": "0.3 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "0.3233 * diameter / 2", "cy": "-(0 + 0.3 * height)", "rx": "0.45 * diameter / 2", "ry": "0.3 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "0.1424 * diameter / 2", "cy": "-(0 + 0.6 * height)", "rx": "0.42 * diameter / 2", "ry": "0.28 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": 0, "cy": "-(0 + 0.8 * height)", "rx": "0.35 * diameter / 2", "ry": "0.2 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "-0.3481 * diameter / 2", "cy": "-(0 + 0.6 * height)", "rx": "0.42 * diameter / 2", "ry": "0.28 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "-0.5231 * diameter / 2", "cy": "-(0 + 0.3 * height)", "rx": "0.45 * diameter / 2", "ry": "0.3 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "0.5231 * diameter / 2", "cy": "-(0 + 0.3 * height)", "rx": "0.45 * diameter / 2", "ry": "0.3 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "0.2057 * diameter / 2", "cy": "-(0 + 0.6 * height)", "rx": "0.42 * diameter / 2", "ry": "0.28 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "0 * diameter / 2", "cy": "-(0 + 0.3 * height)", "rx": "0.45 * diameter / 2", "ry": "0.3 * height" } }
+      ],
+      "back": [
+        { "fill": "#ffffff", "ellipse": { "cx": "0.17 * diameter / 2", "cy": "-(0 + 0.3 * height)", "rx": "0.45 * diameter / 2", "ry": "0.3 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "-0.445 * diameter / 2", "cy": "-(0 + 0.3 * height)", "rx": "0.45 * diameter / 2", "ry": "0.3 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "0.2832 * diameter / 2", "cy": "-(0 + 0.6 * height)", "rx": "0.42 * diameter / 2", "ry": "0.28 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "-0.3197 * diameter / 2", "cy": "-(0 + 0.6 * height)", "rx": "0.42 * diameter / 2", "ry": "0.28 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "0.55 * diameter / 2", "cy": "-(0 + 0.3 * height)", "rx": "0.45 * diameter / 2", "ry": "0.3 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": 0, "cy": "-(0 + 0.8 * height)", "rx": "0.35 * diameter / 2", "ry": "0.2 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "-0.445 * diameter / 2", "cy": "-(0 + 0.3 * height)", "rx": "0.45 * diameter / 2", "ry": "0.3 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "0.0366 * diameter / 2", "cy": "-(0 + 0.6 * height)", "rx": "0.42 * diameter / 2", "ry": "0.28 * height" } },
+        { "fill": "#ffffff", "ellipse": { "cx": "0.17 * diameter / 2", "cy": "-(0 + 0.3 * height)", "rx": "0.45 * diameter / 2", "ry": "0.3 * height" } }
+      ],
+      "solids": [
+        {
+          "repeat": { "count": 40 },
+          "path": [
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(0)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(0)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(22.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(22.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(45)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(45)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(67.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(67.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(90)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(90)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(112.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(112.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(135)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(135)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(157.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(157.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(180)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(180)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(202.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(202.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(225)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(225)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(247.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(247.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(270)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(270)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(292.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(292.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(315)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(315)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(337.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(337.5)"
+            ]
+          ],
+          "upper": [
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(0)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(0)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(22.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(22.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(45)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(45)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(67.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(67.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(90)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(90)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(112.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(112.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(135)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(135)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(157.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(157.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(180)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(180)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(202.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(202.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(225)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(225)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(247.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(247.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(270)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(270)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(292.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(292.5)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(315)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(315)"
+            ],
+            [
+              "0.55 * diameter / 2 * cos((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(337.5)",
+              "0.55 * diameter / 2 * sin((0 + floor(i / 8) * 72)) + 0.45 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(337.5)"
+            ]
+          ],
+          "bottom": "0 + 0.3 * height + 0.3 * height * sin((-90 + ((i % 8) + 0) * 22.5))",
+          "top": "0 + 0.3 * height + 0.3 * height * sin((-90 + ((i % 8) + 1) * 22.5))"
+        },
+        {
+          "repeat": { "count": 24 },
+          "path": [
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(0)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(0)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(22.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(22.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(45)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(45)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(67.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(67.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(90)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(90)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(112.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(112.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(135)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(135)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(157.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(157.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(180)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(180)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(202.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(202.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(225)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(225)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(247.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(247.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(270)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(270)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(292.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(292.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(315)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(315)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(337.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(337.5)"
+            ]
+          ],
+          "upper": [
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(0)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(0)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(22.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(22.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(45)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(45)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(67.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(67.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(90)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(90)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(112.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(112.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(135)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(135)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(157.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(157.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(180)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(180)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(202.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(202.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(225)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(225)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(247.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(247.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(270)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(270)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(292.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(292.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(315)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(315)"
+            ],
+            [
+              "0.35 * diameter / 2 * cos((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(337.5)",
+              "0.35 * diameter / 2 * sin((36 + floor(i / 8) * 120)) + 0.42 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(337.5)"
+            ]
+          ],
+          "bottom": "0 + 0.6 * height + 0.28 * height * sin((-90 + ((i % 8) + 0) * 22.5))",
+          "top": "0 + 0.6 * height + 0.28 * height * sin((-90 + ((i % 8) + 1) * 22.5))"
+        },
+        {
+          "repeat": { "count": 8 },
+          "path": [
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(0)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(0)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(22.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(22.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(45)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(45)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(67.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(67.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(90)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(90)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(112.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(112.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(135)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(135)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(157.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(157.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(180)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(180)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(202.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(202.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(225)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(225)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(247.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(247.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(270)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(270)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(292.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(292.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(315)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(315)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * cos(337.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 0) * 22.5))) * sin(337.5)"
+            ]
+          ],
+          "upper": [
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(0)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(0)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(22.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(22.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(45)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(45)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(67.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(67.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(90)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(90)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(112.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(112.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(135)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(135)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(157.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(157.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(180)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(180)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(202.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(202.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(225)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(225)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(247.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(247.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(270)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(270)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(292.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(292.5)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(315)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(315)"
+            ],
+            [
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * cos(337.5)",
+              "0.35 * diameter / 2 * (0.3 + 0.7 * cos((-90 + ((i % 8) + 1) * 22.5))) * sin(337.5)"
+            ]
+          ],
+          "bottom": "0 + 0.8 * height + 0.2 * height * sin((-90 + ((i % 8) + 0) * 22.5))",
+          "top": "0 + 0.8 * height + 0.2 * height * sin((-90 + ((i % 8) + 1) * 22.5))"
         }
       ]
     },

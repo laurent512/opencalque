@@ -1,55 +1,19 @@
 import { roundCorners, rowsOf, type KindSolid, type ParamDef, type ParametricKind, type ParamRow, type Primitive, type Vec2 } from '@opencalque/core'
-import { boxSide, door, drawer, frontsOf, FRONTS, frontWindows, MAX_FRONTS, microwave, microwaveWindow, oven, ovenWindow, PLINTH, rect, unitFront, unitSide, WORKTOP, type FrontWindow } from './fronts'
+import { boxSide, door, doors as doorFronts, frontsOf, FRONTS, frontWindows, PLINTH, rect, unitFront, unitSide, WORKTOP } from './fronts'
+import { HOB_SECTIONS, isFiller, isShared, laidSections, LOW_CHOSEN, LOW_SECTIONS, lowPresetSections, moveSectionLine, ownHeight, ownSections, sectionFronts, sectionLines, sectionList, sectionSolids, SINK_SECTIONS, TALL_SECTIONS, TALL_USUAL } from './sections'
 import { atLeast, circle, clamp, count, DEPTH, HEIGHT, line, MAX_BOWLS, outline, pt, roundBox, sizedBox, THIN, WIDTH } from './shared'
-import { bodyDepth, box, cabinetSolids, disc, glazedBox, unitSolids } from './solids'
+import { bodyDepth, box, cabinetSolids, disc, unitSolids } from './solids'
 
 // Kitchen pieces stand against the wall by their top edge, as the units of the kitchen library do,
 // each in its stretch of worktop: placed side by side, they make a run of units.
 
-/** The least a hob or a sink is made, either way, by pulling its sides, in mm. */
+/** The least a wall cabinet is made along the wall by pulling its sides, in mm. */
 const MIN_COUNTER_UNIT = 300
-
-/**
- * A hob in its stretch of worktop: its glass top and its cooking zones, each with its ring. Its
- * zones keep their size as it is made wider, made smaller only when it is too small to hold them:
- * two one behind the other on a narrow one, four from 450 mm, and from 750 mm a larger fifth in the
- * middle, as on hobs of 80 and 90 cm.
- */
-export const hob: ParametricKind = {
-  kind: 'arch.hob',
-  label: 'Hob',
-  category: 'kitchen',
-  description: 'Pull its sides to make it wider, 80 or 90 cm: its zones keep their size, and from 75 cm it has a fifth in the middle.',
-  params: [{ ...WIDTH, default: 600 }, DEPTH(600), { key: 'below', label: 'Below', type: 'string', default: 'Oven', options: [...FRONTS, 'None'] }],
-  box: sizedBox('width', 'depth', MIN_COUNTER_UNIT),
-  // Seen from in front, the unit it is set in, the glass standing on the worktop.
-  front: ({ width, below }) => {
-    const w = atLeast(1, width)
-    return [...counterFront(w, below), rect(15, -COUNTER, w - 15, -COUNTER - 6)]
-  },
-  side: ({ depth, below }) => [...counterSide(atLeast(1, depth), below), rect(30, -COUNTER, atLeast(1, depth) - 50, -COUNTER - 6)],
-  build({ width, depth }) {
-    const w = atLeast(1, width)
-    const d = atLeast(1, depth)
-    const prims: Primitive[] = [outline([pt(0, 0), pt(w, 0), pt(w, d), pt(0, d)]), roundBox(25, 25, w - 25, d - 25, Math.min(20, w / 4, d / 4), THIN)]
-    for (const { x, y, r } of hobZones(w, d)) prims.push(circle(x, y, r), circle(x, y, r * 0.45, THIN))
-    return prims
-  },
-  // In 3D, the unit and its worktop, the black glass on it, and each zone a lighter ring on the glass.
-  solids: ({ width, depth, below }) => {
-    const w = atLeast(1, width)
-    const d = atLeast(1, depth)
-    const glass = roundCorners(box(25, 25, w - 25, d - 25), Math.min(20, w / 4, d / 4))
-    return [
-      ...counterSolids(w, d, below),
-      { outline: glass, bottom: COUNTER, top: COUNTER + GLASS, finish: 'dark' },
-      ...hobZones(w, d).flatMap(({ x, y, r }): KindSolid[] => [
-        { outline: disc(x, y, r), bottom: COUNTER + GLASS, top: COUNTER + GLASS + 1, finish: 'metal' },
-        { outline: disc(x, y, r * 0.8), bottom: COUNTER + GLASS, top: COUNTER + GLASS + 2, finish: 'dark' },
-      ]),
-    ]
-  },
-}
+/** How thick a hob's glass stands on the worktop, in mm. */
+const GLASS = 6
+/** How deep a sink's bowls go into its worktop, in mm, and how high its tap stands over it. */
+const BOWL_DEEP = 180
+const TAP_HIGH = 300
 
 /**
  * Where a hob's cooking zones are, and how large: they keep their size as it is made wider, made
@@ -81,93 +45,6 @@ function hobZones(w: number, d: number): { x: number; y: number; r: number }[] {
     if (middle > 20) zones.push({ x: w / 2, y: d / 2, r: middle })
   }
   return zones
-}
-
-/** How thick a hob's glass stands on the worktop, in mm. */
-const GLASS = 6
-/** How deep a sink's bowls go into its worktop, in mm, and how high its tap stands over it. */
-const BOWL_DEEP = 180
-const TAP_HIGH = 300
-
-/** The unit a hob or a sink is set in, in 3D: its plinth, its body (an oven's window let into it) and its worktop, or the worktop alone over nothing. */
-const counterSolids = (w: number, d: number, below: string): KindSolid[] =>
-  below === 'None' ? [{ outline: box(0, 0, w, d), bottom: COUNTER - WORKTOP, top: COUNTER }] : unitSolids(w, d, COUNTER, true, frontWindows(below, 0, w, -PLINTH, -(COUNTER - WORKTOP)))
-
-/**
- * A sink in its stretch of worktop: one bowl or more, each with its drain, the tap behind them,
- * and a ribbed draining board on one side or none. Its bowls keep their size as it is made wider,
- * each in the middle of its share of what the draining board leaves, made smaller only when that
- * share cannot hold them.
- */
-export const sink: ParametricKind = {
-  kind: 'arch.sink',
-  label: 'Sink',
-  category: 'kitchen',
-  description: 'A sink in its stretch of worktop, with a draining board on one side or none. Pull its sides to make it wider, 80 or 90 cm: its bowls keep their size.',
-  params: [
-    { ...WIDTH, default: 800 },
-    DEPTH(600),
-    // Named apart from a washbasin's bowls, which some languages call otherwise.
-    { key: 'bowls', label: 'Basins', type: 'number', default: 1 },
-    { key: 'drainer', label: 'Draining board', type: 'string', default: 'None', options: ['None', 'Left', 'Right'] },
-    { key: 'below', label: 'Below', type: 'string', default: 'Doors', options: ['Doors', 'Drawers', 'None'] },
-    { key: 'doors', label: 'Doors', type: 'number', default: 2, shown: ({ below }) => below === 'Doors' },
-    HINGE(({ below, doors }) => below === 'Doors' && count(doors) === 1),
-  ],
-  box: sizedBox('width', 'depth', MIN_COUNTER_UNIT),
-  // Seen from in front, the unit under it and its tap standing over the worktop where the plan has it.
-  front: ({ width, drainer, below, doors, hinge }) => {
-    const w = atLeast(1, width)
-    const board = drainer === 'Left' || drainer === 'Right' ? Math.min(450, w * 0.4) : 0
-    const from = drainer === 'Left' ? board : 0
-    return [...counterFront(w, below, doors, hinge), ...tapFront(from + (w - board) / 2)]
-  },
-  side: ({ depth, below }) => {
-    const d = atLeast(1, depth)
-    // The tap behind the bowls, as on the plan, its spout reaching over them.
-    const tap = Math.min(120, d / 4)
-    return [...counterSide(d, below), line([pt(tap, -COUNTER), pt(tap, -COUNTER - 300), pt(tap + 180, -COUNTER - 300), pt(tap + 180, -COUNTER - 230)], { strokeWidth: 1.5 })]
-  },
-  build(props) {
-    const { w, d, bowls, tap, board } = sinkLayout(props)
-    const prims: Primitive[] = [outline([pt(0, 0), pt(w, 0), pt(w, d), pt(0, d)])]
-    for (const bowl of bowls) {
-      const cx = (bowl.x0 + bowl.x1) / 2
-      const cy = (bowl.y0 + bowl.y1) / 2
-      const drain = Math.min(35, (bowl.x1 - bowl.x0) / 6)
-      prims.push(roundBox(bowl.x0, bowl.y0, bowl.x1, bowl.y1, bowl.radius), circle(cx, cy, drain, THIN), circle(cx, cy, drain / 2, THIN))
-    }
-    // One tap for all the bowls, its spout reaching over them.
-    prims.push(circle(tap.x, tap.y, tap.r), line([pt(tap.x, tap.y + tap.r), pt(tap.x, tap.reach)], THIN))
-    if (board) {
-      prims.push(roundBox(board.x0, board.y0, board.x1, board.y1, board.radius, THIN))
-      // Its ribs, every 70 mm, as many as it holds, in its middle.
-      const ribs = Math.max(0, Math.floor((board.x1 - board.x0 - 80) / 70) + 1)
-      const start = (board.x0 + board.x1 - (ribs - 1) * 70) / 2
-      for (let k = 0; k < ribs; k++) prims.push(line([pt(start + k * 70, board.y0 + 40), pt(start + k * 70, board.y1 - 40)], THIN))
-    }
-    return prims
-  },
-  // In 3D, its bowls sunk into the worktop with steel bottoms, its draining board in steel on the
-  // worktop, and its tap standing behind the bowls, its spout reaching over them.
-  solids: (props) => {
-    const { w, d, bowls, tap, board } = sinkLayout(props)
-    const all = box(0, 0, w, d)
-    const holes = bowls.map((bowl) => roundCorners(box(bowl.x0, bowl.y0, bowl.x1, bowl.y1), bowl.radius))
-    const spout = Math.max(6, tap.r / 2)
-    // The unit under it up to the bottom of its bowls, then cut through by them; over nothing, the worktop alone.
-    const under = props.below !== 'None'
-    const solids: KindSolid[] = [
-      ...(under ? cabinetSolids(w, bodyDepth(d), COUNTER - BOWL_DEEP) : []),
-      ...(under ? [{ outline: box(0, 0, w, bodyDepth(d)), holes, bottom: COUNTER - BOWL_DEEP, top: COUNTER - WORKTOP }] : []),
-      { outline: all, holes, bottom: COUNTER - WORKTOP, top: COUNTER },
-      ...holes.map((hole): KindSolid => ({ outline: hole, bottom: COUNTER - BOWL_DEEP, top: COUNTER - BOWL_DEEP + 2, finish: 'metal' })),
-      { outline: disc(tap.x, tap.y, tap.r), bottom: COUNTER, top: COUNTER + TAP_HIGH, finish: 'metal' },
-      { outline: box(tap.x - spout, tap.y, tap.x + spout, tap.reach), bottom: COUNTER + TAP_HIGH - 2 * spout, top: COUNTER + TAP_HIGH, finish: 'metal' },
-    ]
-    if (board) solids.push({ outline: roundCorners(box(board.x0, board.y0, board.x1, board.y1), board.radius), bottom: COUNTER, top: COUNTER + 2, finish: 'metal' })
-    return solids
-  },
 }
 
 /**
@@ -303,29 +180,23 @@ export const wallCabinet: ParametricKind = {
 }
 
 
-/** How high the top of a kitchen worktop stands, in mm: that of the hob's and the sink's. */
+/** How high the top of a kitchen worktop stands, in mm: a base unit's, under a hood. */
 const COUNTER = 900
 
-/** The unit a hob or a sink is set in, seen from in front: its worktop, and what it holds below, or the worktop alone over nothing. */
-function counterFront(w: number, below: string, leaves = w > 600 ? 2 : 1, hinge?: string): Primitive[] {
-  if (below === 'None') return [rect(0, -COUNTER + WORKTOP, w, -COUNTER)]
-  return unitFront(w, COUNTER, true, (y0, y1) => frontsOf(below, 0, w, y0, y1, leaves, 3, hinge))
-}
-/** The same seen from its side. */
-const counterSide = (d: number, below: string): Primitive[] => (below === 'None' ? [rect(0, -COUNTER + WORKTOP, d, -COUNTER)] : unitSide(d, COUNTER, true))
-
-/** A tap seen from in front, standing on the worktop at `x`: its base, its stem, its lever. */
-const tapFront = (x: number): Primitive[] => [
-  rect(x - 25, -COUNTER, x + 25, -COUNTER - 40),
-  line([pt(x, -COUNTER - 40), pt(x, -COUNTER - 300)], { strokeWidth: 1.5 }),
-  line([pt(x - 18, -COUNTER - 300), pt(x + 18, -COUNTER - 300)], { strokeWidth: 1.5 }),
-  line([pt(x, -COUNTER - 90), pt(x + 70, -COUNTER - 120)], { strokeWidth: 1.5 }),
+/** A tap seen from in front, standing on a worktop `h` high at `x`: its base, its stem, its lever. */
+const tapFront = (x: number, h: number): Primitive[] => [
+  rect(x - 25, -h, x + 25, -h - 40),
+  line([pt(x, -h - 40), pt(x, -h - 300)], { strokeWidth: 1.5 }),
+  line([pt(x - 18, -h - 300), pt(x + 18, -h - 300)], { strokeWidth: 1.5 }),
+  line([pt(x, -h - 90), pt(x + 70, -h - 120)], { strokeWidth: 1.5 }),
 ]
 
 /** The least a unit is made, either way, by pulling its sides, in mm. */
 const MIN_UNIT = 150
-const WORKTOP_ON: ParamDef = { key: 'worktop', label: 'Worktop', type: 'boolean', default: true }
-const FRONTS_PARAM: ParamDef = { key: 'fronts', label: 'Fronts', type: 'string', default: 'Doors', options: FRONTS }
+/** For a parameter editors do not show: what it says is shown elsewhere. */
+const never = () => false
+/** Whether a unit has its worktop: offered as None among what is on its top (`none`), not shown on its own. */
+const WORKTOP_ON: ParamDef = { key: 'worktop', label: 'Worktop', type: 'boolean', default: true, shown: () => false }
 const DOORS = (n: number): ParamDef => ({ key: 'doors', label: 'Doors', type: 'number', default: n })
 const DRAWERS = (n: number): ParamDef => ({ key: 'drawers', label: 'Drawers', type: 'number', default: n })
 /** Which side a single door is hinged on, opening from the other: shown only when there is one. */
@@ -339,40 +210,245 @@ const planBox = (w: number, d: number, inset = 0): Primitive[] => [
   ...(inset > 0 && inset < d ? [line([pt(0, d - inset), pt(w, d - inset)], THIN)] : []),
 ]
 
+/** What a base unit may have set in or on its worktop. */
+const TOPS = ['Nothing', 'Sink', 'Hob']
+/** What is set in or on a base unit's worktop: nothing without a worktop. */
+const topOf = (props: Record<string, any>): string => (props.worktop !== false && (props.top === 'Sink' || props.top === 'Hob') ? props.top : 'Nothing')
+/** What its fronts may be under what is on its worktop: no appliance nor niche under a sink (its pipes), no dishwasher under a hob (its heat), the worktop alone only where there is one. */
+const FRONTS_UNDER: Record<string, string[]> = { Sink: ['Doors', 'Drawers', 'None'], Hob: ['Doors', 'Drawers', 'Door and drawer', 'Oven', 'None'], Nothing: FRONTS }
+const SECTIONS_UNDER: Record<string, string[]> = { Sink: SINK_SECTIONS, Hob: HOB_SECTIONS, Nothing: LOW_SECTIONS }
+/** Whether a unit has no body, its worktop alone over what stands under it (its Fronts None). */
+const worktopAlone = (props: Record<string, any>) => props.fronts === 'None' && props.worktop !== false
+
+/** What a base unit's fronts are: it stands for its sections until it has its own, then says Custom. */
+const FRONTS_PARAM: ParamDef = {
+  key: 'fronts',
+  label: 'Fronts',
+  type: 'string',
+  default: 'Doors',
+  options: FRONTS,
+  presets: 'sections',
+  group: 'Fronts',
+  offered: (props) => FRONTS_UNDER[topOf(props)].filter((fronts) => fronts !== 'None' || props.worktop !== false),
+}
+/** How high above the floor a base unit's fronts go: up to its worktop, or its top without one. */
+const baseTop = ({ height, worktop }: Record<string, any>) => atLeast(PLINTH + 50, height) - (worktop !== false ? WORKTOP : 0)
+/** A base unit's sections from its plinth up: with none of its own, those its Fronts says; none when it has no body. */
+const BASE_SECTIONS = sectionList(
+  LOW_SECTIONS,
+  LOW_CHOSEN,
+  baseTop,
+  (props) => lowPresetSections(props.fronts, baseTop(props) - PLINTH, props.drawers, { leaves: count(props.doors), hinge: props.hinge }),
+  (props) => !worktopAlone(props),
+  (props) => SECTIONS_UNDER[topOf(props)],
+  'Fronts',
+)
+/** The sections a unit is drawn with: its own or those its Fronts says, none when it has no body. */
+const drawnSections = (props: Record<string, any>): ParamRow[] => (worktopAlone(props) ? [] : rowsOf(BASE_SECTIONS, props))
+
+/**
+ * Where the sink or the hob of a unit `w` wide is along it: as wide as it says, no wider than the
+ * unit; in its middle, or against its left or right side (seen from in front, its own X from 0) as
+ * far from it as `inset` says, kept on the unit.
+ */
+function fittedAt(props: Record<string, any>, w: number, own: number): { x0: number; fw: number } {
+  const fw = Math.max(1, Math.min(w, own))
+  const inset = Math.max(0, Number(props.inset) || 0)
+  const x0 = props.align === 'Left' ? Math.min(inset, w - fw) : props.align === 'Right' ? Math.max(0, w - fw - inset) : (w - fw) / 2
+  return { x0, fw }
+}
+
+/** A unit's sink where it is along it: its bowls, its tap and its draining board laid in its own width (`sinkLayout`), moved there, and its rim when it is narrower than the unit. */
+function sinkOf(props: Record<string, any>, w: number, d: number) {
+  const { x0, fw } = fittedAt(props, w, props.sinkWidth)
+  const lay = sinkLayout({ ...props, width: fw, depth: d })
+  const along = <T extends { x0: number; x1: number }>(part: T): T => ({ ...part, x0: part.x0 + x0, x1: part.x1 + x0 })
+  const bowls = lay.bowls.map(along)
+  const tap = { ...lay.tap, x: lay.tap.x + x0 }
+  const board = lay.board && along(lay.board)
+  // As wide as the unit, it is the worktop's opening: nothing more to draw round it.
+  let rim: { x0: number; y0: number; x1: number; y1: number; radius: number } | null = null
+  if (fw < w - 0.5) {
+    const y0 = Math.max(0, Math.min(20, tap.y - tap.r - 10))
+    const y1 = Math.min(d - 5, Math.max(Math.max(...bowls.map((bowl) => bowl.y1)) + 20, d - 50))
+    rim = { x0, y0, x1: x0 + fw, y1, radius: Math.min(30, fw / 8, (y1 - y0) / 4) }
+  }
+  return { bowls, tap, board, rim }
+}
+
+/** A unit's hob where it is along it: its glass, inset 25 mm from the front and back, and its zones laid out as on a unit 50 mm wider than it. */
+function hobOf(props: Record<string, any>, w: number, d: number) {
+  const { x0, fw } = fittedAt(props, w, props.hobWidth)
+  const glass = { x0, y0: 25, x1: x0 + fw, y1: d - 25, radius: Math.min(20, (fw + 50) / 4, d / 4) }
+  const zones = hobZones(fw + 50, d).map((zone) => ({ ...zone, x: zone.x + x0 - 25 }))
+  return { glass, zones }
+}
+
 /**
  * A base unit ("meuble bas"): a kitchen unit standing against the wall, its worktop on it (or none,
- * under a worktop of its own), and behind its fronts doors, drawers, a drawer over a door, or an
- * oven. On the plan, its worktop and the line of its fronts under it; in elevations, its fronts.
+ * under a worktop of its own), what is set in or on its worktop (`top`: a sink, a hob, each as wide
+ * as it says and placed along the unit), and behind its fronts doors, drawers, a drawer over a door,
+ * an oven, a dishwasher, or sections of its own one over the other as a tall unit has (`sections`),
+ * or nothing, its worktop alone. A sink, a hob and a dishwasher are its ready configurations
+ * (`models`), and were kinds of their own until format 14 (`former-kinds.ts` in the core). On the
+ * plan, its worktop and the line of its fronts under it, or its sink or its hob; in elevations, its
+ * fronts.
  */
 export const baseUnit: ParametricKind = {
   kind: 'arch.baseunit',
   label: 'Base unit',
   category: 'kitchen',
-  description: 'A kitchen unit with its worktop, against the wall: doors, drawers or an oven, as elevations show it. Pull its sides to make it wider.',
+  description: 'A kitchen unit with its worktop, against the wall. On the worktop a sink or a hob, as wide as you say, in the middle or to one side; behind its fronts doors, drawers, an oven or a dishwasher, as elevations show it. Pull its sides to make it wider.',
   params: [
     { ...WIDTH, default: 600 },
     DEPTH(600),
     HEIGHT(COUNTER),
-    FRONTS_PARAM,
-    DOORS(1),
-    DRAWERS(3),
-    HINGE(({ fronts, doors }) => (fronts === 'Doors' || fronts === 'Door and drawer') && count(doors) === 1),
+    // Under Top, no worktop, a plain one, a sink or a hob, and set in under that, how it is made and
+    // where it is along the unit; under Fronts, what is behind them, section by section.
     WORKTOP_ON,
+    { key: 'top', label: 'Top', type: 'string', default: 'Nothing', options: TOPS, pictures: 'plan', none: 'worktop', group: 'Top' },
+    { key: 'sinkWidth', label: 'Width', type: 'number', default: 600, unit: 'length', group: 'Top', under: 'top', shown: (props) => topOf(props) === 'Sink' },
+    // Named apart from a washbasin's bowls, which some languages call otherwise.
+    { key: 'bowls', label: 'Basins', type: 'number', default: 1, group: 'Top', under: 'top', shown: (props) => topOf(props) === 'Sink' },
+    { key: 'drainer', label: 'Drainer', type: 'string', default: 'None', options: ['None', 'Left', 'Right'], pictures: 'plan', group: 'Top', under: 'top', shown: (props) => topOf(props) === 'Sink' },
+    { key: 'hobWidth', label: 'Width', type: 'number', default: 580, unit: 'length', group: 'Top', under: 'top', shown: (props) => topOf(props) === 'Hob' },
+    { key: 'align', label: 'Alignment', type: 'string', default: 'Centre', options: ['Left', 'Centre', 'Right'], segmented: true, group: 'Top', under: 'top', shown: (props) => topOf(props) !== 'Nothing' },
+    { key: 'inset', label: 'Offset', type: 'number', default: 50, unit: 'length', group: 'Top', under: 'top', shown: (props) => topOf(props) !== 'Nothing' && props.align !== 'Centre' },
+    FRONTS_PARAM,
+    BASE_SECTIONS,
+    // What its Fronts stands for is drawn with them; each section says its own once they are its own,
+    // and editors show them there (`emptyAs` carries them into the sections).
+    { ...DOORS(1), shown: never },
+    { ...DRAWERS(3), shown: never },
+    HINGE(never),
+  ],
+  models: [
+    { id: 'arch.sink', label: 'Sink', description: 'A base unit with a sink set in its worktop, a draining board on one side or none, doors or drawers under it.', props: { top: 'Sink', width: 800, sinkWidth: 800, fronts: 'Doors', doors: 2 } },
+    { id: 'arch.hob', label: 'Hob', description: 'A base unit with a hob on its worktop and an oven under it. From 75 cm wide a hob has a fifth zone in the middle.', props: { top: 'Hob', fronts: 'Oven' } },
+    { id: 'arch.dishwasher', label: 'Dishwasher', description: 'A base unit whose front is a built-in dishwasher, 60 or 45 cm wide: pull its sides.', props: { fronts: 'Dishwasher' } },
   ],
   box: sizedBox('width', 'depth', MIN_UNIT),
   mount: { on: 'floor' },
   height: ({ height }) => atLeast(1, height),
-  build: ({ width, depth, worktop }) => planBox(atLeast(1, width), atLeast(1, depth), worktop !== false ? 20 : 0),
-  front: ({ width, height, fronts, doors, drawers, worktop, hinge }) => {
-    const w = atLeast(1, width)
-    return unitFront(w, atLeast(PLINTH + 50, height), worktop !== false, (y0, y1) => frontsOf(fronts, 0, w, y0, y1, doors, drawers, hinge))
+  build: (props) => {
+    const [w, d] = [atLeast(1, props.width), atLeast(1, props.depth)]
+    const top = topOf(props)
+    if (top === 'Sink') {
+      // Its worktop, its bowls each with its drain, the tap behind them, its draining board ribbed every 70 mm.
+      const { bowls, tap, board, rim } = sinkOf(props, w, d)
+      const prims: Primitive[] = [outline([pt(0, 0), pt(w, 0), pt(w, d), pt(0, d)])]
+      if (rim) prims.push(roundBox(rim.x0, rim.y0, rim.x1, rim.y1, rim.radius))
+      for (const bowl of bowls) {
+        const cx = (bowl.x0 + bowl.x1) / 2
+        const cy = (bowl.y0 + bowl.y1) / 2
+        const drain = Math.min(35, (bowl.x1 - bowl.x0) / 6)
+        prims.push(roundBox(bowl.x0, bowl.y0, bowl.x1, bowl.y1, bowl.radius), circle(cx, cy, drain, THIN), circle(cx, cy, drain / 2, THIN))
+      }
+      // One tap for all the bowls, its spout reaching over them.
+      prims.push(circle(tap.x, tap.y, tap.r), line([pt(tap.x, tap.y + tap.r), pt(tap.x, tap.reach)], THIN))
+      if (board) {
+        prims.push(roundBox(board.x0, board.y0, board.x1, board.y1, board.radius, THIN))
+        const ribs = Math.max(0, Math.floor((board.x1 - board.x0 - 80) / 70) + 1)
+        const start = (board.x0 + board.x1 - (ribs - 1) * 70) / 2
+        for (let k = 0; k < ribs; k++) prims.push(line([pt(start + k * 70, board.y0 + 40), pt(start + k * 70, board.y1 - 40)], THIN))
+      }
+      return prims
+    }
+    if (top === 'Hob') {
+      // Its worktop, the glass on it and its cooking zones, each with its ring.
+      const { glass, zones } = hobOf(props, w, d)
+      const prims: Primitive[] = [outline([pt(0, 0), pt(w, 0), pt(w, d), pt(0, d)]), roundBox(glass.x0, glass.y0, glass.x1, glass.y1, glass.radius, THIN)]
+      for (const { x, y, r } of zones) prims.push(circle(x, y, r), circle(x, y, r * 0.45, THIN))
+      return prims
+    }
+    const prims = planBox(w, d, props.worktop !== false && !worktopAlone(props) ? 20 : 0)
+    // A dishwasher shows its racks inside it.
+    if (drawnSections(props).some((row) => row.type === 'Dishwasher')) {
+      const inset = Math.min(60, w / 6, d / 6)
+      prims.push(roundBox(inset, inset, w - inset, d - inset - 20, Math.min(30, inset), THIN))
+    }
+    return prims
   },
-  side: ({ depth, height, worktop }) => unitSide(atLeast(1, depth), atLeast(PLINTH + 50, height), worktop !== false),
-  // In 3D, an oven behind its fronts shows its window as glass.
-  solids: ({ width, depth, height, worktop, fronts }) => {
+  front: (props) => {
+    const { width, height, fronts, doors, drawers, worktop, hinge } = props
     const [w, h, on] = [atLeast(1, width), atLeast(PLINTH + 50, height), worktop !== false]
-    return unitSolids(w, atLeast(1, depth), h, on, frontWindows(fronts, 0, w, -PLINTH, -(h - (on ? WORKTOP : 0))))
+    // Its sections of its own, each door as many leaves as it says (none: as many as the unit), hinged
+    // as it says; else what its Fronts says.
+    const drawn = ownSections(props)
+      ? () => sectionFronts(laidSections(rowsOf(BASE_SECTIONS, props), baseTop(props)), w, (y0, y1, row) => doorFronts(0, w, y0, y1, Number(row.leaves) > 0 ? count(Number(row.leaves)) : doors, String(row.hinge ?? hinge)))
+      : (y0: number, y1: number) => frontsOf(fronts, 0, w, y0, y1, doors, drawers, hinge)
+    const prims = worktopAlone(props) ? [rect(0, -h + WORKTOP, w, -h)] : unitFront(w, h, on, drawn)
+    const top = topOf(props)
+    // A sink's tap standing over the worktop where the plan has it; a hob's glass on it.
+    if (top === 'Sink') prims.push(...tapFront(sinkOf(props, w, atLeast(1, props.depth)).tap.x, h))
+    if (top === 'Hob') {
+      const { glass } = hobOf(props, w, atLeast(1, props.depth))
+      prims.push(rect(glass.x0, -h, glass.x1, -h - GLASS))
+    }
+    return prims
   },
+  side: (props) => {
+    const [d, h] = [atLeast(1, props.depth), atLeast(PLINTH + 50, props.height)]
+    const prims = worktopAlone(props) ? [rect(0, -h + WORKTOP, d, -h)] : unitSide(d, h, props.worktop !== false)
+    const top = topOf(props)
+    if (top === 'Sink') {
+      // The tap behind the bowls, as on the plan, its spout reaching over them.
+      const { tap } = sinkOf(props, atLeast(1, props.width), d)
+      prims.push(line([pt(tap.y, -h), pt(tap.y, -h - TAP_HIGH), pt(tap.reach, -h - TAP_HIGH), pt(tap.reach, -h - TAP_HIGH + 70)], { strokeWidth: 1.5 }))
+    }
+    if (top === 'Hob') prims.push(rect(25, -h, d - 25, -h - GLASS))
+    return prims
+  },
+  // In 3D, an oven behind its fronts shows its window as glass; a sink's bowls are sunk into the
+  // worktop, a hob's glass black on it.
+  solids: (props) => {
+    const { width, depth, height, worktop, fronts } = props
+    const [w, d, h, on] = [atLeast(1, width), atLeast(1, depth), atLeast(PLINTH + 50, height), worktop !== false]
+    const top = topOf(props)
+    if (top === 'Sink') return sinkSolids(props, w, d, h)
+    const body: KindSolid[] = worktopAlone(props)
+      ? [{ outline: box(0, 0, w, d), bottom: h - WORKTOP, top: h }]
+      : !ownSections(props)
+        ? unitSolids(w, d, h, on, frontWindows(fronts, 0, w, -PLINTH, -(h - (on ? WORKTOP : 0))))
+        : [...sectionSolids(w, on ? bodyDepth(d) : d, laidSections(rowsOf(BASE_SECTIONS, props), baseTop(props)), baseTop(props)), ...(on ? [{ outline: box(0, 0, w, d), bottom: baseTop(props), top: h }] : [])]
+    if (top !== 'Hob') return body
+    const { glass, zones } = hobOf(props, w, d)
+    return [
+      ...body,
+      { outline: roundCorners(box(glass.x0, glass.y0, glass.x1, glass.y1), glass.radius), bottom: h, top: h + GLASS, finish: 'dark' },
+      ...zones.flatMap(({ x, y, r }): KindSolid[] => [
+        { outline: disc(x, y, r), bottom: h + GLASS, top: h + GLASS + 1, finish: 'metal' },
+        { outline: disc(x, y, r * 0.8), bottom: h + GLASS, top: h + GLASS + 2, finish: 'dark' },
+      ]),
+    ]
+  },
+  // The lines between its sections, dragged up and down in an elevation; none without a body.
+  splits: (props) => (worktopAlone(props) ? [] : sectionLines(rowsOf(BASE_SECTIONS, props), baseTop(props))),
+  moveSplit: (props, i, at) => (worktopAlone(props) ? null : moveSectionLine(rowsOf(BASE_SECTIONS, props), baseTop(props), i, at)),
+}
+
+/**
+ * A unit with a sink in 3D: its body up to the bottom of the bowls, then cut through by them, as is
+ * its worktop (its worktop alone without a body); the bowls' steel bottoms, its rim, its draining
+ * board in steel on the worktop, and its tap standing behind the bowls, its spout reaching over them.
+ */
+function sinkSolids(props: Record<string, any>, w: number, d: number, h: number): KindSolid[] {
+  const { bowls, tap, board, rim } = sinkOf(props, w, d)
+  const holes = bowls.map((bowl) => roundCorners(box(bowl.x0, bowl.y0, bowl.x1, bowl.y1), bowl.radius))
+  const spout = Math.max(6, tap.r / 2)
+  const sunk = Math.max(PLINTH, h - BOWL_DEEP)
+  const under = !worktopAlone(props)
+  const solids: KindSolid[] = [
+    ...(under ? cabinetSolids(w, bodyDepth(d), sunk) : []),
+    ...(under ? [{ outline: box(0, 0, w, bodyDepth(d)), holes, bottom: sunk, top: h - WORKTOP }] : []),
+    { outline: box(0, 0, w, d), holes, bottom: h - WORKTOP, top: h },
+    ...holes.map((hole): KindSolid => ({ outline: hole, bottom: sunk, top: sunk + 2, finish: 'metal' })),
+    { outline: disc(tap.x, tap.y, tap.r), bottom: h, top: h + TAP_HIGH, finish: 'metal' },
+    { outline: box(tap.x - spout, tap.y, tap.x + spout, tap.reach), bottom: h + TAP_HIGH - 2 * spout, top: h + TAP_HIGH, finish: 'metal' },
+  ]
+  if (rim) solids.push({ outline: roundCorners(box(rim.x0, rim.y0, rim.x1, rim.y1), rim.radius), holes, bottom: h, top: h + 1, finish: 'metal' })
+  if (board) solids.push({ outline: roundCorners(box(board.x0, board.y0, board.x1, board.y1), board.radius), bottom: h, top: h + 2, finish: 'metal' })
+  return solids
 }
 
 /** A length of worktop on its own: over appliances or a gap between units, or the top of an island. Its height is that of its top. */
@@ -395,121 +471,14 @@ export const worktop: ParametricKind = {
   },
 }
 
-/** Doors across x0 to x1 from y0 up to y1, when there is room for them: one opens from its right, two from where they meet. */
-function doorsIn(x0: number, x1: number, y0: number, y1: number, leaves: number): Primitive[] {
-  if (y0 - y1 < 60) return []
-  const n = Math.min(MAX_FRONTS, count(leaves))
-  const each = (x1 - x0) / n
-  return Array.from({ length: n }, (_, i) => door(x0 + i * each + (i > 0 ? 1.5 : 0), x0 + (i + 1) * each - (i < n - 1 ? 1.5 : 0), y0, y1, n === 1 || i % 2 === 0 ? 'right' : 'left')).flat()
-}
-
 /**
- * What a section of a tall unit is, from the floor up: a door, a drawer (several are stacked, a
- * section each), an appliance behind its own front, an open niche, or a filler: a plain panel as
- * high as what the others leave.
+ * The sections a tall unit has when it says none of its own: those its Contents says, at the heights
+ * the hand reaches, the doors (or the fridge) at the top with no height, sharing what the others leave.
  */
-const SECTIONS = ['Door', 'Drawer', 'Oven', 'Microwave', 'Fridge', 'Freezer', 'Open', 'Filler']
-/** How wide a tall unit is when the door of a section is two leaves meeting in the middle, as wide units are made, in mm. */
-const TWO_LEAVES = 800
-/** The most sections a tall unit is drawn with. */
-const MAX_SECTIONS = 12
-/**
- * How high each section usually is, in mm, which it is made when it is chosen: a door, a drawer of
- * three to the height of a base unit, the niches built-in appliances are made for, a fridge over a
- * freezer. A filler's is worked out.
- */
-const USUAL: Record<string, number> = { Door: 720, Drawer: 240, Oven: 595, Microwave: 390, Fridge: 1220, Freezer: 720, Open: 380 }
-/** The gap under each front of a tall unit, and over the last, in mm. */
-const SECTION_GAP = 3
-/** How thick the sides of an open niche are, and how deep its back, in mm. */
-const NICHE_SIDE = 18
-const NICHE_BACK = 30
-/** The least a section is made by dragging the line between two in an elevation, in mm. */
-const MIN_SECTION = 50
-
-/** Whether a section is a filler, as high as what the others leave rather than as it says. */
-const isFiller = (row: ParamRow) => row.type === 'Filler'
-
-/**
- * The sections a tall unit `h` high has when it says none of its own: those its Contents says, at
- * the heights the hand reaches, the doors at the top as high as what the others leave.
- */
-function presetSections(contents: string, h: number): ParamRow[] {
+function presetSections(contents: string): ParamRow[] {
   const below: ParamRow[] =
     contents === 'Doors' ? [] : contents === 'Fridge' ? [{ type: 'Freezer', height: 750 }] : contents === 'Oven' ? [{ type: 'Door', height: 750 }, { type: 'Oven', height: 595 }] : [{ type: 'Door', height: 750 }, { type: 'Oven', height: 595 }, { type: 'Microwave', height: 390 }]
-  const left = Math.max(0, h - PLINTH - below.reduce((sum, row) => sum + Number(row.height), 0))
-  return [...below, { type: contents === 'Fridge' ? 'Fridge' : 'Door', height: Math.round(left * 1000) / 1000 }]
-}
-
-/**
- * One section of a tall unit as it is laid out: its row, which of them it is (-1 for the panel that
- * fills the top when no filler does), and from and to how high above the floor it is.
- */
-interface Laid {
-  row: ParamRow
-  index: number
-  from: number
-  to: number
-}
-
-/** How high a section says it is. */
-const ownHeight = (row: ParamRow) => Math.max(0, Number(row.height) || 0)
-
-/**
- * The sections of a tall unit `h` high from its plinth up, each as high as it says, but fillers,
- * which share what the others leave; with none, what they leave is a plain panel at the top. What
- * does not fit is cut at the top, and what is left with no room is left out.
- */
-export function laidSections(rows: ParamRow[], h: number): Laid[] {
-  const room = Math.max(0, h - PLINTH)
-  const fillers = rows.filter(isFiller).length
-  const left = Math.max(0, room - rows.reduce((sum, row) => sum + (isFiller(row) ? 0 : ownHeight(row)), 0))
-  const laid: Laid[] = []
-  let at = PLINTH
-  const lay = (row: ParamRow, index: number, high: number) => {
-    const to = Math.min(h, at + high)
-    if (to > at) laid.push({ row, index, from: at, to })
-    at = to
-  }
-  rows.forEach((row, index) => lay(row, index, isFiller(row) ? left / fillers : ownHeight(row)))
-  if (fillers === 0 && left > 0) lay({ type: 'Filler' }, -1, left)
-  return laid
-}
-
-/** Where a section's front goes, from `y0` (its bottom, in front coordinates: up is negative) to `y1`: each just over the one under it, the last short of the top. */
-const sectionSpan = (laid: Laid[], i: number): [number, number] => [-laid[i].from - SECTION_GAP, i === laid.length - 1 ? -laid[i].to + SECTION_GAP : -laid[i].to]
-
-/** The windows of the appliances among a tall unit's sections, `w` wide, where `sectionFront` draws them: an oven's, a microwave's. */
-function sectionWindows(laid: Laid[], w: number): FrontWindow[] {
-  return laid.flatMap(({ row }, i) => {
-    const [y0, y1] = sectionSpan(laid, i)
-    if (y0 - y1 <= 60) return []
-    return row.type === 'Oven' ? [ovenWindow(0, w, y0, y1)] : row.type === 'Microwave' ? [microwaveWindow(0, w, y0, y1)] : []
-  })
-}
-
-/** The fronts of a section from `y0` (its bottom, in front coordinates: up is negative) to `y1`, `w` wide. */
-function sectionFront(row: ParamRow, w: number, y0: number, y1: number): Primitive[] {
-  if (y0 - y1 <= 60) return []
-  switch (row.type) {
-    case 'Drawer':
-      return drawer(0, w, y0, y1)
-    case 'Oven':
-      return oven(0, w, y0, y1)
-    case 'Microwave':
-      return microwave(0, w, y0, y1)
-    case 'Fridge':
-    case 'Freezer':
-      return doorsIn(0, w, y0, y1, 1)
-    case 'Open':
-      // No front: the opening between its sides.
-      return [rect(Math.min(NICHE_SIDE, w / 4), y0, w - Math.min(NICHE_SIDE, w / 4), y1, THIN)]
-    case 'Filler':
-      // A plain panel: no handle.
-      return [rect(0, y0, w, y1, THIN)]
-    default:
-      return doorsIn(0, w, y0, y1, w >= TWO_LEAVES ? 2 : 1)
-  }
+  return [...below, { type: contents === 'Fridge' ? 'Fridge' : 'Door', height: 0 }]
 }
 
 /**
@@ -528,40 +497,20 @@ export const tallUnit: ParametricKind = {
     { ...WIDTH, default: 600 },
     DEPTH(600),
     HEIGHT(2150),
-    { key: 'contents', label: 'Contents', type: 'string', default: 'Oven and microwave', options: ['Oven and microwave', 'Oven', 'Fridge', 'Doors'], shown: ({ sections }) => !(sections?.length > 0) },
-    {
-      key: 'sections',
-      label: 'Sections',
-      type: 'list',
-      default: [],
-      most: MAX_SECTIONS,
-      items: [
-        { key: 'type', label: 'Section', type: 'string', default: 'Door', options: SECTIONS, sets: (type): ParamRow => (type in USUAL ? { height: USUAL[type] } : {}) },
-        { key: 'height', label: 'Height', type: 'number', default: USUAL.Door, unit: 'length', auto: isFiller },
-      ],
-      emptyAs: ({ contents, height }) => presetSections(contents, atLeast(PLINTH + 100, height)),
-      laid: (props) => {
-        const rows = sectionsOf(props)
-        const laid = laidSections(rows, atLeast(PLINTH + 100, props.height))
-        // A filler with no room is as high as nothing.
-        return rows.map((row, i) => {
-          const found = laid.find((section) => section.index === i)
-          return { ...row, height: Math.round((found ? found.to - found.from : 0) * 1000) / 1000 }
-        })
-      },
-      adding: 'Add a section',
-      upward: true,
-      toggle: { row: { type: 'Filler' }, label: 'Add a full-height filler' },
-    },
+    // Contents stands for its sections until it has its own, then says Custom; chosen again, it gives them back.
+    { key: 'contents', label: 'Contents', type: 'string', default: 'Oven and microwave', options: ['Oven and microwave', 'Oven', 'Fridge', 'Doors'], presets: 'sections' },
+    sectionList(TALL_SECTIONS, TALL_USUAL, ({ height }) => atLeast(PLINTH + 100, height), ({ contents }) => presetSections(contents)),
   ],
   box: sizedBox('width', 'depth', MIN_UNIT),
   mount: { on: 'floor' },
   // With sections of its own, as high as they are on its plinth, or with a filler up to the ceiling;
-  // with none, as high as it says (Contents gives it its sections then).
+  // as high as it says when it has none (Contents gives it its sections then), or when one of them
+  // has no height of its own and shares what the others leave.
   heightIn: ({ sections }, room) => {
     const own: ParamRow[] = Array.isArray(sections) ? sections : []
     if (own.length === 0) return null
-    return own.some(isFiller) ? room : PLINTH + own.reduce((sum, row) => sum + (isFiller(row) ? 0 : ownHeight(row)), 0)
+    if (own.some(isFiller)) return room
+    return own.some(isShared) ? null : PLINTH + own.reduce((sum, row) => sum + ownHeight(row), 0)
   },
   height: ({ height }) => atLeast(1, height),
   build: ({ width, depth }) => {
@@ -572,98 +521,21 @@ export const tallUnit: ParametricKind = {
     const w = atLeast(1, props.width)
     const h = atLeast(PLINTH + 100, props.height)
     const laid = laidSections(sectionsOf(props), h)
-    const prims: Primitive[] = [rect(0, 0, w, -h), line([pt(0, -PLINTH), pt(w, -PLINTH)], THIN)]
-    // Each front from just over the one under it up to the next, the last short of the top.
-    laid.forEach(({ row }, i) => prims.push(...sectionFront(row, w, ...sectionSpan(laid, i))))
-    return prims
+    return [rect(0, 0, w, -h), line([pt(0, -PLINTH), pt(w, -PLINTH)], THIN), ...sectionFronts(laid, w)]
   },
   side: ({ depth, height }) => unitSide(atLeast(1, depth), atLeast(PLINTH + 100, height), false),
   // In 3D, its body over its plinth, an open niche set into it between its sides.
   solids: (props) => {
-    const [w, d] = [atLeast(1, props.width), atLeast(1, props.depth)]
     const h = atLeast(PLINTH + 100, props.height)
-    const [plinth] = cabinetSolids(w, d, h)
-    const solids: KindSolid[] = [plinth]
-    const side = Math.min(NICHE_SIDE, w / 4)
-    const back = Math.min(NICHE_BACK, d / 3)
-    let from = PLINTH
-    const laid = laidSections(sectionsOf(props), h)
-    const windows = sectionWindows(laid, w)
-    const body = (to: number) => {
-      if (to > from) solids.push(...glazedBox(w, d, from, to, windows))
-    }
-    for (const section of laid) {
-      if (section.row.type !== 'Open') continue
-      body(section.from)
-      solids.push(
-        { outline: box(0, 0, w, back), bottom: section.from, top: section.to },
-        { outline: box(0, back, side, d), bottom: section.from, top: section.to },
-        { outline: box(w - side, back, w, d), bottom: section.from, top: section.to },
-      )
-      from = section.to
-    }
-    body(h)
-    return solids
+    return sectionSolids(atLeast(1, props.width), atLeast(1, props.depth), laidSections(sectionsOf(props), h), h)
   },
   // The lines between its sections, dragged up and down in an elevation.
-  splits: (props) => {
-    const laid = laidSections(sectionsOf(props), atLeast(PLINTH + 100, props.height))
-    return laid.slice(0, -1).map((section) => section.to)
-  },
+  splits: (props) => sectionLines(sectionsOf(props), atLeast(PLINTH + 100, props.height)),
   moveSplit: (props, i, at) => moveSectionLine(sectionsOf(props), atLeast(PLINTH + 100, props.height), i, at),
 }
 
 /** A tall unit's sections: its own, else those its Contents says. */
 const sectionsOf = (props: Record<string, any>): ParamRow[] => rowsOf(tallUnit.params.find((p) => p.key === 'sections')!, props)
-
-/**
- * The sections of a tall unit `h` high with the line over the `i`-th laid out moved to `at` above
- * the floor: the section under it and the one over it give and take between them, each made as high
- * as it then is, but a filler (or the panel at the top), which takes what is left; neither made less
- * than `MIN_SECTION`. Null when there is no such line, or fillers on both sides of it. Its sections
- * are then its own.
- */
-export function moveSectionLine(rows: ParamRow[], h: number, i: number, at: number): { sections: ParamRow[] } | null {
-  const laid = laidSections(rows, h)
-  const [under, over] = [laid[i], laid[i + 1]]
-  if (!under || !over) return null
-  const fixed = (section: Laid) => section.index >= 0 && !isFiller(section.row)
-  if (!fixed(under) && !fixed(over)) return null
-  const to = Math.min(over.to - MIN_SECTION, Math.max(under.from + MIN_SECTION, at))
-  const next = rows.map((row) => ({ ...row }))
-  const tidy = (n: number) => Math.round(n * 1000) / 1000
-  if (fixed(under)) next[under.index].height = tidy(to - under.from)
-  if (fixed(over)) next[over.index].height = tidy(over.to - to)
-  return { sections: next }
-}
-
-/** A dishwasher under the worktop: its door from the plinth up, its controls along the top of it. On the plan, its racks inside it. */
-export const dishwasher: ParametricKind = {
-  kind: 'arch.dishwasher',
-  label: 'Dishwasher',
-  category: 'kitchen',
-  description: 'Under the worktop, 60 or 45 cm wide: pull its sides.',
-  params: [{ ...WIDTH, default: 600 }, DEPTH(600), HEIGHT(COUNTER), WORKTOP_ON],
-  box: sizedBox('width', 'depth', MIN_UNIT),
-  mount: { on: 'floor' },
-  height: ({ height }) => atLeast(1, height),
-  build: ({ width, depth, worktop }) => {
-    const [w, d] = [atLeast(1, width), atLeast(1, depth)]
-    const inset = Math.min(60, w / 6, d / 6)
-    return [...planBox(w, d, worktop !== false ? 20 : 0), roundBox(inset, inset, w - inset, d - inset - 20, Math.min(30, inset), THIN)]
-  },
-  front: ({ width, height, worktop }) => {
-    const w = atLeast(1, width)
-    return unitFront(w, atLeast(PLINTH + 100, height), worktop !== false, (y0, y1) => {
-      const [a, b] = [y0 - 3, y1 + 3]
-      const strip = Math.min(70, (a - b) / 6)
-      const reach = Math.min(90, w / 4)
-      return [rect(0, a, w, b, THIN), line([pt(0, b + strip), pt(w, b + strip)], THIN), line([pt(w / 2 - reach, b + strip + 30), pt(w / 2 + reach, b + strip + 30)], { strokeWidth: 2 })]
-    })
-  },
-  side: ({ depth, height, worktop }) => unitSide(atLeast(1, depth), atLeast(PLINTH + 100, height), worktop !== false),
-  solids: ({ width, depth, height, worktop }) => unitSolids(atLeast(1, width), atLeast(1, depth), atLeast(PLINTH + 100, height), worktop !== false),
-}
 
 /**
  * A front-loading washing machine. Seen from above, as every symbol is, its back at the top: its
@@ -751,6 +623,10 @@ export const hood: ParametricKind = {
   ],
   box: sizedBox('width', 'depth', 300, 200),
   mount: { on: 'wall', height: COUNTER + 650, measured: 'bottom' },
+  // As tall as its elevations draw it. Its top dragged in an elevation makes its chimney or its box
+  // taller; its bottom, lower, its top staying. A flat one, or the canopy alone, is as it is made.
+  height: ({ style, chimney }) => (style === 'Flat' ? FLAT_HOOD : HOOD_SLOPE + Math.max(0, chimney)),
+  heightSet: ({ style }, height) => (style === 'Flat' || height < HOOD_SLOPE ? null : { chimney: Math.round(height - HOOD_SLOPE) }),
   build: ({ width, depth, style }) => {
     const [w, d] = [atLeast(1, width), atLeast(1, depth)]
     const half = Math.min(140, w / 4)
@@ -763,14 +639,14 @@ export const hood: ParametricKind = {
   front: ({ width, style, chimney }) => {
     const w = atLeast(1, width)
     const buttons = [0, 1, 2].map((i) => circle(w - 50 - i * 30, -30, 7, THIN))
-    if (style === 'Flat') return [rect(0, 0, w, -150), line([pt(0, -60), pt(w, -60)], THIN), ...buttons]
+    if (style === 'Flat') return [rect(0, 0, w, -FLAT_HOOD), line([pt(0, -60), pt(w, -60)], THIN), ...buttons]
     if (style === 'Boxed') return [rect(0, 0, w, -HOOD_SLOPE - Math.max(0, chimney)), line([pt(0, -60), pt(w, -60)], THIN), ...buttons]
     const half = Math.min(140, w / 4)
     return [rect(0, 0, w, -60), outline([pt(0, -60), pt(w, -60), pt(w / 2 + half, -350), pt(w / 2 - half, -350)]), rect(w / 2 - half, -350, w / 2 + half, -350 - Math.max(0, chimney)), ...buttons]
   },
   side: ({ depth, style, chimney }) => {
     const d = atLeast(1, depth)
-    if (style === 'Flat') return [rect(0, 0, d, -150)]
+    if (style === 'Flat') return [rect(0, 0, d, -FLAT_HOOD)]
     if (style === 'Boxed') return [rect(0, 0, d, -HOOD_SLOPE - Math.max(0, chimney)), line([pt(0, -60), pt(d, -60)], THIN)]
     const back = Math.min(250, d / 2)
     return [rect(0, 0, d, -60), outline([pt(0, -60), pt(d, -60), pt(back, -350), pt(0, -350)]), rect(0, -350, back, -350 - Math.max(0, chimney))]
@@ -780,7 +656,7 @@ export const hood: ParametricKind = {
   solids: ({ width, depth, style, chimney }) => {
     const [w, d] = [atLeast(1, width), atLeast(1, depth)]
     const filter: KindSolid = { outline: box(20, 20, w - 20, d - 20), bottom: -2, top: 0, finish: 'metal' }
-    if (style === 'Flat') return [filter, { outline: box(0, 0, w, d), bottom: 0, top: 150 }]
+    if (style === 'Flat') return [filter, { outline: box(0, 0, w, d), bottom: 0, top: FLAT_HOOD }]
     const up = HOOD_SLOPE + Math.max(0, chimney)
     if (style === 'Boxed') return [filter, { outline: box(0, 0, w, d), bottom: 0, top: up, toCeiling: true }]
     const half = Math.min(140, w / 4)
@@ -797,6 +673,8 @@ export const hood: ParametricKind = {
 
 /** How high a hood's canopy rises from its underside to its chimney, in mm. */
 const HOOD_SLOPE = 350
+/** How thick a flat hood is, in mm. */
+const FLAT_HOOD = 150
 
 /** The most rows of tiles, and joints in a row, a splashback draws. */
 const MAX_TILES = 60
@@ -819,6 +697,8 @@ export const splashback: ParametricKind = {
   ],
   box: sizedBox('width', 'thickness', 100, 2),
   mount: { on: 'wall', height: COUNTER, measured: 'bottom' },
+  // As high in 3D as elevations draw it, from the worktop up: without, it was raised as a plate of 8 cm.
+  height: ({ height }) => atLeast(1, height),
   build: ({ width, thickness }) => planBox(atLeast(1, width), atLeast(1, thickness)),
   front: ({ width, height, finish }) => {
     const w = atLeast(1, width)

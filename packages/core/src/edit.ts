@@ -10,6 +10,7 @@ import { childrenOf } from './document'
 import { dist, norm, sub } from './geometry'
 import { moveOps } from './kinds'
 import { dot } from './walls/course'
+import { asBaseUnit, isFormerKind, withCurrentKind } from './former-kinds'
 
 /**
  * `ops` applied to `doc`, with what follows from them: the doors and windows of the walls they
@@ -19,10 +20,24 @@ import { dot } from './walls/course'
  * (`tagFollowOps`), so that no edit of a wall has to see to them.
  * Whatever edits a drawing for someone (the editor, the assistant, the CLI, an outside agent) comes
  * through here, so that one list of operations makes one drawing wherever it is applied. `applyOps`
- * alone does what the operations say and nothing more.
+ * alone does what the operations say and nothing more. An operation that adds a kind folded into
+ * another (a sink, a hob, a dishwasher: `former-kinds.ts`), or makes an object one, adds or makes
+ * what it is now, so that what a script written before does means the same.
  */
 export function applyEdit(doc: Document, ops: Op[], registry: Registry): { doc: Document; ops: Op[] } {
-  return span('edit', () => editOf(doc, ops, registry))
+  return span('edit', () => editOf(doc, withCurrentKinds(doc, ops), registry))
+}
+
+/** `ops`, those that add an object of a former kind, or make one of it, adding or making the base unit that draws it. Themselves when none does. */
+function withCurrentKinds(doc: Document, ops: Op[]): Op[] {
+  if (!ops.some((op) => (op.op === 'add_node' && isFormerKind((op.node as { kind?: unknown }).kind)) || (op.op === 'update_node' && isFormerKind(op.patch.kind)))) return ops
+  return ops.map((op): Op => {
+    if (op.op === 'add_node') return { ...op, node: withCurrentKind(op.node) }
+    if (op.op !== 'update_node' || !isFormerKind(op.patch.kind)) return op
+    const was = doc.nodes[op.id]
+    const props = 'props' in op.patch ? op.patch.props : was?.type === 'parametric' ? was.props : {}
+    return { ...op, patch: { ...op.patch, ...asBaseUnit(op.patch.kind, props) } }
+  })
 }
 
 function editOf(doc: Document, ops: Op[], registry: Registry): { doc: Document; ops: Op[] } {

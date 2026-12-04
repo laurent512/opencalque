@@ -1,12 +1,14 @@
-import { buildScene, viewPlacement, clipPlacement, copyNodes, isClipboard, paperContents, parseDocument, pasteNodes, pasteOffset, relocateClip, removeOps, rootOf, sceneBounds, toSVG, withPlacement, type Document, type Node, type Op, type Transform } from '@opencalque/core'
+import { buildScene, viewPlacement, clipPlacement, copyNodes, elevationPasteOps, isClipboard, paperContents, parseDocument, pasteNodes, pasteOffset, relocateClip, removeOps, rootOf, sceneBounds, toSVG, withPlacement, type Document, type Node, type Op, type Transform } from '@opencalque/core'
 import { registry } from '../extensions'
 import { placePicture } from '../floorplan'
 import { t } from '../i18n'
-import { apply, select, useStore } from '../store'
+import { apply, pickedInView, select, selectInView, useStore } from '../store'
 import { gridStep, visibleArea } from '../view'
 import { toast } from '../windows'
 import { guarded } from './common'
 import { svgToCanvas } from './file'
+import { drawing } from '../canvas/drawing'
+import { usePrefs } from '../prefs'
 
 /* Cut, copy and paste, through the system clipboard. */
 
@@ -14,6 +16,8 @@ const get = useStore.getState
 
 // Kept as well as the system clipboard, which a browser may refuse to let a page read.
 let lastCopy = ''
+// The elevation what was last copied was picked in: pasted, a copy of it goes there (`elevationPasteOps`).
+let lastCopyView: string | null = null
 // The copy still being written to the system clipboard (its picture takes a moment), and whether
 // it is still being written: a paste meanwhile takes `lastCopy`, which is what is going there.
 let writing: Promise<void> = Promise.resolve()
@@ -100,6 +104,7 @@ export const copySelection = () =>
     // It says where it was seen, so that pasted elsewhere (out of a component, onto the page) it lands there.
     const clip = withPlacement(copyNodes(doc, withPaperContents(selection)), scopePlacement())
     lastCopy = JSON.stringify(clip)
+    lastCopyView = pickedInView()
     pending = true
     const thisOne = (writing = writeClipboard(clip, lastCopy).finally(() => {
       if (writing === thisOne) pending = false
@@ -165,6 +170,10 @@ export const paste = (inPlace = false) => {
     // computer takes seconds: meanwhile what is going there is pasted, without waiting for it.
     const { text, picture } = pending ? { text: lastCopy, picture: null } : await readClipboard()
     if (!clipOf(text) && picture) return placePicture(new Uint8Array(await picture.arrayBuffer()), at)
+    // What was copied here from where a view draws it goes into that view, beside what it was copied from.
+    const fromView = !inPlace && (text || lastCopy) === lastCopy ? lastCopyView : null
+    // There, where the menu was opened, else where the pointer is.
+    if (fromView && pasteInView(fromView, lastCopy, at ?? drawing.pointer?.() ?? undefined)) return
     let clip = clipOf(text || lastCopy)
     if (!clip) return toast(t('There is nothing from OpenCalque on the clipboard.'))
     // Taken from where it was seen to the same place as seen from here: out of a component it was cut from, onto the page.
@@ -178,4 +187,27 @@ export const paste = (inPlace = false) => {
     const result = pasteNodes(doc, clip, scope, offset, activeLayer)
     if (apply(result.ops)) select(result.ids)
   })
+}
+
+/**
+ * Pastes `text`, copied from where the elevation `viewId` draws it, into that view: where it was,
+ * then along the view, centred across on `at` when that is in the view and not on the original,
+ * else right beside the original (`elevationPasteOps`); the copies are then picked in the view, so that pasting again lays the next
+ * beside them. False, having done nothing, when the view is gone or does not show what is pasted.
+ */
+function pasteInView(viewId: string, text: string, at: { x: number; y: number } | undefined): boolean {
+  const clip = clipOf(text)
+  const { doc, scope, activeLayer } = get()
+  const view = doc.nodes[viewId]
+  if (!clip || view?.type !== 'elevation') return false
+  const result = pasteNodes(doc, clip, scope, { x: 0, y: 0 }, activeLayer)
+  // Only objects a view draws: their tags and links follow them on the plan as they always do.
+  const objects = result.ids.filter((id) => result.doc.nodes[id]?.type === 'parametric' || result.doc.nodes[id]?.type === 'instance')
+  if (objects.length === 0) return false
+  // By whole steps of the grid, as a drag in a view goes, unless the grid is not snapped to.
+  const step = usePrefs.getState().snapToGrid ? gridStep(get().view.zoom, doc.settings?.grid) : 0
+  const moved = elevationPasteOps(result.doc.nodes[viewId] as typeof view, result.doc, registry, objects, at, step)
+  if (!moved) return false
+  if (apply([...result.ops, ...moved])) selectInView(result.ids, viewId)
+  return true
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Download, RotateCw } from 'lucide-react'
+import { Check, ChevronRight, Download, RotateCw } from 'lucide-react'
 import { allCommands, execute, executeById, formatKey, keysOf, useCommands, type Command } from './commands'
 import { msg, t } from './i18n'
 import { autosaves } from './autosave'
@@ -9,12 +9,19 @@ import { EditableText } from './ui'
 import { useUpdate } from './updates'
 import { Logo } from './Welcome'
 import { useWindows } from './windows'
+import { SnapList } from './SnapMenu'
+
+/** A menu inside a menu: its title, and what lists what it holds (its lines switch things on and off, and leave it open). */
+interface Submenu {
+  title: string
+  list: () => React.ReactNode
+}
 
 /**
- * What each menu holds: command ids, null for a separator, or "@Category" for every command of a
- * category (used for the lists that depend on the drawing and on extensions).
+ * What each menu holds: command ids, null for a separator, "@Category" for every command of a
+ * category (used for the lists that depend on the drawing and on extensions), or a submenu.
  */
-const MENUS: [string, (string | null)[]][] = [
+const MENUS: [string, (string | null | Submenu)[]][] = [
   [msg('File'), ['file.new', 'file.open', 'file.save', 'file.saveAs', 'file.autosave', 'file.backups', null, 'file.import', 'file.export', null, 'file.drawingSettings', 'tool.calibrate']],
   [msg('Edit'), ['edit.undo', 'edit.redo', null, 'edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.delete', null, 'edit.selectAll', 'edit.selectSimilar', 'edit.selectSameType', 'edit.selectSameLayer', 'edit.selectSameMaterial', 'edit.deselect']],
   // What is done to the selection as an object, as against editing in general: arranging, transforming, modifying.
@@ -26,7 +33,7 @@ const MENUS: [string, (string | null)[]][] = [
     msg('Object'),
     ['edit.group', 'edit.ungroup', null, 'shape.close', 'shape.open', 'shape.curve', 'shape.straighten', 'shape.join', 'shape.explode', null, 'wall.split', 'wall.extend', 'wall.trim', 'wall.dimension', 'wall.roof', 'opening.number', null, 'tool.connect', null, 'modifier.crop', 'modifier.array', null, 'component.create', 'component.vectorize'],
   ],
-  [msg('View'), ['view.zoomToFit', 'view.zoomIn', 'view.zoomOut', null, 'view.toggleGrid', 'view.toggleClearances', 'view.toggleSnapGrid', 'view.toggleSnapObjects', 'view.toggleOrtho', null, '@Panels', null, 'view.toggleTheme', 'view.resetLayout']],
+  [msg('View'), ['view.zoomToFit', 'view.zoomIn', 'view.zoomOut', null, 'view.toggleGrid', 'view.toggleClearances', { title: msg('Snapping'), list: SnapList }, 'view.toggleOrtho', null, '@Panels', null, 'view.toggleTheme', 'view.resetLayout']],
   // There is no Insert or Tools menu: the toolbar holds the tools and the object library, and pages
   // and layers are added from their panels. Every command stays in the command list (Ctrl+K). The
   // Connect tool, used now and then, is in the Object menu and the right-click menu of a switch or
@@ -56,10 +63,13 @@ function UpdateNote() {
   return null
 }
 
-function items(entries: (string | null)[], commands: Command[]): (Command | null)[] {
-  const out: (Command | null)[] = []
+type Item = Command | Submenu | null
+
+function items(entries: (string | null | Submenu)[], commands: Command[]): Item[] {
+  const out: Item[] = []
   for (const entry of entries) {
     if (entry === null) out.push(null)
+    else if (typeof entry === 'object') out.push(entry)
     else if (entry.startsWith('@')) out.push(...commands.filter((c) => c.category === entry.slice(1) && !entries.includes(c.id)))
     else out.push(commands.find((c) => c.id === entry) ?? null)
   }
@@ -120,6 +130,18 @@ export function MenuBar() {
               {items(entries, commands).map((item, i) =>
                 item === null ? (
                   <hr key={i} />
+                ) : 'list' in item ? (
+                  // Opened by pointing at it or reaching it with Tab; what is ticked in it leaves it open, to tick more.
+                  <div key={item.title} className="menu-sub">
+                    <button role="menuitem" aria-haspopup="menu">
+                      <span className="menu-check" />
+                      <span className="menu-title">{t(item.title)}</span>
+                      <ChevronRight size={12} />
+                    </button>
+                    <div className="menu-list menu-sublist" role="menu">
+                      <item.list />
+                    </div>
+                  </div>
                 ) : (
                   <button
                     key={item.id}

@@ -533,6 +533,26 @@ export function select(ids: string[]): void {
   set({ selection: ids, corner: null, measuring: null, viewPart: null })
 }
 
+/**
+ * The view the selection was picked in, where an elevation draws it, with what was picked: a copy
+ * of it pasted goes there (`elevationPasteOps`). Nothing to draw, so not part of the state; it
+ * holds only while the selection is still what was picked.
+ */
+let picked: { view: string; ids: string[] } | null = null
+
+/** Selects objects picked where the elevation `view` draws them. */
+export function selectInView(ids: string[], view: string): void {
+  select(ids)
+  picked = { view, ids }
+}
+
+/** The view the selection was picked in, while it is still that selection; else null. */
+export function pickedInView(): string | null {
+  const selection = get().selection
+  if (!picked || picked.ids.length !== selection.length || picked.ids.some((id, i) => id !== selection[i])) return null
+  return get().doc.nodes[picked.view]?.type === 'elevation' ? picked.view : null
+}
+
 /** The parts of a view, a viewpoint or an elevation: its line or eye on the plan, and its picture. */
 export type ViewPart = 'line' | 'view'
 

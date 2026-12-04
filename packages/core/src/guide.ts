@@ -57,6 +57,8 @@ export function drawingGuide(registry: Registry, { pictures = true, schema = tru
     kind: k.kind,
     what: k.description ? `${k.label}. ${k.description}` : k.label,
     props: Object.fromEntries(k.params.map((p) => [p.key, paramSaid(p)])),
+    // Ready configurations of it, each the props it is placed with: a sink is a base unit with these.
+    models: k.models ? Object.fromEntries(k.models.map((model) => [model.label, model.props])) : undefined,
     // Only what is not the usual, so that sixty kinds stay well within what a client takes from a tool.
     cutsWalls: k.opening ? true : undefined,
     fixedOnWall: k.mount?.on === 'wall' ? { back: k.mount.back || undefined, out: k.mount.out === 'up' ? 'up' : undefined, height: k.mount.height } : undefined,

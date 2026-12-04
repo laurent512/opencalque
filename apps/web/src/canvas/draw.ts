@@ -7,6 +7,14 @@ const pictures = new Map<string, HTMLImageElement>()
 let pictureReady = () => {}
 /** How many pictures have arrived: the drawing kept under the overlay (`base`) is painted again when one does. */
 let arrived = 0
+/**
+ * The 3D views drawn again since the plan was last painted, by their viewpoint: only where their
+ * frames are is the plan painted again for them, as long as no other picture arrived meanwhile
+ * (`onlyViews`), whose place is not known. Painting the whole plan for a view drawn again after each
+ * edit made every change in Properties wait for it.
+ */
+const viewsDrawn = new Set<string>()
+let onlyViews = true
 
 export function onPictureReady(listener: () => void): void {
   pictureReady = listener
@@ -26,8 +34,9 @@ export function onRepaint(listener: () => void): void {
  * the plan painted again with it.
  */
 export const viewPictures = new Map<string, HTMLCanvasElement>()
-export function viewPainted(): void {
+export function viewPainted(id: string): void {
   arrived++
+  viewsDrawn.add(id)
   pictureReady()
 }
 
@@ -41,6 +50,7 @@ function pictureFor(href: string): CanvasImageSource | null {
     picture = new Image()
     picture.onload = () => {
       arrived++
+      onlyViews = false
       pictureReady()
     }
     picture.src = href
@@ -148,6 +158,8 @@ export interface Overlay {
   link?: [Vec2, Vec2]
   /** The points the pointer rested on, which what is drawn lines up with: each a small cross. */
   tracked?: Vec2[]
+  /** The straight lines the pointer rested on, which a line drawn may go parallel to: marked at their middle with the sign of a parallel. */
+  trackedLines?: [Vec2, Vec2][]
   /** While something is moved: where it lines up with other things, and the gaps it keeps equal. */
   smart?: MoveGuides
   /** A line of a wall pointed at in the properties panel, in world coordinates. */
@@ -1001,6 +1013,36 @@ const CHANGE_MARGIN = 40
 /** Past this share of the view, what changed is painted with the rest: one pass over the whole costs no more. */
 const MOST_OF_THE_VIEW = 0.5
 
+/** A box of the drawing as it is on the screen, grown by `CHANGE_MARGIN`, on whole pixels of the canvas so that its edge leaves no seam on a screen that scales; null when it is most of the view. */
+function onScreen(box: Bounds, view: View, width: number, height: number, dpr: number): Rect | null {
+  const down = (v: number) => Math.floor(v * dpr) / dpr
+  const up = (v: number) => Math.ceil(v * dpr) / dpr
+  const x0 = Math.max(0, down(box.minX * view.zoom + view.x - CHANGE_MARGIN))
+  const y0 = Math.max(0, down(box.minY * view.zoom + view.y - CHANGE_MARGIN))
+  const x1 = Math.min(width, up(box.maxX * view.zoom + view.x + CHANGE_MARGIN))
+  const y1 = Math.min(height, up(box.maxY * view.zoom + view.y + CHANGE_MARGIN))
+  const rect = { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) }
+  return rect.w * rect.h > width * height * MOST_OF_THE_VIEW ? null : rect
+}
+
+/** Two boxes of the drawing as one, either none. */
+const joined = (a: Bounds | null, b: Bounds | null): Bounds | null =>
+  !a ? b : !b ? a : { minX: Math.min(a.minX, b.minX), minY: Math.min(a.minY, b.minY), maxX: Math.max(a.maxX, b.maxX), maxY: Math.max(a.maxY, b.maxY) }
+
+/** Where the 3D views of `ids` are painted on the plan: the boxes of their pictures; undefined when one cannot be told. */
+function viewsBox(scene: SceneItem[], ids: Set<string>): Bounds | null | undefined {
+  let box: Bounds | null = null
+  for (const item of scene) {
+    for (const prim of item.prims) {
+      if (prim.kind !== 'image' || !prim.href.startsWith('view:') || !ids.has(prim.href.slice(5))) continue
+      const b = primitiveBounds(prim)
+      if (!b) return undefined
+      box = joined(box, b)
+    }
+  }
+  return box
+}
+
 const samePrims = (a: Primitive[], b: Primitive[]) => a === b || (a.length === b.length && a.every((prim, i) => prim === b[i]))
 
 /**
@@ -1011,9 +1053,9 @@ const samePrims = (a: Primitive[], b: Primitive[]) => a === b || (a.length === b
  * as they were (`buildScene`), so typing in a text changes the text alone, which is all that is
  * painted again instead of the whole plan at every key.
  */
-function changedRect(was: SceneItem[], now: SceneItem[], view: View, width: number, height: number, dpr: number): Rect | null {
+function changedRect(was: SceneItem[], now: SceneItem[], view: View, width: number, height: number, dpr: number, also: Bounds | null = null): Rect | null {
   if (was.length !== now.length) return null
-  let box: Bounds | null = null
+  let box: Bounds | null = also
   for (let i = 0; i < now.length; i++) {
     const [before, after] = [was[i], now[i]]
     if (before.id !== after.id) return null
@@ -1028,15 +1070,7 @@ function changedRect(was: SceneItem[], now: SceneItem[], view: View, width: numb
     }
   }
   if (!box) return { x: 0, y: 0, w: 0, h: 0 }
-  // On whole pixels of the canvas, so that its edge leaves no seam on a screen that scales.
-  const down = (v: number) => Math.floor(v * dpr) / dpr
-  const up = (v: number) => Math.ceil(v * dpr) / dpr
-  const x0 = Math.max(0, down(box.minX * view.zoom + view.x - CHANGE_MARGIN))
-  const y0 = Math.max(0, down(box.minY * view.zoom + view.y - CHANGE_MARGIN))
-  const x1 = Math.min(width, up(box.maxX * view.zoom + view.x + CHANGE_MARGIN))
-  const y1 = Math.min(height, up(box.maxY * view.zoom + view.y + CHANGE_MARGIN))
-  const rect = { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) }
-  return rect.w * rect.h > width * height * MOST_OF_THE_VIEW ? null : rect
+  return onScreen(box, view, width, height, dpr)
 }
 
 /**
@@ -1107,9 +1141,16 @@ export function drawScene(
   lastView = view
   clearTimeout(settling)
   const whole = () => (base = { canvas: span('canvas: the drawing painted whole', () => paintBase(base?.canvas, ctx.canvas, size, view, scene, around, showGrid, palette, grid)), key, view, sharp: true })
-  // Only the scene changed, seen exactly as it was painted: painted again where it changed.
-  const edited = !!base && !same && base.sharp && base.view.zoom === view.zoom && base.view.x === view.x && base.view.y === view.y && base.key.every((value, i) => i === 0 || value === key[i])
-  const rect = edited ? changedRect(base!.key[0] as SceneItem[], scene, view, width, height, dpr) : null
+  // Only the scene changed, or 3D views were drawn again, seen exactly as it was painted: painted
+  // again where it changed, and where those views are.
+  const ARRIVED = 8
+  // A view not painted on this plan (another page's) leaves it as it was.
+  const views = onlyViews ? viewsBox([...scene, ...around], viewsDrawn) : undefined
+  const edited =
+    !!base && !same && base.sharp && base.view.zoom === view.zoom && base.view.x === view.x && base.view.y === view.y && base.key.every((value, i) => i === 0 || value === key[i] || (i === ARRIVED && views !== undefined))
+  const rect = edited ? changedRect(base!.key[0] as SceneItem[], scene, view, width, height, dpr, views ?? null) : null
+  viewsDrawn.clear()
+  onlyViews = true
   if (rect) {
     count('canvas: painted where it changed')
     if (rect.w > 0 && rect.h > 0) span('canvas: the drawing painted where it changed', () => paintBase(base!.canvas, ctx.canvas, size, view, scene, around, showGrid, palette, grid, rect))
@@ -1956,6 +1997,17 @@ export function drawScene(
     }
     ctx.stroke()
   }
+  if (overlay.trackedLines) {
+    ctx.strokeStyle = SNAP
+    ctx.lineWidth = 1
+    ctx.setLineDash([])
+    ctx.beginPath()
+    for (const [a, b] of overlay.trackedLines) {
+      const p = toScreen({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+      parallelSign(ctx, p, 4)
+    }
+    ctx.stroke()
+  }
   if (overlay.marker) {
     const p = toScreen(overlay.marker.p)
     ctx.strokeStyle = SNAP
@@ -1963,15 +2015,36 @@ export function drawScene(
     ctx.setLineDash([])
     ctx.beginPath()
     // Each kind of snap has its sign, as in drafting programs: a square on a point, a circle on a
-    // centre, a triangle on a middle, a cross where lines cross, a square corner for a
-    // perpendicular, a diamond on a line, an upright cross where it lines up with points around.
+    // centre, a diamond crossed upright and level on a quadrant point of a circle, a triangle on a
+    // middle, a cross where lines cross, a square corner for a perpendicular, a circle with a line
+    // resting on it for a tangent, a diamond on a line, an upright cross where it lines up with
+    // points around.
     switch (overlay.marker.kind) {
+      case 'quadrant':
+        ctx.moveTo(p.x, p.y - 7)
+        ctx.lineTo(p.x + 7, p.y)
+        ctx.lineTo(p.x, p.y + 7)
+        ctx.lineTo(p.x - 7, p.y)
+        ctx.closePath()
+        ctx.moveTo(p.x, p.y - 7)
+        ctx.lineTo(p.x, p.y + 7)
+        ctx.moveTo(p.x - 7, p.y)
+        ctx.lineTo(p.x + 7, p.y)
+        break
+      case 'tangent':
+        ctx.arc(p.x, p.y + 1, 5, 0, Math.PI * 2)
+        ctx.moveTo(p.x - 7, p.y - 4)
+        ctx.lineTo(p.x + 7, p.y - 4)
+        break
       case 'centre':
         ctx.arc(p.x, p.y, 6, 0, Math.PI * 2)
         ctx.moveTo(p.x - 2, p.y)
         ctx.lineTo(p.x + 2, p.y)
         ctx.moveTo(p.x, p.y - 2)
         ctx.lineTo(p.x, p.y + 2)
+        break
+      case 'parallel':
+        parallelSign(ctx, p, 6)
         break
       case 'aligned':
       case 'extension':
@@ -2036,5 +2109,13 @@ export function drawScene(
     ctx.fillStyle = '#333333'
     ctx.fillText(overlay.note.text, p.x + 21, p.y + 25)
     ctx.textBaseline = 'alphabetic'
+  }
+}
+
+/** The sign of a parallel, two short strokes leaning side by side (//), of half-height `size`, at `p`. */
+function parallelSign(ctx: CanvasRenderingContext2D, p: Vec2, size: number): void {
+  for (const dx of [-size / 2, size / 2]) {
+    ctx.moveTo(p.x + dx - size / 2, p.y + size)
+    ctx.lineTo(p.x + dx + size / 2, p.y - size)
   }
 }

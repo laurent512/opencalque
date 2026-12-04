@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
-import { alignables, alignMove, applyOps, buildScene, createDocument, moveGuides, Registry, snapTo, type Alignable, type Op } from '../src'
+import { alignables, alignMove, applyOps, buildScene, createDocument, moveGuides, Registry, snapTo, type Alignable, type Op, type Vec2 } from '../src'
 
 const registry = new Registry()
 const add = (node: Record<string, unknown>): Op => ({ op: 'add_node', node: { parent: 'page_1', ...node } }) as Op
@@ -25,7 +25,7 @@ describe('snapping a point', () => {
     const foot = snapTo(scene, { x: 1230, y: 20 }, 100, { from: { x: 1200, y: 900 } })
     expect(foot).toEqual({ p: { x: 1200, y: 0 }, kind: 'perpendicular' })
     // Without a start there is no perpendicular to speak of: the line itself is all there is.
-    expect(snapTo(scene, { x: 1230, y: 20 }, 100)).toEqual({ p: { x: 1230, y: 0 }, kind: 'edge' })
+    expect(snapTo(scene, { x: 1230, y: 20 }, 100)).toMatchObject({ p: { x: 1230, y: 0 }, kind: 'edge' })
   })
 
   it('takes the foot of a perpendicular from each of several starts, as a point of a polyline has on either side', () => {
@@ -37,7 +37,7 @@ describe('snapping a point', () => {
 
   it('falls back on the nearest place on a line, by grid steps along it when the grid is on', () => {
     const scene = sceneOf([line('level', 0, 0, 4000, 0)])
-    expect(snapTo(scene, { x: 1234, y: 40 }, 100, { gridded: { x: 1200, y: 0 } })).toEqual({ p: { x: 1200, y: 0 }, kind: 'edge' })
+    expect(snapTo(scene, { x: 1234, y: 40 }, 100, { gridded: { x: 1200, y: 0 } })).toMatchObject({ p: { x: 1200, y: 0 }, kind: 'edge' })
     expect(snapTo(scene, { x: 1234, y: 400 }, 100)).toBeNull()
     expect(snapTo(scene, { x: 30, y: 40 }, 100, { exclude: ['level'] })).toBeNull()
   })
@@ -56,6 +56,29 @@ describe('snapping a point', () => {
     expect(snapTo(scene, { x: 2010, y: 1960 }, 100, { aligners, gridded: { x: 2000, y: 2000 } })).toMatchObject({ p: { x: 2000, y: 2000 }, kind: 'aligned' })
     // Level with where the line being drawn starts.
     expect(snapTo(scene, { x: 2010, y: 3030 }, 100, { from: { x: 0, y: 3000 } })).toMatchObject({ p: { x: 2010, y: 3000 }, kind: 'aligned' })
+  })
+
+  it('holds a line drawn parallel to a line rested on, both ways from its start, the line it follows shown, and where it meets another', () => {
+    // A slanted line far off, rested on; a line drawn from (0, 2000); an upright line at x = 3000.
+    const to: [Vec2, Vec2] = [{ x: 5000, y: 0 }, { x: 6000, y: -1000 }]
+    const scene = sceneOf([line('far', 5000, 0, 6000, -1000), line('upright', 3000, -5000, 3000, 5000)])
+    const from = { x: 0, y: 2000 }
+    const parallels = [{ from, dir: { x: Math.SQRT1_2, y: -Math.SQRT1_2 }, to }]
+    const on = snapTo(scene, { x: 1030, y: 1000 }, 100, { from, parallels })
+    expect(on?.kind).toBe('parallel')
+    near(on?.p, 1015, 985)
+    expect(on?.guides).toEqual([[from, on!.p], to])
+    // The other way from the start too.
+    near(snapTo(scene, { x: -1000, y: 3020 }, 100, { from, parallels })?.p, -1010, 3010)
+    // Where it meets the upright line.
+    near(snapTo(scene, { x: 2970, y: -1000 }, 100, { from, parallels })?.p, 3000, -1000)
+    // Switched off, nothing.
+    expect(snapTo(scene, { x: 1030, y: 1000 }, 100, { from, parallels, off: ['parallel'] })).toBeNull()
+  })
+
+  it('says which straight line the nearest place is on, for a line drawn next to go parallel to it', () => {
+    const scene = sceneOf([line('level', 0, 0, 4000, 0)])
+    expect(snapTo(scene, { x: 1234, y: 20 }, 100)).toMatchObject({ kind: 'edge', along: [{ x: 0, y: 0 }, { x: 4000, y: 0 }] })
   })
 
   it('carries a line on past the end it is given, stopping where that meets a line or a level through a point', () => {
@@ -119,7 +142,89 @@ describe('snapping a point', () => {
     expect(snapTo(scene, { x: 2010, y: 5 }, 30)).toEqual({ p: { x: 2000, y: 0 }, kind: 'middle' })
     // Between the middle line and a face there is only hatching, which is not something to snap to.
     expect(snapTo(scene, { x: 1010, y: 50 }, 20)).toBeNull()
-    expect(snapTo(scene, { x: 1010, y: 90 }, 20)).toEqual({ p: { x: 1010, y: 100 }, kind: 'edge' })
+    expect(snapTo(scene, { x: 1010, y: 90 }, 20)).toMatchObject({ p: { x: 1010, y: 100 }, kind: 'edge' })
+  })
+})
+
+describe('snapping to circles, ellipses and arcs', () => {
+  const circle = (id: string, cx: number, cy: number, r: number, more: Record<string, unknown> = {}) => add({ type: 'ellipse', id, cx, cy, rx: r, ry: r, ...more })
+
+  it('takes where a line crosses a circle on the circle itself, not on the lines it is drawn with', () => {
+    // A circle of 1 m about the origin, and a level line 600 below its centre: they cross at x = ±800.
+    const scene = sceneOf([circle('c', 0, 0, 1000), line('l', -2000, 600, 2000, 600)])
+    const crossing = snapTo(scene, { x: 790, y: 590 }, 50)
+    expect(crossing?.kind).toBe('crossing')
+    expect(Math.abs(crossing!.p.x - 800) + Math.abs(crossing!.p.y - 600)).toBeLessThan(1e-9)
+    near(snapTo(scene, { x: -810, y: 610 }, 50)?.p, -800, 600)
+  })
+
+  it('takes where two circles cross', () => {
+    // Radii 500 and 500, centres 600 apart: they cross at x = 300, y = ±400.
+    const scene = sceneOf([circle('a', 0, 0, 500), circle('b', 600, 0, 500)])
+    const crossing = snapTo(scene, { x: 310, y: 390 }, 50)
+    expect(crossing?.kind).toBe('crossing')
+    near(crossing?.p, 300, 400)
+  })
+
+  it('takes where a line crosses an arc, and nothing beyond the arc', () => {
+    // A quarter of a circle of 1 m, from 0° to 90° (down and to the right, Y pointing down).
+    const scene = sceneOf([circle('arc', 0, 0, 1000, { from: 0, to: 90 }), line('l', -2000, 600, 2000, 600)])
+    near(snapTo(scene, { x: 790, y: 590 }, 50)?.p, 800, 600)
+    // Where the whole circle would be crossed, at x = -800, there is no arc.
+    expect(snapTo(scene, { x: -790, y: 590 }, 50)?.kind).toBe('edge')
+  })
+
+  it('takes the quadrant points of a circle, and the place on it nearest to the pointer', () => {
+    const scene = sceneOf([circle('c', 0, 0, 1000)])
+    expect(snapTo(scene, { x: 20, y: -990 }, 50)).toEqual({ p: { x: 0, y: -1000 }, kind: 'quadrant' })
+    const on = snapTo(scene, { x: 720, y: 690 }, 50)
+    expect(on?.kind).toBe('edge')
+    expect(Math.hypot(on!.p.x, on!.p.y)).toBeCloseTo(1000, 9)
+  })
+
+  it('takes where a line from the start touches a circle, and the foot of a perpendicular onto it', () => {
+    const scene = sceneOf([circle('c', 0, 0, 1000)])
+    // From (2000, 0), the line touches the circle at x = 500, y = ±866.
+    const touch = snapTo(scene, { x: 510, y: 850 }, 50, { from: { x: 2000, y: 0 } })
+    expect(touch?.kind).toBe('tangent')
+    near(touch?.p, 500, Math.sqrt(3) * 500)
+    // From (3000, 4000), square to the circle where the line to its centre meets it, at (600, 800).
+    const foot = snapTo(scene, { x: 610, y: 790 }, 50, { from: { x: 3000, y: 4000 } })
+    expect(foot?.kind).toBe('perpendicular')
+    near(foot?.p, 600, 800)
+  })
+
+  it('finds crossings and tangents on a turned ellipse', () => {
+    // An ellipse 2000 by 1000 across, turned upright: it reaches 1000 down and 500 across.
+    const scene = sceneOf([add({ type: 'ellipse', id: 'e', cx: 0, cy: 0, rx: 1000, ry: 500, rotation: 90 }), line('l', -2000, 0, 2000, 0)])
+    expect(snapTo(scene, { x: 490, y: 10 }, 30)?.kind).toBe('quadrant')
+    near(snapTo(scene, { x: 490, y: 10 }, 30)?.p, 500, 0)
+    // The level line through its centre crosses it at its ends across; a level line 600 down at x = ±400.
+    const lower = sceneOf([add({ type: 'ellipse', id: 'e', cx: 0, cy: 0, rx: 1000, ry: 500, rotation: 90 }), line('l', -2000, 600, 2000, 600)])
+    const crossing = snapTo(lower, { x: 390, y: 610 }, 30)
+    expect(crossing?.kind).toBe('crossing')
+    near(crossing?.p, 400, 600)
+  })
+
+  it('carries a line on past its end to where it meets a circle', () => {
+    const scene = sceneOf([circle('c', 3000, 0, 1000), line('l', -1000, 0, 0, 0)])
+    const meets = snapTo(scene, { x: 1990, y: 30 }, 50, { extensions: [{ from: { x: 0, y: 0 }, dir: { x: 1, y: 0 } }], off: ['quadrant', 'edge'] })
+    expect(meets?.kind).toBe('extension')
+    near(meets?.p, 2000, 0)
+  })
+
+  it('offers nothing of a kind switched off, and what is next of the others', () => {
+    const scene = sceneOf([circle('c', 0, 0, 1000), line('l', -2000, 600, 2000, 600)])
+    // Crossings off: the place on the circle or on the line nearest to the pointer.
+    expect(snapTo(scene, { x: 790, y: 590 }, 50, { off: ['crossing'] })?.kind).toBe('edge')
+    expect(snapTo(scene, { x: 20, y: -990 }, 50, { off: ['quadrant'] })?.kind).toBe('edge')
+    expect(snapTo(scene, { x: 20, y: -990 }, 50, { off: ['quadrant', 'edge'] })).toBeNull()
+    expect(snapTo(scene, { x: 20, y: 10 }, 50, { off: ['centre'] })).toBeNull()
+  })
+
+  it('does not take a dot at the end of a line for a circle', () => {
+    const scene = sceneOf([add({ type: 'line', id: 'l', a: { x: 0, y: 0 }, b: { x: 2000, y: 0 }, endMarker: 'dot' })])
+    expect(snapTo(scene, { x: 2008, y: 6 }, 50)).toEqual({ p: { x: 2000, y: 0 }, kind: 'point' })
   })
 })
 

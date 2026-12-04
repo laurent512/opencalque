@@ -107,11 +107,19 @@ describe('kitchen units in elevations', () => {
     expect(handles(front('arch.chest', { drawers: 1e9 }))).toBeLessThanOrEqual(12)
   })
 
-  it('set the hob and the sink in the unit asked for, an oven under the hob unless said otherwise', () => {
+  it('set the hob and the sink in the unit asked for, an oven under the hob as the library gives it, a dishwasher behind its panel', () => {
     // The hob's glass and the oven under it; the sink's tap standing over its worktop.
-    expect(front('arch.hob').filter((p) => p.kind === 'path' && p.strokeWidth === 2)).toHaveLength(2)
-    expect(handles(front('arch.hob', { below: 'None' }))).toBe(0)
-    expect(box(front('arch.sink')).minY).toBeLessThan(-1100)
+    expect(front('arch.baseunit', { top: 'Hob', fronts: 'Oven' }).filter((p) => p.kind === 'path' && p.strokeWidth === 2)).toHaveLength(2)
+    expect(handles(front('arch.baseunit', { top: 'Hob', fronts: 'None' }))).toBe(0)
+    expect(box(front('arch.baseunit', { top: 'Sink' })).minY).toBeLessThan(-1100)
+    // The glass over the worktop where the plan has it, and the tap behind the bowl, as on the plan.
+    const glass = front('arch.baseunit', { top: 'Hob', width: 1200, hobWidth: 600, align: 'Left', inset: 100 }).find((p) => p.kind === 'path' && p.closed && box([p]).minY === -906)!
+    expect(box([glass])).toMatchObject({ minX: 100, maxX: 700 })
+    expect(box(side('arch.baseunit', { top: 'Sink' })).minX).toBe(0)
+    // Its controls behind a strip along the top of its panel, its handle under them: one handle.
+    expect(handles(front('arch.baseunit', { fronts: 'Dishwasher' }))).toBe(1)
+    // Its worktop alone over nothing: no body, no fronts.
+    expect(box(front('arch.baseunit', { fronts: 'None' }))).toEqual({ minX: 0, maxX: 600, minY: -900, maxY: -862 })
   })
 
   it('put a tall unit’s oven and microwave at a height the hand reaches, and leave out what has no room', () => {

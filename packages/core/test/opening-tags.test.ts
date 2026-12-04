@@ -66,7 +66,7 @@ describe('dimensions written as DIN 1356-1 has them', () => {
 
   it('is saved in version 13 of the format, which older versions refuse, only when a dimension or a style is in DIN', () => {
     const version = (doc: Document) => JSON.parse(serializeDocument(doc)).version
-    expect(FORMAT_VERSION).toBe(13)
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(13)
     expect(version(plan({}, { unit: 'din' }))).toBe(13)
     expect(version({ ...plan(), dimensionStyles: { din: { id: 'din', name: 'DIN', unit: 'din' } } })).toBe(13)
     expect(version(plan({}, { unit: 'm' }))).toBeLessThan(13)

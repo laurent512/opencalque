@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
 import electrical from '../../warehouse/extensions/electrical.json'
 import furniture from '../../warehouse/extensions/furniture.json'
-import { applyOps, sheetScaleAt, coveredInScene, buildScene, childrenOf, placeInOps, relocateClip, withPlacement, viewPlacement, toSVG, elevationWall, farSide, keptViewPatch, viewScale, lineOf, moveOps, moveViewCorner, moveViewEdge, parseDocument, readDocument, serializeDocument, transformOps, viewOfFace, type Vec2, checkDrawing, copyNodes, createDocument, declarativeExtension, depthThrough, elevationHeightOps, elevationItemAt, elevationItemsOf, elevationMovePatch, elevationSplitOps, elevationSplits, applyEdit, heightAboveFloor, heightText, kindOf, mountAt, mountedOn, nodePrimitives, pasteNodes, Registry, seenArea, snapMountToWall, wallFaceAt, type Document, type NodeOf, type Op, type Primitive } from '../src'
+import { asBaseUnit, applyOps, sheetScaleAt, coveredInScene, buildScene, childrenOf, placeInOps, relocateClip, withPlacement, viewPlacement, toSVG, elevationWall, farSide, keptViewPatch, viewScale, lineOf, moveOps, moveViewCorner, moveViewEdge, parseDocument, readDocument, serializeDocument, transformOps, viewOfFace, type Vec2, checkDrawing, copyNodes, createDocument, declarativeExtension, depthThrough, elevationHeightOps, elevationItemAt, elevationItemsOf, elevationMovePatch, elevationSplitOps, elevationSplits, applyEdit, heightAboveFloor, heightText, kindOf, mountAt, mountedOn, nodePrimitives, pasteNodes, Registry, seenArea, snapMountToWall, wallFaceAt, type Document, type NodeOf, type Op, type Primitive } from '../src'
 import { viewNodes, type ViewSpec } from './view-nodes'
 
 /*
@@ -659,9 +659,9 @@ describe('kitchen units and others standing against a wall', () => {
 
   it('go with their back against the face beside the pointer, their middle under it, on either face', () => {
     // A hob 600 wide: its middle at x = 2000, so its corner at 1700, its back on the inside face at y = 100.
-    expect(round(unitAt(room(), 'arch.hob', { x: 2030, y: 400 }))).toEqual({ x: 1700, y: 100, rotation: 0 })
+    expect(round(unitAt(room(), 'arch.baseunit', { x: 2030, y: 400 }))).toEqual({ x: 1700, y: 100, rotation: 0 })
     // On the outside of the north wall, turned round: its own X runs the other way, so its corner is at 2300.
-    expect(round(unitAt(room(), 'arch.hob', { x: 2030, y: -400 }))).toEqual({ x: 2300, y: -100, rotation: 180 })
+    expect(round(unitAt(room(), 'arch.baseunit', { x: 2030, y: -400 }))).toEqual({ x: 2300, y: -100, rotation: 180 })
   })
 
   it('stay all on the face, stopping in the corner of the room when pushed towards it', () => {
@@ -682,7 +682,7 @@ describe('kitchen units and others standing against a wall', () => {
   })
 
   it('are not said to be off a wall when standing free, as an island is', () => {
-    const doc = add(room(), { type: 'parametric', id: 'h', kind: 'arch.hob', props: {}, x: 2000, y: 200 })
+    const doc = add(room(), { type: 'parametric', id: 'h', ...asBaseUnit('arch.hob', {}), x: 2000, y: 200 })
     expect(checkDrawing(doc, registry).filter((p) => p.kind === 'fixed-off-wall')).toEqual([])
   })
 })
@@ -692,7 +692,7 @@ describe('what stands against a slanted wall', () => {
     // A wall at 30°, and two hobs 600 wide against its lower face, one after the other along it.
     const doc0 = add(createDocument('Slanted'), wall('w', [0, 0], [4000, 2309.4]))
     const wallNode = doc0.nodes.w as NodeOf<'wall'>
-    const hob = { kind: 'arch.hob', props: {} }
+    const hob = asBaseUnit('arch.hob', {})
     const doc = add(doc0, { type: 'parametric', id: 'h1', ...hob, ...mountAt(hob, { on: 'floor' }, wallNode, 'right', 1000) }, { type: 'parametric', id: 'h2', ...hob, ...mountAt(hob, { on: 'floor' }, wallNode, 'right', 1600) })
     const face = wallFaceAt(doc, 'page_1', { x: 2000, y: 1600 }, 500)!
     const viewed = add(doc, { type: 'elevation', id: 'v', ...viewOfFace(face), x: 0, y: 10000 })
@@ -804,15 +804,16 @@ describe('the lines between the sections of a tall unit, in an elevation', () =>
     { type: 'Filler' },
   ]
 
-  it('are where the view draws them, and dragged, move only the sections either side', () => {
+  it('are where the view draws them, and dragged, move only the sections either side, an oven whole', () => {
     const doc = add(room(), { type: 'parametric', id: 't', kind: 'arch.tallunit', props: { sections }, x: 3000, y: 100 }, north)
     const [{ view, item }] = elevationItemsOf(doc, registry, 't')
     // The floor of the view at y = 10000: lines at 820, 1420 and 1800 above it.
     expect(elevationSplits(view, doc, registry, item)).toEqual([9180, 8580, 8200])
-    // The line over the drawers taken to 900: they are 800, the oven 520; its filler up to the ceiling still.
+    // The line over the drawers taken to 900: they are 800, the oven goes up whole, the niche over it
+    // 300; its filler up to the ceiling still.
     const ops = elevationSplitOps(view, doc, registry, item, 0, 9100)!
     const after = applyOps(doc, ops).nodes.t as NodeOf<'parametric'>
-    expect(after.props).toMatchObject({ sections: [{ height: 800 }, { height: 520 }, { height: 380 }, { type: 'Filler' }] })
+    expect(after.props).toMatchObject({ sections: [{ height: 800 }, { height: 600 }, { height: 300 }, { type: 'Filler' }] })
     expect(after.props.height).toBeUndefined()
   })
 

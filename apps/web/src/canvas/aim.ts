@@ -1,4 +1,4 @@
-import { boundsContainPoint, dist, norm, snapLinesOf, snapTo, sub, wallPoints, type Snap, type Vec2 } from '@opencalque/core'
+import { boundsContainPoint, dist, lineMeetsRound, norm, snapLinesOf, snapRoundsOf, snapTo, sub, wallPoints, type SceneItem, type Snap, type Vec2 } from '@opencalque/core'
 import { usePrefs } from '../prefs'
 import { gridStep } from '../view'
 import { MEASURING, SNAP_REACH, type Keys } from './gesture'
@@ -11,6 +11,8 @@ import { round } from './shapes'
 const REST = 250
 /** How many points rested on are kept to line up with: one across, one up and down, and one more. */
 const TRACKED = 3
+/** How many straight lines rested on are kept, for a line drawn to go parallel to. */
+const TRACKED_LINES = 2
 /** How many lines ending at a point rested on are carried on past it, at most. */
 const CARRIED = 8
 
@@ -48,26 +50,42 @@ const carriedLines = (c: Canvas): Carried[] => trackedPoints(c).flatMap((q) => c
 /** The points the pointer rested on lately, the latest first: what is drawn lines up with them. Another tool forgets them. */
 export function trackedPoints(c: Canvas): Vec2[] {
   const { tool } = get()
-  if (c.tracked.tool !== tool) c.tracked = { tool, points: [], resting: null }
+  if (c.tracked.tool !== tool) c.tracked = { tool, points: [], lines: [], resting: null }
   return c.tracked.points
 }
 
+/** The straight lines the pointer rested on lately, the latest first: a line drawn may go parallel to them. Another tool forgets them. */
+export function trackedLines(c: Canvas): [Vec2, Vec2][] {
+  trackedPoints(c)
+  return c.tracked.lines
+}
+
+const sameLine = (one: [Vec2, Vec2], other: [Vec2, Vec2]) => dist(one[0], other[0]) < 1e-6 && dist(one[1], other[1]) < 1e-6
+
 /**
- * Follows where the pointer rests: a point (a corner, a centre, a middle, a crossing) snapped to for long
+ * Follows where the pointer rests: a point (a corner, a centre, a quadrant point, a middle, a crossing) snapped to for long
  * enough is kept, once the pointer leaves it, to line up with. Only those: a point merely passed
- * over is not, and lining up with every point of a plan would find a line almost anywhere.
+ * over is not, and lining up with every point of a plan would find a line almost anywhere. A
+ * straight line the pointer stayed on as long, anywhere along it, is kept likewise, for a line
+ * drawn to go parallel to it, as CAD programs track.
  */
 function rest(c: Canvas, hit: Snap | null): void {
-  const on = hit && (hit.kind === 'point' || hit.kind === 'centre' || hit.kind === 'middle' || hit.kind === 'crossing') ? hit.p : null
+  const on = hit && (hit.kind === 'point' || hit.kind === 'centre' || hit.kind === 'quadrant' || hit.kind === 'middle' || hit.kind === 'crossing') ? hit.p : null
+  const line = !on && hit?.kind === 'edge' && hit.along ? hit.along : null
   const { resting } = c.tracked
-  if (resting && on && dist(on, resting.p) < 1e-6) return
+  if (resting && on && resting.p && dist(on, resting.p) < 1e-6) return
+  if (resting && line && resting.line && sameLine(line, resting.line)) return
   const now = performance.now()
   if (resting && now - resting.since >= REST) {
-    c.tracked.points = [resting.p, ...trackedPoints(c).filter((q) => dist(q, resting.p) > 1e-6)].slice(0, TRACKED)
-    // A point where lines end also carries them on past it, as CAD programs track.
-    if (!carriedFrom.has(resting.p)) carriedFrom.set(resting.p, linesEndingAt(c, resting.p))
+    const { p, line: kept } = resting
+    if (p) {
+      c.tracked.points = [p, ...trackedPoints(c).filter((q) => dist(q, p) > 1e-6)].slice(0, TRACKED)
+      // A point where lines end also carries them on past it, as CAD programs track.
+      if (!carriedFrom.has(p)) carriedFrom.set(p, linesEndingAt(c, p))
+    }
+    if (kept) c.tracked.lines = [kept, ...trackedLines(c).filter((other) => !sameLine(other, kept))].slice(0, TRACKED_LINES)
   }
-  c.tracked.resting = on ? { p: on, since: now } : null
+  c.tracked.resting = on ? { p: on, since: now } : line ? { line, since: now } : null
 }
 
 /** A point the pointer gives, what it was snapped to (shown by its mark), and the point it was taken from when that is elsewhere. */
@@ -84,6 +102,15 @@ export interface Target {
  */
 const stepFrom = (from: Vec2, dir: Vec2, t: number): Vec2 => ({ x: from.x + round(dir.x * t), y: from.y + round(dir.y * t) })
 
+/** The lines through `start` parallel to the straight lines rested on lately, but for one `start` is on: that one is the line itself. */
+function parallelsFrom(c: Canvas, start: Vec2): { from: Vec2; dir: Vec2; to: [Vec2, Vec2] }[] {
+  return trackedLines(c).flatMap((to) => {
+    const dir = norm(sub(to[1], to[0]))
+    const across = Math.abs((start.x - to[0].x) * dir.y - (start.y - to[0].y) * dir.x)
+    return dist(to[0], to[1]) > 1e-6 && across > 1e-6 ? [{ from: start, dir, to }] : []
+  })
+}
+
 /**
  * Where a point lands after snapping: on what is drawn nearby (a point, the middle of a line, a
  * crossing, the foot of a perpendicular from `from` (or from each of several), a place upright from one point and level with
@@ -94,7 +121,7 @@ const stepFrom = (from: Vec2, dir: Vec2, t: number): Vec2 => ({ x: from.x + roun
  */
 export function snap(c: Canvas, world: Vec2, e: Keys, exclude: string[], from?: Vec2 | Vec2[], carried: Carried[] = []): Target {
   const { zoom } = get().view
-  const { snapToGrid, snapToObjects } = usePrefs.getState()
+  const { snapToGrid, snapToObjects, snapsOff } = usePrefs.getState()
   if (e.altKey) return { p: world, marker: null }
   // What measures the drawing takes its points from what is drawn, never from the grid: a grid
   // point near a corner would give a length that is not the drawing's, with nothing to show it.
@@ -109,14 +136,14 @@ export function snap(c: Canvas, world: Vec2, e: Keys, exclude: string[], from?: 
     return measuring ? heldMeasure(c, world, start, angle, exclude) : heldLine(c, world, start, angle, exclude)
   }
   const gridded = { x: Math.round(world.x / step) * step, y: Math.round(world.y / step) * step }
-  const hit = snapToObjects ? snapTo(c.snappable, world, SNAP_REACH / zoom, { exclude, from, gridded: onGrid ? gridded : undefined, aligners: trackedPoints(c), extensions: [...carried, ...carriedLines(c)] }) : null
+  const hit = snapToObjects ? snapTo(c.snappable, world, SNAP_REACH / zoom, { exclude, from, gridded: onGrid ? gridded : undefined, aligners: trackedPoints(c), extensions: [...carried, ...carriedLines(c)], parallels: start ? parallelsFrom(c, start) : undefined, off: snapsOff }) : null
   rest(c, hit)
   if (hit) {
     // A point of an object (or its centre) is taken exactly as it is, and so is what a place lined up with points
     // takes from them (level with one: its y; upright from one: its x), or it would be a hair off
     // level; the rest of a place worked out on a line is tidied.
     const from = (axis: 'x' | 'y') => (hit.kind === 'aligned' && hit.guides?.some(([q]) => q[axis] === hit.p[axis]) ? hit.p[axis] : round(hit.p[axis]))
-    const p = hit.kind === 'point' || hit.kind === 'centre' ? hit.p : { x: from('x'), y: from('y') }
+    const p = hit.kind === 'point' || hit.kind === 'centre' || hit.kind === 'quadrant' ? hit.p : { x: from('x'), y: from('y') }
     return { p, marker: { p, kind: hit.kind, ...(hit.guides ? { guides: hit.guides } : {}) } }
   }
   return { p: onGrid ? gridded : world, marker: null }
@@ -136,9 +163,10 @@ function heldMeasure(c: Canvas, world: Vec2, from: Vec2, angle: number, exclude:
   const along = (q: Vec2) => (q.x - from.x) * dir.x + (q.y - from.y) * dir.y
   const at = (t: number) => stepFrom(from, dir, t)
   const pointed = along(world)
-  if (usePrefs.getState().snapToObjects) {
+  const { snapToObjects, snapsOff } = usePrefs.getState()
+  if (snapToObjects) {
     // A place merely somewhere along a line is not something pointed at; a point, a middle or a crossing is.
-    const target = snapTo(c.snappable, world, SNAP_REACH / zoom, { exclude })
+    const target = snapTo(c.snappable, world, SNAP_REACH / zoom, { exclude, off: snapsOff })
     if (target && target.kind !== 'edge') {
       const p = at(along(target.p))
       return { p, marker: target, ...(dist(p, target.p) > 1e-6 ? { link: [target.p, p] as [Vec2, Vec2] } : {}) }
@@ -146,7 +174,12 @@ function heldMeasure(c: Canvas, world: Vec2, from: Vec2, angle: number, exclude:
     // The drawn lines the held line crosses, the nearest to the pointer within reach.
     let reach = SNAP_REACH / zoom
     let crossing: number | null = null
-    for (const item of c.snappable) {
+    const meet = (t: number) => {
+      if (Math.abs(t - pointed) >= reach) return
+      reach = Math.abs(t - pointed)
+      crossing = t
+    }
+    for (const item of snapsOff.includes('crossing') ? [] : c.snappable) {
       if (exclude.includes(item.id)) continue
       for (const prim of item.prims) {
         // Hatching and the sheets and floors things lie on are not what is measured.
@@ -161,11 +194,11 @@ function heldMeasure(c: Canvas, world: Vec2, from: Vec2, angle: number, exclude:
           const between = sub(a, from)
           const t = (between.x * edge.y - between.y * edge.x) / denom
           const u = (between.x * dir.y - between.y * dir.x) / denom
-          if (u < -1e-9 || u > 1 + 1e-9 || Math.abs(t - pointed) >= reach) continue
-          reach = Math.abs(t - pointed)
-          crossing = t
+          if (u >= -1e-9 && u <= 1 + 1e-9) meet(t)
         }
       }
+      // A circle, or an arc, is met on the curve itself.
+      for (const t of roundsMet(item, from, dir, SNAP_REACH / zoom)) meet(t)
     }
     if (crossing !== null) {
       const p = at(crossing)
@@ -176,6 +209,13 @@ function heldMeasure(c: Canvas, world: Vec2, from: Vec2, angle: number, exclude:
 }
 
 /**
+ * How far along the line from `from` going `dir` (of length 1) it meets the circles and arcs of
+ * `item`, but for those smaller than `reach`, marks (a dot at the end of a line) rather than shapes.
+ */
+const roundsMet = (item: SceneItem, from: Vec2, dir: Vec2, reach: number): number[] =>
+  snapRoundsOf(item).flatMap((round) => (Math.max(round.rx, round.ry) < reach ? [] : lineMeetsRound(round, from, dir).map((meeting) => meeting.t)))
+
+/**
  * Keeps a point on the line through `from` at `angle`, whatever the grid says: the pointer only
  * chooses how far along. That distance goes by grid steps, except near a line the held line
  * crosses, where it stops on it: a wall's line (its middle, or the face it is drawn by), or
@@ -184,7 +224,7 @@ function heldMeasure(c: Canvas, world: Vec2, from: Vec2, angle: number, exclude:
  */
 export function alongLine(c: Canvas, world: Vec2, from: Vec2, angle: number, exclude: string[], forward = false): Target {
   const { zoom } = get().view
-  const { snapToGrid, snapToObjects } = usePrefs.getState()
+  const { snapToGrid, snapToObjects, snapsOff } = usePrefs.getState()
   const step = gridStep(zoom, get().doc.settings?.grid)
   const dir = { x: Math.cos(angle), y: Math.sin(angle) }
   const pointed = (world.x - from.x) * dir.x + (world.y - from.y) * dir.y
@@ -200,12 +240,15 @@ export function alongLine(c: Canvas, world: Vec2, from: Vec2, angle: number, exc
     const between = sub(a, from)
     const t = (between.x * e.y - between.y * e.x) / denom
     const u = (between.x * dir.y - between.y * dir.x) / denom
-    if (u < -1e-9 || u > 1 + 1e-9 || (forward && t <= 0) || Math.abs(t - pointed) >= reach) return
+    if (u >= -1e-9 && u <= 1 + 1e-9) stop(t)
+  }
+  const stop = (t: number) => {
+    if ((forward && t <= 0) || Math.abs(t - pointed) >= reach) return
     reach = Math.abs(t - pointed)
     length = t
     crossing = true
   }
-  for (const item of snapToObjects ? c.snappable : []) {
+  for (const item of snapToObjects && !snapsOff.includes('crossing') ? c.snappable : []) {
     if (exclude.includes(item.id) || (item.bounds && !boundsContainPoint(item.bounds, here, reach))) continue
     // A curved wall is crossed somewhere along its curve. Hatching, and the sheets and floors things lie on, are not crossed.
     const lines = [
@@ -213,6 +256,8 @@ export function alongLine(c: Canvas, world: Vec2, from: Vec2, angle: number, exc
       ...item.prims.flatMap((prim) => (prim.kind === 'path' && !prim.texture && !prim.backdrop ? [prim.closed ? [...prim.points, prim.points[0]] : prim.points] : [])),
     ]
     for (const line of lines) for (let i = 0; i + 1 < line.length; i++) cross(line[i], line[i + 1])
+    // A circle, or an arc, is crossed on the curve itself.
+    for (const t of roundsMet(item, from, dir, SNAP_REACH / zoom)) stop(t)
   }
   const p = stepFrom(from, dir, length)
   return { p, marker: crossing ? { p, kind: 'crossing' } : null }
