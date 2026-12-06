@@ -12,12 +12,14 @@ const RISE = HEIGHT(2700)
 /**
  * Which way a stair goes from the floor it is drawn on, as plans say it: 'Up' (Monte), from here to
  * the floor above, its foot here; or 'Down' (Descend), from the floor below, which its foot is on,
- * arriving here at its top. Drawn alike on the plan, its arrow to its top; in 3D, it goes through
- * the ceiling or through the floor (`stairwell`).
+ * arriving here at its top. On the plan its walking line starts on this floor, as plans of each
+ * floor draw it: going up, from the dot at its foot to the arrow at its top, its treads numbered
+ * from the foot; going down, from the top to the foot, numbered from the top. In 3D, it goes
+ * through the ceiling or through the floor (`stairwell`).
  */
 const GOES: ParamDef = { key: 'goes', label: 'Goes', type: 'string', default: 'Up', options: ['Up', 'Down'] }
 
-/** Whether its treads are numbered on the plan, from the foot up, the landing left out. */
+/** Whether its treads are numbered on the plan, from where its walking line starts (`GOES`), the landing left out. */
 const NUMBERED: ParamDef = { key: 'numbered', label: 'Number the steps', type: 'boolean', default: false }
 /**
  * After which tread the plan cuts it (0: none), as plans of a floor draw a stair going up: a break
@@ -113,7 +115,8 @@ function spiralBreak(column: number, outer: number, angle: number, from: number,
 /**
  * The plan of a stair: what `build` drew of it, whole, or with a break line across it, solid below
  * and dashed above (`kept` stays whole either way: a spiral's column); then the number of each
- * tread, written `size` high, `aside` to the left of where it climbs.
+ * tread, written `size` high, `aside` to the left of where it climbs, from the foot going up and
+ * from the top going down.
  */
 function plan(props: Record<string, any>, drawn: Primitive[], kept: Primitive[], cut: Break | null, treads: Flights['treads'], size: number, aside: number): Primitive[] {
   const prims = cut
@@ -124,20 +127,23 @@ function plan(props: Record<string, any>, drawn: Primitive[], kept: Primitive[],
       ]
     : drawn
   if (!props.numbered) return [...prims, ...kept]
-  const numbers = treads
-    .filter((tread) => !tread.landing)
-    .map((tread, i): Primitive => {
+  const steps = treads.filter((tread) => !tread.landing)
+  const numbers = steps.map((tread, i): Primitive => {
       const ring = tread.outline
       const centre = scale(ring.reduce((sum, p) => add(sum, p), pt(0, 0)), 1 / ring.length)
       // To the walker's left, facing the way it climbs.
       const at = add(centre, scale(pt(tread.climb.y, -tread.climb.x), aside))
-      return { kind: 'text', x: at.x, y: at.y + size * 0.35, text: String(i + 1), size, align: 'center' }
+      return { kind: 'text', x: at.x, y: at.y + size * 0.35, text: String(props.goes === 'Down' ? steps.length - i : i + 1), size, align: 'center' }
     })
   return [...prims, ...kept, ...numbers]
 }
 
-/** The walking line of a stair: a dot where it starts and an arrow pointing up the flight. */
-function walkLine(points: Vec2[], size: number): Primitive[] {
+/**
+ * The walking line of a stair, `along` from its foot to its top: a dot where it starts and an
+ * arrow where it ends, up the flight, or down it from the top for a stair that goes down (`GOES`).
+ */
+function walkLine(along: Vec2[], size: number, goes: unknown): Primitive[] {
+  const points = goes === 'Down' ? [...along].reverse() : along
   const tip = points[points.length - 1]
   const back = scale(norm(sub(tip, points[points.length - 2])), -size)
   const side = scale(perp(back), 0.6)
@@ -359,7 +365,7 @@ export const straightStair: ParametricKind = {
     const n = count(props.steps)
     const prims: Primitive[] = [outline([pt(0, 0), pt(w, 0), pt(w, -n * t), pt(0, -n * t)])]
     for (let i = 1; i < n; i++) prims.push(line([pt(0, -i * t), pt(w, -i * t)]))
-    const drawn = [...prims, ...walkLine([pt(w / 2, -t / 2), pt(w / 2, -n * t + t / 2)], Math.min(w, t) * 0.35)]
+    const drawn = [...prims, ...walkLine([pt(w / 2, -t / 2), pt(w / 2, -n * t + t / 2)], Math.min(w, t) * 0.35, props.goes)]
     const k = cutAfter(props.cut, n - 1)
     const cut = k === null ? null : flightBreak(w, t, k, [pastSide(w), pastSide(w)])
     return plan(props, drawn, [], cut, props.numbered ? straightFlights(props).treads : [], numberSize(w, t), w / 4)
@@ -436,7 +442,7 @@ export const lStair: ParametricKind = {
     const prims: Primitive[] = [outline([pt(0, 0), pt(w, 0), pt(w, top), pt(end, top), pt(end, top - w), pt(0, top - w)])]
     for (let i = 1; i <= n1; i++) prims.push(line([pt(0, -i * t), pt(w, -i * t)]))
     for (let i = 0; i < n2; i++) prims.push(line([pt(w + i * t, top - w), pt(w + i * t, top)]))
-    prims.push(...walkLine([pt(w / 2, -t / 2), pt(w / 2, top - w / 2), pt(end - t / 2, top - w / 2)], Math.min(w, t) * 0.35))
+    prims.push(...walkLine([pt(w / 2, -t / 2), pt(w / 2, top - w / 2), pt(end - t / 2, top - w / 2)], Math.min(w, t) * 0.35, props.goes))
     const drawn = turn === 'Left' ? mirrorAlong(prims, w) : prims
     const k = cutAfter(props.cut, n1 - 1)
     const cut = k === null ? null : mirroredBreak(flightBreak(w, t, k, [pastSide(w), pastSide(w)]), turn, w)
@@ -515,7 +521,7 @@ export const uStair: ParametricKind = {
     for (let i = 1; i <= n1; i++) prims.push(line([pt(0, -i * t), pt(w, -i * t)]))
     for (let i = 0; i < n2; i++) prims.push(line([pt(w + g, top + i * t), pt(far, top + i * t)]))
     const walk = [pt(w / 2, -t / 2), pt(w / 2, top - w / 2), pt(far - w / 2, top - w / 2), pt(far - w / 2, back - t / 2)]
-    prims.push(...walkLine(walk, Math.min(w, t) * 0.35))
+    prims.push(...walkLine(walk, Math.min(w, t) * 0.35, props.goes))
     const drawn = turn === 'Left' ? mirrorAlong(prims, w) : prims
     // Past the first flight's inner side no further than half the gap: the second flight is there, all above the cut.
     const k = cutAfter(props.cut, n1 - 1)
@@ -601,7 +607,7 @@ export const spiralStair: ParametricKind = {
     }
     const half = turn / n / 2
     const walk = arcPoints(centre, column + (outer - column) * 0.6, from + half, to - half, 64)
-    prims.push(...walkLine(walk, (outer - column) * 0.12))
+    prims.push(...walkLine(walk, (outer - column) * 0.12, props.goes))
     const flip = (all: Primitive[]) => (clockwise ? all : all.map((p) => transformPrimitive(p, { x: 0, y: 0, flipX: true })))
     const k = cutAfter(props.cut, n - 1)
     const cut = k === null ? null : spiralBreak(column, outer, from + (turn * k) / n, from, clockwise)

@@ -165,6 +165,32 @@ describe('a stair on the plan', () => {
     expect(texts(build('arch.stair.spiral', { numbered: true, clockwise: false }))).toHaveLength(14)
   })
 
+  it('starts its walking line and its numbers on this floor: at its foot going up, at its top going down', () => {
+    /** Where the walking line starts (its dot, the smallest circle) and where it ends (its arrow's tip, the last point of the line from the dot). */
+    const walk = (prims: Primitive[]) => {
+      const dot = prims.filter((p) => p.kind === 'ellipse').sort((a, b) => (a as { rx: number }).rx - (b as { rx: number }).rx)[0] as { cx: number; cy: number }
+      const near = (p: { x: number; y: number }) => Math.hypot(p.x - dot.cx, p.y - dot.cy) < 1e-6
+      const line = prims.find((p) => p.kind === 'path' && near(p.points[0]) && p.points.length > 1) as { points: { x: number; y: number }[] }
+      return { start: { x: dot.cx, y: dot.cy }, end: line.points[line.points.length - 1] }
+    }
+    for (const stair of STAIRS) {
+      for (const own of [{}, { turn: 'Left' }, { clockwise: false }]) {
+        const up = walk(build(stair, own))
+        const down = walk(build(stair, { ...own, goes: 'Down' }))
+        expect(down.start.x, stair).toBeCloseTo(up.end.x)
+        expect(down.start.y, stair).toBeCloseTo(up.end.y)
+        expect(down.end.x, stair).toBeCloseTo(up.start.x)
+        expect(down.end.y, stair).toBeCloseTo(up.start.y)
+      }
+      // The same numbers in the same places, counted from the top.
+      const numbers = (goes: string) => build(stair, { numbered: true, goes }).flatMap((p) => (p.kind === 'text' ? [{ text: p.text, x: p.x, y: p.y }] : []))
+      const up = numbers('Up')
+      const down = numbers('Down')
+      expect(down.map(({ x, y }) => ({ x, y })), stair).toEqual(up.map(({ x, y }) => ({ x, y })))
+      expect(down.map(({ text }) => text), stair).toEqual(up.map(({ text }) => text).reverse())
+    }
+  })
+
   it('is cut by a break line after the tread asked: whole below it, dashed above, and drawn as before without one', () => {
     for (const stair of STAIRS) {
       const plain = build(stair)
