@@ -1,4 +1,4 @@
-import { alignables, canSplit, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, rootOf, outerFaces, outerSide, placeAgainstWall, roomAt, roomFaces, roomViews, snapOpeningToWall, type Alignable, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
+import { alignables, canSplit, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, rootOf, outerFaces, outerSide, placeAgainstWall, placeBeside, roomAt, roomFaces, roomViews, snapOpeningToWall, type Alignable, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
 import { libraryOps, paintLook, pickMaterial, pickStyle } from '../../actions'
 import { floorAt, showEyedropped } from '../../materialDrag'
 import { toast } from '../../windows'
@@ -13,7 +13,7 @@ import { gridStep } from '../../view'
 import { snap } from '../aim'
 import { pointedAt } from '../picking'
 import type { SizeLabel } from '../draw'
-import { MOUNT_REACH, TOUCH_REACH, TWO_POINT, type Keys } from '../gesture'
+import { ALIGN_REACH, MOUNT_REACH, TOUCH_REACH, TWO_POINT, type Keys } from '../gesture'
 import { get, type Canvas, type Move, type Press } from '../runtime'
 import { offsetHover } from './offset'
 import { extendHover, filletHover } from './fit'
@@ -300,6 +300,13 @@ export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
           placeAgainstWall(s.base ?? s.doc, s.scope, registry, { ...placed, rotation: s.placingRotation }, world, aroundPlaced(c), MOUNT_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom, gridStep(s.view.zoom, s.doc.settings?.grid)))
         : null
     if (onWall) out.marker = null
+    // Away from walls, it is set beside what is next to it and in line with it, as when it is moved.
+    const beside = placed && !onWall && !e.altKey ? placeBeside(registry, { ...placed, rotation: s.placingRotation }, target.p, aroundPlaced(c), ALIGN_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom) : null
+    if (beside && (beside.x !== target.p.x || beside.y !== target.p.y)) {
+      common.x = beside.x
+      common.y = beside.y
+      out.marker = null
+    }
     // A library's component comes in with its first placement, in the same step.
     const library = s.placing.type === 'library' ? fromLibrary(s.base ?? s.doc, s.placing) : null
     // A table is not turned: it stays upright to be read.

@@ -344,9 +344,33 @@ export function moveAgainstWall(
   })
   const why = wallStop(doc, placed, row, axis, way) ?? alignMove(placed, row, { x: 0, y: 0 }, 0, touch).why[axis]
   // Slid along the wall by as much as it takes along the axis, so that it stays on a face a little off level.
-  if (why && why.rule === 'touch') patch = { ...patch, x: tidy(patch.x + (why.change / way[axis]) * way.x), y: tidy(patch.y + (why.change / way[axis]) * way.y) }
-  else if (gridded) patch = gridded
+  if (why && why.rule === 'touch') {
+    patch = { ...patch, x: tidy(patch.x + (why.change / way[axis]) * way.x), y: tidy(patch.y + (why.change / way[axis]) * way.y) }
+    patch = inLineWith(patch, mount, row[why.other], doc, registry, node.flipX)
+  } else if (gridded) patch = gridded
   return { patch, why: why?.rule === 'touch' ? why : null, row }
+}
+
+/**
+ * Set against `beside`, what stands against walls stands in line with it: as far out of the wall
+ * as its back is, when it faces the same way, as a unit beside one standing a few centimetres off
+ * the wall (a pipe behind it, a wall out of true) carries on its front. Against one on the wall,
+ * nothing changes.
+ */
+function inLineWith(patch: { x: number; y: number; rotation: number }, mount: Mount, beside: Alignable | undefined, doc: Document, registry: Registry, flipX?: boolean): { x: number; y: number; rotation: number } {
+  const other = beside?.id ? doc.nodes[beside.id] : undefined
+  const theirs = other ? mountOf(other, registry) : null
+  if (other?.type !== 'parametric' || !theirs) return patch
+  const turn = ((((other.rotation ?? 0) - patch.rotation) % 360) + 360) % 360
+  if (Math.min(turn, 360 - turn) > 0.5) return patch
+  const ownBack = applyTransform({ x: 0, y: mount.back ?? 0 }, { ...patch, flipX })
+  const theirBack = applyTransform({ x: 0, y: theirs.back ?? 0 }, { x: other.x, y: other.y, rotation: other.rotation ?? 0, flipX: other.flipX })
+  // Out of the wall: its own +Y, or -Y when it stands out upwards. How far their back is out from ours; never into the wall.
+  const r = (patch.rotation * Math.PI) / 180
+  const sign = mount.out === 'up' ? -1 : 1
+  const across = { x: -Math.sin(r) * sign, y: Math.cos(r) * sign }
+  const out = (theirBack.x - ownBack.x) * across.x + (theirBack.y - ownBack.y) * across.y
+  return out < 0.01 ? patch : { ...patch, x: tidy(patch.x + out * across.x), y: tidy(patch.y + out * across.y) }
 }
 
 /**
@@ -370,20 +394,39 @@ export function placeAgainstWall(
 ): { x: number; y: number; rotation: number } | null {
   const exact = snapMountToWall(doc, containerId, registry, node, p, reach, 0)
   if (!exact) return null
-  const kind = registry.parametric.get(node.kind)
-  const box = kind?.box?.bounds(registry.resolveProps(kind, node.props))
   const gridded = () => (step > 0 ? snapMountToWall(doc, containerId, registry, node, p, reach, step) : exact)
-  if (!box || others.length === 0) return gridded()
+  const moving = others.length > 0 ? boxAt(registry, node, exact) : null
+  if (!moving) return gridded()
   // The object where it would stand, and its box there, to be set against what is beside it.
   const placed = { type: 'parametric', id: '', parent: containerId, order: 'a0', ...node, ...exact } as NodeOf<'parametric'>
+  return moveAgainstWall(doc, containerId, registry, placed, moving, others, { x: 0, y: 0 }, reach, touch, step)?.patch ?? gridded()
+}
+
+/**
+ * Where an object placed away from any wall goes, put down at `at` (its own origin there): against
+ * what is beside it within `touch`, and in line with that, or lined up with what is around within
+ * `reach`, as when it is moved (`alignMove`), so that a unit of an island is set beside the next.
+ * Where nothing is near, or its kind has no box, `at` itself.
+ */
+export function placeBeside(registry: Registry, node: { kind: string; props: Record<string, unknown>; flipX?: boolean; rotation?: number }, at: Vec2, others: Alignable[], reach: number, touch: number): Vec2 {
+  const moving = others.length > 0 ? boxAt(registry, node, { ...at, rotation: node.rotation ?? 0 }) : null
+  if (!moving) return at
+  const fit = alignMove(moving, others, { x: 0, y: 0 }, reach, touch)
+  return { x: tidy(at.x + fit.d.x), y: tidy(at.y + fit.d.y) }
+}
+
+/** The upright box around a parametric object put at `place`, from its kind's box; null when its kind has none. */
+function boxAt(registry: Registry, node: { kind: string; props: Record<string, unknown>; flipX?: boolean }, place: { x: number; y: number; rotation: number }): Alignable | null {
+  const kind = registry.parametric.get(node.kind)
+  const box = kind?.box?.bounds(registry.resolveProps(kind, node.props))
+  if (!box) return null
   const corners = [
     { x: box.left, y: box.top },
     { x: box.right, y: box.top },
     { x: box.right, y: box.bottom },
     { x: box.left, y: box.bottom },
-  ].map((corner) => applyTransform(corner, { ...exact, flipX: node.flipX }))
+  ].map((corner) => applyTransform(corner, { ...place, flipX: node.flipX }))
   const xs = corners.map((c) => c.x)
   const ys = corners.map((c) => c.y)
-  const moving: Alignable = { bounds: { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }, points: [] }
-  return moveAgainstWall(doc, containerId, registry, placed, moving, others, { x: 0, y: 0 }, reach, touch, step)?.patch ?? gridded()
+  return { bounds: { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }, points: [] }
 }

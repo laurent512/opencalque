@@ -518,7 +518,23 @@ export function alignMove(moving: Alignable, others: Alignable[], d: Vec2, reach
     }
     return nearest('touch', touchReach) ?? nearest('line', reach) ?? nearest('space', reach)
   }
-  const [x, y] = [fix('x'), fix('y')]
+  /** Set against `against` along the other axis, in line with it along this one, within `touchReach`: side to same side, or middles. */
+  const inLine = (axis: Axis, against: AlignCandidate | null): AlignCandidate | null => {
+    if (against?.rule !== 'touch') return null
+    let best: AlignCandidate | null = null
+    for (const one of alignCandidates(moving, others, d, axis, reach)) {
+      if (one.rule === 'line' && one.other === against.other && one.own === one.target && one.own !== 'point' && Math.abs(one.change) <= touchReach && (best === null || Math.abs(one.change) < Math.abs(best.change))) best = one
+    }
+    return best
+  }
+  let [x, y] = [fix('x'), fix('y')]
+  // What is set against a neighbour carries on its line, as a unit set beside another carries on
+  // its back and its front, however far it is off within the reach of touching: even when it would
+  // touch something else that way too (a wall a few centimetres behind, along which there is no
+  // line to keep to). Against two things it can be in line with, the nearer decides.
+  const [lineY, lineX] = [inLine('y', x), inLine('x', y)]
+  if (lineY && (!lineX || Math.abs(x!.change) <= Math.abs(y!.change))) y = lineY
+  else if (lineX) x = lineX
   return { d: { x: d.x + (x?.change ?? 0), y: d.y + (y?.change ?? 0) }, x: x !== null, y: y !== null, why: { x, y } }
 }
 
