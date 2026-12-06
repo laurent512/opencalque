@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.15.0 — 2026-12-06
 
 ### New
 - A stair can be built otherwise than as one solid block, in 3D views, sections and elevations: Structure, in its Properties, makes it a sloping slab under its steps (Slab, as thick as Slab thickness says, level under a landing), treads housed between two stringers along its sides (Stringers), treads on one beam under their middle (Centre stringer), or treads fixed into the wall with nothing under them (Cantilevered), the treads then as thick as Tread thickness says. Nosing makes each tread reach past the riser under it, on every kind of stair. Seen from behind, a slab hides the edges of the treads; cut by a section, each part is cut where the line goes through it. The plan is drawn as before, the edges of the treads where their nosings are, and a stair left Solid with no nosing is drawn as it was.
