@@ -386,6 +386,57 @@ test('fills a shape with the colour of its layer, chosen in the colour window, w
   expect((await fill.boundingBox())!.width).toBeGreaterThan(120)
 })
 
+test('steps a line weight from pen to pen with − and + or the arrows, and takes any other weight typed', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const box = (await canvas(page).boundingBox())!
+  await page.keyboard.press('r')
+  await page.mouse.click(box.x + 300, box.y + 300)
+  await page.mouse.click(box.x + 500, box.y + 400)
+  await page.keyboard.press('v')
+  await objectRows(page).first().click()
+  const saved = async () => {
+    const count: number = await page.evaluate(() => (window as any).saves.length)
+    await page.keyboard.press('Control+s')
+    await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(count + 1)
+    return Object.values<any>(JSON.parse(await page.evaluate(() => (window as any).saves.at(-1))).nodes).find((node) => node.type === 'rect')
+  }
+  const weight = page.locator('[data-panel="properties"] .field', { hasText: 'Weight' }).first()
+  const now = weight.locator('.weight-now')
+  await expect(now).toContainText('0.25 mm')
+  await weight.getByRole('button', { name: 'Heavier' }).click()
+  await expect(now).toContainText('0.35 mm')
+  // The arrows on the field step it too, and leave the rectangle where it is.
+  const x = (await saved()).x
+  await now.focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(now).toContainText('0.5 mm')
+  await page.keyboard.press('ArrowLeft')
+  await expect(now).toContainText('0.35 mm')
+  expect((await saved()).x).toBe(x)
+  // The list shows the three pens either side of the weight, and any other weight is typed at its foot.
+  await now.click()
+  await expect(page.locator('.weight-option')).toHaveText(['0.13 mm', '0.18 mm', '0.25 mm', '0.35 mm', '0.5 mm', '0.7 mm', '1 mm'])
+  const other = page.getByRole('textbox', { name: 'Other weight, in mm' })
+  await other.fill('0,42')
+  await other.press('Enter')
+  await expect(page.locator('.weight-menu')).toHaveCount(0)
+  await expect(now).toContainText('0.42 mm')
+  expect((await saved()).style.strokeWidth).toBeCloseTo(1.68)
+  // From a weight of its own, + goes to the next pen beyond it.
+  await weight.getByRole('button', { name: 'Heavier' }).click()
+  await expect(now).toContainText('0.5 mm')
+  await weight.getByRole('button', { name: 'Lighter' }).click()
+  await weight.getByRole('button', { name: 'Lighter' }).click()
+  await expect(now).toContainText('0.25 mm')
+  // The series has no end: past 2 mm it goes on, and the list follows.
+  for (let i = 0; i < 7; i++) await weight.getByRole('button', { name: 'Heavier' }).click()
+  await expect(now).toContainText('2.8 mm')
+  await now.click()
+  await expect(page.locator('.weight-option')).toHaveText(['1 mm', '1.4 mm', '2 mm', '2.8 mm', '4 mm', '5.6 mm', '8 mm'])
+})
+
 test('hatches a shape with a pattern picked from a list showing each by its picture and its name', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)

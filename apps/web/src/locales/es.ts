@@ -1616,4 +1616,12 @@ export const es: Record<string, string> = {
   "Parallel": "Paralelo",
   "Draw parallel to lines rested on": "Dibujar en paralelo a las líneas señaladas",
   "Parallel to lines": "Paralelo a líneas",
+  "Lighter": "Más fino",
+  "Heavier": "Más grueso",
+  "Other": "Otro",
+  "Other weight, in mm": "Otro grosor, en mm",
+  "From {min} to {max} mm": "De {min} a {max} mm",
+  "Apply": "Aplicar",
+  "On this computer": "En este equipo",
+  "Find a font": "Buscar una fuente",
 }

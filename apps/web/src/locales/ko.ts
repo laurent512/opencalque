@@ -1616,4 +1616,12 @@ export const ko: Record<string, string> = {
   "Parallel": "평행",
   "Draw parallel to lines rested on": "포인터를 올린 선에 평행하게 그리기",
   "Parallel to lines": "선에 평행",
+  "Lighter": "더 가늘게",
+  "Heavier": "더 굵게",
+  "Other": "기타",
+  "Other weight, in mm": "다른 두께(mm)",
+  "From {min} to {max} mm": "{min}~{max} mm",
+  "Apply": "적용",
+  "On this computer": "이 컴퓨터",
+  "Find a font": "글꼴 찾기",
 }

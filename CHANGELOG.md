@@ -4,6 +4,14 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- Text can be set in the fonts installed on the computer: the list of fonts, in the bar over a text being typed and in Properties, shows them after Sans-serif, Condensed, Serif and Monospace, under On this computer, each written in its own letters, with a box to find one by its name. The desktop app lists them at once; Chrome and Edge ask first, the first time the list is opened; other browsers keep the four. A PDF prints such a text in the standard font nearest to it (sans-serif, serif or monospace), and a computer without the font draws it in its own sans-serif.
+
+### Improved
+- A line weight can be any thickness: − and + on either side of a weight go to the pen before or after (as do the arrow keys on it), along the pens of technical drawing, which now go on past 0.7 mm (1, 1.4, 2, 2.8, 4, 5.6, 8 mm and further) and below 0.13 (0.09, 0.06); the list of weights shows the three pens either side of the one chosen, and any other weight from 0.05 to 100 mm is typed under Other, at its foot.
+
 ## 2.13.0 — 2026-12-04
 
 ### New

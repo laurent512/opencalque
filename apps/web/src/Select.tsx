@@ -73,6 +73,8 @@ export function Select(props: {
   search?: string
   /** The chosen option's picture and its name, both on the button, where the picture alone would not say enough (a pattern). */
   named?: boolean
+  /** Called as the list opens, in answer to the click or key that opens it (the fonts of the system are asked for then). */
+  onOpen?: () => void
 }) {
   const { value, onChange } = props
   const [open, setOpen] = useState(false)
@@ -95,9 +97,10 @@ export function Select(props: {
   }
   const { closing, style, placed } = useFloating(open, close, button, list)
   // The search box takes the keys once the list is in place (hidden until then, it could not).
+  // A box that comes while the list is open (the fonts of the system, once they are known) takes them too.
   useEffect(() => {
     if (open && placed && props.search) searchBox.current?.focus()
-  }, [open, placed])
+  }, [open, placed, Boolean(props.search)])
   // What is typed changes the list: the keyboard goes to the first of what is left.
   useEffect(() => {
     if (open && props.search) setActive(typed.trim() ? next(-1, 1) : chosen >= 0 ? chosen : next(-1, 1))
@@ -106,6 +109,7 @@ export function Select(props: {
   const show = () => {
     setActive(chosen >= 0 && !all[chosen].disabled ? chosen : next(-1, 1))
     setOpen(true)
+    props.onOpen?.()
   }
   const choose = (index: number) => {
     const option = all[index]

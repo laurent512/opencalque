@@ -6,7 +6,8 @@ import { ColorPanel, swatch } from './ColorChoice'
 import { useShortcutLabel } from './commands'
 import { FLOATING, useFloating } from './floating'
 import { t } from './i18n'
-import { FIELD_NAMES, FONTS, SHEET_FIELDS, TAG_ONLY } from './panels/properties/fields'
+import { FontChoice } from './FontChoice'
+import { FIELD_NAMES, SHEET_FIELDS, TAG_ONLY } from './panels/properties/fields'
 import { Select } from './Select'
 import { useStore } from './store'
 import { SIZE_STEP, useTextFormat, type TextToggle } from './textFormat'
@@ -63,9 +64,6 @@ function SizeField({ size, onSize }: { size: number | null; onSize: (mm: number)
     </label>
   )
 }
-
-/** The font the canvas draws a text in when it names none: the system's. */
-const SYSTEM_FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
 
 /**
  * The colour of the words selected, and a window to change it, which gives the focus back to them
@@ -190,22 +188,7 @@ export function TextFormatBar({ node, box }: { node: NodeOf<'text'>; box: RefObj
       onKeyDown={(e) => e.stopPropagation()}
     >
       {/* Each font shown by letters written in it, named in its list and when the pointer rests on it. */}
-      <Select
-        className="text-format-font"
-        value={node.font ?? ''}
-        aria-label={t('Font')}
-        title={t('Font')}
-        options={FONTS.map((option) => ({
-          value: option.value,
-          label: t(option.label),
-          picture: (
-            <span className="font-sample" aria-hidden style={{ fontFamily: option.value || SYSTEM_FONT }}>
-              Ag
-            </span>
-          ),
-        }))}
-        onChange={(font) => editor.setNode({ font: font === '' ? null : font })}
-      />
+      <FontChoice className="text-format-font" value={node.font ?? ''} aria-label={t('Font')} title={t('Font')} onChange={(font) => editor.setNode({ font: font === '' ? null : font })} />
       <span className="text-format-gap" />
       <BarButton title={t('Smaller text')} command="text.smaller" onClick={() => editor.grow(1 / SIZE_STEP)}>
         <AArrowDown size={16} />
