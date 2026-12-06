@@ -7108,3 +7108,30 @@ body.carrying * {
     padding: 10px 12px;
   }
 }
+
+/* A weight typed in, under the pens of the list of weights (WeightChoice.tsx) */
+.weight-typed {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 4px 6px 0;
+  border-top: 1px solid var(--border);
+}
+
+.weight-typed input {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+
+.weight-typed input:focus {
+  border-color: var(--accent);
+  outline: none;
+}

@@ -1616,4 +1616,9 @@ export const fr: Record<string, string> = {
   "Parallel": "Parallèle",
   "Draw parallel to lines rested on": "Tracer parallèlement aux lignes survolées",
   "Parallel to lines": "Parallèles aux lignes",
+  "On this computer": "Sur cet ordinateur",
+  "Show the fonts of this computer": "Afficher les polices de cet ordinateur",
+  "Find a font": "Chercher une police",
+  "Other": "Autre",
+  "Other weight, in mm": "Autre épaisseur, en mm",
 }

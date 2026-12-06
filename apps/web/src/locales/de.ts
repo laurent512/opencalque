@@ -1616,4 +1616,9 @@ export const de: Record<string, string> = {
   "Parallel": "Parallel",
   "Draw parallel to lines rested on": "Parallel zu überfahrenen Linien zeichnen",
   "Parallel to lines": "Parallel zu Linien",
+  "On this computer": "Auf diesem Computer",
+  "Show the fonts of this computer": "Schriften dieses Computers anzeigen",
+  "Find a font": "Schrift suchen",
+  "Other": "Andere",
+  "Other weight, in mm": "Andere Strichstärke, in mm",
 }

@@ -1616,4 +1616,9 @@ export const tr: Record<string, string> = {
   "Parallel": "Paralel",
   "Draw parallel to lines rested on": "Üzerinde durulan çizgilere paralel çiz",
   "Parallel to lines": "Çizgilere paralel",
+  "On this computer": "Bu bilgisayarda",
+  "Show the fonts of this computer": "Bu bilgisayarın yazı tiplerini göster",
+  "Find a font": "Yazı tipi bul",
+  "Other": "Diğer",
+  "Other weight, in mm": "Diğer kalınlık, mm",
 }

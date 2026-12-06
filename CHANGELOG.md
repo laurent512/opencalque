@@ -4,6 +4,12 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- Texts, dimensions, annotations and grid bubbles can be written in the fonts installed on the computer (#86): they are listed under the generic ones, each in its own letters, with a box to find one. The desktop app lists them at once; a browser that can (Chrome, Edge) lists them once Show the fonts of this computer is chosen and allowed. On a computer without the font, the drawing is drawn in the plain one; a PDF prints it in the nearest of its standard fonts.
+- Any weight of line can be typed in millimetres under the pen sizes (#86), 0.05 to 10 mm, with a comma or a point.
+
 ## 2.13.0 — 2026-12-04
 
 ### New

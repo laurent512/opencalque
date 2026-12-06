@@ -6,7 +6,8 @@ import { ColorPanel, swatch } from './ColorChoice'
 import { useShortcutLabel } from './commands'
 import { FLOATING, useFloating } from './floating'
 import { t } from './i18n'
-import { FIELD_NAMES, FONTS, SHEET_FIELDS, TAG_ONLY } from './panels/properties/fields'
+import { FontSelect } from './FontSelect'
+import { FIELD_NAMES, SHEET_FIELDS, TAG_ONLY } from './panels/properties/fields'
 import { Select } from './Select'
 import { useStore } from './store'
 import { SIZE_STEP, useTextFormat, type TextToggle } from './textFormat'
@@ -190,20 +191,16 @@ export function TextFormatBar({ node, box }: { node: NodeOf<'text'>; box: RefObj
       onKeyDown={(e) => e.stopPropagation()}
     >
       {/* Each font shown by letters written in it, named in its list and when the pointer rests on it. */}
-      <Select
+      <FontSelect
         className="text-format-font"
         value={node.font ?? ''}
         aria-label={t('Font')}
         title={t('Font')}
-        options={FONTS.map((option) => ({
-          value: option.value,
-          label: t(option.label),
-          picture: (
-            <span className="font-sample" aria-hidden style={{ fontFamily: option.value || SYSTEM_FONT }}>
-              Ag
-            </span>
-          ),
-        }))}
+        picture={(family) => (
+          <span className="font-sample" aria-hidden style={{ fontFamily: family || SYSTEM_FONT }}>
+            Ag
+          </span>
+        )}
         onChange={(font) => editor.setNode({ font: font === '' ? null : font })}
       />
       <span className="text-format-gap" />

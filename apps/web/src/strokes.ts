@@ -12,6 +12,17 @@ export const PENS = [0.13, 0.18, 0.25, 0.35, 0.5, 0.7]
 export const penOf = (pixels: number) => Math.round(pixels * PRINT_MM_PER_PIXEL * 100) / 100
 export const pixelsOf = (mm: number) => mm / PRINT_MM_PER_PIXEL
 
+/** The thinnest and thickest weights that can be typed, in printed millimetres. */
+const THINNEST = 0.05
+const THICKEST = 10
+
+/** A weight typed in printed millimetres ("0.4", "0,4 mm"), or null when it is not one. */
+export function typedWeight(text: string): number | null {
+  const mm = Number(text.trim().replace(/\s*mm$/i, '').replace(',', '.'))
+  if (!text.trim() || !Number.isFinite(mm) || mm <= 0) return null
+  return Math.round(Math.min(THICKEST, Math.max(THINNEST, mm)) * 100) / 100
+}
+
 /** The kinds of line: each a name and its pattern of dashes and gaps, in pixels. A solid line has none. */
 export const DASHES: [name: string, pattern: number[] | null][] = [
   [msg('Solid'), null],

@@ -1616,4 +1616,9 @@ export const zh: Record<string, string> = {
   "Parallel": "平行",
   "Draw parallel to lines rested on": "平行于悬停过的线绘制",
   "Parallel to lines": "平行于线",
+  "On this computer": "本机",
+  "Show the fonts of this computer": "显示本机字体",
+  "Find a font": "查找字体",
+  "Other": "其他",
+  "Other weight, in mm": "其他线宽（毫米）",
 }

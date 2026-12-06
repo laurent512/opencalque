@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Check } from 'lucide-react'
 import { FLOATING, useFloating } from './floating'
 import { t } from './i18n'
-import { penOf, PENS, pixelsOf } from './strokes'
+import { penOf, PENS, pixelsOf, typedWeight } from './strokes'
 
 /** How thick a sample is drawn, in pixels: thicker than on the drawing, in proportion, so that the thin pens can be told apart. */
 const sampleWidth = (mm: number) => Math.max(0.6, mm * 5)
@@ -39,6 +39,7 @@ export function WeightChoice(props: {
   compact?: boolean
 }) {
   const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState('')
   const box = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   // Under the field, ending where it ends, or above it when there is no room below; placed once, as it opens.
@@ -66,6 +67,12 @@ export function WeightChoice(props: {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     e.preventDefault()
     const options = [...(menu.current?.querySelectorAll<HTMLButtonElement>('.weight-option') ?? [])]
+    // From the field typed in, up goes to the last pen; down from the last pen goes to the field.
+    if (e.target instanceof HTMLInputElement) {
+      if (e.key === 'ArrowUp') options[options.length - 1]?.focus()
+      return
+    }
+    if (e.key === 'ArrowDown' && document.activeElement === options[options.length - 1]) return menu.current?.querySelector('input')?.focus()
     const at = options.indexOf(document.activeElement as HTMLButtonElement)
     options[Math.max(0, Math.min(options.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus()
   }
@@ -82,6 +89,7 @@ export function WeightChoice(props: {
         aria-expanded={open}
         onClick={() => {
           if (closing.current) return
+          setTyped('')
           setOpen(!open)
         }}
       >
@@ -106,6 +114,18 @@ export function WeightChoice(props: {
                 {pen === mm && <Check size={12} />}
               </button>
             ))}
+            {/* Any other weight, typed (#86). */}
+            <form
+              className="weight-typed"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const mm = typedWeight(typed)
+                if (mm !== null) pick(pixelsOf(mm))
+              }}
+            >
+              <input value={typed} inputMode="decimal" placeholder={t('Other')} aria-label={t('Other weight, in mm')} onChange={(e) => setTyped(e.target.value)} />
+              <span>mm</span>
+            </form>
           </div>,
           document.body,
         )}

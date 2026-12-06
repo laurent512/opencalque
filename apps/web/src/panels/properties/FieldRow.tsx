@@ -14,12 +14,13 @@ import { showPanel } from '../../dock'
 import { WeightChoice } from '../../WeightChoice'
 import { DashPicker, Field, FieldPair, IconButton, OneOf, OpacitySlider, PercentField, PictureRow, ProportionLock, Section, YesNo } from '../../ui'
 import { formatAngle, formatLength } from '../../units'
-import { GEOMETRY, LOOK_SECTIONS, rowName, rowsOf, STROKE, type FieldSpec, type Option } from './fields'
+import { FONTS, GEOMETRY, LOOK_SECTIONS, rowName, rowsOf, STROKE, type FieldSpec, type Option } from './fields'
 import { ListField } from './ListField'
 import { ObjectPicture } from './objectPicture'
 import { StackField } from './StackField'
 import { WallEdges } from './walls'
 import { Select } from '../../Select'
+import { FontSelect } from '../../FontSelect'
 
 /* One field of the Properties panel, for one object or several, and the sections fields are shown in. */
 
@@ -211,8 +212,11 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
         // Chosen as what it prints at; kept in the drawing as pixels of screen.
         <WeightChoice key={node.id} value={mixed ? undefined : (value as number)} mixed={mixed} label={t(field.label)} onPick={(pixels) => commit(pixels ?? undefined)} />
       )}
-      {field.type === 'string' && (
+      {field.type === 'string' && field.options === FONTS && (
         // A style that defines the plain font says so as "sans-serif", which is what no font means here.
+        <FontSelect value={mixed ? 'mixed' : value === 'sans-serif' ? '' : ((value as string | undefined) ?? '')} placeholder={mixed ? t('Mixed') : undefined} onChange={(chosen) => commit(chosen || undefined)} />
+      )}
+      {field.type === 'string' && field.options !== FONTS && (
         <Select
           value={mixed ? 'mixed' : value === 'sans-serif' && !field.options!.some((option) => option.value === value) ? '' : ((value as string | undefined) ?? '')}
           placeholder={mixed ? t('Mixed') : undefined}

@@ -1616,4 +1616,9 @@ export const ja: Record<string, string> = {
   "Parallel": "平行",
   "Draw parallel to lines rested on": "ポインタを置いた線に平行に描く",
   "Parallel to lines": "線に平行",
+  "On this computer": "このコンピューター",
+  "Show the fonts of this computer": "このコンピューターのフォントを表示",
+  "Find a font": "フォントを検索",
+  "Other": "その他",
+  "Other weight, in mm": "その他の太さ (mm)",
 }
