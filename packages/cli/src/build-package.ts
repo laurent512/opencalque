@@ -93,7 +93,7 @@ writeFileSync(
 
 copyFileSync(join(cli, 'README.md'), join(out, 'README.md'))
 copyFileSync(join(root, 'LICENSE'), join(out, 'LICENSE'))
-for (const font of ['NotoSans-Regular.ttf', 'OFL-NotoSans.txt']) copyFileSync(join(root, 'fonts', font), join(out, 'fonts', font))
+for (const font of ['NotoSans', 'NotoSansArabic', 'NotoSansHebrew'].flatMap((name) => [`${name}-Regular.ttf`, `OFL-${name}.txt`])) copyFileSync(join(root, 'fonts', font), join(out, 'fonts', font))
 
 // The licences of the packages of others the bundle holds, as `pnpm notices` writes them for the app.
 const PACKAGE = /^(.*[\\/]node_modules[\\/](?:@[^\\/]+[\\/])?[^\\/]+)[\\/]/
@@ -117,8 +117,9 @@ writeFileSync(
   join(out, 'THIRD-PARTY-NOTICES.txt'),
   [
     'OpenCalque is free software under the MIT licence (LICENSE). dist/cli.js includes the following',
-    'software by others, each under its own licence, and fonts/ holds Noto Sans, under the SIL Open',
-    'Font Licence (fonts/OFL-NotoSans.txt). @resvg/resvg-js is installed beside it, under its own.',
+    'software by others, each under its own licence, and fonts/ holds Noto Sans, Noto Sans Arabic and',
+    'Noto Sans Hebrew, under the SIL Open Font Licence (fonts/OFL-*.txt). @resvg/resvg-js is installed',
+    'beside it, under its own.',
     '',
     ...entries.map(({ text }) => text),
   ]

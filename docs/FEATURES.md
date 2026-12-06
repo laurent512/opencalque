@@ -120,7 +120,7 @@ Last updated: 2026-11-11 (after 1.8.0).
 - A fault in one panel leaves the rest of the window working, and the drawing can always be saved.
 - English, French, Spanish, German, Chinese, Japanese, Korean and Turkish.
 - Files are readable JSON with a published schema; a command-line tool creates, validates, edits and exports drawings.
-- Export to PDF at true scale (one page per paper, with a title block), to SVG, to PNG (2000 to 8000 pixels wide) and to DXF. Chinese, Japanese, Korean, Greek, Cyrillic and Central European text prints in the PDF, in fonts shipped with the app, only the glyphs used embedded.
+- Export to PDF at true scale (one page per paper, with a title block), to SVG, to PNG (2000 to 8000 pixels wide) and to DXF. Chinese, Japanese, Korean, Greek, Cyrillic, Central European, Arabic (shaped, Persian and Urdu included) and Hebrew text prints in the PDF, in fonts shipped with the app, only the glyphs used embedded, right-to-left lines in the order they read (asked for in #85).
 
 ## 2. The next ten big features
 

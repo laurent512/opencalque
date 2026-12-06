@@ -7,6 +7,7 @@ import { HELVETICA_WIDTHS, PRINT_MM_PER_PIXEL, pictureTiles, printedPrims, runLo
 import type { Registry } from './registry'
 import { buildScene, paintOrder, printedScene, type PaintStep } from './scene'
 import type { Document, NodeOf } from './schema'
+import { hasRtl, visualRuns } from './rtl'
 import { readTrueType, type TrueTypeFont } from './truetype'
 
 /**
@@ -185,7 +186,9 @@ function pageContent(doc: Document, paper: Paper, registry: Registry, resources:
       const embed = !printable(prim.text) && resources.fonts.length > 0
       // Each run (all the text, when it has none set apart): how it is set, then shown, and how
       // wide it comes out. Runs follow one another in one text object, as words do.
-      const pieces = textRuns(prim).map((run) => {
+      // A line in Arabic or Hebrew, shaped and put in the order it shows: the fonts draw letters one by one, left to right.
+      const ordered = embed && hasRtl(prim.text) ? visualRuns(textRuns(prim)) : textRuns(prim)
+      const pieces = ordered.map((run) => {
         const look = runLook(prim, run)
         const size = look.size * perMm
         const ink = run.color === undefined ? base : (parseColor(run.color) ?? base)
@@ -340,14 +343,16 @@ export function pdfFontCharacters(doc: Document, registry: Registry, paperIds?: 
 
 /**
  * The fonts the app ships (`fonts/<name>-Regular.ttf`) that a PDF of these characters tries, in
- * order. Chinese, Japanese and Korean share many characters but draw them differently, so the
+ * order: Arabic and Hebrew each in a font of its own, loaded only for a text that has them. Chinese, Japanese and Korean share many characters but draw them differently, so the
  * text's language decides which comes first: Japanese when it has kana or the interface is in
  * Japanese, Korean when it has Hangul or the interface is in Korean, Chinese otherwise.
  */
 export function pdfFontNames(characters: string[], language?: string): string[] {
   const japanese = language === 'ja' || characters.some((char) => /[぀-ヿ]/.test(char))
   const korean = language === 'ko' || characters.some((char) => /[ᄀ-ᇿ㄰-㆏ꥠ-꥿가-퟿]/.test(char))
-  return ['NotoSans', ...(japanese ? ['NotoSansJP'] : []), ...(korean ? ['NotoSansKR'] : []), 'NotoSansSC']
+  const arabic = characters.some((char) => /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻾]/.test(char))
+  const hebrew = characters.some((char) => /[֐-׿יִ-ﭏ]/.test(char))
+  return ['NotoSans', ...(arabic ? ['NotoSansArabic'] : []), ...(hebrew ? ['NotoSansHebrew'] : []), ...(japanese ? ['NotoSansJP'] : []), ...(korean ? ['NotoSansKR'] : []), 'NotoSansSC']
 }
 
 export interface PdfOptions {

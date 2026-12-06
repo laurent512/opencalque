@@ -7,6 +7,8 @@ import { pdfFontNames, readTrueType } from '@opencalque/core'
  */
 const FONTS: Record<string, () => Promise<{ default: string }>> = {
   NotoSans: () => import('../../../fonts/NotoSans-Regular.ttf?inline'),
+  NotoSansArabic: () => import('../../../fonts/NotoSansArabic-Regular.ttf?inline'),
+  NotoSansHebrew: () => import('../../../fonts/NotoSansHebrew-Regular.ttf?inline'),
   NotoSansSC: () => import('../../../fonts/NotoSansSC-Regular.ttf?inline'),
   NotoSansJP: () => import('../../../fonts/NotoSansJP-Regular.ttf?inline'),
   NotoSansKR: () => import('../../../fonts/NotoSansKR-Regular.ttf?inline'),

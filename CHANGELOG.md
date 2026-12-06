@@ -13,6 +13,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - A line weight can be any thickness: − and + on either side of a weight go to the pen before or after (as do the arrow keys on it), along the pens of technical drawing, which now go on past 0.7 mm (1, 1.4, 2, 2.8, 4, 5.6, 8 mm and further) and below 0.13 (0.09, 0.06); the list of weights shows the three pens either side of the one chosen, and any other weight from 0.05 to 100 mm is typed under Other, at its foot.
 
 ### Fixed
+- Arabic and Hebrew print in PDFs as they show on the plan: the letters of Arabic (and of Persian and Urdu) joined in the forms their neighbours ask for, lam and alef as one sign, each line read right to left, with numbers, words in Latin letters and the brackets in it where they belong. They came out as empty boxes. The fonts that print them come with the app, and the web editor downloads them the first time a PDF needs them. Vowel marks are printed over their letter but not placed as finely as on screen.
 - A stair that goes down (Goes: Down) is drawn on the plan from the floor it is on: its walking line starts at its top, with the dot, and its arrow points down to its foot, and its steps are numbered from the top. It was drawn as a stair going up, whichever way it went.
 
 ## 2.13.0 — 2026-12-04

@@ -199,7 +199,7 @@ async function main(): Promise<void> {
       // Letters the standard PDF fonts lack are printed in the fonts the app ships; Chinese
       // characters in their Japanese or Korean forms when the drawing has kana or Hangul.
       const characters = pdfFontCharacters(doc, registry)
-      // The package on npm carries only Noto Sans (fonts.ts): without the others, those letters are left out.
+      // The package on npm carries Noto Sans, Arabic and Hebrew, not the fonts of Chinese, Japanese and Korean (fonts.ts): without them, those letters are left out.
       const files = characters.length === 0 ? [] : pdfFontNames(characters).map((name) => join(FONTS, `${name}-Regular.ttf`))
       // NotoSansSC is asked for whenever Noto Sans might lack a letter; only Chinese, Japanese and Korean need it.
       const asian = characters.some((char) => /[⺀-鿿가-힯豈-﫿＀-￯]/.test(char))
