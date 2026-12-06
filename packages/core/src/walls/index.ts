@@ -18,7 +18,7 @@ export { hostWall, openingMeasured, openingSpan, snapOpeningToWall, wallOpenings
 export { bentOpening, bendPoint, openingBend, type Bend } from './bend'
 export { wallsIn } from './spatial'
 export { mountFollowOps, openingFollowOps } from './follow'
-export { faceStretch, fixedOnWall, heightAboveFloor, heightInPlace, heightOf, mountAt, mountedOn, mountOf, moveAgainstWall, propsInPlace, snapMountToWall, wallMounted, type AgainstWall, type Mounting } from './mount'
+export { faceStretch, fixedOnWall, heightAboveFloor, heightInPlace, heightOf, mountAt, mountedOn, mountOf, moveAgainstWall, placeAgainstWall, propsInPlace, snapMountToWall, wallMounted, type AgainstWall, type Mounting } from './mount'
 export { endLineOps, endLineShown, endLineUsual, readWallAndNear, wallEdgeLines, wallOutline, wallOutlineRuns, wallParts, wallPolygons, wallSeams, withEdge, type WallPiece, type WallParts } from './outline'
 export type { Stop } from './joints'
 export { materialSeams } from './seams'

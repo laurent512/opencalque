@@ -318,14 +318,18 @@ export function moveAgainstWall(
   const b = moving.bounds
   const half = { x: (b.maxX - b.minX) / 2, y: (b.maxY - b.minY) / 2 }
   const middle = { x: (b.minX + b.maxX) / 2 + d.x, y: (b.minY + b.maxY) / 2 + d.y }
-  let patch = snapMountToWall(doc, containerId, registry, node, middle, reach, step, half)
+  // Where the pointer has it, exactly: what is beside it is looked for from there, and the grid
+  // has its say only where nothing is (rounded first, a unit could stay a part of a step short of
+  // its neighbour at every place the grid allowed, past reach of it).
+  let patch = snapMountToWall(doc, containerId, registry, node, middle, reach, 0, half)
   if (!patch) return null
+  const gridded = step > 0 ? snapMountToWall(doc, containerId, registry, node, middle, reach, step, half) : null
   // Along the wall, its own X: lined up along X or Y when the wall is within a few degrees of level
   // or upright, as walls traced from a scan are (one 0.00003° off level once stopped it all).
   const r = (patch.rotation * Math.PI) / 180
   const way = { x: Math.cos(r), y: Math.sin(r) }
   const axis = Math.abs(way.y) <= NEARLY_LEVEL ? 'x' : Math.abs(way.x) <= NEARLY_LEVEL ? 'y' : null
-  if (!axis) return { patch, why: null, row: [] }
+  if (!axis) return { patch: gridded ?? patch, why: null, row: [] }
   // Its box where it now stands: the middle of its box carried along with it, as wide as it was deep when turned a quarter.
   const own = inverseTransform({ x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 }, { x: node.x, y: node.y, rotation: node.rotation ?? 0, flipX: node.flipX })
   const there = applyTransform(own, { ...patch, flipX: node.flipX })
@@ -341,5 +345,45 @@ export function moveAgainstWall(
   const why = wallStop(doc, placed, row, axis, way) ?? alignMove(placed, row, { x: 0, y: 0 }, 0, touch).why[axis]
   // Slid along the wall by as much as it takes along the axis, so that it stays on a face a little off level.
   if (why && why.rule === 'touch') patch = { ...patch, x: tidy(patch.x + (why.change / way[axis]) * way.x), y: tidy(patch.y + (why.change / way[axis]) * way.y) }
+  else if (gridded) patch = gridded
   return { patch, why: why?.rule === 'touch' ? why : null, row }
+}
+
+/**
+ * Where an object that goes against walls goes as it is placed (from the library, at the pointer
+ * `p`): against the wall the pointer is within `reach` of, its middle under the pointer, then, as
+ * when it is moved (`moveAgainstWall`), along the wall against a unit or a wall beside it within
+ * `touch`, else by the grid's `step`. So a unit placed beside another ends up against it. `others`
+ * is what is around (`alignables`); none, and it only goes on the wall. Null when no wall is near,
+ * or the kind goes against none.
+ */
+export function placeAgainstWall(
+  doc: Document,
+  containerId: string,
+  registry: Registry,
+  node: { kind: string; props: Record<string, unknown>; flipX?: boolean; rotation?: number },
+  p: Vec2,
+  others: Alignable[],
+  reach: number,
+  touch: number,
+  step: number,
+): { x: number; y: number; rotation: number } | null {
+  const exact = snapMountToWall(doc, containerId, registry, node, p, reach, 0)
+  if (!exact) return null
+  const kind = registry.parametric.get(node.kind)
+  const box = kind?.box?.bounds(registry.resolveProps(kind, node.props))
+  const gridded = () => (step > 0 ? snapMountToWall(doc, containerId, registry, node, p, reach, step) : exact)
+  if (!box || others.length === 0) return gridded()
+  // The object where it would stand, and its box there, to be set against what is beside it.
+  const placed = { type: 'parametric', id: '', parent: containerId, order: 'a0', ...node, ...exact } as NodeOf<'parametric'>
+  const corners = [
+    { x: box.left, y: box.top },
+    { x: box.right, y: box.top },
+    { x: box.right, y: box.bottom },
+    { x: box.left, y: box.bottom },
+  ].map((corner) => applyTransform(corner, { ...exact, flipX: node.flipX }))
+  const xs = corners.map((c) => c.x)
+  const ys = corners.map((c) => c.y)
+  const moving: Alignable = { bounds: { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }, points: [] }
+  return moveAgainstWall(doc, containerId, registry, placed, moving, others, { x: 0, y: 0 }, reach, touch, step)?.patch ?? gridded()
 }

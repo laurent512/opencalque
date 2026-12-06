@@ -1,4 +1,4 @@
-import { canSplit, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, rootOf, outerFaces, outerSide, roomAt, roomFaces, roomViews, snapMountToWall, snapOpeningToWall, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
+import { alignables, canSplit, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, rootOf, outerFaces, outerSide, placeAgainstWall, roomAt, roomFaces, roomViews, snapOpeningToWall, type Alignable, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
 import { libraryOps, paintLook, pickMaterial, pickStyle } from '../../actions'
 import { floorAt, showEyedropped } from '../../materialDrag'
 import { toast } from '../../windows'
@@ -8,11 +8,12 @@ import { t } from '../../i18n'
 import { apply, cancel, commit, layerHere, preview, select, setTool, useStore, type Placing } from '../../store'
 import { guessedSite, newSunMoment } from '../../site'
 import { formatLength, unit } from '../../units'
+import { usePrefs } from '../../prefs'
 import { gridStep } from '../../view'
 import { snap } from '../aim'
 import { pointedAt } from '../picking'
 import type { SizeLabel } from '../draw'
-import { MOUNT_REACH, TWO_POINT, type Keys } from '../gesture'
+import { MOUNT_REACH, TOUCH_REACH, TWO_POINT, type Keys } from '../gesture'
 import { get, type Canvas, type Move, type Press } from '../runtime'
 import { offsetHover } from './offset'
 import { extendHover, filletHover } from './fit'
@@ -32,6 +33,21 @@ function materialUnder(c: Canvas, world: Vec2): Extract<Node, { type: 'wall' | '
   const source = hitTest(c.scene, world, 5 / get().view.zoom)
   const node = source && (source.node.type === 'wall' || source.node.type === 'room') ? source.node : floorAt(c.scene, world, get().doc, new Map())?.node
   return node && (node.type === 'wall' || node.type === 'room') ? node : undefined
+}
+
+
+/**
+ * What an object being placed against a wall can be set against (`placeAgainstWall`): what is
+ * drawn, as the canvas has it, worked out again only when the drawing changes, not as the object
+ * being placed is shown where it would go (it is left out); nothing while snapping to objects is off.
+ */
+let around: { doc: Document; others: Alignable[] } | null = null
+function aroundPlaced(c: Canvas): Alignable[] {
+  if (!usePrefs.getState().snapToObjects) return []
+  const { base, doc } = get()
+  const before = base ?? doc
+  if (around?.doc !== before) around = { doc: before, others: alignables(c.snappable, before, registry, new Set([c.placed])).others }
+  return around.others
 }
 
 export const eyedropperDown: Press = (c, _e, _at, world) => {
@@ -281,7 +297,7 @@ export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
     const onWall =
       placed && !e.altKey
         ? (snapOpeningToWall(s.base ?? s.doc, s.scope, registry, placed, world, 10 / s.view.zoom, gridStep(s.view.zoom, s.doc.settings?.grid)) ??
-          snapMountToWall(s.base ?? s.doc, s.scope, registry, placed, world, MOUNT_REACH / s.view.zoom, gridStep(s.view.zoom, s.doc.settings?.grid)))
+          placeAgainstWall(s.base ?? s.doc, s.scope, registry, { ...placed, rotation: s.placingRotation }, world, aroundPlaced(c), MOUNT_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom, gridStep(s.view.zoom, s.doc.settings?.grid)))
         : null
     if (onWall) out.marker = null
     // A library's component comes in with its first placement, in the same step.
