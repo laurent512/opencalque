@@ -693,6 +693,17 @@ function forTheField(e: KeyboardEvent): boolean {
   return field.type !== 'range' || SLIDER_KEYS.includes(e.key)
 }
 
+/**
+ * Whether a key reaches a command that works in a text field (`global`) while one is being typed in:
+ * one held with Ctrl or Cmd, or a function key. Any other is for the field, even when the user gave
+ * it to such a command (a panel shown with S still lets S be typed); so is a key typed with AltGr,
+ * which comes as Ctrl+Alt.
+ */
+function reachesFromField(e: KeyboardEvent): boolean {
+  if (e.getModifierState?.('AltGraph')) return false
+  return e.ctrlKey || e.metaKey || /^F\d+$/.test(e.key)
+}
+
 /** The command a key press runs, if any: one bound to it that applies now. */
 export function commandFor(e: KeyboardEvent): Command | null {
   const { overrides, paletteOpen } = useCommands.getState()
@@ -700,6 +711,7 @@ export function commandFor(e: KeyboardEvent): Command | null {
   const key = eventKey(e)
   if (!key) return null
   const typing = forTheField(e)
+  if (typing && !reachesFromField(e)) return null
   return allCommands().find((c) => keysOf(c, overrides).includes(key) && (!typing || c.global) && (c.when?.() ?? true)) ?? null
 }
 

@@ -2954,3 +2954,28 @@ test('a percentage is set with a slider or typed, and stays between 0 and 100', 
   await page.keyboard.press('Control+z')
   await expect(typed).toHaveValue('0')
 })
+
+test('types a key given to a panel into a field, which still takes Ctrl with a key for the commands that work there', async ({ page }) => {
+  // A panel shown and hidden with S, as a user may set it.
+  await page.addInitScript(() => localStorage.setItem('opencalque.shortcuts', JSON.stringify({ 'view.panel.properties': ['S'] })))
+  await startWith(page)
+  await openEditor(page)
+  const properties = page.locator('[data-panel="properties"]')
+  await expect(properties).toBeVisible()
+  // Out of a field, the key is the panel's.
+  await page.keyboard.press('s')
+  await expect(properties).toHaveCount(0)
+  await page.keyboard.press('s')
+  await expect(properties).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+K')
+  await page.keyboard.type('Object library')
+  await page.keyboard.press('Enter')
+  const search = page.getByPlaceholder('Search every object and component…')
+  await expect(search).toBeFocused()
+  await page.keyboard.type('shelves')
+  await expect(search).toHaveValue('shelves')
+  await expect(properties).toBeVisible()
+  // Ctrl with a key still reaches a command that works in a field.
+  await page.keyboard.press('ControlOrMeta+J')
+  await expect(page.locator('[data-panel="assistant"]')).toBeVisible()
+})
