@@ -845,6 +845,8 @@ export const fr: Record<string, string> = {
   "On the line": "Sur la ligne",
   "Curved: radius {radius}, {length} round the curve. Set Curve to 0 to straighten it.": "Courbe : rayon {radius}, {length} le long de la courbe. Mettez Courbure à 0 pour le redresser.",
   "Snap to existing objects, and line up what is moved with them": "Aimanter aux objets existants et aligner sur eux ce qui est déplacé",
+  "turns off Ortho, which holds it level or upright": "désactive Ortho, qui la maintient horizontale ou verticale",
+  "Ortho holds it level or upright (View › Snapping)": "Ortho la maintient horizontale ou verticale (Affichage › Aimantation)",
   "holds it upright or level": "la maintient verticale ou horizontale",
   "Keep what is being drawn or dragged level": "Garder à l’horizontale ce qui est tracé ou déplacé",
   "Keep what is being drawn or dragged upright": "Garder à la verticale ce qui est tracé ou déplacé",

@@ -4,6 +4,12 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Improved
+- Ortho is switched on and off with snapping: it is the last line of the list the magnet opens at the bottom right (and of View › Snapping), with an icon of its own, a level and an upright line crossing, and the magnet stays lit while it is on, even with snapping off. Its button of four arrows in the view settings, and View › Ortho, are gone; `F8` still switches it.
+- While Ortho holds a wall, a line, a dimension or a move level or upright, the hint bar at the bottom says so, with the key that turns it off (`F8`). Ortho stays on from one session to the next and Alt does not let it go, so a wall that would only go level or upright, with snapping off, was hard to explain.
+
 ## 2.15.0 — 2026-12-06
 
 ### New

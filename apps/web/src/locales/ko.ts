@@ -845,6 +845,8 @@ export const ko: Record<string, string> = {
   "On the line": "근처점",
   "Curved: radius {radius}, {length} round the curve. Set Curve to 0 to straighten it.": "곡선: 반지름 {radius}, 곡선 길이 {length}. 휨을 0으로 하면 곧게 펴집니다.",
   "Snap to existing objects, and line up what is moved with them": "기존 객체에 스냅하고, 옮기는 것을 그 객체들에 맞춰 정렬",
+  "turns off Ortho, which holds it level or upright": "직교 모드 끄기 (수평 또는 수직으로 고정 중)",
+  "Ortho holds it level or upright (View › Snapping)": "직교 모드로 수평 또는 수직 고정 중 (보기 › 스냅)",
   "holds it upright or level": "수직 또는 수평으로 고정",
   "Keep what is being drawn or dragged level": "그리거나 끄는 것을 수평으로 유지",
   "Keep what is being drawn or dragged upright": "그리거나 끄는 것을 수직으로 유지",

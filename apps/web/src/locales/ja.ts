@@ -845,6 +845,8 @@ export const ja: Record<string, string> = {
   "On the line": "線上",
   "Curved: radius {radius}, {length} round the curve. Set Curve to 0 to straighten it.": "曲線：半径 {radius}、弧長 {length}。「曲がり」を 0 にするとまっすぐになります。",
   "Snap to existing objects, and line up what is moved with them": "既存のオブジェクトにスナップし、移動するものをそれに揃える",
+  "turns off Ortho, which holds it level or upright": "直交モードをオフにする（水平または垂直に固定中）",
+  "Ortho holds it level or upright (View › Snapping)": "直交モードで水平または垂直に固定中（表示 › スナップ）",
   "holds it upright or level": "垂直または水平に固定",
   "Keep what is being drawn or dragged level": "描画中・ドラッグ中のものを水平に保つ",
   "Keep what is being drawn or dragged upright": "描画中・ドラッグ中のものを垂直に保つ",

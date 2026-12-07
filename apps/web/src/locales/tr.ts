@@ -845,6 +845,8 @@ export const tr: Record<string, string> = {
   "On the line": "Çizgi üzerinde",
   "Curved: radius {radius}, {length} round the curve. Set Curve to 0 to straighten it.": "Eğri: yarıçap {radius}, eğri boyunca {length}. Düzeltmek için Eğri'yi 0 yapın.",
   "Snap to existing objects, and line up what is moved with them": "Var olan nesnelere yakala ve taşınanı onlarla hizala",
+  "turns off Ortho, which holds it level or upright": "yatay veya dikey tutan Orto'yu kapatır",
+  "Ortho holds it level or upright (View › Snapping)": "Orto yatay veya dikey tutuyor (Görünüm › Yakalama)",
   "holds it upright or level": "dikey veya yatay tutar",
   "Keep what is being drawn or dragged level": "Çizilen veya sürükleneni yatay tut",
   "Keep what is being drawn or dragged upright": "Çizilen veya sürükleneni dikey tut",

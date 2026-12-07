@@ -2012,7 +2012,7 @@ body.scrubbing .quick-field input[title] {
   width: 16px;
 }
 
-/* Taller than the bar in one column: in two, the switches for the grid and for objects side by side above the kinds. */
+/* Taller than the bar in one column: in two, the switches for the grid and for objects side by side above the kinds, and Ortho below them. */
 .view-snaps-list.wide {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2028,6 +2028,11 @@ body.scrubbing .quick-field input[title] {
 
 .view-snaps-list.wide > .snap-kind {
   order: 2;
+}
+
+/* Ortho, after the kinds, across the list's foot. */
+.view-snaps-list.wide > .snap-last {
+  order: 3;
 }
 
 .view-snaps-list.wide .snap-kind .menu-icon {

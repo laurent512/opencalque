@@ -30,7 +30,6 @@ import {
   BringToFront,
   AlignVerticalSpaceAround,
   Grid3x3,
-  Move,
   Plus,
   SlidersHorizontal,
 } from 'lucide-react'
@@ -48,6 +47,7 @@ import { ICONS, isTool, SEPARATOR, shownTool, tidyToolbar, type ButtonTool } fro
 import { TextEditor } from './TextEditor'
 import { ViewFrames } from './perspective/ViewFrames'
 import { ElevationLabels } from './canvas/ElevationLabels'
+import { HELD_BY_ORTHO } from './canvas/gesture'
 import { ClearanceEditor } from './ClearanceEditor'
 import { IconButton, labelOf, TypeIcon } from './ui'
 import { useWindows } from './windows'
@@ -304,6 +304,8 @@ function Hints() {
   // Kept as the Properties panel keeps them, Shift setting them apart; else Shift keeps them.
   const keepProportions = usePrefs((p) => p.keepProportions)
   const dimensionsInLine = usePrefs((p) => p.dimensionMode === 'line')
+  const ortho = usePrefs((p) => p.ortho)
+  const orthoKey = useShortcutLabel('view.toggleOrtho')
   // A stair is resized by such a frame too, but rounds what it is given (to whole steps), and has no proportions to keep.
   const stretchy = useStore((s) => {
     const node = s.tool === 'select' && s.selection.length === 1 ? s.doc.nodes[s.selection[0]] : undefined
@@ -334,6 +336,13 @@ function Hints() {
   else if (boxed) hints = [['', t('Drag the middle of a side to change one size, a corner to change both')], ['', t('the knob above turns it')]]
   else if (dragging) hints = walls ? [['', t('Joined walls stretch to stay joined')], ['↑ ←', t('holds it upright or level')], ['Alt', t('moves it alone, off the grid')]] : [['Shift', t('keeps an end on its own line, or level, upright or at 45° with its other end')], ['↑ ←', t('holds it upright or level')], ['Alt', t('ignores the grid and snapping')]]
   else hints = hintsFor(tool, step, opening, selected, flips, mounted, view, dimensionsInLine)
+  // Ortho stays on from one session to the next, and Alt does not let it go: while it holds what
+  // is drawn or dragged, it is said, after the next thing to do, with the key that turns it off.
+  if (ortho && !typing && (dragging ? !face : step > 0 && HELD_BY_ORTHO.includes(tool))) {
+    const at = hints.length > 0 && !hints[0][0] ? 1 : 0
+    const said: Hint = orthoKey ? [orthoKey, t('turns off Ortho, which holds it level or upright')] : ['', t('Ortho holds it level or upright (View › Snapping)')]
+    hints = [...hints.slice(0, at), said, ...hints.slice(at)]
+  }
   // With nothing else to say, inside a component: what its space is.
   if (hints.length === 0 && inside) hints = [['', t(inside)]]
   if (hints.length === 0 || browsing) return null
@@ -399,7 +408,6 @@ function Toolbar() {
 /** The view settings the view bar switches on and off, each by the command that does it elsewhere. */
 const VIEW_TOGGLES: [command: string, title: string, pref: keyof Prefs, icon: LucideIcon][] = [
   ['view.toggleGrid', msg('Show grid'), 'showGrid', Grid3x3],
-  ['view.toggleOrtho', msg('Ortho'), 'ortho', Move],
   ['view.toggleClearances', msg('Show temporary dimensions'), 'showClearances', RulerDimensionLine],
 ]
 

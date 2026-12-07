@@ -845,6 +845,8 @@ export const de: Record<string, string> = {
   "On the line": "Auf der Linie",
   "Curved: radius {radius}, {length} round the curve. Set Curve to 0 to straighten it.": "Gekrümmt: Radius {radius}, {length} entlang der Krümmung. Setzen Sie Krümmung auf 0, um sie zu begradigen.",
   "Snap to existing objects, and line up what is moved with them": "An vorhandenen Objekten einrasten und Verschobenes an ihnen ausrichten",
+  "turns off Ortho, which holds it level or upright": "schaltet Ortho aus, das sie waagerecht oder senkrecht hält",
+  "Ortho holds it level or upright (View › Snapping)": "Ortho hält sie waagerecht oder senkrecht (Ansicht › Fangen)",
   "holds it upright or level": "hält sie senkrecht oder waagerecht",
   "Keep what is being drawn or dragged level": "Gezeichnetes oder Gezogenes waagerecht halten",
   "Keep what is being drawn or dragged upright": "Gezeichnetes oder Gezogenes senkrecht halten",

@@ -845,6 +845,8 @@ export const zh: Record<string, string> = {
   "On the line": "线上",
   "Curved: radius {radius}, {length} round the curve. Set Curve to 0 to straighten it.": "弧形：半径 {radius}，弧长 {length}。将“弧度”设为 0 可将其拉直。",
   "Snap to existing objects, and line up what is moved with them": "捕捉到现有对象，并将移动的对象与之对齐",
+  "turns off Ortho, which holds it level or upright": "关闭正交（正保持水平或竖直）",
+  "Ortho holds it level or upright (View › Snapping)": "正交保持水平或竖直（视图 › 捕捉）",
   "holds it upright or level": "保持竖直或水平",
   "Keep what is being drawn or dragged level": "使正在绘制或拖动的内容保持水平",
   "Keep what is being drawn or dragged upright": "使正在绘制或拖动的内容保持竖直",

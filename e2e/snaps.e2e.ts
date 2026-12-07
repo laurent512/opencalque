@@ -128,4 +128,14 @@ test('snapping, to the grid and each kind of object snap, is switched on and off
   // Nothing snapping at all: the magnet goes out.
   await list.getByRole('menuitemcheckbox', { name: 'Snap to objects' }).click()
   await expect(magnet).toHaveAttribute('aria-pressed', 'false')
+  // Ortho is the last of the list: on, it lights the magnet again, snapping still off, as it holds the pointer too.
+  const ortho = list.getByRole('menuitemcheckbox', { name: 'Ortho' })
+  await expect(ortho).toHaveAttribute('aria-checked', 'false')
+  await ortho.click()
+  await expect(ortho).toHaveAttribute('aria-checked', 'true')
+  await expect(magnet).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(prefs).toMatchObject({ ortho: true, snapToGrid: false, snapToObjects: false })
+  await page.screenshot({ path: test.info().outputPath('ortho.png') })
+  // Nor is it a button of the view bar any more.
+  await expect(page.locator('.view-more').getByRole('button', { name: /^Ortho/ })).toHaveCount(0)
 })

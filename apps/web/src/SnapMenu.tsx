@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Check, Crosshair, Magnet, type LucideIcon } from 'lucide-react'
 import { SNAP_KINDS, type SnapKind } from '@opencalque/core'
 import { allCommands, execute } from './commands'
 import { t } from './i18n'
-import { SnapAligned, SnapCentre, SnapCrossing, SnapEdge, SnapExtension, SnapGrid, SnapMiddle, SnapParallel, SnapPerpendicular, SnapPoint, SnapQuadrant, SnapTangent } from './icons'
+import { Ortho, SnapAligned, SnapCentre, SnapCrossing, SnapEdge, SnapExtension, SnapGrid, SnapMiddle, SnapParallel, SnapPerpendicular, SnapPoint, SnapQuadrant, SnapTangent } from './icons'
 import { usePrefs } from './prefs'
 import { snapCommand } from './snaps'
 import { IconButton } from './ui'
@@ -11,7 +11,8 @@ import { IconButton } from './ui'
 /*
  * Snapping, in one place: the magnet of the view bar, and View › Snapping in the menu bar, both
  * open the same list. The grid is one thing the pointer holds to, objects another, and under
- * objects each kind of object snap, each with the sign the canvas shows for it.
+ * objects each kind of object snap, each with the sign the canvas shows for it; last, Ortho (F8),
+ * which holds what is drawn or dragged level or upright.
  */
 
 const SNAP_ICONS: Record<SnapKind, LucideIcon> = {
@@ -28,12 +29,14 @@ const SNAP_ICONS: Record<SnapKind, LucideIcon> = {
   aligned: SnapAligned,
 }
 
-/** The lines of the list: the command each switches, its icon, and whether it is a kind of object snap. */
-const ROWS: ({ command: string; icon: LucideIcon; kind?: boolean } | null)[] = [
+/** The lines of the list: the command each switches, its icon, whether it is a kind of object snap, and whether it comes after them, set apart. */
+const ROWS: ({ command: string; icon: LucideIcon; kind?: boolean; last?: boolean } | null)[] = [
   { command: 'view.toggleSnapGrid', icon: SnapGrid },
   null,
   { command: 'view.toggleSnapObjects', icon: Crosshair },
   ...SNAP_KINDS.map((kind) => ({ command: snapCommand(kind), icon: SNAP_ICONS[kind], kind: true })),
+  // Not a snap, but it holds the pointer too: here it is seen where snapping is switched off, and stays on when it is.
+  { command: 'view.toggleOrtho', icon: Ortho, last: true },
 ]
 
 /**
@@ -53,11 +56,14 @@ export function SnapList() {
         const on = command.checked?.() ?? false
         const Icon = row.icon
         return (
-          <button key={row.command} role="menuitemcheckbox" aria-checked={on} className={`snap-row${row.kind ? ' snap-kind' : ''}${row.kind && !snapToObjects ? ' faint' : ''}`} onClick={() => execute(command)}>
-            <span className="menu-check">{on && <Check size={12} />}</span>
-            <Icon size={16} className="menu-icon" />
-            <span className="menu-title">{t(command.short ?? command.title)}</span>
-          </button>
+          <Fragment key={row.command}>
+            {row.last && <hr className="snap-last" />}
+            <button role="menuitemcheckbox" aria-checked={on} className={`snap-row${row.kind ? ' snap-kind' : ''}${row.last ? ' snap-last' : ''}${row.kind && !snapToObjects ? ' faint' : ''}`} onClick={() => execute(command)}>
+              <span className="menu-check">{on && <Check size={12} />}</span>
+              <Icon size={16} className="menu-icon" />
+              <span className="menu-title">{t(command.short ?? command.title)}</span>
+            </button>
+          </Fragment>
         )
       })}
     </>
@@ -80,7 +86,7 @@ export function SnapMenu() {
   const box = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const leaving = useRef<number | undefined>(undefined)
-  const snapping = usePrefs((p) => p.snapToGrid || p.snapToObjects)
+  const snapping = usePrefs((p) => p.snapToGrid || p.snapToObjects || p.ortho)
   const show = () => {
     window.clearTimeout(leaving.current)
     setOpen(true)

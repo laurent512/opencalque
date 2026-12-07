@@ -845,6 +845,8 @@ export const es: Record<string, string> = {
   "On the line": "Sobre la línea",
   "Curved: radius {radius}, {length} round the curve. Set Curve to 0 to straighten it.": "Curvo: radio {radius}, {length} a lo largo de la curva. Ponga Curvatura a 0 para enderezarlo.",
   "Snap to existing objects, and line up what is moved with them": "Ajustar a los objetos existentes y alinear con ellos lo que se mueve",
+  "turns off Ortho, which holds it level or upright": "desactiva Orto, que la mantiene horizontal o vertical",
+  "Ortho holds it level or upright (View › Snapping)": "Orto la mantiene horizontal o vertical (Ver › Ajuste)",
   "holds it upright or level": "la mantiene vertical u horizontal",
   "Keep what is being drawn or dragged level": "Mantener horizontal lo que se traza o se arrastra",
   "Keep what is being drawn or dragged upright": "Mantener vertical lo que se traza o se arrastra",

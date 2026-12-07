@@ -127,6 +127,8 @@ export const BOXES: Tool[] = ['rect', 'ellipse', 'paper']
 /** How close, in screen pixels, the pointer must come to a standard format's corner for a paper to take that format. */
 export const FORMAT_REACH = 14
 export const CHAINED: Tool[] = ['wall', 'divider']
+/** The tools whose next point Ortho (F8) holds level or upright once they have their first (`heldAxis`), for the hint bar to say so. */
+export const HELD_BY_ORTHO: Tool[] = [...CHAINED, 'construction', 'lintel', 'dimension', 'gridline', 'line', 'curve', 'spline', 'move', 'copy']
 /** Things with a turn of their own that are not resized by a frame: the box around one of them turns with it. */
 export const TURNING: Node['type'][] = ['text', 'image', 'parametric', 'instance']
 /** How close, in screen pixels, the pointer must come to something for a point to snap to it, and for a moved object to line up with another. */

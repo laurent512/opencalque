@@ -2182,3 +2182,18 @@ test('fills the area lines close round a click, what stands inside left out, hat
   // It goes round the rectangle inside: its corners are among its points.
   expect(fills[0].points).toEqual(expect.arrayContaining([{ x: 500, y: 500 }, { x: 1000, y: 1000 }]))
 })
+
+test('says in the hint bar when Ortho holds a wall level or upright, which Alt does not let go', async ({ page }) => {
+  const at = await blank(page, { snapToGrid: false, snapToObjects: false, ortho: true })
+  await page.keyboard.press('w')
+  await expect(page.locator('.hint-bar')).not.toContainText('Ortho')
+  await click(page, at(0, 0))
+  const end = at(3000, 1200)
+  await page.mouse.move(end.x, end.y, { steps: 4 })
+  await expect(page.locator('.hint-bar')).toContainText('turns off Ortho, which holds it level or upright')
+  // F8 turns it off, and the hint goes with it.
+  await page.keyboard.press('F8')
+  await page.mouse.move(end.x + 5, end.y + 5)
+  await expect(page.locator('.hint-bar')).not.toContainText('Ortho')
+  await page.keyboard.press('Escape')
+})

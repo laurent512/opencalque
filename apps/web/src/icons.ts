@@ -61,6 +61,12 @@ export const SnapGrid = createLucideIcon('snap-grid', [
   ['rect', { x: '9', y: '9', width: '6', height: '6', key: 'held' }],
 ])
 
+/** Ortho: the two ways it allows, a level and an upright line crossing at the point drawn from. */
+export const Ortho = createLucideIcon('ortho', [
+  ['path', { d: 'M3 12h18M12 3v18', key: 'axes' }],
+  ['circle', { cx: '12', cy: '12', r: '2', key: 'from' }],
+])
+
 /** To a point of an object: a line, and the square at its end. */
 export const SnapPoint = createLucideIcon('snap-point', [
   ['path', { d: 'M3 21 14 10', key: 'line' }],
