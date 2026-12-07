@@ -1,5 +1,6 @@
 import { boundsContainPoint, dist, type Bounds, type Vec2 } from './geometry'
 import { kindOf } from './kinds'
+import { count, span as measured } from './perf'
 import { lineMeetsRound, nearestOnRound, normalFeet, quadrantsOf, roundsCross, tangentPoints, type OnRound, type Round } from './round'
 import type { Registry } from './registry'
 import { heldItems, sceneBounds, snapPointsOf, type SceneItem } from './scene'
@@ -129,6 +130,44 @@ function isCorner(line: Vec2[], i: number): boolean {
  * with one of them, the grid saying where along.
  */
 export function snapTo(scene: SceneItem[], at: Vec2, reach: number, options: SnapOptions = {}): Snap | null {
+  return measured('snap', () => snapNow(scene, at, reach, options))
+}
+
+/** What an item offers to snap to by its points alone, and the box around those and everything it draws. */
+interface Pointed {
+  points: Vec2[]
+  centre: Vec2 | null | undefined
+  box: Bounds | null
+}
+
+/**
+ * The points of each item, worked out once for it rather than at every movement of the pointer:
+ * a scene item is not changed once built (an edit builds a new one), so it can be the key.
+ */
+const pointed = new WeakMap<SceneItem, Pointed>()
+
+function pointsOf(item: SceneItem): Pointed {
+  const known = pointed.get(item)
+  if (known) return known
+  const centre = kindOf(item.node).centre?.(item.node)
+  const points = snapPointsOf(item)
+  // A point may lie outside what is drawn (the centre of an arc does): the box holds them all.
+  let box = item.bounds ? { ...item.bounds } : null
+  for (const p of centre ? [...points, centre] : points) {
+    if (!box) box = { minX: p.x, minY: p.y, maxX: p.x, maxY: p.y }
+    else {
+      box.minX = Math.min(box.minX, p.x)
+      box.minY = Math.min(box.minY, p.y)
+      box.maxX = Math.max(box.maxX, p.x)
+      box.maxY = Math.max(box.maxY, p.y)
+    }
+  }
+  const found = { points, centre, box }
+  pointed.set(item, found)
+  return found
+}
+
+function snapNow(scene: SceneItem[], at: Vec2, reach: number, options: SnapOptions): Snap | null {
   const { exclude = [], gridded, aligners = [], extensions = [], parallels = [], off = [] } = options
   const starts = options.from === undefined ? [] : Array.isArray(options.from) ? options.from : [options.from]
   const wanted = (kind: SnapKind) => !off.includes(kind)
@@ -146,11 +185,15 @@ export function snapTo(scene: SceneItem[], at: Vec2, reach: number, options: Sna
   const near: Stretch[] = []
   /** The rounds near the pointer, with the place on each nearest to it. */
   const rounds: { round: Round; here: OnRound }[] = []
+  let looked = 0
   for (const item of scene) {
     if (exclude.includes(item.id)) continue
-    const centre = kindOf(item.node).centre?.(item.node)
+    const { points, centre, box } = pointsOf(item)
+    // Nothing of an item out of reach is near enough: neither its points nor its lines.
+    if (!box || !boundsContainPoint(box, at, reach)) continue
+    looked++
     // The centre of a circle is one of its points too, and goes with centres when they are switched off.
-    for (const q of snapPointsOf(item)) if (!centre || wanted('centre') || dist(q, centre) > 1e-9) offer(q, 'point')
+    for (const q of points) if (!centre || wanted('centre') || dist(q, centre) > 1e-9) offer(q, 'point')
     if (centre) offer(centre, 'centre')
     if (!item.bounds || !boundsContainPoint(item.bounds, at, reach)) continue
     for (const round of snapRoundsOf(item)) {
@@ -174,6 +217,7 @@ export function snapTo(scene: SceneItem[], at: Vec2, reach: number, options: Sna
       }
     }
   }
+  count('snap: items near the pointer', looked)
 
   for (const { a, b, corners } of near) {
     if (corners[0]) offer(a, 'point')

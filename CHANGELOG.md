@@ -14,6 +14,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Properties says a line's colour, weight and kind of line on one Stroke row, a swatch of its colour beside a sample of the line and its weight, which opens a small window to set the three in. The stroke and the fill of a shape, and the material of a wall, are under one heading, Appearance; a dimension has a Stroke row under Dimension line and another under Extension lines. A wall's look split line by line gives each of its faces and ends one such row, named after it, which says "no line" when it is left out.
 - While a shape is drawn, Line in the bar above the tools is the same Stroke field: besides their colour, the next shapes can be given a weight and a kind of line (dashed, dotted…) before they are drawn. The eyedropper, clicked on nothing selected, takes them too.
 - While Ortho holds a wall, a line, a dimension or a move level or upright, the hint bar at the bottom says so, with the key that turns it off (`F8`). Ortho stays on from one session to the next and Alt does not let it go, so a wall that would only go level or upright, with snapping off, was hard to explain.
+- Snapping keeps up with the pointer on large plans: it looks only at what is near the pointer, where it went through every object of the page at each movement (on a plan of 6000 objects, from 11 ms a movement to under half a millisecond). It snaps exactly where it did. The performance monitor shows its time as "snap".
 
 ## 2.15.0 — 2026-12-06
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { buildScene, setProfiling, snapTo, takeMeasures } from '@opencalque/core'
 import { standardRegistry } from '@opencalque/warehouse'
 import { drag, scenariosOf, syntheticPlan } from '../src'
 
@@ -37,4 +38,28 @@ describe('a step of a gesture on six flats with a sun', () => {
       expect(measured.releaseShades, 'shades worked out at the release').toBeLessThanOrEqual(budget.releaseShades)
     })
   }
+})
+
+/*
+ * Where the pointer snaps is worked out at each of its movements: from the items near it, not from
+ * every item of the page. Until December 2026 the points of every item were gathered at each
+ * movement, 11 ms on a plan of 6000 items; they are now gathered once an item, with the box around
+ * them, and an item whose box is out of reach is passed over.
+ */
+describe('snapping, at each movement of the pointer on a hundred flats', () => {
+  it('looks only at the items near the pointer', () => {
+    const registry = standardRegistry()
+    const scene = buildScene(syntheticPlan({ flats: 100 }), 'page_1', registry)
+    expect(scene.length).toBeGreaterThan(1000)
+    setProfiling(true)
+    try {
+      takeMeasures()
+      // On the corner of the first flat's walls, at about 8 pixels of reach.
+      const hit = snapTo(scene, { x: 3, y: 2 }, 160)
+      expect(hit).toMatchObject({ p: { x: 0, y: 0 } })
+      expect(takeMeasures().counts.get('snap: items near the pointer')).toBeLessThanOrEqual(10)
+    } finally {
+      setProfiling(false)
+    }
+  })
 })
