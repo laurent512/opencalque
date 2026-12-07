@@ -1,4 +1,4 @@
-import { applyOps, depthPatch, floorMaterialOf, type Document, lengthOf, newId, type Node, type NodeOf, resolveColor, DEFAULT_INK, type Op, type Pattern, wallEndsOf, wallLength, turnToOps } from '@opencalque/core'
+import { applyOps, depthPatch, dividerLength, floorMaterialOf, type Document, lengthOf, newId, type Node, type NodeOf, resolveColor, DEFAULT_INK, type Op, type Pattern, wallEndsOf, wallLength, turnToOps } from '@opencalque/core'
 import { Fragment, useState, type ReactNode } from 'react'
 import { Pipette, Link2, Undo2, SquareSplitHorizontal } from 'lucide-react'
 import { pickMaterialTool } from '../../actions'
@@ -544,13 +544,14 @@ const tidy = (n: number) => Math.round(n * 1e6) / 1e6
 /**
  * The length of a wall or a line, round the curve for a curved wall. Typed, or dragged, it makes it
  * longer or shorter in its own direction, its kept end (`keptEnd`) where it is; a curved wall keeps
- * its shape, bowing out in proportion. The walls that meet the end that moves follow it.
+ * its shape, bowing out in proportion. The walls that meet the end that moves follow it. A curved
+ * divider's is only shown: it goes no one way to grow in.
  */
 function LengthRow({ node }: { node: Straight }) {
-  const measure = (n: Straight) => (n.type === 'wall' ? wallLength(n) : lengthOf(n))
+  const measure = (n: Straight) => (n.type === 'wall' ? wallLength(n) : n.type === 'divider' ? dividerLength(n) : lengthOf(n))
   const length = measure(node)
   // A line of no length has no direction to grow in.
-  if (lengthOf(node) < 1e-6) {
+  if (lengthOf(node) < 1e-6 || (node.type === 'divider' && node.through?.length)) {
     return (
       <label className="field">
         <span>{t('Length')}</span>

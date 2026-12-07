@@ -1,10 +1,11 @@
 import { span } from './perf'
 import ClipperLib from 'clipper-lib'
 import { leavesOf, rootOf } from './document'
-import { distToSegment, pointInPolygon, type Vec2 } from './geometry'
+import { boundsOfPoints, distToSegment, pointInPolygon, type Vec2 } from './geometry'
 import type { Op } from './ops'
 import type { Document, Node, NodeOf } from './schema'
-import { distToBody } from './walls/course'
+import { dividerLine } from './divider'
+import { distToBody, wallPoints } from './walls/course'
 import { wallOutline } from './walls/outline'
 import { drawnWith, wallIndex, wallsOver } from './walls/spatial'
 
@@ -110,8 +111,8 @@ export function roomRegions(doc: Document, parentId: string | null): Region[] {
     const last = lastFound.get(root.id)
     if (last && last.materials === doc.materials && sameObjects(last.walls, walls) && sameObjects(last.dividers, dividers)) regions = last.regions
     else {
-      // A divider, or a wall too thin to have an outline, bounds rooms as a line.
-      const lines = [...dividers, ...walls.filter((w) => w.thickness < THIN)].map((n) => [n.a, n.b])
+      // A divider, or a wall too thin to have an outline, bounds rooms as a line, along its curve when it has one.
+      const lines = [...dividers.map(dividerLine), ...walls.filter((w) => w.thickness < THIN).map(wallPoints)]
       regions = regionsFrom(walls.filter((w) => w.thickness >= THIN).map((wall) => wallOutline(wall, doc)), lines)
     }
     lastFound.set(root.id, { walls, dividers, materials: doc.materials, regions })
@@ -208,6 +209,7 @@ export function spaceBounds(doc: Document, parentId: string, region: Region): No
   return span('rooms: what bounds a space', () => {
     const index = wallIndex(doc, parentId)
     const dividers = drawnWith(doc, parentId).filter((n): n is NodeOf<'divider'> => n.type === 'divider')
+    const lines = dividers.map((divider) => [divider, dividerLine(divider)] as const)
     const found = new Set<Node>()
     for (const ring of [region.outline, ...region.holes]) {
       for (let i = 0; i < ring.length; i++) {
@@ -217,7 +219,7 @@ export function spaceBounds(doc: Document, parentId: string, region: Region): No
           const t = (k + 0.5) / steps
           const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
           for (const wall of wallsOver(index, p, GAP)) if (distToBody(p, wall) < GAP) found.add(wall)
-          for (const divider of dividers) if (distToSegment(p, divider.a, divider.b) < GAP) found.add(divider)
+          for (const [divider, line] of lines) if (line.some((q, j) => j > 0 && distToSegment(p, line[j - 1], q) < GAP)) found.add(divider)
         }
       }
     }
@@ -254,7 +256,8 @@ export function roomFollowOps(doc: Document, moved: Node[], d: Vec2): Op[] {
     // The boxes of what moves, grown by the gap taken as touching: a space none of them reaches is not looked at.
     const boxes = bounding.map((n) => {
       const pad = (n.type === 'wall' ? n.thickness + Math.abs(n.bulge ?? 0) : 0) + GAP
-      return { x0: Math.min(n.a.x, n.b.x) - pad, x1: Math.max(n.a.x, n.b.x) + pad, y0: Math.min(n.a.y, n.b.y) - pad, y1: Math.max(n.a.y, n.b.y) + pad }
+      const box = boundsOfPoints(n.type === 'divider' ? dividerLine(n) : [n.a, n.b])!
+      return { x0: box.minX - pad, x1: box.maxX + pad, y0: box.minY - pad, y1: box.maxY + pad }
     })
     for (const parentId of roots.values()) {
       for (const room of roomsIn(doc, parentId)) {
@@ -288,7 +291,9 @@ function reshapesSpaces(before: Document, after: Document, ops: Op[]): boolean {
  * when rooms are put in by themselves:
  * - `moved`: a room the edit covered (its point now on a wall or a divider, in no space, or within
  *   `EDGE` of the edge of its space, where it was clear of it before) goes to the middle
- *   (`middleOf`) of the largest space without another room that its space now holds;
+ *   (`middleOf`) of the largest space without another room that its space now holds; so does a
+ *   room the edit carried into the space of another, when it had its space to itself before (a
+ *   divider dragged past its name), so that its name stays on its side;
  * - `spots`: a room goes in each space of at least `LEAST_ROOM` that holds none and that the edit
  *   closed (no space was there before), or split off a space whose room is now in another one (a
  *   wall or a divider drawn across a room).
@@ -313,13 +318,17 @@ function roomsFollowing(before: Document, after: Document, parentId: string): { 
   const inside = new Map(rooms.map((room) => [room.id, spaceOf(room)]))
   const roomed = (region: Region) => [...inside.values()].some((space) => space === region)
 
+  const roomsBefore = roomsIn(before, parentId)
   const moved: { id: string; x: number; y: number }[] = []
   for (const room of rooms) {
     const now = spaceOf(room)
     const then = (before.nodes[room.id] as NodeOf<'room'> | undefined) ?? room
     const was = roomAt(before, parentId, then)
-    if (!was || (now && (!nearEdge(room, now) || nearEdge(then, was)))) continue
     const others = (region: Region) => [...inside].some(([id, space]) => id !== room.id && space === region)
+    // A room the edit carried into the space of another (a divider dragged past its name), when it
+    // had its space to itself, goes back to what is left of its own: its name keeps its side.
+    const crowded = !!now && !!was && others(now) && !roomsBefore.some((other) => other.id !== room.id && inRegion(other, was))
+    if (!was || (now && !crowded && (!nearEdge(room, now) || nearEdge(then, was)))) continue
     const free = spaces.filter((region) => inRegion(middles.get(region)!, was) && spaceOf(middles.get(region)!) === region && !others(region))
     if (free.length === 0) continue
     const largest = free.reduce((a, b) => (b.area > a.area ? b : a))
@@ -329,7 +338,6 @@ function roomsFollowing(before: Document, after: Document, parentId: string): { 
     moved.push({ id: room.id, x: p.x, y: p.y })
   }
 
-  const roomsBefore = roomsIn(before, parentId)
   const spots: Vec2[] = []
   for (const region of spaces) {
     const p = middles.get(region)!

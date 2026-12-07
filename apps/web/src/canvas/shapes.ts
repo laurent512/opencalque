@@ -255,6 +255,8 @@ export const axisOf = (from: Vec2, to: Vec2): Overlay['axis'] => {
 /** The polyline the line tool makes from the points clicked, or the curve through them that the curve tool makes. */
 export const polyline = (id: string, points: Vec2[], closed: boolean): NodeInput => {
   const { scope, tool } = get()
+  // A curved divider: its two ends, and the points it flows through between them.
+  if (tool === 'divider') return { ...shape('divider', id, points[0], points[points.length - 1]), ...(points.length > 2 ? { through: points.slice(1, -1) } : {}) } as NodeInput
   return { id, type: 'polyline', parent: scope, ...layerHere(), points, closed, ...(tool === 'curve' ? { smooth: true } : tool === 'spline' ? { smooth: 'spline' as const } : {}), ...currentStyle(closed) }
 }
 

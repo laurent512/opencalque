@@ -1,4 +1,5 @@
 import type { Tool } from '../../tools'
+import { usePrefs } from '../../prefs'
 import type { Gesture } from '../gesture'
 import type { Move, Press, Release } from '../runtime'
 import { arcMove, chainMove, drawDown, drawMove, drawUp, lineDown, offsetMove, polyMove, polyUp, textDown } from './drawTools'
@@ -51,6 +52,8 @@ export const PRESSES: Partial<Record<Tool, Press>> = {
   line: lineDown,
   curve: lineDown,
   spline: lineDown,
+  // Straight, dividers chain as walls do; curved, one goes through every point clicked, as a curve does.
+  divider: (c, e, at, world) => (usePrefs.getState().dividerShape === 'curved' ? lineDown : drawDown)(c, e, at, world),
 }
 /** The tools that draw by two points (and a dimension's third), and any not listed above. */
 export const DRAW_PRESS: Press = drawDown

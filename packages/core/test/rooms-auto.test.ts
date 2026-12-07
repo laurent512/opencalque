@@ -47,6 +47,18 @@ describe('rooms added when walls close a space', () => {
     expect(found[0].x).toBeLessThan(2490)
   })
 
+  it('keeps a room on its side when a divider is dragged past its name, rather than adding one', () => {
+    // A divider a metre from the left, a room on each side; dragged in one go past the right one's name.
+    const divider: Op = { op: 'add_node', node: { type: 'divider', id: 'd', parent: 'page_1', a: { x: 1000, y: 0 }, b: { x: 1000, y: 3000 } } as never }
+    const roomed = applyOps(open(), [wall('left', [0, 3000], [0, 0]), divider, room('left room', 500, 1500), room('right room', 3000, 1500)])
+    const ops: Op[] = [{ op: 'update_node', id: 'd', patch: { a: { x: 4000, y: 0 }, b: { x: 4000, y: 3000 } } }]
+    const { moved, spots: found } = roomsAfterEdit(roomed, applyOps(roomed, ops), 'page_1', ops)
+    expect(found).toEqual([])
+    expect(moved).toHaveLength(1)
+    expect(moved[0].id).toBe('right room')
+    expect(moved[0].x).toBeGreaterThan(4000)
+  })
+
   it('puts none in a space smaller than a square metre', () => {
     const closet = applyOps(createDocument('Plan'), [wall('a', [0, 0], [900, 0]), wall('b', [900, 0], [900, 900]), wall('c', [900, 900], [0, 900])])
     expect(spots(closet, [wall('d', [0, 900], [0, 0])])).toEqual([])

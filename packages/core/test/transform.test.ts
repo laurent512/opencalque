@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyOps, applyTransform, inverseOf, inverseTransform, boundsOf, buildScene, createDocument, frameGrips, frameMiddle, Registry, transformOps, turnedBox, turnToOps, type Document, type Extension, type Op, type Similarity, type Transform } from '../src'
+import { applyOps, applyTransform, moveOps, inverseOf, inverseTransform, boundsOf, buildScene, createDocument, frameGrips, frameMiddle, Registry, transformOps, turnedBox, turnToOps, type Document, type Extension, type Op, type Similarity, type Transform } from '../src'
 
 const boxes: Extension = {
   id: 'test.boxes',
@@ -75,6 +75,17 @@ describe('transforming', () => {
     const again = applyOps(doc, transformOps(doc, ['rect', 'placed'].map((id) => doc.nodes[id]), { pivot: origin, mirror: true }, registry))
     expect(node(again, 'rect')).toMatchObject({ x: 0, y: 0 })
     expect(node(again, 'placed')).toMatchObject({ x: 1000, flipX: false })
+  })
+
+  it('takes the points a curved divider flows through with it', () => {
+    const doc = applyOps(base, [add({ type: 'divider', id: 'curve', a: { x: 0, y: 0 }, b: { x: 2000, y: 0 }, through: [{ x: 1000, y: 300 }] })])
+    const mirrored = applyOps(doc, transformOps(doc, [doc.nodes.curve], { pivot: origin, mirror: true }, registry))
+    expect(node(mirrored, 'curve')).toMatchObject({ b: { x: -2000, y: 0 }, through: [{ x: -1000, y: 300 }] })
+    const turned = applyOps(doc, transformOps(doc, [doc.nodes.curve], { pivot: origin, rotation: 90 }, registry))
+    expect(node(turned, 'curve').through[0].x).toBeCloseTo(-300)
+    expect(node(turned, 'curve').through[0].y).toBeCloseTo(1000)
+    const moved = applyOps(doc, moveOps(doc, doc.nodes.curve, { x: 100, y: 50 }))
+    expect(node(moved, 'curve')).toMatchObject({ a: { x: 100, y: 50 }, b: { x: 2100, y: 50 }, through: [{ x: 1100, y: 350 }] })
   })
 
   it('keeps a paper upright, swapping its sides on a quarter turn', () => {

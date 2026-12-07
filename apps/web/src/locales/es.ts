@@ -1633,4 +1633,8 @@ export const es: Record<string, string> = {
   "Its colour, its weight and its kind of line": "Su color, su grosor y su tipo de línea",
   "Lines of the next shapes": "Líneas de las próximas formas",
   "Colour, weight and kind of line of the next shapes": "Color, grosor y tipo de línea de las próximas formas",
+  "Click the next point it curves through": "Haga clic en el siguiente punto por el que pasa la curva",
+  "click the last point again, on the wall opposite, to end it": "vuelva a hacer clic en el último punto, en la pared de enfrente, para terminarlo",
+  "Straight dividers, each starting where the last one ended, until you click the last point again or press Esc": "Divisores rectos, cada uno empieza donde terminó el anterior, hasta que vuelva a hacer clic en el último punto o pulse Esc",
+  "One divider curving through the points you click, until you click the last point again or press Esc": "Un divisor que pasa en curva por los puntos en los que hace clic, hasta que vuelva a hacer clic en el último punto o pulse Esc",
 }

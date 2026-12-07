@@ -1,3 +1,4 @@
+import { dividerLine } from './divider'
 import { childrenOf } from './document'
 import { add, dist, norm, scale, sub, type Vec2 } from './geometry'
 import { rectCorners } from './kinds'
@@ -28,7 +29,7 @@ function along(node: Node): { length: number; at(s: number): Vec2; dir(s: number
     const course = courseOf(node)
     return { length: course.length, at: course.at, dir: course.dir, project: (p) => course.project(p).along }
   }
-  const points = node.type === 'line' || node.type === 'divider' ? [node.a, node.b] : node.type === 'polyline' && !node.closed ? node.points : null
+  const points = node.type === 'line' ? [node.a, node.b] : node.type === 'divider' ? dividerLine(node) : node.type === 'polyline' && !node.closed ? node.points : null
   if (!points || points.length < 2) return null
   const starts: number[] = []
   let length = 0
@@ -95,6 +96,18 @@ export function splitPlace(node: Node, p: Vec2, step?: number): SplitPlace | nul
 export function splitOps(node: Node, place: SplitPlace, newId: string): Op[] | null {
   if (node.type === 'wall') return splitWallOps(node, place.at, newId)?.ops ?? null
   const { id: _, order: __, ...rest } = node
+  if (node.type === 'divider' && node.through?.length) {
+    // Each part of a curved divider keeps the points it flows through on its side of the cut.
+    const run = along(node)!
+    const { through, ...plain } = rest as typeof rest & { through: Vec2[] }
+    const first = through.filter((p) => run.project(p) < place.before - 1e-6)
+    const second = through.filter((p) => run.project(p) > place.before + 1e-6)
+    const kept = (points: Vec2[]) => (points.length > 0 ? points : null)
+    return [
+      { op: 'update_node', id: node.id, patch: { b: place.at, through: kept(first) } },
+      { op: 'add_node', node: { ...plain, ...(second.length > 0 ? { through: second } : {}), id: newId, a: place.at, b: node.b } as NodeInput },
+    ]
+  }
   if (node.type === 'line' || node.type === 'divider') {
     // The ends keep their symbols: the first part its start, the second its end.
     const { startMarker, endMarker, ...plain } = rest as typeof rest & { startMarker?: unknown; endMarker?: unknown }
@@ -135,7 +148,9 @@ export interface TrimPlace {
 /** The points of what can be trimmed, from its start to its end: a straight wall's line, a line, a divider, an open polyline. */
 function runPoints(node: Node): Vec2[] | null {
   if (node.type === 'wall') return wallArc(node) ? null : [node.a, node.b]
-  if (node.type === 'line' || node.type === 'divider') return [node.a, node.b]
+  // A curved divider runs on through no straight line, as a curved wall does not.
+  if (node.type === 'divider') return node.through?.length ? null : [node.a, node.b]
+  if (node.type === 'line') return [node.a, node.b]
   return node.type === 'polyline' && !node.closed && node.points.length >= 2 ? node.points : null
 }
 
@@ -152,7 +167,8 @@ function cuttingEdges(doc: Document, node: Node): Vec2[][] {
       if (other.type === 'wall') edges.push(wallPoints(other))
       continue
     }
-    if (other.type === 'line' || other.type === 'divider' || other.type === 'gridline') edges.push([other.a, other.b])
+    if (other.type === 'line' || other.type === 'gridline') edges.push([other.a, other.b])
+    else if (other.type === 'divider') edges.push(dividerLine(other))
     else if (other.type === 'polyline') edges.push(other.closed ? [...other.points, other.points[0]] : other.points)
     else if (other.type === 'rect') edges.push([...rectCorners(other), rectCorners(other)[0]])
     else if (other.type === 'wall') {

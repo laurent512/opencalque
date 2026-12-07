@@ -425,7 +425,16 @@ export const NodeSchema = z
         'Joins two objects of the same page: a switch and a light it controls, a dimmer and its spotlights, a push button and a switched socket. It has no position of its own: it is drawn between the two objects, from the edge of one to the edge of the other, and follows them when they move. Removing either object removes the link. Version 4.',
       ),
     z
-      .object({ ...base, type: z.literal('divider'), a: Vec2Schema, b: Vec2Schema })
+      .object({
+        ...base,
+        type: z.literal('divider'),
+        a: Vec2Schema,
+        b: Vec2Schema,
+        through: z
+          .array(Vec2Schema)
+          .optional()
+          .describe('Makes the divider a curve: the points, in order from a to b, that it flows through between its ends, as a curved line does. Absent or empty is a straight divider.'),
+      })
       .describe('A line that separates two rooms where there is no wall, for example between a kitchen and a living room in one open space. It bounds rooms as a wall does and takes no space.'),
     z
       .object({

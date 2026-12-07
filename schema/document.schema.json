@@ -3846,6 +3846,26 @@
                   "y"
                 ],
                 "additionalProperties": false
+              },
+              "through": {
+                "description": "Makes the divider a curve: the points, in order from a to b, that it flows through between its ends, as a curved line does. Absent or empty is a straight divider.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [

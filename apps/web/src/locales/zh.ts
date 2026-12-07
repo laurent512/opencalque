@@ -1633,4 +1633,8 @@ export const zh: Record<string, string> = {
   "Its colour, its weight and its kind of line": "颜色、线宽和线型",
   "Lines of the next shapes": "后续图形的线条",
   "Colour, weight and kind of line of the next shapes": "后续图形的线条颜色、线宽和线型",
+  "Click the next point it curves through": "点击曲线经过的下一个点",
+  "click the last point again, on the wall opposite, to end it": "在对面墙上再次点击最后一个点以结束",
+  "Straight dividers, each starting where the last one ended, until you click the last point again or press Esc": "直的分隔线，每条从上一条结束处开始，直到再次点击最后一个点或按 Esc",
+  "One divider curving through the points you click, until you click the last point again or press Esc": "一条穿过所点击各点的曲线分隔线，直到再次点击最后一个点或按 Esc",
 }

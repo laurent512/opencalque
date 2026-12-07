@@ -66,6 +66,8 @@ export interface Prefs {
    * ended, its own end and its own line, so that a chain can turn a corner ('corners').
    */
   dimensionMode: 'single' | 'line' | 'corners'
+  /** Whether the Room divider tool draws straight dividers, one after the other, or one curving through the points clicked. */
+  dividerShape: 'straight' | 'curved'
   /** Whether exports and prints carry the marks drawn on the plan to work with (the eyes of viewpoints, the lines of views): the export window's Viewpoints and view lines. */
   exportMarks: boolean
   /**
@@ -154,6 +156,7 @@ const DEFAULTS: Prefs = {
   keepProportions: false,
   filletPercent: true,
   dimensionMode: 'corners',
+  dividerShape: 'straight',
   exportMarks: false,
   perspective: { look: 'clay', preset: '', style: '', light: '' },
   scroll: 'auto',

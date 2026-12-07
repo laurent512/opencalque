@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Minus, Spline } from 'lucide-react'
 import { DEFAULT_INK, PAPER_SERIES, resolveColor, type PaperSeries } from '@opencalque/core'
 import { drawing } from './canvas/drawing'
 import { filletReach } from './canvas/gestures/fit'
@@ -209,10 +210,12 @@ export function QuickBar() {
   const paperScale = useStore((s) => s.paperScale)
   const paperSeries = usePrefs((p) => p.paperSeries)
   const dimensionMode = usePrefs((p) => p.dimensionMode)
+  const dividerShape = usePrefs((p) => p.dividerShape)
   // The rotate tool takes an angle once its base line is set, at its second step.
   const started = useStore((s) => s.drawStep > (s.tool === 'rotate' ? 1 : 0))
   const bending = useStore((s) => s.tool === 'arc' && s.drawStep >= 2)
-  const sizes = bending ? bend : SIZES[tool]
+  // A curved divider is not going the way its points lie: as a curve, only how far apart they are can be typed.
+  const sizes = bending ? bend : tool === 'divider' && dividerShape === 'curved' ? span : SIZES[tool]
   if (!sizes) return null
   // A length or an angle means nothing before there is a point to measure it from. A
   // width and a height do: typed first, they make a box that one click places. So does the
@@ -237,6 +240,18 @@ export function QuickBar() {
               { value: 'single', word: t('Single'), title: t('One dimension at a time: two points, then where its line goes') },
               { value: 'line', word: t('In line'), title: t('Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc') },
               { value: 'corners', word: t('Chain'), title: t('Each dimension starts where the last one ended: its end, then where its line goes, until you click the last point again or press Esc') },
+            ]}
+          />
+        )}
+        {tool === 'divider' && (
+          <OneOf
+            label={t('Room divider')}
+            value={dividerShape}
+            onChange={(shape) => setPrefs({ dividerShape: shape })}
+            options={[
+              // As the Line and Curved line tools are drawn; what each does is in its tip.
+              { value: 'straight', word: <Minus size={16} aria-hidden />, title: t('Straight dividers, each starting where the last one ended, until you click the last point again or press Esc') },
+              { value: 'curved', word: <Spline size={16} aria-hidden />, title: t('One divider curving through the points you click, until you click the last point again or press Esc') },
             ]}
           />
         )}

@@ -424,6 +424,16 @@ describe('wall corners', () => {
     expect((poly.nodes.p2 as any).points).toEqual([{ x: 1000, y: 2500 }, { x: 1000, y: 3000 }])
   })
 
+  it('cuts a curved divider on its curve, each part keeping the points it flows through on its side', () => {
+    const doc = applyOps(createDocument(), [add({ type: 'divider', id: 'd', a: { x: 0, y: 0 }, b: { x: 4000, y: 0 }, through: [{ x: 1000, y: 500 }, { x: 2000, y: 600 }, { x: 3000, y: 500 }] })])
+    // Between the second and the third point it flows through, on the curve rather than on its chord.
+    const place = splitPlace(doc.nodes.d, { x: 2500, y: 1000 })!
+    expect(place.at.y).toBeGreaterThan(500)
+    const cut = applyOps(doc, splitOps(doc.nodes.d, place, 'd2')!)
+    expect(cut.nodes.d).toMatchObject({ a: { x: 0, y: 0 }, b: place.at, through: [{ x: 1000, y: 500 }, { x: 2000, y: 600 }] })
+    expect(cut.nodes.d2).toMatchObject({ a: place.at, b: { x: 4000, y: 0 }, through: [{ x: 3000, y: 500 }] })
+  })
+
   it('draws each edge of a wall with its own look, over the look of the wall', () => {
     const doc = applyOps(createDocument(), [wall('w', 0, 0, 3000, 0, { style: { stroke: '#111111', strokeWidth: 2 }, edges: { right: { stroke: '#e11d48', dash: [6, 4] } } })])
     const lines = (buildScene(doc, 'page_1', registry).find((item) => item.id === 'w')!.prims as any[]).filter((p) => !p.closed && p.union)

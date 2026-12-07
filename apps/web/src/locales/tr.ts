@@ -1633,4 +1633,8 @@ export const tr: Record<string, string> = {
   "Its colour, its weight and its kind of line": "Rengi, kalınlığı ve çizgi türü",
   "Lines of the next shapes": "Sonraki şekillerin çizgileri",
   "Colour, weight and kind of line of the next shapes": "Sonraki şekillerin çizgi rengi, kalınlığı ve türü",
+  "Click the next point it curves through": "Eğrinin geçeceği sonraki noktaya tıklayın",
+  "click the last point again, on the wall opposite, to end it": "bitirmek için karşı duvardaki son noktaya yeniden tıklayın",
+  "Straight dividers, each starting where the last one ended, until you click the last point again or press Esc": "Düz ayırıcılar, her biri bir öncekinin bittiği yerden başlar; son noktaya yeniden tıklayana ya da Esc'ye basana kadar",
+  "One divider curving through the points you click, until you click the last point again or press Esc": "Tıkladığınız noktalardan eğri olarak geçen tek bir ayırıcı; son noktaya yeniden tıklayana ya da Esc'ye basana kadar",
 }

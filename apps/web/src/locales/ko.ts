@@ -1633,4 +1633,8 @@ export const ko: Record<string, string> = {
   "Its colour, its weight and its kind of line": "색, 선 두께, 선 종류",
   "Lines of the next shapes": "다음 도형의 선",
   "Colour, weight and kind of line of the next shapes": "다음 도형의 선 색, 두께, 종류",
+  "Click the next point it curves through": "곡선이 지나갈 다음 점을 클릭",
+  "click the last point again, on the wall opposite, to end it": "맞은편 벽에서 마지막 점을 다시 클릭하여 끝내기",
+  "Straight dividers, each starting where the last one ended, until you click the last point again or press Esc": "직선 구분선. 각각 이전 구분선이 끝난 곳에서 시작하며, 마지막 점을 다시 클릭하거나 Esc를 누를 때까지 이어집니다",
+  "One divider curving through the points you click, until you click the last point again or press Esc": "클릭한 점들을 지나는 곡선 구분선 하나. 마지막 점을 다시 클릭하거나 Esc를 누를 때까지 이어집니다",
 }

@@ -389,6 +389,21 @@ test('names the rooms that closed walls make, and splits one with a divider', as
   ])
 })
 
+test('draws a curved divider through the points clicked, Curved being chosen in the bar of the tool', async ({ page }) => {
+  const at = await blank(page)
+  await page.keyboard.press('w')
+  for (const [x, y] of [[0, 0], [4000, 0], [4000, 3000], [0, 3000], [0, 0]]) await click(page, at(x, y))
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Shift+A')
+  await page.getByRole('radio', { name: /^One divider curving through the points you click/ }).click()
+  // From the top wall, through a point to the right, to the bottom wall, clicked again to end it.
+  for (const [x, y] of [[1500, 0], [2500, 1500], [1500, 3000], [1500, 3000]]) await click(page, at(x, y))
+  const dividers = async () => (await saved(page)).filter((n) => n.type === 'divider')
+  await expect.poll(dividers).toEqual([expect.objectContaining({ a: { x: 1500, y: 0 }, b: { x: 1500, y: 3000 }, through: [{ x: 2500, y: 1500 }] })])
+  // The space is split along the curve: a room on each side of it.
+  await expect.poll(async () => (await saved(page)).filter((n) => n.type === 'room').length).toBe(2)
+})
+
 test('puts a room in the space walls close, and another in the part a divider splits off, in the same step', async ({ page }) => {
   const at = await blank(page)
   await page.keyboard.press('w')

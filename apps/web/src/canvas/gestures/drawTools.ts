@@ -128,7 +128,7 @@ function placedSoFar(g: GestureOf<'poly'>): SceneItem | null {
  */
 export function polyPoint(c: Canvas, g: GestureOf<'poly'>, world: Vec2, e: Keys): Target {
   const last = g.points[g.points.length - 1]
-  if (g.points.length >= 3 && dist(world, g.points[0]) * get().view.zoom < 10) return { p: g.points[0], marker: { p: g.points[0], kind: 'point' } }
+  if (g.points.length >= 3 && get().tool !== 'divider' && dist(world, g.points[0]) * get().view.zoom < 10) return { p: g.points[0], marker: { p: g.points[0], kind: 'point' } }
   const own = placedSoFar(g)
   const scene = c.snappable
   if (own) c.snappable = [...scene, own]
@@ -147,7 +147,8 @@ export function polyPoint(c: Canvas, g: GestureOf<'poly'>, world: Vec2, e: Keys)
  * several a polyline, and closed it is a polygon, which can be filled.
  */
 export function finishPoly(c: Canvas, g: GestureOf<'poly'>, closed: boolean): void {
-  const node = g.points.length === 2 && !closed ? shape('line', g.id, g.points[0], g.points[1]) : polyline(g.id, g.points, closed && g.points.length >= 3)
+  const divider = get().tool === 'divider'
+  const node = g.points.length === 2 && !closed && !divider ? shape('line', g.id, g.points[0], g.points[1]) : polyline(g.id, g.points, closed && g.points.length >= 3 && !divider)
   if (g.points.length >= 2 && preview([{ op: 'add_node', node }])) commit()
   else cancel()
   c.gesture = { kind: 'idle' }
@@ -181,13 +182,14 @@ export const lineDown: Press = (c, e, at, world) => {
   const near = !typed && (dist(world, last) * s.view.zoom < SAME_POINT || (c.lastClick !== null && dist(at, c.lastClick) < SAME_POINT))
   c.lastClick = at
   if (near || dist(p, last) < 1e-6) {
-    const closable = g.points.length >= 3
+    // A divider runs from wall to wall: it is never closed.
+    const closable = g.points.length >= 3 && s.tool !== 'divider'
     const closes = closable && performance.now() - g.since < 500
     finishPoly(c, g, closes)
     c.endedLine = closable && !closes ? { id: g.id, time: performance.now() } : null
     return
   }
-  if (g.points.length >= 3 && p === g.points[0]) return finishPoly(c, g, true)
+  if (g.points.length >= 3 && p === g.points[0] && s.tool !== 'divider') return finishPoly(c, g, true)
   g.points.push(p)
   g.since = performance.now()
   useStore.setState({ drawLocks: {}, axisLock: null })

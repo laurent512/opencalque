@@ -355,8 +355,9 @@ export const handleMove: Move<'handle'> = (c, g, e, _at, world, out) => {
     return
   }
   // What stays put beside the point dragged: the other end of a wall or a line, the points on
-  // either side of a point of a polyline (not of a curve, whose stretches are not straight).
-  const ends = 'a' in g.node && 'b' in g.node && g.index < 2 ? { moved: g.index === 0 ? g.node.a : g.node.b, fixed: g.index === 0 ? g.node.b : g.node.a } : null
+  // either side of a point of a polyline (not of a curve, whose stretches are not straight, nor of a curved divider).
+  const curvedDivider = g.node.type === 'divider' && !!g.node.through?.length
+  const ends = 'a' in g.node && 'b' in g.node && g.index < 2 && !curvedDivider ? { moved: g.index === 0 ? g.node.a : g.node.b, fixed: g.index === 0 ? g.node.b : g.node.a } : null
   const node = g.node
   const beside = ends
     ? { moved: ends.moved, fixed: [ends.fixed] }

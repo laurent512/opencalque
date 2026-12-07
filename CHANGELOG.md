@@ -6,8 +6,12 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ## Unreleased
 
+### New
+- Curved room dividers: choose Curved in the bar of the Room divider tool, then click the points the divider curves through, from wall to wall; the rooms on either side follow the curve, and its points are dragged to reshape it.
+
 ### Fixed
 - The panels on the left and the right keep their width when the window grows, the drawing taking the room: opened in a narrow window, or in a browser pane while it was still opening, the editor left them two or three times as wide once it had grown, and remembered them so. A layout already remembered that way is put back with View › Reset the panel layout.
+- A room divider dragged past a room's name leaves the room on its own side: the room went to the other side and a new room was added where it had been.
 
 ## 2.16.0 — 2026-12-07
 

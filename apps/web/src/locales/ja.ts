@@ -1633,4 +1633,8 @@ export const ja: Record<string, string> = {
   "Its colour, its weight and its kind of line": "色、線の太さ、線の種類",
   "Lines of the next shapes": "次に描く図形の線",
   "Colour, weight and kind of line of the next shapes": "次に描く図形の線の色、太さ、種類",
+  "Click the next point it curves through": "曲線が通る次の点をクリック",
+  "click the last point again, on the wall opposite, to end it": "向かいの壁の上で最後の点をもう一度クリックして終了",
+  "Straight dividers, each starting where the last one ended, until you click the last point again or press Esc": "直線の区切り。前の区切りの終点から次が始まります。最後の点をもう一度クリックするか Esc を押すまで続きます",
+  "One divider curving through the points you click, until you click the last point again or press Esc": "クリックした点を通る曲線の区切り。最後の点をもう一度クリックするか Esc を押すまで続きます",
 }

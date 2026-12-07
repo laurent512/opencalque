@@ -62,8 +62,11 @@ export function stretchOps(doc: Document, nodes: Node[], axis: 'x' | 'y', by: nu
     if (TWO_POINTS.has(node.type)) {
       const line = node as NodeOf<'wall' | 'line' | 'divider' | 'dimension' | 'annotation' | 'gridline'>
       const [a, b] = [moved(line.a), moved(line.b)]
-      if (a === line.a && b === line.b) continue
-      patch(node.id, { ...(a !== line.a ? { a } : {}), ...(b !== line.b ? { b } : {}) })
+      // The points a curved divider flows through are stretched as its ends are.
+      const through = node.type === 'divider' && node.through ? node.through.map(moved) : undefined
+      const bent = through !== undefined && through.some((p, i) => p !== (node as NodeOf<'divider'>).through![i])
+      if (a === line.a && b === line.b && !bent) continue
+      patch(node.id, { ...(a !== line.a ? { a } : {}), ...(b !== line.b ? { b } : {}), ...(bent ? { through } : {}) })
       if (node.type !== 'wall') continue
       if (a !== line.a && b !== line.b) movedWhole.add(node.id)
       for (const [index, p] of [[0, a] as const, [1, b] as const]) {

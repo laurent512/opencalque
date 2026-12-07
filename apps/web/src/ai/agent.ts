@@ -1,4 +1,5 @@
 import {
+  dividerLength,
   boundsOf,
   cornerJoin,
   DRAWING_TOOLS,
@@ -101,7 +102,8 @@ const span = (b: Bounds) => `x from ${mm(b.minX)} to ${mm(b.maxX)}, y from ${mm(
 function measure(doc: Document, node: Node, registry: Registry | undefined): string[] {
   const facts: string[] = []
   if (node.type === 'wall') facts.push(`length ${mm(wallLength(node))} mm along its line, ${mm(node.thickness)} mm thick, from ${point(node.a)} to ${point(node.b)}${node.justify === 'left' || node.justify === 'right' ? `, drawn by its ${node.justify} face` : ''}`)
-  if (node.type === 'line' || node.type === 'divider' || node.type === 'dimension') facts.push(`length ${mm(Math.hypot(node.b.x - node.a.x, node.b.y - node.a.y))} mm`)
+  if (node.type === 'divider') facts.push(`length ${mm(dividerLength(node))} mm${node.through?.length ? ' along its curve' : ''}`)
+  if (node.type === 'line' || node.type === 'dimension') facts.push(`length ${mm(Math.hypot(node.b.x - node.a.x, node.b.y - node.a.y))} mm`)
   if (node.type === 'room') {
     const floor = roomAt(doc, node.parent, node)
     facts.push(floor ? `floor area ${(floor.area / 1e6).toFixed(2)} m²` : 'the walls around it do not close, so it has no floor')

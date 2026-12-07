@@ -1,5 +1,6 @@
 import { childrenOf, isVisible, rootOf } from './document'
 import { add, applyTransform, besidePath, centroid, curveOf, dist, inverseTransform, len, mid, norm, parallelPath, perp, rotate, scale, sub, type Bounds, type Vec2, ellipseArc, unionBounds } from './geometry'
+import { dividerLine, dividerPoints } from './divider'
 import { fadeColor, resolveColor } from './colors'
 import { DIMENSION_MARKER_SIZE, DIMENSION_TEXT_SIZE, styledDimension } from './dimensions'
 import { fillFields } from './fields'
@@ -1222,11 +1223,15 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
     transform: (node, t) => (t.mirror && node.bend !== undefined ? { bend: -node.bend } : {}),
   },
   divider: {
-    primitives: (node) => [{ kind: 'path', points: [node.a, node.b], stroke: DIVIDER_INK, dash: [8, 6], own: true }],
-    move: moveAB,
-    handles: handlesAB,
-    moveHandle: moveHandleAB,
-    transform: transformAB,
+    // Straight, or a curve flowing through its points.
+    primitives: (node) => [{ kind: 'path', points: dividerLine(node), stroke: DIVIDER_INK, dash: [8, 6], own: true }],
+    move: (node, d) => ({ ...moveAB(node, d), ...(node.through ? { through: node.through.map((p) => add(p, d)) } : {}) }),
+    // Its ends first, as for any line, then the points a curved one flows through.
+    handles: (node) => [node.a, node.b, ...(node.through ?? [])],
+    moveHandle: (node, index, p) => (index < 2 ? moveHandleAB(node, index, p) : { through: (node.through ?? []).map((q, i) => (i === index - 2 ? p : q)) }),
+    // Its points, not the many a curve is drawn with.
+    snapPoints: dividerPoints,
+    transform: (node, t) => ({ ...transformAB(node, t), ...(node.through ? { through: node.through.map((p) => t.point(p)) } : {}) }),
   },
   paper: {
     primitives: (node, ctx) => [{ kind: 'path', points: boxCorners(node), closed: true, fill: PAPER_FILL, stroke: PAPER_EDGE, backdrop: true }, ...titleBlock(node, ctx.doc), ...sheetContent(node, ctx)],

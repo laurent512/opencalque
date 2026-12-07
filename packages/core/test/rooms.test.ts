@@ -49,6 +49,28 @@ describe('rooms', () => {
     expect(m2(halves[0].area + halves[1].area)).toBe(m2(3850 * 3800 - STUB))
   })
 
+  it('lets a curved divider split a space along its curve', () => {
+    // Across the right room, curving through a point 400 mm down: a point just below its chord is
+    // in the room above it, and the two rooms still add up to the whole.
+    const divider = { type: 'divider', id: 'd', a: { x: 4000, y: 2000 }, b: { x: 6000, y: 2000 } }
+    const straight = applyOps(house, [add(divider)])
+    const curved = applyOps(house, [add({ ...divider, through: [{ x: 5000, y: 2400 }] })])
+    const above = (doc: Document) => roomAt(doc, 'page_1', { x: 5000, y: 1000 })!
+    const below = (doc: Document) => roomAt(doc, 'page_1', { x: 5000, y: 3500 })!
+    expect(roomAt(straight, 'page_1', { x: 5000, y: 2200 })).toEqual(below(straight))
+    expect(roomAt(curved, 'page_1', { x: 5000, y: 2200 })).toEqual(above(curved))
+    expect(above(curved).area).toBeGreaterThan(above(straight).area + 400000)
+    expect(m2(above(curved).area + below(curved).area)).toBe(m2(1850 * 3800))
+    // It is found among what bounds both rooms.
+    const rooms = applyOps(curved, [add({ type: 'room', id: 'up', x: 5000, y: 1000 }), add({ type: 'room', id: 'down', x: 5000, y: 3500 })])
+    for (const id of ['up', 'down']) expect(roomBounds(rooms, rooms.nodes[id] as never).map((n) => n.id)).toContain('d')
+  })
+
+  it('takes a curved wall too thin to have an outline along its curve', () => {
+    const thin = { type: 'wall', id: 'thin', a: { x: 4000, y: 2000 }, b: { x: 6000, y: 2000 }, thickness: 0.5, bulge: 400 }
+    expect(roomAt(applyOps(house, [add(thin)]), 'page_1', { x: 5000, y: 2200 })).toEqual(roomAt(applyOps(house, [add(thin)]), 'page_1', { x: 5000, y: 1000 }))
+  })
+
   it('handles a room that is not a rectangle', () => {
     const ell = applyOps(createDocument(), [wall('a', 0, 0, 4000, 0, 0.001), wall('b', 4000, 0, 4000, 2000, 0.001), wall('c', 4000, 2000, 2000, 2000, 0.001), wall('d', 2000, 2000, 2000, 4000, 0.001), wall('e', 2000, 4000, 0, 4000, 0.001), wall('f', 0, 4000, 0, 0, 0.001)])
     expect(m2(roomAt(ell, 'page_1', { x: 1000, y: 3000 })!.area)).toBe(12)

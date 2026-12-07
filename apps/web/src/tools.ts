@@ -29,7 +29,7 @@ export type Hint = [key: string, text: string]
  * shown that cannot be used yet. Each hint is a key and what it does; an empty key is a plain
  * instruction, and the first one is always the next thing to do.
  */
-export function hintsFor(tool: Tool, step: number, opening: boolean, selected = false, flips = false, mounted = false, view: 'elevation' | 'section' | 'views' | null = null, dimensionsInLine = false): Hint[] {
+export function hintsFor(tool: Tool, step: number, opening: boolean, selected = false, flips = false, mounted = false, view: 'elevation' | 'section' | 'views' | null = null, dimensionsInLine = false, curvedDivider = false): Hint[] {
   const free: Hint = ['Alt', t('ignores the grid and snapping')]
   // What measures the drawing never takes a point from the grid (MEASURING in canvas/gesture.ts).
   const unsnapped: Hint = ['Alt', t('ignores snapping')]
@@ -63,7 +63,10 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
         ? [['', t('Click a switch, a dimmer or a push button')], ['', t('then each light or socket it controls')]]
         : [['', t('Click a light or a socket it controls')], ['', t('click one it controls already to unlink it')], ['', t('click another switch to go on from it')], ['Esc', t('finishes')]]
     case 'divider':
-      return step === 0 ? [['', t('Click where the divider starts, on a wall')]] : [['', t('Click where it ends, on the wall opposite')], angles, held, free, ['Esc', t('finishes')]]
+      if (step === 0) return [['', t('Click where the divider starts, on a wall')]]
+      // A curved one flows through the points clicked, and ends at the last, on the wall opposite.
+      if (curvedDivider) return [['', t('Click the next point it curves through')], ['', t('click the last point again, on the wall opposite, to end it')], free, ['Esc', t('finishes')]]
+      return [['', t('Click where it ends, on the wall opposite')], angles, held, free, ['Esc', t('finishes')]]
     case 'line':
     case 'curve':
     case 'spline':
