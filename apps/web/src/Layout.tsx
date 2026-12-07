@@ -549,6 +549,7 @@ interface Splitview {
   addView: (view: unknown, size?: Sizing, index?: number, skipLayout?: boolean) => void
   removeView: (index: number, sizing?: Sizing, skipLayout?: boolean) => unknown
   viewItems: { view: { element?: HTMLElement } }[]
+  proportionalLayout?: boolean
 }
 interface GridNode { splitview?: Splitview; children?: GridNode[] }
 const favouring = new WeakSet<Splitview>()
@@ -564,6 +565,10 @@ const evensOut = (sizing: Sizing | undefined) => typeof sizing === 'object' && s
  * offers no say in either: a group's `priority` cannot be set, and a drag passes none. So every
  * splitview of the grid has its `resize` put the view that holds the drawing first, as the library
  * does with views of high priority, and its `addView` and `removeView` not even out the sizes.
+ * The same goes for the window: a splitview that holds the drawing is not proportional, so that
+ * growing the window widens the drawing alone, where the library widened every column in
+ * proportion (a window opened narrow, or a browser pane still opening, left the columns three
+ * times as wide once it had grown); the others, the panels of a column, keep their proportions.
  * This reaches into the library's internals; should they change, it does nothing and the library's
  * own way comes back. Called again on every change of layout, for the splitviews made since.
  */
@@ -571,13 +576,14 @@ function drawingTakesTheDifference(api: DockviewApi): void {
   const visit = (node: GridNode | undefined) => {
     const splitview = node?.splitview
     if (!splitview || !Array.isArray(splitview.viewItems) || ![splitview.resize, splitview.addView, splitview.removeView].every((f) => typeof f === 'function')) return
+    const drawingSide = () => {
+      const drawing = api.getPanel(CANVAS)?.group.element
+      return drawing ? splitview.viewItems.findIndex((item) => item.view.element?.contains(drawing)) : -1
+    }
+    if (typeof splitview.proportionalLayout === 'boolean') splitview.proportionalLayout = drawingSide() < 0
     if (!favouring.has(splitview)) {
       favouring.add(splitview)
       const { resize, addView, removeView } = splitview
-      const drawingSide = () => {
-        const drawing = api.getPanel(CANVAS)?.group.element
-        return drawing ? splitview.viewItems.findIndex((item) => item.view.element?.contains(drawing)) : -1
-      }
       splitview.resize = (index, delta, sizes, low, high, ...rest) => {
         const side = drawingSide()
         return resize.call(splitview, index, delta, sizes, low, side < 0 ? high : [...(high ?? []), side], ...rest)
@@ -662,19 +668,105 @@ function withoutUnknownPanels(saved: any): any | null {
   return emptied ? null : saved
 }
 
-function restore(api: DockviewApi): void {
+/**
+ * A saved arrangement as it is in a dock of this size: the drawing takes the difference, as it does
+ * when the window is resized (`drawingTakesTheDifference`). The library's `fromJSON` gives it to the
+ * last column instead, and a layout is saved at the size the window had when it last changed, not
+ * as the window is resized. Changes `saved`.
+ */
+function fittedTo(saved: any, width: number, height: number): any {
+  const grid = saved?.grid
+  if (!grid?.root || !(width > 0 && height > 0 && grid.width > 0 && grid.height > 0)) return saved
+  const holdsDrawing = (node: any): boolean => (node?.type === 'leaf' ? (node.data?.views ?? []).includes(CANVAS) : (node?.data ?? []).some(holdsDrawing))
+  const fit = (branch: any, across: boolean) => {
+    const child = branch?.type === 'branch' && Array.isArray(branch.data) ? branch.data.find(holdsDrawing) : undefined
+    if (!child || typeof child.size !== 'number') return
+    child.size = Math.max(0, child.size + (across ? width - grid.width : height - grid.height))
+    fit(child, !across)
+  }
+  fit(grid.root, grid.orientation !== 'VERTICAL')
+  grid.width = width
+  grid.height = height
+  return saved
+}
+
+/** Lays out the saved arrangement, or the default one, and returns what lays it out again, at the dock's size then. */
+function restore(api: DockviewApi): () => void {
+  let saved: string | null = null
   try {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    if (!saved) return arrange(api)
-    const layout = withoutUnknownPanels(JSON.parse(saved))
-    if (!layout) return arrange(api)
-    api.fromJSON(layout)
-    if (!api.getPanel(CANVAS)) return arrange(api)
-    // Titles are saved in the language they were created in.
-    for (const panel of api.panels) if (panel.id in PANELS) panel.api.setTitle(title(panel.id as PanelId))
-    pinCanvas(api)
+    const stored = localStorage.getItem(STORAGE_KEY)
+    saved = stored && withoutUnknownPanels(JSON.parse(stored)) ? stored : null
   } catch {
-    arrange(api)
+    // Storage unavailable, or what it held unreadable: the default arrangement.
+  }
+  const again = () => {
+    try {
+      const layout = saved && withoutUnknownPanels(JSON.parse(saved))
+      if (!layout) return arrange(api)
+      api.fromJSON(fittedTo(layout, api.width, api.height))
+      if (!api.getPanel(CANVAS)) return arrange(api)
+      // Titles are saved in the language they were created in.
+      for (const panel of api.panels) if (panel.id in PANELS) panel.api.setTitle(title(panel.id as PanelId))
+      pinCanvas(api)
+    } catch {
+      arrange(api)
+    }
+  }
+  again()
+  return again
+}
+
+/**
+ * A dock laid out too small for its columns (a window opened narrow, a browser pane still opening)
+ * has them squeezed, the drawing at its narrowest, and they stay so as it grows, since the drawing
+ * takes the difference. Until the person changes something, the arrangement is laid out again each
+ * time the dock grows, until there is room for it. `waiting` says whether it still may be, in which
+ * case the squeezed layout is not saved. Returns what stops it.
+ */
+function untilRoomy(api: DockviewApi, again: () => void): { waiting: () => boolean; stop: () => void } {
+  const cramped = () => {
+    const group = api.getPanel(CANVAS)?.group
+    return !!group && group.width <= group.minimumWidth + 1
+  }
+  const element = document.querySelector<HTMLElement>('.dock')
+  let waiting = cramped() && !!element
+  if (!waiting || !element) return { waiting: () => false, stop: () => {} }
+  // What the person can change: which panels there are, where, which is in front, and where a line between them is.
+  const shape = () => JSON.stringify(api.groups.map((group) => [group.panels.map((panel) => panel.id), group.activePanel?.id]))
+  let before = shape()
+  let width = api.width
+  let frame = 0
+  const done = () => {
+    waiting = false
+    observer.disconnect()
+    cancelAnimationFrame(frame)
+    element.removeEventListener('pointerdown', onPointer, true)
+  }
+  const onPointer = (event: PointerEvent) => {
+    if (event.target instanceof Element && event.target.closest('.dv-sash')) done()
+  }
+  // After the library's own observer, which lays the dock out in the next frame too.
+  const observer = new ResizeObserver(() => {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(() => {
+      if (!waiting) return
+      if (shape() !== before) return done()
+      api.layout(element.clientWidth, element.clientHeight)
+      if (api.width <= width) return
+      width = api.width
+      again()
+      before = shape()
+      if (!cramped()) done()
+    })
+  })
+  observer.observe(element)
+  element.addEventListener('pointerdown', onPointer, true)
+  return {
+    waiting: () => {
+      if (waiting && shape() !== before) done()
+      return waiting
+    },
+    stop: done,
   }
 }
 
@@ -692,15 +784,20 @@ export function Layout() {
   useEffect(() => () => limits?.(), [limits])
 
   const onReady = ({ api }: DockviewReadyEvent) => {
-    restore(api)
+    const again = restore(api)
     fitHeaders(api)
     const stop = limitDropZones(api)
-    setLimits(() => stop)
+    let roomy: ReturnType<typeof untilRoomy> | null = null
+    setLimits(() => () => {
+      stop()
+      roomy?.stop()
+    })
     drawingTakesTheDifference(api)
     api.onDidLayoutChange(() => drawingTakesTheDifference(api))
     const remember = () => {
       fitHeaders(api)
       useDock.setState({ open: api.panels.map((p) => p.id) })
+      if (roomy?.waiting()) return
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(api.toJSON()))
         localStorage.setItem(KNOWN_KEY, JSON.stringify(Object.keys(PANELS)))
@@ -729,6 +826,7 @@ export function Layout() {
     } catch {
       // Without storage there is no saved layout either: every panel is already there.
     }
+    roomy = untilRoomy(api, again)
     remember()
     api.onDidLayoutChange(remember)
     // A right-click anywhere on a panel's tab (its icon in a rail, or its name over it alone) opens its menu.
@@ -747,7 +845,10 @@ export function Layout() {
         if (existing?.api.isVisible) api.removePanel(existing)
         else show(id)
       },
-      reset: () => arrange(api),
+      reset: () => {
+        roomy?.stop()
+        arrange(api)
+      },
     })
   }
 

@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Fixed
+- The panels on the left and the right keep their width when the window grows, the drawing taking the room: opened in a narrow window, or in a browser pane while it was still opening, the editor left them two or three times as wide once it had grown, and remembered them so. A layout already remembered that way is put back with View › Reset the panel layout.
+
 ## 2.16.0 — 2026-12-07
 
 ### New

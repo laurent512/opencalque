@@ -322,4 +322,22 @@ test.describe('dragging panels', () => {
       expect(Math.abs(after![dimension] - before), `${dimension} ${after![dimension]}, was ${before}`).toBeLessThanOrEqual(2)
     })
   }
+
+  // A window opened narrow, or a browser pane still opening, left the columns three times as wide once it had grown.
+  test('the columns keep their width as the window grows, from however narrow it opened, and when the page is opened again', async ({ page }) => {
+    const columns = () => page.evaluate(() => {
+      const drawing = document.querySelector('.dock canvas')!.getBoundingClientRect()
+      return [Math.round(drawing.left), Math.round(innerWidth - drawing.right)]
+    })
+    await startWith(page)
+    await page.setViewportSize({ width: 500, height: 800 })
+    await openEditor(page)
+    for (const width of [1600, 900, 2000]) {
+      await page.setViewportSize({ width, height: 800 })
+      await expect.poll(columns).toEqual([300, 290])
+    }
+    await page.setViewportSize({ width: 1200, height: 800 })
+    await page.reload()
+    await expect.poll(columns).toEqual([300, 290])
+  })
 })
