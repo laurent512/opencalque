@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.16.0 — 2026-12-07
 
 ### New
 - Columns: the Column tool, in the list of the Wall button beside Lintel (or Column, under Architecture in the object library), puts down a column at each click, rectangular or round (Shape, in its Properties), of a Width and a Depth or a Diameter, and a Height to its top. It is made of a material as a wall is, chosen under Appearance in its Properties, with the eyedropper or by dragging one from the Materials panel, and a new one is of the material the wall tool draws walls of: the plan cuts it as it cuts walls, filled in that material's colour and pattern, and draws it as one with the walls of that material it stands in or against. Elevations see it whole, hiding what is behind it, sections cut it in grey where their line goes through it, and 3D views show it as a block or a round shaft.
