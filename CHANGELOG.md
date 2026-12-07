@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.17.0 — 2026-12-07
 
 ### New
 - Curved room dividers: choose Curved in the bar of the Room divider tool, then click the points the divider curves through, from wall to wall; the rooms on either side follow the curve, and its points are dragged to reshape it.
