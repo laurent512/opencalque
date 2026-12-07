@@ -1615,6 +1615,8 @@ export const de: Record<string, string> = {
   "Past the ends of lines": "Verlängerungen",
   "Line up with points rested on": "An Punkten ausrichten, auf denen der Zeiger verweilt",
   "Lined up with points": "An Punkten ausgerichtet",
+  "Line up what is moved with what is on other sheets": "Verschobenes an dem ausrichten, was auf anderen Blättern liegt",
+  "Lined up across sheets": "Über Blätter hinweg ausgerichtet",
   "A point being placed snaps to the points of objects, the middle of a line, the centre and the quadrant points of a circle, where two lines or circles cross, the foot of a perpendicular, where a line touches a circle, or the line itself. An object being moved lines up with the sides and middles of the others, and keeps equal gaps with its neighbours.": "Ein Punkt, der gesetzt wird, rastet an den Punkten von Objekten ein, an der Mitte einer Linie, am Zentrum und an den Quadrantenpunkten eines Kreises, am Schnittpunkt zweier Linien oder Kreise, am Fußpunkt eines Lots, dort, wo eine Linie einen Kreis berührt, oder an der Linie selbst. Ein Objekt, das verschoben wird, richtet sich an den Seiten und Mitten der anderen aus und hält gleiche Abstände zu seinen Nachbarn.",
   "Each of these is switched on and off in View › Snapping, or from the magnet of the view bar.": "Jeder davon wird unter Ansicht › Fangen oder über den Magneten der Ansichtsleiste ein- und ausgeschaltet.",
   "Parallel": "Parallel",

@@ -1615,6 +1615,8 @@ export const ja: Record<string, string> = {
   "Past the ends of lines": "延長線",
   "Line up with points rested on": "ポインターを留めた点に揃える",
   "Lined up with points": "点に揃える",
+  "Line up what is moved with what is on other sheets": "移動するものを他の用紙上のものにも揃える",
+  "Lined up across sheets": "用紙をまたいで揃える",
   "A point being placed snaps to the points of objects, the middle of a line, the centre and the quadrant points of a circle, where two lines or circles cross, the foot of a perpendicular, where a line touches a circle, or the line itself. An object being moved lines up with the sides and middles of the others, and keeps equal gaps with its neighbours.": "配置中の点は、オブジェクトの点、線の中点、円の中心と四半円点、2 本の線や円の交点、垂線の足、線が円に接する点、または線そのものにスナップします。移動中のオブジェクトは他のオブジェクトの辺や中心に揃い、隣との間隔を等しく保ちます。",
   "Each of these is switched on and off in View › Snapping, or from the magnet of the view bar.": "それぞれ 表示 › スナップ、またはビューバーの磁石でオン・オフを切り替えます。",
   "Parallel": "平行",

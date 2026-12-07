@@ -15,6 +15,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - While a shape is drawn, Line in the bar above the tools is the same Stroke field: besides their colour, the next shapes can be given a weight and a kind of line (dashed, dotted…) before they are drawn. The eyedropper, clicked on nothing selected, takes them too.
 - While Ortho holds a wall, a line, a dimension or a move level or upright, the hint bar at the bottom says so, with the key that turns it off (`F8`). Ortho stays on from one session to the next and Alt does not let it go, so a wall that would only go level or upright, with snapping off, was hard to explain.
 - Snapping keeps up with the pointer on large plans: it looks only at what is near the pointer, where it went through every object of the page at each movement (on a plan of 6000 objects, from 11 ms a movement to under half a millisecond). It snaps exactly where it did. The performance monitor shows its time as "snap".
+- Moving something lines it up only with what is on the same sheet, and the sheet's edges, rather than with everything in view on every sheet; off the sheets, with what is off them too. Lined up across sheets, in the list the magnet opens, takes in the other sheets again. While it moves, only the line of what it lined up with is shown, between the two, rather than a line for everything that happens to share a side.
 
 ## 2.15.0 — 2026-12-06
 

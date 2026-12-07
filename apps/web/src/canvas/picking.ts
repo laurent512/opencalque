@@ -1,5 +1,6 @@
-import { type ElevationItem, type ElevationSide, alignables, boundsFrame, dist, distToSegment, endLineShown, heldItems, hitTest, isLocked, wallEndsAt, sceneBounds, sub, wallEdgeLines, wallEndsOf, type Alignable, type Bounds, type Document, type Node, type NodeOf, type ResizeFrame, type SceneItem, type Vec2 } from '@opencalque/core'
+import { type ElevationItem, type ElevationSide, alignables, boundsContain, boundsFrame, dist, distToSegment, endLineShown, heldItems, hitTest, isLocked, wallEndsAt, sceneBounds, sub, wallEdgeLines, wallEndsOf, type Alignable, type Bounds, type Document, type Node, type NodeOf, type ResizeFrame, type SceneItem, type Vec2 } from '@opencalque/core'
 import { registry } from '../extensions'
+import { usePrefs } from '../prefs'
 import { toWorld, visibleArea } from '../view'
 import { boxGrips, viewArrow } from './draw'
 import { flipArrowAt, flipArrows, type FlipArrow } from './flips'
@@ -142,13 +143,28 @@ export function looseEndAt(c: Canvas, at: Vec2): number {
 
 /**
  * What a move of `nodes` can be lined up by: the box around them with their points, and the
- * same for each other thing in view, inside groups too, taken once, as the move begins.
+ * same for each other thing in view, inside groups too, taken once, as the move begins. Only what
+ * lies on the same sheet as what is moved counts, and the sheet itself; off every sheet, only what
+ * is off them all, the sheets among it: a plan, its elevations and its title block on sheets side by
+ * side lined up with everything on all of them, and the lines crossed the screen at every move.
+ * "Lined up across sheets", in the list of snapping, takes in every sheet in view again.
  */
 export function lineUp(c: Canvas, nodes: Node[]): { moving: Alignable | null; others: Alignable[] } {
   const { view, viewport, base, doc } = get()
   const seen = visibleArea(view, viewport)
   const inSight = (box: Bounds) => !seen || (box.maxX >= seen.minX && box.minX <= seen.maxX && box.maxY >= seen.minY && box.minY <= seen.maxY)
-  return alignables(c.snappable, base ?? doc, registry, new Set(nodes.map((n) => n.id)), inSight)
+  const ids = new Set(nodes.map((n) => n.id))
+  const lined = alignables(c.snappable, base ?? doc, registry, ids, inSight)
+  if (!lined.moving || usePrefs.getState().alignAcrossSheets) return lined
+  const sheets = c.snappable.filter((item): item is SceneItem & { bounds: Bounds } => item.node.type === 'paper' && !!item.bounds && !ids.has(item.id))
+  /** The sheet something lies wholly on, the one on top where they overlap, as what moves with a sheet is found; a sheet is not on itself. */
+  const sheetOf = (box: Bounds, self?: string) => {
+    let on: string | null = null
+    for (const sheet of sheets) if (sheet.id !== self && boundsContain(sheet.bounds, box)) on = sheet.id
+    return on
+  }
+  const mine = sheetOf(lined.moving.bounds)
+  return { moving: lined.moving, others: lined.others.filter((other) => other.id === mine || sheetOf(other.bounds, other.id) === mine) }
 }
 
 /**

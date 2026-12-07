@@ -1119,6 +1119,40 @@ test('inside a group, lines up what is moved with what is around the group, whic
   await expect(field('X')).toHaveValue('3033')
 })
 
+test('lines up what is moved on a sheet with what is on that sheet only, unless told to line up across sheets', async ({ page }) => {
+  await startWith(page)
+  await openEditor(page)
+  // Two sheets side by side; on the second, a box whose top is at y = 1033, off the grid.
+  const sheet = (id: string, order: string, x: number) => ({ id, type: 'paper', parent: 'page_1', layer: 'layer_1', order, name: id, x, y: 0, width: 10000, height: 7000, scale: 20 })
+  const rect = (id: string, order: string, x: number, y: number) => ({ id, type: 'rect', parent: 'page_1', order, x, y, width: 500, height: 500, layer: 'layer_1' })
+  const plan = drawing({ first: sheet('first', 'a1', 0), second: sheet('second', 'a2', 12000), mine: rect('mine', 'a3', 1000, 3000), far: rect('far', 'a4', 13000, 1033) })
+  await choose(page, () => page.keyboard.press('Control+o'), 'sheets.opencalque', plan)
+  await expect(objectRows(page)).toHaveCount(4)
+  const onScreen = await drawingOnScreen(page)
+  const field = (name: string) => page.locator('.field', { has: page.locator(`span:text-is("${name}")`) }).locator('input')
+  const drag = async (from: number, to: number) => {
+    await page.mouse.move(...onScreen(1000, from))
+    await page.mouse.down()
+    await page.mouse.move(...onScreen(1000, to), { steps: 6 })
+    await page.mouse.up()
+  }
+  // Brought to just below the height of the box on the other sheet, it does not line up with it.
+  await drag(3250, 1033 + 250 + 40)
+  await expect(field('Y')).not.toHaveValue('1033')
+  await page.keyboard.press('Control+z')
+  await expect(field('Y')).toHaveValue('3000')
+  // Lined up across sheets, from the magnet's list, it does.
+  await page.locator('.view-handle').hover()
+  await page.locator('.view-more').getByRole('button', { name: 'Snapping' }).hover()
+  const across = page.locator('.view-snaps-list').getByRole('menuitemcheckbox', { name: 'Lined up across sheets' })
+  await expect(across).toHaveAttribute('aria-checked', 'false')
+  await across.click()
+  await expect(across).toHaveAttribute('aria-checked', 'true')
+  await page.keyboard.press('Escape')
+  await drag(3250, 1033 + 250 + 40)
+  await expect(field('Y')).toHaveValue('1033')
+})
+
 test('outlines what the pointer is on through groups in groups, and goes to it in one double-click', async ({ page }) => {
   await startWith(page)
   await openEditor(page)

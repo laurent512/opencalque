@@ -302,6 +302,20 @@ describe('lining up what is moved', () => {
     const { lines } = moveGuides(box(0, 0, 700, 500), [box(3000, 2000, 5000, 3000)], { x: 3000, y: 700 })
     expect(lines).toEqual([[{ x: 3000, y: 700 }, { x: 3000, y: 3000 }]])
   })
+
+  it('shows only what the move was lined up with, when it says', () => {
+    // Moved to x = 3000, it shares its left side with two things, and its top with a third.
+    const moving = box(0, 0, 700, 500)
+    const others = [box(3000, 2000, 5000, 3000), box(3000, -4000, 3600, -3000), box(8000, 700, 9000, 1500)]
+    const d = { x: 3000, y: 700 }
+    expect(moveGuides(moving, others, d).lines).toHaveLength(2)
+    // Lined up with the first along X, and with nothing along Y: one line, from it to what is moved.
+    const caught = alignMove(moving, [others[0]], { x: 3010, y: 700 }, 50).why
+    expect(caught.x).toMatchObject({ rule: 'line', other: 0 })
+    expect(moveGuides(moving, others, d, { x: caught.x, y: null }).lines).toEqual([[{ x: 3000, y: 700 }, { x: 3000, y: 3000 }]])
+    // Nothing caught, nothing shown, however much happens to line up.
+    expect(moveGuides(moving, others, d, { x: null, y: null })).toEqual({ lines: [], gaps: [] })
+  })
 })
 
 describe('lining up with what is inside a group', () => {

@@ -353,6 +353,16 @@ const STATIC: Command[] = [
     }),
   ),
   {
+    id: 'view.alignAcrossSheets',
+    title: msg('Line up what is moved with what is on other sheets'),
+    short: msg('Lined up across sheets'),
+    category: 'View',
+    keywords: 'smart guides align paper sheet layout',
+    checked: () => prefs().alignAcrossSheets,
+    // Switched on, it turns snapping to objects on too, without which it would do nothing.
+    run: () => setPrefs(prefs().alignAcrossSheets ? { alignAcrossSheets: false } : { alignAcrossSheets: true, snapToObjects: true }),
+  },
+  {
     id: 'view.toggleOrtho',
     title: msg('Ortho'),
     category: 'View',

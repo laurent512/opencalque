@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Check, Crosshair, Magnet, type LucideIcon } from 'lucide-react'
+import { Check, Crosshair, Files, Magnet, type LucideIcon } from 'lucide-react'
 import { SNAP_KINDS, type SnapKind } from '@opencalque/core'
 import { allCommands, execute } from './commands'
 import { t } from './i18n'
@@ -11,7 +11,8 @@ import { IconButton } from './ui'
 /*
  * Snapping, in one place: the magnet of the view bar, and View › Snapping in the menu bar, both
  * open the same list. The grid is one thing the pointer holds to, objects another, and under
- * objects each kind of object snap, each with the sign the canvas shows for it; last, Ortho (F8),
+ * objects each kind of object snap, each with the sign the canvas shows for it, and whether a move
+ * lines up with what is on other sheets; last, Ortho (F8),
  * which holds what is drawn or dragged level or upright.
  */
 
@@ -35,6 +36,8 @@ const ROWS: ({ command: string; icon: LucideIcon; kind?: boolean; last?: boolean
   null,
   { command: 'view.toggleSnapObjects', icon: Crosshair },
   ...SNAP_KINDS.map((kind) => ({ command: snapCommand(kind), icon: SNAP_ICONS[kind], kind: true })),
+  // What a move lines up with: its own sheet only, unless this is ticked.
+  { command: 'view.alignAcrossSheets', icon: Files, kind: true },
   // Not a snap, but it holds the pointer too: here it is seen where snapping is switched off, and stays on when it is.
   { command: 'view.toggleOrtho', icon: Ortho, last: true },
 ]

@@ -332,7 +332,8 @@ export const moveMove: Move<'move'> = (_c, g, e, _at, world, out) => {
     d = lock === 'x' ? { x: d.x, y: 0 } : { x: 0, y: d.y }
     out.guide = { at: g.start, angle: lock === 'x' ? 0 : Math.PI / 2 }
   }
-  if (g.moving && !e.altKey && usePrefs.getState().snapToObjects) out.smart = moveGuides(g.moving, g.others, d)
+  // Only what it was lined up with is shown, along each axis: everything else that shares a side would draw a line too.
+  if (g.moving && !e.altKey && usePrefs.getState().snapToObjects) out.smart = moveGuides(g.moving, g.others, d, fit?.why ?? { x: null, y: null })
   const before = s.base ?? s.doc
   const how = e.altKey ? 'Alt held: no lining up' : !usePrefs.getState().snapToObjects ? 'snapping to objects is off' : !g.moving ? 'nothing to line up by' : `lined up${step >= 1 ? `, else by grid steps of ${step} mm` : ', else free'}`
   logMoveStep(before, g.others, sub(world, g.start), d, lock ? `${how}; held along ${lock} by ${s.axisLock ? 'an arrow key' : 'Ortho'}` : how, fit)

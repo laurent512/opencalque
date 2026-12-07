@@ -38,6 +38,8 @@ export interface Prefs {
   snapsOff: SnapKind[]
   /** Ortho (F8): what is drawn, moved or dragged goes only level or upright, along whichever the pointer has gone further. */
   ortho: boolean
+  /** What is moved lines up with what is on other sheets too, not only on its own (`lineUp`). */
+  alignAcrossSheets: boolean
   /** Show how far the one object selected stands from the walls around it, as dimensions to type into. */
   showClearances: boolean
   /** Put a room, with its name and area, in each space walls close as they are drawn (`roomsAfterEdit`). */
@@ -140,6 +142,7 @@ const DEFAULTS: Prefs = {
   snapToObjects: true,
   snapsOff: [],
   ortho: false,
+  alignAcrossSheets: false,
   showClearances: true,
   autoRooms: true,
   perfMonitor: false,

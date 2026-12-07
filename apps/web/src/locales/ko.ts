@@ -1615,6 +1615,8 @@ export const ko: Record<string, string> = {
   "Past the ends of lines": "연장선",
   "Line up with points rested on": "포인터를 멈춘 점에 맞추기",
   "Lined up with points": "점에 정렬",
+  "Line up what is moved with what is on other sheets": "옮기는 것을 다른 용지에 있는 것에도 맞추기",
+  "Lined up across sheets": "용지를 넘어 정렬",
   "A point being placed snaps to the points of objects, the middle of a line, the centre and the quadrant points of a circle, where two lines or circles cross, the foot of a perpendicular, where a line touches a circle, or the line itself. An object being moved lines up with the sides and middles of the others, and keeps equal gaps with its neighbours.": "배치 중인 점은 객체의 점, 선의 중간점, 원의 중심과 사분점, 두 선이나 원의 교차점, 수선의 발, 선이 원에 닿는 점, 또는 선 자체에 스냅합니다. 옮기는 객체는 다른 객체의 변과 중심에 맞춰 정렬되고 이웃과 같은 간격을 유지합니다.",
   "Each of these is switched on and off in View › Snapping, or from the magnet of the view bar.": "각각 보기 › 스냅 또는 보기 막대의 자석에서 켜고 끕니다.",
   "Parallel": "평행",

@@ -1615,6 +1615,8 @@ export const zh: Record<string, string> = {
   "Past the ends of lines": "延长线",
   "Line up with points rested on": "与指针停留过的点对齐",
   "Lined up with points": "与点对齐",
+  "Line up what is moved with what is on other sheets": "将移动的对象与其他图纸上的对象对齐",
+  "Lined up across sheets": "跨图纸对齐",
   "A point being placed snaps to the points of objects, the middle of a line, the centre and the quadrant points of a circle, where two lines or circles cross, the foot of a perpendicular, where a line touches a circle, or the line itself. An object being moved lines up with the sides and middles of the others, and keeps equal gaps with its neighbours.": "放置点时会捕捉到对象的点、线的中点、圆的中心和象限点、两条线或两个圆的交点、垂足、线与圆相切的点或线本身。移动对象时会与其他对象的边和中线对齐，并与相邻对象保持相等的间距。",
   "Each of these is switched on and off in View › Snapping, or from the magnet of the view bar.": "可在 视图 › 捕捉 或视图栏的磁铁中逐项开关。",
   "Parallel": "平行",

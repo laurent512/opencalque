@@ -1615,6 +1615,8 @@ export const es: Record<string, string> = {
   "Past the ends of lines": "Prolongaciones",
   "Line up with points rested on": "Alinear con los puntos sobre los que se detiene el puntero",
   "Lined up with points": "Alineado con puntos",
+  "Line up what is moved with what is on other sheets": "Alinear lo que se mueve con lo que está en otras hojas",
+  "Lined up across sheets": "Alineado entre hojas",
   "A point being placed snaps to the points of objects, the middle of a line, the centre and the quadrant points of a circle, where two lines or circles cross, the foot of a perpendicular, where a line touches a circle, or the line itself. An object being moved lines up with the sides and middles of the others, and keeps equal gaps with its neighbours.": "Un punto que se coloca se ajusta a los puntos de los objetos, al punto medio de una línea, al centro y a los cuadrantes de un círculo, a la intersección de dos líneas o círculos, al pie de una perpendicular, al punto donde una línea toca un círculo o a la propia línea. Un objeto que se mueve se alinea con los lados y los centros de los demás, y mantiene separaciones iguales con sus vecinos.",
   "Each of these is switched on and off in View › Snapping, or from the magnet of the view bar.": "Cada una se activa y desactiva en Ver › Ajuste, o desde el imán de la barra de vista.",
   "Parallel": "Paralelo",

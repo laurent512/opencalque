@@ -1615,6 +1615,8 @@ export const tr: Record<string, string> = {
   "Past the ends of lines": "Uzantı çizgileri",
   "Line up with points rested on": "İmlecin beklediği noktalarla hizala",
   "Lined up with points": "Noktalarla hizalı",
+  "Line up what is moved with what is on other sheets": "Taşınanı diğer paftalardakilerle de hizala",
+  "Lined up across sheets": "Paftalar arasında hizalı",
   "A point being placed snaps to the points of objects, the middle of a line, the centre and the quadrant points of a circle, where two lines or circles cross, the foot of a perpendicular, where a line touches a circle, or the line itself. An object being moved lines up with the sides and middles of the others, and keeps equal gaps with its neighbours.": "Yerleştirilen bir nokta nesnelerin noktalarına, bir çizginin ortasına, bir çemberin merkezine ve çeyrek noktalarına, iki çizginin ya da çemberin kesiştiği yere, bir dikmenin ayağına, bir çizginin bir çembere değdiği yere veya çizginin kendisine yakalanır. Taşınan bir nesne diğerlerinin kenarları ve ortalarıyla hizalanır ve komşularıyla eşit aralık korur.",
   "Each of these is switched on and off in View › Snapping, or from the magnet of the view bar.": "Her biri Görünüm › Yakalama menüsünden veya görünüm çubuğundaki mıknatıstan açılıp kapatılır.",
   "Parallel": "Paralel",

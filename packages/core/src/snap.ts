@@ -589,15 +589,22 @@ const LINED_UP = 0.01
  * What to show once something has been moved by `d`: a line wherever it now lines up with
  * another thing, and the gaps it now keeps equal with its neighbours. It reports what is true of
  * where things are, however they got there, so the grid lining things up shows as well.
+ *
+ * Given what the move `caught` along each axis (`alignMove`'s `why`), only that is shown: a line
+ * between what is moved and the one thing it was lined up with, along each axis at most. Every
+ * other thing that happens to share a side drew a line of its own, and on a full sheet the
+ * lines crossed the screen at every move (the owner found them more confusing than useful).
  */
-export function moveGuides(moving: Alignable, others: Alignable[], d: Vec2): MoveGuides {
+export function moveGuides(moving: Alignable, others: Alignable[], d: Vec2, caught?: { x: AlignCandidate | null; y: AlignCandidate | null }): MoveGuides {
   const lines: [Vec2, Vec2][] = []
   const gaps: [Vec2, Vec2][] = []
   for (const axis of ['x', 'y'] as const) {
     // One line for each value lined up on, running over everything that shares it.
     const found = new Map<number, [number, number]>()
     const own = marks(moving, axis, d)
-    for (const other of others) {
+    const why = caught?.[axis]
+    const among = !caught ? others : why && why.other >= 0 && others[why.other] ? [others[why.other]] : []
+    for (const other of among) {
       for (const target of marks(other, axis)) {
         for (const mark of own) {
           if (!matches(mark, target) || Math.abs(target.v - mark.v) > LINED_UP) continue
@@ -611,7 +618,8 @@ export function moveGuides(moving: Alignable, others: Alignable[], d: Vec2): Mov
 
     const lo = span(moving.bounds, axis)[0] + d[axis]
     const [from, to] = span(moving.bounds, across(axis)).map((v) => v + d[across(axis)])
-    const spacing = spacings(moving, others, axis, d, LINED_UP).find((s) => Math.abs(s.lo - lo) <= LINED_UP)
+    // Equal gaps are shown when they are what it was set by, or are true of where it is with nothing caught to say.
+    const spacing = caught && why?.rule !== 'space' ? undefined : spacings(moving, others, axis, d, LINED_UP).find((s) => Math.abs(s.lo - lo) <= LINED_UP)
     for (const [start, end] of spacing?.gaps ?? []) gaps.push([pointOn(axis, start, (from + to) / 2), pointOn(axis, end, (from + to) / 2)])
   }
   return { lines, gaps }
