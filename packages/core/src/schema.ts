@@ -672,6 +672,9 @@ export const NodeSchema = z
           .optional()
           .describe("How high above the floor it is, in mm: for an object fixed on a wall, to its centre (a socket's or a switch's height) unless its kind measures it to its underside; for anything else, to its underside (a raised unit, a shelf). Left out, its kind's usual height for an object fixed on a wall, else on the floor. The plan writes it only with showHeight."),
         showHeight: z.boolean().optional().describe('For an object fixed on a wall: its height above the floor is written beside it on the plan, as electrical plans do.'),
+        material: Id.optional().describe(
+          'For an object made of a material as a wall is (a column): the id of that material, among the drawing\'s "materials". Its plan is drawn in its colour and pattern, as one with the walls of that material it touches. Left out, it is not specified, drawn white as such walls are. Other kinds ignore it.',
+        ),
       })
       .describe('An object generated from parameters by an extension. Unknown kinds are preserved and drawn as a placeholder.'),
   ])

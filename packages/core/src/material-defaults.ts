@@ -1,4 +1,5 @@
-import type { Document } from './schema'
+import type { Registry } from './registry'
+import type { Document, Node, NodeOf } from './schema'
 
 /*
  * What walls and floors are made of. A wall or a floor of no material of its own (or of one the
@@ -14,6 +15,11 @@ export const UNSPECIFIED_WALL_FILL = '#ffffff'
 /** The material a wall is made of, when it is one the drawing has; none when it is not specified. */
 export function wallMaterialOf(doc: Document, wall: { material?: string }): string | undefined {
   return wall.material && doc.materials?.[wall.material] ? wall.material : undefined
+}
+
+/** Whether a node is made of a material as a wall is: a wall, or an object whose kind is (a column, `ParametricKind.material`). */
+export function madeLikeWall(node: Node | undefined, registry: Registry): node is NodeOf<'wall'> | NodeOf<'parametric'> {
+  return node?.type === 'wall' || (node?.type === 'parametric' && !!registry.parametric.get(node.kind)?.material)
 }
 
 /** The material a room's floor is made of, when it is one the drawing has; none when it is not specified. */

@@ -7709,6 +7709,11 @@
               "showHeight": {
                 "description": "For an object fixed on a wall: its height above the floor is written beside it on the plan, as electrical plans do.",
                 "type": "boolean"
+              },
+              "material": {
+                "description": "For an object made of a material as a wall is (a column): the id of that material, among the drawing's \"materials\". Its plan is drawn in its colour and pattern, as one with the walls of that material it touches. Left out, it is not specified, drawn white as such walls are. Other kinds ignore it.",
+                "type": "string",
+                "minLength": 1
               }
             },
             "required": [

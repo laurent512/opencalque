@@ -6,7 +6,9 @@ import { msg, t } from '../../i18n'
 import { registry } from '../../extensions'
 import { usePrefs } from '../../prefs'
 import { apply, setTool, useStore } from '../../store'
-import { ColorChoice, type LayerOption } from '../../ColorChoice'
+import { ColorChoice, colorState, type LayerOption } from '../../ColorChoice'
+import { StrokeChoice } from '../../StrokeChoice'
+import { penOf } from '../../strokes'
 import { FillChoice, type FillChange } from '../../FillChoice'
 import { MaterialChoice, type MaterialOption } from '../../MaterialChoice'
 import { materialChoices, materialInOps, unfilledPatch } from '../../materials'
@@ -14,7 +16,7 @@ import { showPanel } from '../../dock'
 import { WeightChoice } from '../../WeightChoice'
 import { DashPicker, Field, FieldPair, IconButton, OneOf, OpacitySlider, PercentField, PictureRow, ProportionLock, Section, YesNo } from '../../ui'
 import { formatAngle, formatLength } from '../../units'
-import { FONTS, GEOMETRY, LOOK_SECTIONS, rowName, rowsOf, STROKE, type FieldSpec, type Option } from './fields'
+import { FLOOR, FONTS, GEOMETRY, LOOK, LOOK_SECTIONS, rowName, rowsOf, type FieldSpec, type Option } from './fields'
 import { ListField } from './ListField'
 import { ObjectPicture } from './objectPicture'
 import { StackField } from './StackField'
@@ -145,9 +147,10 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
     // A fill is a colour and a pattern: set together, and mixed when either differs.
     const both = (n: Node) => JSON.stringify([read(n, 'style.fill') ?? null, read(n, 'style.pattern') ?? null])
     const several = nodes.some((n) => both(n) !== both(node))
-    // Its section says it is the fill: the row has no name of its own, and the field takes its width.
+    // Under a heading that says it is the fill (a room's Floor), the row has no name of its own, and the field takes its width.
     return (
       <div className="field fill-field">
+        {field.label !== field.section && field.section !== FLOOR && <span>{t(field.label)}</span>}
         <FillChoice
           key={node.id}
           fill={several ? undefined : (read(node, 'style.fill') as string | undefined)}
@@ -210,7 +213,7 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
       )}
       {field.type === 'weight' && (
         // Chosen as what it prints at; kept in the drawing as pixels of screen.
-        <WeightChoice key={node.id} value={mixed ? undefined : (value as number)} mixed={mixed} label={t(field.label)} onPick={(pixels) => commit(pixels ?? undefined)} />
+        <WeightChoice key={node.id} value={mixed ? undefined : (value as number)} mixed={mixed} label={t(field.label)} none={field.unset && t(field.unset)} placeholder={field.unset && t(field.unset)} onPick={(pixels) => commit(pixels ?? undefined)} />
       )}
       {field.type === 'string' && field.options === FONTS && (
         // A style that defines the plain font says so as "sans-serif", which is what no font means here.
@@ -259,6 +262,8 @@ function layerChoice(doc: Document, nodes: Node[], field: FieldSpec): LayerOptio
 function TypedRow(props: { node: Node; nodes: Node[]; field: FieldSpec; update: Update }) {
   const { node, nodes, field, update } = props
   const styles = useStore((s) => s.doc.dimensionStyles)
+  // Each of its parts says for itself what it takes from the style, in its window.
+  if (field.type === 'stroke') return <StrokeRow {...props} />
   const style = nodes.length === 1 && node.type === 'dimension' && node.dimensionStyle ? styles?.[node.dimensionStyle] : undefined
   const fromStyle = style ? read(style, field.path) : undefined
   if (fromStyle === undefined) return <FieldRow {...props} />
@@ -333,6 +338,49 @@ function GroupRow({ fields, ...props }: { node: Node; nodes: Node[]; fields: Fie
         <TypedRow key={field.path} {...props} field={kept && field.set ? setAlong(field) : field} update={kept && !field.set ? along(field) : props.update} />
       ))}
     </FieldPair>
+  )
+}
+
+/**
+ * A line's colour, weight and kind of line in one row (`parts`): a swatch of its colour, a sample
+ * of the line as thick and as dashed as it is, and its weight, opening a window they are set in,
+ * each on its row as before (`TypedRow`: what a dimension takes from its style still says so).
+ */
+function StrokeRow({ node, nodes, field, update }: { node: Node; nodes: Node[]; field: FieldSpec; update: Update }) {
+  const doc = useStore((s) => s.doc)
+  const [colorPart, weightPart, dashPart] = field.parts!
+  // What a node has: its own, else its dimension style's; an extension line with none has the dimension line's.
+  const had = (n: Node, path: string): unknown => {
+    const of = n.type === 'dimension' && n.dimensionStyle ? doc.dimensionStyles?.[n.dimensionStyle] : undefined
+    return read(n, path) ?? (of ? read(of, path) : undefined)
+  }
+  const has = (n: Node, part: FieldSpec): unknown => had(n, part.path) ?? (part.path.startsWith('extension.') ? had(n, part.path.replace('extension.', 'style.')) : undefined)
+  /** A part's value for the objects selected, `mixed` when they differ. */
+  const value = (part: FieldSpec) => {
+    const seen = nodes.map((n) => JSON.stringify(has(n, part) ?? null))
+    return seen.some((one) => one !== seen[0]) ? { mixed: true as const } : { mixed: false as const, value: has(node, part) }
+  }
+  const [color, weight, dash] = [value(colorPart), value(weightPart), value(dashPart)]
+  const layer = layerChoice(doc, nodes, { ...colorPart, unset: 'from layer' })
+  const { linked, followsLayer, shown } = colorState(doc, color.mixed ? undefined : (color.value as string | undefined), '#1f1f1f', layer)
+  const pixels = weight.mixed ? undefined : ((weight.value as number | undefined) ?? 1)
+  return (
+    // Not a label: a label would hand every click to the button inside, opening its window again.
+    <div className="field stroke-field">
+      <span>{t(field.label)}</span>
+      <StrokeChoice
+        label={t(field.label)}
+        color={color.mixed ? undefined : shown}
+        linked={!!linked}
+        followsLayer={followsLayer}
+        mm={pixels === undefined ? undefined : penOf(pixels)}
+        dash={dash.mixed ? undefined : ((dash.value as number[] | undefined) ?? null)}
+      >
+        {field.parts!.map((part) => (
+          <TypedRow key={part.path} node={node} nodes={nodes} field={part} update={update} />
+        ))}
+      </StrokeChoice>
+    </div>
   )
 }
 
@@ -411,7 +459,7 @@ export function Sections({ node, nodes = [node], fields, update, pick, extras = 
           title={t(title)}
           // Where the look of the selection is changed is where it can be taken from another object.
           action={
-            pick && LOOK_SECTIONS.includes(title) && title === titles.find((other) => LOOK_SECTIONS.includes(other)) ? (
+            pick && title === titles.find((other) => LOOK_SECTIONS.includes(other) && shown.some((f) => (f.section ?? GEOMETRY) === other && (f.type === 'stroke' || f.type === 'fill'))) ? (
               <span className="section-actions">
                 {wall && (
                   <IconButton
@@ -446,7 +494,7 @@ export function Sections({ node, nodes = [node], fields, update, pick, extras = 
               drawn
             )
           })}
-          {title === STROKE && wall && split && <WallEdges wall={wall} />}
+          {title === LOOK && wall && split && <WallEdges wall={wall} />}
           {/* A view's a-b is the line on the plan it looks at, not a length of its own to set. */}
           {title === GEOMETRY && nodes.length === 1 && 'a' in node && node.type !== 'elevation' && node.type !== 'camera' && <LengthRow node={node} />}
           {title === GEOMETRY && nodes.length === 1 && (node.type === 'wall' || node.type === 'line') && <AngleRow node={node} />}

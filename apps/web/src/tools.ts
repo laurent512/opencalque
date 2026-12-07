@@ -5,7 +5,7 @@ import { t } from './i18n'
  * each step of using one (`hintsFor`). What a tool does on the drawing is in `canvas/gestures/`
  * (`PRESSES`, and the gestures it starts); its command and shortcut are in `commands.ts` (`tool(…)`).
  */
-export type Tool = 'select' | 'hand' | 'lintel' | 'construction' | 'radial' | 'angular' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'fill' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'room' | 'divider' | 'elevation' | 'camera' | 'sun' | 'connect' | 'place'
+export type Tool = 'select' | 'hand' | 'lintel' | 'construction' | 'radial' | 'angular' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'fill' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'room' | 'divider' | 'elevation' | 'camera' | 'sun' | 'connect' | 'column' | 'place'
 
 /** The plain shapes, which share one toolbar button. */
 // A paper is drawn as a rectangle is, by its corners: it is offered with the shapes.
@@ -143,6 +143,8 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
       // What is fixed on walls goes on a face, turned to stand out of it: R would be undone at once.
       if (mounted) return [['', t('Click beside a wall to fix it on that face')], ['', t('far from walls, it is placed as it is')], ['Alt', t('places it freely, off walls and grid')]]
       return [['', t('Click to place it')], ['R', t('rotates')], free]
+    case 'column':
+      return [['', t('Click where the column goes')], ['R', t('rotates')], free, ['Esc', t('finishes')]]
     default:
       return []
   }

@@ -28,6 +28,7 @@ export const PRESSES: Partial<Record<Tool, Press>> = {
   eyedropper: eyedropperDown,
   text: textDown,
   place: placeDown,
+  column: placeDown,
   room: placeDown,
   sun: sunDown,
   elevation: elevationDown,

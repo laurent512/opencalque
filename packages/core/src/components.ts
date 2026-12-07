@@ -199,8 +199,8 @@ export function transplantOps(
       }
       // So does the dimension style it is drawn in, which keeps its id as well.
       const dimensionStyle = (child.type === 'dimension' || child.type === 'autodimensions') && child.dimensionStyle ? source.dimensionStyles?.[child.dimensionStyle] : undefined
-      // So does the material of a wall or of a floor, which keeps its id too.
-      const materials = [child.type === 'wall' || child.type === 'room' ? child.material : undefined].flatMap((id) => (id && source.materials?.[id] ? [source.materials[id]] : []))
+      // So does the material of a wall, of a floor or of an object made of one (a column), which keeps its id too.
+      const materials = [child.type === 'wall' || child.type === 'room' || child.type === 'parametric' ? child.material : undefined].flatMap((id) => (id && source.materials?.[id] ? [source.materials[id]] : []))
       // So does a shared colour it, its style or its materials refer to, which also keeps its id.
       for (const id of colorRefsIn([child, dimensionStyle, materials])) {
         const color = source.colors?.[id]

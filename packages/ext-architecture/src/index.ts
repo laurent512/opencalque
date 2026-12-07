@@ -1,5 +1,6 @@
 import type { Extension, Op, ParametricKind } from '@opencalque/core'
 import { bathtub, showerHead, showerTray, toilet, wallHungToilet, washbasin } from './bathroom'
+import { column } from './column'
 import { compass } from './compass'
 import { banquette, chair, cornerSofa, desk, highChair, officeChair, sofa } from './furniture'
 import { airConditioner, fireplace, gasBoiler, heatPump, radiator, towelRadiator, waterHeater } from './heating'
@@ -16,7 +17,7 @@ import { translations } from './translations'
  * Bundled extension, and the reference for writing one: it depends only on @opencalque/core and
  * contributes doors, windows, stairs, washbasins, a bathtub, toilets, a shower tray and its
  * fittings, the kitchen (units with a sink, a hob or a dishwasher, worktop, appliances, hood, splashback), bedroom
- * furniture, a corner sofa, a banquette, heating (a radiator, a towel radiator, an air conditioner's indoor unit, a heat pump's outdoor unit, a gas boiler, a water heater, a fireplace), roofs, and one command.
+ * furniture, a corner sofa, a banquette, columns and lintels, heating (a radiator, a towel radiator, an air conditioner's indoor unit, a heat pump's outdoor unit, a gas boiler, a water heater, a fireplace), roofs, and one command.
  * Furniture and appliances draw themselves in elevations, from in front and from the side
  * (`front`, `side`, in fronts.ts).
  *
@@ -29,7 +30,7 @@ export const architecture: Extension = {
   version: '0.5.0',
   translations,
   activate(api) {
-    for (const kind of [door, windowKind, straightStair, lStair, uStair, spiralStair, lintel]) api.registerParametric(kind)
+    for (const kind of [door, windowKind, straightStair, lStair, uStair, spiralStair, lintel, column]) api.registerParametric(kind)
     // How tall each stands on the floor, which an elevation draws them as, and, for those whose back
     // goes against a wall (their own Y = 0), standing against it: they snap to walls and follow them.
     const tall = (kind: ParametricKind, mm: number, against = true): ParametricKind => ({ ...kind, height: () => mm, ...(against ? { mount: { on: 'floor' } } : {}) })

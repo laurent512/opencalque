@@ -20,7 +20,7 @@ export interface FieldSpec {
    * 'dash' is a checkbox standing for a dash pattern; 'opacity' a slider from 0 to 1, shown as a
    * percentage; 'fill' what covers the inside of a shape, `style.fill` and `style.pattern` together.
    */
-  type: 'number' | 'string' | 'boolean' | 'color' | 'dash' | 'weight' | 'fill' | 'opacity' | 'list'
+  type: 'number' | 'string' | 'boolean' | 'color' | 'dash' | 'weight' | 'fill' | 'opacity' | 'list' | 'stroke'
   /** Heading the field appears under. Defaults to "Geometry". */
   section?: string
   /** Shown when the property is unset. */
@@ -71,6 +71,8 @@ export interface FieldSpec {
    * value `crossed` struck through (a choice of none).
    */
   pictured?: { view: 'plan' | 'front'; props: (value: string) => Record<string, unknown>; crossed?: string }
+  /** For a stroke: its colour, weight and kind of line, said together on its row and set in the window it opens (`StrokeRow`). */
+  parts?: FieldSpec[]
   /** For a list: the parameter it is, which says the fields of its rows (`ListField`, or `StackField` for rows that stand one over the other). */
   list?: ParametricKind['params'][number]
   /** For what is not a property of the node itself (a placement's width, its component's height): how it is read, and the operations that set it. */
@@ -170,28 +172,57 @@ const AB = [len('a.x', msg('X1')), len('a.y', msg('Y1')), len('b.x', msg('X2')),
 // Shift+V), which knows both.
 const PLACEMENT: FieldSpec[] = [len('x', msg('X')), len('y', msg('Y')), num('rotation', msg('Rotation'), 0)]
 
-const stroke = (section: string): FieldSpec[] => [
-  { path: 'style.stroke', label: msg('Color'), type: 'color', section, fallback: '#1f1f1f', unset: msg('from layer') },
-  { path: 'style.strokeWidth', label: msg('Weight'), type: 'weight', section, fallback: 1 },
-  { path: 'style.dash', label: msg('Line'), type: 'dash', section },
-]
-
-/** The look of a shape in two parts, each said by its name: its outline, and what covers its inside. */
+/** The name of a line's row: its colour, its weight and its kind of line, in one window. */
 export const STROKE = msg('Stroke')
 
-const FILL = msg('Fill')
+/** Where the look of an object is: its stroke, its fill, its material. */
+export const LOOK = msg('Appearance')
+
+/**
+ * A line's colour, weight and kind of line as one row (the owner's choice: three rows said too
+ * much of what is seldom changed), which says them all and opens a window to set them in.
+ */
+const stroke = (section: string, label = STROKE): FieldSpec => ({
+  path: 'style.stroke',
+  label,
+  type: 'stroke',
+  section,
+  parts: [
+    { path: 'style.stroke', label: msg('Color'), type: 'color', section, fallback: '#1f1f1f', unset: msg('from layer') },
+    { path: 'style.strokeWidth', label: msg('Weight'), type: 'weight', section, fallback: 1 },
+    { path: 'style.dash', label: msg('Line'), type: 'dash', section },
+  ],
+})
+
+const EXTENSION_LINES = msg('Extension lines')
+
+/** A dimension's extension lines, of the dimension line's look unless given their own. */
+const EXTENSION: FieldSpec = {
+  path: 'extension.stroke',
+  label: STROKE,
+  type: 'stroke',
+  section: EXTENSION_LINES,
+  parts: [
+    { path: 'extension.stroke', label: msg('Color'), type: 'color', section: EXTENSION_LINES, fallback: '#1f1f1f', unset: msg('from line') },
+    { path: 'extension.strokeWidth', label: msg('Weight'), type: 'weight', section: EXTENSION_LINES, unset: msg('from line') },
+    { path: 'extension.dash', label: msg('Line'), type: 'dash', section: EXTENSION_LINES },
+  ],
+}
+
+/** Every property on its own, a stroke's parts in its place: for where each is set apart (a dimension style ticks each). */
+export const flatFields = (fields: FieldSpec[]): FieldSpec[] => fields.flatMap((field) => (field.type === 'stroke' ? field.parts! : [field]))
 
 /**
  * What covers the inside of a shape: none, a colour, or a pattern over one, in one window. `fallback`
  * is what is drawn when the shape says nothing: a colour, or 'none'.
  */
-const fill = (fallback: string, unset: string, more: Partial<FieldSpec> = {}): FieldSpec => ({ path: 'style.fill', label: msg('Fill'), type: 'fill', section: FILL, fallback, unset, ...more })
+const fill = (fallback: string, unset: string, more: Partial<FieldSpec> = {}): FieldSpec => ({ path: 'style.fill', label: msg('Fill'), type: 'fill', section: LOOK, fallback, unset, ...more })
 
 /** A plain shape is filled with nothing until it is given a fill. */
-const SHAPE_STYLE: FieldSpec[] = [...stroke(STROKE), fill('none', msg('none'))]
+const SHAPE_STYLE: FieldSpec[] = [stroke(LOOK), fill('none', msg('none'))]
 
 /** A parametric object draws its own fills, white unless its style says. */
-const STYLE: FieldSpec[] = [...stroke(STROKE), fill('#ffffff', msg('default'))]
+const STYLE: FieldSpec[] = [stroke(LOOK), fill('#ffffff', msg('default'))]
 
 /** A room in two parts: what is written in it (its name, its area), and its floor. */
 const ROOM_LABEL = msg('Label')
@@ -201,19 +232,17 @@ const UNDER_NAME = msg('Shown under the name')
 export const FLOOR = msg('Floor')
 
 /** Where the look of a selection is changed, and so where it can be taken from another object. */
-export const LOOK_SECTIONS = [STROKE, 'Style']
+export const LOOK_SECTIONS = [LOOK, 'Style']
 
 export const DIMENSION: FieldSpec[] = [
   ...AB,
   len('offset', msg('Offset')),
-  ...stroke(msg('Dimension line')),
+  stroke(msg('Dimension line')),
   { path: 'startMarker', label: msg('Start'), type: 'string', section: msg('Ends'), fallback: 'tick', options: MARKERS, ends: 'start' },
   { path: 'endMarker', label: msg('End'), type: 'string', section: msg('Ends'), fallback: 'tick', options: MARKERS, ends: 'end' },
   len('markerSize', msg('Size'), 100, msg('Ends')),
-  { path: 'extension.stroke', label: msg('Color'), type: 'color', section: msg('Extension lines'), fallback: '#1f1f1f', unset: msg('from line') },
-  { ...num('extension.strokeWidth', msg('Weight'), undefined, msg('Extension lines')), optional: true },
-  { path: 'extension.dash', label: msg('Dashed'), type: 'dash', section: msg('Extension lines') },
-  len('extensionGap', msg('Gap'), 0, msg('Extension lines')),
+  EXTENSION,
+  len('extensionGap', msg('Gap'), 0, EXTENSION_LINES),
   { path: 'text', label: msg('Override'), type: 'string', section: msg('Text'), optional: true },
   { path: 'font', label: msg('Font'), type: 'string', section: msg('Text'), options: FONTS },
   len('size', msg('Size'), 150, msg('Text')),
@@ -247,7 +276,7 @@ const MEASURE_TEXT: FieldSpec[] = [
 /** A radius dimension: its leader, the symbol on the arc, and its words, which write the radius in a unit. */
 export const RADIAL_DIMENSION: FieldSpec[] = [
   len('leader', msg('Leader'), 300),
-  ...stroke(msg('Dimension line')),
+  stroke(msg('Dimension line')),
   { path: 'startMarker', label: msg('On the arc'), type: 'string', section: msg('Ends'), fallback: 'arrow', options: MARKERS, ends: 'start' },
   len('markerSize', msg('Size'), 100, msg('Ends')),
   ...MEASURE_TEXT,
@@ -259,14 +288,12 @@ export const RADIAL_DIMENSION: FieldSpec[] = [
 /** An angle dimension: how far out its arc is, its end symbols, its extension lines and its words, in degrees. */
 export const ANGLE_DIMENSION: FieldSpec[] = [
   len('radius', msg('Radius')),
-  ...stroke(msg('Dimension line')),
+  stroke(msg('Dimension line')),
   { path: 'startMarker', label: msg('Start'), type: 'string', section: msg('Ends'), fallback: 'arrow', options: MARKERS, ends: 'start' },
   { path: 'endMarker', label: msg('End'), type: 'string', section: msg('Ends'), fallback: 'arrow', options: MARKERS, ends: 'end' },
   len('markerSize', msg('Size'), 100, msg('Ends')),
-  { path: 'extension.stroke', label: msg('Color'), type: 'color', section: msg('Extension lines'), fallback: '#1f1f1f', unset: msg('from line') },
-  { ...num('extension.strokeWidth', msg('Weight'), undefined, msg('Extension lines')), optional: true },
-  { path: 'extension.dash', label: msg('Dashed'), type: 'dash', section: msg('Extension lines') },
-  len('extensionGap', msg('Gap'), 0, msg('Extension lines')),
+  EXTENSION,
+  len('extensionGap', msg('Gap'), 0, EXTENSION_LINES),
   ...MEASURE_TEXT,
   { ...num('decimals', msg('Decimals'), 0, msg('Text')), optional: true },
 ]
@@ -303,7 +330,7 @@ export const ANNOTATION: FieldSpec[] = [
   { ...len('markerSize', msg('Size'), undefined, msg('Ends')), optional: true },
   { path: 'shape', label: msg('Path'), type: 'string', section: msg('Line'), fallback: 'curve', options: options(['curve', msg('Curved')], ['straight', msg('Straight')], ['elbow', msg('Elbow (square turn)')]) },
   num('bend', msg('Curve'), 0.2, msg('Line')),
-  ...stroke(msg('Line')),
+  stroke(msg('Line')),
   len('size', msg('Size'), 200, msg('Text')),
   { path: 'font', label: msg('Font'), type: 'string', section: msg('Text'), options: FONTS },
 ]
@@ -315,7 +342,7 @@ export const GRIDLINE: FieldSpec[] = [
   len('size', msg('Size'), 800, msg('Bubble')),
   { path: 'font', label: msg('Font'), type: 'string', section: msg('Bubble'), options: FONTS },
   ...AB,
-  ...stroke(msg('Line')),
+  stroke(LOOK),
 ]
 
 /** The symbols at the ends of a plain line, which has none unless asked. */
@@ -326,13 +353,13 @@ const LINE_ENDS: FieldSpec[] = [
 ]
 
 const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
-  line: [...AB, ...LINE_ENDS, ...stroke(STROKE)],
+  line: [...AB, ...LINE_ENDS, stroke(LOOK)],
   // A wall's fill is its material's: it has none of its own to set.
-  wall: [...AB, len('bulge', msg('Curve'), 0), len('thickness', msg('Thickness')), { ...len('height', msg('Height')), optional: true }, ...stroke(STROKE)],
+  wall: [...AB, len('bulge', msg('Curve'), 0), len('thickness', msg('Thickness')), { ...len('height', msg('Height')), optional: true }, stroke(LOOK)],
   dimension: DIMENSION,
   radialDimension: RADIAL_DIMENSION,
   angleDimension: ANGLE_DIMENSION,
-  construction: [...AB, ...stroke(STROKE)],
+  construction: [...AB, stroke(LOOK)],
   annotation: ANNOTATION,
   gridline: GRIDLINE,
   rect: [len('x', msg('X')), len('y', msg('Y')), len('width', msg('W')), len('height', msg('H')), num('rotation', msg('Rotation'), 0), ...SHAPE_STYLE],
@@ -427,7 +454,7 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
     { path: 'totals', label: msg('Total row'), type: 'boolean', fallback: true },
     // Past this many, its rows go on in a block beside it: a long legend stays on the sheet.
     { ...num('rowsPerBlock', msg('Rows per block')), optional: true },
-    ...stroke(STROKE),
+    stroke(LOOK),
     fill('#ffffff', msg('default'), { filled: true }),
   ],
   ellipse: [
@@ -453,7 +480,7 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
   // opening, curving and straightening it are commands (Object menu, right-click), not properties.
   polyline: [
     ...LINE_ENDS.map((field) => ({ ...field, when: (node: Node) => !(node.type === 'polyline' && node.closed) })),
-    ...stroke(STROKE),
+    stroke(LOOK),
     fill('none', msg('none'), { when: (node) => node.type === 'polyline' && !!node.closed }),
   ],
   image: [len('x', msg('X')), len('y', msg('Y')), len('width', msg('W')), len('height', msg('H')), num('rotation', msg('Rotation'), 0), { path: 'opacity', label: msg('Opacity'), type: 'opacity', fallback: 1 }],
@@ -533,7 +560,7 @@ function linkFields(node: Extract<Node, { type: 'link' }>, doc: Document): Field
       ? [{ path: 'fromPort', label: msg('Button'), type: 'string', fallback: buttons[0].key, options: buttons.map((port) => ({ value: port.key, label: port.label })) }]
       : []
   // Empty, it bows into the plan by itself (`linkBend`).
-  return [...button, { ...num('bend', msg('Curve')), optional: true }, ...stroke(STROKE)]
+  return [...button, { ...num('bend', msg('Curve')), optional: true }, stroke(LOOK)]
 }
 
 /** Rounded to a thousandth of a millimetre, as lengths are kept. */
@@ -593,11 +620,10 @@ function sizeKeys(kind: ParametricKind, props: Record<string, unknown>): { W?: s
     const keys = Object.keys(kind.box!.resize(props, size))
     return keys.length === 1 ? keys[0] : undefined
   }
-  return {
-    W: numeric(kind.box ? changed({ width: 1000 }) : kind.size?.x),
-    D: numeric(kind.box ? changed({ height: 1000 }) : undefined),
-    H: numeric('height'),
-  }
+  const W = numeric(kind.box ? changed({ width: 1000 }) : kind.size?.x)
+  const D = numeric(kind.box ? changed({ height: 1000 }) : undefined)
+  // One parameter that is both (a round column's diameter) is one size, shown once.
+  return { W, D: D === W ? undefined : D, H: numeric('height') }
 }
 
 /**
@@ -751,5 +777,6 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
   })
   // The rest of its parameters, under its own name, those that mean something with the values it has.
   const own = params.filter((p) => !Object.values(keys).includes(p.key) && p !== sill && (p.shown?.(props) ?? true)).map((p): FieldSpec => ({ ...asField(p), section: groupOf(p) }))
-  return [x, y, ...z, rotation, ...shown, ...sized, ...own, ...STYLE]
+  // One made of a material, as a wall is (a column), has its material's fill and none of its own to set.
+  return [x, y, ...z, rotation, ...shown, ...sized, ...own, ...(kind?.material ? [stroke(LOOK)] : STYLE)]
 }

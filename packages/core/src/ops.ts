@@ -402,6 +402,7 @@ function checkNode(d: Document, node: Node): void {
   if (node.type === 'dimension' && node.dimensionStyle !== undefined && !d.dimensionStyles?.[node.dimensionStyle]) throw new OpError(`Unknown dimension style "${node.dimensionStyle}"`)
   if (node.type === 'room' && node.material !== undefined && !d.materials?.[node.material]) throw new OpError(`Unknown material "${node.material}"`)
   if (node.type === 'wall' && node.material !== undefined && !d.materials?.[node.material]) throw new OpError(`Wall ${node.id}: unknown material "${node.material}"`)
+  if (node.type === 'parametric' && node.material !== undefined && !d.materials?.[node.material]) throw new OpError(`Object ${node.id}: unknown material "${node.material}"`)
   if ((node.type === 'elevation' || node.type === 'camera') && node.page !== undefined && d.nodes[node.page]?.type !== 'page') throw new OpError(`Node ${node.id}: "page" is "${node.page}", which is not a page of the drawing; leave it out for a view of the plan of the page it is on`)
   if (node.type === 'link') checkLink(d, node, root.id)
   if (node.type === 'instance') {
@@ -561,9 +562,10 @@ function applyOp(d: Document, op: Op, batch: Batch): void {
       if (d.presets) d.presets = withoutPresetRef(d.presets, 'material', op.id)
       // The walls made of it are of no material after; a floor keeps how it looks: what the material gave it becomes its own.
       for (const n of Object.values(d.nodes)) {
-        if (n.type === 'wall' && n.material === op.id) {
-          const { material: _, ...wall } = n
-          d.nodes[n.id] = wall
+        // So are the objects made of it, as a column.
+        if ((n.type === 'wall' || n.type === 'parametric') && n.material === op.id) {
+          const { material: _, ...made } = n
+          d.nodes[n.id] = made
         }
         if (n.type !== 'room' || n.material !== op.id) continue
         const { material: __, ...room } = n

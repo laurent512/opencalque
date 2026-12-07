@@ -3,7 +3,7 @@ import { DEFAULT_INK, PAPER_SERIES, resolveColor, type PaperSeries } from '@open
 import { drawing } from './canvas/drawing'
 import { filletReach } from './canvas/gestures/fit'
 import { AREA_HATCH } from './canvas/shapes'
-import { ColorChoice } from './ColorChoice'
+import { ColorChoice, colorState } from './ColorChoice'
 import { FillChoice } from './FillChoice'
 import { msg, t } from './i18n'
 import { setPrefs, usePrefs } from './prefs'
@@ -11,9 +11,12 @@ import { useStore } from './store'
 import { type Tool } from './tools'
 import { WallToolMaterial } from './panels/properties/walls'
 import { WallToolPresets } from './panels/properties/presets'
-import { JustifyPicker, OneOf, scrub, YesNo } from './ui'
+import { DashPicker, JustifyPicker, OneOf, scrub, YesNo } from './ui'
 import { formatNumber, parseLength, parseNumber, unit, unitSuffix } from './units'
 import { Select } from './Select'
+import { StrokeChoice } from './StrokeChoice'
+import { penOf } from './strokes'
+import { WeightChoice } from './WeightChoice'
 
 /** Where the clicked points can lie on a wall, as it is drawn: they are its corners, and the line it keeps. */
 const JUSTIFY = {
@@ -161,12 +164,42 @@ function FilletRadius() {
 }
 
 /**
+ * The lines of the shapes drawn next, as a stroke of the Properties panel is set: their colour (the
+ * layer's unless another is chosen), their weight and their kind of line, in one window.
+ */
+function DrawStroke({ color, width, dash, layerInk, doc }: { color: string | null; width: number | null; dash: number[] | null; layerInk: string; doc: Parameters<typeof colorState>[0] }) {
+  const layer = { color: layerInk, several: false, byDefault: true }
+  const { linked, followsLayer, shown } = colorState(doc, color ?? undefined, layerInk, layer)
+  // With no weight chosen, a shape is drawn with the weight a style has by default.
+  const pixels = width ?? 1
+  return (
+    <StrokeChoice label={t('Lines of the next shapes')} title={t('Colour, weight and kind of line of the next shapes')} caption={t('Line')} color={shown} linked={!!linked} followsLayer={followsLayer} mm={penOf(pixels)} dash={dash}>
+      <div className="field">
+        <span>{t('Color')}</span>
+        <ColorChoice stored={color ?? undefined} fallback={layerInk} unset={msg('from layer')} layer={layer} commit={(next) => useStore.setState({ drawColor: (next as string | undefined) ?? null })} />
+      </div>
+      <div className="field">
+        <span>{t('Weight')}</span>
+        <WeightChoice value={pixels} label={t('Weight')} onPick={(next) => useStore.setState({ drawWidth: next })} />
+      </div>
+      <div className="field">
+        <span>{t('Line')}</span>
+        <DashPicker value={dash} label={t('Line')} onPick={(pattern) => useStore.setState({ drawDash: pattern })} />
+      </div>
+    </StrokeChoice>
+  )
+}
+
+/**
  * Floats above the toolbar while a drawing tool is in use: the sizes of the shape being drawn,
  * which can be typed instead of dragged, and the colour of the lines and the fill the next shapes get.
  */
 export function QuickBar() {
   const tool = useStore((s) => s.tool)
   const color = useStore((s) => s.drawColor)
+  const width = useStore((s) => s.drawWidth)
+  const dash = useStore((s) => s.drawDash)
+  const doc = useStore((s) => s.doc)
   const fill = useStore((s) => s.drawFill)
   const pattern = useStore((s) => s.drawPattern)
   // The colour of the layer drawn on, which lines take unless given another: shown as it is, not as black.
@@ -263,15 +296,7 @@ export function QuickBar() {
       </div>
       <div className="quick-group" hidden={!INKED.includes(tool) && !FILLED.includes(tool)}>
         {/* With no colour of their own, lines take the layer's: the swatch shows it, marked as the layer's. A fill area has no lines of its own. */}
-        {INKED.includes(tool) && <ColorChoice
-          compact
-          caption={t('Line')}
-          title={t('Colour of the lines of the next shapes')}
-          stored={color ?? undefined}
-          fallback={layerInk}
-          layer={{ color: layerInk, several: false, byDefault: true }}
-          commit={(next) => useStore.setState({ drawColor: (next as string | undefined) ?? null })}
-        />}
+        {INKED.includes(tool) && <DrawStroke color={color} width={width} dash={dash} layerInk={layerInk} doc={doc} />}
         {tool === 'wall' && (
           <span className="quick-field locked">
             <span>{t('Material')}</span>

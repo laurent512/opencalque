@@ -500,3 +500,36 @@ test('takes off the hatch a floor drew of its own when a material is dropped on 
   expect(doc.nodes.r.material).toBe('tiles')
   expect(doc.nodes.r.modifiers).toBeUndefined()
 })
+
+test('puts down a column, a tool beside Wall and Lintel, of the material the wall tool draws walls of, which its Properties change as a wall\'s', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const material = page.locator('.field', { has: page.locator('span:text-is("Material")') }).locator('.material-choice > button')
+  // The wall tool's material: Concrete, which ships.
+  await page.keyboard.press('w')
+  await material.click()
+  await page.getByPlaceholder('Find a material…').fill('concr')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  // Column, in the list of the Wall button beside Lintel: a click puts one down where it is.
+  await page.locator('.toolbar').getByRole('button', { name: /^Wall, Lintel, Column/ }).click()
+  await page.getByRole('menuitem', { name: /^Column/ }).click()
+  await expect(page.locator('.hint-bar')).toContainText('Click where the column goes')
+  const box = (await canvas(page).boundingBox())!
+  await page.mouse.move(box.x + 400, box.y + 300)
+  await page.mouse.click(box.x + 420, box.y + 320)
+  await page.keyboard.press('Escape')
+  let doc = await saved(page)
+  const columns = () => Object.values(doc.nodes).filter((n: any) => n.type === 'parametric' && n.kind === 'arch.column') as { id: string; material?: string }[]
+  expect(columns()).toHaveLength(1)
+  expect(columns()[0].material).toBe('concrete')
+  // Selected, its Material is the wall's field, and changes it.
+  await objectRows(page).filter({ hasText: 'Column' }).first().click()
+  await expect(material).toHaveText('Concrete')
+  await material.click()
+  await page.getByPlaceholder('Find a material…').fill('bri')
+  await page.keyboard.press('Enter')
+  doc = await saved(page)
+  expect(columns()[0].material).toBe('brick')
+})

@@ -163,6 +163,9 @@ interface ToolSettings {
   recentTools: Tool[]
   /** Stroke colour given to the shapes drawn next, or null for the layer's colour. */
   drawColor: string | null
+  /** The weight of the lines of the shapes drawn next, in pixels as kept, and their dashes; null for the plain line. */
+  drawWidth: number | null
+  drawDash: number[] | null
   /** The fill of the closed shapes drawn next, its colour and its pattern; null for none. */
   drawFill: string | null
   drawPattern: Pattern | null
@@ -238,6 +241,8 @@ const SETTINGS: ToolSettings = {
   paperScale: 100,
   recentTools: ['rect', 'room', 'text', 'measure', 'split', 'rotate'],
   drawColor: null,
+  drawWidth: null,
+  drawDash: null,
   drawFill: null,
   drawPattern: null,
   dimensionTemplate: {},
@@ -506,7 +511,16 @@ export function restate(opsFor: (doc: Document) => Op[]): void {
   set({ ...settle(s, doc), saved, past, future })
 }
 
-export function setTool(tool: Tool, placing: Placing | null = null): void {
+/**
+ * The tools that place an object as the place tool does, from a button of their own in a list of
+ * tools (Column, beside Wall and Lintel): chosen, they hold what they place, and put one down at each click.
+ */
+export const PLACING_TOOLS: Partial<Record<Tool, Placing>> = { column: { type: 'parametric', kind: 'arch.column' } }
+
+/** Whether the tool in use puts down what `placing` holds: the place tool, or one of `PLACING_TOOLS`. */
+export const placesObject = (tool: Tool): boolean => tool === 'place' || tool in PLACING_TOOLS
+
+export function setTool(tool: Tool, placing: Placing | null = PLACING_TOOLS[tool] ?? null): void {
   const recentTools = [tool, ...get().recentTools.filter((one) => one !== tool)]
   const lastTool = repeatable(tool, placing) ? { tool, placing: placing && { ...placing, carried: false } } : get().lastTool
   set({ tool, placing, lastTool, recentTools, eyedropMaterial: false, brush: null, corner: null, placingRotation: 0, calibration: null, measuring: null, drawLocks: {}, axisLock: null, drawLive: null, drawStep: 0, status: '' })

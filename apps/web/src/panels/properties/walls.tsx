@@ -8,6 +8,8 @@ import { registry } from '../../extensions'
 import { apply, selectCorner, useStore } from '../../store'
 import { ColorChoice } from '../../ColorChoice'
 import { WeightChoice } from '../../WeightChoice'
+import { StrokeChoice } from '../../StrokeChoice'
+import { penOf } from '../../strokes'
 import { DashPicker, Field, FieldPair, IconButton, JustifyPicker, PictureRow, Section, YesNo } from '../../ui'
 import { formatLength } from '../../units'
 import { MaterialChoice, type MaterialOption } from '../../MaterialChoice'
@@ -59,9 +61,9 @@ export function WallLine({ walls }: { walls: NodeOf<'wall'>[] }) {
 /**
  * What the selected walls are made of: the default material or one of the drawing's, each shown
  * with its swatch, or a new one made from the list. A wall of several materials is drawn as
- * several walls side by side, each of one.
+ * several walls side by side, each of one. Columns are made of one as walls are, and chosen here too.
  */
-export function WallMaterial({ walls }: { walls: NodeOf<'wall'>[] }) {
+export function WallMaterial({ walls }: { walls: (NodeOf<'wall'> | NodeOf<'parametric'>)[] }) {
   const doc = useStore((s) => s.doc)
   const options = wallMaterials(doc)
   const materials = options.slice(1)
@@ -251,6 +253,9 @@ export function WallEnds({ wall }: { wall: Extract<Node, { type: 'wall' }> }) {
  * weight and a kind of line of its own; what it leaves unset is the wall's. The line at an end
  * is shared with a wall joined there, so whether it is drawn is set for both.
  */
+/** Whether a line of a wall has any of its look of its own, rather than all of it the wall's. */
+const ownLook = (edge: WallEdge | undefined) => !!edge && (['stroke', 'strokeWidth', 'dash', 'show'] as const).some((key) => edge[key] !== undefined)
+
 export function WallEdges({ wall }: { wall: Extract<Node, { type: 'wall' }> }) {
   const doc = useStore((s) => s.doc)
   const rows: { id: 'left' | 'right' | 'a' | 'b'; name: string; shown: boolean }[] = [
@@ -283,6 +288,18 @@ export function WallEdges({ wall }: { wall: Extract<Node, { type: 'wall' }> }) {
     )
   }
   const show = (id: 'left' | 'right' | 'a' | 'b', shown: boolean) => (id === 'a' || id === 'b' ? apply(endLineOps(useStore.getState().doc, wall, id, shown)) : set(id, { show: shown ? undefined : false }))
+  /** Gives a line back what the wall has of these; an end goes back to what its joint usually does, for both walls there. */
+  const forget = (id: 'left' | 'right' | 'a' | 'b', keys: (keyof WallEdge)[]) => {
+    if (id === 'left' || id === 'right') return set(id, Object.fromEntries(keys.map((key) => [key, undefined])))
+    const ends = wallEndsAt(doc, wall.parent, wall[id])
+    apply(
+      (ends.length === 2 ? ends : [{ wall, end: id }]).map(({ wall: owner, end }): Op => {
+        const look: Record<string, unknown> = { ...owner.edges?.[end] }
+        for (const key of keys) delete look[key]
+        return { op: 'update_node', id: owner.id, patch: { edges: withEdge(owner.edges, end, look as WallEdge) } }
+      }),
+    )
+  }
   const point = (edge: 'left' | 'right' | 'a' | 'b' | null) => useStore.setState({ edgeHover: edge ? { wall: wall.id, edge } : null })
   // Once the panel goes (another selection, nothing selected), no line stays lit.
   useEffect(() => () => useStore.setState({ edgeHover: null }), [])
@@ -309,58 +326,60 @@ export function WallEdges({ wall }: { wall: Extract<Node, { type: 'wall' }> }) {
       {rows.map((line) => {
         const edge = wall.edges?.[line.id]
         return (
+          // Its look on one row, as every line's is, marked as the wall's until it has one of its own;
+          // the pointer over it, or in its window, lights the line.
           <div key={line.id} className={`wall-edge${line.shown ? '' : ' off'}`} onPointerEnter={() => point(line.id)}>
-            <div className="wall-edge-head">
-              <strong>{t(line.name)}</strong>
-              {!line.shown && <em className="faint">{t('no line')}</em>}
-            </div>
             {row(
-              'Line',
-              // Not drawn because of how the joint is made is not the wall's own choice.
-              edge?.dash !== undefined || edge?.show !== undefined,
-              () => {
-                if (line.id === 'left' || line.id === 'right') return set(line.id, { dash: undefined, show: undefined })
-                // An end goes back to what its joint usually does, for both walls there.
-                const ends = wallEndsAt(doc, wall.parent, wall[line.id])
-                apply(
-                  (ends.length === 2 ? ends : [{ wall, end: line.id }]).map(({ wall: owner, end }): Op => {
-                    const { show: _, dash: __, ...look } = owner.edges?.[end] ?? {}
-                    return { op: 'update_node', id: owner.id, patch: { edges: withEdge(owner.edges, end, look) } }
-                  }),
-                )
-              },
-              // No line is one of the kinds of line: the line is then not drawn at all.
-              <DashPicker
-                value={edge?.dash ?? inherited.dash}
-                faint={edge?.dash === undefined && line.shown}
-                hidden={{ chosen: !line.shown, onPick: () => show(line.id, false) }}
-                onPick={(pattern) => {
-                  if (!line.shown) show(line.id, true)
-                  set(line.id, { dash: pattern ?? undefined, ...(line.id === 'left' || line.id === 'right' ? { show: undefined } : {}) })
-                }}
-              />,
-            )}
-            {line.shown && (
-              <>
-                {row(
-                  'Color',
-                  edge?.stroke !== undefined,
-                  () => set(line.id, { stroke: undefined }),
-                  <ColorChoice key={`${wall.id} ${line.id}`} stored={edge?.stroke} fallback={inherited.stroke} unset={msg('inherited')} commit={(stroke) => set(line.id, { stroke: stroke as string | undefined })} />,
-                )}
-                {row(
-                  'Weight',
-                  edge?.strokeWidth !== undefined,
-                  () => set(line.id, { strokeWidth: undefined }),
-                  <WeightChoice
-                    key={`${wall.id} ${line.id}`}
-                    value={edge?.strokeWidth ?? inherited.strokeWidth}
-                    faint={edge?.strokeWidth === undefined}
-                    label={t('Weight')}
-                    onPick={(pixels) => set(line.id, { strokeWidth: pixels ?? undefined })}
-                  />,
-                )}
-              </>
+              line.name,
+              ownLook(edge),
+              () => forget(line.id, ['stroke', 'strokeWidth', 'dash', 'show']),
+            <StrokeChoice
+              label={t(line.name)}
+              faint={!ownLook(edge)}
+              color={resolveColor(doc, edge?.stroke, layer?.color) ?? inherited.stroke}
+              mm={penOf(edge?.strokeWidth ?? inherited.strokeWidth)}
+              dash={edge?.dash ?? inherited.dash ?? null}
+              hidden={!line.shown}
+            >
+              {line.shown && (
+                <>
+                  {row(
+                    'Color',
+                    edge?.stroke !== undefined,
+                    () => set(line.id, { stroke: undefined }),
+                    <ColorChoice key={`${wall.id} ${line.id}`} stored={edge?.stroke} fallback={inherited.stroke} unset={msg('inherited')} commit={(stroke) => set(line.id, { stroke: stroke as string | undefined })} />,
+                  )}
+                  {row(
+                    'Weight',
+                    edge?.strokeWidth !== undefined,
+                    () => set(line.id, { strokeWidth: undefined }),
+                    <WeightChoice
+                      key={`${wall.id} ${line.id}`}
+                      value={edge?.strokeWidth ?? inherited.strokeWidth}
+                      faint={edge?.strokeWidth === undefined}
+                      label={t('Weight')}
+                      onPick={(pixels) => set(line.id, { strokeWidth: pixels ?? undefined })}
+                    />,
+                  )}
+                </>
+              )}
+              {row(
+                'Line',
+                // Not drawn because of how the joint is made is not the wall's own choice.
+                edge?.dash !== undefined || edge?.show !== undefined,
+                () => forget(line.id, ['dash', 'show']),
+                // No line is one of the kinds of line: the line is then not drawn at all.
+                <DashPicker
+                  value={edge?.dash ?? inherited.dash}
+                  faint={edge?.dash === undefined && line.shown}
+                  hidden={{ chosen: !line.shown, onPick: () => show(line.id, false) }}
+                  onPick={(pattern) => {
+                    if (!line.shown) show(line.id, true)
+                    set(line.id, { dash: pattern ?? undefined, ...(line.id === 'left' || line.id === 'right' ? { show: undefined } : {}) })
+                  }}
+                />,
+              )}
+            </StrokeChoice>,
             )}
           </div>
         )

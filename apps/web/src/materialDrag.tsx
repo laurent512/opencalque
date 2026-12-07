@@ -1,7 +1,7 @@
 import { useEffect, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
-import { arcOf, buildScene, hitTest, leavesOf, pointInPolygon, WALL_FILL, type Vec2, type Document, type Node, type Op, type SceneItem } from '@opencalque/core'
+import { arcOf, buildScene, hitTest, leavesOf, pointInPolygon, WALL_FILL, type Vec2, type Document, type Node, type Op, type SceneItem, madeLikeWall } from '@opencalque/core'
 import { registry } from './extensions'
 import { FillSwatch } from './FillChoice'
 import { t } from './i18n'
@@ -40,10 +40,10 @@ export const endOfDrag = (): boolean => {
   return was
 }
 
-/** What can take a material: walls and floors as their material, closed shapes as their look. */
+/** What can take a material: walls, columns and floors as their material, closed shapes as their look. */
 function takes(node: Node | undefined): boolean {
   if (!node) return false
-  if (node.type === 'wall' || node.type === 'room' || node.type === 'rect') return true
+  if (madeLikeWall(node, registry) || node.type === 'room' || node.type === 'rect') return true
   if (node.type === 'ellipse') return !arcOf(node)
   if (node.type === 'polyline') return !!node.closed
   return false
@@ -57,7 +57,7 @@ export function materialDropOps(doc: Document, material: string, ids: string[]):
   for (const id of ids) {
     const node = doc.nodes[id]
     if (!takes(node)) continue
-    if (node.type === 'wall' || node.type === 'room') {
+    if (madeLikeWall(node, registry) || node.type === 'room') {
       ops.push({ op: 'update_node', id, patch: { material, ...unfilledPatch(node) } })
       continue
     }

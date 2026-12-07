@@ -1,4 +1,4 @@
-import { type Bounds, type NodeOf, applyOps, lookedAt, pagesOf, controlSide, linksAt, boundsOf, dist, unionBounds, mountedOn, mountOf, stretchOps, wallAxesBounds, childrenOf, nodePrimitives, rootOf, type Node, type Op, roomAt, enclosedMeasure, wallEndsAt, TEXT_FIELDS } from '@opencalque/core'
+import { type Bounds, type NodeOf, applyOps, lookedAt, pagesOf, controlSide, linksAt, boundsOf, dist, unionBounds, mountedOn, mountOf, stretchOps, wallAxesBounds, childrenOf, nodePrimitives, rootOf, type Node, type Op, roomAt, enclosedMeasure, wallEndsAt, TEXT_FIELDS, madeLikeWall } from '@opencalque/core'
 import { executeById } from '../../commands'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, EyeOff, Lock, LockOpen } from 'lucide-react'
@@ -15,7 +15,7 @@ import { Field, FieldPair, FocusedSections, FoldingSections, labelOf, Proportion
 import { formatArea, formatLength, parseLength, unit, unitSuffix } from '../../units'
 import { Sections, type SectionExtra, type Update } from './FieldRow'
 import { AnnotationTool, DimensionTool, GridlineTool, SelectedDimensionStyle } from './dimensions'
-import { CAMERA, commonFields, FIELD_NAMES, fieldsOf, FLOOR, GEOMETRY, REPRESENTATION, SHEET_FIELDS, TAG, TAG_ONLY, VIEW_SEES } from './fields'
+import { CAMERA, commonFields, FIELD_NAMES, fieldsOf, FLOOR, GEOMETRY, LOOK, REPRESENTATION, SHEET_FIELDS, TAG, TAG_ONLY, VIEW_SEES } from './fields'
 import { ModifierStack } from './modifiers'
 import { EverySheet, PaperFormat, PaperTitleBlock } from './paper'
 import { CornerPanel, WallCurve, WallEnds, WallLine, WallMaterial, WallToolMaterial } from './walls'
@@ -235,6 +235,8 @@ function Selection({ nodes }: { nodes: Node[] }) {
   // What a component holds is on no layer: each placement of it gives its own.
   const layered = rootOf(doc, node.parent)?.type !== 'component'
   const walls = nodes.every((n) => n.type === 'wall') ? (nodes as NodeOf<'wall'>[]) : null
+  // Walls and columns, made of a material alike, have it chosen alike, together when selected together.
+  const madeOf = nodes.every((n) => madeLikeWall(n, registry)) ? (nodes as (NodeOf<'wall'> | NodeOf<'parametric'>)[]) : null
   const placed = nodes.every((n) => n.type === 'instance' || n.type === 'parametric') ? (nodes as (NodeOf<'instance'> | NodeOf<'parametric'>)[]) : null
   // Parametric objects of one kind have their own parameters under its name; anything else placed, under Component.
   const kinds = new Set(placed?.map((n) => (n.type === 'parametric' ? n.kind : '')))
@@ -257,7 +259,10 @@ function Selection({ nodes }: { nodes: Node[] }) {
   ].filter(Boolean)
   const extras: (SectionExtra | false | null)[] = [
     geometry.length > 0 && { title: GEOMETRY, after: geometry },
-    walls && { title: msg('Material'), before: <WallMaterial walls={walls} /> },
+    // A column's material is one of its own fields, under its name after its shape: a section holding
+    // only a Material row read as a piece of another. Walls, alone or with columns, keep theirs apart.
+    // What a wall or a column is made of is how it looks: first of its Appearance, over its stroke.
+    madeOf && { title: LOOK, before: <WallMaterial walls={madeOf} /> },
     single && node.type === 'wall' && { title: msg('Ends'), before: <WallEnds wall={node} /> },
     nodes.every((n) => n.type === 'dimension') && { title: msg('Dimension style'), before: <SelectedDimensionStyle dimensions={nodes as NodeOf<'dimension'>[]} /> },
     single && node.type === 'table' && { title: msg('Table of quantities'), before: <TableSettings node={node} /> },

@@ -6,7 +6,7 @@ import { t } from './i18n'
 import { HEAVIEST_PEN, LIGHTEST_PEN, penOf, pensAround, pixelsOf, stepPen, typedPen } from './strokes'
 
 /** How thick a sample is drawn, in pixels: thicker than on the drawing, in proportion, so that the thin pens can be told apart. */
-const sampleWidth = (mm: number) => Math.max(0.6, mm * 5)
+export const sampleWidth = (mm: number) => Math.max(0.6, mm * 5)
 
 /** A short line as thick as a weight, beside its number; empty for no weight. */
 function Sample({ mm }: { mm: number | undefined }) {

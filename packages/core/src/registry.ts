@@ -210,6 +210,13 @@ export interface ParametricKind {
    */
   mount?: Mount
   /**
+   * Made of a material as a wall is (a column), the object's `material`: what its plan draws closed
+   * and leaves unfilled is its mass, cut by the plan, painted with the walls of that material as one
+   * shape and in its look, white while it is not specified. Editors offer a Material for it as they
+   * do for a wall.
+   */
+  material?: boolean
+  /**
    * How high above the floor it stands, in mm, when the object does not say (`z`): a roof, on top
    * of walls of the usual height. Left out, it stands on the floor (or, fixed on a wall, at its
    * `mount`'s height).

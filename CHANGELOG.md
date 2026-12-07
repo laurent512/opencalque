@@ -6,8 +6,13 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ## Unreleased
 
+### New
+- Columns: the Column tool, in the list of the Wall button beside Lintel (or Column, under Architecture in the object library), puts down a column at each click, rectangular or round (Shape, in its Properties), of a Width and a Depth or a Diameter, and a Height to its top. It is made of a material as a wall is, chosen under Appearance in its Properties, with the eyedropper or by dragging one from the Materials panel, and a new one is of the material the wall tool draws walls of: the plan cuts it as it cuts walls, filled in that material's colour and pattern, and draws it as one with the walls of that material it stands in or against. Elevations see it whole, hiding what is behind it, sections cut it in grey where their line goes through it, and 3D views show it as a block or a round shaft.
+
 ### Improved
 - Ortho is switched on and off with snapping: it is the last line of the list the magnet opens at the bottom right (and of View › Snapping), with an icon of its own, a level and an upright line crossing, and the magnet stays lit while it is on, even with snapping off. Its button of four arrows in the view settings, and View › Ortho, are gone; `F8` still switches it.
+- Properties says a line's colour, weight and kind of line on one Stroke row, a swatch of its colour beside a sample of the line and its weight, which opens a small window to set the three in. The stroke and the fill of a shape, and the material of a wall, are under one heading, Appearance; a dimension has a Stroke row under Dimension line and another under Extension lines. A wall's look split line by line gives each of its faces and ends one such row, named after it, which says "no line" when it is left out.
+- While a shape is drawn, Line in the bar above the tools is the same Stroke field: besides their colour, the next shapes can be given a weight and a kind of line (dashed, dotted…) before they are drawn. The eyedropper, clicked on nothing selected, takes them too.
 - While Ortho holds a wall, a line, a dimension or a move level or upright, the hint bar at the bottom says so, with the key that turns it off (`F8`). Ortho stays on from one session to the next and Alt does not let it go, so a wall that would only go level or upright, with snapping off, was hard to explain.
 
 ## 2.15.0 — 2026-12-06

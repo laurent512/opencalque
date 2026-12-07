@@ -134,6 +134,11 @@ export function repairDocument(input: Document): { doc: Document; repairs: strin
       set(rest)
       repairs.push(`Wall "${node.id}" was of material "${node.material}", which does not exist; it is of the default material.`)
     }
+    if (node.type === 'parametric' && node.material !== undefined && !doc.materials?.[node.material]) {
+      const { material: _, ...rest } = node
+      set(rest)
+      repairs.push(`Object "${node.id}" was of material "${node.material}", which does not exist; it is not specified.`)
+    }
     if ((node.type === 'dimension' || node.type === 'autodimensions') && node.dimensionStyle !== undefined && !doc.dimensionStyles?.[node.dimensionStyle]) {
       const { dimensionStyle: _, ...rest } = node
       set(rest)

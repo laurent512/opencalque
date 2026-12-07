@@ -402,7 +402,12 @@ test('steps a line weight from pen to pen with − and + or the arrows, and take
     await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(count + 1)
     return Object.values<any>(JSON.parse(await page.evaluate(() => (window as any).saves.at(-1))).nodes).find((node) => node.type === 'rect')
   }
-  const weight = page.locator('[data-panel="properties"] .field', { hasText: 'Weight' }).first()
+  // The stroke is one row saying its colour, its weight and its kind of line, which opens a window to set them in.
+  const stroke = page.locator('[data-panel="properties"] .stroke-now')
+  await expect(page.locator('[data-panel="properties"] .field', { hasText: 'Weight' })).toHaveCount(0)
+  await expect(stroke).toContainText('0.25 mm')
+  await stroke.click()
+  const weight = page.locator('.stroke-menu .field', { hasText: 'Weight' })
   const now = weight.locator('.weight-now')
   await expect(now).toContainText('0.25 mm')
   await weight.getByRole('button', { name: 'Heavier' }).click()
@@ -423,6 +428,7 @@ test('steps a line weight from pen to pen with − and + or the arrows, and take
   await other.press('Enter')
   await expect(page.locator('.weight-menu')).toHaveCount(0)
   await expect(now).toContainText('0.42 mm')
+  await expect(stroke).toContainText('0.42 mm')
   expect((await saved()).style.strokeWidth).toBeCloseTo(1.68)
   // From a weight of its own, + goes to the next pen beyond it.
   await weight.getByRole('button', { name: 'Heavier' }).click()
@@ -569,9 +575,9 @@ test('opens the window of the next field of the bar above the tools at once, clo
   await startWith(page)
   await openEditor(page)
   await page.keyboard.press('r')
-  const line = page.locator('.quickbar .color-choice:not(.fill-choice) .color-now')
+  const line = page.locator('.quickbar .stroke-now')
   const fill = page.locator('.quickbar .fill-now')
-  const colourWindow = page.locator('.color-menu:not(.fill-menu)')
+  const colourWindow = page.locator('.stroke-menu')
   const fillWindow = page.locator('.fill-menu')
   // Each press elsewhere closes the window open; the click it ends with opens the other one, back and forth.
   for (const [field, opened, closed] of [[fill, fillWindow, colourWindow], [line, colourWindow, fillWindow], [fill, fillWindow, colourWindow], [line, colourWindow, fillWindow]] as const) {
@@ -584,16 +590,24 @@ test('opens the window of the next field of the bar above the tools at once, clo
   await expect(colourWindow).toHaveCount(0)
 })
 
-test('gives the next shapes a line colour and a hatch from the bar above the tools, and edits the hatch in the fill window', async ({ page }) => {
+test('gives the next shapes a line and a hatch from the bar above the tools, and edits the hatch in the fill window', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)
   await openEditor(page)
   const box = (await canvas(page).boundingBox())!
   await page.keyboard.press('r')
-  // No dots of colour, weight or kind of line: a colour for the lines, which is the layer's until another is chosen, and a fill.
+  // The lines, as a stroke is set in Properties: one field, opening a window with their colour (the
+  // layer's until another is chosen), their weight and their kind of line; and a fill.
   await expect(page.locator('.quickbar .weight-choice')).toHaveCount(0)
-  const line = page.locator('.quickbar .color-choice:not(.fill-choice) .color-now')
-  await expect(line).toHaveAttribute('title', /Follows the colour of its layer/)
+  const line = page.locator('.quickbar .stroke-now')
+  await line.click()
+  const lines = page.locator('.stroke-menu')
+  await expect(lines.locator('.color-now')).toHaveAttribute('title', /Follows the colour of its layer/)
+  await lines.getByRole('button', { name: 'Heavier' }).click()
+  await lines.getByRole('radio', { name: 'Dashed' }).click()
+  await expect(lines.locator('.weight-now')).toContainText('0.35 mm')
+  await page.keyboard.press('Escape')
+  await expect(lines).toHaveCount(0)
   await page.locator('.quickbar .fill-now').click()
   await page.locator('.fill-tabs button', { hasText: 'Hatch' }).click()
   await page.keyboard.press('Escape')
@@ -618,6 +632,9 @@ test('gives the next shapes a line colour and a hatch from the bar above the too
   const rect = Object.values<any>(saved.nodes).find((node) => node.type === 'rect')
   expect(rect.style.pattern).toEqual({ kind: 'Gravel' })
   expect(rect.style.fill).toBeUndefined()
+  expect(rect.style.strokeWidth).toBeCloseTo(1.4)
+  expect(rect.style.dash).toEqual([6, 4])
+  expect(rect.style.stroke).toBeUndefined()
 })
 
 test('gives a colour an opacity, on a shape and on a shared colour', async ({ page }) => {
@@ -2333,6 +2350,41 @@ test('shows the version and its notes under About, and the licences of what the 
   await expect(about.locator('.about-licences')).toHaveCount(0)
 })
 
+test('gives each line of a wall a look of its own on one row, as every line has, and leaves one out', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const plan = drawing({ w: { id: 'w', type: 'wall', parent: 'page_1', layer: 'layer_1', order: 'a1', a: { x: 0, y: 0 }, b: { x: 4000, y: 0 }, thickness: 200 } }, { version: 2 })
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
+  await objectRows(page).first().click()
+  const saved = async () => {
+    await page.keyboard.press('Control+s')
+    return JSON.parse(await page.evaluate(() => (window as any).saves.at(-1))).nodes.w
+  }
+  await page.locator('[data-panel="properties"]').getByRole('button', { name: 'A look for each line of the wall: its faces and its ends' }).click()
+  const left = page.locator('.wall-edge', { has: page.locator('span:text-is("Left face")') })
+  await expect(page.locator('.wall-edge')).toHaveCount(4)
+  await expect(left.locator('.stroke-now')).toContainText('0.25 mm')
+  // Each says it is the wall's until it has a look of its own.
+  await expect(left.locator('.typed-mark')).toHaveAttribute('title', 'Inherited from the wall')
+  // Its window holds its colour, its weight and its kind of line, each the wall's until it has its own.
+  await left.locator('.stroke-now').click()
+  const lines = page.locator('.stroke-menu')
+  await lines.getByRole('button', { name: 'Heavier' }).click()
+  await expect(left.locator('.stroke-now')).toContainText('0.35 mm')
+  expect((await saved()).edges.left.strokeWidth).toBeGreaterThan(1)
+  // No line is one of its kinds of line: the row then says so.
+  await pickIn(page, lines.locator('.select'), 'No line')
+  await expect(left.locator('.stroke-now')).toContainText('no line')
+  await expect(lines.locator('.field')).toHaveCount(1)
+  expect((await saved()).edges.left.show).toBe(false)
+  await page.keyboard.press('Escape')
+  // The arrow on its row gives it all of the wall's look again.
+  await left.getByRole('button', { name: 'Its own. Click to take the wall’s again' }).click()
+  await expect(left.locator('.stroke-now')).toContainText('0.25 mm')
+  expect((await saved()).edges?.left ?? {}).toEqual({})
+})
+
 test('shows which ends of a wall are joined, sets one loose, and brings an end that nearly meets another onto it', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)
@@ -2680,7 +2732,7 @@ test('folds the sections of the properties panel, and keeps them folded', async 
   await heading.click()
   await expect(heading).toHaveAttribute('aria-expanded', 'false')
   await expect(x).toHaveCount(0)
-  await expect(panel.getByRole('button', { name: 'Stroke' })).toHaveAttribute('aria-expanded', 'true')
+  await expect(panel.getByRole('button', { name: 'Appearance' })).toHaveAttribute('aria-expanded', 'true')
   // Still folded after starting again, for the next thing selected.
   await page.reload()
   await expect(page.locator('#splash:not(.leaving)')).toHaveCount(0)

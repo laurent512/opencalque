@@ -7,7 +7,7 @@ import { EditableText, IconButton } from '../ui'
 import { unit } from '../units'
 import { PanelActions } from '../panelHead'
 import { FieldRow, patchFor, read, type Update } from './properties/FieldRow'
-import { DIMENSION, type FieldSpec } from './properties/fields'
+import { DIMENSION, flatFields, type FieldSpec } from './properties/fields'
 
 /** What the tick of a property of a dimension style says, on and off, and what stands for its value when it is off. */
 const TEXTS = {
@@ -32,7 +32,7 @@ function Defines(props: { label: string; on: boolean; texts: typeof TEXTS; onTog
  * and the words written in place of its length. The plain font is "no font" on a dimension; a
  * style that defines it says so.
  */
-const FIELDS: FieldSpec[] = DIMENSION.filter((field) => field.section && field.path !== 'text').map((field) =>
+const FIELDS: FieldSpec[] = flatFields(DIMENSION).filter((field) => field.section && field.path !== 'text').map((field) =>
   field.path === 'font' ? { ...field, options: field.options!.map((option) => (option.value === '' ? { ...option, value: 'sans-serif' } : option)) } : field,
 )
 const SECTIONS = [...new Set(FIELDS.map((field) => field.section!))]

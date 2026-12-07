@@ -111,13 +111,19 @@ export function paperLabel(paper: { x: number; y: number; width: number; height:
 export const AREA_HATCH = { kind: 'Lines' } as const
 
 /**
- * The look given to what is drawn next, as chosen in the bar above the tools: the colour of its
- * lines and, for a closed shape, its fill. Nothing at all when its lines are left to the layer and
- * it has no fill. Weights and kinds of line are set afterwards, in the properties.
+ * The look given to what is drawn next, as chosen in the bar above the tools: the colour, weight
+ * and kind of its lines (a text takes only the colour: `lined` false) and, for a closed shape, its
+ * fill. Nothing at all when its lines are left plain, in the layer's colour, and it has no fill.
  */
-export function currentStyle(closed = false): { style?: Style } {
-  const { drawColor, drawFill, drawPattern } = get()
-  const style = { ...(drawColor ? { stroke: drawColor } : {}), ...(closed && drawFill ? { fill: drawFill } : {}), ...(closed && drawPattern ? { pattern: drawPattern } : {}) }
+export function currentStyle(closed = false, lined = true): { style?: Style } {
+  const { drawColor, drawWidth, drawDash, drawFill, drawPattern } = get()
+  const style = {
+    ...(drawColor ? { stroke: drawColor } : {}),
+    ...(lined && drawWidth !== null ? { strokeWidth: drawWidth } : {}),
+    ...(lined && drawDash ? { dash: drawDash } : {}),
+    ...(closed && drawFill ? { fill: drawFill } : {}),
+    ...(closed && drawPattern ? { pattern: drawPattern } : {}),
+  }
   return Object.keys(style).length > 0 ? { style } : {}
 }
 

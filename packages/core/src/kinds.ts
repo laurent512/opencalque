@@ -1486,7 +1486,10 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
   parametric: {
     primitives: (node, ctx) => {
       const own = parametricPrimitives(node, ctx)
-      return [...own.map((p) => transformPrimitive(p, node)), ...heightLabel(node, own, ctx)]
+      // One made of a material as a wall is: what it draws closed, unfilled, is its mass, painted with the walls of that material.
+      const union = ctx.registry.parametric.get(node.kind)?.material ? `wall:${wallMaterialOf(ctx.doc, node) ?? ''}` : undefined
+      const massed = (p: Primitive): Primitive => (union && p.kind === 'path' && p.closed && p.fill === undefined ? { ...p, union, fill: WALL_FILL } : p)
+      return [...own.map((p) => massed(transformPrimitive(p, node))), ...heightLabel(node, own, ctx)]
     },
     move: moveXY,
     // One whose kind says which of its lengths is its size along its X axis (a door's or a window's
@@ -1610,7 +1613,7 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
   const floored = material && { ...(material.fill === undefined ? {} : { fill: material.fill }), ...(material.pattern === undefined ? {} : { pattern: material.pattern }) }
   // A wall takes the look of its material, or of the default material, unless it gives its own.
   // A wall of no material is not specified: drawn as walls are (white), on the screen as on paper.
-  const wallOf = node.type === 'wall' ? wallMaterialOf(ctx.doc, node) : undefined
+  const wallOf = node.type === 'wall' || (node.type === 'parametric' && ctx.registry.parametric.get(node.kind)?.material) ? wallMaterialOf(ctx.doc, node) : undefined
   const made = wallOf ? ctx.doc.materials?.[wallOf] : undefined
   const walled = made && { ...(made.fill === undefined ? {} : { fill: made.fill }), ...(made.pattern === undefined ? {} : { pattern: made.pattern }) }
   // A dimension takes from its style what the style defines, and keeps what it says for itself.

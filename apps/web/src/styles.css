@@ -5694,63 +5694,40 @@ button.feedback-thumb:focus-visible {
   gap: 2px;
 }
 
+/* Parts of the wall's Stroke: set in under it, along a thin line. */
 .wall-edges {
-  margin-top: 4px;
+  margin: 2px 0 4px var(--inset);
+  border-left: 1px solid var(--border);
 }
 
+/* A line of a wall, on one row: the pointer over it lights the line on the drawing */
 .wall-edge {
-  margin: 4px 8px 6px;
-  padding: 2px 0 4px;
   border-radius: 6px;
-  background: var(--hover);
-}
-
-.wall-edge-head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 6px 0 4px;
-}
-
-.wall-edge-head strong {
-  flex: 1;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.wall-edge-head .text-button {
-  margin: 0;
-  font-size: 11px;
-}
-
-.wall-edge .field {
-  padding-left: 12px;
-}
-
-.wall-edge.off strong {
-  color: var(--muted);
-}
-
-/* A line of a wall: its rows lean on the left, the pointer over it lights the line on the drawing */
-.wall-edge {
   transition: box-shadow 80ms;
+}
+
+/* Their values start under the wall's own, their names set in by what the line takes. */
+.wall-edges .typed-row > .field {
+  padding-left: 10px;
+}
+
+.wall-edges .field > span:first-child {
+  flex-basis: 61px;
+}
+
+/* All of its look the wall's: its sample and weight lighter, as an inherited value is. */
+.stroke-now.faint > svg,
+.stroke-now.faint > span:last-child {
+  opacity: 0.7;
 }
 
 .wall-edge:hover {
   box-shadow: inset 0 0 0 1px #f97316;
 }
 
-.wall-edge-head {
-  padding: 4px 8px 0 12px;
-}
-
-.wall-edge-head em {
-  font-size: 11px;
-  font-style: normal;
-}
-
-.wall-edge .typed-row > .field {
-  padding-left: 12px;
+.wall-edge.off .field > span,
+.wall-edge.off .swatch-box {
+  opacity: 0.5;
 }
 
 /* A value that is inherited reads lighter than one the line has of its own. */
@@ -6302,6 +6279,46 @@ button.feedback-thumb:focus-visible {
 
 .fill-menu .field > span {
   width: 68px;
+}
+
+/* A line's colour, weight and kind of line, said on one row (`StrokeRow`) and set in its window. */
+.stroke-now > .swatch-box {
+  position: relative;
+  display: flex;
+  flex: none;
+  overflow: visible;
+}
+
+/* Linked to a shared colour, or following the layer: a small mark in the corner of the swatch. */
+.stroke-now > .swatch-box > svg {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  padding: 1px;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--accent);
+}
+
+.stroke-sample {
+  flex: none;
+}
+
+.stroke-menu {
+  width: 264px;
+}
+
+/* With a mark after each row, its own or inherited (a wall's lines), it is wider. */
+.stroke-menu:has(.typed-row) {
+  width: 300px;
+}
+
+.stroke-menu .field {
+  padding: 2px 4px;
+}
+
+.stroke-menu .field > span {
+  width: 60px;
 }
 
 /* Components panel. A picture is drawn dark on paper, in either theme. */

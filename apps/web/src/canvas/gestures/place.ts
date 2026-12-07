@@ -5,7 +5,7 @@ import { toast } from '../../windows'
 import { elevateSides, roomViewsName } from '../../actions/walls'
 import { registry } from '../../extensions'
 import { t } from '../../i18n'
-import { apply, cancel, commit, layerHere, preview, select, setTool, useStore, type Placing } from '../../store'
+import { apply, cancel, commit, layerHere, placesObject, preview, select, setTool, useStore, type Placing } from '../../store'
 import { guessedSite, newSunMoment } from '../../site'
 import { formatLength, unit } from '../../units'
 import { usePrefs } from '../../prefs'
@@ -287,7 +287,7 @@ export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
         { op: 'add_node', node: { id: `${c.placed}_${i}_dimensions`, type: 'autodimensions', parent: `${c.placed}_${i}`, unit: unit(), ...layerHere(s) } as NodeInput },
       ]),
     ])
-  } else if (s.tool === 'place' && s.placing && s.placing.type !== 'views') {
+  } else if (placesObject(s.tool) && s.placing && s.placing.type !== 'views') {
     const target = snap(c, world, e, [c.placed])
     out.marker = target.marker
     const common = { id: c.placed, rotation: s.placingRotation, parent: s.scope, ...layerHere(s), x: target.p.x, y: target.p.y }
@@ -311,9 +311,11 @@ export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
     const library = s.placing.type === 'library' ? fromLibrary(s.base ?? s.doc, s.placing) : null
     // A table is not turned: it stays upright to be read.
     const { rotation: _, ...upright } = common
+    // What is made of a material as a wall is (a column) is of the one the wall tool draws walls of, as they would be.
+    const made = s.placing.type === 'parametric' && registry.parametric.get(s.placing.kind)?.material && s.wallMaterial && (s.base ?? s.doc).materials?.[s.wallMaterial] ? { material: s.wallMaterial } : {}
     const node: NodeInput =
       s.placing.type === 'parametric'
-        ? { ...common, ...onWall, type: 'parametric', kind: s.placing.kind, props: s.placing.props ?? {} }
+        ? { ...common, ...onWall, ...made, type: 'parametric', kind: s.placing.kind, props: s.placing.props ?? {} }
         : s.placing.type === 'table'
           ? { ...upright, ...s.placing.table }
           : s.placing.type === 'elevation'

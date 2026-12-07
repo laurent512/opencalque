@@ -32,6 +32,14 @@ export const ConstructionLine = createLucideIcon('construction-line', [
   ['circle', { cx: '12', cy: '12', r: '1.5', key: 'p' }],
 ])
 
+/** A column standing, as a classical one is drawn: a wide fluted shaft between its head and its base (not the I of a lintel's section, beside it). */
+export const Column = createLucideIcon('column', [
+  ['path', { d: 'M3 3h18v2H3z', key: 'head' }],
+  ['path', { d: 'M6 5v14M18 5v14', key: 'shaft' }],
+  ['path', { d: 'M10 8v8M14 8v8', key: 'flutes' }],
+  ['path', { d: 'M3 19h18v2H3z', key: 'base' }],
+])
+
 /** A lintel: the section of a steel beam, an I (an H on its side), as an IPN is drawn. */
 export const Lintel = createLucideIcon('lintel', [['path', { d: 'M4 3h16v4h-6v10h6v4H4v-4h6V7H4z', key: 'section' }]])
 

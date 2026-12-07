@@ -68,7 +68,7 @@ import {
 } from './actions'
 import { registry } from './extensions'
 import { editComponent, showPage } from './navigation'
-import { apply, layerHere, redo, repeatTool, select, setTool, undo, useStore } from './store'
+import { apply, layerHere, placesObject, redo, repeatTool, select, setTool, undo, useStore } from './store'
 import { unit } from './units'
 import { type Tool } from './tools'
 import { toast, useWindows } from './windows'
@@ -393,7 +393,7 @@ const STATIC: Command[] = [
     title: msg('Rotate the object being placed'),
     category: 'Tools',
     keys: ['R'],
-    when: () => get().tool === 'place',
+    when: () => placesObject(get().tool),
     run: () => useStore.setState({ placingRotation: (get().placingRotation + 90) % 360 }),
   },
   {
@@ -427,6 +427,8 @@ const STATIC: Command[] = [
   tool('circle', msg('Circle'), 'C'),
   tool('wall', msg('Wall'), 'W'),
   tool('lintel', msg('Lintel'), 'B', 'beam steel ipn upn lintel'),
+  // No key of its own yet: one can be given under Keyboard shortcuts.
+  { id: 'tool.column', title: msg('Column'), category: 'Tools', keywords: 'pillar post pier column structure', run: () => setTool('column') },
   tool('dimension', msg('Dimension'), 'D'),
   tool('radial', msg('Radius dimension'), 'U', 'radius arc circle'),
   tool('angular', msg('Angle dimension'), 'Shift+U', 'angle degrees'),

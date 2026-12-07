@@ -38,8 +38,7 @@ import {
   type Node,
   type Op,
   replaceWithOps,
-  lookedAt,
-} from '@opencalque/core'
+  lookedAt, madeLikeWall } from '@opencalque/core'
 import { zoomToFit } from './view'
 import { registry } from '../extensions'
 import { t, tn } from '../i18n'
@@ -269,10 +268,11 @@ export function pickMaterialTool(): void {
  */
 export function pickMaterial(source: Node): void {
   const { selection, doc } = get()
-  if (source.type !== 'wall' && source.type !== 'room') return toast(t('Click a wall or a floor to take its material'))
+  // A column is made of a material as a wall is, and gives it and takes it as one.
+  if (!madeLikeWall(source, registry) && source.type !== 'room') return toast(t('Click a wall or a floor to take its material'))
   // One not specified gives none.
-  const material = (source.type === 'wall' ? wallMaterialOf(doc, source) : floorMaterialOf(doc, source)) ?? null
-  const targets = selection.map((id) => doc.nodes[id]).filter((node): node is Extract<Node, { type: 'wall' | 'room' }> => !!node && node.id !== source.id && (node.type === 'wall' || node.type === 'room'))
+  const material = (source.type === 'room' ? floorMaterialOf(doc, source) : wallMaterialOf(doc, source)) ?? null
+  const targets = selection.map((id) => doc.nodes[id]).filter((node): node is Node => !!node && node.id !== source.id && (madeLikeWall(node, registry) || node.type === 'room'))
   const ops = targets.map((node): Op => ({ op: 'update_node', id: node.id, patch: { material, ...(material ? unfilledPatch(node) : {}) } }))
   if (ops.length > 0 && apply([...(material ? materialInOps(doc, material) : []), ...ops])) toast(tn(ops.length, 'Material given to {n} object', 'Material given to {n} objects'))
   setTool('select')
@@ -287,9 +287,9 @@ export function pickStyle(source: Node): void {
   } else if (targets.length > 0) {
     if (apply(targets.map((id): Op => ({ op: 'update_node', id, patch: lookFrom(source, doc.nodes[id]) })))) toast(tn(targets.length, 'Style given to {n} object', 'Style given to {n} objects'))
   } else {
-    // What the bar above the tools shows, which is what the next shapes take: the colour of their
-    // lines and their fill. The tool stays, as a brush: each click now gives that look.
-    useStore.setState({ drawColor: source.style?.stroke ?? null, drawFill: source.style?.fill ?? null, drawPattern: source.style?.pattern ?? null, brush: source.id })
+    // What the bar above the tools shows, which is what the next shapes take: their lines and
+    // their fill. The tool stays, as a brush: each click now gives that look.
+    useStore.setState({ drawColor: source.style?.stroke ?? null, drawWidth: source.style?.strokeWidth ?? null, drawDash: source.style?.dash ?? null, drawFill: source.style?.fill ?? null, drawPattern: source.style?.pattern ?? null, brush: source.id })
     return
   }
   setTool('select')
