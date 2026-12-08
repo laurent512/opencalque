@@ -80,3 +80,13 @@ export const sizedBox = (x: string, y: string, min: number, minDepth = min): Non
 export const roundBox = (x0: number, y0: number, x1: number, y1: number, radius: number | number[], style: { strokeWidth?: number } = {}): Primitive =>
   outline(roundCorners([pt(x0, y0), pt(x1, y0), pt(x1, y1), pt(x0, y1)], radius), style)
 export const circle = (cx: number, cy: number, r: number, style: { strokeWidth?: number } = {}): Primitive => ({ kind: 'ellipse', cx, cy, rx: r, ry: r, ...style })
+
+/**
+ * Where a double door's leaves meet, measured from its main leaf's side: that leaf's share of its width (`split`, in per
+ * cent, 50 when left out: two equal leaves), on the side its `hinge` says, kept between 5 and 95 so
+ * that neither leaf vanishes. A leaf and a half is a door of 70/30 or so.
+ */
+export const meets = (w: number, split: unknown): number => {
+  const share = split === undefined || split === null || split === '' ? 50 : Number(split)
+  return (w * clamp(Number.isFinite(share) ? share : 50, 5, 95)) / 100
+}

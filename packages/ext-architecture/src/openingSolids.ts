@@ -1,5 +1,5 @@
 import type { BuildEnv, KindSolid, Vec2 } from '@opencalque/core'
-import { atLeast, clamp, count, HINGED_WINDOW, hingedRight, LOOSE_WALL, onRails, pt, WINDOW_FRAME } from './shared'
+import { atLeast, clamp, count, HINGED_WINDOW, hingedRight, LOOSE_WALL, meets, onRails, pt, WINDOW_FRAME } from './shared'
 import { box } from './solids'
 
 /*
@@ -196,7 +196,11 @@ export function doorSolids(props: Props, env: BuildEnv): KindSolid[] {
   const rail = (x0: number, x1: number): KindSolid => ({ outline: box(x0, h + PROUD + 5, x1, h + PROUD + 60), bottom: t + over, top: t + over + 40, finish: 'metal' })
   const face = h + PROUD + 50
   if (type === 'Single') out.push(...leaf(jamb, w - 2 * jamb, 1))
-  else if (type === 'Double') out.push(...leaf(jamb, w / 2 - jamb, 1), ...leaf(w - jamb, w / 2 - jamb, -1))
+  else if (type === 'Double') {
+    // Its main leaf from the left, as wide as its split says (`meets`), mirrored below when hinged on the right.
+    const m = meets(w, props.split)
+    out.push(...leaf(jamb, m - jamb, 1), ...leaf(w - jamb, w - m - jamb, -1))
+  }
   else if (type === 'Sliding on wall') out.push(...hung(0, w), rail(-over, 2 * w + over), grip(80, face, 1, s + 900, s + 1150))
   else if (type === 'Double sliding on wall')
     out.push(...hung(0, w / 2), ...hung(w / 2, w), rail(-w / 2 - over, (3 * w) / 2 + over), grip(w / 2 - 80, face, 1, s + 900, s + 1150), grip(w / 2 + 80, face, 1, s + 900, s + 1150))
@@ -206,6 +210,6 @@ export function doorSolids(props: Props, env: BuildEnv): KindSolid[] {
     out.push({ outline: box(jamb, -half, w, half), bottom: s, top }, grip(jamb + 60, half, 1, s + 900, s + 1150), grip(jamb + 60, -half, -1, s + 900, s + 1150))
   }
   let made = out
-  if ((type === 'Single' && props.hinge === 'Right') || ((type === 'Sliding on wall' || type === 'Pocket') && props.slide === 'Left')) made = along(made, w)
+  if (((type === 'Single' || type === 'Double') && props.hinge === 'Right') || ((type === 'Sliding on wall' || type === 'Pocket') && props.slide === 'Left')) made = along(made, w)
   return props.flip ? across(made) : made
 }

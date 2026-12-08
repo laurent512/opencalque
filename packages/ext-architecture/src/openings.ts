@@ -1,6 +1,6 @@
 import { arcPoints, type ParametricKind, type Primitive } from '@opencalque/core'
 import { doorSolids, windowSolids } from './openingSolids'
-import { atLeast, clamp, count, HEAVY, HEIGHT, HINGED_WINDOW, hingedRight, LEAVES, line, LOOSE_WALL, mirrorAcross, mirrorAlong, onRails, OTHER_SIDE, outline, pt, THIN, WIDTH, WINDOW_FRAME } from './shared'
+import { atLeast, clamp, count, HEAVY, HEIGHT, HINGED_WINDOW, hingedRight, LEAVES, line, LOOSE_WALL, meets, mirrorAcross, mirrorAlong, onRails, OTHER_SIDE, outline, pt, THIN, WIDTH, WINDOW_FRAME } from './shared'
 
 /* Doors and windows: openings that cut the wall they are placed on, drawn along +X, the wall's line, and told its thickness. */
 
@@ -21,6 +21,9 @@ const OPENED = (shown: (props: Record<string, any>) => boolean) => ({ key: 'open
  * (as before 2.2), or the last to the left (`onRails`).
  */
 const SLIDES_TO = (shown: (props: Record<string, any>) => boolean) => ({ key: 'slide', label: 'Slides to', type: 'string' as const, default: 'Right', options: ['Left', 'Right'], shown })
+
+/** Whether a double door's leaves differ, so that which side its main leaf is on (`hinge`) means something. */
+const unequal = ({ type, split }: Record<string, any>) => type === 'Double' && meets(100, split) !== 50
 
 /** A rectangle, dashed when it shows where something goes rather than where it is. */
 const box = (x0: number, y0: number, x1: number, y1: number, dash?: number[]): Primitive => ({
@@ -47,7 +50,8 @@ export const door: ParametricKind = {
     // A door can start above the floor, as a window does: a raised threshold, room left under it for a floor's finish.
     { key: 'sillHeight', label: 'Sill height', type: 'number', default: 0, unit: 'length' },
     { key: 'type', label: 'Type', type: 'string', default: 'Single', options: ['Single', 'Double', ...ON_WALL, 'Pocket', 'Sliding', 'Opening only'] },
-    { key: 'hinge', label: 'Hinge', type: 'string', default: 'Left', options: ['Left', 'Right'], shown: ({ type }) => type === 'Single' },
+    { key: 'hinge', label: 'Hinge', type: 'string', default: 'Left', options: ['Left', 'Right'], shown: (props) => props.type === 'Single' || unequal(props) },
+    { key: 'split', label: 'Split', type: 'number', default: 50, unit: 'percent', shown: ({ type }) => type === 'Double' },
     { key: 'angle', label: 'Open angle', type: 'number', default: 90, unit: 'angle', shown: ({ type }) => HINGED.includes(type) },
     { key: 'leaves', label: 'Leaves', type: 'number', default: 2, shown: ({ type }) => type === 'Sliding' },
     OPENED(({ type }) => type === 'Sliding'),
@@ -58,7 +62,7 @@ export const door: ParametricKind = {
   size: { x: 'width' },
   sill: 'sillHeight',
   solids: doorSolids,
-  build({ width, type, hinge, angle, slide, leaves, opened, flip }, env) {
+  build({ width, type, hinge, angle, slide, leaves, opened, flip, split }, env) {
     const w = atLeast(1, width)
     const h = (env.wallThickness ?? LOOSE_WALL) / 2
     const open = clamp(angle, 5, 180)
@@ -81,8 +85,10 @@ export const door: ParametricKind = {
     }
     let prims: Primitive[] = [line([pt(0, -h), pt(w, -h)], THIN), line([pt(0, h), pt(w, h)], THIN)]
     if (type === 'Single') prims.push(...leaf(0, w, 1))
-    else if (type === 'Double') prims.push(...leaf(0, w / 2, 1), ...leaf(w, w / 2, -1))
-    else if (type === 'Sliding on wall') prims.push(...hung(0, w, w))
+    else if (type === 'Double') {
+      const m = meets(w, split)
+      prims.push(...leaf(0, m, 1), ...leaf(w, w - m, -1))
+    } else if (type === 'Sliding on wall') prims.push(...hung(0, w, w))
     else if (type === 'Double sliding on wall') prims.push(...hung(0, w / 2, -w / 2), ...hung(w / 2, w, w / 2))
     else if (type === 'Pocket') {
       // In the middle of the wall: shut across the opening, and dashed in the wall where it goes.
@@ -94,13 +100,14 @@ export const door: ParametricKind = {
       prims.push(line([pt(frame, -h), pt(frame, h)], THIN), line([pt(w - frame, -h), pt(w - frame, h)], THIN))
       for (const leaf of onRails(w, frame, h, leaves, opened, slide)) prims.push(box(leaf.x0, leaf.y - leaf.thick / 2, leaf.x1, leaf.y + leaf.thick / 2))
     }
-    if (type === 'Single' && hinge === 'Right') prims = mirrorAlong(prims, w)
+    // Hinged on the right, a single door's leaf, or a double door's main leaf.
+    if (HINGED.includes(type) && hinge === 'Right') prims = mirrorAlong(prims, w)
     if (ONE_WAY.includes(type) && slide === 'Left') prims = mirrorAlong(prims, w)
     return flip ? mirrorAcross(prims) : prims
   },
   // Seen from in front: its frame from its sill (the floor, unless it is raised) to its height, the
   // leaves, and a handle on the side that opens, at the height of a handle above the sill.
-  front({ width, height, type, hinge, slide, leaves, sillHeight }) {
+  front({ width, height, type, hinge, slide, leaves, sillHeight, split }) {
     const w = atLeast(1, width)
     const bottom = -Math.max(0, Number(sillHeight) || 0) || 0
     const top = bottom - atLeast(1, height)
@@ -109,7 +116,11 @@ export const door: ParametricKind = {
     // A sliding leaf is pulled by an upright grip.
     const grip = (x: number) => line([pt(x, bottom - 900), pt(x, bottom - 1150)], HEAVY)
     if (type === 'Single') prims.push(hinge === 'Right' ? handle(80, 1) : handle(w - 80, -1))
-    else if (type === 'Double') prims.push(line([pt(w / 2, bottom), pt(w / 2, top)], THIN), handle(w / 2 - 80, -1), handle(w / 2 + 80, 1))
+    else if (type === 'Double') {
+      // Where the leaves meet, along the same X as the plan's.
+      const m = hinge === 'Right' ? w - meets(w, split) : meets(w, split)
+      prims.push(line([pt(m, bottom), pt(m, top)], THIN), handle(m - 80, -1), handle(m + 80, 1))
+    }
     else if (type === 'Double sliding on wall') prims.push(line([pt(w / 2, bottom), pt(w / 2, top)], THIN), grip(w / 2 - 80), grip(w / 2 + 80))
     else if (ONE_WAY.includes(type)) prims.push(grip(80))
     else if (type === 'Sliding') {
