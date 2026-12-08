@@ -22,6 +22,10 @@ import {
   runCommand,
   saveDocument,
   ungroupSelection,
+  arrangeMosaic,
+  canMakeMosaic,
+  makeMosaic,
+  mosaicInHand,
   zoomBy,
   zoomToFit,
   zoomToViewMark,
@@ -287,10 +291,12 @@ const STATIC: Command[] = [
     keywords: 'explode break apart',
     keys: ['Mod+Shift+G'],
     interrupts: true,
-    // A group, or a component, whose contents then become objects of the drawing.
-    when: () => get().selection.some((id) => ['group', 'instance'].includes(get().doc.nodes[id]?.type ?? '')),
+    // A group, a mosaic (its pictures and views staying where they are), or a component, whose contents then become objects of the drawing.
+    when: () => get().selection.some((id) => ['group', 'mosaic', 'instance'].includes(get().doc.nodes[id]?.type ?? '')),
     run: ungroupSelection,
   },
+  { id: 'mosaic.make', title: msg('Make a mosaic of the pictures and views selected'), short: msg('Make a mosaic'), category: 'Edit', keywords: msg('bento grid board layout pictures gallery'), interrupts: true, when: canMakeMosaic, run: makeMosaic },
+  { id: 'mosaic.arrange', title: msg('Arrange the mosaic to suit its pictures'), short: msg('Arrange the mosaic'), category: 'Edit', keywords: msg('bento grid board layout pictures gallery'), when: () => mosaicInHand() !== null, run: arrangeMosaic },
 
   // A component alone is one already: making another from it would only wrap it.
   { id: 'component.vectorize', title: msg('Vectorize'), category: 'Edit', keywords: 'explode break apart lines', interrupts: true, when: onlyVectorizable, run: vectorizeSelection },
@@ -461,6 +467,8 @@ const STATIC: Command[] = [
   tool('gridline', msg('Grid line'), 'G'),
   tool('tag', msg('Tag'), 'Y', 'mark label door window'),
   tool('paper', msg('Paper'), 'F'),
+  // No key of its own yet: one can be given under Keyboard shortcuts.
+  { id: 'tool.mosaic', title: msg('Mosaic'), category: 'Tools', keywords: msg('bento grid board layout pictures gallery'), run: () => setTool('mosaic') },
   tool('room', msg('Room'), 'A'),
   tool('divider', msg('Room divider'), 'Shift+A'),
   // It makes sections too: found by that word, in the user's language as well (`matchesCommand`).

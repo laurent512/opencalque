@@ -348,7 +348,7 @@ export const ungroupSelection = () =>
     const freed: string[] = []
     for (const id of get().selection) {
       const type = doc.nodes[id]?.type
-      if (type === 'group') {
+      if (type === 'group' || type === 'mosaic') {
         const result = ungroupNode(doc, id)
         doc = result.doc
         ops.push(...result.ops)

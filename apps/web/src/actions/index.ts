@@ -9,6 +9,7 @@
  *   tables     tables of quantities: a new one, in the user's language, and its columns
  *   view       zoom, and the view kept while a component opened from a list is edited
  *   instances  going through the placements of a component one by one
+ *   mosaic     boards that lay out pictures and views: make one, arrange it
  */
 export * from './clipboard'
 export { guarded } from './common'
@@ -18,3 +19,4 @@ export * from './view'
 export * from './walls'
 export * from './tables'
 export * from './instances'
+export * from './mosaic'

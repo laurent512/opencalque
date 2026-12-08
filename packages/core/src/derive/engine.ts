@@ -1,4 +1,4 @@
-import { childrenOf, isContainer, leavesOf } from '../document'
+import { childrenOf, isContainer, isGroupLike, leavesOf } from '../document'
 import { boundsTouch, type Bounds } from '../geometry'
 import { count, profiling, span } from '../perf'
 import type { Document, Node } from '../schema'
@@ -140,7 +140,7 @@ function leafRoot(doc: Document, node: Node): string | null {
     const holder = doc.nodes[parent]
     if (!holder) return null
     if (isContainer(holder)) return holder.id
-    if (holder.type !== 'group') return null
+    if (!isGroupLike(holder)) return null
     parent = holder.parent
   }
   return null
@@ -318,7 +318,7 @@ export class Database<E = unknown> {
       if (was) this.childrenChanged.set(was.parent ?? ROOTS, now)
       if (is) this.childrenChanged.set(is.parent ?? ROOTS, now)
     }
-    if ((was ?? is)!.type === 'group') {
+    if (isGroupLike(was ?? is)) {
       // A group's place is that of what it holds, which is on another page when it went to one,
       // and the order of what it holds is that of the group among what is beside it.
       if (!reordered) return
@@ -507,7 +507,7 @@ export class Database<E = unknown> {
 
 /** The objects a group holds, groups within it opened up. */
 function leavesUnder(doc: Document, group: string): Node[] {
-  return childrenOf(doc, group).flatMap((node) => (node.type === 'group' ? leavesUnder(doc, node.id) : [node]))
+  return childrenOf(doc, group).flatMap((node) => (isGroupLike(node) ? leavesUnder(doc, node.id) : [node]))
 }
 
 /** The reader of one query being worked out, which writes down what it read. */

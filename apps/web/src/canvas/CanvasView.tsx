@@ -4,7 +4,7 @@ import { useWindows } from '../windows'
 import { stopBrowsing } from '../actions/instances'
 import { zoomToViewPicture } from '../actions/view'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { type NodeOf, type Primitive, type SceneItem, boundsContainPoint, depthOf, dist, elevationItemsOf, elevationSides, elevationSplits, lookedAt, viewScale, rootOf, seenArea, shownInElevations, gridlineBubbles, wallEndState, boundsFrame, buildScene, connectedWalls, roomBounds, frameContains, frameGrips, hitTest, kindOf, modifierKind, modifierParams, newId, placedScene, resizeFrame, sceneAfterViewpoints, rotate, sceneBounds, turnedBox, wallEdgeLines, wallLength, wallMiddle } from '@opencalque/core'
+import { assetUrl, framedInCell, isLocked, laidOutAmong, openMosaics, pictureExtent, type NodeOf, type Primitive, type SceneItem, boundsContainPoint, depthOf, dist, elevationItemsOf, elevationSides, elevationSplits, lookedAt, viewScale, rootOf, seenArea, shownInElevations, gridlineBubbles, wallEndState, boundsFrame, buildScene, connectedWalls, roomBounds, frameContains, frameGrips, hitTest, kindOf, modifierKind, modifierParams, newId, placedScene, resizeFrame, sceneAfterViewpoints, rotate, sceneBounds, turnedBox, wallEdgeLines, wallLength, wallMiddle } from '@opencalque/core'
 import { t } from '../i18n'
 import { finishTextEdit, zoomToFit } from '../actions'
 import { commandFor, executeById, onCommand } from '../commands'
@@ -28,7 +28,7 @@ import { finishMove } from './gestures/move'
 import { finishTurn } from './gestures/turn'
 import { shownClearances, useClearances, type ScreenBox } from './clearances'
 import { flipArrows } from './flips'
-import { lockedAmong, pointedAt, titleAt } from './picking'
+import { lockedAmong, pointedAt, throughMosaic, titleAt } from './picking'
 import { edgeGripsOf } from './gestures/edge'
 import { touchHandling, type TouchHandling } from './touch'
 import { get, local, reset, syncStep, type Canvas, type Move, type Release, type Shown } from './runtime'
@@ -93,7 +93,7 @@ export function CanvasView() {
   const settlingNow = useStore((s) => s.base !== null)
   // Built anew for each drawing, but for one where only viewpoints changed: dragging the view of one changes it at every step.
   const built = useRef<{ doc: typeof doc; scope: string; version: number; scene: ReturnType<typeof buildScene> } | null>(null)
-  const scene = useMemo(() => {
+  const builtScene = useMemo(() => {
     const last = built.current
     // Kept already when something else on screen needed it first (`scenes.ts`); kept for them otherwise.
     const kept = keptScene(doc, scope) ?? (last && last.scope === scope && last.version === extensionsVersion ? sceneAfterViewpoints(last.doc, last.scene, doc, scope, registry) : null)
@@ -103,6 +103,8 @@ export function CanvasView() {
     built.current = { doc, scope, version: extensionsVersion, scene: made }
     return made
   }, [doc, scope, extensionsVersion, settlingNow])
+  // Each picture and view of a mosaic picked, selected and moved as a thing of its own; its board takes the mosaic.
+  const scene = useMemo(() => openMosaics(doc, builtScene, registry), [doc, builtScene])
   // A component being edited is drawn as it is where it is placed, its unfilled shapes backed with white.
   const shown = useMemo(() => placedScene(doc, scope, scene), [doc, scope, scene])
   // Inside a group or a component, the rest of the drawing faded around it, as the preferences say.
@@ -160,7 +162,7 @@ export function CanvasView() {
    */
   const frame = useMemo(() => {
     const node = tool === 'select' && selection.length === 1 ? doc.nodes[selection[0]] : undefined
-    const box = node && !lockedAmong(doc, selection) ? resizeFrame(node, registry, doc) : null
+    const box = node && !lockedAmong(doc, selection) && !laidOutAmong(doc, selection) ? resizeFrame(node, registry, doc) : null
     if (!node || !box) return null
     const grips = frameGrips(box)
     // The knob stands off the middle of the top side, away from the box, at the same distance on screen at any zoom.
@@ -267,8 +269,23 @@ export function CanvasView() {
   )
 
   // The outlines of the modifiers of the one selected object, to show and, for a plain crop, to drag by the corners.
+  // The one picture of a mosaic selected, framed in its cell: the whole of it, shown faded past its cell, with a corner to drag at each of its corners.
+  const framing = useMemo(() => {
+    const node = tool === 'select' && selection.length === 1 ? doc.nodes[selection[0]] : undefined
+    const asset = framedInCell(doc, node) && !isLocked(doc, node) ? doc.assets?.[node.asset] : undefined
+    if (!asset || !framedInCell(doc, node)) return null
+    const whole = pictureExtent(node)
+    const corners = (b: { x: number; y: number; width: number; height: number }) => [{ x: b.x, y: b.y }, { x: b.x + b.width, y: b.y }, { x: b.x + b.width, y: b.y + b.height }, { x: b.x, y: b.y + b.height }]
+    const href = assetUrl(asset)
+    const prims: Primitive[] = [
+      { kind: 'image', ...whole, href, opacity: 0.35, screen: true },
+      { kind: 'image', ...whole, href, clip: [corners(node)], screen: true },
+    ]
+    return { id: node.id, outline: corners(whole), item: { id: `${node.id}:framing`, node, prims, bounds: { minX: whole.x, minY: whole.y, maxX: whole.x + whole.width, maxY: whole.y + whole.height }, locked: true } as SceneItem }
+  }, [doc, selection, tool])
   const frames = useMemo(() => {
     const node = tool === 'select' && selection.length === 1 ? doc.nodes[selection[0]] : undefined
+    if (framing) return [{ index: -1, outline: framing.outline, handles: true }]
     return (node?.modifiers ?? []).flatMap((modifier, index) => {
       const kind = modifierKind(registry, modifier.type)
       if (!kind?.outline || modifier.enabled === false) return []
@@ -277,7 +294,7 @@ export function CanvasView() {
       const handles = modifier.type === 'crop' && !frame.rotation && !frame.flipX && (frame.scale ?? 1) === 1 && !lockedAmong(doc, selection)
       return [{ index, outline: kind.outline(modifierParams(kind, modifier.params), frame), handles }]
     })
-  }, [doc, selection, tool, extensionsVersion])
+  }, [doc, selection, tool, extensionsVersion, framing])
 
   // What the gestures work with, for the life of the canvas; what this render worked out is put in it.
   const runtime = useRef<Canvas | null>(null)
@@ -342,7 +359,7 @@ export function CanvasView() {
   // Each viewpoint's frame as last painted, kept while it and its place are the same, so that the
   // painter sees nothing changed there and paints again only what an edit changed (`changedRect`).
   const framed = useRef(new Map<string, { item: SceneItem; at: string; drawn: SceneItem }>())
-  const drawnScene = useMemo(() => {
+  const paintedScene = useMemo(() => {
     const typed = editingId ? shown.map((item) => (item.id === editingId ? { ...item, prims: withoutTyped(item.prims, editingBubble) } : item)) : shown
     const cameras = typed.filter((item) => item.node.type === 'camera' && !item.foreign)
     if (cameras.length === 0) return typed
@@ -361,6 +378,8 @@ export function CanvasView() {
       return drawn
     })
   }, [shown, editingId, editingBubble, doc])
+  // A picture of a mosaic being framed, its whole shown over the rest, faded past its cell.
+  const drawnScene = useMemo(() => (framing ? [...paintedScene, framing.item] : paintedScene), [paintedScene, framing])
 
   useEffect(() => {
     const canvas = canvasRef.current!
@@ -373,7 +392,7 @@ export function CanvasView() {
     // Its box is the editor's, outlined: the selection's box, grips and sizes would be a second one.
     const typing = editingId !== undefined
     const picked = typing ? [] : selection
-    span('paint canvas', () => drawScene(canvas.getContext('2d')!, { ...viewport, dpr }, view, drawnScene, picked, typing ? [] : drawnHandles, { ...overlay, inViews, inViewGrips: inViewGrips.flatMap(({ item, sides }) => sides.map((side) => ({ box: item.box, side }))), inViewSplits: inViewGrips.flatMap(({ item, splits }) => splits.map((y) => ({ box: item.box, y }))), viewLines, viewWords: { start: t('Left'), end: t('Right'), front: t('Front') }, labels: overlay.labels ?? (typing ? [] : selectionLabels), titles, frames, corner, grips: !typing && tool === 'select' && !roomsOnly(doc, selection) && !lockedAmong(doc, selection), boxless: roomsOnly(doc, selection), frame: !typing && frame ? { grips: frame.grips, up: frame.up } : null, box: overlay.box ?? (typing ? null : ownBox), edgeHover: edgeLines, edgeGrips: typing ? [] : edgeGrips, wallLinks, clearances: clearanceLines, flips, controls }, showGrid, palette, around, grid))
+    span('paint canvas', () => drawScene(canvas.getContext('2d')!, { ...viewport, dpr }, view, drawnScene, picked, typing ? [] : drawnHandles, { ...overlay, inViews, inViewGrips: inViewGrips.flatMap(({ item, sides }) => sides.map((side) => ({ box: item.box, side }))), inViewSplits: inViewGrips.flatMap(({ item, splits }) => splits.map((y) => ({ box: item.box, y }))), viewLines, viewWords: { start: t('Left'), end: t('Right'), front: t('Front') }, labels: overlay.labels ?? (typing ? [] : selectionLabels), titles, frames, corner, grips: !typing && tool === 'select' && !roomsOnly(doc, selection) && !lockedAmong(doc, selection) && !laidOutAmong(doc, selection), boxless: roomsOnly(doc, selection), frame: !typing && frame ? { grips: frame.grips, up: frame.up } : null, box: overlay.box ?? (typing ? null : ownBox), edgeHover: edgeLines, edgeGrips: typing ? [] : edgeGrips, wallLinks, clearances: clearanceLines, flips, controls }, showGrid, palette, around, grid))
   }, [drawnScene, around, view, viewport, selection, handles, frame, ownBox, selectionLabels, titles, frames, corner, overlay, showGrid, grid, palette, pictures, tool, edgeLines, wallLinks, clearanceLines, flips, inViews, inViewGrips, viewLines, drawnHandles, editingId, edgeGrips])
 
   // Lets the quick bar finish the shape in progress with the sizes typed there.
@@ -409,7 +428,7 @@ export function CanvasView() {
     const s = get()
     const at = local(c, e)
     const world = toWorld(at, s.view)
-    const under = titleAt(c, at) ?? hitTest(c.scene, world, 5 / s.view.zoom)
+    const under = throughMosaic(c, titleAt(c, at) ?? hitTest(c.scene, world, 5 / s.view.zoom))
     // Anywhere in the box around the selection is a click on the selection, not beside it. Rooms have none: their floor is not clickable.
     const bounds = roomsOnly(s.doc, s.selection) ? null : sceneBounds(c.scene.filter((item) => s.selection.includes(item.id)))
     const box = bounds && (c.ownBox ?? boundsFrame(bounds))

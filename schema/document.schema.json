@@ -10,7 +10,7 @@
     },
     "version": {
       "type": "number",
-      "const": 14
+      "const": 15
     },
     "id": {
       "type": "string",
@@ -2645,6 +2645,45 @@
                 "description": "The id of an asset holding the picture of its view as the editor last drew it (refreshed when the drawing is saved or exported): what prints and exports in its frame, and what shows it where the view cannot be drawn. Kept by the editor; left out, nothing is printed in its frame.",
                 "type": "string",
                 "minLength": 1
+              },
+              "cell": {
+                "description": "Its place in the mosaic that holds it (its parent, a \"mosaic\"): where it is, how many columns and rows it covers, and how it fits there. Kept, and unused, out of a mosaic.",
+                "type": "object",
+                "properties": {
+                  "columns": {
+                    "description": "How many columns of the mosaic it covers. Defaults to 1.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "rows": {
+                    "description": "How many rows of the mosaic it covers. Defaults to 1.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "column": {
+                    "description": "The column it starts in, 1 the first on the left, with \"row\": its place, kept even with empty places before it. Without them, it takes the first place free, in its order among the others.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "row": {
+                    "description": "The row it starts in, 1 the top one, with \"column\".",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "fit": {
+                    "description": "For a picture: 'fill' (the default) covers its cell, the picture cropped to it (\"crop\"); 'fit' shows all of it, as large as the cell holds. A 3D view always takes the shape of its cell; an elevation or a section is drawn whole, at the largest round scale its cell holds.",
+                    "type": "string",
+                    "enum": [
+                      "fill",
+                      "fit"
+                    ]
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "required": [
@@ -3153,6 +3192,45 @@
               "walls": {
                 "description": "false leaves out the walls in front of the faces it sees, to see all of them: those its line cuts, and those in the way (a wall at an angle within what it sees). Shown when left out, all plain grey.",
                 "type": "boolean"
+              },
+              "cell": {
+                "description": "Its place in the mosaic that holds it (its parent, a \"mosaic\"): where it is, how many columns and rows it covers, and how it fits there. Kept, and unused, out of a mosaic.",
+                "type": "object",
+                "properties": {
+                  "columns": {
+                    "description": "How many columns of the mosaic it covers. Defaults to 1.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "rows": {
+                    "description": "How many rows of the mosaic it covers. Defaults to 1.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "column": {
+                    "description": "The column it starts in, 1 the first on the left, with \"row\": its place, kept even with empty places before it. Without them, it takes the first place free, in its order among the others.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "row": {
+                    "description": "The row it starts in, 1 the top one, with \"column\".",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "fit": {
+                    "description": "For a picture: 'fill' (the default) covers its cell, the picture cropped to it (\"crop\"); 'fit' shows all of it, as large as the cell holds. A 3D view always takes the shape of its cell; an elevation or a section is drawn whole, at the largest round scale its cell holds.",
+                    "type": "string",
+                    "enum": [
+                      "fill",
+                      "fit"
+                    ]
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "required": [
@@ -3878,6 +3956,243 @@
             ],
             "additionalProperties": false,
             "description": "A line that separates two rooms where there is no wall, for example between a kitchen and a living room in one open space. It bounds rooms as a wall does and takes no space."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string"
+              },
+              "parent": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Id of the page, component or group this node is directly inside. Null for pages and components."
+              },
+              "order": {
+                "type": "string",
+                "description": "Fractional index giving the z-order among siblings (plain string comparison, later = on top). A key of the fractional-indexing package, such as \"a0\", \"a1\" or \"a0V\"; leave it out when adding a node to put it on top."
+              },
+              "layer": {
+                "description": "Id of the layer the node is on. A node inside a component has none: what a component holds is drawn on the layer of each of its instances.",
+                "type": "string",
+                "minLength": 1
+              },
+              "visible": {
+                "description": "Defaults to true.",
+                "type": "boolean"
+              },
+              "locked": {
+                "description": "Defaults to false.",
+                "type": "boolean"
+              },
+              "style": {
+                "description": "Overrides the look of a node. Unset values fall back to the node kind, then the layer color. An instance has none: it looks as its component is drawn.",
+                "type": "object",
+                "properties": {
+                  "stroke": {
+                    "description": "CSS color of lines and text, or 'none'. Any colour property may instead be a shared colour, \"var(--<id>)\", or \"var(--layer)\": the colour of the node's layer.",
+                    "type": "string"
+                  },
+                  "strokeWidth": {
+                    "description": "Line weight in screen pixels (does not scale with zoom). On paper one pixel prints as 0.25 mm, so 2 is a 0.5 mm line.",
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "fill": {
+                    "description": "CSS fill color, or 'none', a shared colour \"var(--<id>)\", or \"var(--layer)\" to fill with the colour of the node's layer.",
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                      },
+                      "spacing": {
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "angle": {
+                        "description": "Degrees its strokes are turned by. Each pattern has its own when not given.",
+                        "type": "number"
+                      },
+                      "stroke": {
+                        "description": "The colour of its strokes. A CSS colour or a shared colour reference.",
+                        "type": "string"
+                      },
+                      "strokeWidth": {
+                        "description": "The weight of its strokes, in screen pixels as in a style. 0.6 when not given.",
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "opacity": {
+                        "description": "How opaque its strokes are, from 0 (not at all) to 1 (the default), on top of the opacity of their colour.",
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "family": {
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A pattern of strokes drawn over a fill, inside each closed shape: the hatching that tells a material, or a floor."
+                  },
+                  "dash": {
+                    "description": "Dash pattern in screen pixels.",
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                },
+                "additionalProperties": false
+              },
+              "modifiers": {
+                "description": "Modifiers applied to what this node draws, one after the other in this order. On a group or an instance they apply to everything it holds.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "The kind of modifier: 'crop', or one registered by an extension. Unknown kinds are kept and skipped."
+                    },
+                    "enabled": {
+                      "description": "Defaults to true. A modifier that is switched off stays in the list.",
+                      "type": "boolean"
+                    },
+                    "params": {
+                      "description": "Parameters of the kind. Missing ones use the kind defaults.",
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "frame": {
+                      "description": "Where the modifier sits on the drawing: positions among its parameters are relative to it. It follows the node when the node is moved, turned or scaled.",
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "rotation": {
+                          "type": "number"
+                        },
+                        "flipX": {
+                          "type": "boolean"
+                        },
+                        "scale": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A non-destructive change to how a node is drawn; the node itself is not altered. 'crop' shows only what is inside the rectangle that starts at its frame and has params.width and params.height."
+                }
+              },
+              "meta": {
+                "description": "Free-form data for extensions and tools.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "type": {
+                "type": "string",
+                "const": "mosaic"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "width": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "height": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "columns": {
+                "description": "How many columns its cells are laid in. Defaults to 3.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "rows": {
+                "description": "How many rows its grid has at least, empty places showing where more can go; more come when what it holds needs them. Defaults to 1.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "gap": {
+                "description": "The space between two cells, in mm. Defaults to 0.",
+                "type": "number",
+                "minimum": 0
+              },
+              "padding": {
+                "description": "The space between its edge and its cells, in mm. Defaults to 0.",
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "id",
+              "parent",
+              "order",
+              "type",
+              "x",
+              "y",
+              "width",
+              "height"
+            ],
+            "additionalProperties": false,
+            "description": "A board of pictures and views, its top-left corner at (x, y), upright: what it holds (its children: \"image\", \"camera\" and \"elevation\" nodes, nothing else) is laid out in cells, in their order, on a grid of \"columns\" columns and \"rows\" rows, more rows when they need them, the rows sharing its height. Each piece covers as many columns and rows as its \"cell\" says, put in the first place it fits, reading across from the top left. Where each piece is drawn (an image's box and \"crop\", a viewpoint's \"frame\", an elevation's x, y and \"scale\") is worked out from its cell whenever the mosaic or what it holds changes: set its cell, not those."
           },
           {
             "type": "object",
@@ -7191,6 +7506,78 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 1
+              },
+              "crop": {
+                "description": "The part of the picture shown, in fractions of its width and height from its top-left corner: {x: 0.25, y: 0, width: 0.5, height: 1} shows the middle half across. That part fills the box (x, y, width, height). Left out, all of it.",
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "width",
+                  "height"
+                ],
+                "additionalProperties": false
+              },
+              "cell": {
+                "description": "Its place in the mosaic that holds it (its parent, a \"mosaic\"): where it is, how many columns and rows it covers, and how it fits there. Kept, and unused, out of a mosaic.",
+                "type": "object",
+                "properties": {
+                  "columns": {
+                    "description": "How many columns of the mosaic it covers. Defaults to 1.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "rows": {
+                    "description": "How many rows of the mosaic it covers. Defaults to 1.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "column": {
+                    "description": "The column it starts in, 1 the first on the left, with \"row\": its place, kept even with empty places before it. Without them, it takes the first place free, in its order among the others.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "row": {
+                    "description": "The row it starts in, 1 the top one, with \"column\".",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "fit": {
+                    "description": "For a picture: 'fill' (the default) covers its cell, the picture cropped to it (\"crop\"); 'fit' shows all of it, as large as the cell holds. A 3D view always takes the shape of its cell; an elevation or a section is drawn whole, at the largest round scale its cell holds.",
+                    "type": "string",
+                    "enum": [
+                      "fill",
+                      "fit"
+                    ]
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "required": [
@@ -7205,7 +7592,7 @@
               "height"
             ],
             "additionalProperties": false,
-            "description": "A picture placed with its top-left corner at (x, y), typically a scanned plan to trace over."
+            "description": "A picture placed with its top-left corner at (x, y), typically a scanned plan to trace over, or one of the pictures of a mosaic."
           },
           {
             "type": "object",

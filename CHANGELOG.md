@@ -4,6 +4,17 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- Mosaics, boards that lay out pictures and views: draw one with the Mosaic tool, among the shapes beside Paper, then drop pictures on it, or drag onto it a picture, a 3D view, an elevation or a section; each goes in the place under the pointer, any empty one or, swapping with it, another's, and leaves when dragged off. It lays them out in cells, so many columns and rows, more rows when they need them, with a gap and a margin set in its Properties; each covers as many columns and rows as it says there, a picture filling its cell, cropped to it, or shown whole, a 3D view taking the shape of its cell, an elevation or a section drawn whole in it at a round scale (1:50, 1:20). Auto gives each the cells that suit its shape and fills the places left empty; click once to pick the mosaic and again to pick one of them, then drag it to another cell, or out, whole again; a picture selected shows the rest of itself faded around its cell, to drag by a corner to show less of it (with Alt, about its middle), or by that faded part to choose what shows; the + and − on its sides make its cell larger or smaller on that side. An elevation, a section or a 3D view goes in when dragged by its name or its picture, and is drawn again to fit when the mosaic is resized. Object › Make a mosaic of the pictures and views selected makes one of those already drawn; Ungroup takes them out of it. A drawing with a mosaic, or a picture cropped, is saved as version 15 of the format, which versions before this one do not open.
+
+### Improved
+- A dimension is made longer or shorter by its extension line: on the selected dimension, drag the line at one of its ends (not the point on it) and that end goes along what is measured, the dimension keeping its direction and its line where it was; it stops at the foot of a point the pointer comes near. The point at the end still moves it anywhere.
+- Kitchen units line up with one another first: a hood or a wall cabinet dragged over base units lines its sides or its middle up with theirs (a hood centred over the hob), and, over units set a few centimetres off the wall, carries on their back. It stays on the wall there, following it and shown in its elevations: units of the kitchen may stand up to 5 cm out of the face.
+- Dragging past a line that something lines up with no longer holds it there: while you move, only what is ahead pulls, so it goes on to the next line; stop a moment just past one and it settles on it. Against the unit beside it, it still stops.
+- A snap you fight while dragging lets go of what you drag: pull off one that held a moment and stay just beside it, or go back and forth over it twice, and it is not offered again until you let go, the next taking its place (the line of the units under a hood, then the face of the wall, then nothing). Passing over one on the way, or moving the other way, does not count. Something dragged against a wall comes off it as soon as it is pulled a little out of it, rather than staying on it within 40 pixels.
+
 ## 2.17.0 — 2026-12-07
 
 ### New

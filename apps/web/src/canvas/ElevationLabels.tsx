@@ -1,12 +1,13 @@
 import { useMemo, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Lock } from 'lucide-react'
-import { boundsOf, buildScene, coveredInScene, span, dist, isLocked, isVisible, keptViewPatch, leavesOf, moveOps, moveViewEnd, nodePrimitives, rootOf, viewScale, wallFollowOps, type Bounds, type Document, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
+import { boundsOf, buildScene, coveredInScene, span, dist, isLocked, isVisible, keptViewPatch, leavesOf, moveViewEnd, nodePrimitives, rootOf, viewScale, type Bounds, type Document, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
 import { registry } from '../extensions'
 import { t } from '../i18n'
 import { commit, preview, select, useStore } from '../store'
 import { labelOf } from '../ui'
 import { sceneOf } from '../scenes'
 import { editComponent } from '../navigation'
+import { draggedOps, holderSelected, mosaicOf, mosaicOpen, worldAtClient } from '../actions/mosaic'
 
 /*
  * The elevations and sections of the page, each with a label as a 3D view has (ARCHITECTURE §10,
@@ -68,7 +69,7 @@ export function ElevationLabels() {
       {views.map(({ node, box }) => {
         const at = { left: box.minX * view.zoom + view.x, top: box.minY * view.zoom + view.y, width: (box.maxX - box.minX) * view.zoom, height: (box.maxY - box.minY) * view.zoom }
         if (at.left > viewport.width || at.top > viewport.height || at.left + at.width < 0 || at.top + at.height < 0) return null
-        const taken = takenWith(doc, scope, node.id)
+        const taken = takenWith(doc, scope, node.id, selection)
         return <Label key={node.id} node={node} taken={taken} box={box} at={at} active={selection.includes(taken)} covered={covered.has(node.id)} passive={drawing} zoom={view.zoom} />
       })}
     </>
@@ -80,9 +81,13 @@ export function ElevationLabels() {
  * views of a room, the four sides), its outermost below what is being edited; the view itself when
  * it is in none.
  */
-function takenWith(doc: Document, scope: string, id: string): string {
+function takenWith(doc: Document, scope: string, id: string, selection: string[]): string {
   let taken = id
-  for (let parent = doc.nodes[id]?.parent; parent && parent !== scope && doc.nodes[parent]?.type === 'group'; parent = doc.nodes[parent]?.parent) taken = parent
+  for (let parent = doc.nodes[id]?.parent; parent && parent !== scope && (doc.nodes[parent]?.type === 'group' || doc.nodes[parent]?.type === 'mosaic'); parent = doc.nodes[parent]?.parent) {
+    // A mosaic open (it, or something of it, selected) gives the view itself (`pressTakes`).
+    if (doc.nodes[parent]?.type === 'mosaic' && mosaicOpen(doc, selection, parent)) break
+    taken = parent
+  }
   return taken
 }
 
@@ -97,20 +102,29 @@ export function nameBox(box: Bounds, zoom: number): Bounds {
 function Label(props: { node: NodeOf<'elevation'>; taken: string; box: Bounds; at: { left: number; top: number; width: number; height: number }; active: boolean; covered: boolean; passive: boolean; zoom: number }) {
   const { node, taken, box, at, active, zoom } = props
   const locked = useStore((s) => isLocked(s.doc, s.doc.nodes[node.id] ?? node))
+  // In a mosaic, its cell sets how large it is drawn: no corners to size it.
+  const laidOut = useStore((s) => mosaicOf(s.doc, node.id) !== null)
 
   /** Follows a drag from a press, in millimetres of the drawing, as one step of undo. */
   const drag = (e: ReactPointerEvent<HTMLElement>, patch: (dx: number, dy: number, shift: boolean) => Record<string, unknown>) =>
     dragOps(e, (dx, dy, shift) => [{ op: 'update_node', id: node.id, patch: patch(dx, dy, shift) }])
-  const dragOps = (e: ReactPointerEvent<HTMLElement>, ops: (dx: number, dy: number, shift: boolean) => Op[]) => {
+  /** The same, with where the pointer is on the drawing (`at`), and what a click does that moves nothing (`clicked`). */
+  const dragOps = (e: ReactPointerEvent<HTMLElement>, ops: (dx: number, dy: number, shift: boolean, at: Vec2) => Op[], clicked?: () => void) => {
     const start = { x: e.clientX, y: e.clientY }
     const target = e.currentTarget
     target.setPointerCapture(e.pointerId)
-    const move = (event: PointerEvent) => preview(ops((event.clientX - start.x) / zoom, (event.clientY - start.y) / zoom, event.shiftKey))
+    let moved = false
+    const move = (event: PointerEvent) => {
+      if (!moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 3) return
+      moved = true
+      preview(ops((event.clientX - start.x) / zoom, (event.clientY - start.y) / zoom, event.shiftKey, worldAtClient(event.clientX, event.clientY)))
+    }
     const up = () => {
       target.removeEventListener('pointermove', move)
       target.removeEventListener('pointerup', up)
       target.removeEventListener('pointercancel', up)
       commit()
+      if (!moved) clicked?.()
     }
     target.addEventListener('pointermove', move)
     target.addEventListener('pointerup', up)
@@ -123,19 +137,16 @@ function Label(props: { node: NodeOf<'elevation'>; taken: string; box: Bounds; a
     if (e.button !== 0) return
     e.preventDefault()
     e.stopPropagation()
-    if (!active) select([taken])
+    // Its mosaic selected, a press drags the mosaic, and a click picks the view in it, as on the drawing.
+    const inHolder = holderSelected(node.id)
+    if (!active && !inHolder) select([taken])
     if (locked) return
     const { doc, selection } = useStore.getState()
-    // Its group, or several things selected with it: they move together, as on the drawing.
-    const moving = active ? selection : [taken]
-    if (moving.length > 1 || taken !== node.id) {
-      const nodes = moving.flatMap((id) => (doc.nodes[id] && !isLocked(doc, doc.nodes[id]) ? [doc.nodes[id]] : []))
-      return dragOps(e, (dx, dy) => {
-        const d = { x: Math.round(dx), y: Math.round(dy) }
-        return [...nodes.flatMap((n) => moveOps(doc, n, d)), ...wallFollowOps(doc, nodes, d, registry)]
-      })
-    }
-    drag(e, (dx, dy) => ({ x: Math.round(node.x + dx), y: Math.round(node.y + dy) }))
+    // Its group, its mosaic, or several things selected with it: they move together, as on the drawing.
+    const moving = inHolder ? selection : active ? selection : [taken]
+    const nodes = moving.flatMap((id) => (doc.nodes[id] && !isLocked(doc, doc.nodes[id]) ? [doc.nodes[id]] : []))
+    // Over a mosaic, it goes in it; out of the one it is in, it leaves it (`draggedOps`).
+    dragOps(e, (dx, dy, _shift, at) => draggedOps(doc, nodes, at, { x: Math.round(dx), y: Math.round(dy) }), inHolder ? () => select([node.id]) : undefined)
   }
 
   // Double-clicked, as on the drawing: into the group it is in (the views of a room), the view
@@ -192,6 +203,7 @@ function Label(props: { node: NodeOf<'elevation'>; taken: string; box: Bounds; a
       </div>
       {active &&
         !locked &&
+        !laidOut &&
         CORNERS.map((corner) => <div key={corner} className={`view-frame-grip ${corner}`} title={t('Drag to make it larger or smaller')} onPointerDown={pressCorner(corner)} />)}
       {active &&
         !locked &&

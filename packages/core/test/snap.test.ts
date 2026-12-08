@@ -278,6 +278,17 @@ describe('lining up what is moved', () => {
     expect(alignMove(moving, others, { x: 1080, y: 2000 }, 50).x).toBe(false)
   })
 
+  it('leaves out a way of lining up it is told to skip, and takes the next best', () => {
+    const moving = box(0, 0, 600, 600)
+    const others = [box(400, 0, 1000, 600), box(1605, 3000, 2000, 3400)]
+    // Its left side 10 from the neighbour's right side: against it, unless that is refused; then the
+    // nearest line, its right side 5 from the far thing's left side.
+    expect(alignMove(moving, others, { x: 1010, y: 0 }, 50, 100).d.x).toBe(1000)
+    const fit = alignMove(moving, others, { x: 1010, y: 0 }, 50, 100, (c) => c.rule === 'touch')
+    expect(fit.d.x).toBe(1005)
+    expect(fit.why.x).toMatchObject({ rule: 'line', own: 'right', target: 'left', other: 1 })
+  })
+
   it('lines a side up with the middle of something of about its size only, and never with the middle of a long wall', () => {
     const moving = box(0, 0, 600, 600)
     const wall = box(-7000, -1200, 7000, -1000)

@@ -5,11 +5,11 @@ import { t } from './i18n'
  * each step of using one (`hintsFor`). What a tool does on the drawing is in `canvas/gestures/`
  * (`PRESSES`, and the gestures it starts); its command and shortcut are in `commands.ts` (`tool(…)`).
  */
-export type Tool = 'select' | 'hand' | 'lintel' | 'construction' | 'radial' | 'angular' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'fill' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'room' | 'divider' | 'elevation' | 'camera' | 'sun' | 'connect' | 'column' | 'place'
+export type Tool = 'select' | 'hand' | 'lintel' | 'construction' | 'radial' | 'angular' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'fill' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'mosaic' | 'room' | 'divider' | 'elevation' | 'camera' | 'sun' | 'connect' | 'column' | 'place'
 
 /** The plain shapes, which share one toolbar button. */
-// A paper is drawn as a rectangle is, by its corners: it is offered with the shapes.
-export const SHAPE_TOOLS: Tool[] = ['line', 'curve', 'spline', 'arc', 'rect', 'ellipse', 'circle', 'fill', 'construction', 'paper']
+// A paper is drawn as a rectangle is, by its corners: it is offered with the shapes; so is a mosaic.
+export const SHAPE_TOOLS: Tool[] = ['line', 'curve', 'spline', 'arc', 'rect', 'ellipse', 'circle', 'fill', 'construction', 'paper', 'mosaic']
 /** The tools for naming spaces, for the views of their walls, and for the sun that lights them, which share another. */
 export const ROOM_TOOLS: Tool[] = ['room', 'divider', 'elevation', 'camera', 'sun']
 /** The tools for writing on the drawing, which share a third. */
@@ -84,6 +84,8 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
       return step === 0 ? [['', t('Click the centre, or type a radius first and click to place it')], rested] : [['', t('Click a point the circle goes through')], ['0-9', t('type a radius')], free, ['Esc', t('cancels')]]
     case 'fill':
       return [['', t('Click inside an area that lines, shapes or walls close, to fill it')], ['', t('what stands inside it is left out')], ['', t('its fill is chosen in the bar above the tools')]]
+    case 'mosaic':
+      return step === 0 ? [['', t('Click a corner of the mosaic')]] : [['', t('Click the opposite corner')], ['0-9', t('type an exact size')], free]
     case 'paper':
       return step === 0 ? [['', t('Click a corner of the sheet')]] : [['', t('Pull towards a format to take it, or click anywhere for a size of your own')], ['Alt', t('any size')]]
     case 'dimension':

@@ -232,7 +232,7 @@ export function transplantOps(
       }
       ops.push({ op: 'add_node', node: node as NodeInput })
       if (depth === 0) top.push(node.id)
-      if (child.type === 'group' || child.type === 'elevation') copyInto(child.id, node.id, depth + 1)
+      if (child.type === 'group' || child.type === 'elevation' || child.type === 'mosaic') copyInto(child.id, node.id, depth + 1)
     }
   }
   copyInto(from, to, 0)

@@ -1,6 +1,6 @@
 import { importComponents, transplantOps } from './components'
 import { colorsOf } from './colors'
-import { childrenOf, createDocument, layersOf, leavesOf, pagesOf, rootOf } from './document'
+import { childrenOf, createDocument, isGroupLike, layersOf, leavesOf, pagesOf, rootOf } from './document'
 import { lookedAt } from './elevation'
 import { unionBounds, type Bounds, type Transform, type Vec2 } from './geometry'
 import { frameHeight } from './camera'
@@ -31,7 +31,7 @@ export function copyNodes(doc: Document, nodeIds: string[]): Document {
   const nodes = childrenOf(doc, first.parent).filter((n) => picked.has(n.id))
 
   // Everything the copies draw, to find which components and layers they rely on.
-  const held = nodes.flatMap((n): Node[] => (n.type === 'group' ? leavesOf(doc, n.id) : [n]))
+  const held = nodes.flatMap((n): Node[] => (isGroupLike(n) ? leavesOf(doc, n.id) : [n]))
   // The links between two objects copied come along, picked or not: a switch and its lights copied together stay linked.
   const ends = new Set(held.map((n) => n.id))
   const joining = linksAt(doc, ends).filter((link) => ends.has(link.from) && ends.has(link.to) && !ends.has(link.id) && link.parent === first.parent)

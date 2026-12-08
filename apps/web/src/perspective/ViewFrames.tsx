@@ -10,6 +10,7 @@ import { camerasOf, framesOf, later, planMoved, useSeen, type Frame, type Look }
 import { viewPainted, viewPictures } from '../canvas/draw'
 import { nameBox } from '../canvas/ElevationLabels'
 import { registry } from '../extensions'
+import { draggedOps, holderSelected, mosaicOf, pressTakes, worldAtClient } from '../actions/mosaic'
 
 /*
  * The views of the viewpoints, each in a frame of its own on the plan (ARCHITECTURE, "Viewpoints"):
@@ -198,6 +199,8 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
   const locked = useStore((s) => isLocked(s.doc, s.doc.nodes[camera.id] ?? camera))
   // Its camera fixed (`fixed`, apart from that lock), it keeps where it stands and the way it looks: no drag or wheel moves it, and the wheel over it is the plan's.
   const fixed = camera.fixed === true
+  // In a mosaic, its cell is its frame: no grips to size it.
+  const laidOut = useStore((s) => mosaicOf(s.doc, camera.id) !== null)
   // Entered (its viewpoint selected, or what was picked in it), a click picks in it; and unless its camera is fixed, it moves.
   const entered = props.inHand
   const inHand = entered && !fixed
@@ -300,7 +303,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
   const selection = useStore((s) => s.selection)
   const lit = useMemo(() => {
     const doc = useStore.getState().doc
-    return selection.flatMap((id) => (doc.nodes[id]?.type === 'group' ? leavesOf(doc, id).map((n) => n.id) : [id])).sort().join(',')
+    return selection.flatMap((id) => (doc.nodes[id]?.type === 'group' || doc.nodes[id]?.type === 'mosaic' ? leavesOf(doc, id).map((n) => n.id) : [id])).sort().join(',')
   }, [selection])
   useEffect(() => {
     if (ready) drawer.current?.setSelected(lit ? lit.split(',') : [], accentColour())
@@ -352,7 +355,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
    * anything else pressed and dragged there, unless it is locked (`framing`); selected with other
    * things, it moves them all with it (`carrying`), as a drag of the selection on the plan does.
    */
-  const grab = useRef<{ x: number; y: number; camera: Camera; frame: Frame; moving: boolean; looking: boolean; framing: boolean; carrying: boolean; moved: boolean } | null>(null)
+  const grab = useRef<{ x: number; y: number; camera: Camera; frame: Frame; moving: boolean; looking: boolean; framing: boolean; carrying: boolean; moved: boolean; clickTakes: string } | null>(null)
   /**
    * Whether the plan has something stacked over the view where the pointer is: then the press is
    * the plan's (handed to it), as what is over the view is drawn over it.
@@ -386,7 +389,13 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     e.preventDefault()
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
-    grab.current = { x: e.clientX, y: e.clientY, camera, frame, moving, looking: inHand, framing: !inHand && !together && !moving && !locked, carrying: together && !moving, moved: false }
+    // In a mosaic not open, a press takes the mosaic, and a drag moves it; the mosaic selected, a drag
+    // still moves it, and a click picks the view (`pressTakes`), as on the drawing.
+    const inHolder = !inHand && holderSelected(camera.id)
+    const taken = inHand ? camera.id : pressTakes(camera.id)
+    if (taken !== camera.id) select([taken])
+    const withMosaic = !moving && (inHolder || taken !== camera.id)
+    grab.current = { x: e.clientX, y: e.clientY, camera, frame, moving, looking: inHand && !withMosaic, framing: !inHand && !together && !moving && !locked && !withMosaic, carrying: (together && !moving) || withMosaic, moved: false, clickTakes: inHolder ? camera.id : taken }
   }
   const lookAroundTo = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const from = grab.current
@@ -403,7 +412,11 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
       return
     }
     if (from.framing) {
-      preview([{ op: 'update_node', id: from.camera.id, patch: { frame: { ...from.frame, x: Math.round(from.frame.x + dx / zoom), y: Math.round(from.frame.y + dy / zoom) } } }])
+      // Over a mosaic, it goes in it; out of the one it is in, it leaves it (`draggedOps`).
+      const { base, doc } = useStore.getState()
+      const before = base ?? doc
+      const node = before.nodes[from.camera.id]
+      if (node) preview(draggedOps(before, [node], worldAtClient(e.clientX, e.clientY), { x: Math.round(dx / zoom), y: Math.round(dy / zoom) }))
       return
     }
     if (!from.looking) return
@@ -425,14 +438,14 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     if (!from) return
     grab.current = null
     if (from.moved) {
-      if (!from.looking && !active) select([camera.id])
+      if (!from.looking && !from.carrying && !active) select([camera.id])
       if (from.looking || from.framing || from.carrying) commit()
       return
     }
     if (e.type !== 'pointerup' || from.moving) return
     // The first click takes the view; once it is entered, a click picks what it shows.
     if (entered) pick(e)
-    else select([camera.id])
+    else select([from.clickTakes])
   }
   /** Selects what the view shows under the pointer, as a click in an elevation does: the plan's own object, or the viewpoint where nothing is. */
   const pick = (e: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -517,26 +530,36 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     e.stopPropagation()
     // Its name is the view's own: a press there always selects it, locked or not (a click in the
     // view selects what it shows). Locked, it is not moved.
-    if (!active) select([camera.id])
+    // By its name in a mosaic, as on the drawing: the mosaic first (`pressTakes`); the mosaic selected, a drag moves it and a click picks the view.
+    const inHolder = grip === null && !active && holderSelected(camera.id)
+    const taken = grip === null && !active ? pressTakes(camera.id) : camera.id
+    if (!active && !inHolder) select([taken])
     if (locked) return
     const start = { x: e.clientX, y: e.clientY, frame }
     const target = e.currentTarget
     target.setPointerCapture(e.pointerId)
-    // By its name, selected with other things, it takes them all along.
-    const all = grip === null && together
+    const { base, doc } = useStore.getState()
+    const before = base ?? doc
+    // By its name, selected with other things, or with its mosaic, it takes them all along.
+    const all = grip === null && (together || inHolder || taken !== camera.id)
+    let moved = false
     const move = (event: PointerEvent) => {
+      if (!moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < CLICK) return
+      moved = true
       if (all) return carry(event.clientX - start.x, event.clientY - start.y)
       const [dx, dy] = [(event.clientX - start.x) / zoom, (event.clientY - start.y) / zoom]
+      // By its name, over a mosaic, it goes in it; out of the one it is in, it leaves it (`draggedOps`).
+      if (!grip) return preview(draggedOps(before, [before.nodes[camera.id] ?? camera], worldAtClient(event.clientX, event.clientY), { x: Math.round(dx), y: Math.round(dy) }))
       // Its proportions kept, by a corner, as the Properties panel keeps them (`keepProportions`), Shift doing the other, as for a shape on the plan.
       const keep = event.shiftKey !== usePrefs.getState().keepProportions
-      const next = grip ? sized(start.frame, grip, dx, dy, keep) : { ...start.frame, x: Math.round(start.frame.x + dx), y: Math.round(start.frame.y + dy) }
-      preview([{ op: 'update_node', id: camera.id, patch: { frame: next } }])
+      preview([{ op: 'update_node', id: camera.id, patch: { frame: sized(start.frame, grip, dx, dy, keep) } }])
     }
     const up = () => {
       target.removeEventListener('pointermove', move)
       target.removeEventListener('pointerup', up)
       target.removeEventListener('pointercancel', up)
       commit()
+      if (!moved && inHolder) select([camera.id])
     }
     target.addEventListener('pointermove', move)
     target.addEventListener('pointerup', up)
@@ -580,7 +603,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
           onLostPointerCapture={stopLooking}
         />
       )}
-      {GRIPS.map((grip) => (
+      {!laidOut && GRIPS.map((grip) => (
         <div key={grip} className={`view-frame-grip ${grip}`} title={t('Drag to size the view')} onPointerDown={handle(grip)} />
       ))}
     </div>

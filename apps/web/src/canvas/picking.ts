@@ -1,4 +1,4 @@
-import { type ElevationItem, type ElevationSide, alignables, boundsContain, boundsFrame, dist, distToSegment, endLineShown, heldItems, hitTest, isLocked, wallEndsAt, sceneBounds, sub, wallEdgeLines, wallEndsOf, type Alignable, type Bounds, type Document, type Node, type NodeOf, type ResizeFrame, type SceneItem, type Vec2 } from '@opencalque/core'
+import { framedInCell, laidOutAmong, pictureExtent, type ElevationItem, type ElevationSide, add, alignables, boundsContain, boundsFrame, dist, distToSegment, norm, perp, scale, endLineShown, heldItems, hitTest, isLocked, wallEndsAt, sceneBounds, sub, wallEdgeLines, wallEndsOf, type Alignable, type Bounds, type Document, type Node, type NodeOf, type ResizeFrame, type SceneItem, type Vec2 } from '@opencalque/core'
 import { registry } from '../extensions'
 import { usePrefs } from '../prefs'
 import { toWorld, visibleArea } from '../view'
@@ -42,13 +42,26 @@ export function heldIn(doc: Document, groupId: string): SceneItem[] {
 }
 
 /**
+ * What a click on `item` takes: a picture or a view of a mosaic is first the mosaic, and itself once
+ * the mosaic, or something else of it, is selected (a second click). Anything else is itself.
+ */
+export function throughMosaic(c: Canvas, item: SceneItem | null): SceneItem | null {
+  const parent = item?.node.parent
+  const { doc, selection } = get()
+  const holder = parent ? doc.nodes[parent] : undefined
+  if (!item || holder?.type !== 'mosaic') return item
+  if (selection.some((id) => id === holder.id || doc.nodes[id]?.parent === holder.id)) return item
+  return c.scene.find((other) => other.id === holder.id) ?? item
+}
+
+/**
  * What a point of the canvas is on: what a click there picks up (`item`, an item of the scene),
  * and the thing itself, however deeply it is grouped (`thing`), which a double-click goes to.
  * They differ only on a group.
  */
 export function pointedAt(c: Canvas, at: Vec2, world: Vec2): { item: SceneItem; thing: SceneItem } | null {
   const { view, doc } = get()
-  const item = titleAt(c, at) ?? hitTest(c.scene, world, 5 / view.zoom)
+  const item = throughMosaic(c, titleAt(c, at) ?? hitTest(c.scene, world, 5 / view.zoom))
   if (item?.node.type !== 'group') return item && { item, thing: item }
   return { item, thing: hitTest(heldIn(doc, item.id), world, 5 / view.zoom) ?? item }
 }
@@ -113,6 +126,19 @@ export function frameCornerAt(c: Canvas, at: Vec2): { index: number; corner: num
   return null
 }
 
+/**
+ * The one picture of a mosaic selected, framed in its cell (`framedInCell`), when a point of the
+ * drawing is on the part of it its cell does not show: pressed there, the picture moves in its cell.
+ */
+export function framingAt(world: Vec2): NodeOf<'image'> | null {
+  const { doc, selection, tool } = get()
+  const node = tool === 'select' && selection.length === 1 ? doc.nodes[selection[0]] : undefined
+  if (!framedInCell(doc, node) || isLocked(doc, node)) return null
+  const whole = pictureExtent(node)
+  const inside = (b: { x: number; y: number; width: number; height: number }) => world.x >= b.x && world.x <= b.x + b.width && world.y >= b.y && world.y <= b.y + b.height
+  return inside(whole) && !inside(node) ? node : null
+}
+
 /** The wall corner (or free wall end) under a point of the canvas, as the point it is at. */
 export function cornerAt(c: Canvas, at: Vec2): Vec2 | null {
   const { view } = get()
@@ -173,7 +199,8 @@ export function lineUp(c: Canvas, nodes: Node[]): { moving: Alignable | null; ot
  */
 export function gripBox(c: Canvas): ResizeFrame | null {
   const s = get()
-  if (s.tool !== 'select' || s.selection.length === 0 || lockedAmong(s.doc, s.selection) || (s.selection.length === 1 && (c.handles.length > 0 || c.frame)) || roomsOnly(s.doc, s.selection)) return null
+  // A picture of a mosaic is sized and turned by its cell: it has no grips to do either.
+  if (s.tool !== 'select' || s.selection.length === 0 || lockedAmong(s.doc, s.selection) || laidOutAmong(s.doc, s.selection) || (s.selection.length === 1 && (c.handles.length > 0 || c.frame)) || roomsOnly(s.doc, s.selection)) return null
   if (c.ownBox) return c.ownBox
   const bounds = sceneBounds(c.scene.filter((item) => s.selection.includes(item.id)))
   return bounds && boundsFrame(bounds)
@@ -243,6 +270,30 @@ export function endAt(c: Canvas, at: Vec2): { wall: NodeOf<'wall'>; end: 'a' | '
     if (wallEndsOf(s.doc, wall, end).length !== 1 && !endLineShown(s.doc, wall, end)) continue
     if (dist({ x: wall[end].x * s.view.zoom + s.view.x, y: wall[end].y * s.view.zoom + s.view.y }, at) <= END_POINT) continue
     if (wallEdgeLines(wall, s.doc, registry, end).some((line) => line.slice(1).some((q, i) => distToSegment(p, line[i], q) <= reach))) return { wall, end }
+  }
+  return null
+}
+
+/** The extension line at an end of a dimension: from the point measured to the dimension line. */
+export function dimensionEndLine(node: NodeOf<'dimension'>, end: 'a' | 'b'): [Vec2, Vec2] {
+  const n = perp(norm(sub(node.b, node.a)))
+  return [node[end], add(node[end], scale(n, node.offset))]
+}
+
+/**
+ * The end of the one selected dimension whose extension line is under a point of the canvas (not
+ * its point, which `handleAt` takes first and which moves the end anywhere): a press drags it along
+ * what is measured, to measure longer or shorter, the dimension keeping its direction.
+ */
+export function dimensionEndAt(c: Canvas, at: Vec2): { node: NodeOf<'dimension'>; end: 'a' | 'b' } | null {
+  const s = get()
+  const node = s.tool === 'select' && s.selection.length === 1 ? s.doc.nodes[s.selection[0]] : undefined
+  // Its handles are shown, so it is not locked; one drawn in a view is in the view's own coordinates.
+  if (node?.type !== 'dimension' || c.handles.length === 0 || dist(node.a, node.b) < 1e-6) return null
+  if (node.parent && s.doc.nodes[node.parent]?.type === 'elevation') return null
+  for (const end of ['a', 'b'] as const) {
+    const [from, to] = dimensionEndLine(node, end).map(onScreen)
+    if (distToSegment(at, from, to) <= 5) return { node, end }
   }
   return null
 }

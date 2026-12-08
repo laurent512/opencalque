@@ -1,4 +1,4 @@
-import { childrenOf, newId, ordersAt, pagesOf } from './document'
+import { childrenOf, isGroupLike, MOSAIC_PIECES, newId, ordersAt, pagesOf } from './document'
 import { viewPlacement } from './elevation'
 import type { Vec2 } from './geometry'
 import { kindOf, moveOps, movePatch } from './kinds'
@@ -27,10 +27,10 @@ export function groupNodes(doc: Document, nodeIds: string[], name?: string): { d
   return { doc: applyOps(doc, ops), ops, groupId }
 }
 
-/** Dissolves a group: its members take its place in its parent, in the same order. Returns the new document and the operations that make it. */
+/** Dissolves a group, or a mosaic (its pictures and views staying where it laid them out): its members take its place in its parent, in the same order. Returns the new document and the operations that make it. */
 export function ungroupNode(doc: Document, groupId: string): { doc: Document; ops: Op[]; childIds: string[] } {
   const group = doc.nodes[groupId]
-  if (group?.type !== 'group' || group.parent === null) throw new OpError('Select a group to ungroup')
+  if (!isGroupLike(group) || !group || group.parent === null) throw new OpError('Select a group to ungroup')
   const siblings = childrenOf(doc, group.parent)
   const at = siblings.findIndex((n) => n.id === groupId)
   const members = childrenOf(doc, groupId)
@@ -54,7 +54,7 @@ export function cloneOps(doc: Document, id: string, offset: Vec2, into?: string)
   const copy = { ...rest, ...movePatch(node, offset), id: copyId, parent: into ?? node.parent }
   // Inside a copied group the members keep their order; the top-level copy goes on top.
   const ops: Op[] = [{ op: 'add_node', node: (into ? { ...copy, order } : copy) as NodeInput }]
-  if (node.type === 'group') for (const child of childrenOf(doc, id)) ops.push(...cloneOps(doc, child.id, offset, copyId).ops)
+  if (isGroupLike(node)) for (const child of childrenOf(doc, id)) ops.push(...cloneOps(doc, child.id, offset, copyId).ops)
   return { ops, id: copyId }
 }
 
@@ -113,7 +113,9 @@ export function duplicatePageOps(doc: Document, pageId: string, name: string): {
 export function placeInOps(doc: Document, ids: string[], parent: string, target?: { id: string; after: boolean }, registry?: Registry): Op[] {
   const above = new Set<string>()
   for (let up: string | null = parent; up !== null; up = doc.nodes[up]?.parent ?? null) above.add(up)
-  const moving = ids.map((id) => doc.nodes[id]).filter((n): n is NonNullable<typeof n> => !!n && n.parent !== null && !above.has(n.id))
+  // A mosaic takes only the pictures and views among them.
+  const takes = (n: Node) => doc.nodes[parent]?.type !== 'mosaic' || MOSAIC_PIECES.includes(n.type)
+  const moving = ids.map((id) => doc.nodes[id]).filter((n): n is NonNullable<typeof n> => !!n && n.parent !== null && !above.has(n.id) && takes(n))
   if (moving.length === 0 || (target && moving.some((n) => n.id === target.id))) return []
   // In their order on the drawing: below one another as they were, where they shared a parent.
   moving.sort((p, q) => (p.parent === q.parent ? (p.order < q.order ? -1 : 1) : 0))

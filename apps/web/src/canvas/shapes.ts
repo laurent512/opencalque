@@ -183,13 +183,20 @@ export function wallOps(id: string, a: Vec2, b: Vec2): Op[] {
 /** The node a two-point tool makes from its two points. */
 export function shape(tool: Tool, id: string, a: Vec2, b: Vec2, offset = 0): NodeInput {
   const { scope, wallThickness, wallMaterial, annotationTemplate, gridlineTemplate, paperScale, base, doc } = get()
-  const common = { id, parent: scope, ...layerHere(), ...(tool !== 'dimension' && tool !== 'paper' ? currentStyle(tool === 'rect' || tool === 'ellipse' || tool === 'circle') : {}) }
+  const common = { id, parent: scope, ...layerHere(), ...(tool !== 'dimension' && tool !== 'paper' && tool !== 'mosaic' ? currentStyle(tool === 'rect' || tool === 'ellipse' || tool === 'circle') : {}) }
   switch (tool) {
     case 'paper': {
       // Counted in the drawing as it was before this paper started to be drawn.
       const count = Object.values((base ?? doc).nodes).filter((n) => n.type === 'paper').length
       const name = t('Paper {n}', { n: String(count + 1).padStart(2, '0') })
       return { ...common, type: 'paper', name, scale: paperScale, titleBlock: {}, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) }
+    }
+    case 'mosaic': {
+      const count = Object.values((base ?? doc).nodes).filter((n) => n.type === 'mosaic').length
+      const [width, height] = [Math.abs(b.x - a.x), Math.abs(b.y - a.y)]
+      // Three columns and two rows of places to drop pictures in; its gap a sixtieth of its shorter side, in round millimetres: one that shows at any scale it is drawn at.
+      const gap = Math.max(1, Math.round(Math.min(width, height) / 60))
+      return { ...common, type: 'mosaic', name: t('Mosaic {n}', { n: String(count + 1).padStart(2, '0') }), x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width, height, columns: 3, rows: 2, gap }
     }
     case 'wall':
       // Of the material last chosen for the tool, when this drawing has it: the choice outlives the drawing.

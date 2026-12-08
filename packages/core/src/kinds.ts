@@ -23,6 +23,7 @@ import { DEFAULT_PAPER_SCALE, paperFormat, paperSheet } from './papers'
 import { regionPerimeter, roomAt } from './rooms'
 import { autoDimensionPrimitives, drawElevationsWith, elevationPrimitives, keptViewPatch, lineHere, lookedAt, markerOf, markerPrimitives, moveViewCorner, moveViewEdge, moveViewEnd, seenArea, viewPlacement, type Measure } from './elevation'
 import { tablePrimitives } from './tables'
+import { mosaicLayoutOf, type Box } from './mosaic'
 import { cameraEdges, cameraPrimitives, fovThrough, frameHeight, markTip } from './camera'
 import { sunPrimitives, sunSpot, timeNear } from './sunmark'
 import { bendThrough, linkMiddle, linkPrimitives } from './networks'
@@ -64,6 +65,8 @@ function viewLinePrimitives(node: { a: Vec2; b: Vec2 }): Primitive[] {
 /** A sheet of paper and its edge. */
 export const PAPER_FILL = '#ffffff'
 export const PAPER_EDGE = '#c4c8cf'
+/** The dashed edge of a mosaic and of its empty places, on screen only. */
+export const MOSAIC_GUIDE = '#9aa3b2'
 const MAX_INSTANCE_DEPTH = 8
 /** How far from vertical, in degrees, a dimension line may lean and still have its text read the way the dimension says vertical text reads. */
 const VERTICAL_TEXT_TOLERANCE = 1
@@ -1233,6 +1236,40 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
     snapPoints: dividerPoints,
     transform: (node, t) => ({ ...transformAB(node, t), ...(node.through ? { through: node.through.map((p) => t.point(p)) } : {}) }),
   },
+  mosaic: {
+    // What it holds, each piece in its cell (laid out by `mosaicFollowOps`), over its background,
+    // which its style gives (none unless it says). On screen only, its edge and the places where
+    // more can go, dashed, so that an empty one is seen. Inside it, between its pieces too, is on it.
+    primitives: (node, ctx) => {
+      const corners = boxCorners(node)
+      const { empty } = mosaicLayoutOf(ctx.doc, node)
+      const slot = (cell: Box): Primitive => ({ kind: 'path', points: boxCorners(cell), closed: true, fill: 'none', stroke: MOSAIC_GUIDE, strokeWidth: 1, dash: [4, 4], own: true, screen: true })
+      const board: Primitive[] = [
+        { kind: 'path', points: corners, closed: true, fill: 'none', stroke: 'none' },
+        { kind: 'path', points: corners, closed: true, fill: 'none', stroke: MOSAIC_GUIDE, strokeWidth: 1, dash: [6, 4], own: true, screen: true },
+        ...empty.map(slot),
+      ]
+      // Without what it holds: the board alone, its pieces drawn as things of their own (`openMosaics`).
+      if (ctx.bare) return board
+      const held = childrenOf(ctx.doc, node.id)
+        .filter((child) => isVisible(ctx.doc, child))
+        .flatMap((child) => nodePrimitives(child, ctx))
+        // Drawn as they are: the mosaic's own style is its background's.
+        .map((p) => ({ ...p, own: true }))
+      return [...board, ...held]
+    },
+    move: moveXY,
+    // Resized as a box (resize.ts), upright.
+    snapPoints: (node) => boxCorners(node),
+    // It stays upright, about its middle, as a sheet does; what it holds is laid out again in it.
+    transform: (node, t) => {
+      const centre = t.point({ x: node.x + node.width / 2, y: node.y + node.height / 2 })
+      const quarter = Math.abs((((t.turn % 180) + 180) % 180) - 90) < 1e-6
+      const width = t.length(quarter ? node.height : node.width)
+      const height = t.length(quarter ? node.width : node.height)
+      return { x: tidy(centre.x - width / 2), y: tidy(centre.y - height / 2), width, height, ...(node.gap === undefined ? {} : { gap: t.length(node.gap) }), ...(node.padding === undefined ? {} : { padding: t.length(node.padding) }) }
+    },
+  },
   paper: {
     primitives: (node, ctx) => [{ kind: 'path', points: boxCorners(node), closed: true, fill: PAPER_FILL, stroke: PAPER_EDGE, backdrop: true }, ...titleBlock(node, ctx.doc), ...sheetContent(node, ctx)],
     move: moveXY,
@@ -1459,8 +1496,13 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
     primitives: (node, ctx) => {
       const asset = ctx.doc.assets?.[node.asset]
       if (!asset) return placeholder('missing image').map((p) => transformPrimitive(p, node))
-      const { x, y, width, height, rotation, opacity } = node
-      return [{ kind: 'image', x, y, width, height, rotation, opacity, href: assetUrl(asset) }]
+      const { x, y, width, height, rotation, opacity, crop } = node
+      if (!crop) return [{ kind: 'image', x, y, width, height, rotation, opacity, href: assetUrl(asset) }]
+      // Cropped, the whole picture is drawn as large as the part shown makes it, cut to the box.
+      const whole = { width: width / crop.width, height: height / crop.height }
+      const corner = add(node, rotate({ x: -crop.x * whole.width, y: -crop.y * whole.height }, rotation ?? 0))
+      const box = [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: width, y: height }, { x: 0, y: height }].map((p) => add(node, rotate(p, rotation ?? 0)))
+      return [{ kind: 'image', ...corner, ...whole, rotation, opacity, href: assetUrl(asset), clip: [box] }]
     },
     move: moveXY,
     // A scanned plan is not geometry: nothing should snap to its corners.
@@ -1692,6 +1734,8 @@ export function moveOps(doc: Document, node: Node, d: Vec2): Op[] {
     const own = movedModifiers(node, d)
     return [...childrenOf(doc, node.id).flatMap((child) => moveOps(doc, child, d)), ...(own.modifiers ? [{ op: 'update_node' as const, id: node.id, patch: own }] : [])]
   }
+  // A mosaic goes with what it holds, laid out in it.
+  if (node.type === 'mosaic') return [{ op: 'update_node', id: node.id, patch: movePatch(node, d) }, ...childrenOf(doc, node.id).flatMap((child) => moveOps(doc, child, d))]
   return [{ op: 'update_node', id: node.id, patch: movePatch(node, d) }]
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
-import { alignables, applyEdit, applyOps, buildScene, createDocument, declarativeExtension, heightAboveFloor, mountAt, mountedOn, moveAgainstWall, Registry, snapMountToWall, splitWallOps, wallMounted, type Document, type NodeOf, type Op } from '../src'
+import { alignables, applyEdit, applyOps, buildScene, createDocument, declarativeExtension, heightAboveFloor, mountAt, mountedOn, moveAgainstWall, Registry, snapMountToWall, splitWallOps, wallMounted, type Document, type NodeOf, type Op, type Refused } from '../src'
 
 /*
  * Objects fixed on the face of a wall (walls/mount.ts): a socket, whose flat back is its own X axis
@@ -324,5 +324,57 @@ describe('moving what stands against walls', () => {
     // Pushed into the pillar as well as against the wall: the pillar is as near, and comes first in the drawing.
     const doc = kitchen(unit('u', 2000, 100))
     expect(moved(doc, 'u', { x: -820, y: 0 })).toMatchObject({ y: 100, rotation: 0 })
+  })
+})
+
+describe('kitchen units over and under one another', () => {
+  const arch = new Registry().use(architecture)
+  const unit = (id: string, x: number, y: number) => ({ type: 'parametric', id, kind: 'arch.baseunit', props: {}, x, y, rotation: 0 })
+  const hood = (id: string, x: number, y: number, kind = 'arch.hood') => ({ type: 'parametric', id, kind, props: { width: 600, depth: 450 }, x, y, rotation: 0 })
+  const kitchen = (...nodes: Record<string, unknown>[]) => applyOps(createDocument('Plan'), [WALL, ...nodes].map((node): Op => ({ op: 'add_node', node: { parent: 'page_1', ...node } as never })))
+  const against = (doc: Document, id: string, d: { x: number; y: number }, refused?: Refused) => {
+    const { moving, others } = alignables(buildScene(doc, 'page_1', arch), doc, arch, new Set([id]))
+    return moveAgainstWall(doc, 'page_1', arch, doc.nodes[id] as NodeOf<'parametric'>, moving!, others, d, 150, 50, 0, refused)
+  }
+  const at = (found: ReturnType<typeof against>) => found && { x: Math.round(found.patch.x * 10) / 10, y: Math.round(found.patch.y * 10) / 10, off: found.off }
+
+  it('stand out of the face by their kind’s stand-off at most, and are still on the wall', () => {
+    // The wall's right face is at y = 100: base units 25 off it, for the pipes behind them.
+    const doc = kitchen(unit('near', 2000, 125), unit('far', 3000, 160), unit('into', 4000, 95))
+    expect(mountedOn(doc, doc.nodes.near, arch)).toMatchObject({ face: 'right', off: 25 })
+    expect(mountedOn(doc, doc.nodes.far, arch)).toBeNull()
+    expect(mountedOn(doc, doc.nodes.into, arch)).toBeNull()
+  })
+
+  it('stay as far out of the face when the wall changes', () => {
+    // Made 60 thicker, the face is at 130, past the back of the unit: it is pushed out, 25 off the face as it was.
+    const doc = applyEdit(kitchen(unit('u', 2000, 125)), [{ op: 'update_node', id: 'w', patch: { thickness: 260 } }], arch).doc
+    expect(doc.nodes.u).toMatchObject({ x: 2000, y: 155 })
+  })
+
+  it('a hood over base units standing off the wall carries on their back, lined up with their sides', () => {
+    const doc = kitchen(unit('b1', 2000, 125), unit('b2', 2600, 125), hood('h', 1800, 100))
+    // Its left side 10 past the units' joint: lined up with it, and in line with their back, 25 out.
+    expect(at(against(doc, 'h', { x: 790, y: 0 }))).toEqual({ x: 2600, y: 125, off: 25 })
+    // Its middle 20 from the middle of the first unit's: centred over it.
+    expect(at(against(doc, 'h', { x: 220, y: 30 }))).toEqual({ x: 2000, y: 125, off: 25 })
+    // How far the pointer has it out of the wall from where it stands: its box's middle 355 down, there 350.
+    expect(against(doc, 'h', { x: 220, y: 30 })!.pull).toBeCloseTo(5, 6)
+    const placed = applyOps(doc, [{ op: 'update_node', id: 'h', patch: { x: 2000, y: 125 } }])
+    expect(mountedOn(placed, placed.nodes.h, arch)).toMatchObject({ face: 'right', off: 25 })
+  })
+
+  it('stay on the face over units further out than they may stand, and a splashback always does', () => {
+    expect(at(against(kitchen(unit('b', 2000, 180), hood('h', 1800, 100)), 'h', { x: 200, y: 0 }))).toEqual({ x: 2000, y: 100, off: 0 })
+    expect(at(against(kitchen(unit('b', 2000, 125), hood('s', 1800, 100, 'arch.splashback')), 's', { x: 200, y: 0 }))?.off).toBe(0)
+  })
+
+  it('leave out what the drag refused: the line of the units, then the wall itself', () => {
+    const doc = kitchen(unit('b', 2000, 125), hood('h', 1800, 100))
+    expect(at(against(doc, 'h', { x: 200, y: 0 }, { lines: (wall, off) => wall === 'w' && off === 25 }))).toEqual({ x: 2000, y: 100, off: 0 })
+    expect(against(doc, 'h', { x: 200, y: 0 }, { walls: new Set(['w']) })).toBeNull()
+    // As wide as the unit, its sides and its middle line up with the unit's: one refused, the others still do; all, it follows the pointer.
+    expect(at(against(doc, 'h', { x: 210, y: 0 }, { skip: (c) => c.own === 'left' }))).toMatchObject({ x: 2000 })
+    expect(at(against(doc, 'h', { x: 210, y: 0 }, { skip: (c) => c.rule === 'line' }))).toMatchObject({ x: 2010, y: 125 })
   })
 })

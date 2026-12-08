@@ -1538,7 +1538,7 @@ export function elevationMovePatch(view: Elevation, doc: Document, registry: Reg
     const [from, to] = on.wall.bulge ? [0, course.length] : faceStretch(doc, on.wall, on.face)
     const along = Math.max(from, Math.min(to, on.along + way * ds))
     const z = Math.max(0, tidy((heightAboveFloor(object, registry) ?? 0) + dh))
-    return { ...mountAt(object, mount, on.wall, on.face, along), z }
+    return { ...mountAt(object, mount, on.wall, on.face, along, on.off), z }
   }
   const moved = { x: tidy(object.x + d.x * ds), y: tidy(object.y + d.y * ds) }
   if (dh === 0) return moved

@@ -6716,6 +6716,30 @@ button.feedback-thumb:focus-visible {
 }
 
 /* An elevation's or a section's label, as a 3D view's: its name above what it draws, and its corners while it is selected. Only they take the pointer: what it draws is the plan's. */
+/* The + and − on the sides of a picture of a mosaic selected (`CellButtons`): a cell larger or smaller on that side. */
+.cell-button {
+  position: absolute;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  background: var(--bg, #fff);
+  color: var(--accent);
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+}
+
+.cell-button:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
 .view-label {
   position: absolute;
   z-index: 1;

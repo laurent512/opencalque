@@ -2,7 +2,7 @@ import { generateKeyBetween } from 'fractional-indexing'
 import * as z from 'zod'
 import { withoutColorRef } from './colors'
 import { withDimensionStyle } from './dimensions'
-import { componentUses, holdsChildren, isContainer, isOrderKey, layersOf, linkable, newId, orderAfter, rootOf, VIEW_CONTENTS } from './document'
+import { componentUses, holdsChildren, isContainer, isOrderKey, layersOf, linkable, MOSAIC_PIECES, newId, orderAfter, rootOf, VIEW_CONTENTS } from './document'
 import {
   AssetSchema,
   DEFAULT_MATERIAL,
@@ -383,6 +383,10 @@ function checkNode(d: Document, node: Node): void {
   // A view holds what is drawn on it, annotations, in its own coordinates; what is of the plan goes on the plan.
   if (node.parent !== null && d.nodes[node.parent]?.type === 'elevation' && !VIEW_CONTENTS.includes(node.type)) {
     throw new OpError(`Node ${node.id}: a ${node.type} cannot go in an elevation or section, which holds what is drawn on it (${VIEW_CONTENTS.join(', ')}); put it on the plan`)
+  }
+  // A mosaic lays out pictures and views, and nothing else.
+  if (node.parent !== null && d.nodes[node.parent]?.type === 'mosaic' && !MOSAIC_PIECES.includes(node.type)) {
+    throw new OpError(`Node ${node.id}: a ${node.type} cannot go in a mosaic, which lays out pictures and views (${MOSAIC_PIECES.join(', ')})`)
   }
   // A view's automatic dimensions are its own: they go in a view only.
   if (node.type === 'autodimensions' && (node.parent === null || d.nodes[node.parent]?.type !== 'elevation')) throw new OpError(`Node ${node.id}: automatic dimensions go in an elevation or section (their parent), which they dimension`)

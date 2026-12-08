@@ -15,7 +15,7 @@ import { Field, FieldPair, FocusedSections, FoldingSections, labelOf, Proportion
 import { formatArea, formatLength, parseLength, unit, unitSuffix } from '../../units'
 import { Sections, type SectionExtra, type Update } from './FieldRow'
 import { AnnotationTool, DimensionTool, GridlineTool, SelectedDimensionStyle } from './dimensions'
-import { CAMERA, commonFields, FIELD_NAMES, fieldsOf, FLOOR, GEOMETRY, LOOK, REPRESENTATION, SHEET_FIELDS, TAG, TAG_ONLY, VIEW_SEES } from './fields'
+import { CAMERA, commonFields, FIELD_NAMES, fieldsOf, FLOOR, GEOMETRY, LOOK, MOSAIC, REPRESENTATION, SHEET_FIELDS, TAG, TAG_ONLY, VIEW_SEES } from './fields'
 import { ModifierStack } from './modifiers'
 import { EverySheet, PaperFormat, PaperTitleBlock } from './paper'
 import { CornerPanel, WallCurve, WallEnds, WallLine, WallMaterial, WallToolMaterial } from './walls'
@@ -288,6 +288,19 @@ function Selection({ nodes }: { nodes: Node[] }) {
             <p className="hint">{t('{n} objects inside. Double-click the group on the drawing to edit them.', { n: childrenOf(doc, node.id).length })}</p>
             <button className="text-button" onClick={() => executeById('edit.ungroup')}>
               {t('Ungroup')}
+            </button>
+          </>
+        ),
+      },
+    // A mosaic: what it holds, and the cells that suit each (Auto); then how it lays them out (its fields).
+    single &&
+      node.type === 'mosaic' && {
+        title: MOSAIC,
+        before: (
+          <>
+            <p className="hint">{t('{n} pictures and views. Drop pictures on it, or drag a view or a picture onto it; drag one to another cell to change their order, or out of it to take it out.', { n: childrenOf(doc, node.id).length })}</p>
+            <button className="text-button" title={t('Arrange the mosaic to suit its pictures')} onClick={() => executeById('mosaic.arrange')} disabled={childrenOf(doc, node.id).length === 0}>
+              {t('Auto')}
             </button>
           </>
         ),

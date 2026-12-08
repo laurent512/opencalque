@@ -131,6 +131,13 @@ export interface Mount {
    * or its underside (a wall cabinet, as a fitter measures it). Its `front` is drawn from that point.
    */
   measured?: 'centre' | 'bottom'
+  /**
+   * How far out of the face its back may stand and still be against the wall, in mm: a kitchen
+   * unit set a few centimetres off for the pipes behind it, and a hood or a wall cabinet in line
+   * with it. It then follows the wall and shows in its elevations as one on the face does. 0, the
+   * default, for what is on the face itself (a socket).
+   */
+  standOff?: number
 }
 
 /**

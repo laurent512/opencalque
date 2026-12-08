@@ -1,7 +1,7 @@
 import { searchable } from '../search'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Camera, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Funnel, Eye, EyeOff, Image, MoveHorizontal, LayoutGrid, List, Lock, LockOpen, Pencil, Plus, Replace, ScanEye, Trash2, Copy } from 'lucide-react'
-import { childrenOf, componentPlacements, componentsOf, isLocked, isVisible, layersOf, lookedAt, pagesOf, rootOf, viewsLookingAt, toSVG, type Document, type Node, type NodeOf, type Op, type Variant, colorsOf, colorUses } from '@opencalque/core'
+import { childrenOf, componentPlacements, componentsOf, isLocked, isVisible, layersOf, lookedAt, pagesOf, pickedIn, rootOf, viewsLookingAt, toSVG, type Document, type Node, type NodeOf, type Op, type Variant, colorsOf, colorUses } from '@opencalque/core'
 import { addPage, browseInstances, deleteEntry, deleteUnusedComponents, editModel, moveInOrder, duplicatePage, openComponent, placeIn, replaceInstances, stopBrowsing, zoomToViewMark, zoomToViewPicture } from '../actions'
 import { EntryChoice } from '../EntryChoice'
 import { entryName, entryOf, modelEntry, modelsOf } from '../entries'
@@ -299,8 +299,8 @@ interface Line {
   foreign?: boolean
 }
 
-/** Whether a row opens to list what it holds under it: a group, and a view, whose parts are listed under it, then what is drawn on it. */
-const opens = (_doc: Document, node: Node): boolean => node.type === 'group' || node.type === 'elevation' || node.type === 'camera'
+/** Whether a row opens to list what it holds under it: a group, a mosaic, and a view, whose parts are listed under it, then what is drawn on it. */
+const opens = (_doc: Document, node: Node): boolean => node.type === 'group' || node.type === 'mosaic' || node.type === 'elevation' || node.type === 'camera'
 
 /** What the Structure list shows: everything, as the tree it is, or only what is of one sort, listed flat. */
 type Shown = 'all' | 'locked' | 'hidden' | 'walls' | 'openings' | 'objects' | 'rooms' | 'notes' | 'shapes'
@@ -353,7 +353,7 @@ function shownLines(doc: Document, container: string, shown: Shown): Line[] {
     for (let i = children.length - 1; i >= 0; i--) {
       const node = children[i]
       if (isShown(doc, node, shown)) lines.push({ node, depth: 0 })
-      if (node.type === 'group') walk(node.id)
+      if (node.type === 'group' || node.type === 'mosaic') walk(node.id)
     }
   }
   walk(container)
@@ -402,7 +402,8 @@ function ObjectRow({ node, depth, open, toggle, show, twists }: { node: Node; de
   const doc = useSettledDoc()
   const scope = useStore((s) => s.scope)
   const selection = useStore((s) => s.selection)
-  const top = node.parent === scope
+  // A picture or a view of a mosaic is picked as it is on the page, without going into the mosaic.
+  const top = pickedIn(doc, node.id, scope)
   const selected = top && selection.includes(node.id)
   const layer = node.layer === undefined ? undefined : doc.layers[node.layer]
   /** The name of the locked layer it is on, if it is. */
@@ -450,8 +451,8 @@ function ObjectRow({ node, depth, open, toggle, show, twists }: { node: Node; de
         if (!open) show()
       } else placeIn(ids, node.parent!, { id: node.id, after: at === 'above' })
     },
-    // A group, or a view (what is dropped in it is brought into its coordinates, `placeInOps`).
-    holds: node.type === 'group' || node.type === 'elevation',
+    // A group, a mosaic (which takes pictures and views only, `placeInOps`), or a view (what is dropped in it is brought into its coordinates).
+    holds: node.type === 'group' || node.type === 'mosaic' || node.type === 'elevation',
     // A group is not dropped into what it holds.
     within: (ids) => {
       for (let up = node.parent; up; up = doc.nodes[up]?.parent ?? null) if (ids.includes(up)) return true

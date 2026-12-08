@@ -47,6 +47,7 @@ import { ICONS, isTool, SEPARATOR, shownTool, tidyToolbar, type ButtonTool } fro
 import { TextEditor } from './TextEditor'
 import { ViewFrames } from './perspective/ViewFrames'
 import { ElevationLabels } from './canvas/ElevationLabels'
+import { CellButtons } from './canvas/CellButtons'
 import { HELD_BY_ORTHO } from './canvas/gesture'
 import { ClearanceEditor } from './ClearanceEditor'
 import { IconButton, labelOf, TypeIcon } from './ui'
@@ -628,6 +629,7 @@ export function Stage() {
       <CanvasView />
       <ViewFrames />
       <ElevationLabels />
+      <CellButtons />
       <Breadcrumb />
       <Status />
       {toast && <div className="toast">{toast}</div>}

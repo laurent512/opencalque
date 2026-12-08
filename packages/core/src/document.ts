@@ -34,7 +34,17 @@ export const isContainer = (node: Node): node is ContainerNode => node.type === 
 export const VIEW_CONTENTS: string[] = ['dimension', 'autodimensions', 'text', 'annotation', 'line', 'polyline', 'rect', 'ellipse']
 
 // A view (an elevation, a section) holds what is drawn on it, in its own coordinates (`VIEW_CONTENTS`).
-export const holdsChildren = (node: Node): boolean => isContainer(node) || node.type === 'group' || node.type === 'elevation'
+export const holdsChildren = (node: Node): boolean => isContainer(node) || node.type === 'group' || node.type === 'elevation' || node.type === 'mosaic'
+
+/** What a mosaic may hold: pictures and views, which it lays out in its cells. */
+export const MOSAIC_PIECES: string[] = ['image', 'camera', 'elevation']
+
+/**
+ * Whether a node holds things that are drawn, moved and picked up with it as one, each keeping its
+ * own place on the drawing: a group, or a mosaic (which sets where what it holds goes). Their
+ * contents are leaves of the page (`leavesOf`), and a double-click goes into them.
+ */
+export const isGroupLike = (node: Node | undefined): boolean => node?.type === 'group' || node?.type === 'mosaic'
 
 const byOrder = <T extends { id: string; order: string }>(a: T, b: T) =>
   a.order < b.order ? -1 : a.order > b.order ? 1 : a.id < b.id ? -1 : 1
@@ -85,13 +95,13 @@ export function layerIn(doc: Document, parent: string | null, layer: string | un
 
 const leafCache = new WeakMap<Document['nodes'], Map<string, Node[]>>()
 
-/** Everything drawn inside a page or component, with groups opened up: the groups themselves are left out. */
+/** Everything drawn inside a page or component, with groups (and mosaics) opened up: the groups themselves are left out. */
 export function leavesOf(doc: Document, rootId: string): Node[] {
   let cache = leafCache.get(doc.nodes)
   if (!cache) leafCache.set(doc.nodes, (cache = new Map()))
   let leaves = cache.get(rootId)
   if (!leaves) {
-    const walk = (id: string): Node[] => childrenOf(doc, id).flatMap((n) => (n.type === 'group' ? walk(n.id) : [n]))
+    const walk = (id: string): Node[] => childrenOf(doc, id).flatMap((n) => (isGroupLike(n) ? walk(n.id) : [n]))
     cache.set(rootId, (leaves = walk(rootId)))
   }
   return leaves
@@ -240,12 +250,12 @@ export function serializeDocument(doc: Document): string {
   const assets = Object.fromEntries(Object.entries(doc.assets ?? {}).filter(([id]) => used.has(id)))
   const { assets: _, ...rest } = doc
   // A drawing says the oldest version that knows all it holds, so that older versions of the app
-  // still open it: 14 with a base unit holding a sink, a hob, a dishwasher or nothing under its worktop (2.13), 13 with a dimension written as DIN 1356-1 has it (2.12), 12 with a sun's shade shorter than a quarter of the real sun's (2.10), 11 with a tag (an instance of an object, 2.9), 10 with a material of id "default", which an older one would give the walls of none (2.5), 9 with a pattern of a picture (2.5), which an older one would drop on saving, 8 with a sun (2.4), 7 with a spline pulled by its points (2.3), 6 with a viewpoint or an elevation (2.2; from 1.9 to 2.1 an elevation was the
+  // still open it: 15 with a mosaic or a cropped picture (2.18), 14 with a base unit holding a sink, a hob, a dishwasher or nothing under its worktop (2.13), 13 with a dimension written as DIN 1356-1 has it (2.12), 12 with a sun's shade shorter than a quarter of the real sun's (2.10), 11 with a tag (an instance of an object, 2.9), 10 with a material of id "default", which an older one would give the walls of none (2.5), 9 with a pattern of a picture (2.5), which an older one would drop on saving, 8 with a sun (2.4), 7 with a spline pulled by its points (2.3), 6 with a viewpoint or an elevation (2.2; from 1.9 to 2.1 an elevation was the
   // view of a line of its own, which they would misread), 5 with a desk that an older version would
   // draw with an office chair (1.12), 4 with a link (1.10), else 2 (1.2).
   const nodes = Object.values(doc.nodes)
   const din = nodes.some((n) => (n.type === 'dimension' || n.type === 'radialDimension' || n.type === 'angleDimension' || n.type === 'autodimensions') && n.unit === 'din') || Object.values(doc.dimensionStyles ?? {}).some((style) => style.unit === 'din')
-  const needed = nodes.some(baseUnitOf14) ? 14 : din ? 13 : nodes.some((n) => n.type === 'sun' && n.reach !== undefined && n.reach < 0.25) ? 12 : nodes.some((n) => (n.type === 'instance' && n.of !== undefined) || n.type === 'radialDimension' || n.type === 'angleDimension' || n.type === 'construction') ? 11 : doc.materials?.default ? 10 : pictured.length > 0 ? 9 : nodes.some((n) => n.type === 'sun') ? 8 : nodes.some((n) => n.type === 'polyline' && n.smooth === 'spline') ? 7 : nodes.some((n) => n.type === 'camera' || n.type === 'elevation') ? 6 : nodes.some(deskDrewChair) ? 5 : nodes.some((n) => n.type === 'link') ? 4 : 2
+  const needed = nodes.some((n) => n.type === 'mosaic' || (n.type === 'image' && n.crop !== undefined)) ? 15 : nodes.some(baseUnitOf14) ? 14 : din ? 13 : nodes.some((n) => n.type === 'sun' && n.reach !== undefined && n.reach < 0.25) ? 12 : nodes.some((n) => (n.type === 'instance' && n.of !== undefined) || n.type === 'radialDimension' || n.type === 'angleDimension' || n.type === 'construction') ? 11 : doc.materials?.default ? 10 : pictured.length > 0 ? 9 : nodes.some((n) => n.type === 'sun') ? 8 : nodes.some((n) => n.type === 'polyline' && n.smooth === 'spline') ? 7 : nodes.some((n) => n.type === 'camera' || n.type === 'elevation') ? 6 : nodes.some(deskDrewChair) ? 5 : nodes.some((n) => n.type === 'link') ? 4 : 2
   const version = Math.min(doc.version, needed)
   return JSON.stringify(used.size > 0 ? { ...rest, version, assets } : { ...rest, version }, null, 2) + '\n'
 }

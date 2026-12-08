@@ -104,7 +104,7 @@ function changedPatch(node: NodeOf<'parametric'>, patch: { x: number; y: number;
  * The operations that put back on their wall the objects fixed on it that an edit left behind
  * (`mount.ts`): those on a face of a straight wall `changed` before the edit, where the edit changed
  * the wall and not them. Each keeps its place along the wall as a door does (`followAlong`), on
- * the same face, wherever that face now is: a wall made thicker pushes out what is on it. Left as
+ * the same face and as far out of it (`off`), wherever that face now is: a wall made thicker pushes out what is on it. Left as
  * the edit left them: what the edit moved itself, what is still on a face of a wall after it (a wall
  * made longer at its other end, turned round, or the other half of a wall split in two), and what
  * is on a curved wall or one taken away.
@@ -122,7 +122,7 @@ export function mountFollowOps(before: Document, after: Document, changed: Itera
       const mount = mountOf(node, registry)
       if (!was || was.wall.id !== old.id || !mount) continue
       placed.add(node.id)
-      const at = mountAt(node, mount, now, was.face, followAlong(old, now, Math.max(0, Math.min(courseOf(old).length, was.along)), 0))
+      const at = mountAt(node, mount, now, was.face, followAlong(old, now, Math.max(0, Math.min(courseOf(old).length, was.along)), 0), was.off)
       const patch = changedPatch(node, at)
       if (patch) ops.push({ op: 'update_node', id: node.id, patch })
     }

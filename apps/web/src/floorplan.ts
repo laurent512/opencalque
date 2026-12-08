@@ -1,4 +1,4 @@
-import { buildScene, boundsContainPoint, childrenOf, dist, layersOf, newId, orderBefore, type Asset, type Op, type Vec2 } from '@opencalque/core'
+import { buildScene, boundsContainPoint, childrenOf, dist, layersOf, applyOps, mosaicAt, mosaicPlaceOps, newId, orderBefore, rootOf, type Asset, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
 import { guarded, zoomToFit } from './actions'
 import { showPanel } from './dock'
 import { t } from './i18n'
@@ -177,6 +177,10 @@ export async function placeFloorPlan(file: { name: string; bytes: Uint8Array }, 
     const { width } = source
     const height = (width * picture.height) / picture.width
     const { doc, scope, view, viewport } = useStore.getState()
+    // Dropped on a mosaic, it is one of its pictures, where it was dropped.
+    const page = rootOf(doc, scope)
+    const mosaic = at && page ? mosaicAt(doc, page.id, at) : null
+    if (mosaic) return void intoMosaic(mosaic, file.name, picture, at!)
     const reference = t('Reference')
     // On a layer of its own, but on none inside a component, whose placements give theirs.
     const placed = layerHere({ doc, scope, activeLayer: layersOf(doc).find((l) => l.name === reference)?.id ?? newId('layer') })
@@ -211,6 +215,19 @@ export async function placeFloorPlan(file: { name: string; bytes: Uint8Array }, 
     showPanel('properties')
     toast(t('Plan imported. Now set its scale: click two points whose real distance you know.'))
   }
+}
+
+/** Puts a picture in a mosaic, in the place at `at` (another's there going elsewhere, `mosaicPlaceOps`), and selects it. */
+function intoMosaic(mosaic: NodeOf<'mosaic'>, name: string, picture: { width: number; height: number; data: string }, at: Vec2): void {
+  const { doc } = useStore.getState()
+  const asset = newId('asset')
+  const node = newId()
+  // Its box is set by its cell as soon as it is in.
+  const added: Op[] = [
+    { op: 'add_asset', asset: { id: asset, mime: 'image/jpeg', ...picture } },
+    { op: 'add_node', node: { type: 'image', id: node, name, parent: mosaic.id, ...layerHere(), asset, x: mosaic.x, y: mosaic.y, width: picture.width, height: picture.height } },
+  ]
+  if (apply([...added, ...mosaicPlaceOps(applyOps(doc, added), mosaic.id, [node], at, false)])) useStore.setState({ selection: [node] })
 }
 
 /**

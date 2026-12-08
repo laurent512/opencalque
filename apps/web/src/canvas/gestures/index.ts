@@ -8,7 +8,7 @@ import { offsetDown, parallelMove } from './offset'
 import { extendDown, filletDown, filletMove } from './fit'
 import { elevationDown, eyedropperDown, placeDown, sectionMove, splitDown, sunDown, toolHover, trimDown } from './place'
 import { wallEdgeMove } from './select'
-import { cornerMove, cropMove, dragUp, elevatedMove, gripMove, splitMove, endMove, faceMove, handleMove, hover, marqueeMove, marqueeUp, moveMove, pressMove, pressUp, resizeMove, rotateMove, scaleMove, selectDown } from './select'
+import { cornerMove, cropMove, framingMove, dimensionEndMove, dragUp, elevatedMove, gripMove, splitMove, endMove, faceMove, handleMove, hover, marqueeMove, marqueeUp, moveMove, pressMove, pressUp, resizeMove, rotateMove, scaleMove, selectDown } from './select'
 import { displaceMove, moveToolDown } from './move'
 import { connectDown, connectMove } from './connect'
 import { tagDown, tagMove } from './tag'
@@ -75,6 +75,7 @@ export const MOVES: { [K in Gesture['kind']]: Move<K> } = {
   handle: handleMove,
   corner: cornerMove,
   crop: cropMove,
+  framing: framingMove,
   scale: scaleMove,
   resize: resizeMove,
   rotate: rotateMove,
@@ -92,6 +93,7 @@ export const MOVES: { [K in Gesture['kind']]: Move<K> } = {
   displace: displaceMove,
   face: faceMove,
   end: endMove,
+  dimensionEnd: dimensionEndMove,
   edge: edgeMove,
   wallEdge: wallEdgeMove,
   radial: radialMove,
@@ -108,11 +110,13 @@ export const RELEASES: { [K in Gesture['kind']]?: Release<K> } = {
   handle: dragUp,
   corner: dragUp,
   crop: dragUp,
+  framing: dragUp,
   scale: dragUp,
   resize: dragUp,
   rotate: dragUp,
   face: dragUp,
   end: dragUp,
+  dimensionEnd: dragUp,
   edge: dragUp,
   wallEdge: dragUp,
   marquee: marqueeUp,

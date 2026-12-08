@@ -1,4 +1,4 @@
-import { add, CONTROL, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, frameGrips, heightInPlace, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern } from '@opencalque/core'
+import { add, CONTROL, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, frameGrips, heightInPlace, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern } from '@opencalque/core'
 import { msg, t } from '../../i18n'
 import { registry } from '../../extensions'
 import { frameShown } from '../../perspective/seen'
@@ -352,7 +352,70 @@ const LINE_ENDS: FieldSpec[] = [
   len('markerSize', msg('Size'), 150, msg('Ends')),
 ]
 
+/** How a mosaic lays out what it holds, in Properties. */
+export const MOSAIC = msg('Mosaic')
+/** The cell of the mosaic a picture or a view fills, in Properties. */
+export const IN_MOSAIC = msg('Cell')
+
+/** A whole number of a node, from 1 to `most`, typed or dragged: `key` set at `path` (one or two levels deep), left out at its default. */
+function wholeNumber(path: string, label: string, section: string, fallback: number, most: number): FieldSpec {
+  const [head, key] = path.split('.')
+  const read = (node: Node) => {
+    const held = (node as Record<string, any>)[head]
+    return (key ? held?.[key] : held) ?? fallback
+  }
+  return {
+    path,
+    label,
+    type: 'number',
+    section,
+    fallback,
+    get: read,
+    set: (node, value) => {
+      if (typeof value !== 'number' || !Number.isFinite(value)) return []
+      const n = Math.min(most, Math.max(1, Math.round(value)))
+      if (!key) return [{ op: 'update_node', id: node.id, patch: { [head]: n } }]
+      const next: Record<string, unknown> = { ...(node as Record<string, any>)[head], [key]: n }
+      if (n === fallback) delete next[key]
+      return [{ op: 'update_node', id: node.id, patch: { [head]: Object.keys(next).length > 0 ? next : null } }]
+    },
+  }
+}
+
+/** A mosaic: its box, then how it lays out its cells, then its background and its edge. */
+const MOSAIC_FIELDS: FieldSpec[] = [
+  len('x', msg('X')),
+  len('y', msg('Y')),
+  len('width', msg('W')),
+  len('height', msg('H')),
+  wholeNumber('columns', msg('Columns'), MOSAIC, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS),
+  { ...wholeNumber('rows', msg('Rows'), MOSAIC, 1, MOSAIC_MAX_ROWS), note: msg('More come when its pictures need them.') },
+  { ...len('gap', msg('Gap'), 0, MOSAIC), note: msg('The space between two cells.') },
+  { ...len('padding', msg('Margin'), 0, MOSAIC), note: msg('The space between its edge and its cells.') },
+]
+
+/** A picture's or a view's place in the mosaic that holds it: how many columns and rows it covers, and for a picture how it fills its cell. */
+const CELL_FIELDS: FieldSpec[] = [
+  { ...wholeNumber('cell.columns', msg('Width'), IN_MOSAIC, 1, MOSAIC_MAX_SPAN), note: msg('How many columns of the mosaic it covers.') },
+  { ...wholeNumber('cell.rows', msg('Height'), IN_MOSAIC, 1, MOSAIC_MAX_SPAN), note: msg('How many rows of the mosaic it covers.') },
+  {
+    path: 'cell.fit',
+    label: msg('Picture'),
+    type: 'string',
+    section: IN_MOSAIC,
+    fallback: 'fill',
+    options: options(['fill', msg('Cropped')], ['fit', msg('Whole')]),
+    segmented: true,
+    note: msg('Cropped, it fills its cell; whole, it is as large as its cell holds.'),
+    when: (node) => node.type === 'image',
+  },
+]
+
+/** What the mosaic that holds a picture or a view sets for it: where it is and how large, which are left out of its fields. */
+const LAID_OUT = new Set(['x', 'y', 'width', 'height', 'rotation', 'scale', 'frame.x', 'frame.y', 'frame.width', 'frame.height'])
+
 const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
+  mosaic: MOSAIC_FIELDS,
   line: [...AB, ...LINE_ENDS, stroke(LOOK)],
   // A wall's fill is its material's: it has none of its own to set.
   wall: [...AB, len('bulge', msg('Curve'), 0), len('thickness', msg('Thickness')), { ...len('height', msg('Height')), optional: true }, stroke(LOOK)],
@@ -729,6 +792,8 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
   // A placement looks as its component is drawn: it has no look of its own to set.
   // A tag may point at what it is the tag of.
   if (node.type === 'instance') return [x, y, aboveFloor(), rotation, ...PLACEMENT_SIZE, ...(node.of ? TAG_FIELDS_OF : [])]
+  // In a mosaic, a picture or a view is where its cell puts it: what is set there is its cell.
+  if (node.parent !== null && doc.nodes[node.parent]?.type === 'mosaic') return [...fields.filter((field) => !LAID_OUT.has(field.path)), ...CELL_FIELDS]
   if (node.type !== 'parametric') return drawnSolid(doc, node.parent) ? fields.map(placedFill) : fields
   const kind = registry.parametric.get(node.kind)
   const params = kind?.params ?? []

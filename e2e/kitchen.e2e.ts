@@ -67,3 +67,39 @@ test('a base unit with a sink offers under it only what fits round the pipes, be
   expect(nodes.s.props).toMatchObject({ depth: 500, top: 'Hob' })
   expect(nodes.u.props).toMatchObject({ depth: 500 })
 })
+
+test('a hood dragged over base units set off the wall goes in line with their back, and goes on the wall once that is refused', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  // The wall's lower face at y = 100; two base units 25 off it, a hood on the face over the first.
+  const units = drawing({
+    n: { id: 'n', type: 'wall', parent: 'page_1', order: 'a1', a: { x: 0, y: 0 }, b: { x: 5000, y: 0 }, thickness: 200 },
+    b1: { id: 'b1', type: 'parametric', parent: 'page_1', order: 'a2', kind: 'arch.baseunit', props: {}, x: 1000, y: 125 },
+    b2: { id: 'b2', type: 'parametric', parent: 'page_1', order: 'a3', kind: 'arch.baseunit', props: {}, x: 1600, y: 125 },
+    h: { id: 'h', type: 'parametric', parent: 'page_1', order: 'a4', kind: 'arch.hood', props: { width: 600, depth: 450 }, x: 1000, y: 100 },
+  })
+  await choose(page, () => page.keyboard.press('Control+o'), 'kitchen.opencalque', units)
+  const onScreen = await drawingOnScreen(page)
+  const hood = async () => (await saved(page)).h as unknown as { x: number; y: number }
+  // Dragged a little along the wall: lined up with the unit under it, its back on theirs.
+  await page.mouse.click(...onScreen(1300, 300))
+  await page.mouse.move(...onScreen(1300, 300))
+  await page.mouse.down()
+  await page.mouse.move(...onScreen(1330, 300), { steps: 6 })
+  await page.mouse.up()
+  expect(await hood()).toMatchObject({ x: 1000, y: 125 })
+  // Held there a moment, pulled out of the wall and kept beside where it let go: that line is
+  // refused, and brought back it goes on the face of the wall.
+  const [x, y] = onScreen(1300, 325)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 6, y, { steps: 3 })
+  await page.waitForTimeout(400)
+  await page.mouse.move(x + 6, y + 30, { steps: 6 })
+  await page.waitForTimeout(500)
+  await page.mouse.move(x + 6, y + 32)
+  await page.mouse.move(x + 6, y, { steps: 6 })
+  await page.mouse.up()
+  expect(await hood()).toMatchObject({ x: 1000, y: 100 })
+})

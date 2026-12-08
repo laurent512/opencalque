@@ -424,6 +424,9 @@ export interface AlignCandidate {
   other: number
 }
 
+/** Whether a way of lining up is not to be taken, given what it lines up with: one a drag was pulled away from (the editor's `refusals.ts`). */
+export type SkipCandidate = (candidate: AlignCandidate, other: Alignable | undefined) => boolean
+
 export interface MoveGuides {
   /** Lines to show where what is moved lines up with something: each from the one to the other. */
   lines: [Vec2, Vec2][]
@@ -550,11 +553,16 @@ export function alignCandidates(moving: Alignable, others: Alignable[], d: Vec2,
  * row, side to facing side, as units of a kitchen are set side by side. Failing that, within
  * `reach`, the sides and the middle of its box are tried against those of every other thing
  * (`matches`), and its points against their points. Only where nothing lines up is it put at equal
- * gaps from its neighbours. At each of these steps the nearest wins.
+ * gaps from its neighbours. At each of these steps the nearest wins. What `skip` turns down is
+ * left out, so that the next best is taken.
  */
-export function alignMove(moving: Alignable, others: Alignable[], d: Vec2, reach: number, touchReach = 2 * reach): MoveSnap {
-  const fix = (axis: Axis): AlignCandidate | null => {
+export function alignMove(moving: Alignable, others: Alignable[], d: Vec2, reach: number, touchReach = 2 * reach, skip?: SkipCandidate): MoveSnap {
+  const candidates = (axis: Axis) => {
     const all = alignCandidates(moving, others, d, axis, reach)
+    return skip ? all.filter((c) => !skip(c, others[c.other])) : all
+  }
+  const fix = (axis: Axis): AlignCandidate | null => {
+    const all = candidates(axis)
     const nearest = (rule: AlignCandidate['rule'], within: number) => {
       let best: AlignCandidate | null = null
       for (const one of all) if (one.rule === rule && Math.abs(one.change) <= within && (best === null || Math.abs(one.change) < Math.abs(best.change))) best = one
@@ -566,7 +574,7 @@ export function alignMove(moving: Alignable, others: Alignable[], d: Vec2, reach
   const inLine = (axis: Axis, against: AlignCandidate | null): AlignCandidate | null => {
     if (against?.rule !== 'touch') return null
     let best: AlignCandidate | null = null
-    for (const one of alignCandidates(moving, others, d, axis, reach)) {
+    for (const one of candidates(axis)) {
       if (one.rule === 'line' && one.other === against.other && one.own === one.target && one.own !== 'point' && Math.abs(one.change) <= touchReach && (best === null || Math.abs(one.change) < Math.abs(best.change))) best = one
     }
     return best

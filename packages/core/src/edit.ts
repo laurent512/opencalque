@@ -9,6 +9,7 @@ import { tagFollowOps } from './tags'
 import { childrenOf } from './document'
 import { dist, norm, sub } from './geometry'
 import { moveOps } from './kinds'
+import { mosaicFollowOps } from './mosaic-layout'
 import { dot } from './walls/course'
 import { asBaseUnit, isFormerKind, withCurrentKind } from './former-kinds'
 
@@ -17,7 +18,8 @@ import { asBaseUnit, isFormerKind, withCurrentKind } from './former-kinds'
  * changed, what is fixed on their faces and the elevations of those faces, put back on them
  * (`openingFollowOps`, `mountFollowOps`, `elevationFollowOps`), and the ends of the dimensions on
  * the points that moved (`dimensionFollowOps`), and the tags of the objects that moved
- * (`tagFollowOps`), so that no edit of a wall has to see to them.
+ * (`tagFollowOps`), so that no edit of a wall has to see to them; and the pictures and views of
+ * each mosaic it changed laid out again in their cells (`mosaicFollowOps`).
  * Whatever edits a drawing for someone (the editor, the assistant, the CLI, an outside agent) comes
  * through here, so that one list of operations makes one drawing wherever it is applied. `applyOps`
  * alone does what the operations say and nothing more. An operation that adds a kind folded into
@@ -40,8 +42,12 @@ function withCurrentKinds(doc: Document, ops: Op[]): Op[] {
   })
 }
 
-function editOf(doc: Document, ops: Op[], registry: Registry): { doc: Document; ops: Op[] } {
-  const next = span('edit: apply operations', () => applyOps(doc, ops))
+function editOf(doc: Document, given: Op[], registry: Registry): { doc: Document; ops: Op[] } {
+  const done = span('edit: apply operations', () => applyOps(doc, given))
+  // Each mosaic changed, or whose pieces changed, laid out again first: what follows a picture or a view moved follows it where its cell puts it.
+  const laid = mosaicFollowOps(doc, done, given, registry)
+  const next = laid.length > 0 ? applyOps(done, laid) : done
+  const ops = laid.length > 0 ? [...given, ...laid] : given
   const changed = ops.flatMap((op) => (op.op === 'update_node' ? [op.id] : []))
   const follow =
     changed.length > 0

@@ -1,6 +1,6 @@
 import { leavesOf, rootOf } from '../document'
 import { applyTransform, inverseTransform, perp, sub, type Vec2 } from '../geometry'
-import { alignMove, type AlignCandidate, type Alignable } from '../snap'
+import { alignCandidates, alignMove, type AlignCandidate, type Alignable, type SkipCandidate } from '../snap'
 import type { Mount, Registry } from '../registry'
 import type { Document, Node, NodeOf } from '../schema'
 import { courseOf, cross, distToBody, middleAcross, tidy, wallSides, type Wall } from './course'
@@ -19,11 +19,13 @@ const ON_FACE = 1
 /** How far its back may turn from the face and still lie along it: the sine of the angle. */
 const ALONG_FACE = 1e-3
 
-/** Where an object fixed on a wall is: the wall, which face, and how far along the wall's line from `a`. */
+/** Where an object fixed on a wall is: the wall, which face, how far along the wall's line from `a`, and how far its back stands out of the face. */
 export interface Mounting {
   wall: Wall
   face: 'left' | 'right'
   along: number
+  /** How far its back stands out of the face, in mm: 0 on it, up to its kind's `standOff` (a unit set off the wall for the pipes behind it). */
+  off: number
 }
 
 /** The way the kind of `node` goes against walls, fixed on them or standing against them, if it does. */
@@ -121,8 +123,8 @@ export function faceStretch(doc: Document, wall: Wall, face: Mounting['face']): 
   return on.length >= 2 ? [Math.min(...on), Math.max(...on)] : [0, course.length]
 }
 
-/** Whether `node`, fixed on walls, is laid on a face of `wall`, and which. */
-function onFace(wall: Wall, back: { at: Vec2; along: Vec2; out: Vec2 }): Mounting | null {
+/** Whether `node`, fixed on walls, is laid on a face of `wall`, or stands out of it by `standOff` at most, and which face. */
+function onFace(wall: Wall, back: { at: Vec2; along: Vec2; out: Vec2 }, standOff: number): Mounting | null {
   const course = courseOf(wall)
   const { along, across } = course.project(back.at)
   if (along < -ON_FACE || along > course.length + ON_FACE) return null
@@ -130,19 +132,36 @@ function onFace(wall: Wall, back: { at: Vec2; along: Vec2; out: Vec2 }): Mountin
   if (Math.abs(cross(d, back.along)) > ALONG_FACE) return null
   // It stands out of the wall: to the right of its line on its right face, to the left on its left.
   const face = cross(d, back.out) > 0 ? 'right' : 'left'
-  return Math.abs(across - faceAcross(wall, face)) <= ON_FACE ? { wall, face, along } : null
+  const out = (across - faceAcross(wall, face)) * (face === 'right' ? 1 : -1)
+  if (out < -ON_FACE || out > standOff + ON_FACE) return null
+  return { wall, face, along, off: out <= ON_FACE ? 0 : tidy(out) }
 }
 
-/** The wall face an object fixed on walls is laid on, if any: the first wall in the drawing's order. */
+/** How far out of a face the back of what `mount` says may stand and still be against it, in mm. */
+const standOffOf = (mount: Mount) => Math.max(0, Math.min(MOST_STAND_OFF, mount.standOff ?? 0))
+
+/** The most a kind may say its back stands out of a face (`standOff`), in mm: further is no longer against the wall. */
+const MOST_STAND_OFF = 200
+
+/**
+ * The wall face an object fixed on walls is laid on, if any: the first wall in the drawing's order
+ * whose face its back is on, else the face it stands out of by the least, within its kind's
+ * `standOff`, its back in no wall.
+ */
 export function mountedOn(doc: Document, node: Node, registry: Registry): Mounting | null {
   const mount = mountOf(node, registry)
   if (!mount || node.type !== 'parametric') return null
   const back = backOf(node, mount)
-  for (const wall of wallsOver(wallIndex(doc, node.parent), back.at, ON_FACE)) {
-    const found = onFace(wall, back)
-    if (found) return found
+  const standOff = standOffOf(mount)
+  const walls = wallsOver(wallIndex(doc, node.parent), back.at, ON_FACE + standOff)
+  let best: Mounting | null = null
+  for (const wall of walls) {
+    const found = onFace(wall, back, standOff)
+    if (found?.off === 0) return found
+    if (found && (!best || found.off < best.off)) best = found
   }
-  return null
+  // Standing off a face, it is against it only from in front: a back inside a lining laid on the face is in a wall.
+  return best && !walls.some((wall) => distToBody(back.at, wall) < 1e-6) ? best : null
 }
 
 const mountIndexes = new WeakMap<Registry, WeakMap<Document['nodes'], { version: number; byRoot: Map<string, Map<string, NodeOf<'parametric'>[]>> }>>()
@@ -175,11 +194,11 @@ export function wallMounted(doc: Document, wall: Wall, registry: Registry): Node
   return mountIndex(doc, wall.parent, registry).get(wall.id) ?? []
 }
 
-/** Where an object fixed on walls goes so that its back lies on `face` of `wall`, `along` mm from its `a`. */
-export function mountAt(node: { kind: string; props: Record<string, unknown>; flipX?: boolean }, mount: Mount, wall: Wall, face: Mounting['face'], along: number): { x: number; y: number; rotation: number } {
+/** Where an object fixed on walls goes so that its back lies on `face` of `wall`, `along` mm from its `a`, or stands `off` mm out of it. */
+export function mountAt(node: { kind: string; props: Record<string, unknown>; flipX?: boolean }, mount: Mount, wall: Wall, face: Mounting['face'], along: number, off = 0): { x: number; y: number; rotation: number } {
   const course = courseOf(wall)
   const d = course.dir(along)
-  const on = course.offset(along, faceAcross(wall, face))
+  const on = course.offset(along, faceAcross(wall, face) + (face === 'right' ? off : -off))
   // Out of the wall: the right of its line is the way `perp` turns its direction.
   const outward = face === 'right' ? { x: -d.y, y: d.x } : { x: d.y, y: -d.x }
   // Its own +Y, or -Y when it stands out upwards, turned to point out of the wall.
@@ -198,6 +217,9 @@ export function mountAt(node: { kind: string; props: Record<string, unknown>; fl
  * Given `extent`, the half sizes of an upright box around `p`, the reach is from that box rather
  * than from `p`: what is moved goes against a wall when its side nears it, whichever way it faces.
  * Two walls as near (in a corner), it keeps to the one it stands against as it is turned.
+ *
+ * A wall in `refused` (by id), offered and pulled away from during the drag, is not offered again:
+ * nearest, it goes on no wall.
  */
 export function snapMountToWall(
   doc: Document,
@@ -208,7 +230,23 @@ export function snapMountToWall(
   reach: number,
   step: number,
   extent?: Vec2,
+  refused?: ReadonlySet<string>,
 ): { x: number; y: number; rotation: number } | null {
+  return toWall(doc, containerId, registry, node, p, reach, step, extent, refused)?.at ?? null
+}
+
+/** `snapMountToWall`, with the wall it went against. */
+function toWall(
+  doc: Document,
+  containerId: string,
+  registry: Registry,
+  node: { kind: string; props: Record<string, unknown>; flipX?: boolean; rotation?: number },
+  p: Vec2,
+  reach: number,
+  step: number,
+  extent?: Vec2,
+  refused?: ReadonlySet<string>,
+): { at: { x: number; y: number; rotation: number }; wall: Wall } | null {
   const kind = registry.parametric.get(node.kind)
   const mount = kind?.mount
   if (mount?.on !== 'wall' && mount?.on !== 'floor') return null
@@ -231,7 +269,7 @@ export function snapMountToWall(
       nearest = distance
     }
   }
-  if (!wall) return null
+  if (!wall || refused?.has(wall.id)) return null
   const course = courseOf(wall)
   const { along, across } = course.project(p)
   const face = across >= middleAcross(wall) ? 'right' : 'left'
@@ -248,7 +286,7 @@ export function snapMountToWall(
   const [from, to] = wall.bulge ? [0, course.length] : faceStretch(doc, wall, face)
   const centre = Math.max(from + half, Math.min(to - half, step > 0 ? Math.round(along / step) * step : along))
   const s = to - from >= 2 * half ? centre : (from + to) / 2
-  return mountAt(node, mount, wall, face, s - way * middle)
+  return { at: mountAt(node, mount, wall, face, s - way * middle), wall }
 }
 
 /**
@@ -286,8 +324,31 @@ export interface AgainstWall {
   patch: { x: number; y: number; rotation: number }
   /** What it went against along the wall, an index into `row`; null when nothing was near enough. */
   why: AlignCandidate | null
-  /** What it could go against along the wall: what stands against walls as it does, and the walls. */
+  /** What it could go against along the wall: what stands against walls as it does, the units of its family over or under it, and the walls. */
   row: Alignable[]
+  /** The wall it went against, by id. */
+  wall: string
+  /** How far out of the face its back stands in line with the units of its family over or under it, in mm; 0 when it is on the face, or in line with a unit beside it. */
+  off: number
+  /**
+   * How far the pointer has it out of the wall from where it stands, in mm: the middle of its box
+   * moved by `d`, from the middle of its box there, out of the wall (into it, less than 0). The
+   * editor lets go of the wall when it is pulled out (`refusals.ts`).
+   */
+  pull: number
+}
+
+/**
+ * What a drag has been pulled away from, again and again (the editor's `refusals.ts`): it is not
+ * offered again until the drag ends. Each is left out, and the next best is taken instead.
+ */
+export interface Refused {
+  /** Walls not to go against, by id: nearest, what is moved goes on no wall. */
+  walls?: ReadonlySet<string>
+  /** Lines not to stand on in line with the units over or under it: how far out of the face of a wall (by id), in whole mm. */
+  lines?: (wall: string, off: number) => boolean
+  /** Ways of lining up not to take along the wall, given what they line up with. */
+  skip?: SkipCandidate
 }
 
 /**
@@ -298,8 +359,16 @@ export interface AgainstWall {
  * to along the wall. So it does not matter where it was taken, nor which way it was turned. Then,
  * along a wall upright or level, it goes against what is beside it within `touch`: what stands
  * against walls as it does (a unit against the next unit, a socket against the next socket) and
- * the walls standing across (a pillar, the wall of a corner). Nothing else pulls it, so between
- * those it follows the pointer. Null when no wall is near, or the kind goes against none.
+ * the walls standing across (a pillar, the wall of a corner). The units of its family (its kind's
+ * `category`: the kitchen) that go against walls the other way, over or under it, line it up too,
+ * side with the same side or middles (a wall cabinet over a base unit, a hood centred over the
+ * hob). Nothing else pulls it, so between those it follows the pointer.
+ *
+ * Across the wall, its back is on the face, or in line with a unit beside it standing out of the
+ * wall (`inLineWith`); with none beside, in line with the unit of its family it is most over or
+ * under, as far out as its kind's `standOff` allows: a hood over base units set a few centimetres
+ * off the wall carries on their back. What `refused` names is left out, the next best taken.
+ * Null when no wall is near, or the kind goes against none.
  */
 export function moveAgainstWall(
   doc: Document,
@@ -312,6 +381,7 @@ export function moveAgainstWall(
   reach: number,
   touch: number,
   step: number,
+  refused: Refused = {},
 ): AgainstWall | null {
   const mount = mountOf(node, registry)
   if (!mount) return null
@@ -321,34 +391,78 @@ export function moveAgainstWall(
   // Where the pointer has it, exactly: what is beside it is looked for from there, and the grid
   // has its say only where nothing is (rounded first, a unit could stay a part of a step short of
   // its neighbour at every place the grid allowed, past reach of it).
-  let patch = snapMountToWall(doc, containerId, registry, node, middle, reach, 0, half)
-  if (!patch) return null
-  const gridded = step > 0 ? snapMountToWall(doc, containerId, registry, node, middle, reach, step, half) : null
+  const on = toWall(doc, containerId, registry, node, middle, reach, 0, half, refused.walls)
+  if (!on) return null
+  let patch = on.at
+  const wall = on.wall.id
+  const gridded = step > 0 ? snapMountToWall(doc, containerId, registry, node, middle, reach, step, half, refused.walls) : null
   // Along the wall, its own X: lined up along X or Y when the wall is within a few degrees of level
   // or upright, as walls traced from a scan are (one 0.00003° off level once stopped it all).
   const r = (patch.rotation * Math.PI) / 180
   const way = { x: Math.cos(r), y: Math.sin(r) }
   const axis = Math.abs(way.y) <= NEARLY_LEVEL ? 'x' : Math.abs(way.x) <= NEARLY_LEVEL ? 'y' : null
-  if (!axis) return { patch: gridded ?? patch, why: null, row: [] }
-  // Its box where it now stands: the middle of its box carried along with it, as wide as it was deep when turned a quarter.
+  // The middle of its box in its own space, to say where it is wherever it stands.
   const own = inverseTransform({ x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 }, { x: node.x, y: node.y, rotation: node.rotation ?? 0, flipX: node.flipX })
+  const pulled = (at: { x: number; y: number; rotation: number }) => {
+    const there = applyTransform(own, { ...at, flipX: node.flipX })
+    const out = outward(at, mount)
+    return (middle.x - there.x) * out.x + (middle.y - there.y) * out.y
+  }
+  if (!axis) return { patch: gridded ?? patch, why: null, row: [], wall, off: 0, pull: pulled(gridded ?? patch) }
+  // Its box where it now stands: the middle of its box carried along with it, as wide as it was deep when turned a quarter.
   const there = applyTransform(own, { ...patch, flipX: node.flipX })
   const quarter = Math.abs(((((patch.rotation - (node.rotation ?? 0)) % 180) + 180) % 180) - 90) < 45
   const [hx, hy] = quarter ? [half.y, half.x] : [half.x, half.y]
   // A hair smaller across the wall, so that the wall it stands against, which it only touches, is not in its row.
   const [ix, iy] = axis === 'x' ? [0, 0.5] : [0.5, 0]
   const placed: Alignable = { bounds: { minX: there.x - hx + ix, maxX: there.x + hx - ix, minY: there.y - hy + iy, maxY: there.y + hy - iy }, points: [] }
-  const row = others.filter((other) => {
+  // Beside it, what stands against walls as it does, and the walls; over or under it, the units of its family that go against walls the other way.
+  const family = registry.parametric.get(node.kind)?.category
+  const row: Alignable[] = []
+  const stacked = new Set<number>()
+  for (const other of others) {
     const at = other.id ? doc.nodes[other.id] : undefined
-    return at?.type === 'wall' || (at?.type === 'parametric' && at.id !== node.id && mountOf(at, registry)?.on === mount.on)
-  })
-  const why = wallStop(doc, placed, row, axis, way) ?? alignMove(placed, row, { x: 0, y: 0 }, 0, touch).why[axis]
+    if (at?.type === 'wall') row.push(other)
+    if (at?.type !== 'parametric' || at.id === node.id) continue
+    const theirs = mountOf(at, registry)
+    if (theirs?.on === mount.on) row.push(other)
+    else if (theirs && family && registry.parametric.get(at.kind)?.category === family) {
+      stacked.add(row.length)
+      row.push(other)
+    }
+  }
+  // A wall standing across stops it whatever was refused; else the nearest within `touch` of what is beside, over or under it.
+  let why = wallStop(doc, placed, row, axis, way)
+  const takes = (c: AlignCandidate) =>
+    Math.abs(c.change) <= touch && (c.rule === 'touch' || (stacked.has(c.other) && c.rule === 'line' && c.own === c.target && c.own !== 'point')) && !refused.skip?.(c, row[c.other])
+  if (!why) for (const c of alignCandidates(placed, row, { x: 0, y: 0 }, axis, 0)) if (takes(c) && (!why || Math.abs(c.change) < Math.abs(why.change))) why = c
+  const start = patch
+  let beside = false
   // Slid along the wall by as much as it takes along the axis, so that it stays on a face a little off level.
-  if (why && why.rule === 'touch') {
+  if (why) {
     patch = { ...patch, x: tidy(patch.x + (why.change / way[axis]) * way.x), y: tidy(patch.y + (why.change / way[axis]) * way.y) }
-    patch = inLineWith(patch, mount, row[why.other], doc, registry, node.flipX)
+    if (why.rule === 'touch' && !stacked.has(why.other) && doc.nodes[row[why.other]?.id ?? '']?.type === 'parametric') {
+      patch = inLineWith(patch, mount, row[why.other], doc, registry, node.flipX)
+      beside = true
+    }
   } else if (gridded) patch = gridded
-  return { patch, why: why?.rule === 'touch' ? why : null, row }
+  // With no unit beside it to carry on, in line with the one of its family it is most over or under,
+  // as far out as its kind allows; on the face when that one is, or the line it stands on was refused.
+  let off = 0
+  if (!beside) {
+    const moved = axis === 'x' ? patch.x - start.x : patch.y - start.y
+    const [lo, hi] = axis === 'x' ? [placed.bounds.minX + moved, placed.bounds.maxX + moved] : [placed.bounds.minY + moved, placed.bounds.maxY + moved]
+    const over = [...stacked]
+      .map((i) => {
+        const [olo, ohi] = axis === 'x' ? [row[i].bounds.minX, row[i].bounds.maxX] : [row[i].bounds.minY, row[i].bounds.maxY]
+        return { other: row[i], shared: Math.min(hi, ohi) - Math.max(lo, olo), out: outFrom(patch, mount, row[i], doc, registry, node.flipX) }
+      })
+      .filter(({ shared, out }) => shared > 1 && out !== null && out > -ON_FACE && out <= standOffOf(mount) + ON_FACE)
+      .sort((p, q) => q.shared - p.shared)
+    const under = over.find(({ out }) => out! < 0.01 || !refused.lines?.(wall, Math.round(out!)))
+    if (under && under.out! >= 0.01) [patch, off] = [standOut(patch, mount, under.out!), tidy(under.out!)]
+  }
+  return { patch, why, row, wall, off, pull: pulled(patch) }
 }
 
 /**
@@ -358,19 +472,34 @@ export function moveAgainstWall(
  * nothing changes.
  */
 function inLineWith(patch: { x: number; y: number; rotation: number }, mount: Mount, beside: Alignable | undefined, doc: Document, registry: Registry, flipX?: boolean): { x: number; y: number; rotation: number } {
-  const other = beside?.id ? doc.nodes[beside.id] : undefined
-  const theirs = other ? mountOf(other, registry) : null
-  if (other?.type !== 'parametric' || !theirs) return patch
-  const turn = ((((other.rotation ?? 0) - patch.rotation) % 360) + 360) % 360
-  if (Math.min(turn, 360 - turn) > 0.5) return patch
-  const ownBack = applyTransform({ x: 0, y: mount.back ?? 0 }, { ...patch, flipX })
-  const theirBack = applyTransform({ x: 0, y: theirs.back ?? 0 }, { x: other.x, y: other.y, rotation: other.rotation ?? 0, flipX: other.flipX })
-  // Out of the wall: its own +Y, or -Y when it stands out upwards. How far their back is out from ours; never into the wall.
+  const out = beside ? outFrom(patch, mount, beside, doc, registry, flipX) : null
+  return out === null || out < 0.01 ? patch : standOut(patch, mount, out)
+}
+
+/** Out of the wall, for what is at `patch`: its own +Y, or -Y when it stands out upwards. */
+function outward(patch: { rotation: number }, mount: Mount): Vec2 {
   const r = (patch.rotation * Math.PI) / 180
   const sign = mount.out === 'up' ? -1 : 1
-  const across = { x: -Math.sin(r) * sign, y: Math.cos(r) * sign }
-  const out = (theirBack.x - ownBack.x) * across.x + (theirBack.y - ownBack.y) * across.y
-  return out < 0.01 ? patch : { ...patch, x: tidy(patch.x + out * across.x), y: tidy(patch.y + out * across.y) }
+  return { x: -Math.sin(r) * sign, y: Math.cos(r) * sign }
+}
+
+/** How far the back of `unit`, which goes against walls and faces the same way, is out of the wall from the back of what is at `patch`, in mm; null when it is no such unit. */
+function outFrom(patch: { x: number; y: number; rotation: number }, mount: Mount, unit: Alignable, doc: Document, registry: Registry, flipX?: boolean): number | null {
+  const other = unit.id ? doc.nodes[unit.id] : undefined
+  const theirs = other ? mountOf(other, registry) : null
+  if (other?.type !== 'parametric' || !theirs) return null
+  const turn = ((((other.rotation ?? 0) - patch.rotation) % 360) + 360) % 360
+  if (Math.min(turn, 360 - turn) > 0.5) return null
+  const ownBack = applyTransform({ x: 0, y: mount.back ?? 0 }, { ...patch, flipX })
+  const theirBack = applyTransform({ x: 0, y: theirs.back ?? 0 }, { x: other.x, y: other.y, rotation: other.rotation ?? 0, flipX: other.flipX })
+  const across = outward(patch, mount)
+  return (theirBack.x - ownBack.x) * across.x + (theirBack.y - ownBack.y) * across.y
+}
+
+/** What is at `patch` moved `out` mm out of the wall. */
+function standOut(patch: { x: number; y: number; rotation: number }, mount: Mount, out: number): { x: number; y: number; rotation: number } {
+  const across = outward(patch, mount)
+  return { ...patch, x: tidy(patch.x + out * across.x), y: tidy(patch.y + out * across.y) }
 }
 
 /**

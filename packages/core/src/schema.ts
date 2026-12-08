@@ -6,7 +6,7 @@ z.config({ jitless: true })
 export const FORMAT = 'opencalque'
 /** What `format` was before the project was renamed. Such drawings are still read. */
 export const FORMER_FORMAT = 'opencad'
-export const FORMAT_VERSION = 14
+export const FORMAT_VERSION = 15
 
 const Id = z.string().min(1)
 
@@ -137,6 +137,29 @@ const base = {
 }
 
 const rotation = z.number().optional().describe('Degrees, clockwise on screen.')
+
+/** How many columns and rows of its mosaic a piece may cover at most. */
+export const MOSAIC_MAX_SPAN = 12
+/** How many columns a mosaic may have at most. */
+export const MOSAIC_MAX_COLUMNS = 12
+/** How many rows a mosaic may be given at most (`rows`); what it holds may take more. */
+export const MOSAIC_MAX_ROWS = 12
+/** The lowest row a piece of a mosaic may be put in (`cell.row`). */
+export const MOSAIC_LAST_ROW = 100
+
+const cell = z
+  .object({
+    columns: z.number().int().min(1).max(MOSAIC_MAX_SPAN).optional().describe('How many columns of the mosaic it covers. Defaults to 1.'),
+    rows: z.number().int().min(1).max(MOSAIC_MAX_SPAN).optional().describe('How many rows of the mosaic it covers. Defaults to 1.'),
+    column: z.number().int().min(1).max(MOSAIC_MAX_COLUMNS).optional().describe('The column it starts in, 1 the first on the left, with "row": its place, kept even with empty places before it. Without them, it takes the first place free, in its order among the others.'),
+    row: z.number().int().min(1).max(MOSAIC_LAST_ROW).optional().describe('The row it starts in, 1 the top one, with "column".'),
+    fit: z
+      .enum(['fill', 'fit'])
+      .optional()
+      .describe("For a picture: 'fill' (the default) covers its cell, the picture cropped to it (\"crop\"); 'fit' shows all of it, as large as the cell holds. A 3D view always takes the shape of its cell; an elevation or a section is drawn whole, at the largest round scale its cell holds."),
+  })
+  .optional()
+  .describe('Its place in the mosaic that holds it (its parent, a "mosaic"): where it is, how many columns and rows it covers, and how it fits there. Kept, and unused, out of a mosaic.')
 const font = z.string().optional().describe("CSS font family, e.g. 'serif'. Defaults to the system sans-serif.")
 
 export const DIMENSION_MARKERS = ['tick', 'arrow', 'open-arrow', 'dot', 'none'] as const
@@ -357,6 +380,7 @@ export const NodeSchema = z
           .optional()
           .describe('Where its view is on the page, in mm: the top left corner of the box, its width and its height, which give the shape of its picture (left out, 9/16 of its width). The editor draws the view there; printed and exported, it is its picture ("picture"). Left out, beside the plan, and not printed.'),
         picture: Id.optional().describe('The id of an asset holding the picture of its view as the editor last drew it (refreshed when the drawing is saved or exported): what prints and exports in its frame, and what shows it where the view cannot be drawn. Kept by the editor; left out, nothing is printed in its frame.'),
+        cell,
       })
       .describe(
         'A viewpoint: someone standing at a, looking towards b (level, or tilted up or down by pitch), as a photograph of the room would be taken. Drawn on the plan as a dot and the lines of what it sees; the editor shows the view it takes of the walls, doors, windows and furniture, raised to their heights, as a picture to give an image model with a description of what is in view.',
@@ -392,6 +416,7 @@ export const NodeSchema = z
         scale: z.number().positive().max(20).optional().describe('How much larger than the plan it is drawn, about (x, y): 2 draws it twice as large (at 1:50 on a sheet at 1:100). Its dimensions still say the real lengths. Defaults to 1.'),
         marker: z.boolean().optional().describe('false leaves its marker off the plan (the printed symbol at the middle of its line, pointing the way it looks, with its number). Shown when left out.'),
         walls: z.boolean().optional().describe('false leaves out the walls in front of the faces it sees, to see all of them: those its line cuts, and those in the way (a wall at an angle within what it sees). Shown when left out, all plain grey.'),
+        cell,
       })
       .describe(
         "An elevation or a section: a cut along its line on the plan, from a to b, seen from the right of that line (as it runs from a to b, which is below a line drawn from left to right, since Y grows downward), so that a is on the left of the view, looking beyond it up to depth; drawn from the plan each time it is drawn, at (x, y), the point of the floor under a, heights going up from there. What the line crosses is drawn cut through (walls, above and below the doors and windows they are cut at); beyond it, up to depth, the faces turned towards it with their doors, windows and what is fixed on them at its height, the furniture, and the walls in the way. A line whose far side (depth beyond it) lies on the face of a wall makes an elevation of that wall, and follows the wall when the wall changes: usually 1000 in front of the face, with depth 1000. One across the plan makes a section. The line is shown on the plan in the editor, to place it, and never printed; an elevation (a line that crosses no wall) is marked on the plan by a printed symbol at the middle of its line, a circle with a triangle pointing the way it looks and the number its name ends with. Moving the view moves where it is drawn; moving it with the walls it looks at moves its line too. It holds what is drawn on it as its children (dimension, text, annotation, line, polyline, rect, ellipse), in its own coordinates: x along its line from a, y up from its floor (negative), in mm of the plan, drawn at (x, y) and its scale, so that a dimension says the real length.",
@@ -436,6 +461,22 @@ export const NodeSchema = z
           .describe('Makes the divider a curve: the points, in order from a to b, that it flows through between its ends, as a curved line does. Absent or empty is a straight divider.'),
       })
       .describe('A line that separates two rooms where there is no wall, for example between a kitchen and a living room in one open space. It bounds rooms as a wall does and takes no space.'),
+    z
+      .object({
+        ...base,
+        type: z.literal('mosaic'),
+        x: z.number(),
+        y: z.number(),
+        width: z.number().positive(),
+        height: z.number().positive(),
+        columns: z.number().int().min(1).max(MOSAIC_MAX_COLUMNS).optional().describe('How many columns its cells are laid in. Defaults to 3.'),
+        rows: z.number().int().min(1).max(MOSAIC_MAX_ROWS).optional().describe('How many rows its grid has at least, empty places showing where more can go; more come when what it holds needs them. Defaults to 1.'),
+        gap: z.number().nonnegative().optional().describe('The space between two cells, in mm. Defaults to 0.'),
+        padding: z.number().nonnegative().optional().describe('The space between its edge and its cells, in mm. Defaults to 0.'),
+      })
+      .describe(
+        "A board of pictures and views, its top-left corner at (x, y), upright: what it holds (its children: \"image\", \"camera\" and \"elevation\" nodes, nothing else) is laid out in cells, in their order, on a grid of \"columns\" columns and \"rows\" rows, more rows when they need them, the rows sharing its height. Each piece covers as many columns and rows as its \"cell\" says, put in the first place it fits, reading across from the top left. Where each piece is drawn (an image's box and \"crop\", a viewpoint's \"frame\", an elevation's x, y and \"scale\") is worked out from its cell whenever the mosaic or what it holds changes: set its cell, not those.",
+      ),
     z
       .object({
         ...base,
@@ -636,8 +677,13 @@ export const NodeSchema = z
         height: z.number().positive(),
         rotation,
         opacity: z.number().min(0).max(1).optional().describe('Defaults to 1.'),
+        crop: z
+          .object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), width: z.number().positive().max(1), height: z.number().positive().max(1) })
+          .optional()
+          .describe('The part of the picture shown, in fractions of its width and height from its top-left corner: {x: 0.25, y: 0, width: 0.5, height: 1} shows the middle half across. That part fills the box (x, y, width, height). Left out, all of it.'),
+        cell,
       })
-      .describe('A picture placed with its top-left corner at (x, y), typically a scanned plan to trace over.'),
+      .describe('A picture placed with its top-left corner at (x, y), typically a scanned plan to trace over, or one of the pictures of a mosaic.'),
     z
       .object({
         ...base,

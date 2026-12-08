@@ -36,6 +36,7 @@ import {
   boundsContainPoint,
   moveGuides,
   type MoveSnap,
+  type AlignCandidate,
   moveOps,
   norm,
   openingSpan,
@@ -62,6 +63,9 @@ import {
   type Document,
   type Op,
   type Vec2,
+  mosaicMoveOps,
+  framingOps,
+  pictureExtent,
 } from '@opencalque/core'
 import { flipOpening } from '../../actions/walls'
 import { registry } from '../../extensions'
@@ -73,7 +77,9 @@ import { formatLength, formatNumber } from '../../units'
 import { heldAxis, heldBySteps, heldNearest, lineEnd, snap, squareFrom, type Target } from '../aim'
 import { edgeGripAt } from './edge'
 import { ALIGN_REACH, MOUNT_REACH, SNAP_REACH, TOUCH_REACH, type ElevationEdges, type GestureOf } from '../gesture'
-import { clearanceAt, cornerAt, endAt, faceAt, flipAt, looseEndAt, frameCornerAt, frameCursor, frameGripAt, gripAt, gripBox, handleAt, inViewGripAt, inViewSplitAt, lineUp, pointedAt, titleAt, viewEdgeAt, viewLineHandleAt } from '../picking'
+import { clearanceAt, cornerAt, dimensionEndAt, dimensionEndLine, endAt, faceAt, flipAt, looseEndAt, frameCornerAt, frameCursor, frameGripAt, framingAt, gripAt, gripBox, handleAt, inViewGripAt, inViewSplitAt, lineUp, pointedAt, throughMosaic, titleAt, viewEdgeAt, viewLineHandleAt } from '../picking'
+import { drawing } from '../drawing'
+import { AXES, candidateKey, lineKey, refusalsOf, SETTLE, STILL, wallKey } from '../refusals'
 import { get, type Canvas, type Move, type Press, type Release } from '../runtime'
 import { logMoveEnd, logMoveStart, logMoveStep } from '../snapLog'
 import { faceAcross, faceOf, paperLabel, resizeCursor, round, sizes, thicknessLabel, thicknessStep, wallNormal } from '../shapes'
@@ -114,6 +120,18 @@ export const selectDown: Press = (c, e, at, world) => {
     return
   }
   const cropped = frameCornerAt(c, at)
+  // A corner of the whole of a picture framed in its cell (the frame of index -1): it is made larger from there.
+  const framedPicture = s.doc.nodes[s.selection[0]]
+  if (cropped && cropped.index === -1 && framedPicture?.type === 'image') {
+    c.gesture = { kind: 'framing', node: framedPicture, fixed: cropped.outline[(cropped.corner + 2) % 4], start: world }
+    return
+  }
+  // The part of it its cell does not show: it moves in its cell.
+  const framing = framingAt(world)
+  if (framing) {
+    c.gesture = { kind: 'framing', node: framing, fixed: null, start: world }
+    return
+  }
   if (cropped) {
     c.gesture = { kind: 'crop', node: s.doc.nodes[s.selection[0]], index: cropped.index, fixed: cropped.outline[(cropped.corner + 2) % 4] }
     return
@@ -181,6 +199,12 @@ export const selectDown: Press = (c, e, at, world) => {
     c.gesture = { kind: 'handle', node, index, ...(end ? { grab: sub(world, end) } : {}) }
     return
   }
+  // The extension line at an end of the selected dimension (not the point on it): the end goes along what is measured.
+  const measured = dimensionEndAt(c, at)
+  if (measured) {
+    c.gesture = { kind: 'dimensionEnd', node: measured.node, end: measured.end }
+    return
+  }
   const face = faceAt(c, at)
   if (face) {
     const moving = (wallThicknessOps(s.doc, face.wall, face.wall.thickness + 10, face.side, registry) ?? []).flatMap((op) => (op.op === 'update_node' ? [op.id] : []))
@@ -229,7 +253,8 @@ export const selectDown: Press = (c, e, at, world) => {
     select([wallIn.id])
     return
   }
-  const hit = titleAt(c, at) ?? hitTest(c.scene, world, 5 / s.view.zoom)
+  // A picture of a mosaic is the mosaic at the first click, itself at the second (`throughMosaic`).
+  const hit = throughMosaic(c, titleAt(c, at) ?? hitTest(c.scene, world, 5 / s.view.zoom))
   // On the drawing there is no "in between", so Shift and Ctrl (or Cmd) both add to or take from the selection.
   const adding = e.shiftKey || e.ctrlKey || e.metaKey
   if (!hit) {
@@ -253,6 +278,12 @@ export const selectDown: Press = (c, e, at, world) => {
       c.gesture = { kind: 'press', at, start: world, nodes: s.selection.map((id) => s.doc.nodes[id]), picks: hit.id }
       return
     }
+  }
+  // The mosaic selected, a press on one of its pictures still drags the mosaic; a click picks the picture.
+  const holder = hit.node.parent ? s.doc.nodes[hit.node.parent] : undefined
+  if (!adding && holder?.type === 'mosaic' && s.selection.length === 1 && s.selection[0] === holder.id) {
+    c.gesture = { kind: 'press', at, start: world, nodes: [holder], picks: hit.id }
+    return
   }
   let ids = s.selection
   if (adding) ids = ids.includes(hit.id) ? ids.filter((id) => id !== hit.id) : [...ids, hit.id]
@@ -285,8 +316,15 @@ export const pressMove: Move<'press'> = (c, g, _e, at) => {
   logMoveStart(base ?? doc, g.nodes, lined.moving, lined.others, view.zoom, ALIGN_REACH / view.zoom, TOUCH_REACH / view.zoom)
 }
 
-export const moveMove: Move<'move'> = (_c, g, e, _at, world, out) => {
+export const moveMove: Move<'move'> = (c, g, e, _at, world, out) => {
   const s = get()
+  // Pictures and views over a mosaic take the place under the pointer in it, the others making
+  // room as they go; dragged off the one they were in, they leave it (`mosaicMoveOps`).
+  const placed = mosaicMoveOps(s.base ?? s.doc, g.nodes, world, sub(world, g.start), registry)
+  if (placed) {
+    out.previewed = preview(placed)
+    return
+  }
   // A room's name is a label: put where it reads well, by neither the grid nor what is around it.
   const label = g.nodes.every((node) => node.type === 'room')
   const step = e.altKey || label || !usePrefs.getState().snapToGrid ? 0.001 : gridStep(s.view.zoom, s.doc.settings?.grid)
@@ -303,17 +341,32 @@ export const moveMove: Move<'move'> = (_c, g, e, _at, world, out) => {
       return
     }
   }
+  // Moving, only what is ahead pulls; stopped, it settles on what is near. What the drag was pulled
+  // off and stayed beside, or went back and forth over, is not offered again until the drop; a wall
+  // lets go once pulled out of it a little (`refusals.ts`).
+  const refusals = refusalsOf(g)
+  const now = performance.now()
+  const way = refusals.tick(world, now, (2 * TOUCH_REACH) / s.view.zoom, STILL / s.view.zoom)
+  if (refusals.settling !== null) clearTimeout(refusals.settling)
+  refusals.settling = way.x || way.y ? setTimeout(() => c.gesture === g && drawing.refresh?.(), SETTLE) : null
+  const refusedNote = refusals.refused.size > 0 ? `; refused: ${[...refusals.refused].join(', ')}` : ''
   // Something fixed on walls, or standing against them, goes against the wall its box comes near,
   // whichever way it faced and wherever it was taken, and along the wall against the units and the
   // walls beside it, nothing else (`moveAgainstWall`).
   if (only?.type === 'parametric' && !e.altKey && g.moving) {
     const lining = usePrefs.getState().snapToObjects
     const before = s.base ?? s.doc
-    const against = moveAgainstWall(before, s.scope, registry, only, g.moving, lining ? g.others : [], sub(world, g.start), MOUNT_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom, step)
-    if (against) {
-      const { patch, why, row } = against
+    const against = moveAgainstWall(before, s.scope, registry, only, g.moving, lining ? g.others : [], sub(world, g.start), MOUNT_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom, step, refusals.againstWall(0))
+    // Its back on the line of the units over or under it holds it rather than the face: refused, it goes on the face.
+    const place = against && (against.off > 0 ? lineKey(against.wall, against.off) : wallKey(against.wall))
+    if (!against) refusals.free()
+    if (against && refusals.holds(place!, against.wall, against.pull, TOUCH_REACH / s.view.zoom)) {
+      const { patch, why, row, wall, off } = against
+      const line = before.nodes[wall]
+      const across = line?.type === 'wall' && dist(line.a, line.b) > 0 ? perp(norm(sub(line.b, line.a))) : AXES.y
+      refusals.caught([...(why ? [{ key: candidateKey(why, row[why.other], 0), axis: AXES[why.axis] }] : []), { key: place!, axis: across }], world, now)
       const moved = { x: patch.x - only.x, y: patch.y - only.y }
-      const how = `against the face of the nearest wall${lining ? `, along it against what is beside it (${row.length} things in sight: units and walls)` : ', snapping to objects is off'}`
+      const how = `against the face of the nearest wall${off > 0 ? `, ${off} mm out in line with the units over or under it` : ''}${lining ? `, along it against what is beside it (${row.length} things in sight: units and walls)` : ', snapping to objects is off'}${refusedNote}`
       logMoveStep(before, row, sub(world, g.start), moved, how, { d: moved, x: false, y: false, why: { x: why?.axis === 'x' ? why : null, y: why?.axis === 'y' ? why : null } })
       out.previewed = preview([{ op: 'update_node', id: only.id, patch }])
       return
@@ -323,9 +376,12 @@ export const moveMove: Move<'move'> = (_c, g, e, _at, world, out) => {
   // along an axis where nothing is near enough for that, it goes by the grid.
   let fit: MoveSnap | undefined
   if (g.moving && !e.altKey && !label && usePrefs.getState().snapToObjects) {
-    fit = alignMove(g.moving, g.others, sub(world, g.start), ALIGN_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom)
+    const raw = sub(world, g.start)
+    const lo = { x: g.moving.bounds.minX + raw.x, y: g.moving.bounds.minY + raw.y }
+    fit = alignMove(g.moving, g.others, raw, ALIGN_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom, refusals.skip(lo))
     d = { x: fit.x ? round(fit.d.x) : d.x, y: fit.y ? round(fit.d.y) : d.y }
-  }
+    refusals.caught(([fit.why.x, fit.why.y].filter(Boolean) as AlignCandidate[]).map((c) => ({ key: candidateKey(c, g.others[c.other], lo[c.axis]), axis: AXES[c.axis] })), world, now)
+  } else refusals.caught([], world, now)
   // Held level or upright by an arrow key or Ortho, it only moves that way; lining up still decides how far.
   const lock = heldAxis(g.start, world)
   if (lock) {
@@ -336,7 +392,7 @@ export const moveMove: Move<'move'> = (_c, g, e, _at, world, out) => {
   if (g.moving && !e.altKey && usePrefs.getState().snapToObjects) out.smart = moveGuides(g.moving, g.others, d, fit?.why ?? { x: null, y: null })
   const before = s.base ?? s.doc
   const how = e.altKey ? 'Alt held: no lining up' : !usePrefs.getState().snapToObjects ? 'snapping to objects is off' : !g.moving ? 'nothing to line up by' : `lined up${step >= 1 ? `, else by grid steps of ${step} mm` : ', else free'}`
-  logMoveStep(before, g.others, sub(world, g.start), d, lock ? `${how}; held along ${lock} by ${s.axisLock ? 'an arrow key' : 'Ortho'}` : how, fit)
+  logMoveStep(before, g.others, sub(world, g.start), d, (lock ? `${how}; held along ${lock} by ${s.axisLock ? 'an arrow key' : 'Ortho'}` : how) + refusedNote, fit)
   // Walls joined to the ones being moved stretch to stay joined, and openings follow their wall. Alt moves only what was picked.
   out.previewed = preview([...g.nodes.flatMap((n) => moveOps(before, n, d)), ...(e.altKey ? [] : wallFollowOps(before, g.nodes, d, registry))])
 }
@@ -477,7 +533,27 @@ export const endMove: Move<'end'> = (c, g, e, _at, world, out) => {
   out.status = t('Length {value}', { value: formatLength(length) })
 }
 
-export const cropMove: Move<'crop'> = (c, g, e, _at, world, out) => {
+export const dimensionEndMove: Move<'dimensionEnd'> = (c, g, e, _at, world, out) => {
+  const s = get()
+  // The end goes along what is measured, the other staying where it is, as a wall's end does by its
+  // line across: to the foot of a point of something else the pointer is near, or by lengths that
+  // suit the zoom. Alt, as everywhere, leaves out both. The dimension keeps its direction.
+  const fixed = g.end === 'a' ? g.node.b : g.node.a
+  const along = norm(sub(g.node[g.end], fixed))
+  const hit = !e.altKey && usePrefs.getState().snapToObjects ? snapTo(c.snappable, world, SNAP_REACH / s.view.zoom, { exclude: [g.node.id], off: usePrefs.getState().snapsOff }) : null
+  const target = hit ? hit.p : world
+  const raw = (target.x - fixed.x) * along.x + (target.y - fixed.y) * along.y
+  const step = gridStep(s.view.zoom, s.doc.settings?.grid)
+  const length = Math.max(1, hit || e.altKey ? round(raw) : Math.round(raw / step) * step)
+  const p = { x: round(fixed.x + along.x * length), y: round(fixed.y + along.y * length) }
+  if (hit) out.marker = { p: hit.p, kind: hit.kind }
+  out.previewed = preview([{ op: 'update_node', id: g.node.id, patch: { [g.end]: p } }])
+  const now = get().doc.nodes[g.node.id]
+  if (now?.type === 'dimension') out.face = [dimensionEndLine(now, g.end)]
+  out.status = t('Length {value}', { value: formatLength(length) })
+}
+
+export const cropMove: Move<'crop'> =(c, g, e, _at, world, out) => {
   const target = snap(c, world, e, [g.node.id])
   out.marker = target.marker
   const width = Math.max(1, Math.abs(target.p.x - g.fixed.x))
@@ -485,6 +561,40 @@ export const cropMove: Move<'crop'> = (c, g, e, _at, world, out) => {
   const modifiers = (g.node.modifiers ?? []).map((m, i): Modifier => (i === g.index ? { ...m, params: { ...m.params, width, height }, frame: { x: Math.min(target.p.x, g.fixed.x), y: Math.min(target.p.y, g.fixed.y) } } : m))
   out.previewed = preview([{ op: 'update_node', id: g.node.id, patch: { modifiers } }])
   out.status = `${formatNumber(width)} × ${formatLength(height)}`
+}
+
+/** A picture of a mosaic framed in its cell: the whole of it made larger from a corner, or moved, always covering its cell (`framingOps`). */
+export const framingMove: Move<'framing'> = (_c, g, e, _at, world, out) => {
+  const image = g.node
+  const whole = pictureExtent(image)
+  const aspect = whole.width / whole.height
+  let extent = { ...whole, x: whole.x + world.x - g.start.x, y: whole.y + world.y - g.start.y }
+  if (g.fixed && e.altKey) {
+    // With Alt, about its middle, which stays where it is: each side goes as far as the one dragged.
+    const centre = { x: whole.x + whole.width / 2, y: whole.y + whole.height / 2 }
+    const reach = (side: number, from: number, to: number) => Math.max(Math.abs(side - from), Math.abs(to - from))
+    // As large as covers the cell on every side from the middle, and as the pointer says.
+    const half = Math.max(
+      reach(image.x, centre.x, image.x + image.width),
+      reach(image.y, centre.y, image.y + image.height) * aspect,
+      Math.abs(world.x - centre.x),
+      Math.abs(world.y - centre.y) * aspect,
+    )
+    extent = { x: centre.x - half, y: centre.y - half / aspect, width: 2 * half, height: (2 * half) / aspect }
+  } else if (g.fixed) {
+    const f = g.fixed
+    // Towards the cell from the corner that stays, at least as large as reaches its far sides.
+    const toward = { x: image.x + image.width / 2 >= f.x ? 1 : -1, y: image.y + image.height / 2 >= f.y ? 1 : -1 }
+    const far = { x: toward.x > 0 ? image.x + image.width : image.x, y: toward.y > 0 ? image.y + image.height : image.y }
+    const width = Math.max(Math.abs(far.x - f.x), Math.abs(far.y - f.y) * aspect, (world.x - f.x) * toward.x, (world.y - f.y) * toward.y * aspect)
+    const height = width / aspect
+    extent = { x: toward.x > 0 ? f.x : f.x - width, y: toward.y > 0 ? f.y : f.y - height, width, height }
+  }
+  out.previewed = preview(framingOps(image, extent))
+  // How much of the picture its cell shows now, by area.
+  const shown = get().doc.nodes[image.id]
+  const part = shown?.type === 'image' ? (shown.crop?.width ?? 1) * (shown.crop?.height ?? 1) : 1
+  out.status = g.fixed ? t('{n}% of the picture shown', { n: String(Math.max(1, Math.round(part * 100))) }) : t('Drag to choose the part of the picture its cell shows')
 }
 
 export const resizeMove: Move<'resize'> = (c, g, e, _at, world, out) => {
@@ -778,6 +888,13 @@ export const hover: Move<'idle'> = (c, _g, _e, at, world, out) => {
     if (s.wallFace !== null) useStore.setState({ wallFace: null })
     return
   }
+  // Over the part of a picture of a mosaic its cell does not show, a press moves it in its cell.
+  if (framingAt(world)) {
+    out.status = t('Drag to choose the part of the picture its cell shows; drag a corner to show less of it, with Alt about its middle')
+    if (c.gripCursor !== 'move') c.setGripCursor('move')
+    if (s.wallFace !== null) useStore.setState({ wallFace: null })
+    return
+  }
   // Over what an elevation shows of the plan, a press takes it.
   const inView = s.tool === 'select' ? elevationAt(c, world) : null
   if (inView) {
@@ -793,13 +910,16 @@ export const hover: Move<'idle'> = (c, _g, _e, at, world, out) => {
   const ending = framed === null && !grip ? endAt(c, at) : null
   const onCorner = s.tool === 'select' && framed === null && !grip && !ending && !viewLineHandleAt(c, at) && cornerAt(c, at) !== null
   const own = onCorner ? 0 : s.tool === 'select' ? handleAt(c, at) : -1
-  const boxed = ['rect', 'paper'].includes(s.doc.nodes[s.selection[0]]?.type ?? '')
+  const boxed = ['rect', 'paper', 'mosaic'].includes(s.doc.nodes[s.selection[0]]?.type ?? '')
   const diagonal = (corner: number, turn = 0) => resizeCursor(rotate({ x: corner === 1 || corner === 2 ? 1 : -1, y: corner >= 2 ? 1 : -1 }, turn))
   const stretched = s.doc.nodes[s.selection[0]]?.type === 'parametric' && handles.length === 2
   // On an edge of what a view line sees (not on one of its corners), a press drags it across: the edge is shown, and the pointer says across.
   const edged = own === 0 || own >= 7 ? viewEdgeAt(c, at) : null
   if (edged) out.face = [edged.edge]
-  const pointer = edgeGripAt(at) >= 0 ? 'move' : edged ? resizeCursor(perp(sub(edged.edge[1], edged.edge[0]))) : ending ? resizeCursor(sub(ending.wall.b, ending.wall.a)) : framed !== null ? (framed === 'knob' ? 'grab' : frameCursor(c, framed)) : grip ? (grip.corner === 'knob' ? 'grab' : diagonal(grip.corner, 'box' in grip ? grip.box.rotation : 0)) : own >= 0 ? (boxed ? diagonal(own) : stretched ? resizeCursor(sub(handles[1], handles[0])) : 'move') : null
+  // On the extension line at an end of the selected dimension, a press measures longer or shorter: the line is shown, and the pointer says along.
+  const measured = own < 0 && framed === null && !grip ? dimensionEndAt(c, at) : null
+  if (measured) out.face = [dimensionEndLine(measured.node, measured.end)]
+  const pointer = edgeGripAt(at) >= 0 ? 'move' : edged ? resizeCursor(perp(sub(edged.edge[1], edged.edge[0]))) : ending ? resizeCursor(sub(ending.wall.b, ending.wall.a)) : measured ? resizeCursor(sub(measured.node.b, measured.node.a)) : framed !== null ? (framed === 'knob' ? 'grab' : frameCursor(c, framed)) : grip ? (grip.corner === 'knob' ? 'grab' : diagonal(grip.corner, 'box' in grip ? grip.box.rotation : 0)) : own >= 0 ? (boxed ? diagonal(own) : stretched ? resizeCursor(sub(handles[1], handles[0])) : 'move') : null
   // On a face of the selected wall, a press makes it thicker or thinner: the face is shown, and the pointer says across.
   const faced = pointer === null ? faceAt(c, at) : null
   if (faced) out.face = faceOf(faced.wall, s.doc, faced.side)

@@ -38,6 +38,8 @@ export type Gesture =
   | { kind: 'corner'; from: Vec2; only?: string }
   /** A corner of a crop being dragged; `fixed` is the opposite corner, which stays where it is. */
   | { kind: 'crop'; node: Node; index: number; fixed: Vec2 }
+  /** A picture of a mosaic framed in its cell: made larger from a corner of the whole of it, the corner across (`fixed`) staying; or moved in it, `fixed` null. */
+  | { kind: 'framing'; node: NodeOf<'image'>; fixed: Vec2 | null; start: Vec2 }
   /** A corner of the box around the selection being dragged: everything scales about the opposite corner. */
   | { kind: 'scale'; nodes: Node[]; pivot: Vec2; corner: Vec2 }
   /** A box-shaped node (a rectangle, an ellipse) resized by grip `grip` of its frame (see resize.ts). */
@@ -94,6 +96,8 @@ export type Gesture =
   | { kind: 'end'; wall: NodeOf<'wall'>; end: 'a' | 'b'; joined: { id: string; end: 'a' | 'b' }[] }
   /** The grip in the middle of an edge of a polyline, the one from point `index`, taken at `start`: the edge moves as it is (`gestures/edge.ts`). */
   | { kind: 'edge'; node: NodeOf<'polyline'>; index: number; start: Vec2 }
+  /** The extension line at an end of the selected dimension, dragged: the end goes along what is measured (`dimensionEndAt`). */
+  | { kind: 'dimensionEnd'; node: NodeOf<'dimension'>; end: 'a' | 'b' }
   /** The top or a side of a wall's face in a view, dragged: the wall's height, or its end there (`elevationWallSideOps`). */
   | { kind: 'wallEdge'; view: NodeOf<'elevation'>; seen: ElevationWall; edge: ElevationWallEdge; start: Vec2 }
   /** A radius dimension whose arrow is on its arc at `at`: the pointer now says where its words go (`gestures/arcdims.ts`). */
@@ -123,7 +127,7 @@ export const TWO_POINT: Tool[] = ['construction', 'lintel', 'line', 'curve', 'sp
 /** The tools that measure what is drawn: their points snap to it, never to the grid. A dimension's line is still placed by grid steps. */
 export const MEASURING: Tool[] = ['dimension', 'measure', 'angle']
 /** Tools whose two typed sizes are a width and a height. */
-export const BOXES: Tool[] = ['rect', 'ellipse', 'paper']
+export const BOXES: Tool[] = ['rect', 'ellipse', 'paper', 'mosaic']
 /** How close, in screen pixels, the pointer must come to a standard format's corner for a paper to take that format. */
 export const FORMAT_REACH = 14
 export const CHAINED: Tool[] = ['wall', 'divider']

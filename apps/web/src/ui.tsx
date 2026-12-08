@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
-import { BrickWall, Cable, Camera, ChevronDown, Link2, Link2Off, ScanEye, Circle, Hexagon, Component, File, Group, Image, Lock, LockOpen, MessageSquare, Minus, RulerDimensionLine, Shapes, SeparatorVertical, Spline, Square, SquareDashed, StickyNote, Sun, Table, Tag, Type, type LucideIcon } from 'lucide-react'
+import { BrickWall, Cable, Camera, ChevronDown, Link2, Link2Off, ScanEye, Circle, Hexagon, Component, File, Group, Image, LayoutDashboard, Lock, LockOpen, MessageSquare, Minus, RulerDimensionLine, Shapes, SeparatorVertical, Spline, Square, SquareDashed, StickyNote, Sun, Table, Tag, Type, type LucideIcon } from 'lucide-react'
 import type { Document, Node } from '@opencalque/core'
 import { AngleDimension, ConstructionLine, GridLine, RadiusDimension } from './icons'
 import { msg, t } from './i18n'
@@ -18,6 +18,7 @@ const TYPE_LABELS: Record<Node['type'], string> = {
   polyline: msg('Polyline'),
   rect: msg('Rectangle'),
   paper: msg('Paper'),
+  mosaic: msg('Mosaic'),
   annotation: msg('Annotation'),
   gridline: msg('Grid line'),
   room: msg('Room'),
@@ -48,6 +49,7 @@ const TYPE_ICONS: Record<Node['type'], LucideIcon> = {
   polyline: Spline,
   rect: Square,
   paper: StickyNote,
+  mosaic: LayoutDashboard,
   annotation: MessageSquare,
   gridline: GridLine,
   room: SquareDashed,

@@ -529,4 +529,6 @@ export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   (doc) => doc,
   // Version 14: the sink, the hob and the dishwasher are base units with a sink or a hob on them, or a dishwasher behind their front.
   withKitchenUnitsMerged,
+  // Version 15 brings mosaics (the `mosaic` node type), boards that lay out pictures and views, and pictures cropped (an image's `crop`). Nothing else changes.
+  (doc) => doc,
 ]

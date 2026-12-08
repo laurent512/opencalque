@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { applyEdit, applyOps, equalValues, span, createDocument, holdsChildren, layerIn, layersOf, movesMuch, newId, numbersOps, pagesOf, roomsAfterEdit, type Document, type NodeInput, type NodeOf, type Op, type Pattern, type Vec2, wallEndsAt } from '@opencalque/core'
+import { applyEdit, applyOps, equalValues, span, createDocument, holdsChildren, layerIn, layersOf, mosaicsLayoutOps, movesMuch, newId, pickedIn, withoutHeldPieces, numbersOps, pagesOf, roomsAfterEdit, type Document, type NodeInput, type NodeOf, type Op, type Pattern, type Vec2, wallEndsAt } from '@opencalque/core'
 import { registry } from './extensions'
 import { t } from './i18n'
 import { usePrefs } from './prefs'
@@ -272,7 +272,7 @@ function settle(s: State, doc: Document): Partial<State> {
   const scope = scopeNode && holdsChildren(scopeNode) ? s.scope : page
   // What is selected is in the place being edited; but something an elevation shows, inside a group
   // there, is picked where it is shown and stays selected while it stays in its group.
-  const selection = s.selection.filter((id) => doc.nodes[id]?.parent === scope || (scope === s.scope && doc.nodes[id] !== undefined && doc.nodes[id].parent === s.doc.nodes[id]?.parent))
+  const selection = s.selection.filter((id) => pickedIn(doc, id, scope) || (scope === s.scope && doc.nodes[id] !== undefined && doc.nodes[id].parent === s.doc.nodes[id]?.parent))
   return {
     doc,
     page,
@@ -482,7 +482,10 @@ export function redo(): void {
 export function loadDocument(doc: Document, file: StoredFile | null): void {
   pending = []
   const read = numbersOps(doc, readNumbers())
-  set({ ...session(read.length > 0 ? applyOps(doc, read) : doc, file), ...IDLE })
+  const written = read.length > 0 ? applyOps(doc, read) : doc
+  // Its mosaics laid out, should a file written by hand not have put their pictures and views in their cells.
+  const laid = mosaicsLayoutOps(written, registry)
+  set({ ...session(laid.length > 0 ? applyOps(written, laid) : written, file), ...IDLE })
   closeWindows()
 }
 
@@ -544,7 +547,7 @@ export function repeatTool(): void {
 }
 
 export function select(ids: string[]): void {
-  set({ selection: ids, corner: null, measuring: null, viewPart: null })
+  set({ selection: withoutHeldPieces(get().doc, ids), corner: null, measuring: null, viewPart: null })
 }
 
 /**

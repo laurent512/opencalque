@@ -14,6 +14,12 @@ const GLASS = 6
 /** How deep a sink's bowls go into its worktop, in mm, and how high its tap stands over it. */
 const BOWL_DEEP = 180
 const TAP_HIGH = 300
+/**
+ * How far out of the wall a kitchen unit may stand and still be against it, in mm (`standOff`):
+ * base units set off for the pipes behind them, and the wall cabinets and the hood in line with
+ * them. The splashback is on the wall itself.
+ */
+const OFF_THE_WALL = 50
 
 /**
  * Where a hob's cooking zones are, and how large: they keep their size as it is made wider, made
@@ -148,7 +154,7 @@ export const wallCabinet: ParametricKind = {
   description: 'Hung on the wall above the worktop, drawn dashed as what is above the cut is. Its height above the floor is that of its underside. Up to the ceiling, as high as the wall behind it.',
   params: [{ ...WIDTH, default: 600 }, DEPTH(350), HEIGHT(700), { key: 'doors', label: 'Doors', type: 'number', default: 1 }, CEILING],
   box: sizedBox('width', 'depth', MIN_COUNTER_UNIT, 200),
-  mount: { on: 'wall', height: 1450, measured: 'bottom' },
+  mount: { on: 'wall', height: 1450, measured: 'bottom', standOff: OFF_THE_WALL },
   // Up to the ceiling, from its underside to the top of the wall; a height typed or dragged takes it down from there.
   heightIn: ({ ceiling }, room) => (ceiling === true ? room : null),
   heightSet: (_props, height) => ({ height, ceiling: false }),
@@ -328,7 +334,7 @@ export const baseUnit: ParametricKind = {
     { id: 'arch.dishwasher', label: 'Dishwasher', description: 'A base unit whose front is a built-in dishwasher, 60 or 45 cm wide: pull its sides.', props: { fronts: 'Dishwasher' } },
   ],
   box: sizedBox('width', 'depth', MIN_UNIT),
-  mount: { on: 'floor' },
+  mount: { on: 'floor', standOff: OFF_THE_WALL },
   height: ({ height }) => atLeast(1, height),
   build: (props) => {
     const [w, d] = [atLeast(1, props.width), atLeast(1, props.depth)]
@@ -459,7 +465,7 @@ export const worktop: ParametricKind = {
   description: 'A length of worktop on its own, over appliances or between units, or the top of an island. Its height is that of its top.',
   params: [{ ...WIDTH, default: 1200 }, DEPTH(650), { key: 'thickness', label: 'Thickness', type: 'number', default: WORKTOP, unit: 'length' }, HEIGHT(COUNTER)],
   box: sizedBox('width', 'depth', MIN_UNIT, 100),
-  mount: { on: 'floor' },
+  mount: { on: 'floor', standOff: OFF_THE_WALL },
   height: ({ height }) => atLeast(1, height),
   build: ({ width, depth }) => planBox(atLeast(1, width), atLeast(1, depth)),
   front: ({ width, thickness, height }) => [rect(0, -Math.max(0, height - atLeast(1, thickness)), atLeast(1, width), -atLeast(1, height))],
@@ -502,7 +508,7 @@ export const tallUnit: ParametricKind = {
     sectionList(TALL_SECTIONS, TALL_USUAL, ({ height }) => atLeast(PLINTH + 100, height), ({ contents }) => presetSections(contents)),
   ],
   box: sizedBox('width', 'depth', MIN_UNIT),
-  mount: { on: 'floor' },
+  mount: { on: 'floor', standOff: OFF_THE_WALL },
   // With sections of its own, as high as they are on its plinth, or with a filler up to the ceiling;
   // as high as it says when it has none (Contents gives it its sections then), or when one of them
   // has no height of its own and shares what the others leave.
@@ -550,7 +556,7 @@ export const washingMachine: ParametricKind = {
   description: 'Free-standing, or under the worktop: its door is at the front.',
   params: [{ ...WIDTH, default: 600 }, DEPTH(600), HEIGHT(850)],
   box: sizedBox('width', 'depth', 300),
-  mount: { on: 'floor' },
+  mount: { on: 'floor', standOff: OFF_THE_WALL },
   height: ({ height }) => atLeast(1, height),
   build: ({ width, depth }) => {
     const [w, d] = [atLeast(1, width), atLeast(1, depth)]
@@ -622,7 +628,7 @@ export const hood: ParametricKind = {
     { key: 'chimney', label: 'Chimney height', type: 'number', default: 700, unit: 'length', shown: ({ style }) => style !== 'Flat' },
   ],
   box: sizedBox('width', 'depth', 300, 200),
-  mount: { on: 'wall', height: COUNTER + 650, measured: 'bottom' },
+  mount: { on: 'wall', height: COUNTER + 650, measured: 'bottom', standOff: OFF_THE_WALL },
   // As tall as its elevations draw it. Its top dragged in an elevation makes its chimney or its box
   // taller; its bottom, lower, its top staying. A flat one, or the canopy alone, is as it is made.
   height: ({ style, chimney }) => (style === 'Flat' ? FLAT_HOOD : HOOD_SLOPE + Math.max(0, chimney)),

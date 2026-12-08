@@ -32,6 +32,8 @@ const ON_SELECTION = [
   null,
   'edit.group',
   'edit.ungroup',
+  'mosaic.make',
+  'mosaic.arrange',
   'component.create',
   'component.browse',
   'component.vectorize',

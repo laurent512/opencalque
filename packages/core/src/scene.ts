@@ -1,5 +1,5 @@
 import { count, profiling, span } from './perf'
-import { childrenOf, isLocked, isVisible, leavesOf, rootOf } from './document'
+import { childrenOf, isGroupLike, isLocked, isVisible, leavesOf, rootOf } from './document'
 import { footprintsFor } from './derive/footprint'
 import { roomAt } from './rooms'
 import { wallIndex } from './walls/spatial'
@@ -553,10 +553,32 @@ export function heldItems(doc: Document, groupId: string, registry: Registry): S
     childrenOf(doc, id)
       .filter((node) => isVisible(doc, node))
       .flatMap((node) => {
-        if (node.type === 'group') return walk(node.id)
+        if (isGroupLike(node)) return walk(node.id)
         return [itemOf(node, doc, registry, nodePrimitives(node, ctx))]
       })
   return walk(groupId)
+}
+
+/** Each mosaic opened, kept while it and the drawing are the same. */
+const openedMosaics = new WeakMap<SceneItem, { nodes: Document['nodes']; items: SceneItem[] }>()
+
+/**
+ * A scene as the editor's canvas picks things in it: each mosaic opened, its board (its background,
+ * its edge, its empty places) an item, then each of its pieces one of its own, on top. A click then
+ * takes a picture of a mosaic as it takes one on the page, and its board takes the mosaic. The same
+ * scene when it has no mosaic.
+ */
+export function openMosaics(doc: Document, scene: SceneItem[], registry: Registry): SceneItem[] {
+  if (!scene.some((item) => item.node.type === 'mosaic' && item.id === item.node.id && !item.foreign)) return scene
+  return scene.flatMap((item) => {
+    if (item.node.type !== 'mosaic' || item.id !== item.node.id || item.foreign) return [item]
+    const known = openedMosaics.get(item)
+    if (known?.nodes === doc.nodes) return known.items
+    const board = itemOf(item.node, doc, registry, nodePrimitives(item.node, { doc, registry, depth: 0, bare: true }))
+    const items = [{ ...board, ...(item.stale ? { stale: true } : {}) }, ...heldItems(doc, item.id, registry)]
+    openedMosaics.set(item, { nodes: doc.nodes, items })
+    return items
+  })
 }
 
 /**
@@ -586,8 +608,8 @@ export function sceneBounds(scene: SceneItem[]): Bounds | null {
   return scene.reduce<Bounds | null>((b, item) => unionBounds(b, item.bounds), null)
 }
 
-/** A component or an object is a thing, not a set of lines: inside one of its closed shapes is on it. */
-const isSolid = (item: SceneItem) => item.node.type === 'instance' || item.node.type === 'parametric'
+/** A component or an object is a thing, not a set of lines: inside one of its closed shapes is on it. So is a mosaic, between its pieces too. */
+const isSolid = (item: SceneItem) => item.node.type === 'instance' || item.node.type === 'parametric' || item.node.type === 'mosaic'
 
 /** How far an item is from a point, as a click finds it: 0 on it or inside what it fills. */
 function distToItem(item: SceneItem, p: Vec2): number {

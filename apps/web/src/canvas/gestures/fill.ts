@@ -18,8 +18,8 @@ import { get, type Canvas, type Move, type Press } from '../runtime'
 const GAP_PIXELS = 3
 /** How far round the pointer an area is looked for first, in pixels: most fit on the screen. */
 const REACH_PIXELS = 300
-/** What bounds no area: words, measures, rooms (whose walls do), tables, sheets and what is not drawn. */
-const UNBOUNDING = new Set<Node['type']>(['text', 'annotation', 'dimension', 'autodimensions', 'room', 'table', 'paper', 'sun', 'camera', 'construction', 'gridline', 'image', 'link'])
+/** What bounds no area: words, measures, rooms (whose walls do), tables, sheets, mosaics and what is not drawn. */
+const UNBOUNDING = new Set<Node['type']>(['text', 'annotation', 'dimension', 'autodimensions', 'room', 'table', 'paper', 'sun', 'camera', 'construction', 'gridline', 'image', 'link', 'mosaic'])
 
 /** Whether what a node draws can close an area: drawn, with lines (an area filled before has none). */
 const bounding = (doc: Document, node: Node) => !UNBOUNDING.has(node.type) && isVisible(doc, node) && !('style' in node && node.style?.stroke === 'none')
