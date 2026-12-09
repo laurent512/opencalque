@@ -1286,6 +1286,30 @@ body > .dv-tab-ghost-drag::after {
   flex-direction: column;
 }
 
+/* A field and the one that says more about it, one line under the other in the same column (a handle's kind, then its height), under one name. */
+.stack-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 0;
+}
+
+.field:has(> .stack-lines) {
+  align-items: flex-start;
+}
+
+/* Its name beside its first line. */
+.field:has(> .stack-lines) > span {
+  line-height: 28px;
+}
+
+.stack-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .stack-field > .hint {
   margin: 0 12px 0 var(--inset);
 }

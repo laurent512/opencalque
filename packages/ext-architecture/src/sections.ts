@@ -1,5 +1,5 @@
 import { rowsOf, type KindSolid, type ParamDef, type ParamRow, type Primitive } from '@opencalque/core'
-import { dishwasher, door, doors, drawer, MAX_FRONTS, microwave, microwaveWindow, oven, ovenWindow, PLINTH, rect, type FrontWindow, type Grip } from './fronts'
+import { dishwasher, door, doors, drawer, GRIPS, handleHeightOf, HANDLE_HEIGHTS, MAX_FRONTS, microwave, microwaveWindow, oven, ovenWindow, PLINTH, rect, type FrontWindow, type Grip, type HandleHeight } from './fronts'
 import { count, THIN } from './shared'
 import { box, cabinetSolids, glazedBox } from './solids'
 
@@ -104,29 +104,43 @@ export function sectionWindows(laid: Laid[], w: number): FrontWindow[] {
 
 /**
  * Doors across x0 to x1 from y0 up to y1, when there is room for them: one opens from the side away
- * from its hinge (from its right, hinged on its left), two from where they meet.
+ * from its hinge (from its right, hinged on its left), two from where they meet; their handles as
+ * high as `height` says.
  */
-function doorsIn(x0: number, x1: number, y0: number, y1: number, leaves: number, hinge: string, grip: Grip): Primitive[] {
+function doorsIn(x0: number, x1: number, y0: number, y1: number, leaves: number, hinge: string, grip: Grip, height: HandleHeight): Primitive[] {
   if (y0 - y1 < 60) return []
   const n = Math.min(MAX_FRONTS, count(leaves))
   const each = (x1 - x0) / n
   const opens = (i: number) => (n === 1 ? (hinge === 'Right' ? 'left' : 'right') : i % 2 === 0 ? 'right' : 'left')
-  return Array.from({ length: n }, (_, i) => door(x0 + i * each + (i > 0 ? 1.5 : 0), x0 + (i + 1) * each - (i < n - 1 ? 1.5 : 0), y0, y1, opens(i), grip)).flat()
+  return Array.from({ length: n }, (_, i) => door(x0 + i * each + (i > 0 ? 1.5 : 0), x0 + (i + 1) * each - (i < n - 1 ? 1.5 : 0), y0, y1, opens(i), grip, height)).flat()
 }
 
 /**
  * How a section's door is drawn from `y0` up to `y1`: as many leaves as the row says (`leaves`), or
- * when it says none as the unit has them, hinged as the row says (`hinge`).
+ * when it says none as the unit has them, hinged as the row says (`hinge`), their handles as high
+ * as it says (`handle`) and of the kind `grip` says (the row's: `rowGrip`).
  */
-export type DoorFront = (y0: number, y1: number, row: ParamRow) => Primitive[]
+export type DoorFront = (y0: number, y1: number, row: ParamRow, grip: Grip) => Primitive[]
+
+/** The sections that have handles: a door, a drawer, a dishwasher's panel, a fridge's or a freezer's door. */
+const HANDLED = ['Door', 'Drawer', 'Dishwasher', 'Fridge', 'Freezer']
+
+/**
+ * The handles of a section's fronts, as the row says (`grip`): a bar unless it says a knob or none.
+ * They belong to the fronts, not to the unit (the owner's choice): a drawer can have a knob over
+ * doors with bars, and all of them are given the same at once from one (`spreads`).
+ */
+export const rowGrip = (row: ParamRow): Grip => (row.grip === 'Knob' || row.grip === 'None' ? row.grip : 'Bar')
 
 /**
  * The fronts of a section from `y0` (its bottom, in front coordinates: up is negative) to `y1`, `w`
- * wide, their handles as `grip` says; its door as `doorOf` draws it, else as a tall unit's.
+ * wide, their handles as it says; its door as `doorOf` draws it, else as a tall unit's.
  */
-function sectionFront(row: ParamRow, w: number, y0: number, y1: number, grip: Grip, doorOf?: DoorFront): Primitive[] {
+function sectionFront(row: ParamRow, w: number, y0: number, y1: number, doorOf?: DoorFront): Primitive[] {
   if (y0 - y1 <= 60) return []
+  const grip = rowGrip(row)
   const hinge = String(row.hinge ?? 'Left')
+  const high = handleHeightOf(row.handle)
   switch (row.type) {
     case 'Drawer':
       return drawer(0, w, y0, y1, grip)
@@ -138,8 +152,8 @@ function sectionFront(row: ParamRow, w: number, y0: number, y1: number, grip: Gr
       return dishwasher(0, w, y0, y1, grip)
     case 'Fridge':
     case 'Freezer':
-      // Behind a door of the kitchen's, hinged as the row says.
-      return doorsIn(0, w, y0, y1, 1, hinge, grip)
+      // Behind a door of the kitchen's, hinged as the row says, its handle as high.
+      return doorsIn(0, w, y0, y1, 1, hinge, grip, high)
     case 'Open':
       // No front: the opening between its sides.
       return [rect(Math.min(NICHE_SIDE, w / 4), y0, w - Math.min(NICHE_SIDE, w / 4), y1, THIN)]
@@ -147,14 +161,14 @@ function sectionFront(row: ParamRow, w: number, y0: number, y1: number, grip: Gr
       // A plain panel: no handle.
       return [rect(0, y0, w, y1, THIN)]
     default:
-      if (doorOf) return doorOf(y0, y1, row)
-      // A tall unit's: two leaves from 80 cm wide, unless the row says; one hinged as it says.
-      return Number(row.leaves) > 0 ? doors(0, w, y0, y1, Number(row.leaves), hinge, grip) : doorsIn(0, w, y0, y1, w >= TWO_LEAVES ? 2 : 1, hinge, grip)
+      if (doorOf) return doorOf(y0, y1, row, grip)
+      // A tall unit's: two leaves from 80 cm wide, unless the row says; one hinged as it says; their handles as high as it says.
+      return Number(row.leaves) > 0 ? doors(0, w, y0, y1, Number(row.leaves), hinge, grip, high) : doorsIn(0, w, y0, y1, w >= TWO_LEAVES ? 2 : 1, hinge, grip, high)
   }
 }
 
-/** The fronts of all the sections, `w` wide, each from just over the one under it up to the next, the last short of the top, their handles as `grip` says. */
-export const sectionFronts = (laid: Laid[], w: number, grip: Grip = 'Bar', doorOf?: DoorFront): Primitive[] => laid.flatMap(({ row }, i) => sectionFront(row, w, ...sectionSpan(laid, i), grip, doorOf))
+/** The fronts of all the sections, `w` wide, each from just over the one under it up to the next, the last short of the top, their handles as each says. */
+export const sectionFronts = (laid: Laid[], w: number, doorOf?: DoorFront): Primitive[] => laid.flatMap(({ row }, i) => sectionFront(row, w, ...sectionSpan(laid, i), doorOf))
 
 /**
  * In 3D, the body of a unit `w` across and `d` deep over its plinth up to `top`, an open niche set
@@ -261,7 +275,9 @@ export function lowPresetSections(fronts: string, room: number, drawers: number,
  * The sections of a unit, from its plinth up to `top(props)`: those of `options`, each added and
  * chosen as high as `chosen` says (an appliance the height of its niche), else sharing what the
  * others leave; with none of its own, those `emptyAs` gives (what its Contents or its Fronts says).
- * A door says its leaves (none: as the unit has them) and, one leaf, its hinge. Of `options`,
+ * A door says its leaves (none: as the unit has them), one leaf its hinge, and how high its handles
+ * are, as a fridge's or a freezer's door does; its hinge and its handles' height are given to every
+ * door of the unit at once from one (`spreads`). Of `options`,
  * editors offer those `offered` gives for the object (what goes under a sink); they show the list
  * under `group` when it says one.
  */
@@ -286,7 +302,11 @@ export function sectionList(
       { key: 'type', label: 'Section', type: 'string', default: first, options, ...(offered ? { offered } : {}), sets: (type): ParamRow => ({ height: chosen[type] ?? 0 }) },
       { key: 'height', label: 'Height', type: 'number', default: chosen[first] ?? 0, unit: 'length', auto: isFiller },
       { key: 'leaves', label: 'Leaves', type: 'number', default: 0, shown: (row) => row.type === 'Door' },
-      { key: 'hinge', label: 'Hinge', type: 'string', default: 'Left', options: ['Left', 'Right'], shown: (row) => ((row.type === 'Door' && Number(row.leaves) <= 1) || row.type === 'Fridge' || row.type === 'Freezer') },
+      { key: 'hinge', label: 'Hinge', type: 'string', default: 'Left', options: ['Left', 'Right'], spreads: true, shown: (row) => ((row.type === 'Door' && Number(row.leaves) <= 1) || row.type === 'Fridge' || row.type === 'Freezer') },
+      // Its handles' kind (`rowGrip`): the unit has none of its own, its fronts have them.
+      { key: 'grip', label: 'Handles', type: 'string', default: 'Bar', options: GRIPS, spreads: true, shown: (row) => HANDLED.includes(String(row.type)) },
+      // How high its handle is, set in under their kind (`under`), with no handle none.
+      { key: 'handle', label: 'Handle', type: 'string', default: 'Middle', options: HANDLE_HEIGHTS, spreads: true, under: 'grip', shown: (row) => (row.type === 'Door' || row.type === 'Fridge' || row.type === 'Freezer') && rowGrip(row) !== 'None' },
     ],
     emptyAs,
     laid: (props) => {

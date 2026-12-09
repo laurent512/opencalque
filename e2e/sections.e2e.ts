@@ -131,6 +131,35 @@ test('a tall unit’s sections are a picture in Properties, as they stand: its C
   expect(await savedSections(page)).toBeUndefined()
 })
 
+test('the handle of a tall unit’s door is set near its top, in the middle or near its bottom, on that door alone, then given to every door of the unit', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'kitchen.opencalque', plan)
+  const onScreen = await drawingOnScreen(page)
+  await page.mouse.click(...onScreen(3300, 400))
+  const { pick, editor } = stackOf(page)
+  // The door at the top: its handle low, its hinge on the right; the door at the bottom keeps its own.
+  await pick(0).click()
+  // Its height set in under the kind of handle, with no name of its own.
+  const handle = editor.locator('.field', { has: page.getByRole('radiogroup', { name: 'Handle', exact: true }) })
+  await expect(handle.getByRole('radio', { name: 'Middle' })).toHaveAttribute('aria-checked', 'true')
+  await handle.getByRole('radio', { name: 'Bottom' }).click()
+  await editor.getByRole('radiogroup', { name: 'Hinge' }).getByRole('radio', { name: 'Right' }).click()
+  expect(await savedSections(page)).toMatchObject([{ type: 'Door', handle: 'Middle', hinge: 'Left' }, { type: 'Oven' }, { type: 'Microwave' }, { type: 'Door', handle: 'Bottom', hinge: 'Right' }])
+  // Given to every door: the one at the bottom too, its hinge left as it was; the oven and the microwave have none.
+  const spread = handle.getByRole('button', { name: 'Apply to every door' })
+  await spread.click()
+  // Every door has it now: the button, with nothing more to do, is gone.
+  await expect(spread).toHaveCount(0)
+  const saved = await savedSections(page)
+  expect(saved).toMatchObject([{ type: 'Door', handle: 'Bottom', hinge: 'Left' }, { type: 'Oven' }, { type: 'Microwave' }, { type: 'Door', handle: 'Bottom', hinge: 'Right' }])
+  expect(saved![1]).not.toHaveProperty('handle', 'Bottom')
+  // Then its hinge.
+  await editor.locator('.field', { has: page.locator('span:text-is("Hinge")') }).getByRole('button', { name: 'Apply to every door' }).click()
+  expect((await savedSections(page))![0]).toMatchObject({ hinge: 'Right' })
+})
+
 test('a base unit with a hob, a hob of format 3 opened, is made of sections too, from what its Fronts says', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)

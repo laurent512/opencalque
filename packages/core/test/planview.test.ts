@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
-import { applyEdit, applyOps, buildScene, kindOf, planViewNotes, SMALLEST_PLAN_AREA, createDocument, FORMAT_VERSION, nodePrimitives, parseDocument, planViewFrame, primitiveBounds, Registry, serializeDocument, type Document, type NodeOf, type Op, type Primitive } from '../src'
+import { applyEdit, applyOps, buildScene, kindOf, pieceCell, planViewNotes, SMALLEST_PLAN_AREA, createDocument, FORMAT_VERSION, nodePrimitives, parseDocument, planViewFrame, primitiveBounds, Registry, serializeDocument, type Document, type NodeOf, type Op, type Primitive } from '../src'
 
 /*
  * A plan view (ARCHITECTURE §10, "Views: one way to work in them", step 3): part of a plan drawn
@@ -122,18 +122,20 @@ describe('a plan view', () => {
     expect(() => applyOps(doc, [{ op: 'add_node', node: { type: 'wall', id: 'w9', parent: 'pv', a: { x: 0, y: 0 }, b: { x: 100, y: 0 }, thickness: 100 } as never }])).toThrow(/plan view/)
   })
 
-  it('goes in a mosaic, drawn whole in its cell at a round scale', () => {
+  it('goes in a mosaic, drawn whole in the middle of its cell, filling it one way', () => {
     const doc = plan([{ op: 'add_node', node: { type: 'mosaic', id: 'm', parent: 'page_1', x: 20000, y: 0, width: 6000, height: 4000, columns: 2 } as never }])
     const { doc: laid } = applyEdit(doc, [{ op: 'update_node', id: 'pv', patch: { parent: 'm' } }], registry)
     const view = laid.nodes.pv as NodeOf<'planview'>
     const frame = planViewFrame(view)
-    expect(frame[0].x).toBeGreaterThanOrEqual(20000)
-    expect(frame[2].x).toBeLessThanOrEqual(23000 + 1e-6)
-    expect(frame[2].y).toBeLessThanOrEqual(4000 + 1e-6)
-    // At a round scale on a sheet at 1:100: 1:75 here.
-    const n = 100 / (view.scale ?? 1)
-    expect(Math.abs(n - Math.round(n))).toBeLessThan(1e-6)
-    expect(Math.round(n)).toBe(75)
+    const cell = pieceCell(laid, 'pv')!
+    const [width, height] = [frame[2].x - frame[0].x, frame[2].y - frame[0].y]
+    // As large as the cell holds: as wide as it, or as high, never past it.
+    expect(Math.min(cell.width - width, cell.height - height)).toBeCloseTo(0, 1)
+    expect(width).toBeLessThanOrEqual(cell.width + 1e-3)
+    expect(height).toBeLessThanOrEqual(cell.height + 1e-3)
+    // In its middle.
+    expect(frame[0].x - cell.x).toBeCloseTo(cell.x + cell.width - frame[2].x, 1)
+    expect(frame[0].y - cell.y).toBeCloseTo(cell.y + cell.height - frame[2].y, 1)
   })
 
   it('is sized by the corners and sides of its area on the plan, what it still shows staying put, and shows another part when the area moves whole', () => {

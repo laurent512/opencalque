@@ -45,6 +45,12 @@ export interface ParamDef {
    * gives it, and let it not be typed.
    */
   auto?: (row: ParamRow) => boolean
+  /**
+   * For a field of the rows of a list: editors offer to give the value of the row being edited to
+   * every row that shows the field (`shown`), all at once (a door's hinge, its handle's height, to
+   * every door of a tall unit).
+   */
+  spreads?: boolean
   /** For a choice among the fields of a row: what the row's other fields become when it is chosen (a fridge its usual height). */
   sets?: (value: string) => ParamRow
   /**

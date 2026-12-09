@@ -75,6 +75,51 @@ export interface Platform {
    * way to encrypt them, and they stay with the preferences.
    */
   secrets?: SecretStore
+  /**
+   * Desktop, macOS only: the menus go in the system's menu bar, at the top of the screen, rather
+   * than in the window (`nativeMenu.ts`).
+   */
+  nativeMenu?: NativeMenu
+}
+
+/** One line of a menu in the system's menu bar. */
+export interface NativeMenuItem {
+  /** The command it runs, heard by `NativeMenu.onCommand`. */
+  id?: string
+  label?: string
+  /** Electron's way of writing a shortcut ("CmdOrCtrl+Shift+S"). */
+  accelerator?: string
+  enabled?: boolean
+  /** Set for a command that switches something on and off: whether it is on. */
+  checked?: boolean
+  separator?: true
+  submenu?: NativeMenuItem[]
+  /** One of the system's own items (Hide, Quit, Minimise…), under `label`. */
+  role?: NativeMenuRole
+}
+
+export type NativeMenuRole = 'services' | 'hide' | 'hideOthers' | 'unhide' | 'quit' | 'minimize' | 'zoom' | 'front'
+
+export interface NativeMenuBar {
+  /** The menu named after the app, before the system's lines (Services, Hide, Quit), which it holds too. */
+  app: NativeMenuItem[]
+  /** The menus after it, in order; `kind` marks the one the system fills with the windows, and the one that gets its search field. */
+  menus: { label: string; items: NativeMenuItem[]; kind?: 'window' | 'help' }[]
+}
+
+/** Text editing the system does in the focused field, as its own Edit menu would. */
+export type FieldEdit = 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'selectAll'
+
+export interface NativeMenu {
+  /** Puts these menus in the menu bar, in place of the ones there. */
+  set(bar: NativeMenuBar): void
+  /**
+   * Hears a line of the menus chosen: its `id`, and whether it was reached by its shortcut, which
+   * happens only when the page left that key alone.
+   */
+  onCommand(listener: (id: string, byKey: boolean) => void): void
+  /** Does in the focused text field what the system's Edit menu does there. */
+  edit(action: FieldEdit): void
 }
 
 /** What an agent outside the app is told of a tool it called. */

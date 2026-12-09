@@ -55,13 +55,22 @@ export const CARCASS_RUN = 'carcass'
 
 /** Which edge of a door its handle is by: the one it opens from. */
 export type Handle = 'left' | 'right' | 'top' | 'bottom'
+/** How high on its door a handle by a side is: near the top, in the middle, near the bottom. */
+export type HandleHeight = 'Top' | 'Middle' | 'Bottom'
+export const HANDLE_HEIGHTS: HandleHeight[] = ['Top', 'Middle', 'Bottom']
+/** How high a door's handle is, as a section's `handle` says: in the middle unless it says otherwise. */
+export const handleHeightOf = (value: unknown): HandleHeight => (value === 'Top' || value === 'Bottom' ? value : 'Middle')
 
-/** A door from x0 to x1 between y0 (its bottom) and y1 (its top, above: less), its handle by the edge it opens from, as `grip` says. */
-export function door(x0: number, x1: number, y0: number, y1: number, handle: Handle, grip: Grip = 'Bar'): Primitive[] {
+/**
+ * A door from x0 to x1 between y0 (its bottom) and y1 (its top, above: less), its handle by the edge
+ * it opens from, as `grip` says; by a side, as high as `height` says, as far from the top or the
+ * bottom as it is from the side.
+ */
+export function door(x0: number, x1: number, y0: number, y1: number, handle: Handle, grip: Grip = 'Bar', height: HandleHeight = 'Middle'): Primitive[] {
   const [w, h] = [x1 - x0, y0 - y1]
   const reach = Math.min(80, h / 4, w / 4)
   const inset = Math.min(40, w / 6, h / 6)
-  const middle = (y0 + y1) / 2
+  const middle = height === 'Top' ? y1 + inset + reach : height === 'Bottom' ? y0 - inset - reach : (y0 + y1) / 2
   const held =
     handle === 'left'
       ? bar(x0 + inset, middle - reach, x0 + inset, middle + reach, grip)
@@ -82,14 +91,15 @@ export function drawer(x0: number, x1: number, y0: number, y1: number, grip: Gri
 
 /**
  * `n` doors side by side across x0 to x1: one hinged on its left, opening from its right (or the
- * other way, `hinge` 'Right'), two or more in pairs, from where they meet.
+ * other way, `hinge` 'Right'), two or more in pairs, from where they meet; their handles as high as
+ * `height` says.
  */
-export function doors(x0: number, x1: number, y0: number, y1: number, n: number, hinge = 'Left', grip: Grip = 'Bar'): Primitive[] {
+export function doors(x0: number, x1: number, y0: number, y1: number, n: number, hinge = 'Left', grip: Grip = 'Bar', height: HandleHeight = 'Middle'): Primitive[] {
   const leaves = Math.min(MAX_FRONTS, count(n))
   const each = (x1 - x0) / leaves
   return Array.from({ length: leaves }, (_, i) => {
     const handle: Handle = leaves === 1 ? (hinge === 'Right' ? 'left' : 'right') : i % 2 === 0 ? (i === leaves - 1 ? 'left' : 'right') : 'left'
-    return door(x0 + i * each + (i > 0 ? GAP / 2 : 0), x0 + (i + 1) * each - (i < leaves - 1 ? GAP / 2 : 0), y0, y1, handle, grip)
+    return door(x0 + i * each + (i > 0 ? GAP / 2 : 0), x0 + (i + 1) * each - (i < leaves - 1 ? GAP / 2 : 0), y0, y1, handle, grip, height)
   }).flat()
 }
 

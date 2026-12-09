@@ -1,5 +1,6 @@
 /** Spanish. Keys are the English texts used in the source; see i18n.ts. */
 export const es: Record<string, string> = {
+  "Apply to every door": "Aplicar a todas las puertas",
   "Start with an example": "Empezar con un ejemplo",
   "A flat, a house or an office, to explore and take apart": "Un piso, una casa o una oficina, para explorar y desmontar",
   "Examples": "Ejemplos",
@@ -1440,6 +1441,7 @@ export const es: Record<string, string> = {
   "Move to page: {name}": "Mover a la página: {name}",
   "Click to select · drag to look around · middle button: move · wheel: walk · Esc: come out": "Haz clic para seleccionar · arrastra para mirar · botón central: moverse · rueda: avanzar · Esc: salir",
   "Click to select the view, drag to move it; double-click to go into it, to select what it shows and look around": "Haz clic para seleccionar la vista, arrastra para moverla; doble clic para entrar en ella, seleccionar lo que muestra y mirar alrededor",
+  "Click to go into the view and select what it shows; drag to move it": "Haz clic para entrar en la vista y seleccionar lo que muestra; arrastra para moverla",
   "Rendering": "Representación",
   "Camera": "Cámara",
   "Add": "Añadir",
@@ -1684,4 +1686,14 @@ export const es: Record<string, string> = {
   "The scale it is drawn at on the sheet it lies on (on none, at 1:100): at 1:50 on a sheet at 1:100 it is twice as large as the plan.": "La escala a la que se dibuja en la hoja en la que está (en ninguna, a 1:100): a 1:50 en una hoja a 1:100 es el doble de grande que el plano.",
   "Plan view: part of the plan shown again elsewhere, larger or smaller, with layers of its own": "Vista de planta: una parte del plano mostrada en otro lugar, más grande o más pequeña, con sus propias capas",
   "Click a corner of the part of the plan to show": "Haga clic en una esquina de la parte del plano que mostrar",
+  "About OpenCalque": "Acerca de OpenCalque",
+  "Services": "Servicios",
+  "Hide OpenCalque": "Ocultar OpenCalque",
+  "Hide others": "Ocultar otros",
+  "Show all": "Mostrar todo",
+  "Quit OpenCalque": "Salir de OpenCalque",
+  "Window (menu)": "Ventana",
+  "Minimise": "Minimizar",
+  "Bring all to front": "Traer todo al frente",
+  "Help": "Ayuda",
 }

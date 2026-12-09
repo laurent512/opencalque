@@ -1,5 +1,5 @@
 import { MOST_ROWS, propsInPlace, resolveParams, rowsOf, type Document, type Node, type ParamDef, type ParamRow } from '@opencalque/core'
-import { GripVertical, Plus, Trash2 } from 'lucide-react'
+import { CopyCheck, GripVertical, Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { t } from '../../i18n'
 import { registry } from '../../extensions'
@@ -16,7 +16,9 @@ import { changedRows } from './ListField'
  * last at the top, saying what it is and how high, or "auto" for one that shares what the others
  * leave. Each is dragged to another place among them (by its grip, on its left, or anywhere on it),
  * and taken out by its bin, on its right (but the last). A block clicked is the one edited under the picture, its
- * fields one under the other; a list of what may be added, over the picture, puts a row on top. A
+ * fields one under the other, those that spread (`spreads`: a door's hinge, its handle's height)
+ * with a button that gives their value to every row that shows them, in one step; a list of what
+ * may be added, over the picture, puts a row on top. A
  * list with no rows of its own shows those it stands for (`emptyAs`), and the first change makes
  * them its own.
  */
@@ -51,6 +53,12 @@ export function StackField({ node, doc, field, mixed, commit }: { node: Node; do
   const shared = (row: ParamRow) => !!heightItem && (heightItem.auto?.(row) || !(Number(row[heightItem.key]) > 0))
   const said = (i: number) => (shared(rows[i]) ? `${t('auto')} · ${formatLength(heightOf(i))}` : formatLength(heightOf(i)))
   const change = (i: number, key: string, value: ParamRow[string]) => commit(changedRows(items, rows, laid, i, key, value))
+  /** The rows with the field `item` of the row `i` given to every row that shows it; null when they all have it already. */
+  const spread = (i: number, item: ParamDef): ParamRow[] | null => {
+    const value = rows[i][item.key] ?? item.default
+    const takes = (row: ParamRow) => (item.shown?.(row) ?? true) && (row[item.key] ?? item.default) !== value
+    return rows.some(takes) ? rows.map((row) => (takes(row) ? { ...row, [item.key]: value as ParamRow[string] } : row)) : null
+  }
   const order = rows.map((_, i) => i).reverse()
   // Blocks are dropped only among those of the same list of the same object.
   const list = `${node.id} ${field.path}`
@@ -124,11 +132,26 @@ export function StackField({ node, doc, field, mixed, commit }: { node: Node; do
       </div>
       {at !== null && (
         <div className="stack-row" role="group" aria-label={nameOf(rows[at])}>
-          {items
-            .filter((item) => item.shown?.(rows[at]) ?? true)
-            .map((item) => (
-              <StackItem key={item.key} item={item} props={props} row={rows[at]} laid={laid[at]} onChange={(value) => change(at, item.key, value)} />
-            ))}
+          {(() => {
+            const shown = items.filter((item) => item.shown?.(rows[at]) ?? true)
+            /** Whether the field `i` is set in under the one before it (`under`: a handle's height under its kind), drawn with it. */
+            const nested = (i: number) => !!shown[i].under && shown[i - 1]?.key === shown[i].under
+            /** A field, with the one set in under it (`below`), or itself set in under another (`bare`: no name, no row of its own). */
+            const field = (item: ParamDef, below?: ReactNode, bare?: boolean) => {
+              // Offered only when some row has another value: else it would do nothing.
+              const spreadRows = item.spreads ? spread(at, item) : null
+              return (
+                <StackItem key={item.key} item={item} props={props} row={rows[at]} laid={laid[at]} below={below} bare={bare} onChange={(value) => change(at, item.key, value)}>
+                  {spreadRows && (
+                    <IconButton title={t('Apply to every door')} onClick={() => commit(spreadRows)}>
+                      <CopyCheck size={12} />
+                    </IconButton>
+                  )}
+                </StackItem>
+              )
+            }
+            return shown.map((item, i) => (nested(i) ? null : field(item, i + 1 < shown.length && nested(i + 1) ? field(shown[i + 1], undefined, true) : undefined)))
+          })()}
         </div>
       )}
     </div>
@@ -164,18 +187,35 @@ function StackBlock({ list, i, place, order, move, className, grow, children }: 
  * One field of the row picked, under its name: a choice of a few words as buttons side by side, of
  * more as a list (of those its kind offers for the object, `props`, and what the row has); a number,
  * which 0 leaves to the kind ("auto": a section that shares what is left, a door with the leaves of
- * its unit), or worked out (`auto`) shown as it is laid out; yes or no.
+ * its unit), or worked out (`auto`) shown as it is laid out; yes or no. A choice or a yes or no
+ * has `children` after it (the button that spreads it). A choice of a few words may have the field
+ * set in under it (`below`: `under`, a handle's height under its kind) on a line of its own beneath
+ * its buttons, in the same column, which is drawn `bare`, without a name: it is said once, over both.
  */
-function StackItem({ item, props, row, laid, onChange }: { item: ParamDef; props: Record<string, any>; row: ParamRow; laid: ParamRow | undefined; onChange: (value: ParamRow[string]) => void }) {
+function StackItem({ item, props, row, laid, below, bare, onChange, children }: { item: ParamDef; props: Record<string, any>; row: ParamRow; laid: ParamRow | undefined; below?: ReactNode; bare?: boolean; onChange: (value: ParamRow[string]) => void; children?: ReactNode }) {
   const value = row[item.key] ?? (item.default as ParamRow[string])
   const label = t(item.label)
   if (item.type === 'string' && item.options) {
     const options = paramOptions(item, props, value)!
     if (options.length <= 3) {
+      const line = (
+        <>
+          <OneOf label={label} value={String(value)} onChange={onChange} options={options.map((option) => ({ value: option.value, word: t(option.label), title: t(option.label) }))} />
+          {children}
+        </>
+      )
+      if (bare) return <div className="stack-line">{line}</div>
       return (
         <div className="field">
           <span>{label}</span>
-          <OneOf label={label} value={String(value)} onChange={onChange} options={options.map((option) => ({ value: option.value, word: t(option.label), title: t(option.label) }))} />
+          {below ? (
+            <div className="stack-lines">
+              <div className="stack-line">{line}</div>
+              {below}
+            </div>
+          ) : (
+            line
+          )}
         </div>
       )
     }
@@ -183,6 +223,7 @@ function StackItem({ item, props, row, laid, onChange }: { item: ParamDef; props
       <label className="field">
         <span>{label}</span>
         <Select aria-label={label} value={String(value)} onChange={(chosen) => chosen && onChange(chosen)} options={options.map((option) => ({ value: option.value, label: t(option.label) }))} />
+        {children}
       </label>
     )
   }
@@ -191,6 +232,7 @@ function StackItem({ item, props, row, laid, onChange }: { item: ParamDef; props
       <div className="field">
         <span>{label}</span>
         <YesNo value={value === true} label={label} onChange={onChange} />
+        {children}
       </div>
     )
   }

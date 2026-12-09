@@ -1,5 +1,6 @@
 import type { ElevationItem, ElevationSide, Node, NodeOf, ResizeFrame, SceneItem, Snap, Vec2 } from '@opencalque/core'
 import { cancel, useStore, type View } from '../store'
+import { letDropGo } from '../actions/mosaic'
 import type { AngleMark, Overlay, SizeLabel } from './draw'
 import type { Gesture, GestureOf, Keys, PointerAt } from './gesture'
 
@@ -147,6 +148,7 @@ export function syncStep(c: Canvas): void {
 /** Abandons the gesture in progress. */
 export function reset(c: Canvas): void {
   cancel()
+  letDropGo()
   c.tracked = { tool: get().tool, points: [], lines: [], resting: null }
   if (get().axisLock) useStore.setState({ axisLock: null })
   if (get().wallFace) useStore.setState({ wallFace: null })

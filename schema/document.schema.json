@@ -2675,7 +2675,7 @@
                     "maximum": 100
                   },
                   "fit": {
-                    "description": "For a picture: 'fill' (the default) covers its cell, the picture cropped to it (\"crop\"); 'fit' shows all of it, as large as the cell holds. A 3D view always takes the shape of its cell; an elevation or a section is drawn whole, at the largest round scale its cell holds.",
+                    "description": "For a picture: 'fill' (the default) covers its cell, the picture cropped to it (\"crop\"); 'fit' shows all of it, as large as the cell holds. A 3D view always takes the shape of its cell; an elevation, a section or a plan view is drawn whole, as large as its cell holds.",
                     "type": "string",
                     "enum": [
                       "fill",
@@ -3222,7 +3222,7 @@
                     "maximum": 100
                   },
                   "fit": {
-                    "description": "For a picture: 'fill' (the default) covers its cell, the picture cropped to it (\"crop\"); 'fit' shows all of it, as large as the cell holds. A 3D view always takes the shape of its cell; an elevation or a section is drawn whole, at the largest round scale its cell holds.",
+                    "description": "For a picture: 'fill' (the default) covers its cell, the picture cropped to it (\"crop\"); 'fit' shows all of it, as large as the cell holds. A 3D view always takes the shape of its cell; an elevation, a section or a plan view is drawn whole, as large as its cell holds.",
                     "type": "string",
                     "enum": [
                       "fill",
@@ -3506,7 +3506,7 @@
                     "maximum": 100
                   },
                   "fit": {
-                    "description": "For a picture: 'fill' (the default) covers its cell, the picture cropped to it (\"crop\"); 'fit' shows all of it, as large as the cell holds. A 3D view always takes the shape of its cell; an elevation or a section is drawn whole, at the largest round scale its cell holds.",
+                    "description": "For a picture: 'fill' (the default) covers its cell, the picture cropped to it (\"crop\"); 'fit' shows all of it, as large as the cell holds. A 3D view always takes the shape of its cell; an elevation, a section or a plan view is drawn whole, as large as its cell holds.",
                     "type": "string",
                     "enum": [
                       "fill",
@@ -7852,7 +7852,7 @@
                     "maximum": 100
                   },
                   "fit": {
-                    "description": "For a picture: 'fill' (the default) covers its cell, the picture cropped to it (\"crop\"); 'fit' shows all of it, as large as the cell holds. A 3D view always takes the shape of its cell; an elevation or a section is drawn whole, at the largest round scale its cell holds.",
+                    "description": "For a picture: 'fill' (the default) covers its cell, the picture cropped to it (\"crop\"); 'fit' shows all of it, as large as the cell holds. A 3D view always takes the shape of its cell; an elevation, a section or a plan view is drawn whole, as large as its cell holds.",
                     "type": "string",
                     "enum": [
                       "fill",

@@ -156,7 +156,7 @@ const cell = z
     fit: z
       .enum(['fill', 'fit'])
       .optional()
-      .describe("For a picture: 'fill' (the default) covers its cell, the picture cropped to it (\"crop\"); 'fit' shows all of it, as large as the cell holds. A 3D view always takes the shape of its cell; an elevation or a section is drawn whole, at the largest round scale its cell holds."),
+      .describe("For a picture: 'fill' (the default) covers its cell, the picture cropped to it (\"crop\"); 'fit' shows all of it, as large as the cell holds. A 3D view always takes the shape of its cell; an elevation, a section or a plan view is drawn whole, as large as its cell holds."),
   })
   .optional()
   .describe('Its place in the mosaic that holds it (its parent, a "mosaic"): where it is, how many columns and rows it covers, and how it fits there. Kept, and unused, out of a mosaic.')

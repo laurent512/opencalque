@@ -1,3 +1,4 @@
+import { goIntoViewAt } from '../../navigation'
 import {
   add,
   elevationEdges,
@@ -62,13 +63,13 @@ import {
   type Document,
   type Op,
   type Vec2,
-  mosaicMoveOps,
   framingOps,
   pictureExtent,
   planViewFrame,
   planViewHandles,
 } from '@opencalque/core'
 import { flipOpening } from '../../actions/walls'
+import { dropOnMosaics, mosaicDragOps } from '../../actions/mosaic'
 import { registry } from '../../extensions'
 import { msg, t } from '../../i18n'
 import { usePrefs } from '../../prefs'
@@ -317,8 +318,12 @@ export const selectDown: Press = (c, e, at, world) => {
     if (!hit.node.fixed) c.gesture = { kind: 'handle', node: hit.node, index: 0 }
     return
   }
+  // Selected alone already, an elevation or a plan view pressed in its picture is gone into at the
+  // click, what it shows there selected, as a double-click does from further out; a drag still moves it.
+  const view = hit.node.type === 'elevation' || hit.node.type === 'planview' ? hit.node : null
+  const enters = view && !adding && !hit.foreign && hit.id === view.id && s.selection.length === 1 && s.selection[0] === hit.id ? view : undefined
   // A paper moves alone, over the drawing: that is how a sheet is put where it frames what it should.
-  if (ids.includes(hit.id)) c.gesture = { kind: 'press', at, start: world, nodes: ids.map((id) => s.doc.nodes[id]) }
+  if (ids.includes(hit.id)) c.gesture = { kind: 'press', at, start: world, nodes: ids.map((id) => s.doc.nodes[id]), ...(enters ? { enters } : {}) }
 }
 
 export const pressMove: Move<'press'> = (c, g, _e, at) => {
@@ -331,17 +336,17 @@ export const pressMove: Move<'press'> = (c, g, _e, at) => {
 
 export const moveMove: Move<'move'> = (c, g, e, _at, world, out) => {
   const s = get()
-  // Pictures and views over a mosaic take the place under the pointer in it, the others making
-  // room as they go; dragged off the one they were in, they leave it (`mosaicMoveOps`).
-  const placed = mosaicMoveOps(s.base ?? s.doc, g.nodes, world, sub(world, g.start), registry)
-  if (placed) {
-    out.previewed = preview(placed)
-    return
-  }
   // A room's name is a label: put where it reads well, by neither the grid nor what is around it.
   const label = g.nodes.every((node) => node.type === 'room')
   const step = e.altKey || label || !usePrefs.getState().snapToGrid ? 0.001 : gridStep(s.view.zoom, s.doc.settings?.grid)
   let d = { x: Math.round((world.x - g.start.x) / step) * step, y: Math.round((world.y - g.start.y) / step) * step }
+  // Pictures and views over a mosaic, or off the one they were in, go in it or leave it once let go:
+  // till then the cells they would take are shown, and nothing of the mosaic moves (`mosaicDragOps`).
+  const placed = mosaicDragOps(s.base ?? s.doc, g.nodes, world, d)
+  if (placed) {
+    out.previewed = preview(placed)
+    return
+  }
   // A single door or window slides along walls instead of moving freely.
   const only = g.nodes.length === 1 ? g.nodes[0] : null
   const span = only && !e.altKey ? openingSpan(only, registry) : null
@@ -970,7 +975,16 @@ export const pressUp: Release<'press'> = (c, g) => {
   if (g.beside) select([])
   if (g.picks) select([g.picks])
   c.gesture = { kind: 'idle' }
+  if (g.enters) {
+    enteredAt = performance.now()
+    goIntoViewAt(g.enters, g.start)
+  }
 }
+
+/** When a click last went into a view: the double-click it ends goes no further (`enteredJustNow`). */
+let enteredAt = -Infinity
+/** Whether a click has just gone into a view, so that the double-click it was the second click of does nothing more. */
+export const enteredJustNow = (): boolean => performance.now() - enteredAt < 800
 
 /** Ends any drag of the select tool: what it previewed becomes one step to undo. */
 export function dragUp(c: Canvas): void {
@@ -982,6 +996,8 @@ export function dragUp(c: Canvas): void {
   if (s.wallFace) useStore.setState({ wallFace: null })
   // The points rested on were for this drag; the next starts afresh.
   c.tracked = { tool: s.tool, points: [], lines: [], resting: null }
+  // Let go over a mosaic or off one, they go in it or leave it only now.
+  dropOnMosaics()
   commit()
   c.gesture = { kind: 'idle' }
   c.setOverlay({})

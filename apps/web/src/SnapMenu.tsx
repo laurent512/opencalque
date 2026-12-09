@@ -42,6 +42,9 @@ const ROWS: ({ command: string; icon: LucideIcon; kind?: boolean; last?: boolean
   { command: 'view.toggleOrtho', icon: Ortho, last: true },
 ]
 
+/** The same lines as commands, null where the list is set apart, for the menus of the system's menu bar (`nativeMenu.ts`). */
+export const SNAP_COMMANDS: (string | null)[] = ROWS.flatMap((row) => (row === null ? [null] : row.last ? [null, row.command] : [row.command]))
+
 /**
  * What the pointer holds to, each ticked while on; what is ticked leaves the list open, to tick
  * more. The kinds of object snap are faint while snapping to objects is off: ticking one turns it on.

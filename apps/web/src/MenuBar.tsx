@@ -9,19 +9,24 @@ import { EditableText } from './ui'
 import { useUpdate } from './updates'
 import { Logo } from './Welcome'
 import { useWindows } from './windows'
-import { SnapList } from './SnapMenu'
+import { SNAP_COMMANDS, SnapList } from './SnapMenu'
+import { platform } from './platform'
 
-/** A menu inside a menu: its title, and what lists what it holds (its lines switch things on and off, and leave it open). */
-interface Submenu {
+/**
+ * A menu inside a menu: its title, and what lists what it holds (its lines switch things on and
+ * off, and leave it open); `commands` are those lines, for the system's menu bar (`nativeMenu.ts`).
+ */
+export interface Submenu {
   title: string
   list: () => React.ReactNode
+  commands: (string | null)[]
 }
 
 /**
  * What each menu holds: command ids, null for a separator, "@Category" for every command of a
  * category (used for the lists that depend on the drawing and on extensions), or a submenu.
  */
-const MENUS: [string, (string | null | Submenu)[]][] = [
+export const MENUS: [string, (string | null | Submenu)[]][] = [
   [msg('File'), ['file.new', 'file.open', 'file.save', 'file.saveAs', 'file.autosave', 'file.backups', null, 'file.import', 'file.export', null, 'file.drawingSettings', 'tool.calibrate']],
   [msg('Edit'), ['edit.undo', 'edit.redo', null, 'edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.delete', null, 'edit.selectAll', 'edit.selectSimilar', 'edit.selectSameType', 'edit.selectSameLayer', 'edit.selectSameMaterial', 'edit.deselect']],
   // What is done to the selection as an object, as against editing in general: arranging, transforming, modifying.
@@ -33,7 +38,7 @@ const MENUS: [string, (string | null | Submenu)[]][] = [
     msg('Object'),
     ['edit.group', 'edit.ungroup', 'mosaic.make', 'mosaic.arrange', null, 'shape.close', 'shape.open', 'shape.curve', 'shape.straighten', 'shape.join', 'shape.explode', null, 'wall.split', 'wall.extend', 'wall.trim', 'wall.dimension', 'wall.roof', 'opening.number', null, 'tool.connect', null, 'modifier.crop', 'modifier.array', null, 'component.create', 'component.vectorize'],
   ],
-  [msg('View'), ['view.zoomToFit', 'view.zoomIn', 'view.zoomOut', null, 'view.toggleGrid', 'view.toggleClearances', { title: msg('Snapping'), list: SnapList }, null, '@Panels', null, 'view.toggleTheme', 'view.resetLayout']],
+  [msg('View'), ['view.zoomToFit', 'view.zoomIn', 'view.zoomOut', null, 'view.toggleGrid', 'view.toggleClearances', { title: msg('Snapping'), list: SnapList, commands: SNAP_COMMANDS }, null, '@Panels', null, 'view.toggleTheme', 'view.resetLayout']],
   // There is no Insert or Tools menu: the toolbar holds the tools and the object library, and pages
   // and layers are added from their panels. Every command stays in the command list (Ctrl+K). The
   // Connect tool, used now and then, is in the Object menu and the right-click menu of a switch or
@@ -63,9 +68,9 @@ function UpdateNote() {
   return null
 }
 
-type Item = Command | Submenu | null
+export type Item = Command | Submenu | null
 
-function items(entries: (string | null | Submenu)[], commands: Command[]): Item[] {
+export function items(entries: (string | null | Submenu)[], commands: Command[]): Item[] {
   const out: Item[] = []
   for (const entry of entries) {
     if (entry === null) out.push(null)
@@ -113,7 +118,8 @@ export function MenuBar() {
         <Logo size={16} />
         OpenCalque
       </strong>
-      {MENUS.map(([title, entries]) => (
+      {/* On macOS the menus are in the system's menu bar, About in the app's menu there (`nativeMenu.ts`). */}
+      {!platform.nativeMenu && MENUS.map(([title, entries]) => (
         <div key={title} className="menu">
           <button
             className={`menubar-item${open === title ? ' open' : ''}`}
@@ -163,9 +169,11 @@ export function MenuBar() {
         </div>
       ))}
       {/* Not a menu: the one thing behind it is the window that says what this is and what is new. */}
-      <button className="menubar-item" onClick={() => useWindows.setState({ aboutOpen: true })}>
-        {t('About')}
-      </button>
+      {!platform.nativeMenu && (
+        <button className="menubar-item" onClick={() => useWindows.setState({ aboutOpen: true })}>
+          {t('About')}
+        </button>
+      )}
       <div className="menubar-name">
         <EditableText value={name} onChange={(next) => apply([{ op: 'set_document', name: next }])} />
         {dirty && <span className="faint" title={autosaves(file) ? t('Saving…') : t('Unsaved changes')}>●</span>}

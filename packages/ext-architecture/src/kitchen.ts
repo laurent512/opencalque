@@ -1,5 +1,5 @@
 import { roundCorners, rowsOf, type KindSolid, type ParamDef, type ParametricKind, type ParamRow, type Primitive, type Vec2 } from '@opencalque/core'
-import { boxSide, door, doors as doorFronts, frontsOf, FRONTS, frontWindows, gripOf, GRIPS, PLINTH, rect, unitFront, unitSide, WORKTOP, WORKTOP_RUN, worktopStrip, type Grip, type Handle } from './fronts'
+import { boxSide, door, doors as doorFronts, frontsOf, FRONTS, frontWindows, gripOf, GRIPS, handleHeightOf, PLINTH, rect, unitFront, unitSide, WORKTOP, WORKTOP_RUN, worktopStrip, type Grip, type Handle } from './fronts'
 import { HOB_SECTIONS, isFiller, isShared, laidSections, LOW_CHOSEN, LOW_SECTIONS, lowPresetSections, MIN_SECTION, moveSectionLine, ownHeight, ownSections, sectionFronts, sectionLines, sectionList, sectionSolids, SINK_SECTIONS, TALL_SECTIONS, TALL_USUAL } from './sections'
 import { atLeast, circle, clamp, count, DEPTH, HEIGHT, line, MAX_BOWLS, outline, pt, roundBox, sizedBox, THIN, WIDTH } from './shared'
 import { bodyDepth, box, cabinetSolids, disc, unitSolids } from './solids'
@@ -140,7 +140,7 @@ const MAX_DOORS = 8
 const ABOVE = [6, 4]
 /** Whether a wall cabinet goes up to the ceiling: as high as the wall behind it (`heightIn`). */
 const CEILING: ParamDef = { key: 'ceiling', label: 'Up to the ceiling', type: 'boolean', default: false }
-/** What the handles of a unit's fronts are (`Grip`): a bar, a knob, or none. */
+/** What the handles of a wall cabinet's doors are (`Grip`): a bar, a knob, or none. A unit of sections has none of its own: each section says its own (`rowGrip`). */
 const HANDLES = (group?: string): ParamDef => ({ key: 'handles', label: 'Handles', type: 'string', default: 'Bar', options: GRIPS, segmented: true, ...(group ? { group } : {}) })
 
 /**
@@ -345,7 +345,6 @@ export const baseUnit: ParametricKind = {
     { key: 'inset', label: 'Offset', type: 'number', default: 50, unit: 'length', group: 'Top', under: 'top', shown: (props) => topOf(props) !== 'Nothing' && props.align !== 'Centre' },
     FRONTS_PARAM,
     BASE_SECTIONS,
-    { ...HANDLES('Fronts'), shown: (props) => !worktopAlone(props) },
     // What its Fronts stands for is drawn with them; each section says its own once they are its own,
     // and editors show them there (`emptyAs` carries them into the sections).
     { ...DOORS(1), shown: never },
@@ -401,12 +400,12 @@ export const baseUnit: ParametricKind = {
   },
   front: (props) => {
     const { width, height, fronts, doors, drawers, worktop, hinge } = props
-    const [w, h, on, grip] = [atLeast(1, width), atLeast(PLINTH + 50, height), worktop !== false, gripOf(props)]
+    const [w, h, on] = [atLeast(1, width), atLeast(PLINTH + 50, height), worktop !== false]
     // Its sections of its own, each door as many leaves as it says (none: as many as the unit), hinged
-    // as it says; else what its Fronts says. Their handles as it says.
+    // as it says, its handles of the kind and as high as it says; else what its Fronts says, with bars.
     const drawn = ownSections(props)
-      ? () => sectionFronts(laidSections(rowsOf(BASE_SECTIONS, props), baseTop(props)), w, grip, (y0, y1, row) => doorFronts(0, w, y0, y1, Number(row.leaves) > 0 ? count(Number(row.leaves)) : doors, String(row.hinge ?? hinge), grip))
-      : (y0: number, y1: number) => frontsOf(fronts, 0, w, y0, y1, doors, drawers, hinge, grip)
+      ? () => sectionFronts(laidSections(rowsOf(BASE_SECTIONS, props), baseTop(props)), w, (y0, y1, row, grip) => doorFronts(0, w, y0, y1, Number(row.leaves) > 0 ? count(Number(row.leaves)) : doors, String(row.hinge ?? hinge), grip, handleHeightOf(row.handle)))
+      : (y0: number, y1: number) => frontsOf(fronts, 0, w, y0, y1, doors, drawers, hinge)
     const prims = worktopAlone(props) ? [worktopStrip(0, -h + WORKTOP, w, -h)] : unitFront(w, h, on, drawn)
     const top = topOf(props)
     // A sink's tap standing over the worktop where the plan has it; a hob's glass on it.
@@ -530,7 +529,6 @@ export const tallUnit: ParametricKind = {
     // Contents stands for its sections until it has its own, then says Custom; chosen again, it gives them back.
     { key: 'contents', label: 'Contents', type: 'string', default: 'Oven and microwave', options: ['Oven and microwave', 'Oven', 'Fridge', 'Doors'], presets: 'sections' },
     sectionList(TALL_SECTIONS, TALL_USUAL, ({ height }) => atLeast(PLINTH + 100, height), ({ contents }) => presetSections(contents)),
-    HANDLES(),
   ],
   box: sizedBox('width', 'depth', MIN_UNIT),
   mount: { on: 'floor', standOff: OFF_THE_WALL },
@@ -563,7 +561,7 @@ export const tallUnit: ParametricKind = {
     const w = atLeast(1, props.width)
     const h = atLeast(PLINTH + 100, props.height)
     const laid = laidSections(sectionsOf(props), h)
-    return [rect(0, 0, w, -h), line([pt(0, -PLINTH), pt(w, -PLINTH)], THIN), ...sectionFronts(laid, w, gripOf(props))]
+    return [rect(0, 0, w, -h), line([pt(0, -PLINTH), pt(w, -PLINTH)], THIN), ...sectionFronts(laid, w)]
   },
   side: ({ depth, height }) => unitSide(atLeast(1, depth), atLeast(PLINTH + 100, height), false),
   // In 3D, its body over its plinth, an open niche set into it between its sides.

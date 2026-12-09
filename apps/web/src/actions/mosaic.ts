@@ -1,7 +1,8 @@
-import { autoMosaicOps, isMosaicPiece, mosaicMoveOps, mosaicOfOps, moveOps, wallFollowOps, type Document, type Node, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
+import { create } from 'zustand'
+import { autoMosaicOps, boundsOf, isMosaicPiece, mosaicDropOf, mosaicOfOps, moveOps, nodePrimitives, wallFollowOps, type Bounds, type Box, type Document, type Node, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
 import { registry } from '../extensions'
 import { t } from '../i18n'
-import { apply, select, useStore } from '../store'
+import { apply, preview, select, useStore } from '../store'
 import { guarded } from './common'
 
 /*
@@ -79,10 +80,65 @@ export function worldAtClient(clientX: number, clientY: number): Vec2 {
 }
 
 /**
- * Things dragged `d` with the pointer at `p`, as a drag on the canvas moves them: pictures and views
- * over a mosaic go in it at the place under the pointer, or out of the one they leave
- * (`mosaicMoveOps`); else they move, and the walls joined to those moved stretch to stay joined.
+ * What a drag of pictures and views over a mosaic, or out of one, shows while it lasts (`mosaicDropOf`):
+ * the cells of the mosaic they would go in, as it would be laid out, theirs among them; and the
+ * boxes of those already in a mosaic, which stay in their cells until they are let go, moved where
+ * the drag takes them. The canvas draws it over the drawing.
  */
+export interface MosaicDropShown {
+  cells: Box[]
+  targets: Box[]
+  ghosts: Bounds[]
+}
+
+export const useMosaicDrop = create<{ shown: MosaicDropShown | null }>(() => ({ shown: null }))
+
+/** What letting go of the drag in progress does to mosaics (`mosaicDropOf`), done only then (`dropOnMosaics`). */
+let dropping: Op[] | null = null
+
+/** Where a piece of a mosaic is drawn, worked out once for each node a drag starts from. */
+const drawnBoxes = new WeakMap<Node, Bounds | null>()
+function drawnBox(doc: Document, node: Node): Bounds | null {
+  if (!drawnBoxes.has(node)) drawnBoxes.set(node, boundsOf(nodePrimitives(node, { doc, registry, depth: 0 }).filter((p) => !p.screen && !p.aside)))
+  return drawnBoxes.get(node) ?? null
+}
+
+/**
+ * Pictures and views dragged `d` with the pointer at `p`, over a mosaic or out of the one they are
+ * in: nothing of the mosaic moves until they are let go. Those that come from outside follow the
+ * pointer; those in a mosaic stay in their cells, their boxes shown where they are taken, and the
+ * cells they would take are shown (`useMosaicDrop`). Null when no mosaic is concerned: they are then
+ * moved as anything is.
+ */
+export function mosaicDragOps(before: Document, nodes: Node[], p: Vec2, d: Vec2): Op[] | null {
+  const drop = mosaicDropOf(before, nodes, p, d, registry)
+  if (!drop) {
+    letDropGo()
+    return null
+  }
+  dropping = drop.ops
+  const held = new Set(nodes.filter((node) => mosaicOf(before, node.id) !== null).map((node) => node.id))
+  const ghosts = nodes.flatMap((node) => {
+    const box = held.has(node.id) ? drawnBox(before, node) : null
+    return box ? [{ minX: box.minX + d.x, minY: box.minY + d.y, maxX: box.maxX + d.x, maxY: box.maxY + d.y }] : []
+  })
+  useMosaicDrop.setState({ shown: { cells: drop.cells, targets: drop.targets, ghosts } })
+  return nodes.flatMap((node) => (held.has(node.id) ? [] : moveOps(before, node, d)))
+}
+
+/** Things dragged `d` with the pointer at `p`: over a mosaic or out of one, as `mosaicDragOps` says; else moved, the walls joined to them stretching to stay joined. */
 export function draggedOps(before: Document, nodes: Node[], p: Vec2, d: Vec2): Op[] {
-  return mosaicMoveOps(before, nodes, p, d, registry) ?? [...nodes.flatMap((node) => moveOps(before, node, d)), ...wallFollowOps(before, nodes, d, registry)]
+  return mosaicDragOps(before, nodes, p, d) ?? [...nodes.flatMap((node) => moveOps(before, node, d)), ...wallFollowOps(before, nodes, d, registry)]
+}
+
+/** A drag let go: what it does to mosaics is done now, as what it previews, before the step is committed. */
+export function dropOnMosaics(): void {
+  if (dropping) preview(dropping)
+  letDropGo()
+}
+
+/** A drag over: nothing more is shown of what it would do to mosaics, nor done when the step is committed. */
+export function letDropGo(): void {
+  dropping = null
+  if (useMosaicDrop.getState().shown) useMosaicDrop.setState({ shown: null })
 }

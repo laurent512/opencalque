@@ -1355,16 +1355,14 @@ test('selects the socket of the plan by double-clicking it in an elevation, and 
   expect((await saved(page)).find((n) => n.type === 'parametric')).toMatchObject({ x: 2000, y: 100 })
   await page.keyboard.press('Control+z')
   expect(await elevation()).toMatchObject({ x: 0, y: 6000 })
-  // A click takes the view, and so does the next: outside, a view is a picture. A double-click goes
-  // into it, with what it shows there selected.
+  // A click takes the view: outside, a view is a picture. Selected, the next click goes into it, with
+  // what it shows there selected.
   await page.keyboard.press('Escape')
   await page.mouse.click(x, y)
   await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveText(/North/)
+  await expect(page.locator('.breadcrumb', { hasText: 'North' })).toHaveCount(0)
   await page.waitForTimeout(600)
   await page.mouse.click(x, y)
-  await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveText(/North/)
-  await page.waitForTimeout(600)
-  await page.mouse.dblclick(x, y)
   // Inside the view, Structure lists what the view holds: what it shows of the plan, picked, is in Properties.
   await expect(page.locator('.breadcrumb')).toContainText('North')
   await expect(field(page, 'Height above floor')).toHaveValue('300')

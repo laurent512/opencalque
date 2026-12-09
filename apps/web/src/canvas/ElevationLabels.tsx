@@ -7,7 +7,7 @@ import { commit, preview, select, useStore } from '../store'
 import { labelOf } from '../ui'
 import { sceneOf } from '../scenes'
 import { comeOutOfView, editComponent, goIntoView, intoView } from '../navigation'
-import { draggedOps, holderSelected, mosaicOf, mosaicOpen, worldAtClient } from '../actions/mosaic'
+import { draggedOps, dropOnMosaics, holderSelected, mosaicOf, mosaicOpen, worldAtClient } from '../actions/mosaic'
 
 /*
  * The elevations and sections of the page, each with a label as a 3D view has (ARCHITECTURE §10,
@@ -141,6 +141,8 @@ function Label(props: { node: Labelled; taken: string; box: Bounds; at: { left: 
       target.removeEventListener('pointermove', move)
       target.removeEventListener('pointerup', up)
       target.removeEventListener('pointercancel', up)
+      // Let go over a mosaic or off one, it goes in it or leaves it only now (`dropOnMosaics`).
+      dropOnMosaics()
       commit()
       if (!moved) clicked?.()
     }

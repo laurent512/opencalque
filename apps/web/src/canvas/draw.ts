@@ -200,6 +200,12 @@ export interface Overlay {
   hovered?: { thing: SceneItem; turned?: Vec2[]; group?: { id: string; bounds: Bounds | null } }
   /** What the connect tool marks as left unconnected: the boxes of the lights that nothing controls. */
   loose?: Bounds[]
+  /**
+   * Pictures and views dragged over a mosaic or out of one (`useMosaicDrop`): the cells of the mosaic
+   * as it would be laid out, theirs lit, and the boxes of those taken out of their cells, where the
+   * drag has them. Nothing of the mosaic moves until they are let go.
+   */
+  mosaicDrop?: { cells: { x: number; y: number; width: number; height: number }[]; targets: { x: number; y: number; width: number; height: number }[]; ghosts: Bounds[] } | null
   /** What the trim tool would take away: the stretch of a wall or a line, along its line, and how wide to show it in pixels (a wall's thickness). */
   trim?: { piece: Vec2[]; width: number }
   /** Temporary dimensions of the one object selected: each line, and its length in a box on screen (`clearanceLabel`). */
@@ -1761,6 +1767,27 @@ export function drawScene(
       ctx.textBaseline = 'alphabetic'
       ctx.lineWidth = 1.5
     }
+  }
+  if (overlay.mosaicDrop) {
+    const rect = (box: { x: number; y: number; width: number; height: number }) => {
+      const [p, q] = [toScreen({ x: box.x, y: box.y }), toScreen({ x: box.x + box.width, y: box.y + box.height })]
+      return [p.x, p.y, q.x - p.x, q.y - p.y] as const
+    }
+    ctx.strokeStyle = ACCENT
+    ctx.lineWidth = 1
+    ctx.setLineDash([4, 3])
+    for (const cell of overlay.mosaicDrop.cells) ctx.strokeRect(...rect(cell))
+    ctx.setLineDash([])
+    ctx.fillStyle = 'rgba(13, 153, 255, 0.12)'
+    ctx.lineWidth = 2
+    for (const cell of overlay.mosaicDrop.targets) {
+      ctx.fillRect(...rect(cell))
+      ctx.strokeRect(...rect(cell))
+    }
+    ctx.lineWidth = 1.5
+    ctx.setLineDash([6, 4])
+    for (const box of overlay.mosaicDrop.ghosts) ctx.strokeRect(...rect({ x: box.minX, y: box.minY, width: box.maxX - box.minX, height: box.maxY - box.minY }))
+    ctx.setLineDash([])
   }
   if (overlay.loose) {
     ctx.setLineDash([4, 3])

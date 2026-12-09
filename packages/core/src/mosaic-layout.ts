@@ -7,7 +7,6 @@ import { newId, rootOf } from './document'
 import type { Vec2 } from './geometry'
 import { covers, gridPlaceAt, isMosaicPiece, mosaicAt, mosaicColumns, mosaicRows, mosaicLayout, mosaicLayoutOf, mosaicPieces, placeSpans, spanOf, type Box, type GridPlace, type Mosaic, type MosaicPiece, type Span } from './mosaic'
 import { applyOps, type NodeInput, type Op } from './ops'
-import { roundPaperScale, sheetScaleAt, US_SCALES } from './papers'
 import { span } from './perf'
 import type { Registry } from './registry'
 import { MOSAIC_MAX_COLUMNS, MOSAIC_MAX_SPAN, type Document, type Node, type NodeOf } from './schema'
@@ -16,8 +15,9 @@ import { MOSAIC_MAX_COLUMNS, MOSAIC_MAX_SPAN, type Document, type Node, type Nod
  * Where each piece of a mosaic is drawn, from its cell (`mosaic.ts`): a picture fills its cell,
  * cropped to it about the middle of what it showed (`crop`), or fits in it whole; a viewpoint's
  * view takes the shape of its cell (`frame`); an elevation, a section or a plan view is drawn whole in the
- * middle of its cell at the largest round scale it holds, read against the sheet the mosaic is
- * on, as a view's scale is in Properties (1:50 on a sheet at 1:100). The mosaic is laid out again
+ * middle of its cell, as large as the cell holds: it fills it one way. Rounded down to a scale
+ * drawings are made at, it left as much as a quarter of its cell empty, beside 3D views that filled
+ * theirs (the owner's choice). The mosaic is laid out again
  * whenever it or what it holds changes (`mosaicFollowOps`, in `applyEdit`), so nothing else has
  * to see to it.
  */
@@ -73,9 +73,6 @@ function cameraPatch(cell: Box): Record<string, unknown> {
   return { frame: { x: tidy(cell.x), y: tidy(cell.y), width: tidy(cell.width), height: tidy(cell.height) } }
 }
 
-/** The round scales a view is drawn at, as the N of 1:N. */
-const ROUND_SCALES = [1, 2, 5, 10, 20, 25, 50, 75, 100, 150, 200, 250, 500, 1000, 2000, 2500, 5000, 10000]
-
 /** What an elevation draws, printed, at scale 1 with its (x, y) at the origin: its box there, null when it draws nothing. A plan view, its frame. */
 function viewExtent(doc: Document, view: NodeOf<'elevation'> | NodeOf<'planview'>, registry: Registry) {
   if (view.type === 'planview') return { minX: 0, minY: 0, maxX: view.area.width, maxY: view.area.height }
@@ -86,19 +83,13 @@ function viewExtent(doc: Document, view: NodeOf<'elevation'> | NodeOf<'planview'
   return { minX: (box.minX - view.x) / s, minY: (box.minY - view.y) / s, maxX: (box.maxX - view.x) / s, maxY: (box.maxY - view.y) / s }
 }
 
-/** An elevation or a section in a cell: whole, at the largest round scale its cell holds on the sheet under the mosaic, in its middle. */
-function viewPatch(doc: Document, mosaic: Mosaic, view: NodeOf<'elevation'> | NodeOf<'planview'>, cell: Box, registry: Registry): Record<string, unknown> {
+/** An elevation, a section or a plan view in a cell: whole, as large as its cell holds, in its middle. */
+function viewPatch(doc: Document, view: NodeOf<'elevation'> | NodeOf<'planview'>, cell: Box, registry: Registry): Record<string, unknown> {
   const extent = viewExtent(doc, view, registry)
   if (!extent) return {}
   const [width, height] = [extent.maxX - extent.minX, extent.maxY - extent.minY]
   const most = Math.min(width > 0 ? cell.width / width : Infinity, height > 0 ? cell.height / height : Infinity)
-  let scale = Number.isFinite(most) ? most : 1
-  // Rounded down to a scale a drawing is made at, against the sheet's: on a US sheet, one of its own.
-  const sheet = sheetScaleAt(doc, mosaic.parent, { x: mosaic.x + mosaic.width / 2, y: mosaic.y + mosaic.height / 2 })
-  const us = (US_SCALES as readonly number[]).includes(sheet) && roundPaperScale(sheet) !== sheet
-  const round = (us ? [...US_SCALES] : ROUND_SCALES).find((n) => n >= (sheet / scale) * (1 - 1e-9))
-  if (round !== undefined) scale = sheet / round
-  scale = Math.min(20, Math.max(0.05, scale))
+  const scale = Math.min(20, Math.max(0.05, Number.isFinite(most) ? most : 1))
   const x = cell.x + (cell.width - width * scale) / 2 - extent.minX * scale
   const y = cell.y + (cell.height - height * scale) / 2 - extent.minY * scale
   return { x: tidy(x), y: tidy(y), scale: Math.abs(scale - 1) < 1e-9 ? null : tidy(scale * 1e6) / 1e6 }
@@ -108,7 +99,7 @@ function viewPatch(doc: Document, mosaic: Mosaic, view: NodeOf<'elevation'> | No
 export function piecePatch(doc: Document, mosaic: Mosaic, piece: MosaicPiece, cell: Box, registry: Registry): Record<string, unknown> {
   if (piece.type === 'image') return imagePatch(doc, piece, cell)
   if (piece.type === 'camera') return cameraPatch(cell)
-  return viewPatch(doc, mosaic, piece, cell, registry)
+  return viewPatch(doc, piece, cell, registry)
 }
 
 /** The operations that put each piece of a mosaic where its cell is; none for what is there already. */
@@ -342,6 +333,33 @@ export function mosaicMoveOps(doc: Document, nodes: Node[], p: Vec2, d: Vec2, re
   // Out of it, they keep no place on its grid.
   const placeless = nodes.filter(isMosaicPiece).flatMap((node) => (node.cell?.column !== undefined || node.cell?.row !== undefined ? cellOps(node, spanOf(node, MOSAIC_MAX_COLUMNS), null) : []))
   return [...placeInOps(doc, ids, from.parent, { id: from.id, after: true }, registry), ...moved.flatMap((node) => moveOps(doc, node, d)), ...whole, ...placeless]
+}
+
+/**
+ * What a drag of pictures and views would do to mosaics, were they let go now: `ops`, those of
+ * `mosaicMoveOps`, and the mosaic they would go in as it would then be laid out, the cell of each
+ * of its pieces (`cells`, a row more when one is needed) and theirs (`targets`). The editor shows
+ * that while the drag lasts and does it once, when they are let go: done at every movement of the
+ * pointer, the mosaic was laid out again each time, a row added and taken away, every piece
+ * changing its size and place under the pointer. Null where `mosaicMoveOps` has nothing to do.
+ */
+export interface MosaicDrop {
+  ops: Op[]
+  cells: Box[]
+  targets: Box[]
+}
+
+export function mosaicDropOf(doc: Document, nodes: Node[], p: Vec2, d: Vec2, registry: Registry): MosaicDrop | null {
+  const ops = mosaicMoveOps(doc, nodes, p, d, registry)
+  if (!ops) return null
+  const root = rootOf(doc, nodes[0].parent)
+  const into = root ? mosaicAt(doc, root.id, p) : null
+  const after = into ? applyOps(doc, ops) : null
+  const mosaic = into && after ? after.nodes[into.id] : undefined
+  if (mosaic?.type !== 'mosaic') return { ops, cells: [], targets: [] }
+  const { cells, pieces } = mosaicLayoutOf(after!, mosaic)
+  const moving = new Set(nodes.map((node) => node.id))
+  return { ops, cells, targets: cells.filter((_, i) => moving.has(pieces[i].id)) }
 }
 
 /** The whole of a picture in a mosaic, where its cell (its box) shows the part `crop` says: the box it would fill uncropped. */

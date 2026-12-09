@@ -14,9 +14,10 @@ export type Gesture =
   /**
    * With `beside`, the press was on no object but inside the box around the selection: released
    * without moving, it lets the selection go. With `picks`, it was on an object not selected inside
-   * that box: dragged, the selection moves; released without moving, that object is selected.
+   * that box: dragged, the selection moves; released without moving, that object is selected. With
+   * `enters`, it was in the picture of the view selected alone: released without moving, it goes into it.
    */
-  | { kind: 'press'; at: Vec2; start: Vec2; nodes: Node[]; beside?: boolean; picks?: string }
+  | { kind: 'press'; at: Vec2; start: Vec2; nodes: Node[]; beside?: boolean; picks?: string; enters?: NodeOf<'elevation'> | NodeOf<'planview'> }
   /** The connect tool has taken a switch (or a light): the next clicks link it to what it controls (or what controls it). */
   | { kind: 'connect'; from: string }
   /** The tag tool has taken the door or window `of`: its tag follows the pointer until a click puts it down. */

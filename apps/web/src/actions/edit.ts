@@ -38,12 +38,22 @@ import {
   type Node,
   type Op,
   replaceWithOps,
-  lookedAt, madeLikeWall } from '@opencalque/core'
+  lookedAt, madeLikeWall,
+  elevationItemIn,
+  elevationMovePatch,
+  lineOf,
+  norm,
+  sub,
+  viewInside,
+  viewScale,
+  type Document,
+  type NodeOf,
+} from '@opencalque/core'
 import { zoomToFit } from './view'
 import { registry } from '../extensions'
 import { t, tn } from '../i18n'
 import { showPage } from '../navigation'
-import { apply, cancel, commit, layerHere, select, setTool, useStore } from '../store'
+import { apply, cancel, commit, layerHere, pickedInView, select, setTool, useStore } from '../store'
 import { materialInOps, unfilledPatch, withoutFill } from '../materials'
 import { gridStep } from '../view'
 import { ask, toast } from '../windows'
@@ -327,13 +337,47 @@ export function selectAlike(by: Likeness): void {
   toast(tn(ids.length, '{n} object selected', '{n} objects selected'))
 }
 
-/** Moves the selection by whole steps of the grid as it is shown; `dx` and `dy` count steps. */
+/**
+ * Moves the selection by whole steps of the grid as it is shown; `dx` and `dy` count steps. Picked
+ * in an elevation, or in one gone into, it moves as it is seen there (`nudgeInViewOps`).
+ */
 export function nudgeSelection(dx: number, dy: number): void {
   const { doc, selection, view } = get()
   const step = gridStep(view.zoom, doc.settings?.grid)
   const d = { x: dx * step, y: dy * step }
   const nodes = selection.map((id) => doc.nodes[id])
-  apply([...nodes.flatMap((node) => moveOps(doc, node, d)), ...wallFollowOps(doc, nodes, d, registry)])
+  apply(nudgeInViewOps(doc, nodes, d) ?? [...nodes.flatMap((node) => moveOps(doc, node, d)), ...wallFollowOps(doc, nodes, d, registry)])
+}
+
+/**
+ * The selection moved by `d` (in the drawing, as the canvas shows it) where an elevation shows it:
+ * the one it was picked in, or the one gone into. Up and down raise or lower what can be (a socket,
+ * a wall cabinet, a window by its sill), as a drag there does (`elevationMovePatch`), rather than
+ * moving it back or forth on the plan, which the view does not show; left and right slide it along
+ * the view. What cannot be raised (a wall) only slides; the view's own notes and dimensions move in
+ * it as drawn. Null when the selection was not picked in a view.
+ */
+function nudgeInViewOps(doc: Document, nodes: Node[], d: { x: number; y: number }): Op[] | null {
+  const { scope } = get()
+  const id = pickedInView() ?? (doc.nodes[scope]?.type === 'elevation' ? scope : null)
+  const holder = id ? doc.nodes[id] : undefined
+  if (holder?.type !== 'elevation') return null
+  // Gone into, the canvas is in the view's own coordinates; on the page, the view is drawn where and as large as it says.
+  const seen: NodeOf<'elevation'> = id === scope ? viewInside(holder) : holder
+  const line = lineOf(doc, seen)
+  const along = line ? norm(sub(line.b, line.a)) : null
+  const slid = nodes.filter((node) => node.parent !== holder.id && !elevationItemIn(seen, doc, registry, node.id))
+  const slide = along && d.x !== 0 ? { x: (along.x * d.x) / viewScale(seen), y: (along.y * d.x) / viewScale(seen) } : null
+  const ops = nodes.flatMap((node): Op[] => {
+    if (node.parent === holder.id) return moveOps(doc, node, d)
+    const item = elevationItemIn(seen, doc, registry, node.id)
+    if (item) {
+      const patch = elevationMovePatch(seen, doc, registry, item.node, d.x, item.raises ? -d.y : 0)
+      return patch ? [{ op: 'update_node', id: node.id, patch }] : []
+    }
+    return slide ? moveOps(doc, node, slide) : []
+  })
+  return [...ops, ...(slide && slid.length > 0 ? wallFollowOps(doc, slid, slide, registry) : [])]
 }
 
 export const groupSelection = () =>

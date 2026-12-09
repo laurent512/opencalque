@@ -1,5 +1,6 @@
 /** Korean. Keys are the English texts used in the source; see i18n.ts. */
 export const ko: Record<string, string> = {
+  "Apply to every door": "모든 문에 적용",
   "Start with an example": "예제로 시작",
   "A flat, a house or an office, to explore and take apart": "아파트, 주택 또는 사무실을 살펴보고 뜯어볼 수 있습니다",
   "Examples": "예제",
@@ -1440,6 +1441,7 @@ export const ko: Record<string, string> = {
   "Move to page: {name}": "페이지로 이동: {name}",
   "Click to select · drag to look around · middle button: move · wheel: walk · Esc: come out": "클릭하여 선택 · 드래그로 둘러보기 · 가운데 버튼: 이동 · 휠: 걷기 · Esc: 나가기",
   "Click to select the view, drag to move it; double-click to go into it, to select what it shows and look around": "클릭하여 뷰를 선택하고 드래그하여 이동합니다. 더블클릭하면 안으로 들어가 보이는 것을 선택하고 둘러볼 수 있습니다",
+  "Click to go into the view and select what it shows; drag to move it": "클릭하면 뷰 안으로 들어가 보이는 것을 선택합니다. 드래그하여 이동합니다",
   "Rendering": "표시",
   "Camera": "카메라",
   "Add": "추가",
@@ -1684,4 +1686,14 @@ export const ko: Record<string, string> = {
   "The scale it is drawn at on the sheet it lies on (on none, at 1:100): at 1:50 on a sheet at 1:100 it is twice as large as the plan.": "놓인 시트에서 그려지는 축척입니다(시트가 없으면 1:100). 1:100 시트에서 1:50이면 평면도의 두 배 크기입니다.",
   "Plan view: part of the plan shown again elsewhere, larger or smaller, with layers of its own": "평면 뷰: 평면도의 일부를 다른 곳에 더 크게 또는 작게, 자체 레이어로 표시",
   "Click a corner of the part of the plan to show": "표시할 평면도 범위의 모서리를 클릭",
+  "About OpenCalque": "OpenCalque 정보",
+  "Services": "서비스",
+  "Hide OpenCalque": "OpenCalque 가리기",
+  "Hide others": "기타 가리기",
+  "Show all": "모두 보기",
+  "Quit OpenCalque": "OpenCalque 종료",
+  "Window (menu)": "윈도우",
+  "Minimise": "최소화",
+  "Bring all to front": "모두 앞으로 가져오기",
+  "Help": "도움말",
 }

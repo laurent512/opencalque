@@ -125,8 +125,8 @@ test('draws a viewpoint in a room, shows what it sees beside the plan, and sets 
   await expect(rendering).toHaveText('Shaded')
   await pickIn(page, rendering, 'Lines')
 
-  // Gone into by a double-click, the view dragged to the left and down: it looks further right and
-  // up, standing where it was, in one step of undo.
+  // Gone into by a double-click (selected, its first click goes in, picking the wall ahead), the view
+  // dragged to the left and down: it looks further right and up, standing where it was, in one step of undo.
   const view = (await page.locator('.view-frame canvas').boundingBox())!
   const middle = { x: view.x + view.width / 2, y: view.y + view.height / 2 }
   await page.mouse.dblclick(middle.x, middle.y)
@@ -135,6 +135,8 @@ test('draws a viewpoint in a room, shows what it sees beside the plan, and sets 
   await page.mouse.down()
   for (let i = 1; i <= 5; i++) await page.mouse.move(middle.x - (i * view.width) / 20, middle.y + (i * view.height) / 20)
   await page.mouse.up()
+  await expect(panel).toContainText('Thickness')
+  await page.locator('[data-panel="objects"] .row').filter({ hasText: 'Viewpoint 1' }).click()
   await expect(panel.locator('textarea')).toHaveValue(/the camera tilted \d+° up/)
   const turned = (await saved(page)).find((n) => n.type === 'camera')!
   expect(turned.a).toEqual({ x: 500, y: 2500 })
@@ -164,13 +166,15 @@ test('draws a viewpoint in a room, shows what it sees beside the plan, and sets 
   expect(carried.frame.x).toBeGreaterThan(standing.frame?.x ?? -Infinity)
   await page.keyboard.press('Control+z')
   expect((await saved(page)).find((n) => n.type === 'camera')).toEqual(standing)
-  // Selected, it is still not gone into; double-clicked, it is.
+  // Selected, it is still not gone into; clicked again, it is, the wall ahead picked.
   await expect(page.locator('.view-frame')).not.toHaveClass(/in-hand/)
-  await page.mouse.dblclick(middle.x, middle.y)
+  await page.mouse.click(middle.x, middle.y)
+  await expect(page.locator('.view-frame')).toHaveClass(/in-hand/)
   await page.mouse.move(middle.x, middle.y)
   await page.mouse.down({ button: 'middle' })
   for (let i = 1; i <= 5; i++) await page.mouse.move(middle.x - i * 10, middle.y - i * 6)
   await page.mouse.up({ button: 'middle' })
+  await page.locator('[data-panel="objects"] .row').filter({ hasText: 'Viewpoint 1' }).click()
   await expect(panel.locator('textarea')).not.toHaveValue(/1\.60 m above the floor/)
   const stepped = (await saved(page)).find((n) => n.type === 'camera')!
   expect(stepped.eyeHeight).toBeLessThan(1600)
@@ -190,14 +194,13 @@ test('draws a viewpoint in a room, shows what it sees beside the plan, and sets 
   await page.locator('.stage canvas.canvas').click({ position: { x: 5, y: 5 } })
   await page.mouse.click(middle.x, middle.y)
   await expect(page.locator('[data-panel="objects"] .row').filter({ hasText: 'Viewpoint 1' })).toHaveClass(/selected/)
-  // A second click still selects the view. Gone into by a double-click, a click in it selects what it
-  // shows there, the plan's own object: the wall ahead, which Properties then shows. The view stays
-  // gone into while it is worked in.
+  // Selected, a second click goes into it and selects what it shows there, the plan's own object:
+  // the wall ahead, which Properties then shows. The view stays gone into while it is worked in, and
+  // a click there picks again.
   await page.waitForTimeout(600)
   await page.mouse.click(middle.x, middle.y)
-  await expect(page.locator('[data-panel="objects"] .row').filter({ hasText: 'Viewpoint 1' })).toHaveClass(/selected/)
-  await page.waitForTimeout(600)
-  await page.mouse.dblclick(middle.x, middle.y)
+  await expect(page.locator('.view-frame')).toHaveClass(/in-hand/)
+  await expect(panel).toContainText('Thickness')
   await page.waitForTimeout(600)
   await page.mouse.click(middle.x, middle.y)
   await expect(panel).toContainText('Thickness')

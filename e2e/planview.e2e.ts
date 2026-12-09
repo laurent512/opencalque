@@ -90,6 +90,35 @@ test('is gone into by a double-click, onto the plan framed on its area, and come
   await expect(page.locator('.view-label.active', { hasText: 'Kitchen' })).toHaveCount(1)
 })
 
+test('selected, is gone into by a click, what was clicked selected on the plan', async ({ page }) => {
+  await recordSaves(page)
+  await startWith(page)
+  await openEditor(page)
+  const plan = drawing({ ...room, pv: { id: 'pv', type: 'planview', parent: 'page_1', layer: 'layer_1', order: 'a5', name: 'Kitchen', area: { x: -500, y: -500, width: 3000, height: 1500 }, x: 6000, y: 0, scale: 2 } }, { version: 16 })
+  await choose(page, () => page.keyboard.press('Control+o'), 'v.opencalque', plan)
+  await page.keyboard.press('Shift+1')
+  await page.waitForTimeout(500)
+  const at = await drawingOnScreen(page)
+  const unit = at(6000 + 2 * (1500 + 500 + 300), 2 * (100 + 500 + 250))
+  // The first click selects it, the second goes into it, the unit picked there.
+  await page.mouse.click(...unit)
+  await expect(page.locator('.view-label.active', { hasText: 'Kitchen' })).toHaveCount(1)
+  await expect(page.locator('.plan-inside')).toHaveCount(0)
+  await page.mouse.click(...unit)
+  await expect(page.locator('.plan-inside')).toHaveCount(1)
+  await expect(properties(page).getByRole('textbox', { name: 'Name' })).toHaveAttribute('placeholder', 'Base unit')
+  // A drag of it selected still moves it, and does not go in.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.plan-inside')).toHaveCount(0)
+  await page.mouse.move(...unit)
+  await page.mouse.down()
+  await page.mouse.move(unit[0] + 40, unit[1], { steps: 5 })
+  await page.mouse.up()
+  await expect(page.locator('.plan-inside')).toHaveCount(0)
+  expect((await saved(page)).nodes.pv.x).toBeGreaterThan(6000)
+})
+
 test('shows more or less of the plan when a side of its area is dragged inside it, what it shows staying put', async ({ page }) => {
   await recordSaves(page)
   await startWith(page)

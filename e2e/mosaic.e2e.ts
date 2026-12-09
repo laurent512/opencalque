@@ -192,7 +192,7 @@ test('lays out pictures in a mosaic, arranges them, takes one in from the plan a
   await canvas(page).screenshot({ path: test.info().outputPath('6-taken-out.png') })
 })
 
-test('lays out a 3D view and a section in a mosaic, the section at a round scale', async ({ page }) => {
+test('lays out a 3D view and a section in a mosaic, the section as large as its cell holds', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)
   await openEditor(page)
@@ -213,10 +213,11 @@ test('lays out a 3D view and a section in a mosaic, the section at a round scale
   const doc = await saved(page)
   // The 3D view takes the shape of its cell, the first of two side by side.
   expect(doc.nodes.eye.frame).toEqual({ x: 0, y: 5000, width: 3900, height: 3000 })
-  // The section, whole in the second at a round scale: 1:N of a round N on a sheet at 1:100.
-  const n = 100 / (doc.nodes.cut.scale ?? 1)
-  expect([1, 2, 5, 10, 20, 25, 50, 75, 100, 150, 200]).toContain(Math.round(n * 1000) / 1000)
-  expect(doc.nodes.cut.x).toBeGreaterThan(4100)
+  // The section, whole in the second, as large as it holds: no longer rounded down to 1:150 (0.667 on a sheet at 1:100), which left a quarter of it empty.
+  expect(doc.nodes.cut.scale).toBeGreaterThan(0.7)
+  expect(doc.nodes.cut.scale).toBeLessThan(1)
+  // Here as wide as its cell: from its left side.
+  expect(doc.nodes.cut.x).toBeCloseTo(4100, 0)
   // Its 3D view painted.
   await page.waitForTimeout(1000)
   await canvas(page).screenshot({ path: test.info().outputPath('views.png') })
@@ -346,16 +347,66 @@ test('moves a 3D view just dropped in a mosaic again when it is dragged, rather 
   expect(doc.nodes.eye.parent).toBe('page_1')
   expect(doc.nodes.eye).toMatchObject({ a: { x: 3500, y: 2500 }, b: { x: 500, y: 500 } })
 
-  // Clicked, it is only selected: a drag moves it again. Double-clicked, it is gone into: a drag in it then looks around.
+  // Clicked, it is only selected: a drag moves it again. Clicked again, selected, it is gone into: a drag in it then looks around.
   const box = doc.nodes.eye.frame
   const middle: [number, number] = [box.x + box.width / 2, box.y + box.height / 2]
+  await page.keyboard.press('Escape')
   await page.mouse.click(...at(...middle))
   await expect(page.locator('.view-frame')).not.toHaveClass(/in-hand/)
   await page.waitForTimeout(600)
-  await page.mouse.dblclick(...at(...middle))
+  await page.mouse.click(...at(...middle))
   await expect(page.locator('.view-frame')).toHaveClass(/in-hand/)
   await drag(middle, [middle[0] + 800, middle[1]])
   doc = await saved(page)
   expect(doc.nodes.eye.b).not.toEqual({ x: 500, y: 500 })
   expect(doc.nodes.eye.frame).toEqual(box)
+})
+
+test('moves nothing of a mosaic while a view is dragged over it, shows where it would go, and lays it out once let go', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const wall = (id: string, order: string, a: [number, number], b: [number, number]) => ({ id, type: 'wall', parent: 'page_1', layer: 'layer_1', order, a: { x: a[0], y: a[1] }, b: { x: b[0], y: b[1] }, thickness: 200, height: 2500 })
+  const plan = drawing(
+    {
+      w1: wall('w1', 'a0', [0, 0], [4000, 0]),
+      w2: wall('w2', 'a1', [4000, 0], [4000, 3000]),
+      w3: wall('w3', 'a2', [4000, 3000], [0, 3000]),
+      w4: wall('w4', 'a3', [0, 3000], [0, 0]),
+      // Full: a section and a plan view side by side; a third piece needs a row more.
+      m: { id: 'm', type: 'mosaic', parent: 'page_1', layer: 'layer_1', order: 'a5', name: 'Views', x: 6000, y: 0, width: 8000, height: 3000, columns: 2, gap: 200 },
+      cut: { id: 'cut', type: 'elevation', parent: 'm', layer: 'layer_1', order: 'a0', name: 'Section A', a: { x: -500, y: 1500 }, b: { x: 4500, y: 1500 }, x: 0, y: 0 },
+      pv: { id: 'pv', type: 'planview', parent: 'm', layer: 'layer_1', order: 'a1', name: 'Kitchen', area: { x: -500, y: -500, width: 3000, height: 2000 }, x: 0, y: 0 },
+      eye: { id: 'eye', type: 'camera', parent: 'page_1', layer: 'layer_1', order: 'a6', name: 'Living room', a: { x: 3500, y: 2500 }, b: { x: 500, y: 500 }, frame: { x: 0, y: 9000, width: 3000, height: 2000 } },
+    },
+    { version: 16 },
+  )
+  await choose(page, () => page.keyboard.press('Control+o'), 'views.opencalque', plan)
+  await page.keyboard.press('Shift+1')
+  await page.waitForTimeout(300)
+  const at = await drawingOnScreen(page)
+  const names = () => Promise.all(['Section A', 'Kitchen'].map((name) => page.locator('.view-label .view-frame-name', { hasText: name }).boundingBox()))
+  const before = await names()
+  // The 3D view taken by its picture and held over the second place of the mosaic.
+  await page.mouse.move(...at(1500, 10000))
+  await page.mouse.down()
+  await page.mouse.move(...at(7000, 5000), { steps: 6 })
+  await page.mouse.move(...at(12000, 2500), { steps: 6 })
+  await page.mouse.move(...at(8000, 2000), { steps: 6 })
+  await page.waitForTimeout(200)
+  // Nothing of the mosaic has moved: its pieces are where they were, not laid out again at each step.
+  const during = await names()
+  for (const [i, box] of during.entries()) {
+    expect(Math.abs(box!.x - before[i]!.x)).toBeLessThan(1)
+    expect(Math.abs(box!.y - before[i]!.y)).toBeLessThan(1)
+  }
+  await canvas(page).screenshot({ path: test.info().outputPath('1-over.png') })
+  await page.mouse.up()
+  // Let go: in the mosaic, which makes a row for it, and lays the others out again once.
+  const doc = await saved(page)
+  expect(doc.nodes.eye.parent).toBe('m')
+  expect(doc.nodes.m.rows ?? 2).toBeGreaterThanOrEqual(2)
+  const after = await names()
+  expect(after.some((box, i) => Math.abs(box!.y - before[i]!.y) > 1 || Math.abs(box!.x - before[i]!.x) > 1)).toBe(true)
+  await canvas(page).screenshot({ path: test.info().outputPath('2-dropped.png') })
 })

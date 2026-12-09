@@ -1,15 +1,16 @@
+import { useMosaicDrop } from '../actions/mosaic'
 import { keepScene, keptScene } from '../scenes'
 import { span } from '@opencalque/core'
 import { useWindows } from '../windows'
 import { stopBrowsing } from '../actions/instances'
 import { zoomToViewPicture } from '../actions/view'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { assetUrl, framedInCell, planLookedAt, planViewNotes, planViewTransform, isLocked, laidOutAmong, openMosaics, pictureExtent, type NodeOf, type Primitive, type SceneItem, boundsContainPoint, depthOf, dist, elevationItemAt, elevationItemIn, viewInside, viewPlacement, elevationSides, elevationSplits, lookedAt, viewScale, rootOf, seenArea, shownInElevations, gridlineBubbles, wallEndState, boundsFrame, buildScene, connectedWalls, roomBounds, frameContains, frameGrips, hitTest, kindOf, modifierKind, modifierParams, newId, placedScene, resizeFrame, sceneAfterViewpoints, rotate, sceneBounds, turnedBox, wallEdgeLines, wallLength, wallMiddle } from '@opencalque/core'
+import { assetUrl, framedInCell, planLookedAt, planViewNotes, isLocked, laidOutAmong, openMosaics, pictureExtent, type NodeOf, type Primitive, type SceneItem, boundsContainPoint, depthOf, dist, elevationItemAt, elevationItemIn, viewInside, elevationSides, elevationSplits, lookedAt, viewScale, rootOf, seenArea, shownInElevations, gridlineBubbles, wallEndState, boundsFrame, buildScene, connectedWalls, roomBounds, frameContains, frameGrips, hitTest, kindOf, modifierKind, modifierParams, newId, placedScene, resizeFrame, sceneAfterViewpoints, rotate, sceneBounds, turnedBox, wallEdgeLines, wallLength, wallMiddle } from '@opencalque/core'
 import { t } from '../i18n'
 import { finishTextEdit, zoomToFit } from '../actions'
 import { commandFor, executeById, onCommand } from '../commands'
 import { registry, useExtensions } from '../extensions'
-import { comeOutOfView, editComponent, forgetTrail, goIntoView } from '../navigation'
+import { comeOutOfView, editComponent, forgetTrail, goIntoViewAt } from '../navigation'
 import { usePrefs } from '../prefs'
 import { surroundings } from '../surroundings'
 import { apply, commit, preview, select, selectInView, selectionHere, setTool, useStore } from '../store'
@@ -23,6 +24,7 @@ import { drawing } from './drawing'
 import { TURNING, type Gesture, type PointerAt } from './gesture'
 import { DRAW_PRESS, MOVES, PRESSES, RELEASES } from './gestures'
 import { aim, finishArc, finishPoly, finishShape, polyPoint } from './gestures/drawTools'
+import { enteredJustNow } from './gestures/select'
 import { finishOffset } from './gestures/offset'
 import { finishMove } from './gestures/move'
 import { finishTurn } from './gestures/turn'
@@ -408,6 +410,9 @@ export function CanvasView() {
     return own.length === 0 ? [framedScene, around] : [own, [...around, ...framedScene.filter((item) => item.id !== openView)]]
   }, [framedScene, around, openView])
 
+  // While pictures or views are dragged over a mosaic or out of one: the cells they would take, and the boxes of those in a mosaic, where they are taken.
+  const mosaicDrop = useMosaicDrop((s) => s.shown)
+
   useEffect(() => {
     const canvas = canvasRef.current!
     const dpr = window.devicePixelRatio || 1
@@ -419,8 +424,8 @@ export function CanvasView() {
     // Its box is the editor's, outlined: the selection's box, grips and sizes would be a second one.
     const typing = editingId !== undefined
     const picked = typing ? [] : selection
-    span('paint canvas', () => drawScene(canvas.getContext('2d')!, { ...viewport, dpr }, view, drawnScene, picked, typing ? [] : drawnHandles, { ...overlay, inViews, inViewGrips: inViewGrips.flatMap(({ item, sides }) => sides.map((side) => ({ box: item.box, side }))), inViewSplits: inViewGrips.flatMap(({ item, splits }) => splits.map((y) => ({ box: item.box, y }))), viewLines, viewWords: { start: t('Left'), end: t('Right'), front: t('Front') }, labels: overlay.labels ?? (typing ? [] : selectionLabels), titles, frames, corner, grips: !typing && tool === 'select' && !roomsOnly(doc, selection) && !lockedAmong(doc, selection) && !laidOutAmong(doc, selection), boxless: roomsOnly(doc, selection), frame: !typing && frame ? { grips: frame.grips, up: frame.up } : null, box: overlay.box ?? (typing ? null : ownBox), edgeHover: edgeLines, edgeGrips: typing ? [] : edgeGrips, wallLinks, clearances: clearanceLines, flips, controls }, showGrid, palette, drawnAround, grid))
-  }, [drawnScene, drawnAround, view, viewport, selection, handles, frame, ownBox, selectionLabels, titles, frames, corner, overlay, showGrid, grid, palette, pictures, tool, edgeLines, wallLinks, clearanceLines, flips, inViews, inViewGrips, viewLines, drawnHandles, editingId, edgeGrips])
+    span('paint canvas', () => drawScene(canvas.getContext('2d')!, { ...viewport, dpr }, view, drawnScene, picked, typing ? [] : drawnHandles, { ...overlay, inViews, inViewGrips: inViewGrips.flatMap(({ item, sides }) => sides.map((side) => ({ box: item.box, side }))), inViewSplits: inViewGrips.flatMap(({ item, splits }) => splits.map((y) => ({ box: item.box, y }))), viewLines, viewWords: { start: t('Left'), end: t('Right'), front: t('Front') }, labels: overlay.labels ?? (typing ? [] : selectionLabels), titles, frames, corner, grips: !typing && tool === 'select' && !roomsOnly(doc, selection) && !lockedAmong(doc, selection) && !laidOutAmong(doc, selection), boxless: roomsOnly(doc, selection), frame: !typing && frame ? { grips: frame.grips, up: frame.up } : null, box: overlay.box ?? (typing ? null : ownBox), edgeHover: edgeLines, edgeGrips: typing ? [] : edgeGrips, wallLinks, clearances: clearanceLines, flips, controls, mosaicDrop }, showGrid, palette, drawnAround, grid))
+  }, [drawnScene, drawnAround, view, viewport, selection, handles, frame, ownBox, selectionLabels, titles, frames, corner, overlay, showGrid, grid, palette, pictures, tool, edgeLines, wallLinks, clearanceLines, flips, inViews, inViewGrips, viewLines, drawnHandles, editingId, edgeGrips, mosaicDrop])
 
   // Lets the quick bar finish the shape in progress with the sizes typed there.
   useEffect(() => {
@@ -563,7 +568,8 @@ export function CanvasView() {
       apply(wallOps(newId(), run.start, run.origin))
       return
     }
-    if (s.tool !== 'select') return
+    // The second click of this double-click went into a view, and picked what it shows there.
+    if (s.tool !== 'select' || enteredJustNow()) return
     const hit = hitTest(c.scene, toWorld(local(c, e), s.view), 5 / s.view.zoom)
     // On an elevation's marker or line, however deep in groups, to its drawing, where it is shown:
     // never to what the marker is printed over (the walls round a room, from its name).
@@ -586,24 +592,9 @@ export function CanvasView() {
     } else if (hit?.node.type === 'instance') editComponent(hit.node.component, hit.node)
     // Into a view, to work in it, in its own coordinates: change what it shows of the plan, show more
     // or less of it, draw its dimensions and notes; what was double-clicked in it selected there.
-    else if (hit?.node.type === 'elevation' && hit.id === hit.node.id) {
-      const view = hit.node
-      const { x, y, scale } = viewPlacement(view)
-      const p = toWorld(local(c, e), s.view)
-      const inner = { x: (p.x - x) / scale, y: (p.y - y) / scale }
-      const picked = isLocked(s.doc, view) ? null : elevationItemAt(viewInside(view), s.doc, registry, inner, 3 / (s.view.zoom * scale))
-      goIntoView(view.id, picked && !isLocked(s.doc, picked.node) ? picked.node.id : undefined)
-    }
-    // Into a plan view: onto the plan it shows, framed on its area, what was double-clicked selected there.
-    else if (hit?.node.type === 'planview' && hit.id === hit.node.id) {
-      const view = hit.node
-      const plan = planLookedAt(s.doc, view)
-      const { x, y, scale } = planViewTransform(view)
-      const p = toWorld(local(c, e), s.view)
-      const inner = { x: (p.x - x) / scale, y: (p.y - y) / scale }
-      const picked = plan && !isLocked(s.doc, view) ? hitTest(buildScene(s.doc, plan, registry), inner, 5 / (s.view.zoom * scale)) : null
-      goIntoView(view.id, picked && picked.node.type !== 'planview' ? picked.id : undefined)
-    }
+    // A plan view onto the plan it shows, framed on its area. A click on a view selected alone does
+    // the same (`pressUp`): its double-click has gone in already at its first release.
+    else if ((hit?.node.type === 'elevation' || hit?.node.type === 'planview') && hit.id === hit.node.id) goIntoViewAt(hit.node, toWorld(local(c, e), s.view))
     else if (hit?.node.type === 'group') {
       // Into the innermost group there, with what was double-clicked in it selected: a door seen
       // through groups in groups is picked up in one double-click, and Esc climbs out a group at a

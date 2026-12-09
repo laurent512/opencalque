@@ -1,5 +1,6 @@
 /** Turkish. Keys are the English texts used in the source; see i18n.ts. */
 export const tr: Record<string, string> = {
+  "Apply to every door": "Tüm kapaklara uygula",
   "Start with an example": "Bir örnekle başla",
   "A flat, a house or an office, to explore and take apart": "Keşfetmek ve parçalarına ayırmak için bir daire, bir ev ya da bir ofis",
   "Examples": "Örnekler",
@@ -1440,6 +1441,7 @@ export const tr: Record<string, string> = {
   "Move to page: {name}": "Sayfaya taşı: {name}",
   "Click to select · drag to look around · middle button: move · wheel: walk · Esc: come out": "Seçmek için tıklayın · bakmak için sürükleyin · orta tuş: taşı · tekerlek: yürü · Esc: çık",
   "Click to select the view, drag to move it; double-click to go into it, to select what it shows and look around": "Görünümü seçmek için tıklayın, taşımak için sürükleyin; içine girmek, gösterdiğini seçmek ve etrafa bakmak için çift tıklayın",
+  "Click to go into the view and select what it shows; drag to move it": "Görünümün içine girip gösterdiğini seçmek için tıklayın; taşımak için sürükleyin",
   "Rendering": "Görünüm",
   "Camera": "Kamera",
   "Add": "Ekle",
@@ -1684,4 +1686,14 @@ export const tr: Record<string, string> = {
   "The scale it is drawn at on the sheet it lies on (on none, at 1:100): at 1:50 on a sheet at 1:100 it is twice as large as the plan.": "Bulunduğu paftada çizildiği ölçek (pafta yoksa 1:100): 1:100 ölçekli bir paftada 1:50 ise planın iki katı büyüklüğündedir.",
   "Plan view: part of the plan shown again elsewhere, larger or smaller, with layers of its own": "Plan görünümü: planın bir bölümü başka bir yerde, daha büyük veya küçük, kendi katmanlarıyla gösterilir",
   "Click a corner of the part of the plan to show": "Gösterilecek plan bölümünün bir köşesine tıklayın",
+  "About OpenCalque": "OpenCalque Hakkında",
+  "Services": "Servisler",
+  "Hide OpenCalque": "OpenCalque’u Gizle",
+  "Hide others": "Diğerlerini Gizle",
+  "Show all": "Tümünü Göster",
+  "Quit OpenCalque": "OpenCalque’tan Çık",
+  "Window (menu)": "Pencere",
+  "Minimise": "Küçült",
+  "Bring all to front": "Tümünü Öne Getir",
+  "Help": "Yardım",
 }

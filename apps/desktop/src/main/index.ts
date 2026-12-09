@@ -4,6 +4,7 @@ import { cpSync, existsSync, readFileSync } from 'node:fs'
 import { appendFile, copyFile, mkdir, readdir, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { agentCommand, startBridge, type Bridge } from './bridge'
+import { FIELD_EDITS, FIRST_MENUS, menuTemplate } from './menu'
 import { withExtension } from './savePath'
 import { checkForUpdate, installOnClose, installUpdate, keptOpen, listen } from './updates'
 
@@ -385,7 +386,9 @@ app.whenReady().then(() => {
     // Not app.quit(), which would wait for the read of stdin in progress.
     return void import('./mcp').then(({ serveAgents }) => serveAgents(app.getVersion(), () => app.exit(0)))
   }
-  Menu.setApplicationMenu(null)
+  // On macOS the menus are in the system's menu bar, which the window fills ('menu:set'); elsewhere
+  // they are in the window, and the system's menu is taken away.
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate(FIRST_MENUS) : null)
 
   // A report of a bug or an idea may take a picture or a recording of part of the app
   // (feedback/capture.ts, through getDisplayMedia). What is given is only the window's own page,
@@ -483,6 +486,16 @@ app.whenReady().then(() => {
     const win = BrowserWindow.fromWebContents(event.sender)
     if (win && process.platform === 'win32') win.setTitleBarOverlay(titleBarButtons(dark))
     win?.setBackgroundColor(dark ? '#1e1e1e' : '#ffffff')
+  })
+
+  // The menus of the system's menu bar on macOS (menu.ts): a line chosen goes back to the window that set them.
+  ipcMain.on('menu:set', (event, bar: unknown) => {
+    if (process.platform !== 'darwin') return
+    const window = event.sender
+    Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(bar, (id, byKey) => window.isDestroyed() || window.send('menu:command', id, byKey))))
+  })
+  ipcMain.on('menu:edit', (event, action: unknown) => {
+    if (FIELD_EDITS.includes(action as (typeof FIELD_EDITS)[number])) event.sender[action as (typeof FIELD_EDITS)[number]]()
   })
 
   ipcMain.on('app:labels', (_, given: Partial<typeof labels>) => {

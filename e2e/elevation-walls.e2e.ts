@@ -88,3 +88,77 @@ test('in an elevation, a click on a radiator picks it even with the wall behind 
   await page.mouse.click(...at(4500, 6000))
   await wallPicked(page)
 })
+
+test('a click in an elevation already selected goes into it, what was clicked picked there; one not selected is only selected', async ({ page }) => {
+  await startWith(page, { snapToGrid: false, snapToObjects: false })
+  await openEditor(page)
+  const plan = drawing(
+    {
+      n: { id: 'n', type: 'wall', parent: 'page_1', layer: 'layer_1', order: 'a1', a: { x: 0, y: 0 }, b: { x: 6000, y: 0 }, thickness: 200 },
+      rad: { id: 'rad', type: 'parametric', parent: 'page_1', layer: 'layer_1', order: 'a2', kind: 'arch.radiator', props: { length: 1200 }, x: 2000, y: 100, rotation: 0 },
+      view: { id: 'view', type: 'elevation', parent: 'page_1', layer: 'layer_1', order: 'a3', name: 'North wall', a: { x: 0, y: 1000 }, b: { x: 6000, y: 1000 }, depth: 1500, x: 0, y: 7000 },
+    },
+    { version: 6 },
+  )
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
+  const at = await drawingOnScreen(page)
+  // Not selected, a click selects the view, and stays outside.
+  await page.mouse.click(...at(2600, 6600))
+  await expect(page.locator('.breadcrumb', { hasText: 'North wall' })).toHaveCount(0)
+  await expect(page.locator('[data-panel="properties"] h3', { hasText: 'Radiator' })).toHaveCount(0)
+  // Selected, a click goes into it and picks the radiator there.
+  await page.mouse.click(...at(2600, 6600))
+  await expect(page.locator('.breadcrumb')).toContainText('North wall')
+  await radiatorPicked(page)
+  // A double-click from outside does the same, and no more: the radiator picked, inside the view.
+  // (Out of it, the view selected; then nothing.)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveText(/North wall/)
+  await page.mouse.click(...at(3000, 3000))
+  await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveCount(0)
+  await page.mouse.dblclick(...at(2600, 6600))
+  await expect(page.locator('.breadcrumb')).toContainText('North wall')
+  await radiatorPicked(page)
+})
+
+test('in an elevation, the arrow keys move what is picked as the view shows it: up and down raise and lower it, left and right slide it along', async ({ page }) => {
+  await startWith(page, { snapToGrid: false, snapToObjects: false })
+  await recordSaves(page)
+  await openEditor(page)
+  const plan = drawing(
+    {
+      n: { id: 'n', type: 'wall', parent: 'page_1', layer: 'layer_1', order: 'a1', a: { x: 0, y: 0 }, b: { x: 6000, y: 0 }, thickness: 200 },
+      rad: { id: 'rad', type: 'parametric', parent: 'page_1', layer: 'layer_1', order: 'a2', kind: 'arch.radiator', props: { length: 1200 }, x: 2000, y: 100, rotation: 0 },
+      view: { id: 'view', type: 'elevation', parent: 'page_1', layer: 'layer_1', order: 'a3', name: 'North wall', a: { x: 0, y: 1000 }, b: { x: 6000, y: 1000 }, depth: 1500, x: 0, y: 7000 },
+    },
+    { version: 6 },
+  )
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
+  await objectRows(page).filter({ hasText: 'North wall' }).click()
+  const at = await drawingOnScreen(page)
+  await page.mouse.dblclick(...at(4500, 6000))
+  await page.mouse.click(...at(2600, 6600))
+  await radiatorPicked(page)
+  const saved = async () => {
+    await page.keyboard.press('Control+s')
+    return JSON.parse(await page.evaluate(() => (window as any).saves.at(-1))).nodes.rad
+  }
+  const was = await saved()
+  // Up: higher on the wall, where it stands on the plan.
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  let rad = await saved()
+  expect(rad.z ?? 0).toBeGreaterThan(was.z ?? 0)
+  expect([rad.x, rad.y]).toEqual([was.x, was.y])
+  // Down, past the floor: on it, no lower.
+  for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowDown')
+  rad = await saved()
+  expect(rad.z ?? 0).toBe(0)
+  expect([rad.x, rad.y]).toEqual([was.x, was.y])
+  // Right: along the wall, as the view runs, not across it.
+  await page.keyboard.press('ArrowRight')
+  rad = await saved()
+  expect(rad.x).toBeGreaterThan(was.x)
+  expect(rad.y).toBe(was.y)
+})

@@ -42,6 +42,18 @@ const desktop: Platform = {
     get: (name) => ipcRenderer.invoke('secret:get', name),
     set: (name, value) => ipcRenderer.invoke('secret:set', name, value),
   },
+  // On macOS the menus belong in the system's menu bar, at the top of the screen.
+  ...(process.platform === 'darwin'
+    ? {
+        nativeMenu: {
+          set: (bar) => ipcRenderer.send('menu:set', bar),
+          onCommand: (listener) => {
+            ipcRenderer.on('menu:command', (_, id: string, byKey: boolean) => listener(id, byKey))
+          },
+          edit: (action) => ipcRenderer.send('menu:edit', action),
+        },
+      }
+    : {}),
 }
 
 contextBridge.exposeInMainWorld('opencalqueDesktop', desktop)

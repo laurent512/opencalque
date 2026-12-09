@@ -1,5 +1,6 @@
 /** Chinese (Simplified). Keys are the English texts used in the source; see i18n.ts. */
 export const zh: Record<string, string> = {
+  "Apply to every door": "应用到所有门",
   "Start with an example": "从示例开始",
   "A flat, a house or an office, to explore and take apart": "一套公寓、一栋住宅或一间办公室，可供浏览和拆解",
   "Examples": "示例",
@@ -1440,6 +1441,7 @@ export const zh: Record<string, string> = {
   "Move to page: {name}": "移到页面：{name}",
   "Click to select · drag to look around · middle button: move · wheel: walk · Esc: come out": "点击以选择 · 拖动以环顾 · 中键：移动 · 滚轮：前进后退 · Esc：退出",
   "Click to select the view, drag to move it; double-click to go into it, to select what it shows and look around": "单击选择视图，拖动以移动它；双击进入视图，选择其中显示的对象并环顾",
+  "Click to go into the view and select what it shows; drag to move it": "单击进入视图并选择其中显示的对象；拖动以移动它",
   "Rendering": "显示",
   "Camera": "相机",
   "Add": "添加",
@@ -1684,4 +1686,14 @@ export const zh: Record<string, string> = {
   "The scale it is drawn at on the sheet it lies on (on none, at 1:100): at 1:50 on a sheet at 1:100 it is twice as large as the plan.": "它在所在图纸上的绘制比例（不在图纸上时为 1:100）：在 1:100 的图纸上为 1:50 时，它是平面图的两倍大。",
   "Plan view: part of the plan shown again elsewhere, larger or smaller, with layers of its own": "平面视图：将平面图的一部分在别处放大或缩小显示，并可单独设置图层",
   "Click a corner of the part of the plan to show": "单击要显示的平面图范围的一个角",
+  "About OpenCalque": "关于 OpenCalque",
+  "Services": "服务",
+  "Hide OpenCalque": "隐藏 OpenCalque",
+  "Hide others": "隐藏其他",
+  "Show all": "全部显示",
+  "Quit OpenCalque": "退出 OpenCalque",
+  "Window (menu)": "窗口",
+  "Minimise": "最小化",
+  "Bring all to front": "前置全部窗口",
+  "Help": "帮助",
 }

@@ -1,4 +1,4 @@
-import { applyTransform, buildScene, planLookedAt, planViewTransform, rootOf, sceneBounds, viewPlacement, type Document, type NodeOf, type Transform } from '@opencalque/core'
+import { applyTransform, buildScene, elevationItemAt, hitTest, isLocked, planLookedAt, planViewTransform, rootOf, sceneBounds, viewInside, viewPlacement, type Document, type NodeOf, type Transform, type Vec2 } from '@opencalque/core'
 import { registry } from './extensions'
 import { ahead, scopePath, type ScopePath, type ScopeStep } from './scopePath'
 import { selectInView, useStore, type View } from './store'
@@ -131,6 +131,28 @@ export function goIntoView(id: string, picked?: string): void {
     if (!plan) return
     set({ page: plan, scope: plan, through: [], trail: null, selection: picked ? [picked] : [], openView: null, corner: null, viewPart: null, view: intoView(view, planViewTransform(node), 1), openPlan: { id, back: { page, scope, through } } })
   }
+}
+
+/**
+ * Goes into the elevation, section or plan view `view` drawn on the plan, what it shows at `p` (on
+ * the plan, where the view draws it) selected there: by a double-click on it, or a click once it is
+ * selected alone. A locked view is gone into with nothing picked.
+ */
+export function goIntoViewAt(view: NodeOf<'elevation'> | NodeOf<'planview'>, p: Vec2): void {
+  const { doc, view: screen } = get()
+  if (view.type === 'elevation') {
+    const { x, y, scale } = viewPlacement(view)
+    const inner = { x: (p.x - x) / scale, y: (p.y - y) / scale }
+    const picked = isLocked(doc, view) ? null : elevationItemAt(viewInside(view), doc, registry, inner, 3 / (screen.zoom * scale))
+    goIntoView(view.id, picked && !isLocked(doc, picked.node) ? picked.node.id : undefined)
+    return
+  }
+  // Onto the plan it shows, framed on its area.
+  const plan = planLookedAt(doc, view)
+  const { x, y, scale } = planViewTransform(view)
+  const inner = { x: (p.x - x) / scale, y: (p.y - y) / scale }
+  const picked = plan && !isLocked(doc, view) ? hitTest(buildScene(doc, plan, registry), inner, 5 / (screen.zoom * scale)) : null
+  goIntoView(view.id, picked && picked.node.type !== 'planview' ? picked.id : undefined)
 }
 
 /**

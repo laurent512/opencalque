@@ -4,6 +4,7 @@ import {
   autoMosaicOps,
   cellStepOps,
   framingOps,
+  mosaicDropOf,
   mosaicMoveOps,
   pictureExtent,
   buildScene,
@@ -165,6 +166,21 @@ describe('pictures in a mosaic', () => {
     expect(cellStepOps(doc, 'a', 'left', true)).toBeNull()
     expect(cellStepOps(doc, 'c', 'top', true)).toBeNull()
     expect(cellStepOps(doc, 'a', 'right', false)).toBeNull()
+  })
+
+  it('say, while dragged, what letting go would do and where the cells would then be, a row more when one is needed', () => {
+    // Full: three pictures in three columns; a fourth, from outside, held over the second place.
+    const doc = edit(board({ a: [100, 100], b: [100, 100], c: [100, 100] }), [picture('a-d', 100, 100), add({ type: 'image', id: 'd', asset: 'a-d', x: 0, y: 5000, width: 500, height: 500 })])
+    const drop = mosaicDropOf(doc, [doc.nodes.d], { x: 1500, y: 500 }, { x: 1500, y: -4500 }, registry)!
+    expect(drop.ops).toEqual(mosaicMoveOps(doc, [doc.nodes.d], { x: 1500, y: 500 }, { x: 1500, y: -4500 }, registry))
+    // Two rows of three, for four pieces: the one dropped in the second place, as it would be.
+    expect(drop.cells).toHaveLength(4)
+    expect(drop.targets).toEqual([{ x: 1000, y: 0, width: 1000, height: 1000 }])
+    // Off any mosaic, from outside: nothing to do with mosaics. Dragged off the one it is in: what it does, and no cells.
+    expect(mosaicDropOf(doc, [doc.nodes.d], { x: 1500, y: 6000 }, { x: 1500, y: 1000 }, registry)).toBeNull()
+    const off = mosaicDropOf(doc, [doc.nodes.a], { x: 500, y: 6000 }, { x: 0, y: 6000 }, registry)!
+    expect(off.ops.length).toBeGreaterThan(0)
+    expect(off.cells).toEqual([])
   })
 
   it('are whole again, at their own proportions, when dragged out', () => {

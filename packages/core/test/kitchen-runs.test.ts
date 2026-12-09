@@ -168,15 +168,39 @@ describe('the handles of kitchen fronts', () => {
   const bars = (prims: Primitive[]) => paths(prims).filter((p) => p.strokeWidth === 2)
   const knobs = (prims: Primitive[]) => prims.filter((p) => p.kind === 'ellipse' && p.strokeWidth === 1.5)
 
-  it('are bars, knobs or none, on base units, wall cabinets and tall units alike', () => {
-    for (const [kind, props] of [['arch.baseunit', { fronts: 'Door and drawer' }], ['arch.wallcabinet', { doors: 2 }], ['arch.tallunit', { contents: 'Doors', width: 900 }]] as const) {
-      expect(bars(front(kind, props)).length, kind).toBeGreaterThan(0)
-      expect(knobs(front(kind, { ...props, handles: 'Knob' })).length, kind).toBe(bars(front(kind, props)).length)
-      expect(bars(front(kind, { ...props, handles: 'Knob' })), kind).toEqual([])
-      expect([...bars(front(kind, { ...props, handles: 'None' })), ...knobs(front(kind, { ...props, handles: 'None' }))], kind).toEqual([])
-    }
-    // An oven keeps its own handle, whatever the unit's.
-    expect(bars(front('arch.baseunit', { fronts: 'Oven', handles: 'None' }))).toHaveLength(1)
+  it('are bars, knobs or none: on a wall cabinet for all its doors, on a unit of sections section by section', () => {
+    expect(bars(front('arch.wallcabinet', { doors: 2 }))).toHaveLength(2)
+    expect(knobs(front('arch.wallcabinet', { doors: 2, handles: 'Knob' }))).toHaveLength(2)
+    expect(bars(front('arch.wallcabinet', { doors: 2, handles: 'Knob' }))).toEqual([])
+    expect([...bars(front('arch.wallcabinet', { doors: 2, handles: 'None' })), ...knobs(front('arch.wallcabinet', { doors: 2, handles: 'None' }))]).toEqual([])
+    // A base unit and a tall unit have none of their own: what they once said is not followed.
+    const tall = registry.parametric.get('arch.tallunit')!
+    const base = registry.parametric.get('arch.baseunit')!
+    expect(tall.params.some((p) => p.key === 'handles')).toBe(false)
+    expect(base.params.some((p) => p.key === 'handles')).toBe(false)
+    expect(knobs(front('arch.tallunit', { contents: 'Doors', width: 900, handles: 'Knob' }))).toEqual([])
+    // Their fronts as they come, with bars; an oven keeps its own handle.
+    expect(bars(front('arch.baseunit', { fronts: 'Door and drawer' })).length).toBeGreaterThan(0)
+    expect(bars(front('arch.baseunit', { fronts: 'Oven' }))).toHaveLength(2)
+  })
+
+  it('are of the kind each section says, a bar unless it says otherwise', () => {
+    // A tall unit of a drawer with a knob under a door with a bar.
+    const mixed = front('arch.tallunit', { width: 600, sections: [{ type: 'Drawer', height: 400, grip: 'Knob' }, { type: 'Door', height: 0 }] })
+    expect(knobs(mixed)).toHaveLength(1)
+    expect(bars(mixed)).toHaveLength(1)
+    // None on every section: no handle, but the oven's.
+    const none = front('arch.tallunit', { width: 600, sections: [{ type: 'Drawer', height: 400, grip: 'None' }, { type: 'Oven', height: 595 }, { type: 'Door', height: 0, grip: 'None' }] })
+    expect(knobs(none)).toEqual([])
+    expect(bars(none)).toHaveLength(1)
+    // A base unit's own sections alike, their doors drawn as the unit draws them.
+    const base = front('arch.baseunit', { sections: [{ type: 'Door', height: 0, grip: 'None' }, { type: 'Drawer', height: 150 }] })
+    expect(bars(base)).toHaveLength(1)
+    expect(knobs(front('arch.baseunit', { sections: [{ type: 'Door', height: 0, grip: 'Knob', leaves: 2 }] }))).toHaveLength(2)
+    // A section's kind is offered as a bar, a knob or none, a bar till it is changed.
+    const grip = (registry.parametric.get('arch.tallunit')!.params.find((p) => p.key === 'sections')!.items ?? []).find((p) => p.key === 'grip')!
+    expect(grip.options).toEqual(['Bar', 'Knob', 'None'])
+    expect(grip.default).toBe('Bar')
   })
 
   it('are by the edge a single door opens from, away from its hinge', () => {

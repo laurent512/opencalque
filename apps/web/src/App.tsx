@@ -15,6 +15,7 @@ import { ExportDialog } from './ExportDialog'
 import { t } from './i18n'
 import { Layout } from './Layout'
 import { MenuBar } from './MenuBar'
+import { startNativeMenu } from './nativeMenu'
 import { platform } from './platform'
 import { startRecovery } from './recovery'
 import { Preferences } from './Preferences'
@@ -103,6 +104,7 @@ export function App() {
   useEffect(startRecovery, [])
   useEffect(watchAnswers, [])
   useEffect(watchScrubKey, [])
+  useEffect(startNativeMenu, [])
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)

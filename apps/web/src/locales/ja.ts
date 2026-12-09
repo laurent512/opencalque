@@ -1,5 +1,6 @@
 /** Japanese. Keys are the English texts used in the source; see i18n.ts. */
 export const ja: Record<string, string> = {
+  "Apply to every door": "すべての扉に適用",
   "Start with an example": "サンプルから始める",
   "A flat, a house or an office, to explore and take apart": "アパート、住宅、オフィスを開いて、見たり分解したりできます",
   "Examples": "サンプル",
@@ -1440,6 +1441,7 @@ export const ja: Record<string, string> = {
   "Move to page: {name}": "ページへ移動：{name}",
   "Click to select · drag to look around · middle button: move · wheel: walk · Esc: come out": "クリックで選択 · ドラッグで見回す · 中ボタン：移動 · ホイール：前後 · Esc：抜ける",
   "Click to select the view, drag to move it; double-click to go into it, to select what it shows and look around": "クリックでビューを選択、ドラッグで移動。ダブルクリックで中に入り、映っているものを選択したり見回したりします",
+  "Click to go into the view and select what it shows; drag to move it": "クリックでビューの中に入り、映っているものを選択。ドラッグで移動します",
   "Rendering": "表示",
   "Camera": "カメラ",
   "Add": "追加",
@@ -1684,4 +1686,14 @@ export const ja: Record<string, string> = {
   "The scale it is drawn at on the sheet it lies on (on none, at 1:100): at 1:50 on a sheet at 1:100 it is twice as large as the plan.": "配置されたシートでの縮尺（シートがなければ 1:100）。1:100 のシートで 1:50 なら平面図の 2 倍の大きさです。",
   "Plan view: part of the plan shown again elsewhere, larger or smaller, with layers of its own": "平面ビュー：平面図の一部を別の場所に拡大・縮小して表示し、独自のレイヤー設定を持てます",
   "Click a corner of the part of the plan to show": "表示する平面図の範囲の角をクリック",
+  "About OpenCalque": "OpenCalque について",
+  "Services": "サービス",
+  "Hide OpenCalque": "OpenCalque を非表示",
+  "Hide others": "ほかを非表示",
+  "Show all": "すべてを表示",
+  "Quit OpenCalque": "OpenCalque を終了",
+  "Window (menu)": "ウインドウ",
+  "Minimise": "しまう",
+  "Bring all to front": "すべてを手前に移動",
+  "Help": "ヘルプ",
 }

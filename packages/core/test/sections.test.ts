@@ -192,8 +192,28 @@ describe('a tall unit of sections', () => {
     expect(tall.moveSplit!(props({ sections: [{ type: 'Door', height: 500 }, { type: 'Fridge', height: 0 }, { type: 'Door', height: 500 }] }), 0, 700)).toMatchObject({ sections: [{ height: 600 }, { height: 950 }, { height: 500 }] })
   })
 
+  it('puts the handle of each door as high as its section says: near the top, in the middle, near the bottom', () => {
+    /** Where the handle bars of the door of 1000 mm from 100 to 1100 above the floor are, top and bottom. */
+    const bars = (own: Record<string, unknown>) =>
+      front({ width: 600, sections: [{ type: 'Door', height: 1000, ...own }] })
+        .filter((p) => p.kind === 'path' && p.strokeWidth === 2)
+        .map(box)
+    // The door from 103 up to 1100, the panel over it: the bar 160 long, 40 in from its top or bottom.
+    expect(bars({})).toEqual([[-681, -521]])
+    expect(bars({ handle: 'Middle' })).toEqual([[-681, -521]])
+    expect(bars({ handle: 'Top' })).toEqual([[-1060, -900]])
+    expect(bars({ handle: 'Bottom' })).toEqual([[-303, -143]])
+    // Each leaf of a door of two (narrower, their bars shorter), and a fridge's door.
+    expect(bars({ leaves: 2, handle: 'Bottom' })).toEqual([[-292, -143], [-292, -143]])
+    expect(bars({ type: 'Fridge', handle: 'Top' })).toEqual([[-1060, -900]])
+    // And on a base unit's own sections.
+    const base = registry.parametric.get('arch.baseunit')!
+    const baseBars = base.front!(registry.resolveProps(base, { sections: [{ type: 'Door', handle: 'Top' }] })).filter((p) => p.kind === 'path' && p.strokeWidth === 2).map(box)
+    expect(baseBars).toEqual([[-819, -659]])
+  })
+
   it('is described to models with the fields of its sections', () => {
-    expect(drawingGuide(registry)).toContain('"sections":"list of up to 12 {type: one of Door | Drawer | Oven | Microwave | Fridge | Freezer | Open | Filler (default Door), height: number in mm (default 720), leaves: number (default 0), hinge: one of Left | Right (default Left)}"')
+    expect(drawingGuide(registry)).toContain('"sections":"list of up to 12 {type: one of Door | Drawer | Oven | Microwave | Fridge | Freezer | Open | Filler (default Door), height: number in mm (default 720), leaves: number (default 0), hinge: one of Left | Right (default Left), grip: one of Bar | Knob | None (default Bar), handle: one of Top | Middle | Bottom (default Middle)}"')
   })
 })
 
