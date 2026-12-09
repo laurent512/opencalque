@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.19.0 — 2026-12-09
 
 ### New
 - Plan views: part of the plan drawn again elsewhere, larger or smaller, as an enlarged plan of the kitchen beside the whole plan, or the plan of another page on a sheet. With the Plan view tool (beside Elevation and Viewpoint), drag round the part of the plan to show: the view is put beside it, and is moved by its name, sized by its corners, and set in its Properties (its scale on the sheet, the part of the plan it shows). That part is outlined on the plan, and changed there as an elevation's line is: dragged by its outline, the view shows another part of the plan; by its corners and sides, more or less of it. It is drawn from the plan each time, so it changes with it. A double-click goes into it, onto the plan itself, where and as large as the view showed it, the rest faded: what is there is changed as on the plan, and the grips on its sides show more or less of it. Esc comes back out. A text, a note or a dimension made while in it belongs to the view: it shows on the view and not on the plan. A plan view can be laid out in a mosaic with elevations and 3D views. A drawing with a plan view is saved as version 16 of the format, which versions before this one do not open.
