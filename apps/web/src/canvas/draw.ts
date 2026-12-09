@@ -343,15 +343,68 @@ export interface AngleMark {
 }
 
 
-/** The order a scene is painted in, worked out once for each scene: it does not change with the view, the pointer or what is laid over it. */
-const orders = new WeakMap<SceneItem[], { sheets: PaintStep[]; drawn: PaintStep[] }>()
-function stepsOf(scene: SceneItem[]): { sheets: PaintStep[]; drawn: PaintStep[] } {
-  let steps = orders.get(scene)
-  if (!steps) {
-    const all = paintOrder(scene.flatMap((item) => item.prims))
-    orders.set(scene, (steps = { sheets: all.filter((step) => step.prim.backdrop === true), drawn: all.filter((step) => step.prim.backdrop !== true) }))
+/**
+ * The order a scene is painted in, for what lies in `area` (in drawing coordinates) and as far
+ * again round it, worked out once for each scene and kept while what is painted lies within it: it
+ * does not change with the pointer or what is laid over it, and panning a little or painting again
+ * where something changed stays within it. What lies outside it is left out (`paintOrder`'s
+ * `shown`): a step of a drag built a new scene and ordered the whole plan at each step, however
+ * little of it was in view (#97). Where all of the scene lies within it, all of it, as before.
+ */
+const orders = new WeakMap<SceneItem[], Ordered>()
+interface Ordered {
+  area: Bounds | null
+  sheets: PaintStep[]
+  drawn: PaintStep[]
+  /** Whether the scene has sheets of paper, in sight or not: what surrounds them is then the desk. */
+  papers: boolean
+}
+function stepsOf(scene: SceneItem[], area: Bounds): Ordered {
+  const known = orders.get(scene)
+  if (known && (known.area === null || (area.minX >= known.area.minX && area.minY >= known.area.minY && area.maxX <= known.area.maxX && area.maxY <= known.area.maxY))) return known
+  const [w, h] = [area.maxX - area.minX, area.maxY - area.minY]
+  const wide = { minX: area.minX - w, minY: area.minY - h, maxX: area.maxX + w, maxY: area.maxY + h }
+  const prims: Primitive[] = []
+  const kept: boolean[] = []
+  let every = true
+  let papers = false
+  for (const item of scene) {
+    const box = itemExtent(item)
+    const shown = box === null || (box.maxX >= wide.minX && box.minX <= wide.maxX && box.maxY >= wide.minY && box.minY <= wide.maxY)
+    if (!shown) every = false
+    for (const prim of item.prims) {
+      prims.push(prim)
+      kept.push(shown)
+      if (prim.backdrop === true) papers = true
+    }
   }
+  const all = span('canvas: paint order', () => paintOrder(prims, every ? undefined : (i) => kept[i]))
+  const steps = { area: every ? null : wide, papers, sheets: all.filter((step) => step.prim.backdrop === true), drawn: all.filter((step) => step.prim.backdrop !== true) }
+  orders.set(scene, steps)
   return steps
+}
+
+/**
+ * The box of all an item may show, from the boxes its primitives are left out by when out of sight
+ * (`shownExtent`, as `seen` takes them): an item outside an area paints nothing in it. Null when one
+ * of them has none (a text not measured), which is then taken to show anywhere.
+ */
+const itemExtents = new WeakMap<SceneItem, Bounds | null>()
+function itemExtent(item: SceneItem): Bounds | null {
+  if (itemExtents.has(item)) return itemExtents.get(item)!
+  let box: Bounds | null = null
+  for (const prim of item.prims) {
+    const b = shownExtent(prim)
+    if (!b) {
+      box = null
+      break
+    }
+    box = box ? { minX: Math.min(box.minX, b.minX), minY: Math.min(box.minY, b.minY), maxX: Math.max(box.maxX, b.maxX), maxY: Math.max(box.maxY, b.maxY) } : b
+  }
+  // An item that draws nothing shows nowhere.
+  if (item.prims.length === 0) box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }
+  itemExtents.set(item, box)
+  return box
 }
 
 /** Whether two primitives are cut to the same outlines, the same ones and not only alike: those of one crop, or the shape one hatch is laid in. */
@@ -939,14 +992,14 @@ function paintBase(
   ctx.rect(rect.x, rect.y, rect.w, rect.h)
   ctx.clip()
   ctx.setLineDash([])
-  const { sheets, drawn } = stepsOf(scene)
   // What is in sight there, and a margin as wide as the thickest line or largest marker drawn around a
   // shape, and as far as the blur of a veil reaches into it.
   const margin = 40 / view.zoom + VEIL_REACH
   const area = { minX: (rect.x - view.x) / view.zoom - margin, minY: (rect.y - view.y) / view.zoom - margin, maxX: (rect.x + rect.w - view.x) / view.zoom + margin, maxY: (rect.y + rect.h - view.y) / view.zoom + margin }
-  const outside = around.length > 0 ? stepsOf(around) : null
+  const { sheets, drawn, papers } = stepsOf(scene, area)
+  const outside = around.length > 0 ? stepsOf(around, area) : null
   // Once there are sheets of paper, what surrounds them is the desk they lie on.
-  ctx.fillStyle = sheets.length > 0 || (outside?.sheets.length ?? 0) > 0 ? palette.desk : palette.surface
+  ctx.fillStyle = papers || outside?.papers ? palette.desk : palette.surface
   ctx.fillRect(rect.x, rect.y, rect.w, rect.h)
   world()
   paintSteps(ctx, sheets, view.zoom, palette.ink, area)
@@ -1196,6 +1249,11 @@ export function drawScene(
       if (item.bounds) paint(ctx, { prim: outlineOf(item.bounds), stroke: true, fill: false, widthScale: 1, widthExtra: 0, seam: 0 }, view.zoom)
       continue
     }
+    // A plan view, by its frame and the outline of its area on the plan: what it draws is the plan's.
+    if (item.node.type === 'planview') {
+      for (const prim of item.prims) if (prim.screen) paint(ctx, { prim: { ...prim, stroke: ACCENT, strokeWidth: 1.5, dash: undefined }, stroke: true, fill: false, widthScale: 1, widthExtra: 0, seam: 0 }, view.zoom)
+      continue
+    }
     for (const prim of item.prims) {
       // The lines of a pattern are a surface, not an outline: lit up, they would hide the shape and what is under it.
       // Nor is what is drawn aside from it (a sun's shade, in its soft layers): lit up, it ringed the building.
@@ -1208,7 +1266,7 @@ export function drawScene(
   // deeply grouped, or the box of a component's placement, whose every line would be noise, and of
   // a text or a picture, which have none.
   const thing = overlay.hovered && !selection.includes(overlay.hovered.thing.id) ? overlay.hovered.thing : undefined
-  const outlined = thing?.prims.filter((prim) => prim.kind !== 'text' && prim.kind !== 'image' && !prim.texture && !prim.aside) ?? []
+  const outlined = (thing?.node.type === 'planview' ? thing.prims.filter((prim) => prim.screen) : thing?.prims.filter((prim) => prim.kind !== 'text' && prim.kind !== 'image' && !prim.texture && !prim.aside)) ?? []
   const boxed = thing && (thing.node.type === 'instance' || thing.node.type === 'elevation' || outlined.length === 0) ? thing.bounds : null
   if (thing && !boxed) {
     for (const prim of outlined) paint(ctx, { prim: { ...prim, stroke: ACCENT, strokeWidth: 1, dash: undefined }, stroke: true, fill: false, widthScale: 1, widthExtra: 0, seam: 0 }, view.zoom)
@@ -1244,7 +1302,8 @@ export function drawScene(
   // One box around everything selected: it shows the selection as a whole, and is the area where
   // a right-click is about the selection. A single object with draggable handles needs none, and
   // nor do rooms, whose floor is outlined already and may be any shape: an arch in a rectangle.
-  const bounds = (selected.length === 1 && (handles.length > 0 || overlay.frame)) || overlay.boxless ? null : sceneBounds(selected)
+  // Nor does a plan view, outlined by its frame, sized by the grips at its corners (`ElevationLabels`).
+  const bounds = (selected.length === 1 && (handles.length > 0 || overlay.frame || selected[0].node.type === 'planview')) || overlay.boxless ? null : sceneBounds(selected)
   const box = bounds && (overlay.box ?? boundsFrame(bounds))
   if (overlay.frame) {
     // The outline of the object is lit up already; its frame adds a grip at each corner and in the middle of each side, and the knob.

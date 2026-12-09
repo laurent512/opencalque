@@ -22,54 +22,82 @@ export const MAX_FRONTS = 12
 /** A rectangle from (x0, y0) to (x1, y1). */
 export const rect = (x0: number, y0: number, x1: number, y1: number, style: { strokeWidth?: number; dash?: number[] } = {}): Primitive =>
   outline([pt(x0, y0), pt(x1, y0), pt(x1, y1), pt(x0, y1)], style)
-/** A handle: a short bar, drawn heavier than the fronts. */
-const bar = (x0: number, y0: number, x1: number, y1: number): Primitive => line([pt(x0, y0), pt(x1, y1)], { strokeWidth: 2 })
+/**
+ * What the handles of a unit's fronts are: a bar, a knob, or none (push to open, or a groove cut in
+ * the front). Each front that has one says where it is, by the edge it opens from.
+ */
+export type Grip = 'Bar' | 'Knob' | 'None'
+export const GRIPS: Grip[] = ['Bar', 'Knob', 'None']
+/** The handles a unit's fronts have, as its `handles` says: a bar unless it says otherwise. */
+export const gripOf = (props: Record<string, any>): Grip => (props.handles === 'Knob' || props.handles === 'None' ? props.handles : 'Bar')
+/**
+ * A handle from (x0, y0) to (x1, y1) as `grip` says: a short bar, drawn heavier than the fronts; a
+ * knob, a ring in its middle as heavy; nothing.
+ */
+function bar(x0: number, y0: number, x1: number, y1: number, grip: Grip = 'Bar'): Primitive[] {
+  if (grip === 'None') return []
+  if (grip === 'Knob') return [circle((x0 + x1) / 2, (y0 + y1) / 2, Math.max(4, Math.min(14, Math.hypot(x1 - x0, y1 - y0) / 4)), { strokeWidth: 1.5 })]
+  return [line([pt(x0, y0), pt(x1, y1)], { strokeWidth: 2 })]
+}
+/**
+ * What a worktop's outline is part of: the worktops of units side by side, flush, are one length
+ * of worktop, drawn with no line where they meet in an elevation, nor in 3D (`run` on a path).
+ */
+export const WORKTOP_RUN = 'worktop'
+/** A worktop from (x0, y0) to (x1, y1), seen from in front or from its side, as one with those flush beside it. */
+export const worktopStrip = (x0: number, y0: number, x1: number, y1: number): Primitive => ({ kind: 'path', points: [pt(x0, y0), pt(x1, y0), pt(x1, y1), pt(x0, y1)], closed: true, run: WORKTOP_RUN })
+/**
+ * What the side of a unit's body is part of: units back to back, in an island, are one block seen
+ * from its end, with no line where their backs meet, in an elevation nor in 3D. Apart from the
+ * worktops' (`WORKTOP_RUN`), or the line under a worktop would go where the two meet.
+ */
+export const CARCASS_RUN = 'carcass'
 
 /** Which edge of a door its handle is by: the one it opens from. */
 export type Handle = 'left' | 'right' | 'top' | 'bottom'
 
-/** A door from x0 to x1 between y0 (its bottom) and y1 (its top, above: less), its handle by the edge it opens from. */
-export function door(x0: number, x1: number, y0: number, y1: number, handle: Handle): Primitive[] {
+/** A door from x0 to x1 between y0 (its bottom) and y1 (its top, above: less), its handle by the edge it opens from, as `grip` says. */
+export function door(x0: number, x1: number, y0: number, y1: number, handle: Handle, grip: Grip = 'Bar'): Primitive[] {
   const [w, h] = [x1 - x0, y0 - y1]
   const reach = Math.min(80, h / 4, w / 4)
   const inset = Math.min(40, w / 6, h / 6)
   const middle = (y0 + y1) / 2
-  const grip =
+  const held =
     handle === 'left'
-      ? bar(x0 + inset, middle - reach, x0 + inset, middle + reach)
+      ? bar(x0 + inset, middle - reach, x0 + inset, middle + reach, grip)
       : handle === 'right'
-        ? bar(x1 - inset, middle - reach, x1 - inset, middle + reach)
+        ? bar(x1 - inset, middle - reach, x1 - inset, middle + reach, grip)
         : handle === 'top'
-          ? bar((x0 + x1) / 2 - reach, y1 + inset, (x0 + x1) / 2 + reach, y1 + inset)
-          : bar((x0 + x1) / 2 - reach, y0 - inset, (x0 + x1) / 2 + reach, y0 - inset)
-  return [rect(x0, y0, x1, y1, THIN), grip]
+          ? bar((x0 + x1) / 2 - reach, y1 + inset, (x0 + x1) / 2 + reach, y1 + inset, grip)
+          : bar((x0 + x1) / 2 - reach, y0 - inset, (x0 + x1) / 2 + reach, y0 - inset, grip)
+  return [rect(x0, y0, x1, y1, THIN), ...held]
 }
 
-/** A drawer front from x0 to x1 between y0 and y1, its handle along the middle of its top. */
-export function drawer(x0: number, x1: number, y0: number, y1: number): Primitive[] {
+/** A drawer front from x0 to x1 between y0 and y1, its handle along the middle of its top, as `grip` says. */
+export function drawer(x0: number, x1: number, y0: number, y1: number, grip: Grip = 'Bar'): Primitive[] {
   const reach = Math.min(80, (x1 - x0) / 4)
   const below = Math.min(35, (y0 - y1) / 3)
-  return [rect(x0, y0, x1, y1, THIN), bar((x0 + x1) / 2 - reach, y1 + below, (x0 + x1) / 2 + reach, y1 + below)]
+  return [rect(x0, y0, x1, y1, THIN), ...bar((x0 + x1) / 2 - reach, y1 + below, (x0 + x1) / 2 + reach, y1 + below, grip)]
 }
 
 /**
  * `n` doors side by side across x0 to x1: one hinged on its left, opening from its right (or the
  * other way, `hinge` 'Right'), two or more in pairs, from where they meet.
  */
-export function doors(x0: number, x1: number, y0: number, y1: number, n: number, hinge = 'Left'): Primitive[] {
+export function doors(x0: number, x1: number, y0: number, y1: number, n: number, hinge = 'Left', grip: Grip = 'Bar'): Primitive[] {
   const leaves = Math.min(MAX_FRONTS, count(n))
   const each = (x1 - x0) / leaves
   return Array.from({ length: leaves }, (_, i) => {
     const handle: Handle = leaves === 1 ? (hinge === 'Right' ? 'left' : 'right') : i % 2 === 0 ? (i === leaves - 1 ? 'left' : 'right') : 'left'
-    return door(x0 + i * each + (i > 0 ? GAP / 2 : 0), x0 + (i + 1) * each - (i < leaves - 1 ? GAP / 2 : 0), y0, y1, handle)
+    return door(x0 + i * each + (i > 0 ? GAP / 2 : 0), x0 + (i + 1) * each - (i < leaves - 1 ? GAP / 2 : 0), y0, y1, handle, grip)
   }).flat()
 }
 
 /** `n` drawers one above the other from y0 up to y1, each as high. */
-export function drawers(x0: number, x1: number, y0: number, y1: number, n: number): Primitive[] {
+export function drawers(x0: number, x1: number, y0: number, y1: number, n: number, grip: Grip = 'Bar'): Primitive[] {
   const rows = Math.min(MAX_FRONTS, count(n))
   const each = (y0 - y1) / rows
-  return Array.from({ length: rows }, (_, i) => drawer(x0, x1, y0 - i * each - (i > 0 ? GAP / 2 : 0), y0 - (i + 1) * each + (i < rows - 1 ? GAP / 2 : 0))).flat()
+  return Array.from({ length: rows }, (_, i) => drawer(x0, x1, y0 - i * each - (i > 0 ? GAP / 2 : 0), y0 - (i + 1) * each + (i < rows - 1 ? GAP / 2 : 0), grip)).flat()
 }
 
 /**
@@ -100,7 +128,7 @@ export function oven(x0: number, x1: number, y0: number, y1: number): Primitive[
     line([pt(x0, y1 + strip), pt(x1, y1 + strip)], THIN),
     circle(x1 - inset, y1 + strip / 2, Math.min(14, strip / 3), THIN),
     roundBox(window.x0, window.y0, window.x1, window.y1, Math.min(30, inset / 2), THIN),
-    bar(x0 + inset, y1 + strip + inset * 0.6, x1 - inset, y1 + strip + inset * 0.6),
+    ...bar(x0 + inset, y1 + strip + inset * 0.6, x1 - inset, y1 + strip + inset * 0.6),
   ]
 }
 
@@ -135,13 +163,13 @@ export const FRONTS: Fronts[] = ['Doors', 'Drawers', 'Door and drawer', 'Oven', 
 
 /**
  * The front of a built-in dishwasher from y0 (its bottom) up to y1: one panel, its controls along
- * the top of it behind a strip, the handle across under them.
+ * the top of it behind a strip, the handle across under them, as those of the unit's other fronts.
  */
-export function dishwasher(x0: number, x1: number, y0: number, y1: number): Primitive[] {
+export function dishwasher(x0: number, x1: number, y0: number, y1: number, grip: Grip = 'Bar'): Primitive[] {
   const strip = Math.min(70, (y0 - y1) / 6)
   const reach = Math.min(90, (x1 - x0) / 4)
   const middle = (x0 + x1) / 2
-  return [rect(x0, y0, x1, y1, THIN), line([pt(x0, y1 + strip), pt(x1, y1 + strip)], THIN), bar(middle - reach, y1 + strip + 30, middle + reach, y1 + strip + 30)]
+  return [rect(x0, y0, x1, y1, THIN), line([pt(x0, y1 + strip), pt(x1, y1 + strip)], THIN), ...bar(middle - reach, y1 + strip + 30, middle + reach, y1 + strip + 30, grip)]
 }
 
 /** Where the oven of a unit with fronts `layout` from y0 to y1 stands: 595 mm under the worktop, or most of it on a low one. */
@@ -150,21 +178,21 @@ const ovenFrom = (y0: number, y1: number) => {
   return { a, b, top: b + Math.min(595, (a - b) * 0.8) }
 }
 
-/** The fronts of a unit from x0 to x1 between y0 (the top of its plinth) and y1 (under its worktop). */
-export function frontsOf(layout: string, x0: number, x1: number, y0: number, y1: number, leaves: number, rows: number, hinge?: string): Primitive[] {
+/** The fronts of a unit from x0 to x1 between y0 (the top of its plinth) and y1 (under its worktop), their handles as `grip` says. */
+export function frontsOf(layout: string, x0: number, x1: number, y0: number, y1: number, leaves: number, rows: number, hinge?: string, grip: Grip = 'Bar'): Primitive[] {
   const [a, b] = [y0 - GAP, y1 + GAP]
   if (b >= a) return []
   if (layout === 'None') return []
-  if (layout === 'Drawers') return drawers(x0, x1, a, b, rows)
-  if (layout === 'Dishwasher') return dishwasher(x0, x1, a, b)
+  if (layout === 'Drawers') return drawers(x0, x1, a, b, rows, grip)
+  if (layout === 'Dishwasher') return dishwasher(x0, x1, a, b, grip)
   // A drawer of 150 mm along the top, the doors under it.
-  if (layout === 'Door and drawer') return [...drawer(x0, x1, b + Math.min(150, (a - b) / 3), b), ...doors(x0, x1, a, b + Math.min(150, (a - b) / 3) + GAP, leaves, hinge)]
+  if (layout === 'Door and drawer') return [...drawer(x0, x1, b + Math.min(150, (a - b) / 3), b, grip), ...doors(x0, x1, a, b + Math.min(150, (a - b) / 3) + GAP, leaves, hinge, grip)]
   // An oven of 595 mm under the worktop, a drawer under it.
   if (layout === 'Oven') {
     const { top } = ovenFrom(y0, y1)
-    return [...oven(x0, x1, top, b), ...(a - top > GAP * 4 ? drawer(x0, x1, a, top + GAP) : [])]
+    return [...oven(x0, x1, top, b), ...(a - top > GAP * 4 ? drawer(x0, x1, a, top + GAP, grip) : [])]
   }
-  return doors(x0, x1, a, b, leaves, hinge)
+  return doors(x0, x1, a, b, leaves, hinge, grip)
 }
 
 /** The windows of glass in the fronts `frontsOf` draws for `layout`: an oven's, or none. */
@@ -175,13 +203,14 @@ export function frontWindows(layout: string, x0: number, x1: number, y0: number,
 
 /**
  * A kitchen unit seen from in front, `height` up to the top of its worktop (or of itself, without
- * one): its outline, the worktop along its top, its plinth, and its fronts between.
+ * one): its body, the worktop along its top (one with those of the units beside it, `worktopStrip`),
+ * its plinth, and its fronts between.
  */
 export function unitFront(width: number, height: number, worktop: boolean, fronts: (y0: number, y1: number) => Primitive[]): Primitive[] {
   const top = -(height - (worktop ? WORKTOP : 0))
   return [
-    rect(0, 0, width, -height),
-    ...(worktop ? [line([pt(0, top), pt(width, top)])] : []),
+    rect(0, 0, width, top),
+    ...(worktop ? [worktopStrip(0, top, width, -height)] : []),
     line([pt(0, -PLINTH), pt(width, -PLINTH)], THIN),
     ...fronts(-PLINTH, top),
   ]
@@ -195,9 +224,12 @@ export function unitSide(depth: number, height: number, worktop: boolean): Primi
   const body = worktop ? Math.max(FRONT * 2, depth - OVERHANG) : depth
   const top = -(height - (worktop ? WORKTOP : 0))
   const foot = Math.max(0, body - SETBACK)
+  // Its body and its worktop each one with those of the units back to back with it, in an island
+  // (`CARCASS_RUN`, `worktopStrip`). 3D draws neither, but its solids' edges, and the line under the
+  // worktop, which no edge draws on a side flush with the body's.
   return [
-    outline([pt(0, 0), pt(foot, 0), pt(foot, -PLINTH), pt(body, -PLINTH), pt(body, top), pt(depth, top), pt(depth, -height), pt(0, -height)]),
-    ...(worktop ? [line([pt(0, top), pt(body, top)])] : []),
+    { kind: 'path', points: [pt(0, 0), pt(foot, 0), pt(foot, -PLINTH), pt(body, -PLINTH), pt(body, top), pt(0, top)], closed: true, run: CARCASS_RUN },
+    ...(worktop ? [worktopStrip(0, top, depth, -height), line([pt(0, top), pt(body, top)])] : []),
     line([pt(body - FRONT, -PLINTH), pt(body - FRONT, top)], THIN),
   ]
 }

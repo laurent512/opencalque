@@ -148,6 +148,19 @@ export interface PathPrim extends PrimStyle {
    * pattern over them (for walls, the key is the material).
    */
   union?: string
+  /**
+   * What the closed shape is one length of, with those of the same key flush beside it: the
+   * worktops of kitchen units side by side. An elevation leaves out the edges two such shapes
+   * share (`joinRuns`), and the 3D view does not paint them on the faces (`drawingsOf`), where
+   * its solids draw their edges wherever they show. Elsewhere, drawn as any path.
+   */
+  run?: string
+  /**
+   * Drawn on the plan only, not on the top of the object it is part of: what the plan shows under
+   * its top (the line of a unit's fronts under its worktop, a dishwasher's racks) or by convention
+   * (the cross of a cabinet above the cut). The 3D view does not paint it on its top (`drawingsOf`).
+   */
+  planOnly?: boolean
 }
 
 export interface EllipsePrim extends PrimStyle {

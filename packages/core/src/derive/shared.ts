@@ -36,6 +36,9 @@ export function checkDerived(on: boolean): void {
   generation++
 }
 
+/** Whether results are checked against ones worked out from nothing (`checkDerived`): what keeps results outside the databases checks itself then too. */
+export const derivedChecked = (): boolean => checking
+
 /** The database for `doc` and `registry`, set to `doc`. */
 export function derivedFor(doc: Document, registry: Registry): Database<Registry> {
   let entry = shared.get(registry)

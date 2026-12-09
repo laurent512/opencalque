@@ -25,6 +25,11 @@ export interface ModifierKind {
   apply(prims: Primitive[], params: Record<string, any>, frame: Transform): Primitive[]
   /** The outline, in drawing coordinates, an editor can show and let the user drag, if the kind has one. */
   outline?(params: Record<string, any>, frame: Transform): Vec2[]
+  /**
+   * Offered only on views (an elevation, a section, a 3D view, a plan view), and read by the view
+   * when it chooses what to show, before anything is drawn: its `apply` leaves the drawing as it is.
+   */
+  views?: boolean
 }
 
 const ORIGIN: Transform = { x: 0, y: 0 }
@@ -148,12 +153,38 @@ export const arrayModifier: ModifierKind = {
   },
 }
 
+/**
+ * The layers a view shows: each as on the plan until set otherwise in the view, shown or hidden
+ * (`params.layers`, by layer id, only those that differ). It changes nothing drawn: the view reads it
+ * when it chooses what to show (`viewLayers`), so that a 3D view can show the furniture the plan
+ * hides, or an elevation leave out the notes of a layer the plan shows.
+ */
+export const layersModifier: ModifierKind = {
+  type: 'layers',
+  label: 'Layers',
+  description: 'Shows or hides layers in this view only; the others are shown as on the plan.',
+  params: [],
+  apply: (prims) => prims,
+  views: true,
+}
+
 /** The modifiers every drawing can use, whatever extensions are in use. */
 export const BUILT_IN_MODIFIERS: ReadonlyMap<string, ModifierKind> = new Map([
   [cropModifier.type, cropModifier],
   [hatchModifier.type, hatchModifier],
   [arrayModifier.type, arrayModifier],
+  [layersModifier.type, layersModifier],
 ])
+
+/** How each layer a view sets is shown there, by layer id: from its Layers modifier, switched on. None when it sets none: every layer as on the plan. */
+export function viewLayers(view: Pick<Node, 'modifiers'>): Readonly<Record<string, boolean>> | undefined {
+  const modifier = view.modifiers?.find((m) => m.type === layersModifier.type && m.enabled !== false)
+  const set = modifier?.params?.layers
+  if (!set || typeof set !== 'object') return undefined
+  const out: Record<string, boolean> = {}
+  for (const [id, shown] of Object.entries(set as Record<string, unknown>)) if (typeof shown === 'boolean') out[id] = shown
+  return Object.keys(out).length > 0 ? out : undefined
+}
 
 export const modifierKind = (registry: Registry, type: string): ModifierKind | undefined => registry.modifiers.get(type) ?? BUILT_IN_MODIFIERS.get(type)
 

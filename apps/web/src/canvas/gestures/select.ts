@@ -2,13 +2,12 @@ import {
   add,
   elevationEdges,
   elevationItemAt,
-  elevationItemsOf,
-  viewShows,
+  elevationItemIn,
+  viewInside,
   elevationSideOps,
   elevationSplitOps,
   elevationWallAt,
   elevationWallEdgeAt,
-  shownInElevations,
   elevationWallHeight,
   elevationWallSideOps,
   type ElevationWall,
@@ -72,7 +71,7 @@ import { registry } from '../../extensions'
 import { msg, t } from '../../i18n'
 import { usePrefs } from '../../prefs'
 import { commit, preview, select, selectCorner, selectInView, useStore, cancel } from '../../store'
-import { gridStep } from '../../view'
+import { gridStep, visibleArea } from '../../view'
 import { formatLength, formatNumber } from '../../units'
 import { heldAxis, heldBySteps, heldNearest, lineEnd, snap, squareFrom, type Target } from '../aim'
 import { edgeGripAt } from './edge'
@@ -223,20 +222,20 @@ export const selectDown: Press = (c, e, at, world) => {
   // A side of what is selected, where a view shows it, dragged: the side across stays where it is.
   const side = e.shiftKey || e.ctrlKey || e.metaKey ? null : inViewGripAt(c, at)
   if (side) {
-    c.gesture = { kind: 'grip', view: side.view, item: side.item, side: side.side, start: world, edges: elevationEdges(side.view, s.doc, registry, side.item.node.id) }
+    c.gesture = { kind: 'grip', view: side.view, item: side.item, side: side.side, start: world, edges: edgesInSight(side.view, side.item.node.id) }
     return
   }
   // A line across it there (a tall unit's between two sections), dragged up and down.
   const split = e.shiftKey || e.ctrlKey || e.metaKey ? null : inViewSplitAt(c, at)
   if (split) {
-    c.gesture = { kind: 'split', ...split, start: world, edges: elevationEdges(split.view, s.doc, registry, split.item.node.id) }
+    c.gesture = { kind: 'split', ...split, start: world, edges: edgesInSight(split.view, split.item.node.id) }
     return
   }
   const shown = e.shiftKey || e.ctrlKey || e.metaKey ? null : elevationAt(c, world)
   if (shown) {
     // Picked in the view: a copy of it pasted goes there too.
     selectInView([shown.item.node.id], shown.view.id)
-    const edges = elevationEdges(shown.view, s.doc, registry, shown.item.node.id)
+    const edges = edgesInSight(shown.view, shown.item.node.id)
     c.gesture = { kind: 'elevated', view: shown.view, node: shown.item.node, start: world, role: shown.item.role, raises: shown.item.raises, box: shown.item.box, levels: shown.item.levels, edges }
     return
   }
@@ -661,26 +660,33 @@ export const marqueeMove: Move<'marquee'> = (c, g, _e, _at, world, out) => {
  * turn, move a point, make a wall thicker by its face or longer by its end.
  */
 /**
- * The object of the plan that an elevation on the drawing shows under the pointer, and that
- * elevation; locked ones are left out. Only in a view that is open: selected, or showing what is
- * selected (picked in it, or on the plan). In any other, the first press takes the view, and a drag
- * moves it, as a 3D view's does and a group's first click does (the owner's choice); the next goes
- * into it.
+ * The elevation gone into, as it is drawn inside it (`viewInside`: in its own coordinates, where the
+ * canvas is then): the one view whose walls and objects of the plan are picked and dragged
+ * (ARCHITECTURE §10, "Views: one way to work in them"). On the page, a press on a view takes the
+ * view, and a drag moves it, as a group's first click does; a double-click goes into it. Locked, it
+ * shows what it shows without letting it be changed.
  */
+function openElevation(): NodeOf<'elevation'> | null {
+  const s = get()
+  const node = s.doc.nodes[s.scope]
+  return node?.type === 'elevation' && !isLocked(s.doc, node) ? viewInside(node) : null
+}
+
+/** Whether what is drawn in the view gone into (a dimension, a note) is under the pointer: it is over what the view shows of the plan, and taken first. */
+function drawnOnAt(c: Canvas, world: Vec2): boolean {
+  return hitTest(c.scene, world, 5 / get().view.zoom) !== null
+}
+
 /**
- * The edge of a wall's face under the pointer in a view that is selected, or that shows the wall
- * selected: the top of the face (the wall's height) or a side (its end there).
+ * The edge of a wall's face under the pointer in the view gone into: the top of the face (the
+ * wall's height) or a side (its end there).
  */
 function wallEdgeInView(c: Canvas, world: Vec2): { view: NodeOf<'elevation'>; seen: ElevationWall; edge: ElevationWallEdge } | null {
   const s = get()
-  const selected = new Set(s.selection)
-  for (const item of c.scene) {
-    if (item.node.type !== 'elevation' || item.id !== item.node.id || isLocked(s.doc, item.node)) continue
-    if (!item.bounds || !boundsContainPoint(item.bounds, world, 10 / s.view.zoom)) continue
-    const hit = elevationWallEdgeAt(item.node, s.doc, registry, world, 5 / s.view.zoom)
-    if (hit && !isLocked(s.doc, hit.seen.wall) && (selected.has(item.id) || selected.has(hit.seen.wall.id))) return { view: item.node, ...hit }
-  }
-  return null
+  const view = openElevation()
+  if (!view || drawnOnAt(c, world)) return null
+  const hit = elevationWallEdgeAt(view, s.doc, registry, world, 5 / s.view.zoom)
+  return hit && !isLocked(s.doc, hit.seen.wall) ? { view, ...hit } : null
 }
 
 /** A wall's height or one of its ends, set by the edge of its face dragged in a view: its height by tens of mm, its end by grid steps (Alt: freely). */
@@ -702,33 +708,13 @@ export const wallEdgeMove: Move<'wallEdge'> = (_c, g, e, _at, world, out) => {
   if (now?.type === 'wall') out.status = t('Length {value}', { value: formatLength(dist(now.a, now.b)) })
 }
 
-/**
- * Whether what a view shows is picked in it by a click: when the view is selected, or it shows
- * something selected, an object of the plan or a wall alike (so that, a wall selected, the radiator
- * in front of it is the next thing picked, not the wall again).
- */
-function pickedIn(view: NodeOf<'elevation'>): boolean {
-  const s = get()
-  const selected = new Set(s.selection)
-  return selected.has(view.id) || viewShows(view, s.doc, registry, selected) || shownInElevations(s.doc, registry, s.selection).some((shown) => shown.view.id === view.id)
-}
-
-/**
- * The wall a view draws under the pointer, in a view that is selected or that shows what is
- * selected (an object of the plan, a wall): what a click there picks.
- */
+/** The wall the view gone into draws under the pointer: what a click there picks. */
 function wallInView(c: Canvas, world: Vec2): NodeOf<'wall'> | null {
   const s = get()
-  const selected = new Set(s.selection)
-  for (const item of c.scene) {
-    if (item.node.type !== 'elevation' || item.id !== item.node.id || isLocked(s.doc, item.node)) continue
-    if (!item.bounds || !boundsContainPoint(item.bounds, world, 0)) continue
-    const seen = elevationWallAt(item.node, s.doc, registry, world)
-    if (!seen || isLocked(s.doc, seen.wall)) continue
-    // Another wall of the same view selected counts as the view showing what is selected, so the next one is picked in it.
-    if (selected.has(seen.wall.id) || pickedIn(item.node)) return seen.wall
-  }
-  return null
+  const view = openElevation()
+  if (!view || drawnOnAt(c, world)) return null
+  const seen = elevationWallAt(view, s.doc, registry, world)
+  return seen && !isLocked(s.doc, seen.wall) ? seen.wall : null
 }
 
 /** Whether `world` is in the picture of a view that is selected (not on its line, on the plan). */
@@ -737,17 +723,13 @@ function selectedPictureAt(c: Canvas, world: Vec2): boolean {
   return c.scene.some((item) => item.node.type === 'elevation' && item.id === item.node.id && selected.has(item.id) && !!item.bounds && boundsContainPoint(item.bounds, world))
 }
 
+/** The object of the plan the view gone into shows under the pointer, and that view; locked ones are left out. */
 function elevationAt(c: Canvas, world: Vec2) {
   const s = get()
-  const selected = new Set(s.selection)
-  for (const item of c.scene) {
-    // Inside a view, its drawing (`viewBackdrop`) is the ground drawn on, not a view to pick in.
-    if (item.node.type !== 'elevation' || item.id !== item.node.id) continue
-    if (!pickedIn(item.node)) continue
-    const found = elevationItemAt(item.node, s.doc, registry, world, 3 / s.view.zoom)
-    if (found && !isLocked(s.doc, found.node) && !isLocked(s.doc, item.node)) return { view: item.node, item: found }
-  }
-  return null
+  const view = openElevation()
+  if (!view || drawnOnAt(c, world)) return null
+  const found = elevationItemAt(view, s.doc, registry, world, 3 / s.view.zoom)
+  return found && !isLocked(s.doc, found.node) ? { view, item: found } : null
 }
 
 /**
@@ -766,11 +748,30 @@ function lineUpInView(raw: number, pairs: [number[], number[]][], reach: number,
   return best ? { delta: raw + best.delta, at: best.at } : { delta: Math.round(raw / step) * step, at: null }
 }
 
-/** The lines shown where something dragged in an elevation lined up: upright at `x`, level at `y`, across what the view draws. */
+/**
+ * What something dragged in a view lines up with: the lines it draws that are on screen, as a move
+ * on the plan lines up only with what is in sight (`lineUp`), not with a level scrolled out of it.
+ */
+function edgesInSight(view: NodeOf<'elevation'>, except: string): ElevationEdges {
+  const s = get()
+  return elevationEdges(view, s.doc, registry, except, visibleArea(s.view, s.viewport))
+}
+
+/** The lines shown where something dragged in an elevation lined up: upright at `x`, level at `y`, across what the view draws in sight. */
 function viewGuides(edges: ElevationEdges, x: number | null, y: number | null): MoveGuides | undefined {
   const lines: [Vec2, Vec2][] = []
-  if (x !== null) lines.push([{ x, y: Math.min(...edges.ys) }, { x, y: Math.max(...edges.ys) }])
-  if (y !== null) lines.push([{ x: Math.min(...edges.xs), y }, { x: Math.max(...edges.xs), y }])
+  const s = get()
+  const seen = visibleArea(s.view, s.viewport)
+  // With nothing in sight the other way, across the screen.
+  const span = (values: number[], lo: number | undefined, hi: number | undefined): [number, number] => (values.length > 0 ? [Math.min(...values), Math.max(...values)] : [lo ?? 0, hi ?? 0])
+  if (x !== null) {
+    const [y0, y1] = span(edges.ys, seen?.minY, seen?.maxY)
+    lines.push([{ x, y: y0 }, { x, y: y1 }])
+  }
+  if (y !== null) {
+    const [x0, x1] = span(edges.xs, seen?.minX, seen?.maxX)
+    lines.push([{ x: x0, y }, { x: x1, y }])
+  }
   return lines.length > 0 ? { lines, gaps: [] } : undefined
 }
 
@@ -833,7 +834,8 @@ export const gripMove: Move<'grip'> = (_c, g, e, _at, world, out) => {
   if (!ops) return
   out.previewed = preview(ops)
   out.smart = viewGuides(g.edges, sideways ? moved.at : null, sideways ? null : moved.at)
-  const now = elevationItemsOf(get().doc, registry, g.item.node.id).find(({ view }) => view.id === g.view.id)?.item.box
+  const node = get().doc.nodes[g.view.id]
+  const now = node?.type === 'elevation' ? elevationItemIn(viewInside(node), get().doc, registry, g.item.node.id)?.box : undefined
   if (now) out.status = `${formatLength(now.maxX - now.minX)} × ${formatLength(now.maxY - now.minY)}`
 }
 

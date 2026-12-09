@@ -93,7 +93,7 @@ export function finishShape(c: Canvas, g: GestureOf<'draw'>, end: Vec2, chain: b
     commit()
     // A viewpoint is drawn to be looked through: it is drawn once and selected, to be dragged
     // about with its view in sight, as an elevation is put down once.
-    if (tool === 'camera') {
+    if (tool === 'camera' || tool === 'planview') {
       setTool('select')
       select([g.id])
       showPanel('properties')
@@ -161,7 +161,9 @@ export function finishPoly(c: Canvas, g: GestureOf<'poly'>, closed: boolean): vo
 export const textDown: Press = (c, e, _at, world) => {
   const s = get()
   const { p } = snap(c, world, e, [])
-  const create: NodeInput & { id: string } = { id: newId(), type: 'text', parent: s.scope, ...layerHere(s), x: p.x, y: p.y, text: '', size: 200, ...currentStyle(false, false) }
+  // In a plan view gone into, a text is the view's own, in the plan's coordinates: drawn in it only.
+  const own = s.openPlan && s.doc.nodes[s.openPlan.id]?.type === 'planview' ? s.openPlan.id : s.scope
+  const create: NodeInput & { id: string } = { id: newId(), type: 'text', parent: own, ...layerHere(s), x: p.x, y: p.y, text: '', size: 200, ...currentStyle(false, false) }
   if (preview([{ op: 'add_node', node: create }])) useStore.setState({ editingText: { id: create.id, create } })
 }
 

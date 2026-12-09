@@ -1,4 +1,4 @@
-import { cameraSun, lookedAt, massing, newId, rootOf, type Camera, type Document, type Op, type Solid } from '@opencalque/core'
+import { cameraSun, lookedAt, massing, newId, rootOf, viewLayers, type Camera, type Document, type Op, type Solid } from '@opencalque/core'
 import { registry } from '../extensions'
 import { t } from '../i18n'
 import { usePrefs } from '../prefs'
@@ -48,7 +48,7 @@ export async function viewPicture(doc: Document, camera: Camera, look: Look, r: 
 /** What a viewpoint sees: the plan it looks at raised to its heights; none when it looks at no page. */
 function seenBy(doc: Document, camera: Camera): Solid[] | null {
   const page = rootOf(doc, lookedAt(doc, camera))
-  return page ? massing(doc, page.id, registry, [camera.a], camera.a) : null
+  return page ? massing(doc, page.id, registry, [camera.a], camera.a, viewLayers(camera)) : null
 }
 
 /** A blob's bytes in base64, as assets keep them. */

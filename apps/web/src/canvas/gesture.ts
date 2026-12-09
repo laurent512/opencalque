@@ -127,7 +127,7 @@ export const TWO_POINT: Tool[] = ['construction', 'lintel', 'line', 'curve', 'sp
 /** The tools that measure what is drawn: their points snap to it, never to the grid. A dimension's line is still placed by grid steps. */
 export const MEASURING: Tool[] = ['dimension', 'measure', 'angle']
 /** Tools whose two typed sizes are a width and a height. */
-export const BOXES: Tool[] = ['rect', 'ellipse', 'paper', 'mosaic']
+export const BOXES: Tool[] = ['rect', 'ellipse', 'paper', 'mosaic', 'planview']
 /** How close, in screen pixels, the pointer must come to a standard format's corner for a paper to take that format. */
 export const FORMAT_REACH = 14
 export const CHAINED: Tool[] = ['wall', 'divider']

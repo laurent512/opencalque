@@ -6,7 +6,7 @@ z.config({ jitless: true })
 export const FORMAT = 'opencalque'
 /** What `format` was before the project was renamed. Such drawings are still read. */
 export const FORMER_FORMAT = 'opencad'
-export const FORMAT_VERSION = 15
+export const FORMAT_VERSION = 16
 
 const Id = z.string().min(1)
 
@@ -424,6 +424,22 @@ export const NodeSchema = z
     z
       .object({
         ...base,
+        type: z.literal('planview'),
+        area: z
+          .object({ x: z.number(), y: z.number(), width: z.number().positive(), height: z.number().positive() })
+          .describe('The part of the plan it shows, in mm on the plan it looks at: the top left corner of a rectangle, its width and its height.'),
+        page: Id.optional().describe('The id of the page whose plan it looks at, when it is drawn on another page. Left out, the plan of the page it is on.'),
+        x: z.number(),
+        y: z.number(),
+        scale: z.number().positive().max(20).optional().describe('How much larger than the plan it is drawn: 2 draws it twice as large (at 1:50 on a sheet at 1:100), 0.5 half as large. Defaults to 1.'),
+        cell,
+      })
+      .describe(
+        'A plan view: the part of a plan inside its area, drawn elsewhere with its top left corner at (x, y), scale times as large: an enlarged plan of a kitchen beside the whole plan, or the plan of another page on a sheet. It is drawn from the plan each time it is drawn (walls, rooms, doors, windows, objects, dimensions and notes, cut to the area; the views, papers and mosaics on that plan are left out), so it changes with the plan. It holds its own notes and dimensions (dimension, text, annotation, line, polyline, rect, ellipse), in the coordinates of the plan it shows, so that they stay on what they point at: drawn in it only, over what it shows, not on the plan. Its "layers" modifier ({ type: "layers", params: { layers: { <layer id>: true or false } } }) shows or hides layers in it only, the others shown as on the plan; elevations, sections and viewpoints take one too. The outline of its area is shown on the plan in the editor, to place it, and never printed.',
+      ),
+    z
+      .object({
+        ...base,
         type: z.literal('autodimensions'),
         fixed: z.boolean().optional().describe('false leaves out the row of what is fixed on the face (sockets, switches, wall cabinets), from the start of the view to each. Shown when left out.'),
         pieces: z.boolean().optional().describe('false leaves out the row of the sides of the doors, windows and what stands in front (furniture, kitchen units), one after the other along the floor. Shown when left out.'),
@@ -475,7 +491,7 @@ export const NodeSchema = z
         padding: z.number().nonnegative().optional().describe('The space between its edge and its cells, in mm. Defaults to 0.'),
       })
       .describe(
-        "A board of pictures and views, its top-left corner at (x, y), upright: what it holds (its children: \"image\", \"camera\" and \"elevation\" nodes, nothing else) is laid out in cells, in their order, on a grid of \"columns\" columns and \"rows\" rows, more rows when they need them, the rows sharing its height. Each piece covers as many columns and rows as its \"cell\" says, put in the first place it fits, reading across from the top left. Where each piece is drawn (an image's box and \"crop\", a viewpoint's \"frame\", an elevation's x, y and \"scale\") is worked out from its cell whenever the mosaic or what it holds changes: set its cell, not those.",
+        "A board of pictures and views, its top-left corner at (x, y), upright: what it holds (its children: \"image\", \"camera\", \"elevation\" and \"planview\" nodes, nothing else) is laid out in cells, in their order, on a grid of \"columns\" columns and \"rows\" rows, more rows when they need them, the rows sharing its height. Each piece covers as many columns and rows as its \"cell\" says, put in the first place it fits, reading across from the top left. Where each piece is drawn (an image's box and \"crop\", a viewpoint's \"frame\", an elevation's or a plan view's x, y and \"scale\") is worked out from its cell whenever the mosaic or what it holds changes: set its cell, not those.",
       ),
     z
       .object({

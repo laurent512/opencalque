@@ -52,6 +52,15 @@ describe('materials', () => {
     expect(fills(applyOps(doc, [{ op: 'update_node', id: 't', patch: { style: { fill: '#ff0000' } } }]), 't')).toEqual(['#ff0000'])
   })
 
+  it('lay no strokes of a pattern hidden by a colour of no opacity, and keep the fill under it (#97)', () => {
+    const hidden = applyOps(withFloor(), [{ op: 'update_material', id: 'brick', patch: { pattern: { kind: 'Concrete', stroke: '#ffffff00' } } }])
+    expect(prims(hidden, 't').some((p) => p.texture)).toBe(false)
+    expect(fills(hidden, 't')).toEqual(['#efc7b4'])
+    // Barely seen is still seen.
+    const faint = applyOps(withFloor(), [{ op: 'update_material', id: 'brick', patch: { pattern: { kind: 'Concrete', stroke: '#ffffff01' } } }])
+    expect(prims(faint, 't').some((p) => p.texture)).toBe(true)
+  })
+
   it('may take a shared colour, which is kept when the colour is taken away', () => {
     const doc = applyOps(withFloor(), [
       { op: 'add_color', color: { id: 'wood', name: 'Wood', value: '#aa7744' } },

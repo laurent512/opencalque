@@ -1,8 +1,8 @@
 import { count, span } from './perf'
 import { isVisible, leavesOf, rootOf } from './document'
-import { applyTransform, boundsOfPoints, dist, norm, perp, pointInPolygon, sub, unionBounds, type Bounds, type Vec2 } from './geometry'
+import { add, applyTransform, boundsOfPoints, dist, norm, perp, pointInPolygon, scale, sub, unionBounds, type Bounds, type Vec2 } from './geometry'
 import type { Op } from './ops'
-import { primitiveBounds, transformPrimitive, type Primitive } from './primitives'
+import { primitiveBounds, transformPrimitive, type PathPrim, type Primitive } from './primitives'
 import type { ParametricKind, Registry, ViewCut } from './registry'
 import { leavesOf as everythingIn } from './document'
 import { middleOf, roomAt, roomRegions, type Region } from './rooms'
@@ -14,6 +14,7 @@ import { openingSpan, wallOpenings } from './walls/openings'
 import { wallOutline } from './walls/outline'
 import { wallsIn } from './walls/spatial'
 import { moveCornerOps } from './walls/joints'
+import { viewLayers } from './modifiers'
 
 /*
  * Views of the plan (ARCHITECTURE §4, "Elevations and sections"), worked out from the plan each time
@@ -94,7 +95,7 @@ export function viewsLookingAt(doc: Document, pageId: string): Node[] {
   if (!index) {
     index = new Map()
     for (const node of Object.values(doc.nodes)) {
-      if ((node.type !== 'elevation' && node.type !== 'camera') || !node.page || node.page === rootOf(doc, node.parent)?.id) continue
+      if ((node.type !== 'elevation' && node.type !== 'camera' && node.type !== 'planview') || !node.page || node.page === rootOf(doc, node.parent)?.id) continue
       index.set(node.page, [...(index.get(node.page) ?? []), node])
     }
     lookers.set(doc.nodes, index)
@@ -117,6 +118,25 @@ export function keptViewPatch(view: Pick<Elevation, 'a' | 'b' | 'x' | 'scale'>, 
   const shift = dot(sub(a, view.a), norm(sub(view.b, view.a))) * viewScale(view)
   if (Math.abs(shift) < 1e-9) return patch
   return { ...patch, x: tidy(view.x + shift) }
+}
+
+/** Each view as it is drawn inside it, kept by its node (which every change of it replaces). */
+const insides = new WeakMap<Elevation, Elevation>()
+
+/**
+ * A view as it is drawn once gone into (ARCHITECTURE §10, "Views: one way to work in them"): in
+ * its own coordinates, along its line from its start and up from its floor (Y negative), as large as
+ * the plan, so that what it shows is placed, picked and dragged there by the same functions that
+ * work on the page. Only where it is drawn changes (at its origin, unscaled); what it sees is the
+ * view's. Read the view's own node for anything that patches it.
+ */
+export function viewInside(view: Elevation): Elevation {
+  let inside = insides.get(view)
+  if (!inside) {
+    const { scale: _scale, ...seeing } = view
+    insides.set(view, (inside = { ...seeing, x: 0, y: 0 }))
+  }
+  return inside
 }
 
 /** The way to the right of a line from `a` to `b`, which is where a view along it is seen from. */
@@ -709,15 +729,25 @@ export interface ElevationItem {
 
 /** How much of the width of an object a level line drawn in it must take to be one to line up with: not a handle, a knob or the curve of a corner. */
 const LEVEL_SHARE = 0.3
+/**
+ * How near, in mm, two level lines are one to line up with: the two edges of the gap between two
+ * fronts, a few millimetres apart, of which lining up with the wrong one left the fronts of units
+ * side by side out by as much.
+ */
+const LEVEL_GAP = 6
 
 /**
- * The Y of the level lines that `prims` draw across `box`, inside it (not its top and bottom), each
- * once: the straight stretches of paths within half a millimetre of level that take at least
- * `LEVEL_SHARE` of its width.
+ * The Y of the level lines that `prims` draw across `box`, inside it (not its top and bottom, nor
+ * within `LEVEL_GAP` of them), each once: the straight stretches of paths within half a millimetre
+ * of level that take at least `LEVEL_SHARE` of its width. Of lines within `LEVEL_GAP` of one
+ * another, one: the one drawn most often, where two shapes meet (a worktop's underside, the top of
+ * the body under it too) rather than the edge of a front set a gap from it; else the lowest, the
+ * top of the front under a gap, where a unit's sections meet (`splits`), not the bottom of the one
+ * over it.
  */
 export function levelsOf(prims: Primitive[], box: Bounds): number[] {
   const least = Math.max(1, (box.maxX - box.minX) * LEVEL_SHARE)
-  const found: number[] = []
+  const found: { y: number; times: number }[] = []
   for (const p of prims) {
     if (p.kind !== 'path') continue
     const n = p.points.length
@@ -725,12 +755,79 @@ export function levelsOf(prims: Primitive[], box: Bounds): number[] {
       const [a, b] = [p.points[i], p.points[(i + 1) % n]]
       if (Math.abs(a.y - b.y) > 0.5 || Math.abs(a.x - b.x) < least) continue
       const y = (a.y + b.y) / 2
-      if (y - box.minY < 1 || box.maxY - y < 1 || found.some((f) => Math.abs(f - y) < 0.5)) continue
-      found.push(y)
+      if (y - box.minY < LEVEL_GAP || box.maxY - y < LEVEL_GAP) continue
+      const same = found.find((one) => Math.abs(one.y - y) < 0.5)
+      if (same) same.times++
+      else found.push({ y, times: 1 })
     }
   }
-  return found.sort((a, b) => b - a)
+  // The most drawn first, then from the lowest up: each kept unless one kept is within reach.
+  const kept: { y: number; times: number }[] = []
+  for (const line of found.sort((p, q) => q.times - p.times || q.y - p.y)) {
+    if (kept.some((one) => Math.abs(one.y - line.y) < LEVEL_GAP)) continue
+    kept.push(line)
+  }
+  return kept.map((one) => one.y).sort((a, b) => b - a)
 }
+
+/**
+ * The shapes of one length (`run` on a closed path: the worktops of units side by side) drawn as
+ * one: an edge of one that lies along an edge of another of the same key, the two on either side of
+ * it, is left out where they share it, and what is left of its outline drawn as lines. Shapes of no
+ * key, or with no neighbour, are drawn as they were.
+ */
+export function joinRuns(prims: Primitive[]): Primitive[] {
+  const runs = prims.filter((p): p is PathPrim => p.kind === 'path' && !!p.closed && !!p.run && p.points.length >= 3)
+  if (runs.length < 2) return prims
+  const middle = (points: Vec2[]) => scale(points.reduce((sum, q) => add(sum, q), { x: 0, y: 0 }), 1 / points.length)
+  const edgesOf = (p: PathPrim) => p.points.map((a, i) => [a, p.points[(i + 1) % p.points.length]] as [Vec2, Vec2])
+  const joined = new Map<Primitive, Primitive[]>()
+  for (const shape of runs) {
+    const centre = middle(shape.points)
+    const others = runs.filter((other) => other !== shape && other.run === shape.run)
+    const kept: [Vec2, Vec2][] = []
+    let changed = false
+    for (const [a, b] of edgesOf(shape)) {
+      const length = dist(a, b)
+      if (length < 1e-6) continue
+      const u = scale(sub(b, a), 1 / length)
+      const side = (q: Vec2) => cross(u, sub(q, a))
+      // The stretches of this edge, from 0 to its length, that an edge of another lies along, the other on the far side.
+      const shared: [number, number][] = []
+      for (const other of others) {
+        if (Math.sign(side(middle(other.points))) === Math.sign(side(centre))) continue
+        for (const [p, q] of edgesOf(other)) {
+          if (Math.abs(side(p)) > RUN_NEAR || Math.abs(side(q)) > RUN_NEAR) continue
+          const [t0, t1] = [dot(sub(p, a), u), dot(sub(q, a), u)].sort((x, y) => x - y)
+          const [from, to] = [Math.max(0, t0), Math.min(length, t1)]
+          if (to - from > RUN_NEAR) shared.push([from, to])
+        }
+      }
+      if (shared.length === 0) {
+        kept.push([a, b])
+        continue
+      }
+      changed = true
+      let at = 0
+      for (const [from, to] of shared.sort((x, y) => x[0] - y[0])) {
+        if (from - at > RUN_NEAR) kept.push([add(a, scale(u, at)), add(a, scale(u, from))])
+        at = Math.max(at, to)
+      }
+      if (length - at > RUN_NEAR) kept.push([add(a, scale(u, at)), b])
+    }
+    if (!changed) continue
+    // Its fill, if it has one, unstroked; then the edges left, each a line in its style.
+    const { closed: _closed, run: _run, ...style } = shape
+    joined.set(shape, [
+      ...(shape.fill !== undefined && shape.fill !== 'none' ? [{ ...shape, stroke: 'none' } as Primitive] : []),
+      ...kept.map(([p, q]): Primitive => ({ ...style, points: [p, q], fill: undefined })),
+    ])
+  }
+  return joined.size === 0 ? prims : prims.flatMap((p) => joined.get(p) ?? [p])
+}
+
+/** How near, in mm, an edge of a shape of a run is to one of another to be shared. */
+const RUN_NEAR = 0.5
 
 /** What a view draws of something beyond its line: over which stretch of it, and how far it is along the line of sight at a point `s` of that stretch. */
 interface Layer {
@@ -898,11 +995,12 @@ const standingWeight = (p: Primitive): Primitive => ((p.kind === 'path' || p.kin
 
 /**
  * Whether the plan shows `node`: it, its layer and every group it is in shown. What the plan does
- * not show, its views do not draw either: an object, a door, a wall hidden, or on a hidden layer.
+ * not show, its views do not draw either: an object, a door, a wall hidden, or on a hidden layer;
+ * but a view may set a layer otherwise (`layers`, from `viewLayers`), shown or hidden there only.
  */
-export function shownOnPlan(doc: Document, node: Node): boolean {
+export function shownOnPlan(doc: Document, node: Node, layers?: Readonly<Record<string, boolean>>): boolean {
   for (let at: Node | undefined = node, depth = 0; at && at.type !== 'page' && depth < 64; at = at.parent ? doc.nodes[at.parent] : undefined, depth++) {
-    if (!isVisible(doc, at)) return false
+    if (!isVisible(doc, at, layers)) return false
   }
   return true
 }
@@ -1154,7 +1252,10 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
   const deep = depthOf(node)
   const front = viewer(node.a, node.b)
   const off = (p: Vec2) => dot(sub(p, node.a), front)
-  const walls = wallsIn(doc, node.parent).filter((wall) => shownOnPlan(doc, wall))
+  // What the plan shows, but for the layers the view sets otherwise.
+  const layersSet = viewLayers(view)
+  const shownHere = (one: Node) => shownOnPlan(doc, one, layersSet)
+  const walls = wallsIn(doc, node.parent).filter(shownHere)
 
   // Everything seen beyond the line is drawn as layers, each over the stretch of the view it takes,
   // the furthest first where two take the same stretch (`paintOrder`): a face, filled, hides what
@@ -1223,7 +1324,7 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
     layers.push({ from, to, depth: depthOn(ends), prims: faces })
     faces.push({ kind: 'path', points: box(from, to, 0, height), closed: true, fill: WALL_SEEN, own: true })
     for (const { node: opening } of wallOpenings(doc, wall, registry)) {
-      if (!shownOnPlan(doc, opening)) continue
+      if (!shownHere(opening)) continue
       const kind = registry.parametric.get(opening.kind)
       if (!kind) continue
       const props = registry.resolveProps(kind, opening.props)
@@ -1235,7 +1336,7 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
       faces.push(...shown(opening, 'opening', own ? placed(opening, own, 0) : [{ kind: 'path', points: box(Math.min(s0, s1), Math.max(s0, s1), bottom, top), closed: true }]))
     }
     for (const object of wallMounted(doc, wall, registry)) {
-      if (!shownOnPlan(doc, object)) continue
+      if (!shownHere(object)) continue
       // What stands on the floor against the face is drawn as what stands in front of it, below.
       const origin = applyTransform({ x: 0, y: 0 }, object)
       if (mountOf(object, registry)?.on !== 'wall' || mountedOn(doc, object, registry)?.face !== face || !within(along(origin)) || !between(origin)) continue
@@ -1312,7 +1413,7 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
   // appliances, as boxes of the width they take along the view and as tall as they say. Only
   // outlined, so that nothing fixed on a face behind is hidden; a wall in front of one hides it.
   for (const leaf of drawnBy ? everythingIn(doc, rootOf(doc, node.parent)?.id ?? '') : []) {
-    if ((leaf.type !== 'instance' && leaf.type !== 'parametric') || !shownOnPlan(doc, leaf)) continue
+    if ((leaf.type !== 'instance' && leaf.type !== 'parametric') || !shownHere(leaf)) continue
     if (leaf.type === 'parametric' && (mountOf(leaf, registry)?.on === 'wall' || openingSpan(leaf, registry) || under(leaf))) continue
     let tall: number | undefined
     let looks: Primitive[] | null = null
@@ -1347,7 +1448,7 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
   // its height, as what stands is.
   const onFaces = new Set(items.filter((item) => item.role === 'fixed').map((item) => item.node.id))
   for (const leaf of drawnBy ? everythingIn(doc, rootOf(doc, node.parent)?.id ?? '') : []) {
-    if (leaf.type !== 'parametric' || onFaces.has(leaf.id) || mountOf(leaf, registry)?.on !== 'wall' || !shownOnPlan(doc, leaf)) continue
+    if (leaf.type !== 'parametric' || onFaces.has(leaf.id) || mountOf(leaf, registry)?.on !== 'wall' || !shownHere(leaf)) continue
     const points = drawnBy!(leaf, doc, registry).flatMap(outlineOf)
     if (points.length === 0) continue
     const offs = points.map(off)
@@ -1387,7 +1488,8 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
   const faces = ordered.flatMap((layer) => layer.prims.flatMap((p) => (p.kind === 'path' && p.own && p.closed && p.fill === WALL_SEEN ? [primitiveBounds(p)!] : [])))
   // Its name is not written: as for anything else, it names it in the Structure list. A title under
   // it is a text of its own, written where and as the person wants.
-  return { prims: [...ordered.flatMap((layer) => layer.prims.map(clipped)), floor], items, faces, length, walls: seenWalls }
+  // The worktops of units side by side are one length of worktop, with no line where they meet.
+  return { prims: [...joinRuns(ordered.flatMap((layer) => layer.prims.map(clipped))), floor], items, faces, length, walls: seenWalls }
 }
 
 /** Which rows a view's automatic dimensions draw (`autodimensions`): each unless it says false. */
@@ -1460,12 +1562,17 @@ export function elevationItemAt(node: Elevation, doc: Document, registry: Regist
   return items.find((item) => item.role === 'fixed' && inside(item)) ?? items.find(inside) ?? null
 }
 
-/** Every elevation of the drawing that shows the object `id`, not all hidden there, with how it shows it. */
 /** Whether a view shows any of `ids` (not hidden behind what is in front): read from its layout, kept for each state of the drawing. */
 export function viewShows(view: Elevation, doc: Document, registry: Registry, ids: ReadonlySet<string>): boolean {
   return ids.size > 0 && laid(view, doc, registry).items.some((item) => !item.hidden && ids.has(item.node.id))
 }
 
+/** How `view` shows the object `id`, where it draws it, unless it shows none of it or all of it is hidden. */
+export function elevationItemIn(view: Elevation, doc: Document, registry: Registry, id: string): ElevationItem | null {
+  return layout(view, doc, registry).items.find((item) => item.node.id === id && !item.hidden) ?? null
+}
+
+/** Every elevation of the drawing that shows the object `id`, not all hidden there, with how it shows it. */
 export function elevationItemsOf(doc: Document, registry: Registry, id: string): { view: Elevation; item: ElevationItem }[] {
   return Object.values(doc.nodes).flatMap((view) => (view.type === 'elevation' ? layout(view, doc, registry).items.filter((item) => item.node.id === id && !item.hidden).map((item) => ({ view, item })) : []))
 }
@@ -1475,26 +1582,38 @@ export function elevationItemsOf(doc: Document, registry: Registry, id: string):
  * and bottoms (`ys`) and the middles across (`middles`) of everything else it shows of the plan, with
  * the level lines drawn across them (`levels`: under a door, the edges of an oven or a fridge, so that
  * the fronts of units side by side are made as high), the sides and tops of the walls it draws,
- * its floor and its two ends. `except` is the object dragged.
+ * its floor and its two ends. `except` is the object dragged. With `seen` (the part of the drawing
+ * on screen), only the lines that pass through it: what is lined up with is what can be seen, as on
+ * the plan (`lineUp` in the editor), not a level of something scrolled out of sight.
  */
-export function elevationEdges(view: Elevation, doc: Document, registry: Registry, except: string): { xs: number[]; ys: number[]; middles: number[] } {
+export function elevationEdges(view: Elevation, doc: Document, registry: Registry, except: string, seen?: Bounds | null): { xs: number[]; ys: number[]; middles: number[] } {
   const { prims, items } = layout(view, doc, registry)
   const others = items.filter((item) => !item.hidden && item.node.id !== except)
   const walls = prims.flatMap((p) => (p.kind === 'path' && p.own && p.closed && (p.fill === WALL_SEEN || p.fill === WALL_GREY) ? [primitiveBounds(p)!] : []))
   const line = lineOf(doc, view)
   const length = line ? dist(line.a, line.b) : 0
+  const [left, right] = [view.x, view.x + length * viewScale(view)]
+  const top = Math.min(view.y, ...others.map(({ box }) => box.minY), ...walls.map((b) => b.minY))
+  // Each line as where it is and how far it runs the other way.
+  type Edge = [at: number, from: number, to: number]
+  const across = (at: number, from: number, to: number) => !seen || (at >= seen.minX && at <= seen.maxX && to >= seen.minY && from <= seen.maxY)
+  const level = (at: number, from: number, to: number) => !seen || (at >= seen.minY && at <= seen.maxY && to >= seen.minX && from <= seen.maxX)
+  const kept = (edges: Edge[], shown: (...edge: Edge) => boolean) => edges.filter((edge) => shown(...edge)).map(([at]) => at)
   return {
-    xs: [...others.flatMap(({ box }) => [box.minX, box.maxX]), ...walls.flatMap((b) => [b.minX, b.maxX]), view.x, view.x + length * viewScale(view)],
-    ys: [...others.flatMap(({ box, levels }) => [box.minY, box.maxY, ...levels]), ...walls.map((b) => b.minY), view.y],
-    middles: others.map(({ box }) => (box.minX + box.maxX) / 2),
+    xs: kept([...others.flatMap(({ box }): Edge[] => [[box.minX, box.minY, box.maxY], [box.maxX, box.minY, box.maxY]]), ...walls.flatMap((b): Edge[] => [[b.minX, b.minY, b.maxY], [b.maxX, b.minY, b.maxY]]), [left, top, view.y], [right, top, view.y]], across),
+    ys: kept([...others.flatMap(({ box, levels }) => [box.minY, box.maxY, ...levels].map((y): Edge => [y, box.minX, box.maxX])), ...walls.map((b): Edge => [b.minY, b.minX, b.maxX]), [view.y, left, right]], level),
+    middles: kept(others.map(({ box }): Edge => [(box.minX + box.maxX) / 2, box.minY, box.maxY]), across),
   }
 }
 
-/** Where the elevations of the drawing show the objects of `ids`: each elevation, and the box of each object in it. */
-export function shownInElevations(doc: Document, registry: Registry, ids: string[]): { view: Elevation; box: Bounds }[] {
+/**
+ * Where the elevations of the drawing show the objects of `ids`: each elevation, and the box of each
+ * object in it. With `views`, only in those (a view gone into, as drawn inside it: `viewInside`).
+ */
+export function shownInElevations(doc: Document, registry: Registry, ids: string[], views?: Elevation[]): { view: Elevation; box: Bounds }[] {
   if (ids.length === 0) return []
   const wanted = new Set(ids)
-  return Object.values(doc.nodes).flatMap((view) => {
+  return (views ?? Object.values(doc.nodes)).flatMap((view) => {
     if (view.type !== 'elevation') return []
     const { items, walls } = layout(view, doc, registry)
     // The walls selected too, by the faces it sees of them and where it cuts them.

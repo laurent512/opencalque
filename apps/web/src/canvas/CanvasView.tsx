@@ -4,15 +4,15 @@ import { useWindows } from '../windows'
 import { stopBrowsing } from '../actions/instances'
 import { zoomToViewPicture } from '../actions/view'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { assetUrl, framedInCell, isLocked, laidOutAmong, openMosaics, pictureExtent, type NodeOf, type Primitive, type SceneItem, boundsContainPoint, depthOf, dist, elevationItemsOf, elevationSides, elevationSplits, lookedAt, viewScale, rootOf, seenArea, shownInElevations, gridlineBubbles, wallEndState, boundsFrame, buildScene, connectedWalls, roomBounds, frameContains, frameGrips, hitTest, kindOf, modifierKind, modifierParams, newId, placedScene, resizeFrame, sceneAfterViewpoints, rotate, sceneBounds, turnedBox, wallEdgeLines, wallLength, wallMiddle } from '@opencalque/core'
+import { assetUrl, framedInCell, planLookedAt, planViewNotes, planViewTransform, isLocked, laidOutAmong, openMosaics, pictureExtent, type NodeOf, type Primitive, type SceneItem, boundsContainPoint, depthOf, dist, elevationItemAt, elevationItemIn, viewInside, viewPlacement, elevationSides, elevationSplits, lookedAt, viewScale, rootOf, seenArea, shownInElevations, gridlineBubbles, wallEndState, boundsFrame, buildScene, connectedWalls, roomBounds, frameContains, frameGrips, hitTest, kindOf, modifierKind, modifierParams, newId, placedScene, resizeFrame, sceneAfterViewpoints, rotate, sceneBounds, turnedBox, wallEdgeLines, wallLength, wallMiddle } from '@opencalque/core'
 import { t } from '../i18n'
 import { finishTextEdit, zoomToFit } from '../actions'
 import { commandFor, executeById, onCommand } from '../commands'
 import { registry, useExtensions } from '../extensions'
-import { editComponent, forgetTrail } from '../navigation'
+import { comeOutOfView, editComponent, forgetTrail, goIntoView } from '../navigation'
 import { usePrefs } from '../prefs'
 import { surroundings } from '../surroundings'
-import { apply, commit, preview, select, setTool, useStore } from '../store'
+import { apply, commit, preview, select, selectInView, selectionHere, setTool, useStore } from '../store'
 import { useTheme } from '../theme'
 import { formatLength, formatNumber, unitSuffix } from '../units'
 import { toWorld } from '../view'
@@ -60,7 +60,9 @@ export function CanvasView() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const doc = useStore((s) => s.doc)
   const scope = useStore((s) => s.scope)
-  const selection = useStore((s) => s.selection)
+  // What is selected; and as the plan's grips and sizes take it (`selectionHere`): inside a view, only what it holds.
+  const chosen = useStore((s) => s.selection)
+  const selection = useMemo(() => selectionHere({ doc, scope, selection: chosen }), [doc, scope, chosen])
   const view = useStore((s) => s.view)
   const viewport = useStore((s) => s.viewport)
   const tool = useStore((s) => s.tool)
@@ -104,7 +106,12 @@ export function CanvasView() {
     return made
   }, [doc, scope, extensionsVersion, settlingNow])
   // Each picture and view of a mosaic picked, selected and moved as a thing of its own; its board takes the mosaic.
-  const scene = useMemo(() => openMosaics(doc, builtScene, registry), [doc, builtScene])
+  // In a plan view gone into, its own notes and dimensions over the plan, where they are picked and changed.
+  const openPlanId = useStore((s) => s.openPlan?.id ?? null)
+  const scene = useMemo(() => {
+    const opened = openMosaics(doc, builtScene, registry)
+    return openPlanId ? [...opened, ...planViewNotes(doc, openPlanId, registry)] : opened
+  }, [doc, builtScene, openPlanId])
   // A component being edited is drawn as it is where it is placed, its unfilled shapes backed with white.
   const shown = useMemo(() => placedScene(doc, scope, scene), [doc, scope, scene])
   // Inside a group or a component, the rest of the drawing faded around it, as the preferences say.
@@ -161,7 +168,7 @@ export function CanvasView() {
    * its eight grips on the drawing and where its knob is. It takes the place of the selection box.
    */
   const frame = useMemo(() => {
-    const node = tool === 'select' && selection.length === 1 ? doc.nodes[selection[0]] : undefined
+    const node = tool === 'select' && selection.length === 1 && doc.nodes[selection[0]]?.type !== 'planview' ? doc.nodes[selection[0]] : undefined
     const box = node && !lockedAmong(doc, selection) && !laidOutAmong(doc, selection) ? resizeFrame(node, registry, doc) : null
     if (!node || !box) return null
     const grips = frameGrips(box)
@@ -182,17 +189,25 @@ export function CanvasView() {
 
   // The sizes of the one selected shape, shown beside it while nothing is being drawn.
   // What is selected, where an elevation shows it too.
-  const shownInViews = useMemo(() => shownInElevations(doc, registry, selection), [doc, selection, extensionsVersion])
+  // Inside an elevation gone into, it as drawn there, in its own coordinates (`viewInside`).
+  const openElevation = useMemo(() => {
+    const node = doc.nodes[scope]
+    return node?.type === 'elevation' ? viewInside(node) : null
+  }, [doc, scope])
+  // On the page, in every view that shows it; inside a view, in that one, where it is drawn there.
+  const shownInViews = useMemo(() => shownInElevations(doc, registry, chosen, openElevation ? [openElevation] : undefined), [doc, chosen, openElevation, extensionsVersion])
   const inViews = useMemo(() => shownInViews.map(({ box }) => box), [shownInViews])
-  // Where the views on this page show the one object selected, with the sides of its box there that can be dragged: a grip in the middle of each.
+  // Where the view gone into shows the one object selected, with the sides of its box there that
+  // can be dragged: a grip in the middle of each. On the page, a view is only moved and sized.
   const inViewGrips = useMemo(() => {
-    const node = tool === 'select' && selection.length === 1 ? doc.nodes[selection[0]] : undefined
-    if ((node?.type !== 'parametric' && node?.type !== 'instance') || lockedAmong(doc, selection)) return []
-    return elevationItemsOf(doc, registry, node.id)
-      .filter(({ view }) => scene.some((item) => item.id === view.id && !item.locked))
-      .map(({ view, item }) => ({ view, item, sides: elevationSides(view, doc, registry, item), splits: elevationSplits(view, doc, registry, item) }))
-      .filter(({ sides, splits }) => sides.length > 0 || splits.length > 0)
-  }, [doc, selection, tool, scene, extensionsVersion])
+    const node = tool === 'select' && chosen.length === 1 ? doc.nodes[chosen[0]] : undefined
+    if ((node?.type !== 'parametric' && node?.type !== 'instance') || lockedAmong(doc, chosen)) return []
+    if (!openElevation || isLocked(doc, doc.nodes[scope])) return []
+    const item = elevationItemIn(openElevation, doc, registry, node.id)
+    if (!item) return []
+    const view = openElevation
+    return [{ view, item, sides: elevationSides(view, doc, registry, item), splits: elevationSplits(view, doc, registry, item) }].filter(({ sides, splits }) => sides.length > 0 || splits.length > 0)
+  }, [doc, chosen, tool, openElevation, scope, extensionsVersion])
   // The lines of the views selected, when on the plan of this page: what they see, up to their
   // depth, and where their start and end are on the view, if it is on this page, over its top at
   // its left and right. The one the pointer is on, not selected, shows what it sees faintly.
@@ -379,7 +394,14 @@ export function CanvasView() {
     })
   }, [shown, editingId, editingBubble, doc])
   // A picture of a mosaic being framed, its whole shown over the rest, faded past its cell.
-  const drawnScene = useMemo(() => (framing ? [...paintedScene, framing.item] : paintedScene), [paintedScene, framing])
+  const framedScene = useMemo(() => (framing ? [...paintedScene, framing.item] : paintedScene), [paintedScene, framing])
+  // In a 3D view gone into, the rest of the drawing faded around it, as around a group or an
+  // elevation gone into (ARCHITECTURE §10, "Views: one way to work in them").
+  const openView = useStore((s) => s.openView)
+  const [drawnScene, drawnAround] = useMemo((): [SceneItem[], SceneItem[]] => {
+    const own = openView ? framedScene.filter((item) => item.id === openView) : []
+    return own.length === 0 ? [framedScene, around] : [own, [...around, ...framedScene.filter((item) => item.id !== openView)]]
+  }, [framedScene, around, openView])
 
   useEffect(() => {
     const canvas = canvasRef.current!
@@ -392,8 +414,8 @@ export function CanvasView() {
     // Its box is the editor's, outlined: the selection's box, grips and sizes would be a second one.
     const typing = editingId !== undefined
     const picked = typing ? [] : selection
-    span('paint canvas', () => drawScene(canvas.getContext('2d')!, { ...viewport, dpr }, view, drawnScene, picked, typing ? [] : drawnHandles, { ...overlay, inViews, inViewGrips: inViewGrips.flatMap(({ item, sides }) => sides.map((side) => ({ box: item.box, side }))), inViewSplits: inViewGrips.flatMap(({ item, splits }) => splits.map((y) => ({ box: item.box, y }))), viewLines, viewWords: { start: t('Left'), end: t('Right'), front: t('Front') }, labels: overlay.labels ?? (typing ? [] : selectionLabels), titles, frames, corner, grips: !typing && tool === 'select' && !roomsOnly(doc, selection) && !lockedAmong(doc, selection) && !laidOutAmong(doc, selection), boxless: roomsOnly(doc, selection), frame: !typing && frame ? { grips: frame.grips, up: frame.up } : null, box: overlay.box ?? (typing ? null : ownBox), edgeHover: edgeLines, edgeGrips: typing ? [] : edgeGrips, wallLinks, clearances: clearanceLines, flips, controls }, showGrid, palette, around, grid))
-  }, [drawnScene, around, view, viewport, selection, handles, frame, ownBox, selectionLabels, titles, frames, corner, overlay, showGrid, grid, palette, pictures, tool, edgeLines, wallLinks, clearanceLines, flips, inViews, inViewGrips, viewLines, drawnHandles, editingId, edgeGrips])
+    span('paint canvas', () => drawScene(canvas.getContext('2d')!, { ...viewport, dpr }, view, drawnScene, picked, typing ? [] : drawnHandles, { ...overlay, inViews, inViewGrips: inViewGrips.flatMap(({ item, sides }) => sides.map((side) => ({ box: item.box, side }))), inViewSplits: inViewGrips.flatMap(({ item, splits }) => splits.map((y) => ({ box: item.box, y }))), viewLines, viewWords: { start: t('Left'), end: t('Right'), front: t('Front') }, labels: overlay.labels ?? (typing ? [] : selectionLabels), titles, frames, corner, grips: !typing && tool === 'select' && !roomsOnly(doc, selection) && !lockedAmong(doc, selection) && !laidOutAmong(doc, selection), boxless: roomsOnly(doc, selection), frame: !typing && frame ? { grips: frame.grips, up: frame.up } : null, box: overlay.box ?? (typing ? null : ownBox), edgeHover: edgeLines, edgeGrips: typing ? [] : edgeGrips, wallLinks, clearances: clearanceLines, flips, controls }, showGrid, palette, drawnAround, grid))
+  }, [drawnScene, drawnAround, view, viewport, selection, handles, frame, ownBox, selectionLabels, titles, frames, corner, overlay, showGrid, grid, palette, pictures, tool, edgeLines, wallLinks, clearanceLines, flips, inViews, inViewGrips, viewLines, drawnHandles, editingId, edgeGrips])
 
   // Lets the quick bar finish the shape in progress with the sizes typed there.
   useEffect(() => {
@@ -433,7 +455,11 @@ export function CanvasView() {
     const bounds = roomsOnly(s.doc, s.selection) ? null : sceneBounds(c.scene.filter((item) => s.selection.includes(item.id)))
     const box = bounds && (c.ownBox ?? boundsFrame(bounds))
     const onSelection = !under && box !== null && frameContains(box, world, 6 / s.view.zoom)
-    if (!onSelection && (under ? !s.selection.includes(under.id) : s.selection.length > 0)) select(under ? [under.id] : [])
+    // Inside a view, what it shows of the plan under the pointer is what the menu is for, as a click there picks it.
+    const inView = !under && openElevation && !isLocked(s.doc, s.doc.nodes[s.scope]) ? elevationItemAt(openElevation, s.doc, registry, world, 3 / s.view.zoom) : null
+    if (inView && !isLocked(s.doc, inView.node)) {
+      if (!s.selection.includes(inView.node.id)) selectInView([inView.node.id], s.scope)
+    } else if (!onSelection && (under ? !s.selection.includes(under.id) : s.selection.length > 0)) select(under ? [under.id] : [])
     useStore.setState({ contextMenu: { x: e.clientX, y: e.clientY }, menuPoint: world })
   }
 
@@ -457,6 +483,8 @@ export function CanvasView() {
       c.pan = { at: { x: e.clientX, y: e.clientY }, view: s.view }
       return
     }
+    // A press on the plan lets go of the 3D view gone into: it is worked in only while it has the pointer.
+    if (s.openView) comeOutOfView(false)
     if (e.button === 2) {
       // While drawing, the right button stops; otherwise it opens the menu for what is under it.
       if (s.tool !== 'select' || c.gesture.kind !== 'idle') return reset(c)
@@ -551,8 +579,26 @@ export function CanvasView() {
       const bounds = roomBounds(s.doc, hit.node).map((n) => n.id)
       if (bounds.length > 0) select(bounds)
     } else if (hit?.node.type === 'instance') editComponent(hit.node.component, hit.node)
-    // Into a view, to draw and change its dimensions and notes, in its own coordinates.
-    else if (hit?.node.type === 'elevation' && hit.id === hit.node.id) editComponent(hit.id)
+    // Into a view, to work in it, in its own coordinates: change what it shows of the plan, show more
+    // or less of it, draw its dimensions and notes; what was double-clicked in it selected there.
+    else if (hit?.node.type === 'elevation' && hit.id === hit.node.id) {
+      const view = hit.node
+      const { x, y, scale } = viewPlacement(view)
+      const p = toWorld(local(c, e), s.view)
+      const inner = { x: (p.x - x) / scale, y: (p.y - y) / scale }
+      const picked = isLocked(s.doc, view) ? null : elevationItemAt(viewInside(view), s.doc, registry, inner, 3 / (s.view.zoom * scale))
+      goIntoView(view.id, picked && !isLocked(s.doc, picked.node) ? picked.node.id : undefined)
+    }
+    // Into a plan view: onto the plan it shows, framed on its area, what was double-clicked selected there.
+    else if (hit?.node.type === 'planview' && hit.id === hit.node.id) {
+      const view = hit.node
+      const plan = planLookedAt(s.doc, view)
+      const { x, y, scale } = planViewTransform(view)
+      const p = toWorld(local(c, e), s.view)
+      const inner = { x: (p.x - x) / scale, y: (p.y - y) / scale }
+      const picked = plan && !isLocked(s.doc, view) ? hitTest(buildScene(s.doc, plan, registry), inner, 5 / (s.view.zoom * scale)) : null
+      goIntoView(view.id, picked && picked.node.type !== 'planview' ? picked.id : undefined)
+    }
     else if (hit?.node.type === 'group') {
       // Into the innermost group there, with what was double-clicked in it selected: a door seen
       // through groups in groups is picked up in one double-click, and Esc climbs out a group at a
@@ -625,8 +671,12 @@ export function CanvasView() {
         if (c.gesture.kind !== 'idle') reset(c)
         else if (s.tool !== 'select') setTool('select')
         // Going through the placements of a component: Escape stops, leaving the one shown selected.
+        // In a 3D view gone into: out of it, its viewpoint selected, as out of a group.
+        else if (s.openView) comeOutOfView()
         else if (useWindows.getState().browsing) stopBrowsing()
         else if (s.selection.length > 0 || s.corner) select([])
+        // In a plan view gone into, with nothing selected: back to where it was gone into from.
+        else if (s.openPlan) comeOutOfView()
         else if (s.scope !== s.page) editComponent(null)
         // Out on the page with nothing to let go of but the places just left.
         else if (s.trail) forgetTrail()

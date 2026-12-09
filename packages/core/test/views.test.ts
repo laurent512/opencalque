@@ -87,6 +87,16 @@ describe('what covers a view', () => {
     // Beside it, not over it.
     expect(covers(north, rect('#1144aa', 20000))).toBe(false)
   })
+
+  it('is not a line over it whose filled arrowhead is elsewhere, nor a sheet of paper, which is painted under everything', () => {
+    const box = { minX: 100, minY: 7500, maxX: 600, maxY: 7800 }
+    const covers = (...nodes: Record<string, unknown>[]) => coveredInScene(buildScene(add(room(), ...nodes), 'page_1', registry), 'vv', box)
+    // From over its name down into the view, its head at the far end.
+    const arrow = { type: 'line', id: 'arrow', a: { x: 300, y: 7600 }, b: { x: 3000, y: 9500 }, endMarker: 'arrow' }
+    expect(covers(north, arrow)).toBe(false)
+    expect(covers(north, { ...arrow, a: arrow.b, b: arrow.a })).toBe(true)
+    expect(covers(north, { type: 'paper', id: 'sheet', x: 0, y: 5000, width: 42000, height: 29700, scale: 100 })).toBe(false)
+  })
 })
 
 describe('the scale a view is drawn at', () => {
@@ -696,8 +706,8 @@ describe('what stands against a slanted wall', () => {
     const doc = add(doc0, { type: 'parametric', id: 'h1', ...hob, ...mountAt(hob, { on: 'floor' }, wallNode, 'right', 1000) }, { type: 'parametric', id: 'h2', ...hob, ...mountAt(hob, { on: 'floor' }, wallNode, 'right', 1600) })
     const face = wallFaceAt(doc, 'page_1', { x: 2000, y: 1600 }, 500)!
     const viewed = add(doc, { type: 'elevation', id: 'v', ...viewOfFace(face), x: 0, y: 10000 })
-    // The hobs stand 900 high: their boxes are the two that reach 9100.
-    const hobs = boxes(drawn(viewed)).filter((b) => b[1] === 9100).sort((p, q) => p[0] - q[0])
+    // The hobs stand 900 high, their bodies up to their worktop 38 mm thick: the two boxes that reach 9138.
+    const hobs = boxes(drawn(viewed)).filter((b) => b[1] === 9138).sort((p, q) => p[0] - q[0])
     expect(hobs).toHaveLength(2)
     expect(hobs[0][2] - hobs[0][0]).toBeCloseTo(600, -1)
     expect(hobs[1][2] - hobs[1][0]).toBeCloseTo(600, -1)

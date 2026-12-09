@@ -1,12 +1,13 @@
 import { childrenOf, isVisible, rootOf } from './document'
+import { planLookedAt, planViewMark, planViewPrimitives } from './planview'
 import { add, applyTransform, besidePath, centroid, curveOf, dist, inverseTransform, len, mid, norm, parallelPath, perp, rotate, scale, sub, type Bounds, type Vec2, ellipseArc, unionBounds } from './geometry'
 import { dividerLine, dividerPoints } from './divider'
-import { fadeColor, resolveColor } from './colors'
+import { fadeColor, resolveColor, unseenColor } from './colors'
 import { DIMENSION_MARKER_SIZE, DIMENSION_TEXT_SIZE, styledDimension } from './dimensions'
 import { fillFields } from './fields'
 import { tagLeader, tagOfValues, type TagField } from './tags'
 import { formatFeetInches } from './imperial'
-import { applyModifiers, movedModifiers, HATCH_INK, HATCH_WEIGHT, patternStrokes } from './modifiers'
+import { applyModifiers, movedModifiers, HATCH_INK, HATCH_WEIGHT, patternStrokes, viewLayers } from './modifiers'
 import { patternPitch, type HatchLaid } from './patterns'
 import { fillDefinition, pictureOfFill } from './pattern-families'
 import { floorMaterialOf, wallMaterialOf } from './material-defaults'
@@ -99,6 +100,10 @@ export interface KindContext {
   live?: boolean
   /** A sun draws no shade: much is being moved at once (`MOST_FOLLOWED` in `scene.ts`), and it waits for the end of the gesture. */
   shadeless?: boolean
+  /** Inside a view that sets layers otherwise than the plan (`viewLayers`): what a group holds is shown as the view sets them. */
+  layers?: Readonly<Record<string, boolean>>
+  /** Drawing what a plan view shows: a plan view there (in a group of the plan) draws nothing, so that none shows itself again. */
+  inPlanView?: boolean
 }
 
 /** What a text says once its fields are filled in for where it is being drawn. */
@@ -1014,7 +1019,7 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
   group: {
     primitives: (node, ctx) => {
       const prims = childrenOf(ctx.doc, node.id)
-        .filter((child) => isVisible(ctx.doc, child))
+        .filter((child) => isVisible(ctx.doc, child, ctx.layers))
         .flatMap((child) => nodePrimitives(child, ctx))
       // A group made see-through is so by the colours of all it draws, and its pictures by their
       // own opacity, which every export knows already; groups inside it are faded again.
@@ -1157,8 +1162,9 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
       const drawn = elevationPrimitives(node, ctx.doc, ctx.registry)
       if (ctx.bare) return drawn
       const placing = viewPlacement(node)
+      const layers = viewLayers(node)
       const held = childrenOf(ctx.doc, node.id)
-        .filter((child) => isVisible(ctx.doc, child))
+        .filter((child) => isVisible(ctx.doc, child, layers))
         .flatMap((child) => nodePrimitives(child, { ...ctx, depth: ctx.depth + 1 }).map((p) => transformPrimitive(p, placing)))
       return [...drawn, ...held, ...(lineHere(ctx.doc, node) ? onPlan() : [])]
     },
@@ -1186,6 +1192,23 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
       ),
     // A view stays upright, to be read: it goes to where its corner is taken. Its line turns only
     // with the walls it looks at (`transformOps`).
+    transform: (node, t) => ({ ...t.point(node) }),
+  },
+  planview: {
+    // Part of the plan it looks at, cut to its area and put where it is drawn, as large as it says;
+    // on that plan, when it is the page it is on, the outline of its area (on screen only), which
+    // selects it. Only that outline on the plan of another page it looks at (`mark`).
+    primitives: (node, ctx) => {
+      const here = planLookedAt(ctx.doc, node) === rootOf(ctx.doc, node.parent)?.id
+      if (ctx.mark) return planViewMark(node)
+      // Not inside what a plan view shows: none shows itself, or another, again.
+      if (ctx.inPlanView) return []
+      const drawn = planViewPrimitives(node, ctx.doc, (child, layers) => nodePrimitives(child, { ...ctx, layers, inPlanView: true }))
+      return here ? [...drawn, ...planViewMark(node)] : drawn
+    },
+    // Moved, it is drawn elsewhere; what it shows is its area, which stays on the plan.
+    move: moveXY,
+    // It stays upright, to be read: it goes to where its corner is taken.
     transform: (node, t) => ({ ...t.point(node) }),
   },
   autodimensions: {
@@ -1713,6 +1736,9 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
           const opacity = pattern!.opacity !== undefined && pattern!.opacity < 1 ? { opacity: pattern!.opacity } : {}
           return [{ kind: 'path', points: shape, closed: true, stroke: 'none', fill: 'none', own: true, texture: true, backdrop: p.backdrop, clip, ...merged, picture: { href: assetUrl(pictureAsset), width: picture.width, height: picture.height, offset: picture.offset, angle: picture.angle, origin: { x: 0, y: 0 }, ...opacity } }]
         }
+        // Strokes of no opacity at all show nothing (a pattern hidden by its colour): not laid, where a
+        // plan whose concrete was so hidden drew some 180,000 strokes, four in five of all it drew (#97).
+        if (unseenColor(ink)) return []
         const drawn: { step: number; laid?: HatchLaid } = { step: 0 }
         const strokes = patternStrokes(shape, laid!, frame, drawn)
         // How far apart its strokes lie as drawn (no finer than the pattern's finest, widened over a large shape), not as asked.

@@ -69,6 +69,19 @@ interface Session {
    * still leads into it: the breadcrumb shows what is past the scope, to go back in at once.
    */
   trail: { scope: string; through: string[] | null } | null
+  /**
+   * The 3D view gone into (a viewpoint, by a double-click on its picture): the one where a click
+   * picks what it shows and a drag looks around (ARCHITECTURE §10, "Views: one way to work in them").
+   * An elevation is gone into as a group is, by `scope`. Esc, a press on the plan, or another page
+   * or scope lets it go (`goIntoView`, `comeOutOfView` in `navigation.ts`).
+   */
+  openView: string | null
+  /**
+   * The plan view gone into (a double-click): the plan it looks at is shown, framed on its area,
+   * the rest faded, and edited there; `back` is where it was gone into from, where Esc comes back
+   * to (`goIntoView`, `comeOutOfView`). Any other way to another page or scope lets it go.
+   */
+  openPlan: { id: string; back: { page: string; scope: string; through: string[] | null } } | null
   selection: string[]
   /**
    * The wall corner that is selected, as the point where the wall ends are: a corner is not an
@@ -205,6 +218,8 @@ function session(doc: Document, file: StoredFile | null): Session {
     scope: page,
     through: [],
     trail: null,
+    openView: null,
+    openPlan: null,
     selection: [],
     corner: null,
     activeLayer: layerToOpen(doc),
@@ -272,13 +287,16 @@ function settle(s: State, doc: Document): Partial<State> {
   const scope = scopeNode && holdsChildren(scopeNode) ? s.scope : page
   // What is selected is in the place being edited; but something an elevation shows, inside a group
   // there, is picked where it is shown and stays selected while it stays in its group.
-  const selection = s.selection.filter((id) => pickedIn(doc, id, scope) || (scope === s.scope && doc.nodes[id] !== undefined && doc.nodes[id].parent === s.doc.nodes[id]?.parent))
+  // So are the notes of a plan view gone into, over the plan.
+  const selection = s.selection.filter((id) => pickedIn(doc, id, scope) || (scope === s.scope && doc.nodes[id] !== undefined && doc.nodes[id].parent === s.doc.nodes[id]?.parent) || (!!s.openPlan && scope === s.scope && doc.nodes[id]?.parent === s.openPlan.id))
   return {
     doc,
     page,
     scope,
     through: scope === s.scope ? s.through : [],
     trail: scope === s.scope ? s.trail : null,
+    openView: s.openView && doc.nodes[s.openView]?.type === 'camera' && scope === s.scope ? s.openView : null,
+    openPlan: s.openPlan && doc.nodes[s.openPlan.id]?.type === 'planview' && scope === s.scope ? s.openPlan : null,
     // The same list when nothing left it: a new one, at every key typed or movement of a drag, drew
     // again everything that shows the selection.
     selection: selection.length === s.selection.length ? s.selection : selection,
@@ -303,6 +321,8 @@ function record(doc: Document, ops: Op[]): void {
   pending = []
   if (doc === before) return set({ ...settle(s, doc), base: null })
   set({ ...settle(s, doc), base: null, past: [...s.past, { doc: before, ops }].slice(-HISTORY_LIMIT), future: [] })
+  const shown = ops.find((op) => shownAgain.has(op))
+  if (shown?.op === 'update_layer') toast(t('The layer “{layer}” was hidden: it is shown again', { layer: doc.layers[shown.id]?.name ?? shown.id }))
 }
 
 /**
@@ -326,7 +346,24 @@ export function keep(ops: Op[]): boolean {
  * back the walls and their room.
  */
 function applied(doc: Document, ops: Op[], previewing = false): { doc: Document; ops: Op[] } {
-  return span('editor: edit', () => appliedNow(doc, ops, previewing))
+  return span('editor: edit', () => withLayerShown(appliedNow(doc, ops, previewing)))
+}
+
+/** The operations `withLayerShown` added, for `record` to say so once the step is kept. */
+const shownAgain = new WeakSet<Op>()
+
+/**
+ * `done`, with the layer new objects go on shown again when the edit put something on it while it
+ * was hidden: drawn there, it would not be seen, nor even its preview (#95). In the same step, so
+ * that one undo takes back both.
+ */
+function withLayerShown(done: { doc: Document; ops: Op[] }): { doc: Document; ops: Op[] } {
+  const id = get().activeLayer
+  if (done.doc.layers[id]?.visible !== false) return done
+  if (!done.ops.some((op) => op.op === 'add_node' && op.node.layer === id)) return done
+  const show: Op = { op: 'update_layer', id, patch: { visible: true } }
+  shownAgain.add(show)
+  return { doc: applyOps(done.doc, [show]), ops: [...done.ops, show] }
 }
 
 /**
@@ -544,6 +581,16 @@ export function repeatTool(): void {
   if (!last) return
   if (last.placing?.type === 'instance' && !get().doc.nodes[last.placing.component]) return set({ lastTool: null })
   setTool(last.tool, last.placing)
+}
+
+/**
+ * The selection as the plan's grips, sizes, temporary dimensions and hints take it: inside a view
+ * gone into, only what the view holds. What it shows of the plan, picked there, is shown where the
+ * view draws it (its outline, the grips of its sides), never by what the plan draws round it, whose
+ * coordinates are not the view's.
+ */
+export function selectionHere(s: { doc: Document; scope: string; selection: string[] }): string[] {
+  return s.doc.nodes[s.scope]?.type === 'elevation' ? s.selection.filter((id) => s.doc.nodes[id]?.parent === s.scope) : s.selection
 }
 
 export function select(ids: string[]): void {

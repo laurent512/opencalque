@@ -4,7 +4,7 @@ import { useWindows } from '../windows'
 import { dismissAnswers, listed, useMyReports } from './mine'
 
 /**
- * The notice in the top right corner, under the menu bar, that a report sent from here has a new answer: it stays
+ * The notice in the top right corner (`Notices`), under the menu bar, that a report sent from here has a new answer: it stays
  * until it is read (a click on it opens the report in the Feedback window) or dismissed, and is not shown
  * while the Feedback window is open. Dismissed, the report keeps its mark in the window's list.
  */
@@ -21,7 +21,7 @@ export function AnswerNotice() {
   // The whole notice opens the report; its cross lets it go without opening it.
   return (
     <div
-      className="answer-notice"
+      className="notice answer-notice"
       role="button"
       tabIndex={0}
       title={first.title}
@@ -32,8 +32,8 @@ export function AnswerNotice() {
         read()
       }}
     >
-      <MessageSquare size={16} className="answer-notice-icon" />
-      <div className="answer-notice-text">
+      <MessageSquare size={16} className="notice-icon" />
+      <div className="notice-text">
         <strong>{announced.length === 1 ? t('New answer to your report') : t('New answers to {count} of your reports', { count: announced.length })}</strong>
         <span>{first.title}</span>
       </div>

@@ -41,7 +41,7 @@ import { QuickBar } from './QuickBar'
 import type { ScopeStep } from './scopePath'
 import { registry, useExtensions } from './extensions'
 import { leaveTo, returnTo, trailAhead } from './navigation'
-import { redo, setTool, undo, useStore } from './store'
+import { redo, selectionHere, setTool, undo, useStore } from './store'
 import { hintsFor, type Hint, type Tool } from './tools'
 import { ICONS, isTool, SEPARATOR, shownTool, tidyToolbar, type ButtonTool } from './toolbar'
 import { TextEditor } from './TextEditor'
@@ -301,7 +301,11 @@ function Hints() {
   })
   // A rectangle or an ellipse alone is resized by the frame around it (resize.ts).
   // A placed component is stretched by such a frame too, Shift keeping its proportions.
-  const boxed = useStore((s) => s.tool === 'select' && s.selection.length === 1 && ['rect', 'ellipse', 'instance'].includes(s.doc.nodes[s.selection[0]]?.type ?? ''))
+  // Inside a view, what it shows of the plan, picked there, has none of the plan's frame (`selectionHere`).
+  const boxed = useStore((s) => {
+    const here = selectionHere(s)
+    return s.tool === 'select' && here.length === 1 && ['rect', 'ellipse', 'instance'].includes(s.doc.nodes[here[0]]?.type ?? '')
+  })
   // Kept as the Properties panel keeps them, Shift setting them apart; else Shift keeps them.
   const keepProportions = usePrefs((p) => p.keepProportions)
   const dimensionsInLine = usePrefs((p) => p.dimensionMode === 'line')
@@ -310,7 +314,8 @@ function Hints() {
   const orthoKey = useShortcutLabel('view.toggleOrtho')
   // A stair is resized by such a frame too, but rounds what it is given (to whole steps), and has no proportions to keep.
   const stretchy = useStore((s) => {
-    const node = s.tool === 'select' && s.selection.length === 1 ? s.doc.nodes[s.selection[0]] : undefined
+    const here = selectionHere(s)
+    const node = s.tool === 'select' && here.length === 1 ? s.doc.nodes[here[0]] : undefined
     return node?.type === 'parametric' && Boolean(registry.parametric.get(node.kind)?.box)
   })
   let hints: Hint[]
@@ -623,7 +628,6 @@ function Status() {
 }
 
 export function Stage() {
-  const toast = useWindows((s) => s.toast)
   return (
     <main className="stage">
       <CanvasView />
@@ -632,7 +636,6 @@ export function Stage() {
       <CellButtons />
       <Breadcrumb />
       <Status />
-      {toast && <div className="toast">{toast}</div>}
       <Hints />
       <InstanceBar />
       <TextEditor />

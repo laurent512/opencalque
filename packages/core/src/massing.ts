@@ -92,9 +92,11 @@ const SLIVER = 1
  * the plan is looked at from, only the building there is raised (`buildingAround`): a page often
  * holds other plans, another floor or an elevation, which a view through a window must not show.
  */
-export function massing(doc: Document, pageId: string, registry: Registry, also: Vec2[] = [], from?: Vec2): Solid[] {
+export function massing(doc: Document, pageId: string, registry: Registry, also: Vec2[] = [], from?: Vec2, layers?: Readonly<Record<string, boolean>>): Solid[] {
   const solids: Solid[] = []
-  const shown = wallsIn(doc, pageId).filter((wall) => shownOnPlan(doc, wall))
+  // What the plan shows, but for the layers the view sets otherwise (`viewLayers`).
+  const seen = (node: Node) => shownOnPlan(doc, node, layers)
+  const shown = wallsIn(doc, pageId).filter(seen)
   const building = from ? buildingAround(shown, from) : null
   const walls = building?.walls ?? shown
   // What stands outside belongs to the building it is nearest: a tree at the end of the garden goes
@@ -107,12 +109,13 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
   }
   // A ceiling over each room, as high as the highest wall, so that what is seen from inside is closed.
   const ceiling = walls.length > 0 ? Math.max(...walls.map((wall) => heightOf(doc, wall))) : DEFAULT_WALL_HEIGHT
-  for (const wall of walls) solids.push(...(current(doc, wall) ? derivedFor(doc, registry).get(solidsOfWall, wall.id) : wallSolids(doc, wall, registry)))
+  // A view that sets layers otherwise may show other doors and windows than the plan: raised for it alone.
+  for (const wall of walls) solids.push(...(!layers && current(doc, wall) ? derivedFor(doc, registry).get(solidsOfWall, wall.id) : wallSolids(doc, wall, registry, seen)))
   // What a stair cuts out of the ceiling it goes up through, on the plan; one going down through the
   // floor has walls round its opening down to the floor below, and that floor at their foot.
   const throughCeiling: Vec2[][] = []
   for (const leaf of leavesOf(doc, pageId)) {
-    if ((leaf.type !== 'instance' && leaf.type !== 'parametric') || !shownOnPlan(doc, leaf)) continue
+    if ((leaf.type !== 'instance' && leaf.type !== 'parametric') || !seen(leaf)) continue
     const well = leaf.type === 'parametric' ? stairwellOf(leaf, registry) : null
     if (well && near(well.outline)) {
       if (well.way === 'up') throughCeiling.push(well.outline)
@@ -150,7 +153,7 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
     if (region) open.add(region)
   }
   for (const room of rooms) {
-    if (!shownOnPlan(doc, room)) continue
+    if (!seen(room)) continue
     const region = roomAt(doc, room.parent, room)
     if (region && !open.has(region) && !regions.has(region) && near(region.outline)) regions.set(region, room.id)
   }
@@ -267,11 +270,11 @@ function segmentsApart(a: Vec2, b: Vec2, c: Vec2, d: Vec2): number {
  */
 const solidsOfWall = query<string, Solid[], Registry>('solids of a wall', (r, id) => wallSolids(r.untracked(), readWallAndNear(r, id), r.env))
 
-function wallSolids(doc: Document, wall: NodeOf<'wall'>, registry: Registry): Solid[] {
+function wallSolids(doc: Document, wall: NodeOf<'wall'>, registry: Registry, seen = (node: Node) => shownOnPlan(doc, node)): Solid[] {
   const height = heightOf(doc, wall)
   const { pieces } = wallParts(wall, doc, registry)
   const out: Solid[] = pieces.map((piece) => ({ node: wall.id, role: 'wall', outline: piece.outline, bottom: 0, top: height }))
-  const openings = wallOpenings(doc, wall, registry).filter(({ node }) => shownOnPlan(doc, node))
+  const openings = wallOpenings(doc, wall, registry).filter(({ node }) => seen(node))
   for (let i = 0; i + 1 < pieces.length; i++) {
     const [before, after] = [pieces[i], pieces[i + 1]]
     if (before.end.length < 2 || after.start.length < 2) continue
@@ -501,13 +504,18 @@ function raiseOpening(node: NodeOf<'parametric'>, registry: Registry, kind: Para
     }))
 }
 
-/** What the drawing draws of an object, to be painted on its solid (`SolidDrawings`). Its words are left out. */
+/**
+ * What the drawing draws of an object, to be painted on its solid (`SolidDrawings`). Its words are
+ * left out, and the outlines of what runs on into what stands beside it (`run`: a worktop), whose
+ * edges its solids draw where they show and not where two worktops meet flush.
+ */
 export function drawingsOf(doc: Document, node: NodeOf<'instance'> | NodeOf<'parametric'>, registry: Registry): SolidDrawings {
-  const drawn = (prims: Primitive[] | undefined) => prims?.filter((p) => p.kind === 'path' || p.kind === 'ellipse')
+  const drawn = (prims: Primitive[] | undefined) => prims?.filter((p) => (p.kind === 'path' && !(p.run && p.closed)) || p.kind === 'ellipse')
   const origin = applyTransform({ x: 0, y: 0 }, node)
   const along = sub(applyTransform({ x: 1, y: 0 }, node), origin)
   const ownY = norm(sub(applyTransform({ x: 0, y: 1 }, node), origin))
-  const top = drawn(nodePrimitives(node, { doc, registry, depth: 0 }))!
+  // Its plan on its top, but what the plan draws there only (`planOnly`: the fronts under a worktop).
+  const top = drawn(nodePrimitives(node, { doc, registry, depth: 0 }))!.filter((p) => !(p.kind === 'path' && p.planOnly))
   const base = heightAboveFloor(node, registry) ?? 0
   if (node.type !== 'parametric') return { top, origin, along, facing: ownY, base }
   const kind = registry.parametric.get(node.kind)

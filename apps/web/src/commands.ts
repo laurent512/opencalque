@@ -473,6 +473,8 @@ const STATIC: Command[] = [
   tool('divider', msg('Room divider'), 'Shift+A'),
   // It makes sections too: found by that word, in the user's language as well (`matchesCommand`).
   tool('elevation', msg('Elevation'), 'Shift+W', msg('section cut')),
+  // No key of its own yet: one can be given under Keyboard shortcuts.
+  { id: 'tool.planview', title: msg('Plan view'), category: 'Tools', keywords: msg('detail enlarged viewport part of the plan'), run: () => setTool('planview') },
   tool('camera', msg('Viewpoint'), 'Shift+P'),
   // Found by the words of a shadow study too, in the user's language as well.
   tool('sun', msg('Sun'), 'Shift+S', msg('shade shadow sunlight')),

@@ -1,5 +1,5 @@
 import { rowsOf, type KindSolid, type ParamDef, type ParamRow, type Primitive } from '@opencalque/core'
-import { dishwasher, door, doors, drawer, MAX_FRONTS, microwave, microwaveWindow, oven, ovenWindow, PLINTH, rect, type FrontWindow } from './fronts'
+import { dishwasher, door, doors, drawer, MAX_FRONTS, microwave, microwaveWindow, oven, ovenWindow, PLINTH, rect, type FrontWindow, type Grip } from './fronts'
 import { count, THIN } from './shared'
 import { box, cabinetSolids, glazedBox } from './solids'
 
@@ -42,7 +42,7 @@ const SECTION_GAP = 3
 const NICHE_SIDE = 18
 const NICHE_BACK = 30
 /** The least a section is made by dragging the line between two in an elevation, in mm. */
-const MIN_SECTION = 50
+export const MIN_SECTION = 50
 
 /** Whether a section is a filler, as high as what the others leave rather than as it says. */
 export const isFiller = (row: ParamRow) => row.type === 'Filler'
@@ -102,12 +102,16 @@ export function sectionWindows(laid: Laid[], w: number): FrontWindow[] {
   })
 }
 
-/** Doors across x0 to x1 from y0 up to y1, when there is room for them: one opens from its right, two from where they meet. */
-function doorsIn(x0: number, x1: number, y0: number, y1: number, leaves: number): Primitive[] {
+/**
+ * Doors across x0 to x1 from y0 up to y1, when there is room for them: one opens from the side away
+ * from its hinge (from its right, hinged on its left), two from where they meet.
+ */
+function doorsIn(x0: number, x1: number, y0: number, y1: number, leaves: number, hinge: string, grip: Grip): Primitive[] {
   if (y0 - y1 < 60) return []
   const n = Math.min(MAX_FRONTS, count(leaves))
   const each = (x1 - x0) / n
-  return Array.from({ length: n }, (_, i) => door(x0 + i * each + (i > 0 ? 1.5 : 0), x0 + (i + 1) * each - (i < n - 1 ? 1.5 : 0), y0, y1, n === 1 || i % 2 === 0 ? 'right' : 'left')).flat()
+  const opens = (i: number) => (n === 1 ? (hinge === 'Right' ? 'left' : 'right') : i % 2 === 0 ? 'right' : 'left')
+  return Array.from({ length: n }, (_, i) => door(x0 + i * each + (i > 0 ? 1.5 : 0), x0 + (i + 1) * each - (i < n - 1 ? 1.5 : 0), y0, y1, opens(i), grip)).flat()
 }
 
 /**
@@ -116,21 +120,26 @@ function doorsIn(x0: number, x1: number, y0: number, y1: number, leaves: number)
  */
 export type DoorFront = (y0: number, y1: number, row: ParamRow) => Primitive[]
 
-/** The fronts of a section from `y0` (its bottom, in front coordinates: up is negative) to `y1`, `w` wide; its door as `doorOf` draws it, else as a tall unit's. */
-function sectionFront(row: ParamRow, w: number, y0: number, y1: number, doorOf?: DoorFront): Primitive[] {
+/**
+ * The fronts of a section from `y0` (its bottom, in front coordinates: up is negative) to `y1`, `w`
+ * wide, their handles as `grip` says; its door as `doorOf` draws it, else as a tall unit's.
+ */
+function sectionFront(row: ParamRow, w: number, y0: number, y1: number, grip: Grip, doorOf?: DoorFront): Primitive[] {
   if (y0 - y1 <= 60) return []
+  const hinge = String(row.hinge ?? 'Left')
   switch (row.type) {
     case 'Drawer':
-      return drawer(0, w, y0, y1)
+      return drawer(0, w, y0, y1, grip)
     case 'Oven':
       return oven(0, w, y0, y1)
     case 'Microwave':
       return microwave(0, w, y0, y1)
     case 'Dishwasher':
-      return dishwasher(0, w, y0, y1)
+      return dishwasher(0, w, y0, y1, grip)
     case 'Fridge':
     case 'Freezer':
-      return doorsIn(0, w, y0, y1, 1)
+      // Behind a door of the kitchen's, hinged as the row says.
+      return doorsIn(0, w, y0, y1, 1, hinge, grip)
     case 'Open':
       // No front: the opening between its sides.
       return [rect(Math.min(NICHE_SIDE, w / 4), y0, w - Math.min(NICHE_SIDE, w / 4), y1, THIN)]
@@ -140,12 +149,12 @@ function sectionFront(row: ParamRow, w: number, y0: number, y1: number, doorOf?:
     default:
       if (doorOf) return doorOf(y0, y1, row)
       // A tall unit's: two leaves from 80 cm wide, unless the row says; one hinged as it says.
-      return Number(row.leaves) > 0 ? doors(0, w, y0, y1, Number(row.leaves), String(row.hinge ?? 'Left')) : doorsIn(0, w, y0, y1, w >= TWO_LEAVES ? 2 : 1)
+      return Number(row.leaves) > 0 ? doors(0, w, y0, y1, Number(row.leaves), hinge, grip) : doorsIn(0, w, y0, y1, w >= TWO_LEAVES ? 2 : 1, hinge, grip)
   }
 }
 
-/** The fronts of all the sections, `w` wide, each from just over the one under it up to the next, the last short of the top. */
-export const sectionFronts = (laid: Laid[], w: number, doorOf?: DoorFront): Primitive[] => laid.flatMap(({ row }, i) => sectionFront(row, w, ...sectionSpan(laid, i), doorOf))
+/** The fronts of all the sections, `w` wide, each from just over the one under it up to the next, the last short of the top, their handles as `grip` says. */
+export const sectionFronts = (laid: Laid[], w: number, grip: Grip = 'Bar', doorOf?: DoorFront): Primitive[] => laid.flatMap(({ row }, i) => sectionFront(row, w, ...sectionSpan(laid, i), grip, doorOf))
 
 /**
  * In 3D, the body of a unit `w` across and `d` deep over its plinth up to `top`, an open niche set
@@ -277,7 +286,7 @@ export function sectionList(
       { key: 'type', label: 'Section', type: 'string', default: first, options, ...(offered ? { offered } : {}), sets: (type): ParamRow => ({ height: chosen[type] ?? 0 }) },
       { key: 'height', label: 'Height', type: 'number', default: chosen[first] ?? 0, unit: 'length', auto: isFiller },
       { key: 'leaves', label: 'Leaves', type: 'number', default: 0, shown: (row) => row.type === 'Door' },
-      { key: 'hinge', label: 'Hinge', type: 'string', default: 'Left', options: ['Left', 'Right'], shown: (row) => row.type === 'Door' && Number(row.leaves) <= 1 },
+      { key: 'hinge', label: 'Hinge', type: 'string', default: 'Left', options: ['Left', 'Right'], shown: (row) => ((row.type === 'Door' && Number(row.leaves) <= 1) || row.type === 'Fridge' || row.type === 'Freezer') },
     ],
     emptyAs,
     laid: (props) => {

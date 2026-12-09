@@ -1,4 +1,4 @@
-import { buildScene, viewPlacement, clipPlacement, copyNodes, elevationPasteOps, isClipboard, paperContents, parseDocument, pasteNodes, pasteOffset, relocateClip, removeOps, rootOf, sceneBounds, toSVG, withPlacement, type Document, type Node, type Op, type Transform } from '@opencalque/core'
+import { buildScene, lookedAt, viewInside, viewPlacement, clipPlacement, copyNodes, elevationPasteOps, isClipboard, paperContents, parseDocument, pasteNodes, pasteOffset, relocateClip, removeOps, rootOf, sceneBounds, toSVG, withPlacement, type Document, type Node, type Op, type Transform } from '@opencalque/core'
 import { registry } from '../extensions'
 import { placePicture } from '../floorplan'
 import { t } from '../i18n'
@@ -40,11 +40,12 @@ export function withPaperContents(ids: string[]): string[] {
  * placements, that placement and the ones it is inside. Null for a component opened some other
  * way (from the library), which is seen nowhere in particular.
  */
-function scopePlacement(): Transform[] | null {
+function scopePlacement(ids?: string[]): Transform[] | null {
   const { doc, scope, through } = get()
-  // Inside a view: placed where the view draws what it holds, and as large.
+  // Inside a view: placed where the view draws what it holds, and as large. What it shows of the
+  // plan, picked there, is the plan's, where it already is.
   const inside = doc.nodes[scope]
-  if (inside?.type === 'elevation') return [viewPlacement(inside)]
+  if (inside?.type === 'elevation') return ids && ids.some((id) => doc.nodes[id]?.parent !== scope) ? [] : [viewPlacement(inside)]
   if (rootOf(doc, scope)?.type === 'page') return []
   const chain = (through ?? []).map((id) => doc.nodes[id])
   if (chain.length === 0 || chain.some((node) => node?.type !== 'instance')) return null
@@ -102,7 +103,7 @@ export const copySelection = () =>
     const { doc, selection } = get()
     if (selection.length === 0) return
     // It says where it was seen, so that pasted elsewhere (out of a component, onto the page) it lands there.
-    const clip = withPlacement(copyNodes(doc, withPaperContents(selection)), scopePlacement())
+    const clip = withPlacement(copyNodes(doc, withPaperContents(selection)), scopePlacement(selection))
     lastCopy = JSON.stringify(clip)
     lastCopyView = pickedInView()
     pending = true
@@ -200,13 +201,16 @@ function pasteInView(viewId: string, text: string, at: { x: number; y: number } 
   const { doc, scope, activeLayer } = get()
   const view = doc.nodes[viewId]
   if (!clip || view?.type !== 'elevation') return false
-  const result = pasteNodes(doc, clip, scope, { x: 0, y: 0 }, activeLayer)
+  // Gone into the view, the copies go on the plan it looks at, which the pointer is then in the view's coordinates of.
+  const inside = scope === viewId
+  const result = pasteNodes(doc, clip, inside ? (lookedAt(doc, view) ?? scope) : scope, { x: 0, y: 0 }, activeLayer)
   // Only objects a view draws: their tags and links follow them on the plan as they always do.
   const objects = result.ids.filter((id) => result.doc.nodes[id]?.type === 'parametric' || result.doc.nodes[id]?.type === 'instance')
   if (objects.length === 0) return false
   // By whole steps of the grid, as a drag in a view goes, unless the grid is not snapped to.
   const step = usePrefs.getState().snapToGrid ? gridStep(get().view.zoom, doc.settings?.grid) : 0
-  const moved = elevationPasteOps(result.doc.nodes[viewId] as typeof view, result.doc, registry, objects, at, step)
+  const after = result.doc.nodes[viewId] as typeof view
+  const moved = elevationPasteOps(inside ? viewInside(after) : after, result.doc, registry, objects, at, step)
   if (!moved) return false
   if (apply([...result.ops, ...moved])) selectInView(result.ids, viewId)
   return true

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { About } from './About'
 import { Feedback } from './Feedback'
 import { watchAnswers } from './feedback/mine'
-import { AnswerNotice } from './feedback/AnswerNotice'
+import { Notices } from './Notices'
 import { PerfMonitor } from './PerfMonitor'
 import { DrawingSettingsWindow } from './DrawingSettingsWindow'
 import { startUp } from './actions'
@@ -127,7 +127,7 @@ export function App() {
       <DrawingSettingsWindow />
       <About />
       <Feedback />
-      <AnswerNotice />
+      <Notices />
       <PerfMonitor />
       <QuestionWindow />
       <PanelMenu />

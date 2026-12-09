@@ -1,9 +1,20 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { canvas, choose, drawing, drawingOnScreen, failOnErrors, objectRows, openEditor, recordSaves, startWith } from './support'
 
 /** A wall's height and its end, changed in an elevation by the top and the side of its face. */
 
 failOnErrors()
+
+/*
+ * Inside a view, the Structure list is of what the view holds (its dimensions, its notes): what it
+ * shows of the plan, picked there, is told by Properties.
+ */
+const thickness = (page: Page) => page.locator('[data-panel="properties"] .field', { has: page.locator('span:text-is("Thickness")') })
+const wallPicked = (page: Page) => expect(thickness(page)).toHaveCount(1)
+const radiatorPicked = async (page: Page) => {
+  await expect(page.locator('[data-panel="properties"] h3', { hasText: 'Radiator' })).toHaveCount(1)
+  await expect(thickness(page)).toHaveCount(0)
+}
 
 test('the top of a wall dragged in an elevation sets its height, a side moves its end and the wall joined there', async ({ page }) => {
   await startWith(page, { snapToGrid: false, snapToObjects: false })
@@ -30,10 +41,13 @@ test('the top of a wall dragged in an elevation sets its height, a side moves it
     await page.mouse.move(tx, ty, { steps: 4 })
     await page.mouse.up()
   }
-  // A click inside the face selects the wall, which the view outlines.
+  // Gone into by a double-click (outside, a click takes the view), a click inside the face selects
+  // the wall, which the view outlines.
   const [fx, fy] = at(3000, 6000)
+  await page.mouse.dblclick(fx, fy)
+  await expect(page.locator('.breadcrumb')).toContainText('North wall')
   await page.mouse.click(fx, fy)
-  await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveText(/Wall/)
+  await wallPicked(page)
   await canvas(page).screenshot({ path: test.info().outputPath('wall-selected.png') })
   await drag([3000, 4500], [3000, 4200])
   await canvas(page).screenshot({ path: test.info().outputPath('elevation-wall.png') })
@@ -63,14 +77,14 @@ test('in an elevation, a click on a radiator picks it even with the wall behind 
   await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
   await objectRows(page).filter({ hasText: 'North wall' }).click()
   const at = await drawingOnScreen(page)
-  const selected = page.locator('[data-panel="objects"] .row.selected')
-  // The wall first, by its face away from the radiator.
+  // Gone into, the wall first, by its face away from the radiator.
+  await page.mouse.dblclick(...at(4500, 6000))
   await page.mouse.click(...at(4500, 6000))
-  await expect(selected).toHaveText(/Wall/)
+  await wallPicked(page)
   // Then the radiator, clicked between its lines, where nothing is drawn: it, not the wall behind.
   await page.mouse.click(...at(2600, 6600))
-  await expect(selected).toHaveText(/Radiator/)
+  await radiatorPicked(page)
   // And the wall again, beside it.
   await page.mouse.click(...at(4500, 6000))
-  await expect(selected).toHaveText(/Wall/)
+  await wallPicked(page)
 })

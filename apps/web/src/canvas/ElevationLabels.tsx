@@ -1,33 +1,43 @@
-import { useMemo, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useLayoutEffect, useMemo, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Lock } from 'lucide-react'
-import { boundsOf, buildScene, coveredInScene, span, dist, isLocked, isVisible, keptViewPatch, leavesOf, moveViewEnd, nodePrimitives, rootOf, viewScale, type Bounds, type Document, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
+import { boundsOf, childrenOf, coveredInScene, span, dist, isLocked, isVisible, keptViewPatch, leavesOf, moveOps, moveViewEnd, nodePrimitives, planViewScale, rootOf, viewPlacement, viewScale, type Bounds, type Document, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
 import { registry } from '../extensions'
 import { t } from '../i18n'
 import { commit, preview, select, useStore } from '../store'
 import { labelOf } from '../ui'
 import { sceneOf } from '../scenes'
-import { editComponent } from '../navigation'
+import { comeOutOfView, editComponent, goIntoView, intoView } from '../navigation'
 import { draggedOps, holderSelected, mosaicOf, mosaicOpen, worldAtClient } from '../actions/mosaic'
 
 /*
  * The elevations and sections of the page, each with a label as a 3D view has (ARCHITECTURE §10,
- * "Views"): its name above it, which selects it (locked too), moves it when dragged and opens its
- * menu; and, while it is selected, a grip at each corner, which draws it larger or smaller (`scale`),
- * the corner across staying where it is, and one in the middle of its left and right sides, which
- * shows more or less of what it looks at: its line made longer or shorter at that end, on the plan
- * too (`moveViewEnd`), what it still shows staying where it is drawn (`keptViewPatch`). What it draws stays on the plan, where what it shows is
- * picked and dragged: only the label and the grips take the pointer.
+ * "Views: one way to work in them"): its name above it, which selects it (locked too), moves it when
+ * dragged and opens its menu; and, while it is selected, a grip at each corner, which draws it larger
+ * or smaller (`scale`), the corner across staying where it is. Outside, a view is selected, moved and
+ * sized, as a picture is. Gone into (a double-click), it is worked in: what it shows of the plan is
+ * picked and dragged there, and a grip in the middle of its left and right sides shows more or less
+ * of what it looks at, its line made longer or shorter at that end, on the plan too (`viewEndOps`),
+ * what it still shows staying where it is drawn.
  */
 
-/** The box of what each view of a page draws (not its line), kept with each state of the drawing. */
-const drawnBoxes = new WeakMap<Document['nodes'], Map<string, { node: NodeOf<'elevation'>; box: Bounds }[]>>()
-export function viewBoxes(doc: Document, pageId: string): { node: NodeOf<'elevation'>; box: Bounds }[] {
+/** A view drawn on its page with a name over it: an elevation, a section, a plan view. */
+type Labelled = NodeOf<'elevation'> | NodeOf<'planview'>
+
+/** The box of what each view of a page draws (not its line, nor a plan view's area), kept with each state of the drawing. */
+const drawnBoxes = new WeakMap<Document['nodes'], Map<string, { node: Labelled; box: Bounds }[]>>()
+export function viewBoxes(doc: Document, pageId: string): { node: Labelled; box: Bounds }[] {
   let byPage = drawnBoxes.get(doc.nodes)
   if (!byPage) drawnBoxes.set(doc.nodes, (byPage = new Map()))
   let boxes = byPage.get(pageId)
   if (!boxes) {
     const ctx = { doc, registry, depth: 0 }
-    boxes = leavesOf(doc, pageId).flatMap((node) => {
+    boxes = leavesOf(doc, pageId).flatMap((node): { node: Labelled; box: Bounds }[] => {
+      if (node.type === 'planview') {
+        if (!isVisible(doc, node)) return []
+        // Its frame, though what it shows may not fill it.
+        const s = planViewScale(node)
+        return [{ node, box: { minX: node.x, minY: node.y, maxX: node.x + node.area.width * s, maxY: node.y + node.area.height * s } }]
+      }
       if (node.type !== 'elevation' || !isVisible(doc, node)) return []
       const box = boundsOf(nodePrimitives(node, ctx).filter((p) => !p.screen && !p.aside))
       return box ? [{ node, box }] : []
@@ -40,7 +50,8 @@ export function viewBoxes(doc: Document, pageId: string): { node: NodeOf<'elevat
 /** The view a dimension from `a` to `b` is drawn on, both its ends within what the view draws: it belongs to it. */
 export function viewUnder(doc: Document, pageId: string, a: Vec2, b: Vec2): NodeOf<'elevation'> | null {
   const inside = (box: Bounds, p: Vec2) => p.x >= box.minX - 1 && p.x <= box.maxX + 1 && p.y >= box.minY - 1 && p.y <= box.maxY + 1
-  return viewBoxes(doc, pageId).find(({ box }) => inside(box, a) && inside(box, b))?.node ?? null
+  const found = viewBoxes(doc, pageId).find(({ node, box }) => node.type === 'elevation' && inside(box, a) && inside(box, b))?.node
+  return found?.type === 'elevation' ? found : null
 }
 
 type Corner = 'nw' | 'ne' | 'se' | 'sw'
@@ -55,6 +66,9 @@ export function ElevationLabels() {
   const viewport = useStore((s) => s.viewport)
   const selection = useStore((s) => s.selection)
   const drawing = useStore((s) => s.tool !== 'select')
+  // A 3D view or a plan view gone into: the rest, these labels among it, faded around it.
+  const faded = useStore((s) => s.openView !== null || s.openPlan !== null)
+  const openPlan = useStore((s) => s.openPlan)
   // Each view of the page and the box of what it draws (not of its line on the plan), worked out once for each state of the drawing.
   const views = useMemo(() => {
     const page = rootOf(doc, scope)
@@ -64,13 +78,17 @@ export function ElevationLabels() {
   // What is stacked over a view where its name is hides its name, as it hides its drawing.
   const scene = useMemo(() => (views.length > 0 ? sceneOf(doc, rootOf(doc, scope)!.id) : []), [doc, scope, views])
   const covered = useMemo(() => new Set(views.filter(({ node, box }) => coveredInScene(scene, node.id, nameBox(box, view.zoom))).map(({ node }) => node.id)), [scene, views, view.zoom])
+  const inside = doc.nodes[scope]
+  if (inside?.type === 'elevation') return <Inside node={inside} />
+  const through = openPlan ? doc.nodes[openPlan.id] : undefined
   return (
     <>
+      {through?.type === 'planview' && <PlanInside node={through} />}
       {views.map(({ node, box }) => {
         const at = { left: box.minX * view.zoom + view.x, top: box.minY * view.zoom + view.y, width: (box.maxX - box.minX) * view.zoom, height: (box.maxY - box.minY) * view.zoom }
         if (at.left > viewport.width || at.top > viewport.height || at.left + at.width < 0 || at.top + at.height < 0) return null
         const taken = takenWith(doc, scope, node.id, selection)
-        return <Label key={node.id} node={node} taken={taken} box={box} at={at} active={selection.includes(taken)} covered={covered.has(node.id)} passive={drawing} zoom={view.zoom} />
+        return <Label key={node.id} node={node} taken={taken} box={box} at={at} active={selection.includes(taken)} covered={covered.has(node.id)} passive={drawing} faded={faded} zoom={view.zoom} />
       })}
     </>
   )
@@ -99,7 +117,7 @@ export function nameBox(box: Bounds, zoom: number): Bounds {
   return { minX: box.minX, maxX: Math.min(box.maxX, box.minX + NAME_ROOM.width / zoom), minY: box.minY - NAME_ROOM.height / zoom, maxY: box.minY + NAME_ROOM.height / zoom }
 }
 
-function Label(props: { node: NodeOf<'elevation'>; taken: string; box: Bounds; at: { left: number; top: number; width: number; height: number }; active: boolean; covered: boolean; passive: boolean; zoom: number }) {
+function Label(props: { node: Labelled; taken: string; box: Bounds; at: { left: number; top: number; width: number; height: number }; active: boolean; covered: boolean; passive: boolean; faded: boolean; zoom: number }) {
   const { node, taken, box, at, active, zoom } = props
   const locked = useStore((s) => isLocked(s.doc, s.doc.nodes[node.id] ?? node))
   // In a mosaic, its cell sets how large it is drawn: no corners to size it.
@@ -137,6 +155,8 @@ function Label(props: { node: NodeOf<'elevation'>; taken: string; box: Bounds; a
     if (e.button !== 0) return
     e.preventDefault()
     e.stopPropagation()
+    // A press on another view lets go of the 3D view gone into, as a press on the plan does.
+    if (useStore.getState().openView) useStore.setState({ openView: null })
     // Its mosaic selected, a press drags the mosaic, and a click picks the view in it, as on the drawing.
     const inHolder = holderSelected(node.id)
     if (!active && !inHolder) select([taken])
@@ -150,12 +170,12 @@ function Label(props: { node: NodeOf<'elevation'>; taken: string; box: Bounds; a
   }
 
   // Double-clicked, as on the drawing: into the group it is in (the views of a room), the view
-  // selected there; a view in no group, into the view, to draw on it.
+  // selected there; a view in no group, into the view, to work in it.
   const enter = () => {
     if (taken !== node.id && node.parent) {
       editComponent(node.parent)
       select([node.id])
-    } else editComponent(node.id)
+    } else goIntoView(node.id)
   }
 
   // A corner: drawn larger or smaller, the corner across staying where it is.
@@ -174,19 +194,6 @@ function Label(props: { node: NodeOf<'elevation'>; taken: string; box: Bounds; a
     })
   }
 
-  // Its left or right side: it shows more or less, its line longer or shorter at that end.
-  const pressSide = (side: 'w' | 'e') => (e: ReactPointerEvent<HTMLElement>) => {
-    if (e.button !== 0) return
-    e.preventDefault()
-    e.stopPropagation()
-    const length = dist(node.a, node.b)
-    if (length < 1e-6) return
-    const d = { x: (node.b.x - node.a.x) / length, y: (node.b.y - node.a.y) / length }
-    const s = viewScale(node)
-    const end = side === 'e' ? node.b : node.a
-    drag(e, (dx) => keptViewPatch(node, moveViewEnd(node, side === 'e' ? 'b' : 'a', { x: end.x + (d.x * dx) / s, y: end.y + (d.y * dx) / s })))
-  }
-
   // A right-click on its name opens its menu, as on what it draws.
   const openMenu = (e: ReactMouseEvent) => {
     e.preventDefault()
@@ -196,7 +203,7 @@ function Label(props: { node: NodeOf<'elevation'>; taken: string; box: Bounds; a
   }
 
   return (
-    <div className={`view-label${active ? ' active' : ''}${props.covered && !active ? ' covered' : ''}${locked ? ' locked' : ''}${props.passive ? ' passive' : ''}`} style={at}>
+    <div className={`view-label${active ? ' active' : ''}${props.covered && !active ? ' covered' : ''}${locked ? ' locked' : ''}${props.passive ? ' passive' : ''}${props.faded ? ' faded' : ''}`} style={at}>
       <div className="view-frame-name" title={locked ? t('Locked: click to select the view; unlock it in Properties to move it') : t('Click to select the view, drag to move it on the plan')} onPointerDown={pressName} onDoubleClick={enter} onContextMenu={openMenu}>
         {locked && <Lock size={10} aria-hidden />}
         {labelOf(useStore.getState().doc, node)}
@@ -205,9 +212,169 @@ function Label(props: { node: NodeOf<'elevation'>; taken: string; box: Bounds; a
         !locked &&
         !laidOut &&
         CORNERS.map((corner) => <div key={corner} className={`view-frame-grip ${corner}`} title={t('Drag to make it larger or smaller')} onPointerDown={pressCorner(corner)} />)}
-      {active &&
-        !locked &&
-        (['w', 'e'] as const).map((side) => <div key={side} className={`view-frame-grip ${side}`} title={t('Drag to show more or less of what it looks at, its line longer or shorter')} onPointerDown={pressSide(side)} />)}
     </div>
+  )
+}
+
+/**
+ * The operations that move an end of a view's line to `p` (`moveViewEnd`), the view showing more or
+ * less of what it looks at there: what it still shows stays where it is drawn (`keptViewPatch`), and
+ * so does what it holds (its dimensions, its notes), which is placed from the start of its line and
+ * would otherwise slide along as that start moves.
+ */
+export function viewEndOps(doc: Document, view: NodeOf<'elevation'>, end: 'a' | 'b', p: Vec2): Op[] {
+  const patch = moveViewEnd(view, end, p)
+  if (!patch.a && !patch.b) return []
+  const ops: Op[] = [{ op: 'update_node', id: view.id, patch: keptViewPatch(view, patch) }]
+  const a = patch.a as Vec2 | undefined
+  const length = dist(view.a, view.b)
+  if (!a || length < 1e-6) return ops
+  const shift = ((a.x - view.a.x) * (view.b.x - view.a.x) + (a.y - view.a.y) * (view.b.y - view.a.y)) / length
+  if (Math.abs(shift) < 1e-9) return ops
+  return [...ops, ...childrenOf(doc, view.id).flatMap((child) => moveOps(doc, child, { x: -shift, y: 0 }))]
+}
+
+/**
+ * Inside a view gone into: a grip in the middle of its left side and one of its right, which show
+ * more or less of what it looks at (`viewEndOps`), and the drawing kept where it is on screen while
+ * where the view is drawn on its page changes (its start moved, its wall followed, an undo): the
+ * canvas is in the view's coordinates, which start at its line's start.
+ */
+function Inside(props: { node: NodeOf<'elevation'> }) {
+  const { node } = props
+  const doc = useStore((s) => s.doc)
+  const view = useStore((s) => s.view)
+  const selecting = useStore((s) => s.tool === 'select')
+  const locked = isLocked(doc, node)
+  const placed = useRef<{ id: string; x: number; y: number; scale: number } | null>(null)
+  useLayoutEffect(() => {
+    const now = viewPlacement(node)
+    const was = placed.current
+    placed.current = { id: node.id, ...now }
+    if (!was || was.id !== node.id || (was.x === now.x && was.y === now.y && was.scale === now.scale)) return
+    useStore.setState({ view: intoView(intoView(useStore.getState().view, was, -1), now, 1) })
+  }, [node])
+  // Its box in its own coordinates: from the start of its line to its end, as high as what it draws.
+  const box = useMemo(() => {
+    const page = rootOf(doc, node.parent)
+    const drawn = page ? viewBoxes(doc, page.id).find((one) => one.node.id === node.id)?.box : undefined
+    if (!drawn) return null
+    const { x, y, scale } = viewPlacement(node)
+    return { minX: 0, maxX: dist(node.a, node.b), minY: (drawn.minY - y) / scale, maxY: (drawn.maxY - y) / scale }
+  }, [doc, node])
+  if (!box) return null
+  const at = { left: box.minX * view.zoom + view.x, top: box.minY * view.zoom + view.y, width: (box.maxX - box.minX) * view.zoom, height: (box.maxY - box.minY) * view.zoom }
+
+  // Its left or right side: it shows more or less, its line longer or shorter at that end.
+  const pressSide = (side: 'w' | 'e') => (e: ReactPointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    const { doc: before, view: { zoom } } = useStore.getState()
+    const start = before.nodes[node.id]
+    const length = start?.type === 'elevation' ? dist(start.a, start.b) : 0
+    if (start?.type !== 'elevation' || length < 1e-6) return
+    const d = { x: (start.b.x - start.a.x) / length, y: (start.b.y - start.a.y) / length }
+    const end = side === 'e' ? start.b : start.a
+    const from = e.clientX
+    const target = e.currentTarget
+    target.setPointerCapture(e.pointerId)
+    const move = (event: PointerEvent) => {
+      // In the view's coordinates a pixel is as many millimetres of the plan at any scale of the view.
+      const along = (event.clientX - from) / zoom
+      preview(viewEndOps(before, start, side === 'e' ? 'b' : 'a', { x: end.x + d.x * along, y: end.y + d.y * along }))
+    }
+    const up = () => {
+      target.removeEventListener('pointermove', move)
+      target.removeEventListener('pointerup', up)
+      target.removeEventListener('pointercancel', up)
+      commit()
+    }
+    target.addEventListener('pointermove', move)
+    target.addEventListener('pointerup', up)
+    target.addEventListener('pointercancel', up)
+  }
+
+  return (
+    <div className="view-inside" style={at}>
+      <div className="view-frame-name">{labelOf(doc, node)}</div>
+      {!locked && selecting && (['w', 'e'] as const).map((side) => <div key={side} className={`view-frame-grip ${side}`} title={t('Drag to show more or less of what it looks at, its line longer or shorter')} onPointerDown={pressSide(side)} />)}
+    </div>
+  )
+}
+
+/** The least a plan view shows of its plan, in mm each way: its sides dragged no closer. */
+const SMALLEST_AREA = 100
+
+/**
+ * Inside a plan view gone into (ARCHITECTURE §10, "Views: one way to work in them"): the plan it
+ * looks at is shown and edited, the rest of it veiled; its area outlined, its name at the top left,
+ * which comes back out when clicked, and a grip in the middle of each side, which shows more or less
+ * of the plan, what it still shows staying where the view draws it.
+ */
+function PlanInside(props: { node: NodeOf<'planview'> }) {
+  const { node } = props
+  const view = useStore((s) => s.view)
+  const viewport = useStore((s) => s.viewport)
+  const selecting = useStore((s) => s.tool === 'select')
+  const locked = useStore((s) => isLocked(s.doc, node))
+  const { x, y, width, height } = node.area
+  const at = { left: x * view.zoom + view.x, top: y * view.zoom + view.y, width: width * view.zoom, height: height * view.zoom }
+
+  // A side: its area larger or smaller there, the view moved by as much where it is drawn when its
+  // left or top side moves, so that what it still shows stays where it was on the sheet.
+  const pressSide = (side: 'n' | 'e' | 's' | 'w') => (e: ReactPointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    const { doc: before, view: { zoom } } = useStore.getState()
+    const start = before.nodes[node.id]
+    if (start?.type !== 'planview') return
+    const s = planViewScale(start)
+    const from = { x: e.clientX, y: e.clientY }
+    const target = e.currentTarget
+    target.setPointerCapture(e.pointerId)
+    const move = (event: PointerEvent) => {
+      const d = Math.round(((side === 'e' || side === 'w' ? event.clientX - from.x : event.clientY - from.y) / zoom))
+      const a = { ...start.area }
+      if (side === 'e') a.width = Math.max(SMALLEST_AREA, a.width + d)
+      if (side === 's') a.height = Math.max(SMALLEST_AREA, a.height + d)
+      if (side === 'w') {
+        const moved = Math.min(d, a.width - SMALLEST_AREA)
+        a.x += moved
+        a.width -= moved
+      }
+      if (side === 'n') {
+        const moved = Math.min(d, a.height - SMALLEST_AREA)
+        a.y += moved
+        a.height -= moved
+      }
+      preview([{ op: 'update_node', id: start.id, patch: { area: a, x: start.x + (a.x - start.area.x) * s, y: start.y + (a.y - start.area.y) * s } }])
+    }
+    const up = () => {
+      target.removeEventListener('pointermove', move)
+      target.removeEventListener('pointerup', up)
+      target.removeEventListener('pointercancel', up)
+      commit()
+    }
+    target.addEventListener('pointermove', move)
+    target.addEventListener('pointerup', up)
+    target.addEventListener('pointercancel', up)
+  }
+
+  // The veil over the rest: the whole of the canvas but the area, which shows through.
+  const veil = `M0 0H${viewport.width}V${viewport.height}H0Z M${at.left} ${at.top}V${at.top + at.height}H${at.left + at.width}V${at.top}Z`
+  return (
+    <>
+      <svg className="plan-veil" width={viewport.width} height={viewport.height} aria-hidden>
+        <path d={veil} fillRule="evenodd" />
+      </svg>
+      <div className="view-inside plan-inside" style={at}>
+        <div className="view-frame-name" title={t('Click to come out of the view')} onPointerDown={(e) => (e.stopPropagation(), comeOutOfView())}>
+          {labelOf(useStore.getState().doc, node)}
+        </div>
+        {!locked && selecting && (['n', 'e', 's', 'w'] as const).map((side) => <div key={side} className={`view-frame-grip ${side}`} title={t('Drag to show more or less of the plan')} onPointerDown={pressSide(side)} />)}
+      </div>
+    </>
   )
 }

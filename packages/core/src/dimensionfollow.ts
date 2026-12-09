@@ -13,9 +13,10 @@ import type { Registry } from './registry'
 import type { Document, Node, NodeOf } from './schema'
 import { courseOf, distToBody, type Wall } from './walls/course'
 import { faceAcross } from './walls/mount'
-import { wallOpenings } from './walls/openings'
+import { openingSpan, wallOpenings } from './walls/openings'
 import { wallOutline } from './walls/outline'
 import { wallsIn } from './walls/spatial'
+import { footprintOf } from './derive/footprint'
 
 /**
  * What a dimension on the plan measures, and so whose points are looked at: not a view, a sheet, a
@@ -33,13 +34,13 @@ const ON_POINT = 0.5
  * the opening), the corners of its outline (by their place, when it has as many before and after);
  * the points anything else draws (by their place, likewise).
  */
-function pointsOf(doc: Document, node: Node, registry: Registry): Map<string, Vec2> {
+function pointsOf(doc: Document, node: Node, registry: Registry, openings = true): Map<string, Vec2> {
   const out = new Map<string, Vec2>()
   if (node.type === 'wall') {
     out.set('a', node.a)
     out.set('b', node.b)
     const course = courseOf(node)
-    for (const opening of wallOpenings(doc, node, registry)) {
+    for (const opening of openings ? wallOpenings(doc, node, registry) : []) {
       for (const face of ['left', 'right'] as const) {
         out.set(`${opening.node.id} ${face} from`, course.offset(opening.from, faceAcross(node, face)))
         out.set(`${opening.node.id} ${face} to`, course.offset(opening.to, faceAcross(node, face)))
@@ -104,17 +105,24 @@ export function dimensionFollowOps(before: Document, after: Document, changed: I
     looked.add(id)
     if (now.type === 'wall' && was.type === 'wall') {
       for (const other of wallsIn(after, now.parent)) if (meets(other, was) || meets(other, now)) looked.add(other.id)
-    } else if (now.type === 'parametric') {
-      // The sides of an opening are its wall's points.
+    } else if (now.type === 'parametric' && (openingSpan(was, registry) || openingSpan(now, registry))) {
+      // The sides of an opening are its wall's points. Only a door or a window is in a wall: the
+      // walls of the plan asked for their openings, at every step of a table dragged, took most of it.
       for (const wall of holdersIn(now.parent).get(id) ?? []) looked.add(wall)
     }
   }
 
   const went: [Vec2, Vec2][] = []
+  const ends = dimensions.flatMap((dimension) => [dimension.a, dimension.b])
   for (const id of looked) {
     const [was, now] = [before.nodes[id], after.nodes[id]]
     if (!was || !now) continue
-    const [from, to] = [pointsOf(before, was, registry), pointsOf(after, now, registry)]
+    // The sides of a wall's openings are on its faces, inside its footprint: looked for only when an
+    // end of a dimension is there. Finding them asked for every opening of the plan to be placed
+    // again, at each step of a wall dragged, where hardly ever a dimension measures one (#97).
+    const box = was.type === 'wall' ? footprintOf(was) : null
+    const openings = !box || ends.some((p) => p.x >= box.minX && p.x <= box.maxX && p.y >= box.minY && p.y <= box.maxY)
+    const [from, to] = [pointsOf(before, was, registry, openings), pointsOf(after, now, registry, openings)]
     // Places in a list mean the same point only when the list is as long.
     const sameCorners = [...from.keys()].filter((key) => key.startsWith('corner')).length === [...to.keys()].filter((key) => key.startsWith('corner')).length
     const samePoints = [...from.keys()].filter((key) => key.startsWith('point')).length === [...to.keys()].filter((key) => key.startsWith('point')).length

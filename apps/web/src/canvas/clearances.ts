@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { clearances, type Clearance, type Node, type Registry, type Vec2 } from '@opencalque/core'
 import { registry, useExtensions } from '../extensions'
 import { usePrefs } from '../prefs'
-import { useStore } from '../store'
+import { selectionHere, useStore } from '../store'
 import { formatLength } from '../units'
 import type { View } from '../view'
 
@@ -16,16 +16,19 @@ import type { View } from '../view'
 /** The temporary dimensions shown now, with the object they measure; null when none are. */
 export function useClearances(): { node: Node; list: Clearance[] } | null {
   const doc = useStore((s) => s.doc)
+  // Inside a view, what it shows of the plan is not measured there: the plan's lengths are not in its coordinates.
   const selection = useStore((s) => s.selection)
+  const scope = useStore((s) => s.scope)
   // Not while something is dragged, drawn or typed: they would jump about, and take the place of what is measured then.
   const shown = useStore((s) => s.tool === 'select' && s.base === null && s.editingText === null && s.selection.length === 1)
   const on = usePrefs((s) => s.showClearances)
   const extensions = useExtensions((s) => s.version)
   return useMemo(() => {
-    const node = shown && on ? doc.nodes[selection[0]] : undefined
+    const here = selectionHere({ doc, scope, selection })
+    const node = shown && on && here.length === 1 ? doc.nodes[here[0]] : undefined
     const list = node ? clearances(doc, node, registry) : []
     return node && list.length > 0 ? { node, list } : null
-  }, [doc, selection, shown, on, extensions])
+  }, [doc, scope, selection, shown, on, extensions])
 }
 
 /** A box on screen, in pixels. */

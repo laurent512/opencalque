@@ -190,12 +190,14 @@ const LARGEST = 2048
 /** How thick a line of a drawing is painted, in mm for each pixel of its weight on the plan. */
 const INK_MM = 3
 /**
- * And at least this share of the drawing's smaller side, so that what is far, or small in the
- * picture, keeps lines that can be seen: a unit 60 cm wide has lines 10 mm thick at the least. Its
- * smaller side, so that a unit made taller (a tall unit up to the ceiling) keeps the lines of the
- * units beside it.
+ * And this share of the drawing's larger side, up to `INK_MOST`, so that what is far, or small in
+ * the picture, keeps lines that can be seen. The same on whatever is 60 cm or more on its larger
+ * side: the lines of a unit and of the one beside it or behind it, of another width, depth or height
+ * (a unit made shallower, a tall unit up to the ceiling), are as thick where they meet. Taken from
+ * the smaller side, a unit made 34 cm deep had a worktop's underside half as thick as the next one's.
  */
 const INK_SHARE = 1 / 60
+const INK_MOST = 10
 const INK = '#262626'
 
 /** Paints a drawing as a picture, white round it so that what of a face lies outside it stays plain. */
@@ -214,7 +216,7 @@ function paintDrawing(prims: Primitive[]): Omit<Painted, 'ink'> | null {
   }
   if (!Number.isFinite(x0) || Math.max(x1 - x0, y1 - y0) < 1) return null
   const pad = Math.max(10, 0.05 * Math.max(x1 - x0, y1 - y0))
-  const ink = Math.max(INK_MM, INK_SHARE * Math.min(x1 - x0, y1 - y0))
+  const ink = Math.min(INK_MOST, Math.max(INK_MM, INK_SHARE * Math.max(x1 - x0, y1 - y0)))
   const rect = { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad }
   const scale = Math.min(DENSITY, LARGEST / Math.max(rect.w, rect.h))
   const canvas = document.createElement('canvas')

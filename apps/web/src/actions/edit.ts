@@ -122,6 +122,12 @@ export function transformSelection(change: { rotation?: number; mirror?: 'horizo
 export function addModifier(type: string): void {
   const { doc, scope, selection } = get()
   const kind = modifierKind(registry, type)
+  // A view's layers: one to a view, first in its list, every layer as on the plan until set otherwise.
+  if (kind?.views) {
+    const views = selection.filter((id) => !doc.nodes[id]?.modifiers?.some((m) => m.type === type))
+    apply(views.map((id): Op => ({ op: 'update_node', id, patch: { modifiers: [{ type, params: { layers: {} } }, ...(doc.nodes[id].modifiers ?? [])] } })))
+    return
+  }
   const box = sceneBounds(buildScene(doc, scope, registry).filter((item) => selection.includes(item.id)))
   if (!kind || !box) return
   const sized = kind.params.some((p) => p.key === 'width') && kind.params.some((p) => p.key === 'height')

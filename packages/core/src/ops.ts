@@ -384,6 +384,10 @@ function checkNode(d: Document, node: Node): void {
   if (node.parent !== null && d.nodes[node.parent]?.type === 'elevation' && !VIEW_CONTENTS.includes(node.type)) {
     throw new OpError(`Node ${node.id}: a ${node.type} cannot go in an elevation or section, which holds what is drawn on it (${VIEW_CONTENTS.join(', ')}); put it on the plan`)
   }
+  // A plan view holds its own notes and dimensions, in the coordinates of the plan it shows; what is of the plan goes on the plan.
+  if (node.parent !== null && d.nodes[node.parent]?.type === 'planview' && (!VIEW_CONTENTS.includes(node.type) || node.type === 'autodimensions')) {
+    throw new OpError(`Node ${node.id}: a ${node.type} cannot go in a plan view, which holds its own notes and dimensions (${VIEW_CONTENTS.filter((type) => type !== 'autodimensions').join(', ')}); put it on the plan`)
+  }
   // A mosaic lays out pictures and views, and nothing else.
   if (node.parent !== null && d.nodes[node.parent]?.type === 'mosaic' && !MOSAIC_PIECES.includes(node.type)) {
     throw new OpError(`Node ${node.id}: a ${node.type} cannot go in a mosaic, which lays out pictures and views (${MOSAIC_PIECES.join(', ')})`)

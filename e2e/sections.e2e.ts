@@ -93,18 +93,26 @@ test('a tall unit’s sections are a picture in Properties, as they stand: its C
   const height = page.locator('.field-pair', { has: page.locator('.field-pair-name:text-is("W, D, H")') }).locator('input').nth(2)
   await expect(height).toHaveValue('2150')
   await expect(height).not.toHaveAttribute('readonly', '')
-  // Given a height, as every other: the unit is as high as its sections, shown, not typed.
+  // Given a height, as every other: the unit is as high as its sections; typed, its top section takes the difference.
   await pick(0).click()
   await input('Height').fill('315')
   await input('Height').press('Enter')
   await expect(height).toHaveValue('2400')
-  await expect(height).toHaveAttribute('readonly', '')
+  await expect(height).not.toHaveAttribute('readonly', '')
+  await height.fill('2450')
+  await height.press('Enter')
+  await expect(height).toHaveValue('2450')
+  await height.fill('2400')
+  await height.press('Enter')
+  await expect(height).toHaveValue('2400')
   // A filler added on top: the unit goes up to the ceiling (2500), the filler as high as what the others leave.
   await pickIn(page, stack.locator('.stack-add'), 'Filler')
   await expect(blocks).toHaveCount(6)
   await expect(blocks.nth(0)).toContainText('Filler')
   await expect(blocks.nth(0)).toContainText('auto · 100 mm')
   await expect(height).toHaveValue('2500')
+  // Up to the ceiling, its height is shown, not typed.
+  await expect(height).toHaveAttribute('readonly', '')
   expect(await savedSections(page)).toMatchObject([
     { type: 'Drawer', height: 720 },
     { type: 'Oven', height: 595 },
@@ -157,7 +165,8 @@ test('the line between two sections of a tall unit is dragged up and down in an 
   await openEditor(page)
   await choose(page, () => page.keyboard.press('Control+o'), 'kitchen.opencalque', plan)
   const onScreen = await drawingOnScreen(page)
-  await page.mouse.click(...onScreen(3300, 400))
+  // Picked in the elevation by a double-click, which goes into it.
+  await page.mouse.dblclick(...onScreen(3300, 4000 - 1500))
   // The elevation draws it from x = 3000 to 3600; the line over its lower doors at 850 above the floor.
   await page.mouse.move(...onScreen(3300, 4000 - 850))
   await expect(canvas(page)).toHaveCSS('cursor', 'row-resize')
@@ -177,24 +186,28 @@ test('a unit copied where an elevation draws it is pasted in that view, beside i
   await openEditor(page)
   await choose(page, () => page.keyboard.press('Control+o'), 'kitchen.opencalque', plan)
   const onScreen = await drawingOnScreen(page)
-  // Selected on the plan, which opens the view that shows it; then picked in the elevation, where it is drawn from x = 3000 to 3600.
-  await page.mouse.click(...onScreen(3300, 400))
-  await page.mouse.click(...onScreen(3300, 4000 - 1500))
-  const objects = objectRows(page)
-  const count = await objects.count()
+  // Picked in the elevation by a double-click, which goes into it, where it is drawn from x = 3000 to 3600.
+  await page.mouse.dblclick(...onScreen(3300, 4000 - 1500))
+  // Inside the view, Structure lists what it holds: the units pasted on the plan are counted in what is saved.
+  const saveNodes = async () => {
+    const before = await page.evaluate(() => (window as any).saves.length)
+    await page.keyboard.press('Control+s')
+    await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBeGreaterThan(before)
+    return Object.values(JSON.parse(await page.evaluate(() => (window as any).saves.at(-1))).nodes) as { kind?: string; parent?: string; x: number; y: number }[]
+  }
+  const tall = async () => (await saveNodes()).filter((node) => node.kind === 'arch.tallunit')
   await page.keyboard.press('Control+c')
   await page.keyboard.press('Control+v')
-  await expect(objects).toHaveCount(count + 1)
+  await expect.poll(async () => (await tall()).length).toBe(2)
   await page.keyboard.press('Control+v')
-  await expect(objects).toHaveCount(count + 2)
+  await expect.poll(async () => (await tall()).length).toBe(3)
   // The pointer taken to the left of the view: the next is pasted there, centred on it.
   await page.mouse.move(...onScreen(1500, 4000 - 1000))
   await page.keyboard.press('Control+v')
-  await expect(objects).toHaveCount(count + 3)
-  const before = await page.evaluate(() => (window as any).saves.length)
-  await page.keyboard.press('Control+s')
-  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBeGreaterThan(before)
-  const nodes = Object.values(JSON.parse(await page.evaluate(() => (window as any).saves.at(-1))).nodes) as { kind?: string; x: number; y: number }[]
+  await expect.poll(async () => (await tall()).length).toBe(4)
+  const nodes = await saveNodes()
+  // On the plan, not in the view gone into.
+  expect(nodes.filter((node) => node.kind === 'arch.tallunit').every((node) => node.parent === 'page_1')).toBe(true)
   // Along the wall, against it: the one where the pointer was, from 1200; the original and the two beside it, 3000, 3600, 4200.
   const units = nodes.filter((node) => node.kind === 'arch.tallunit').map((node) => [node.x, node.y])
   expect(units.sort((p, q) => p[0] - q[0])).toEqual([

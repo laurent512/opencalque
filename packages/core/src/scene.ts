@@ -10,6 +10,7 @@ import { distToPrimitive, insidePrimitive, primitiveBounds, primitiveTouches, pr
 import type { Op } from './ops'
 import type { Registry } from './registry'
 import { NODE_TYPES, type Document, type Node, type NodeOf } from './schema'
+import { viewLayers } from './modifiers'
 import { hostWall } from './walls/openings'
 import { viewPlacement, viewsLookingAt } from './elevation'
 
@@ -90,7 +91,14 @@ export function coveredInScene(scene: SceneItem[], id: string, box: Bounds): boo
   for (let i = at + 1; i < scene.length; i++) {
     const item = scene[i]
     if (item.foreign || !item.bounds || !boundsTouch(item.bounds, box)) continue
-    const hides = item.prims.some((p) => !p.screen && (p.kind === 'image' || ((p.kind === 'ellipse' || (p.kind === 'path' && p.closed)) && p.fill !== undefined && p.fill !== 'none')))
+    // Only what is filled and itself reaches the box: an arrow whose head is far off, or a sheet of
+    // paper, painted under everything (`backdrop`), hides nothing there.
+    const hides = item.prims.some((p) => {
+      if (p.screen || p.backdrop === true) return false
+      if (p.kind !== 'image' && !((p.kind === 'ellipse' || (p.kind === 'path' && p.closed)) && p.fill !== undefined && p.fill !== 'none')) return false
+      const bounds = primitiveBounds(p)
+      return !!bounds && boundsTouch(bounds, box)
+    })
     if (hides) return true
   }
   return false
@@ -145,7 +153,7 @@ const DRAWN_FROM: Record<string, string[]> = {
   // The shade it casts, of everything raised; neither the other suns nor the viewpoints change it.
   sun: NODE_TYPES.filter((type) => type !== 'sun' && type !== 'camera'),
 }
-const ANYTHING = new Set(['elevation', 'camera', 'autodimensions'])
+const ANYTHING = new Set(['elevation', 'camera', 'autodimensions', 'planview'])
 
 /**
  * The types drawn from what stands near them, and from nothing farther: kept unless something of a
@@ -430,8 +438,10 @@ function sceneOf(doc: Document, containerId: string, registry: Registry, previou
   const shadeless = settling && changes.casting > MOST_FOLLOWED
   const root = rootOf(doc, containerId)?.id ?? null
   // Each thing measured by its type (`draw wall`, `draw group`…), what it holds within it.
+  // Inside a view, what it holds is shown as the view sets its layers.
+  const layers = viewLayers(doc.nodes[containerId] ?? {})
   const items = childrenOf(doc, containerId)
-    .filter((node) => isVisible(doc, node))
+    .filter((node) => isVisible(doc, node, layers))
     .map((node) => {
       const kept = before?.get(node.id)
       // A stale item is kept only while the gesture lasts.
@@ -557,6 +567,21 @@ export function heldItems(doc: Document, groupId: string, registry: Registry): S
         return [itemOf(node, doc, registry, nodePrimitives(node, ctx))]
       })
   return walk(groupId)
+}
+
+/**
+ * The notes and dimensions of a plan view gone into, each an item of its own where the plan is: they
+ * are in its coordinates, and are picked, moved and changed there over it. Shown as the view sets
+ * its layers.
+ */
+export function planViewNotes(doc: Document, viewId: string, registry: Registry): SceneItem[] {
+  const view = doc.nodes[viewId]
+  if (view?.type !== 'planview') return []
+  const layers = viewLayers(view)
+  const ctx = { doc, registry, depth: 0, layers }
+  return childrenOf(doc, viewId)
+    .filter((node) => isVisible(doc, node, layers))
+    .map((node) => itemOf(node, doc, registry, nodePrimitives(node, ctx)))
 }
 
 /** Each mosaic opened, kept while it and the drawing are the same. */
@@ -702,42 +727,56 @@ const SEAM = 0.8
  * in the stacking order like anything else; one stacked under every floor, as a plan to trace is,
  * stays under the floors too.
  */
-export function paintOrder(prims: Primitive[]): PaintStep[] {
+export function paintOrder(prims: Primitive[], shown?: (index: number) => boolean): PaintStep[] {
+  // With `shown` (the canvas: what is in view), steps only for the primitives it keeps, in the order
+  // the whole would put them: where the walls go, which pictures are traced, and where a pattern
+  // waiting past fills is painted are found from all of them, so what is painted of those kept is
+  // what painting all of them paints there. The rest of the ordering cost nothing; making a step for
+  // each primitive of a plan, and the outline of all its walls, at each step of a drag, did (#97).
   const isMerged = (p: Primitive) => p.kind === 'path' && !!p.union && !p.backdrop
-  const backdrops = prims.filter((p) => p.backdrop === true)
-  const floors = prims.filter((p) => p.backdrop === 'floor')
-  const merged = prims.filter(isMerged)
   const first = prims.findIndex(isMerged)
   const firstFloor = prims.findIndex((p) => p.backdrop === 'floor')
   const traced = (p: Primitive, i: number) => p.kind === 'image' && i < firstFloor
-  const images = prims.filter((p, i) => !p.backdrop && traced(p, i))
-  const rest = prims.flatMap((p, i) => (!(p.kind === 'path' && p.union) && !p.backdrop && !traced(p, i) ? [{ p, under: i < first }] : []))
   const plain = (prim: Primitive): PaintStep => ({ prim, stroke: prim.kind !== 'image', fill: prim.kind !== 'image', widthScale: 1, widthExtra: 0, seam: 0 })
+  const backdrops: PaintStep[] = []
+  const images: PaintStep[] = []
+  const floors: PaintStep[] = []
+  const under: PaintStep[] = []
+  const over: PaintStep[] = []
+  const merged: Primitive[] = []
   // The fills of the merged shapes, each pattern (which follows the shape it is laid on) kept back
-  // until a fill of another key comes, and painted under it.
+  // until a fill of another key comes, and painted under it. What waits is always of one key, the
+  // last fill's: all of it is painted when a fill of another comes. Filtering it at each fill went
+  // through the strokes of every pattern of a key once for each shape of that key, a fifth of a
+  // second on a plan of a thousand walls (#97).
   const masses: PaintStep[] = []
-  let waiting: { key: string; prim: Primitive }[] = []
+  let waiting: Primitive[] = []
   let key: string | undefined
-  for (const p of prims) {
+  for (let i = 0; i < prims.length; i++) {
+    const p = prims[i]
+    const kept = !shown || shown(i)
     if (isMerged(p)) {
-      key = (p as { union: string }).union
-      const shown = waiting.filter((one) => one.key !== key)
-      if (shown.length > 0) {
-        masses.push(...shown.map((one) => plain(one.prim)))
-        waiting = waiting.filter((one) => one.key === key)
+      const next = (p as { union: string }).union
+      if (next !== key && waiting.length > 0) {
+        for (const prim of waiting) masses.push(plain(prim))
+        waiting = []
       }
-      masses.push({ prim: p, stroke: false, fill: true, widthScale: 1, widthExtra: 0, seam: SEAM })
-    } else if (p.merged && !p.backdrop && key !== undefined) waiting.push({ key, prim: p })
-  }
-  masses.push(...waiting.map((one) => plain(one.prim)))
-  return [
+      key = next
+      if (kept) {
+        masses.push({ prim: p, stroke: false, fill: true, widthScale: 1, widthExtra: 0, seam: SEAM })
+        merged.push(p)
+      }
+    } else if (kept && p.merged && !p.backdrop && key !== undefined) waiting.push(p)
+    if (!kept) continue
     // Sheets of paper lie under everything that is drawn on them.
-    ...backdrops.map(plain),
-    ...images.map(plain),
-    ...floors.map(plain),
-    ...rest.filter((one) => one.under).map((one) => plain(one.p)),
-    ...masses,
-    ...mergedOutlines(merged).map(plain),
-    ...rest.filter((one) => !one.under && !one.p.merged).map((one) => plain(one.p)),
-  ]
+    if (p.backdrop === true) backdrops.push(plain(p))
+    else if (p.backdrop === 'floor') floors.push(plain(p))
+    else if (traced(p, i)) images.push(plain(p))
+    else if (!(p.kind === 'path' && p.union)) {
+      if (i < first) under.push(plain(p))
+      else if (!p.merged) over.push(plain(p))
+    }
+  }
+  for (const prim of waiting) masses.push(plain(prim))
+  return [...backdrops, ...images, ...floors, ...under, ...masses, ...mergedOutlines(merged).map(plain), ...over]
 }

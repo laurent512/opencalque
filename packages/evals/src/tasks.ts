@@ -1,4 +1,4 @@
-import { controlsOn, elevationWall, heightInPlace, heightOf, lineOf, type Document, type NodeOf, type Op } from '@opencalque/core'
+import { controlsOn, elevationWall, heightInPlace, heightOf, lineOf, planViewScale, type Document, type NodeOf, type Op } from '@opencalque/core'
 import {
   boundsOfNode,
   boxInRoom,
@@ -353,6 +353,28 @@ export const TASKS: Task[] = [
         check('below the plan, clear of it', !!view && view.y - 2500 > 4100, view ? `its floor at y ${Math.round(view.y)}` : undefined),
         // Dimensioned as the editor's tool would: it holds its automatic dimensions.
         check('with its automatic dimensions', !!view && Object.values(o.doc.nodes).some((n) => n.type === 'autodimensions' && n.parent === view.id)),
+        noProblems(o),
+      ]
+    },
+  },
+  {
+    id: 'enlarged-plan',
+    about: 'Part of the plan drawn again, larger, beside it',
+    start: plans.kitchenWithDoor,
+    prompt: 'Draw the kitchen again at twice the size, to the right of the plan, as an enlarged plan that follows it when it changes.',
+    // The kitchen's walls, outside to outside, drawn twice as large 1 m right of them.
+    reference: { ops: () => [{ op: 'add_node', node: { type: 'planview', id: 'enlarged', parent: PAGE, name: 'Kitchen', area: { x: -100, y: -100, width: 5200, height: 4200 }, x: 6100, y: -100, scale: 2 } } as Op] },
+    checks: (o) => {
+      const views = Object.values(o.doc.nodes).filter((n): n is NodeOf<'planview'> => n.type === 'planview')
+      const view = views.length === 1 ? views[0] : null
+      const area = view?.area
+      const s = view ? planViewScale(view) : 0
+      return [
+        check('one plan view', views.length === 1, `${views.length}`),
+        // The kitchen runs from 0 to 5000 across and 0 to 4000 down, between the middles of its walls.
+        check('showing the whole kitchen and little else', !!area && area.x <= 0 && area.y <= 0 && area.x + area.width >= 5000 && area.y + area.height >= 4000 && area.width <= 7000 && area.height <= 6000, area ? `${Math.round(area.x)}, ${Math.round(area.y)}, ${Math.round(area.width)} × ${Math.round(area.height)}` : undefined),
+        check('twice as large', close(s, 2, 0.01), view ? `${s}` : undefined),
+        check('to the right of the plan, clear of it', !!view && view.x > 5100, view ? `its left side at x ${Math.round(view.x)}` : undefined),
         noProblems(o),
       ]
     },

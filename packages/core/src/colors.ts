@@ -53,6 +53,13 @@ export function fadeColor<T extends string | undefined>(color: T, by: number): T
   return `#${hex(rgba.r)}${hex(rgba.g)}${hex(rgba.b)}${hex(rgba.a * Math.max(0, by) * 255)}` as T
 }
 
+/** Whether a colour paints nothing: 'none', 'transparent', or one of no opacity at all (`#rrggbb00`). */
+export function unseenColor(color: string | undefined): boolean {
+  if (color === undefined) return false
+  if (color === 'none' || color === 'transparent') return true
+  return rgbaOf(color)?.a === 0
+}
+
 /** Red, green and blue (0 to 255) and opacity (0 to 1) of a hex or rgb() colour, or null for anything else. */
 function rgbaOf(color: string): { r: number; g: number; b: number; a: number } | null {
   const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(color.trim())?.[1]

@@ -1,7 +1,9 @@
-import { span } from './perf'
+import { count, span } from './perf'
 import ClipperLib from 'clipper-lib'
-import { leavesOf, rootOf } from './document'
-import { boundsOfPoints, distToSegment, pointInPolygon, type Vec2 } from './geometry'
+import { holdersChanged, leavesOf, rootOf } from './document'
+import { boundsOfPoints, distToSegment, pointInPolygon, type Bounds, type Vec2 } from './geometry'
+import { footprintOf } from './derive/footprint'
+import { derivedChecked } from './derive/shared'
 import type { Op } from './ops'
 import type { Document, Node, NodeOf } from './schema'
 import { dividerLine } from './divider'
@@ -113,26 +115,114 @@ export function roomRegions(doc: Document, parentId: string | null): Region[] {
     else {
       // A divider, or a wall too thin to have an outline, bounds rooms as a line, along its curve when it has one.
       const lines = [...dividers.map(dividerLine), ...walls.filter((w) => w.thickness < THIN).map(wallPoints)]
-      regions = regionsFrom(walls.filter((w) => w.thickness >= THIN).map((wall) => wallOutline(wall, doc)), lines)
+      const outlines = span('rooms: outlines of the walls', () => outlinesOf(doc, walls.filter((w) => w.thickness >= THIN), last))
+      regions = regionsFrom([...outlines.values()], lines)
+      // Kept with the drawing its outlines were worked out in, which the next drawing is told from.
+      lastFound.set(root.id, { nodes: doc.nodes, layers: doc.layers, walls, dividers, materials: doc.materials, regions, outlines })
     }
-    lastFound.set(root.id, { walls, dividers, materials: doc.materials, regions })
     byRoot.set(root.id, regions)
   }
   return regions
 }
 
 /** The spaces last found on each page or component, with what they were found from (`roomRegions`). */
-const lastFound = new Map<string, { walls: Node[]; dividers: Node[]; materials: Document['materials']; regions: Region[] }>()
+const lastFound = new Map<string, Found>()
+interface Found {
+  nodes: Document['nodes']
+  layers: Document['layers']
+  materials: Document['materials']
+  walls: Node[]
+  dividers: Node[]
+  regions: Region[]
+  /** The outline of each wall the spaces were found from, by the wall as it was. */
+  outlines: Map<Node, Vec2[]>
+}
+
+/**
+ * The outline of each wall (`wallOutline`), in their order, those of the spaces found last
+ * (`last`) kept where nothing they are drawn from changed: the wall itself, the walls whose
+ * footprints meet its own (which it is mitred into or stops against), the groups and pages that
+ * say which is over which and which show, the layers and the materials, as the outline drawn reads
+ * them (`readWallAndNear`). A wall dragged across a plan of a thousand walls worked out every
+ * outline of the plan again at each step, three quarters of finding its spaces (#97).
+ */
+function outlinesOf(doc: Document, walls: NodeOf<'wall'>[], last: Found | undefined): Map<Node, Vec2[]> {
+  const out = new Map<Node, Vec2[]>()
+  const kept = last && last.layers === doc.layers && last.materials === doc.materials && !holdersChanged(last.nodes, doc.nodes) ? last : undefined
+  // Where walls changed: where each was and is. One of no footprint (modifiers) may be anywhere.
+  const changed: Bounds[] = []
+  let anywhere = !kept
+  if (kept) {
+    const now = new Set<Node>(walls)
+    const moved = [...walls.filter((wall) => !kept.outlines.has(wall)), ...[...kept.outlines.keys()].filter((wall) => !now.has(wall))]
+    for (const wall of moved) {
+      const box = footprintOf(wall)
+      if (box) changed.push(box)
+      else anywhere = true
+    }
+  }
+  // Two boxes for each wall changed: where it was and where it is.
+  const reuse = !anywhere && changed.length / 2 <= walls.length / 2
+  for (const wall of walls) {
+    const known = reuse ? kept!.outlines.get(wall) : undefined
+    const box = known && footprintOf(wall)
+    if (known && box) {
+      if (!changed.some((b) => b.minX <= box.maxX && b.maxX >= box.minX && b.minY <= box.maxY && b.maxY >= box.minY)) {
+        if (derivedChecked() && !samePoints(known, wallOutline(wall, doc))) throw new Error(`rooms: the outline kept for wall ${wall.id} is not the one it has`)
+        count('rooms: outline kept')
+        out.set(wall, known)
+        continue
+      }
+    }
+    out.set(wall, wallOutline(wall, doc))
+  }
+  return out
+}
+
+const samePoints = (a: Vec2[], b: Vec2[]) => a.length === b.length && a.every((p, i) => p.x === b[i].x && p.y === b[i].y)
+
+
 const sameObjects = (a: Node[], b: Node[]) => a.length === b.length && a.every((node, i) => node === b[i])
 
 /** The enclosed space a point is in, or null when it is in none (outside every room, or in a wall). Of spaces inside one another, the smallest. */
 export function roomAt(doc: Document, parentId: string | null, p: Vec2): Region | null {
+  const regions = roomRegions(doc, parentId)
+  // Kept by the spaces asked of, which stay the same objects while the walls do (`lastFound`): the
+  // scene asks for the floor of every room at each step of a drag that moves no wall.
+  let known = spacesAt.get(regions)
+  if (!known) spacesAt.set(regions, (known = new Map()))
+  const key = `${p.x},${p.y}`
+  const kept = known.get(key)
+  if (kept !== undefined) return kept
   let found: Region | null = null
-  for (const region of roomRegions(doc, parentId)) {
-    if (!pointInPolygon(p, region.outline) || region.holes.some((hole) => pointInPolygon(p, hole))) continue
+  for (const region of regions) {
+    if (!inRegion(p, region)) continue
     if (!found || region.area < found.area) found = region
   }
+  if (known.size < SPACES_AT_KEPT) known.set(key, found)
   return found
+}
+
+/** The space found at each point asked of, by the spaces it was found among (`roomAt`). */
+const spacesAt = new WeakMap<Region[], Map<string, Region | null>>()
+/** At most so many points kept for one list of spaces: a pointer moved over a plan asks of a new one each time. */
+const SPACES_AT_KEPT = 20_000
+
+/** The box round each space's outline, worked out once: most spaces of a plan are far from a point, and a box says so at once. */
+const boxes = new WeakMap<Region, { minX: number; maxX: number; minY: number; maxY: number }>()
+const boxOf = (region: Region) => {
+  let box = boxes.get(region)
+  if (!box) {
+    box = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity }
+    for (const q of region.outline) {
+      if (q.x < box.minX) box.minX = q.x
+      if (q.x > box.maxX) box.maxX = q.x
+      if (q.y < box.minY) box.minY = q.y
+      if (q.y > box.maxY) box.maxY = q.y
+    }
+    boxes.set(region, box)
+  }
+  return box
 }
 
 /** How near the edge of its space a room's point is on it, in mm: its name and area would be drawn across a wall or a divider. */
@@ -143,7 +233,11 @@ const nearEdge = (p: Vec2, region: Region) => [region.outline, ...region.holes].
 /** Spaces smaller than this, in square millimetres (a shaft, the gap between two walls), get no room of themselves. */
 export const LEAST_ROOM = 1_000_000
 
-const inRegion = (p: Vec2, region: Region) => pointInPolygon(p, region.outline) && !region.holes.some((hole) => pointInPolygon(p, hole))
+function inRegion(p: Vec2, region: Region): boolean {
+  const box = boxOf(region)
+  if (p.x < box.minX || p.x > box.maxX || p.y < box.minY || p.y > box.maxY) return false
+  return pointInPolygon(p, region.outline) && !region.holes.some((hole) => pointInPolygon(p, hole))
+}
 
 /** Points a grid of so many per side looks among for the middle of a space. */
 const SEARCH = 24
@@ -316,15 +410,18 @@ function roomsFollowing(before: Document, after: Document, parentId: string): { 
   const at = new Map(rooms.map((room) => [room.id, { x: room.x, y: room.y } as Vec2]))
   // The space each room is in, looked up once, and again for a room moved.
   const inside = new Map(rooms.map((room) => [room.id, spaceOf(room)]))
-  const roomed = (region: Region) => [...inside.values()].some((space) => space === region)
+  // How many rooms each space holds, kept with `inside`: asking each room's space of every room went through the plan once a room.
+  const held = new Map<Region | null, number>()
+  for (const space of inside.values()) held.set(space, (held.get(space) ?? 0) + 1)
+  const roomed = (region: Region) => (held.get(region) ?? 0) > 0
 
   const roomsBefore = roomsIn(before, parentId)
   const moved: { id: string; x: number; y: number }[] = []
   for (const room of rooms) {
-    const now = spaceOf(room)
+    const now = inside.get(room.id) ?? null
     const then = (before.nodes[room.id] as NodeOf<'room'> | undefined) ?? room
     const was = roomAt(before, parentId, then)
-    const others = (region: Region) => [...inside].some(([id, space]) => id !== room.id && space === region)
+    const others = (region: Region) => (held.get(region) ?? 0) - (inside.get(room.id) === region ? 1 : 0) > 0
     // A room the edit carried into the space of another (a divider dragged past its name), when it
     // had its space to itself, goes back to what is left of its own: its name keeps its side.
     const crowded = !!now && !!was && others(now) && !roomsBefore.some((other) => other.id !== room.id && inRegion(other, was))
@@ -334,14 +431,19 @@ function roomsFollowing(before: Document, after: Document, parentId: string): { 
     const largest = free.reduce((a, b) => (b.area > a.area ? b : a))
     const p = middles.get(largest)!
     at.set(room.id, p)
+    const left = inside.get(room.id) ?? null
+    held.set(left, (held.get(left) ?? 1) - 1)
+    held.set(largest, (held.get(largest) ?? 0) + 1)
     inside.set(room.id, largest)
     moved.push({ id: room.id, x: p.x, y: p.y })
   }
 
   const spots: Vec2[] = []
   for (const region of spaces) {
+    // A space that holds a room is done with before its middle is looked for.
+    if (roomed(region)) continue
     const p = middles.get(region)!
-    if (roomed(region) || spaceOf(p) !== region) continue
+    if (spaceOf(p) !== region) continue
     const was = roomAt(before, parentId, p)
     const split = was && roomsBefore.some((room) => inRegion(room, was) && inside.has(room.id) && inside.get(room.id) !== null)
     if (!was || split) spots.push(p)

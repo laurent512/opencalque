@@ -90,6 +90,8 @@ export const VIEW_SEES = msg('Line of view')
 export const REPRESENTATION = msg('Representation')
 /** A viewpoint's part on the plan: where its eye is and how it looks, with its lens, its height and its tilt. */
 export const CAMERA = msg('Camera')
+/** A plan view's part on the plan: the rectangle of it it shows. */
+export const PLAN_SHOWN = msg('Part of the plan')
 
 /**
  * Where a viewpoint's view is on the plan and how large, as anything else's geometry: its frame's
@@ -485,6 +487,33 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
   // A viewpoint: where the eye is and what it looks towards, also dragged on the plan. How far it
   // looks towards says nothing of what it sees: it has no length to show. Its lens, its eye's height
   // and its tilt are in sections of their own (`viewpoint.tsx`), with how its view is drawn.
+  // A plan view: where it is drawn and at what scale, as an elevation; then the part of the plan it
+  // shows, also dragged by its sides once gone into.
+  planview: [
+    { ...len('x', msg('X'), undefined, REPRESENTATION), row: { id: 'at', name: 'X', label: msg('Position') } },
+    { ...len('y', msg('Y'), undefined, REPRESENTATION), row: { id: 'at', name: 'Y', label: msg('Position') } },
+    {
+      path: 'scale',
+      label: msg('Scale'),
+      type: 'number',
+      section: REPRESENTATION,
+      prefix: '1:',
+      note: msg('The scale it is drawn at on the sheet it lies on (on none, at 1:100): at 1:50 on a sheet at 1:100 it is twice as large as the plan.'),
+      get: (node, doc) => {
+        const n = sheetScaleAt(doc, node.parent, node as NodeOf<'elevation'>) / viewScale(node as NodeOf<'elevation'>)
+        return n >= 10 ? Math.round(n) : Math.round(n * 10) / 10
+      },
+      set: (node, value, doc) => {
+        if (typeof value !== 'number' || !(value > 0)) return []
+        const factor = Math.min(20, sheetScaleAt(doc, node.parent, node as NodeOf<'elevation'>) / value)
+        return [{ op: 'update_node', id: node.id, patch: { scale: Math.abs(factor - 1) < 1e-9 ? null : factor } }]
+      },
+    },
+    { ...len('area.x', msg('X'), undefined, PLAN_SHOWN), row: { id: 'area', name: 'X', label: msg('Corner') } },
+    { ...len('area.y', msg('Y'), undefined, PLAN_SHOWN), row: { id: 'area', name: 'Y', label: msg('Corner') } },
+    { ...len('area.width', msg('W'), undefined, PLAN_SHOWN), row: { id: 'areaSize', name: 'W', size: true, label: msg('Size') } },
+    { ...len('area.height', msg('H'), undefined, PLAN_SHOWN), row: { id: 'areaSize', name: 'H', size: true, label: msg('Size') } },
+  ],
   camera: [
     { ...frameField('x', msg('X')), row: { id: 'at', name: 'X', label: msg('Position') } },
     { ...frameField('y', msg('Y')), row: { id: 'at', name: 'Y', label: msg('Position') } },
@@ -766,7 +795,13 @@ const heightThere = (field: FieldSpec): FieldSpec => {
       const patch = worked(node, doc) === null ? { [key]: value } : kind.heightSet?.(registry.resolveProps(kind, node.props), value)
       return patch ? [{ op: 'update_node', id: node.id, patch: { props: { ...node.props, ...patch } } }] : []
     },
-    readOnly: (node, doc) => worked(node, doc) !== null && !(node.type === 'parametric' && registry.parametric.get(node.kind)?.heightSet),
+    // Shown, not typed, where its kind cannot make it another height there (a tall unit up to the ceiling with a filler).
+    readOnly: (node, doc) => {
+      const there = worked(node, doc)
+      if (there === null) return false
+      const kind = node.type === 'parametric' ? registry.parametric.get(node.kind) : undefined
+      return !kind?.heightSet?.(registry.resolveProps(kind, (node as Extract<Node, { type: 'parametric' }>).props), there)
+    },
   }
 }
 

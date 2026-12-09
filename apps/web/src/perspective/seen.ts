@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FRAME_SHAPE, frameHeight, leavesOf, lookedAt, massing, onlySunsMoved, rootOf, span, type Bounds, type Camera, type Document, type Solid } from '@opencalque/core'
+import { FRAME_SHAPE, frameHeight, leavesOf, lookedAt, massing, onlySunsMoved, rootOf, span, viewLayers, type Bounds, type Camera, type Document, type Solid } from '@opencalque/core'
 import { registry, useExtensions } from '../extensions'
 import type { Prefs } from '../prefs'
 import { useStore } from '../store'
@@ -86,16 +86,18 @@ export function useSeen(camera: Camera | null, active: boolean): { doc: Document
   const timer = useRef<number | null>(null)
   useEffect(() => {
     if (!camera || !page || !active) return
-    const key = [doc.layers, page.id, camera.a.x, camera.a.y, extensions]
+    // The layers it sets otherwise than the plan, as text: the same while they are.
+    const layers = viewLayers(camera)
+    const key = [doc.layers, page.id, camera.a.x, camera.a.y, extensions, JSON.stringify(layers ?? null)]
     const last = raised.current
-    const viewpoints = last !== null && last.key[0] === key[0] && last.key[1] === key[1] && last.key[4] === key[4] && onlyViewpointsMoved(last.nodes, doc.nodes)
+    const viewpoints = last !== null && last.key[0] === key[0] && last.key[1] === key[1] && last.key[4] === key[4] && last.key[5] === key[5] && onlyViewpointsMoved(last.nodes, doc.nodes)
     if (last && viewpoints && last.key.every((k, i) => k === key[i])) {
       last.nodes = doc.nodes
       setSeen({ doc, solids: last.solids })
       return
     }
     next.current = () => {
-      const solids = span('views: the plan raised', () => massing(doc, page.id, registry, [camera.a], camera.a))
+      const solids = span('views: the plan raised', () => massing(doc, page.id, registry, [camera.a], camera.a, layers))
       raised.current = { nodes: doc.nodes, key, solids }
       setSeen({ doc, solids })
     }
@@ -112,7 +114,7 @@ export function useSeen(camera: Camera | null, active: boolean): { doc: Document
     }
     // The plan edited: not while it is dragged, and then when the editor is idle.
     if (!editing) later(run.current)
-  }, [doc, page?.id, camera?.a.x, camera?.a.y, extensions, editing, active])
+  }, [doc, page?.id, camera?.a.x, camera?.a.y, camera?.modifiers, extensions, editing, active])
   useEffect(
     () => () => {
       window.clearTimeout(timer.current ?? undefined)

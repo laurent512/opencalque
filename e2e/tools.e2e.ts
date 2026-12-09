@@ -1315,7 +1315,8 @@ test('moves every selected view when one of their pictures is dragged', async ({
 
 /** A wall 4 m long along y = 0 with a socket on its lower face, 2 m along, and an elevation of that face (its line 1 m in front of it) drawn with its floor at y = 6000. */
 /** Selects the elevation by its name, so that a click in it then takes what it shows. */
-const openView = (page: Page) => page.locator('.view-label .view-frame-name').click()
+/** Goes into the elevation by a double-click on its name, to work in it: what it shows is picked there. */
+const openView = (page: Page) => page.locator('.view-label .view-frame-name').dblclick()
 
 async function planWithElevation(page: Page) {
   const electrical = JSON.parse(readFileSync('packages/warehouse/extensions/electrical.json', 'utf8'))
@@ -1338,7 +1339,7 @@ async function planWithElevation(page: Page) {
 /** A field of the object by its name: not one of the rows of a list (a tall unit's sections), which have fields of the same names. */
 const field = (page: Page, name: string) => page.locator('.field:not(.list-row .field)', { has: page.locator(`span:text-is("${name}")`) }).locator('input')
 
-test('selects the socket of the plan by clicking it in an elevation once the view is selected, and moves it there along the wall and up', async ({ page }) => {
+test('selects the socket of the plan by double-clicking it in an elevation, and moves it there along the wall and up', async ({ page }) => {
   const at = await planWithElevation(page)
   // 300 above the floor at y = 6000, 2 m along: (2000, 5700) in the view.
   const [x, y] = at(2000, 5700)
@@ -1354,12 +1355,18 @@ test('selects the socket of the plan by clicking it in an elevation once the vie
   expect((await saved(page)).find((n) => n.type === 'parametric')).toMatchObject({ x: 2000, y: 100 })
   await page.keyboard.press('Control+z')
   expect(await elevation()).toMatchObject({ x: 0, y: 6000 })
-  // The first click takes the view; the next, what it shows.
+  // A click takes the view, and so does the next: outside, a view is a picture. A double-click goes
+  // into it, with what it shows there selected.
   await page.keyboard.press('Escape')
   await page.mouse.click(x, y)
   await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveText(/North/)
+  await page.waitForTimeout(600)
   await page.mouse.click(x, y)
-  await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveText(/Socket/)
+  await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveText(/North/)
+  await page.waitForTimeout(600)
+  await page.mouse.dblclick(x, y)
+  // Inside the view, Structure lists what the view holds: what it shows of the plan, picked, is in Properties.
+  await expect(page.locator('.breadcrumb')).toContainText('North')
   await expect(field(page, 'Height above floor')).toHaveValue('300')
   // Dragged 500 to the right and 200 up in the view: 500 further along the wall, 500 high.
   const [tx, ty] = at(2500, 5500)
@@ -1904,10 +1911,12 @@ test('labels an elevation as a 3D view is: selected and moved by its name, made 
   expect(grown.width).toBeGreaterThan(box.width * 1.3)
   // On no sheet, read against 1:100.
   await expect(field(page, 'Scale')).toHaveValue(String(Math.round(100 / larger.scale)))
-  // By the middle of its right side, it shows more of what it looks at: its line longer at its end,
-  // the view drawn where it was; by its left side, its line starts further back, and so it is drawn.
+  // Outside, it has no grips on its sides: it is only sized. Gone into, by the middle of its right
+  // side, it shows more of what it looks at: its line longer at its end, the view drawn where it
+  // was; by its left side, its line starts further back, and so it is drawn.
+  await expect(page.locator('.view-label .view-frame-grip.e')).toHaveCount(0)
   const side = async (grip: 'w' | 'e', dx: number) => {
-    const at = (await page.locator(`.view-label .view-frame-grip.${grip}`).boundingBox())!
+    const at = (await page.locator(`.view-inside .view-frame-grip.${grip}`).boundingBox())!
     await page.mouse.move(at.x + 5, at.y + 5)
     await page.mouse.down()
     await page.mouse.move(at.x + 5 + dx, at.y + 5, { steps: 6 })
@@ -1916,6 +1925,8 @@ test('labels an elevation as a 3D view is: selected and moved by its name, made 
   // (Brought into view first: larger, it has gone under the panels.)
   await label.click()
   await page.keyboard.press('Shift+1')
+  await label.dblclick()
+  await expect(page.locator('.breadcrumb')).toContainText('North')
   await side('e', 40)
   const longer = await elevation()
   expect(longer.b.x).toBeGreaterThan(larger.b.x)
@@ -1927,7 +1938,8 @@ test('labels an elevation as a 3D view is: selected and moved by its name, made 
   expect(wider.b).toEqual(longer.b)
   // Drawn further left by as much as its line grew at its start, at its scale.
   expect(wider.x - longer.x).toBeCloseTo((wider.a.x - longer.a.x) * longer.scale, 0)
-  // Its menu, from its name: to where it looks from, to itself, to another page.
+  // Its menu, from its name, back out of it: to where it looks from, to itself, to another page.
+  await page.keyboard.press('Escape')
   await label.click({ button: 'right' })
   const menu = page.locator('.context-menu:not(.submenu)')
   await expect(menu.getByRole('menuitem', { name: 'Zoom to its line' })).toBeVisible()
@@ -2051,9 +2063,9 @@ test('lights a selected elevation by its outline only, and what it shows once pi
   await expect(objectRows(page).filter({ hasText: /^North$/ })).toHaveClass(/selected/)
   await page.waitForTimeout(100)
   expect(await lit()).toBe(0)
-  // The socket picked in it: lit there, as what is selected is.
-  await page.mouse.click(...at(2000, 5700))
-  await expect(objectRows(page).filter({ hasText: /Socket/ })).toHaveClass(/selected/)
+  // The socket picked in it, gone into by a double-click there: lit there, as what is selected is.
+  await page.mouse.dblclick(...at(2000, 5700))
+  await expect(field(page, 'Height above floor')).toHaveValue('300')
   await expect.poll(lit).toBeGreaterThan(0)
 })
 

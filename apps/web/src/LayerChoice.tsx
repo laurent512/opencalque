@@ -7,7 +7,7 @@ import { t } from './i18n'
 import { useStore } from './store'
 
 /** A layer's colour as a small upright bar; empty for a layer with no colour of its own. */
-function LayerMark({ color }: { color: string | undefined }) {
+export function LayerMark({ color }: { color: string | undefined }) {
   return <i className={`layer-mark${color ? '' : ' none'}`} style={color ? { background: color } : undefined} />
 }
 

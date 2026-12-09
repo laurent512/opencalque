@@ -1,7 +1,7 @@
-import { applyTransform, buildScene, rootOf, sceneBounds, viewPlacement, type Document, type NodeOf, type Transform } from '@opencalque/core'
+import { applyTransform, buildScene, planLookedAt, planViewTransform, rootOf, sceneBounds, viewPlacement, type Document, type NodeOf, type Transform } from '@opencalque/core'
 import { registry } from './extensions'
 import { ahead, scopePath, type ScopePath, type ScopeStep } from './scopePath'
-import { useStore, type View } from './store'
+import { selectInView, useStore, type View } from './store'
 
 /*
  * Where in the drawing the user is: the page shown, the group or component gone into (`scope`), the
@@ -18,7 +18,7 @@ const set = useStore.setState
 export function showPage(id: string): void {
   const { doc, scope, page, through, trail } = get()
   const left = id === page && scope !== page ? (trailFrom(doc, page, scope, through, trail) ?? { scope, through }) : null
-  set({ page: id, scope: id, through: [], trail: left, selection: [] })
+  set({ page: id, scope: id, through: [], trail: left, selection: [], openView: null, openPlan: null })
 }
 
 /** The way to the scope, and the places ahead of it on the trail (`ahead`): none when that way does not lead into it. */
@@ -45,7 +45,7 @@ function trailFrom(doc: Document, page: string, scope: string, through: string[]
 export function editComponent(id: string | null, instance?: NodeOf<'instance'>): void {
   const { doc, scope, page, view, through, trail } = get()
   if (id !== null) {
-    const enter = (to: { scope: string; through: string[] | null; view?: View }) => set({ ...to, selection: [], trail: trailFrom(doc, page, to.scope, to.through, trail) })
+    const enter = (to: { scope: string; through: string[] | null; view?: View }) => set({ ...to, selection: [], openView: null, openPlan: null, trail: trailFrom(doc, page, to.scope, to.through, trail) })
     // A view (an elevation, a section) is gone into in its own coordinates, where it is drawn and as large.
     const target = doc.nodes[id]
     if (target?.type === 'elevation') return enter({ scope: id, through, view: intoView(view, viewPlacement(target), 1) })
@@ -56,7 +56,7 @@ export function editComponent(id: string | null, instance?: NodeOf<'instance'>):
   }
   const { steps } = scopePath(doc, page, scope, through)
   if (steps.length > 1) return leaveTo(steps[steps.length - 2].id)
-  set({ scope: page, through: [], trail: null, selection: [] })
+  set({ scope: page, through: [], trail: null, selection: [], openView: null, openPlan: null })
 }
 
 /**
@@ -78,6 +78,7 @@ export function leaveTo(id: string): void {
   const back = outOf.reduceRight((v, node) => intoView(v, viewPlacement(node), -1), view)
   set({
     scope: id,
+    openView: null, openPlan: null,
     through: path.through && path.through.slice(0, depth),
     trail: trailFrom(doc, page, scope, through, trail) ?? { scope, through },
     selection: [next.depth === depth ? next.id : left[0].id],
@@ -102,10 +103,52 @@ export function returnTo(id: string): void {
   const there = views.reduce((v, node) => intoView(v, viewPlacement(node), 1), view)
   set({
     scope: id,
+    openView: null, openPlan: null,
     through: trail.through && trail.through.slice(0, depth),
     selection: next ? [next.depth === depth ? next.id : trail.through![depth]] : [],
     ...(into.length > 0 ? { view: carried(there, doc, rootOf(doc, id)!.id, into, 1) } : views.length > 0 ? { view: there } : {}),
   })
+}
+
+/**
+ * Goes into a view, to work in it (ARCHITECTURE §10, "Views: one way to work in them"): an
+ * elevation or a section as into a group, in its own coordinates (`editComponent`), with `picked`
+ * selected there; a 3D view in its place on the plan (`openView`), its viewpoint selected, where a
+ * click then picks what it shows and a drag looks around. Outside, a view is only selected, moved
+ * and sized.
+ */
+export function goIntoView(id: string, picked?: string): void {
+  const node = get().doc.nodes[id]
+  if (node?.type === 'elevation') {
+    editComponent(id)
+    if (picked) selectInView([picked], id)
+  } else if (node?.type === 'camera') set({ openView: id, selection: [picked ?? id], corner: null, viewPart: null })
+  else if (node?.type === 'planview') {
+    // Into the plan it looks at, where and as large as the view draws it on screen: the plan itself
+    // is edited there, framed on its area.
+    const { doc, page, scope, through, view } = get()
+    const plan = planLookedAt(doc, node)
+    if (!plan) return
+    set({ page: plan, scope: plan, through: [], trail: null, selection: picked ? [picked] : [], openView: null, corner: null, viewPart: null, view: intoView(view, planViewTransform(node), 1), openPlan: { id, back: { page, scope, through } } })
+  }
+}
+
+/**
+ * Comes out of the view gone into: a 3D view, leaving its viewpoint selected, as coming out of a
+ * group leaves it selected; a plan view, back to where it was gone into from, the view drawn where
+ * its area was on screen.
+ */
+export function comeOutOfView(select = true): void {
+  const { openView, openPlan, doc, view } = get()
+  if (openPlan) {
+    const node = doc.nodes[openPlan.id]
+    const back = node?.type === 'planview' ? intoView(view, planViewTransform(node), -1) : view
+    const there = doc.nodes[openPlan.back.page]?.type === 'page' && doc.nodes[openPlan.back.scope] ? openPlan.back : { page: get().page, scope: get().page, through: [] }
+    set({ ...there, view: back, trail: null, openView: null, openPlan: null, selection: node && select ? [openPlan.id] : [], corner: null, viewPart: null })
+    return
+  }
+  if (openView === null) return
+  set(select && get().doc.nodes[openView] ? { openView: null, openPlan: null, selection: [openView], corner: null, viewPart: null } : { openView: null, openPlan: null })
 }
 
 /** Lets go of the places left: the breadcrumb no longer offers to go back into them. */
@@ -123,7 +166,7 @@ export function forgetTrail(): void {
  * where it draws them, going in (1), or the other way, coming out (-1): its placement is a move and
  * a size, with no turn, so every point stays put on screen.
  */
-function intoView(view: View, placing: { x: number; y: number; scale: number }, way: 1 | -1): View {
+export function intoView(view: View, placing: { x: number; y: number; scale: number }, way: 1 | -1): View {
   if (way === 1) return { zoom: view.zoom * placing.scale, x: view.x + placing.x * view.zoom, y: view.y + placing.y * view.zoom }
   const zoom = view.zoom / placing.scale
   return { zoom, x: view.x - placing.x * zoom, y: view.y - placing.y * zoom }

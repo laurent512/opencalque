@@ -5,6 +5,7 @@ import { buildScene, cameraSun, coveredInScene, fovOf, hitTest, isLocked, isVisi
 import { t } from '../i18n'
 import { usePrefs } from '../prefs'
 import { commit, preview, select, useStore } from '../store'
+import { goIntoView } from '../navigation'
 import type { PerspectiveView } from './render'
 import { camerasOf, framesOf, later, planMoved, useSeen, type Frame, type Look } from './seen'
 import { viewPainted, viewPictures } from '../canvas/draw'
@@ -15,15 +16,16 @@ import { draggedOps, holderSelected, mosaicOf, pressTakes, worldAtClient } from 
 /*
  * The views of the viewpoints, each in a frame of its own on the plan (ARCHITECTURE, "Viewpoints"):
  * placed in the drawing (`frame` of the camera node), they pan and zoom with it, but are drawn by the
- * editor only, never printed. A frame is moved by its name above it and sized by its corner. A
- * first click on a view selects it, its viewpoint, as a first click on a group does; the view is
- * then entered, and a click in it selects what is under the pointer, the plan's own object
- * (`solidAt`), or the viewpoint where nothing is. It stays entered while its viewpoint is selected,
- * or what was picked in it, and only a view entered moves in 3D (unless its camera is fixed), so that a
- * press on a view, or working on the plan, never turns it by mistake (a drag in a view not entered
- * selects its viewpoint, and does no more): a drag looks around, the middle button or Shift moves where it stands, the
- * wheel walks and, with Ctrl, changes the lens. Over any other frame the wheel zooms the plan, as
- * everywhere on it; with a drawing tool, the frames let the plan have the pointer.
+ * editor only, never printed. Every view is worked with the same way (ARCHITECTURE §10, "Views: one
+ * way to work in them"). Outside, a click on a view selects it, its viewpoint, as a click on a
+ * group does, and a drag moves it; once selected, its corners and sides size it (hovered, it is only outlined). A double-click goes into it
+ * (`openView`, `goIntoView`): a click there selects what is under the pointer, the plan's own object
+ * (`solidAt`), or the viewpoint where nothing is, and (unless its camera is fixed) a drag looks
+ * around, the middle button or Shift moves where it stands, the wheel walks and, with Ctrl, changes
+ * the lens. Esc, or a press on the plan, comes out of it. Only the view gone into moves in 3D, so
+ * that a press on a view, or working on the plan, never turns it by mistake. Over any other frame
+ * the wheel zooms the plan, as everywhere on it; with a drawing tool, the frames let the plan have
+ * the pointer.
  */
 
 /** How far ahead what follows the pointer is, when the view is dragged to move where it stands, in mm: across a room. */
@@ -161,8 +163,8 @@ export function ViewFrames() {
   const viewport = useStore((s) => s.viewport)
   const selection = useStore((s) => s.selection)
   const cameras = useMemo(() => camerasOf(doc, scope).filter((c) => isVisible(doc, c)), [doc, scope])
-  // The view last clicked, and what it picked: in hand while that stays the selection.
-  const [held, setHeld] = useState<{ camera: string; picked: string } | null>(null)
+  // The view gone into, by a double-click: the one a click picks in and a drag turns.
+  const open = useStore((s) => s.openView)
   const frames = useMemo(() => framesOf(doc, cameras), [doc, cameras])
   // What is stacked over a view hides its frame, as it hides its picture; and where its name is, its name.
   const scene = useMemo(() => (cameras.length > 0 ? sceneOf(doc, scope) : []), [doc, scope, cameras])
@@ -186,22 +188,21 @@ export function ViewFrames() {
         const active = selection.includes(camera.id)
         // Selected with other things, it is one of them: a drag in it or by its name moves them all.
         const together = active && selection.length > 1
-        const picked = held?.camera === camera.id && selection.length === 1 && selection[0] === held.picked
-        return <ViewFrame key={camera.id} camera={camera} frame={frame} box={box} off={off} settled={settled} active={active} together={together} covered={active ? undefined : covered.get(camera.id)} inHand={(active && !together) || picked} hold={(id) => setHeld({ camera: camera.id, picked: id })} passive={drawing} zoom={view.zoom} />
+        return <ViewFrame key={camera.id} camera={camera} frame={frame} box={box} off={off} settled={settled} active={active} together={together} covered={active ? undefined : covered.get(camera.id)} inHand={open === camera.id} faded={open !== null && open !== camera.id} passive={drawing} zoom={view.zoom} />
       })}
     </>
   )
 }
 
-function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; top: number; width: number; height: number }; off: boolean; settled: boolean; active: boolean; together: boolean; covered?: { frame: boolean; name: boolean }; inHand: boolean; hold: (picked: string) => void; passive: boolean; zoom: number }) {
-  const { camera, frame, box, active, together, hold, zoom } = props
+function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; top: number; width: number; height: number }; off: boolean; settled: boolean; active: boolean; together: boolean; covered?: { frame: boolean; name: boolean }; inHand: boolean; faded: boolean; passive: boolean; zoom: number }) {
+  const { camera, frame, box, active, together, zoom } = props
   // Locked (its own status or its layer's), the view stays where it is on the plan and as large: its frame is neither moved nor sized.
   const locked = useStore((s) => isLocked(s.doc, s.doc.nodes[camera.id] ?? camera))
   // Its camera fixed (`fixed`, apart from that lock), it keeps where it stands and the way it looks: no drag or wheel moves it, and the wheel over it is the plan's.
   const fixed = camera.fixed === true
   // In a mosaic, its cell is its frame: no grips to size it.
   const laidOut = useStore((s) => mosaicOf(s.doc, camera.id) !== null)
-  // Entered (its viewpoint selected, or what was picked in it), a click picks in it; and unless its camera is fixed, it moves.
+  // Gone into (a double-click), a click picks in it; and unless its camera is fixed, it moves.
   const entered = props.inHand
   const inHand = entered && !fixed
   const look = usePrefs((s) => s.perspective.look) as Look
@@ -384,6 +385,8 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     }
     const moving = e.button === 1 || (e.button === 0 && e.shiftKey)
     if (e.button !== 0 && !moving) return
+    // A press on another view lets go of the one gone into.
+    if (!entered && useStore.getState().openView) useStore.setState({ openView: null })
     endWheeling()
     // The middle button would otherwise start the browser's scrolling by the pointer.
     e.preventDefault()
@@ -443,9 +446,13 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
       return
     }
     if (e.type !== 'pointerup' || from.moving) return
-    // The first click takes the view; once it is entered, a click picks what it shows.
+    // Outside, a click takes the view (or its mosaic); gone into, a click picks what it shows.
     if (entered) pick(e)
     else select([from.clickTakes])
+  }
+  /** A double-click goes into the view, from outside; inside, it is two clicks that pick. */
+  const goInto = () => {
+    if (!entered) goIntoView(camera.id)
   }
   /** Selects what the view shows under the pointer, as a click in an elevation does: the plan's own object, or the viewpoint where nothing is. */
   const pick = (e: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -454,7 +461,6 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     const doc = useStore.getState().doc
     const node = hit ? doc.nodes[hit.solid.node] : undefined
     const id = node && !isLocked(doc, node) ? node.id : camera.id
-    hold(id)
     select([id])
   }
 
@@ -531,6 +537,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     // Its name is the view's own: a press there always selects it, locked or not (a click in the
     // view selects what it shows). Locked, it is not moved.
     // By its name in a mosaic, as on the drawing: the mosaic first (`pressTakes`); the mosaic selected, a drag moves it and a click picks the view.
+    if (!entered && useStore.getState().openView) useStore.setState({ openView: null })
     const inHolder = grip === null && !active && holderSelected(camera.id)
     const taken = grip === null && !active ? pressTakes(camera.id) : camera.id
     if (!active && !inHolder) select([taken])
@@ -584,8 +591,8 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
 
   const name = camera.name || t('Viewpoint')
   return (
-    <div ref={holder} className={`view-frame${active ? ' active' : ''}${props.covered?.frame ? ' covered' : ''}${props.covered?.name ? ' name-covered' : ''}${inHand ? ' in-hand' : ''}${locked ? ' locked' : ''}${fixed ? ' fixed' : ''}${props.passive ? ' passive' : ''}`} style={{ left: box.left, top: box.top, width: box.width, height: box.height }} onContextMenu={openMenu}>
-      <div className="view-frame-name" title={locked ? t('Locked: click to select the view; unlock it in Properties to move it') : t('Click to select the view, drag to move it on the plan')} onPointerDown={handle(null)}>
+    <div ref={holder} className={`view-frame${active ? ' active' : ''}${props.covered?.frame ? ' covered' : ''}${props.covered?.name ? ' name-covered' : ''}${entered ? ' in-hand' : ''}${props.faded ? ' faded' : ''}${locked ? ' locked' : ''}${fixed ? ' fixed' : ''}${props.passive ? ' passive' : ''}`} style={{ left: box.left, top: box.top, width: box.width, height: box.height }} onContextMenu={openMenu}>
+      <div className="view-frame-name" title={locked ? t('Locked: click to select the view; unlock it in Properties to move it') : t('Click to select the view, drag to move it on the plan')} onPointerDown={handle(null)} onDoubleClick={goInto}>
         {locked && <Lock size={10} aria-hidden />}
         {name}
       </div>
@@ -594,8 +601,9 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
       ) : (
         <canvas
           ref={canvas}
-          title={!entered ? t('Click to select the view, drag to move it; then click what it shows to select it, or drag to look around') : fixed ? t('Camera fixed: click to select what it shows, drag to move the view; the wheel zooms the plan') : t('Click to select · drag to look around · middle button: move · wheel: walk')}
+          title={!entered ? t('Click to select the view, drag to move it; double-click to go into it, to select what it shows and look around') : fixed ? t('Camera fixed: click to select what it shows; the wheel zooms the plan; Esc to come out') : t('Click to select · drag to look around · middle button: move · wheel: walk · Esc: come out')}
           onPointerDown={startLooking}
+          onDoubleClick={goInto}
           onMouseDown={(e) => e.button === 1 && e.preventDefault()}
           onPointerMove={lookAroundTo}
           onPointerUp={stopLooking}

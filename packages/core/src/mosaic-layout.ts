@@ -15,7 +15,7 @@ import { MOSAIC_MAX_COLUMNS, MOSAIC_MAX_SPAN, type Document, type Node, type Nod
 /**
  * Where each piece of a mosaic is drawn, from its cell (`mosaic.ts`): a picture fills its cell,
  * cropped to it about the middle of what it showed (`crop`), or fits in it whole; a viewpoint's
- * view takes the shape of its cell (`frame`); an elevation or a section is drawn whole in the
+ * view takes the shape of its cell (`frame`); an elevation, a section or a plan view is drawn whole in the
  * middle of its cell at the largest round scale it holds, read against the sheet the mosaic is
  * on, as a view's scale is in Properties (1:50 on a sheet at 1:100). The mosaic is laid out again
  * whenever it or what it holds changes (`mosaicFollowOps`, in `applyEdit`), so nothing else has
@@ -76,8 +76,9 @@ function cameraPatch(cell: Box): Record<string, unknown> {
 /** The round scales a view is drawn at, as the N of 1:N. */
 const ROUND_SCALES = [1, 2, 5, 10, 20, 25, 50, 75, 100, 150, 200, 250, 500, 1000, 2000, 2500, 5000, 10000]
 
-/** What an elevation draws, printed, at scale 1 with its (x, y) at the origin: its box there, null when it draws nothing. */
-function viewExtent(doc: Document, view: NodeOf<'elevation'>, registry: Registry) {
+/** What an elevation draws, printed, at scale 1 with its (x, y) at the origin: its box there, null when it draws nothing. A plan view, its frame. */
+function viewExtent(doc: Document, view: NodeOf<'elevation'> | NodeOf<'planview'>, registry: Registry) {
+  if (view.type === 'planview') return { minX: 0, minY: 0, maxX: view.area.width, maxY: view.area.height }
   const prims = nodePrimitives(view, { doc, registry, depth: 0 }).filter((p) => !p.screen && !p.aside)
   const box = boundsOf(prims)
   if (!box) return null
@@ -86,7 +87,7 @@ function viewExtent(doc: Document, view: NodeOf<'elevation'>, registry: Registry
 }
 
 /** An elevation or a section in a cell: whole, at the largest round scale its cell holds on the sheet under the mosaic, in its middle. */
-function viewPatch(doc: Document, mosaic: Mosaic, view: NodeOf<'elevation'>, cell: Box, registry: Registry): Record<string, unknown> {
+function viewPatch(doc: Document, mosaic: Mosaic, view: NodeOf<'elevation'> | NodeOf<'planview'>, cell: Box, registry: Registry): Record<string, unknown> {
   const extent = viewExtent(doc, view, registry)
   if (!extent) return {}
   const [width, height] = [extent.maxX - extent.minX, extent.maxY - extent.minY]

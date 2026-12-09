@@ -531,4 +531,6 @@ export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   withKitchenUnitsMerged,
   // Version 15 brings mosaics (the `mosaic` node type), boards that lay out pictures and views, and pictures cropped (an image's `crop`). Nothing else changes.
   (doc) => doc,
+  // Version 16 brings plan views (the `planview` node type), part of a plan drawn elsewhere at its own scale. Nothing else changes.
+  (doc) => doc,
 ]

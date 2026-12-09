@@ -125,9 +125,12 @@ test('draws a viewpoint in a room, shows what it sees beside the plan, and sets 
   await expect(rendering).toHaveText('Shaded')
   await pickIn(page, rendering, 'Lines')
 
-  // The view dragged to the left and down: it looks further right and up, standing where it was, in one step of undo.
+  // Gone into by a double-click, the view dragged to the left and down: it looks further right and
+  // up, standing where it was, in one step of undo.
   const view = (await page.locator('.view-frame canvas').boundingBox())!
   const middle = { x: view.x + view.width / 2, y: view.y + view.height / 2 }
+  await page.mouse.dblclick(middle.x, middle.y)
+  await expect(page.locator('.view-frame')).toHaveClass(/in-hand/)
   await page.mouse.move(middle.x, middle.y)
   await page.mouse.down()
   for (let i = 1; i <= 5; i++) await page.mouse.move(middle.x - (i * view.width) / 20, middle.y + (i * view.height) / 20)
@@ -148,9 +151,9 @@ test('draws a viewpoint in a room, shows what it sees beside the plan, and sets 
   // looking the same way, in one step of undo.
   const heading = (c: Saved) => Math.atan2(c.b.y - c.a.y, c.b.x - c.a.x)
   const standing = (await saved(page)).find((n) => n.type === 'camera')!
-  // Its viewpoint no longer selected, nor anything picked in its view, a drag in its view selects it
-  // and moves it on the plan, as any object pressed and dragged: working on the plan never turns a
-  // view by mistake. Undone, it is back where it was.
+  // Out of it (a press on the plan), a drag in its view selects it and moves it on the plan, as any
+  // object pressed and dragged: working on the plan never turns a view by mistake. Undone, it is back
+  // where it was.
   await page.mouse.move(middle.x, middle.y)
   await page.mouse.down()
   for (let i = 1; i <= 5; i++) await page.mouse.move(middle.x + i * 10, middle.y)
@@ -161,6 +164,9 @@ test('draws a viewpoint in a room, shows what it sees beside the plan, and sets 
   expect(carried.frame.x).toBeGreaterThan(standing.frame?.x ?? -Infinity)
   await page.keyboard.press('Control+z')
   expect((await saved(page)).find((n) => n.type === 'camera')).toEqual(standing)
+  // Selected, it is still not gone into; double-clicked, it is.
+  await expect(page.locator('.view-frame')).not.toHaveClass(/in-hand/)
+  await page.mouse.dblclick(middle.x, middle.y)
   await page.mouse.move(middle.x, middle.y)
   await page.mouse.down({ button: 'middle' })
   for (let i = 1; i <= 5; i++) await page.mouse.move(middle.x - i * 10, middle.y - i * 6)
@@ -184,8 +190,15 @@ test('draws a viewpoint in a room, shows what it sees beside the plan, and sets 
   await page.locator('.stage canvas.canvas').click({ position: { x: 5, y: 5 } })
   await page.mouse.click(middle.x, middle.y)
   await expect(page.locator('[data-panel="objects"] .row').filter({ hasText: 'Viewpoint 1' })).toHaveClass(/selected/)
-  // Then a click in it selects what it shows there, the plan's own object: the wall ahead, which
-  // Properties then shows. The view stays entered while it is selected.
+  // A second click still selects the view. Gone into by a double-click, a click in it selects what it
+  // shows there, the plan's own object: the wall ahead, which Properties then shows. The view stays
+  // gone into while it is worked in.
+  await page.waitForTimeout(600)
+  await page.mouse.click(middle.x, middle.y)
+  await expect(page.locator('[data-panel="objects"] .row').filter({ hasText: 'Viewpoint 1' })).toHaveClass(/selected/)
+  await page.waitForTimeout(600)
+  await page.mouse.dblclick(middle.x, middle.y)
+  await page.waitForTimeout(600)
   await page.mouse.click(middle.x, middle.y)
   await expect(panel).toContainText('Thickness')
   await expect(page.locator('[data-panel="objects"] .row').filter({ hasText: 'Viewpoint 1' })).not.toHaveClass(/selected/)
@@ -207,7 +220,7 @@ test('draws a viewpoint in a room, shows what it sees beside the plan, and sets 
   await page.keyboard.press('Control+z')
   expect((await saved(page)).find((n) => n.type === 'camera')!.a).toEqual(standing.a)
   // With Ctrl, turned back, a shorter lens: it sees wider, standing where it was.
-  await page.mouse.click(middle.x, middle.y)
+  await page.mouse.dblclick(middle.x, middle.y)
   await page.mouse.move(middle.x, middle.y)
   await page.keyboard.down('Control')
   await page.mouse.wheel(0, 200)
@@ -334,7 +347,7 @@ test('keeps a viewpoint and its view on the page when it is made into a componen
   expect(await camera()).not.toHaveProperty('fixed')
 
   // Locked by its Status, the view stays where it is on the plan: neither moved by its name nor
-  // sized; but its camera is not fixed by that, and a drag in its view still looks around.
+  // sized; but its camera is not fixed by that, and gone into, a drag in its view still looks around.
   await properties.getByTitle('Lock so it cannot be selected or moved on the drawing').click()
   await expect(page.locator('.view-frame')).toHaveClass(/locked/)
   await expect(page.locator('.view-frame-grip').first()).toBeHidden()
@@ -351,6 +364,8 @@ test('keeps a viewpoint and its view on the page when it is made into a componen
   expect((await camera()).frame).toEqual(placed)
   const looking = await camera()
   const inView = (await view.boundingBox())!
+  await page.mouse.dblclick(inView.x + inView.width / 2, inView.y + inView.height / 2)
+  await expect(page.locator('.view-frame')).toHaveClass(/in-hand/)
   await page.mouse.move(inView.x + inView.width / 2, inView.y + inView.height / 2)
   await page.mouse.down()
   await page.mouse.move(inView.x + inView.width / 2 - 80, inView.y + inView.height / 2, { steps: 6 })

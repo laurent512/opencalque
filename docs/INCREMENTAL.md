@@ -141,6 +141,26 @@ Dragging the whole plan: frames of 16 ms, 29 ms at most nine times in ten (248 b
 
 Rooms put in by themselves, and views, are what is left of stage 4.
 
+### Stage 4e: a plan of many floors side by side (#97)
+
+A plan sent with a report (4 300 objects, 1 069 walls, 374 rooms, its floors laid out side by side over 260 m) was slow to work on. What was done, measured with `pnpm bench` on it:
+
+- Its concrete's pattern was hidden by a colour of no opacity: 182 000 strokes laid, four in five of all the plan drew. A pattern of unseen strokes lays none (`unseenColor`).
+- `roomAt` tried every space of the plan for every room, at each step: a box first, and the answer kept by the list of spaces. Rooms put in by themselves asked each room's space of every room (`held`).
+- `dimensionFollowOps` placed every opening of the plan again whenever anything moved, for the sides of doors: only for a door or a window moved, and for a wall only when a dimension's end is within it.
+- `paintOrder` filtered the strokes waiting past fills once for each fill: quadratic in the walls of a material. The canvas orders only what is near the view (ARCHITECTURE, "Canvas").
+- The spaces of the plan worked out every wall's outline again: kept where nothing near changed (`outlinesOf`). The openings of the plan were all placed again: what each gave kept likewise (`lastIndexes`). Both check themselves under `checkDerived`.
+
+| A step of, on that plan | before | now |
+|---|---|---|
+| dragging a dimension | 14 ms | 7 ms |
+| dragging an object | 41 ms | 11 ms |
+| dragging a wall | 118 ms | 36 ms |
+| dragging everything | 445 ms | 161 ms |
+| ordering the paint at each step, zoomed in (canvas) | 25 to 44 ms | 3 ms |
+
+Left: the union of all the walls (Clipper, 12 ms a step of a wall dragged on that plan), made whole each time. Made only round what changed, it would have to know when a wall that moves closes a space reaching past what is looked at; not done. Dragging everything still moves every item's drawing (`shiftedItem`), and applies an operation per object.
+
 ### Measured at the end of this round (one computer)
 
 | A step of | 100 flats, before | now | #66, before | now (release) |

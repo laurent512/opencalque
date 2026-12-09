@@ -281,3 +281,46 @@ describe('rooms where a thick wall stops close to the end of another', () => {
     expect(Math.min(...floor.outline.map((p) => p.y))).toBeCloseTo(5942, 0)
   })
 })
+
+describe('the spaces found again as walls are dragged', () => {
+  // A grid of rooms, walls joined at every corner, in groups by row, with a divider.
+  const add = (node: Record<string, unknown>): Op => ({ op: 'add_node', node: { parent: 'page_1', ...node } }) as Op
+  const plan = (): Document => {
+    const ops: Op[] = []
+    for (let i = 0; i <= 4; i++) ops.push(add({ type: 'wall', id: `h${i}`, a: { x: 0, y: i * 3000 }, b: { x: 12000, y: i * 3000 }, thickness: 200 }))
+    for (let i = 0; i <= 4; i++) ops.push(add({ type: 'wall', id: `v${i}`, a: { x: i * 3000, y: 0 }, b: { x: i * 3000, y: 12000 }, thickness: i % 2 ? 100 : 300 }))
+    ops.push(add({ type: 'divider', id: 'd', a: { x: 4500, y: 3000 }, b: { x: 4500, y: 6000 } }))
+    return applyOps(createDocument(), ops)
+  }
+  /** The spaces as found from nothing: from a copy of the drawing, none of whose walls are the ones found last. */
+  const fresh = (doc: Document) => roomRegions(structuredClone(doc), 'page_1')
+  const shape = (regions: ReturnType<typeof roomRegions>) => regions.map((r) => `${Math.round(r.area)} ${r.holes.length} ${[...r.outline].map((p) => `${p.x},${p.y}`).sort().join(' ')}`).sort()
+
+  it('are the spaces found from nothing, at every step, whichever walls move', () => {
+    const registry = new Registry()
+    for (const [moved, d] of [[['v1'], { x: 37, y: 0 }], [['h2'], { x: 0, y: -55 }], [['v4'], { x: 120, y: 13 }], [['h0', 'v0'], { x: -80, y: -40 }]] as const) {
+      const start = plan()
+      let doc = start
+      for (let step = 1; step <= 6; step++) {
+        const by = { x: d.x * step, y: d.y * step }
+        const nodes = moved.map((id) => start.nodes[id])
+        doc = applyOps(start, [...nodes.flatMap((node) => moveOps(start, node, by)), ...wallFollowOps(start, nodes, by, registry)])
+        roomRegions(doc, 'page_1')
+      }
+      const steps = shape(roomRegions(doc, 'page_1'))
+      expect(steps.length).toBeGreaterThan(10)
+      expect(steps).toEqual(shape(fresh(doc)))
+    }
+  })
+
+  it('are the spaces found from nothing when a wall others stop against is made thinner, which changes their ends and not them', () => {
+    const start = applyOps(plan(), [{ op: 'update_node', id: 'h0', patch: { thickness: 1200 } }])
+    roomRegions(start, 'page_1')
+    let doc = start
+    for (let step = 1; step <= 5; step++) {
+      doc = applyOps(start, [{ op: 'update_node', id: 'h0', patch: { thickness: 1200 - step * 200 } }])
+      roomRegions(doc, 'page_1')
+    }
+    expect(shape(roomRegions(doc, 'page_1'))).toEqual(shape(fresh(doc)))
+  })
+})

@@ -182,8 +182,10 @@ export function wallOps(id: string, a: Vec2, b: Vec2): Op[] {
 
 /** The node a two-point tool makes from its two points. */
 export function shape(tool: Tool, id: string, a: Vec2, b: Vec2, offset = 0): NodeInput {
-  const { scope, wallThickness, wallMaterial, annotationTemplate, gridlineTemplate, paperScale, base, doc } = get()
-  const common = { id, parent: scope, ...layerHere(), ...(tool !== 'dimension' && tool !== 'paper' && tool !== 'mosaic' ? currentStyle(tool === 'rect' || tool === 'ellipse' || tool === 'circle') : {}) }
+  const { scope, wallThickness, wallMaterial, annotationTemplate, gridlineTemplate, paperScale, base, doc, openPlan } = get()
+  // In a plan view gone into, a dimension or a note is the view's own, in the plan's coordinates: drawn in it only.
+  const own = openPlan && (tool === 'dimension' || tool === 'annotation') && (base ?? doc).nodes[openPlan.id]?.type === 'planview' ? openPlan.id : null
+  const common = { id, parent: own ?? scope, ...layerHere(), ...(tool !== 'dimension' && tool !== 'paper' && tool !== 'mosaic' && tool !== 'planview' ? currentStyle(tool === 'rect' || tool === 'ellipse' || tool === 'circle') : {}) }
   switch (tool) {
     case 'paper': {
       // Counted in the drawing as it was before this paper started to be drawn.
@@ -197,6 +199,13 @@ export function shape(tool: Tool, id: string, a: Vec2, b: Vec2, offset = 0): Nod
       // Three columns and two rows of places to drop pictures in; its gap a sixtieth of its shorter side, in round millimetres: one that shows at any scale it is drawn at.
       const gap = Math.max(1, Math.round(Math.min(width, height) / 60))
       return { ...common, type: 'mosaic', name: t('Mosaic {n}', { n: String(count + 1).padStart(2, '0') }), x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width, height, columns: 3, rows: 2, gap }
+    }
+    case 'planview': {
+      // Of the part of the plan between the corners, put beside it on the right, as large: moved and sized afterwards.
+      const count = Object.values((base ?? doc).nodes).filter((n) => n.type === 'planview').length
+      const area = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.max(1, Math.abs(b.x - a.x)), height: Math.max(1, Math.abs(b.y - a.y)) }
+      const gap = Math.max(500, Math.round(area.width / 5 / 100) * 100)
+      return { id, parent: scope, ...layerHere(), type: 'planview', name: t('Plan view {n}', { n: String(count + 1) }), area, x: area.x + area.width + gap, y: area.y }
     }
     case 'wall':
       // Of the material last chosen for the tool, when this drawing has it: the choice outlives the drawing.
@@ -232,7 +241,7 @@ export function shape(tool: Tool, id: string, a: Vec2, b: Vec2, offset = 0): Nod
       // Drawn on an elevation or a section, from the page, it goes in it, in its coordinates: it moves
       // and grows with it, and says the real length.
       const page = rootOf(base ?? doc, scope)
-      const view = page && page.id === scope ? viewUnder(base ?? doc, page.id, a, b) : null
+      const view = page && page.id === scope && !own ? viewUnder(base ?? doc, page.id, a, b) : null
       if (view) {
         const { x, y, scale: s } = viewPlacement(view)
         const local = (p: Vec2) => ({ x: (p.x - x) / s, y: (p.y - y) / s })

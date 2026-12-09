@@ -300,3 +300,62 @@ test('takes in a section dragged by its name and a 3D view dragged by its pictur
   doc = await saved(page)
   expect(doc.nodes.eye.parent).toBe('page_1')
 })
+
+test('moves a 3D view just dropped in a mosaic again when it is dragged, rather than turning its camera', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const wall = (id: string, order: string, a: [number, number], b: [number, number]) => ({ id, type: 'wall', parent: 'page_1', layer: 'layer_1', order, a: { x: a[0], y: a[1] }, b: { x: b[0], y: b[1] }, thickness: 200, height: 2500 })
+  const plan = drawing(
+    {
+      w1: wall('w1', 'a0', [0, 0], [4000, 0]),
+      w2: wall('w2', 'a1', [4000, 0], [4000, 3000]),
+      w3: wall('w3', 'a2', [4000, 3000], [0, 3000]),
+      w4: wall('w4', 'a3', [0, 3000], [0, 0]),
+      m: { id: 'm', type: 'mosaic', parent: 'page_1', layer: 'layer_1', order: 'a5', name: 'Views', x: 6000, y: 0, width: 8000, height: 3000, columns: 2, gap: 200 },
+      eye: { id: 'eye', type: 'camera', parent: 'page_1', layer: 'layer_1', order: 'a6', name: 'Living room', a: { x: 3500, y: 2500 }, b: { x: 500, y: 500 }, frame: { x: 6000, y: 4000, width: 3000, height: 2000 } },
+    },
+    { version: 15 },
+  )
+  await choose(page, () => page.keyboard.press('Control+o'), 'views.opencalque', plan)
+  await page.keyboard.press('Shift+1')
+  await page.waitForTimeout(300)
+  const at = await drawingOnScreen(page)
+  const drag = async (from: [number, number], to: [number, number]) => {
+    await page.mouse.move(...at(...from))
+    await page.mouse.down()
+    await page.mouse.move(...at((from[0] + to[0]) / 2, (from[1] + to[1]) / 2), { steps: 4 })
+    await page.mouse.move(...at(...to), { steps: 6 })
+    await page.mouse.up()
+  }
+
+  // Dragged by its picture into the second place, it is in the mosaic, selected.
+  await drag([7500, 5000], [12000, 1500])
+  let doc = await saved(page)
+  expect(doc.nodes.eye.parent).toBe('m')
+  expect(doc.nodes.eye.frame.x).toBe(10100)
+  // Dragged again at once, it goes to the first place: its camera stays where it was, looking the same way.
+  await drag([12000, 1500], [8000, 1500])
+  doc = await saved(page)
+  expect(doc.nodes.eye.frame.x).toBe(6000)
+  expect(doc.nodes.eye).toMatchObject({ a: { x: 3500, y: 2500 }, b: { x: 500, y: 500 } })
+  expect(doc.nodes.eye.pitch ?? 0).toBe(0)
+  // And out of it again, onto the page.
+  await drag([8000, 1500], [8000, 7000])
+  doc = await saved(page)
+  expect(doc.nodes.eye.parent).toBe('page_1')
+  expect(doc.nodes.eye).toMatchObject({ a: { x: 3500, y: 2500 }, b: { x: 500, y: 500 } })
+
+  // Clicked, it is only selected: a drag moves it again. Double-clicked, it is gone into: a drag in it then looks around.
+  const box = doc.nodes.eye.frame
+  const middle: [number, number] = [box.x + box.width / 2, box.y + box.height / 2]
+  await page.mouse.click(...at(...middle))
+  await expect(page.locator('.view-frame')).not.toHaveClass(/in-hand/)
+  await page.waitForTimeout(600)
+  await page.mouse.dblclick(...at(...middle))
+  await expect(page.locator('.view-frame')).toHaveClass(/in-hand/)
+  await drag(middle, [middle[0] + 800, middle[1]])
+  doc = await saved(page)
+  expect(doc.nodes.eye.b).not.toEqual({ x: 500, y: 500 })
+  expect(doc.nodes.eye.frame).toEqual(box)
+})

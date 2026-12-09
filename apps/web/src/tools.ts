@@ -5,13 +5,13 @@ import { t } from './i18n'
  * each step of using one (`hintsFor`). What a tool does on the drawing is in `canvas/gestures/`
  * (`PRESSES`, and the gestures it starts); its command and shortcut are in `commands.ts` (`tool(…)`).
  */
-export type Tool = 'select' | 'hand' | 'lintel' | 'construction' | 'radial' | 'angular' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'fill' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'mosaic' | 'room' | 'divider' | 'elevation' | 'camera' | 'sun' | 'connect' | 'column' | 'place'
+export type Tool = 'select' | 'hand' | 'lintel' | 'construction' | 'radial' | 'angular' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'fill' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'mosaic' | 'room' | 'divider' | 'elevation' | 'planview' | 'camera' | 'sun' | 'connect' | 'column' | 'place'
 
 /** The plain shapes, which share one toolbar button. */
 // A paper is drawn as a rectangle is, by its corners: it is offered with the shapes; so is a mosaic.
 export const SHAPE_TOOLS: Tool[] = ['line', 'curve', 'spline', 'arc', 'rect', 'ellipse', 'circle', 'fill', 'construction', 'paper', 'mosaic']
 /** The tools for naming spaces, for the views of their walls, and for the sun that lights them, which share another. */
-export const ROOM_TOOLS: Tool[] = ['room', 'divider', 'elevation', 'camera', 'sun']
+export const ROOM_TOOLS: Tool[] = ['room', 'divider', 'elevation', 'planview', 'camera', 'sun']
 /** The tools for writing on the drawing, which share a third. */
 export const TEXT_TOOLS: Tool[] = ['text', 'annotation', 'dimension', 'radial', 'angular', 'gridline', 'tag']
 /** The tools that work on the lines of what is drawn: cutting them in two or a stretch away, carrying them on, making two meet, or copying them alongside. */
@@ -54,6 +54,8 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
       return step === 0
         ? [['', t('Click beside a wall for an elevation of its face on that side')], ['', t('inside a room, of each of its walls')], ['Shift', t('beside an outer wall, of the four sides of the building')], ['', t('click elsewhere to start a section line')]]
         : [['', t('Click where the section line ends')], ['Esc', t('cancels')]]
+    case 'planview':
+      return step === 0 ? [['', t('Click a corner of the part of the plan to show')]] : [['', t('Click the opposite corner')], ['0-9', t('type an exact size')], free]
     case 'camera':
       return step === 0 ? [['', t('Click where you stand')], rested] : [['', t('Click the way you look')], angles, free, ['Esc', t('cancels')]]
     case 'sun':

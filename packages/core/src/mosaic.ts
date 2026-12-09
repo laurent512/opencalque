@@ -13,7 +13,7 @@ import { MOSAIC_LAST_ROW, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, 
  */
 
 export type Mosaic = NodeOf<'mosaic'>
-export type MosaicPiece = NodeOf<'image'> | NodeOf<'camera'> | NodeOf<'elevation'>
+export type MosaicPiece = NodeOf<'image'> | NodeOf<'camera'> | NodeOf<'elevation'> | NodeOf<'planview'>
 
 /** How many columns a mosaic has when it does not say. */
 export const MOSAIC_COLUMNS = 3

@@ -1,5 +1,9 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { applyOps, buildScene, createDocument, paintOrder, Registry, type Op, type PaintStep } from '../src'
+import { standardRegistry } from '../../warehouse/src'
+import { applyOps, buildScene, createDocument, pagesOf, paintOrder, readDocument, Registry, type Document, type Op, type PaintStep } from '../src'
+import { houseDoc, registry as houseRegistry, wall } from './support/house'
 
 const registry = new Registry()
 const add = (node: Record<string, unknown>): Op => ({ op: 'add_node', node }) as Op
@@ -87,4 +91,49 @@ describe('pictures in the order things are painted in', () => {
     expect(floor).toBeGreaterThan(pictures[0])
     expect(floor).toBeLessThan(pictures[1])
   })
+})
+
+describe('the order of what is in view only', () => {
+  // Walls of two materials stacked turn about, crossing one another, a floor, a picture-free plan of
+  // the drawings of 1.0: what the canvas leaves out of sight must change nothing of what it keeps.
+  const crossing = houseDoc([
+    ...Array.from({ length: 12 }, (_, i) => wall(`h${i}`, [0, i * 400], [6000, i * 400], 150, i % 2 ? 'brick' : 'concrete')),
+    ...Array.from({ length: 12 }, (_, i) => wall(`v${i}`, [i * 500, -200], [i * 500, 5000], 150, i % 3 ? 'concrete' : 'brick')),
+    { type: 'line', id: 'over', a: { x: -500, y: 1500 }, b: { x: 7000, y: 1500 } },
+  ])
+  const fixtures = join(import.meta.dirname, 'fixtures/drawings')
+  const drawings: [string, Document, Registry][] = [
+    ['walls crossing', crossing, houseRegistry],
+    ...readdirSync(fixtures)
+      .filter((name) => name.endsWith('.opencalque'))
+      .map((name): [string, Document, Registry] => [name, readDocument(JSON.parse(readFileSync(join(fixtures, name), 'utf8'))).doc, standardRegistry()]),
+  ]
+  const same = (a: PaintStep, b: PaintStep) => a.prim === b.prim && a.stroke === b.stroke && a.fill === b.fill && a.seam === b.seam && a.widthScale === b.widthScale && a.widthExtra === b.widthExtra
+
+  for (const [name, d, reg] of drawings) {
+    it(`paints in the same order, of ${name}, what it keeps of any part of the drawing`, () => {
+      for (const page of pagesOf(d)) {
+        const scene = buildScene(d, page.id, reg)
+        const prims = scene.flatMap((item) => item.prims)
+        const whole = paintOrder(prims)
+        const given = new Set(prims)
+        let seed = 7
+        const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+        for (let round = 0; round < 20; round++) {
+          // Items kept or left out by chance, all the primitives of one together, as the canvas does.
+          const keptItems = scene.map(() => random() < 0.5)
+          const kept: boolean[] = scene.flatMap((item, i) => item.prims.map(() => keptItems[i]))
+          const keptPrims = new Set(prims.filter((_, i) => kept[i]))
+          const part = paintOrder(prims, (i) => kept[i])
+          // The outline of the walls is made anew from those kept; everything else is a primitive given, in the order of the whole.
+          const expected = whole.filter((step) => given.has(step.prim) && keptPrims.has(step.prim))
+          const got = part.filter((step) => given.has(step.prim))
+          expect(got.length).toBe(expected.length)
+          expect(got.every((step, i) => same(step, expected[i]))).toBe(true)
+        }
+        // Keeping all is the whole.
+        expect(paintOrder(prims, () => true).length).toBe(whole.length)
+      }
+    })
+  }
 })

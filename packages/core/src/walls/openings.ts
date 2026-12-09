@@ -1,4 +1,6 @@
-import { isVisible, leavesOf, rootOf } from '../document'
+import { holdersChanged, isVisible, leavesOf, rootOf } from '../document'
+import { derivedChecked } from '../derive/shared'
+import { count } from '../perf'
 import { add, applyTransform, dist, perp, scale, sub, type Vec2 } from '../geometry'
 import type { Registry } from '../registry'
 import type { Document, Node, NodeOf } from '../schema'
@@ -34,6 +36,18 @@ const OPENING_GRID = 1000
 const OPENING_GRID_CELLS = 4096
 const openingIndexes = new WeakMap<Registry, WeakMap<Document['nodes'], { version: number; layers: Document['layers']; byRoot: Map<string, OpeningIndex> }>>()
 
+/** What one door or window gives the index: the wall it sits in, and the stretch it takes of each wall it goes through. */
+interface Placed {
+  host: Wall | null
+  cuts: { wall: string; cut: Cut }[]
+}
+
+/**
+ * The index last made of each page or component, with what each opening gave it and what it was
+ * made from: the next drawing keeps what an opening gave where no wall changed within its reach.
+ */
+const lastIndexes = new WeakMap<Registry, Map<string, { version: number; nodes: Document['nodes']; layers: Document['layers']; walls: Set<Wall>; always: Wall[]; placed: Map<Node, Placed> }>>()
+
 export function openingIndex(doc: Document, parentId: string | null, registry: Registry): OpeningIndex {
   let byNodes = openingIndexes.get(registry)
   if (!byNodes) openingIndexes.set(registry, (byNodes = new WeakMap()))
@@ -68,31 +82,48 @@ export function openingIndex(doc: Document, parentId: string | null, registry: R
     }
   }
 
+  // Where walls changed since the last index of this page (each where it was and is), for keeping
+  // what each opening gave it where none did within its reach (`REACH_KEPT`). The walls tried for
+  // every opening, the groups and pages (which say what shows and which wall is over which), the
+  // layers and the extensions the same, or nothing is kept. Every opening placed again at each step
+  // of a wall dragged across a plan of five hundred doors and windows was a sixth of the step (#97).
+  let lasts = lastIndexes.get(registry)
+  if (!lasts) lastIndexes.set(registry, (lasts = new Map()))
+  const last = lasts.get(key)
+  const changed: { minX: number; minY: number; maxX: number; maxY: number }[] = []
+  let keep =
+    !!last && last.version === registry.version && last.layers === doc.layers && last.always.length === always.length && last.always.every((wall, i) => wall === always[i]) && !holdersChanged(last.nodes, doc.nodes)
+  if (keep) {
+    const now = new Set(walls)
+    for (const wall of [...walls.filter((w) => !last!.walls.has(w)), ...[...last!.walls].filter((w) => !now.has(w))]) {
+      const pad = wall.thickness + 1
+      changed.push({ minX: Math.min(wall.a.x, wall.b.x) - pad, maxX: Math.max(wall.a.x, wall.b.x) + pad, minY: Math.min(wall.a.y, wall.b.y) - pad, maxY: Math.max(wall.a.y, wall.b.y) + pad })
+    }
+    // Two boxes for each wall changed: where it was and where it is.
+    keep = changed.length / 2 <= walls.length / 2
+  }
+
   const index: OpeningIndex = { cuts: new Map(), hosts: new Map() }
-  for (const node of root ? leavesOf(doc, root.id) : []) {
-    const span = node.type === 'parametric' ? openingSpan(node, registry) : null
-    if (!span || node.type !== 'parametric') continue
+  const placed = new Map<Node, Placed>()
+  const place = (node: NodeOf<'parametric'>, span: [Vec2, Vec2]): Placed => {
     // A straight wall that a span lies in shares a stretch of it, which is in some square the span covers.
     const candidates = new Set(always)
     for (let x = square(Math.min(span[0].x, span[1].x)); x <= square(Math.max(span[0].x, span[1].x)); x++) {
       for (let y = square(Math.min(span[0].y, span[1].y)); y <= square(Math.max(span[0].y, span[1].y)); y++) for (const wall of grid.get(cellKey(x, y)) ?? []) candidates.add(wall)
     }
-    let host: Wall | null = null
-    const cut = (wall: Wall, taken: [number, number]) => {
-      const list = index.cuts.get(wall.id)
-      const one = { node, from: taken[0], to: taken[1], visible: isVisible(doc, node) }
-      if (list) list.push(one)
-      else index.cuts.set(wall.id, [one])
-    }
+    const out: Placed = { host: null, cuts: [] }
+    const visible = isVisible(doc, node)
+    const cut = (wall: Wall, taken: [number, number]) => out.cuts.push({ wall: wall.id, cut: { node, from: taken[0], to: taken[1], visible } })
     const cutting = new Set<string>()
     for (const wall of [...candidates].sort((u, v) => rank.get(u.id)! - rank.get(v.id)!)) {
       const taken = overlap(wall, span)
       if (!taken) continue
-      host ??= wall
+      out.host ??= wall
       cutting.add(wall.id)
       cut(wall, taken)
     }
     // And through the walls laid against it, face to face, one after the other.
+    const host = out.host
     if (host && !wallArc(host)) {
       const near = new Set(always)
       const reach = STACK_REACH
@@ -111,12 +142,37 @@ export function openingIndex(doc: Document, parentId: string | null, registry: R
         }
       }
     }
-    index.hosts.set(node.id, host)
+    return out
+  }
+  for (const node of root ? leavesOf(doc, root.id) : []) {
+    const span = node.type === 'parametric' ? openingSpan(node, registry) : null
+    if (!span || node.type !== 'parametric') continue
+    // All it looked at lies within the squares round its span, `STACK_REACH` out, which reach a square further.
+    const reach = STACK_REACH + OPENING_GRID
+    const box = { minX: Math.min(span[0].x, span[1].x) - reach, maxX: Math.max(span[0].x, span[1].x) + reach, minY: Math.min(span[0].y, span[1].y) - reach, maxY: Math.max(span[0].y, span[1].y) + reach }
+    const before = keep ? last!.placed.get(node) : undefined
+    let one: Placed
+    if (before && !changed.some((b) => b.minX <= box.maxX && b.maxX >= box.minX && b.minY <= box.maxY && b.maxY >= box.minY)) {
+      if (derivedChecked() && !samePlaced(before, place(node, span))) throw new Error(`openings: what was kept of ${node.id} is not where it is`)
+      count('openings: kept')
+      one = before
+    } else one = place(node, span)
+    placed.set(node, one)
+    for (const { wall, cut } of one.cuts) {
+      const list = index.cuts.get(wall)
+      if (list) list.push(cut)
+      else index.cuts.set(wall, [cut])
+    }
+    index.hosts.set(node.id, one.host)
   }
   for (const list of index.cuts.values()) list.sort((p, q) => p.from - q.from)
+  lasts.set(key, { version: registry.version, nodes: doc.nodes, layers: doc.layers, walls: new Set(walls), always, placed })
   entry.byRoot.set(key, index)
   return index
 }
+
+const samePlaced = (a: Placed, b: Placed) =>
+  a.host === b.host && a.cuts.length === b.cuts.length && a.cuts.every((one, i) => one.wall === b.cuts[i].wall && one.cut.node === b.cuts[i].cut.node && one.cut.from === b.cuts[i].cut.from && one.cut.to === b.cuts[i].cut.to && one.cut.visible === b.cuts[i].cut.visible)
 
 /** How far, in mm, from the stretch an opening cuts, the walls laid against its wall are looked for. */
 const STACK_REACH = 1000
