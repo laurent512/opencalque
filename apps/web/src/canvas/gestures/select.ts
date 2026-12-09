@@ -65,6 +65,8 @@ import {
   mosaicMoveOps,
   framingOps,
   pictureExtent,
+  planViewFrame,
+  planViewHandles,
 } from '@opencalque/core'
 import { flipOpening } from '../../actions/walls'
 import { registry } from '../../extensions'
@@ -92,6 +94,12 @@ import { faceAcross, faceOf, paperLabel, resizeCursor, round, sizes, thicknessLa
 function inFrame(camera: Extract<Node, { type: 'camera' }>, p: Vec2): boolean {
   const f = camera.frame
   return !!f && p.x >= f.x && p.x <= f.x + f.width && p.y >= f.y && p.y <= f.y + frameHeight(f)
+}
+
+/** Whether a point is in the frame a plan view is drawn in, rather than on the outline of its area on the plan. */
+function inPlanViewFrame(view: NodeOf<'planview'>, p: Vec2): boolean {
+  const [nw, , se] = planViewFrame(view)
+  return p.x >= nw.x && p.x <= se.x && p.y >= nw.y && p.y <= se.y
 }
 
 /** The points of a polyline on either side of its point `i`, round past its ends when it is closed. */
@@ -295,6 +303,12 @@ export const selectDown: Press = (c, e, at, world) => {
   // Dragged by its line, an elevation's line moves across, as by its edge (7), and the drawing stays where it is.
   if (!adding && byLine && hit.node.type === 'elevation' && kindOf(hit.node).handles!(hit.node, registry, s.doc).length === 10) {
     c.gesture = { kind: 'handle', node: hit.node, index: 7 }
+    return
+  }
+  // Taken by the outline of its area on the plan, a plan view shows another part of it, in the same
+  // frame: the area moves by its corner (handle 8), held where the pointer took it.
+  if (!adding && ids.length === 1 && hit.node.type === 'planview' && (hit.foreign || !inPlanViewFrame(hit.node, world))) {
+    c.gesture = { kind: 'handle', node: hit.node, index: 8, grab: sub(world, planViewHandles(hit.node)[8]) }
     return
   }
   // Dragged alone by its eye, a viewpoint stands elsewhere, looking the same way (its handle 0), unless
@@ -913,6 +927,7 @@ export const hover: Move<'idle'> = (c, _g, _e, at, world, out) => {
   const onCorner = s.tool === 'select' && framed === null && !grip && !ending && !viewLineHandleAt(c, at) && cornerAt(c, at) !== null
   const own = onCorner ? 0 : s.tool === 'select' ? handleAt(c, at) : -1
   const boxed = ['rect', 'paper', 'mosaic'].includes(s.doc.nodes[s.selection[0]]?.type ?? '')
+  const sided = s.doc.nodes[s.selection[0]]?.type === 'planview' && own >= 4
   const diagonal = (corner: number, turn = 0) => resizeCursor(rotate({ x: corner === 1 || corner === 2 ? 1 : -1, y: corner >= 2 ? 1 : -1 }, turn))
   const stretched = s.doc.nodes[s.selection[0]]?.type === 'parametric' && handles.length === 2
   // On an edge of what a view line sees (not on one of its corners), a press drags it across: the edge is shown, and the pointer says across.
@@ -921,7 +936,7 @@ export const hover: Move<'idle'> = (c, _g, _e, at, world, out) => {
   // On the extension line at an end of the selected dimension, a press measures longer or shorter: the line is shown, and the pointer says along.
   const measured = own < 0 && framed === null && !grip ? dimensionEndAt(c, at) : null
   if (measured) out.face = [dimensionEndLine(measured.node, measured.end)]
-  const pointer = edgeGripAt(at) >= 0 ? 'move' : edged ? resizeCursor(perp(sub(edged.edge[1], edged.edge[0]))) : ending ? resizeCursor(sub(ending.wall.b, ending.wall.a)) : measured ? resizeCursor(sub(measured.node.b, measured.node.a)) : framed !== null ? (framed === 'knob' ? 'grab' : frameCursor(c, framed)) : grip ? (grip.corner === 'knob' ? 'grab' : diagonal(grip.corner, 'box' in grip ? grip.box.rotation : 0)) : own >= 0 ? (boxed ? diagonal(own) : stretched ? resizeCursor(sub(handles[1], handles[0])) : 'move') : null
+  const pointer = edgeGripAt(at) >= 0 ? 'move' : edged ? resizeCursor(perp(sub(edged.edge[1], edged.edge[0]))) : ending ? resizeCursor(sub(ending.wall.b, ending.wall.a)) : measured ? resizeCursor(sub(measured.node.b, measured.node.a)) : framed !== null ? (framed === 'knob' ? 'grab' : frameCursor(c, framed)) : grip ? (grip.corner === 'knob' ? 'grab' : diagonal(grip.corner, 'box' in grip ? grip.box.rotation : 0)) : own >= 0 ? (sided ? resizeCursor(own % 2 === 0 ? { x: 0, y: 1 } : { x: 1, y: 0 }) : boxed || s.doc.nodes[s.selection[0]]?.type === 'planview' ? diagonal(own) : stretched ? resizeCursor(sub(handles[1], handles[0])) : 'move') : null
   // On a face of the selected wall, a press makes it thicker or thinner: the face is shown, and the pointer says across.
   const faced = pointer === null ? faceAt(c, at) : null
   if (faced) out.face = faceOf(faced.wall, s.doc, faced.side)

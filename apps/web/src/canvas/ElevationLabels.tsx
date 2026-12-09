@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Lock } from 'lucide-react'
-import { boundsOf, childrenOf, coveredInScene, span, dist, isLocked, isVisible, keptViewPatch, leavesOf, moveOps, moveViewEnd, nodePrimitives, planViewScale, rootOf, viewPlacement, viewScale, type Bounds, type Document, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
+import { boundsOf, childrenOf, coveredInScene, span, dist, isLocked, isVisible, keptViewPatch, leavesOf, moveOps, moveViewEnd, movePlanViewHandle, nodePrimitives, planViewHandles, planViewScale, rootOf, viewPlacement, viewScale, type Bounds, type Document, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
 import { registry } from '../extensions'
 import { t } from '../i18n'
 import { commit, preview, select, useStore } from '../store'
@@ -303,9 +303,6 @@ function Inside(props: { node: NodeOf<'elevation'> }) {
   )
 }
 
-/** The least a plan view shows of its plan, in mm each way: its sides dragged no closer. */
-const SMALLEST_AREA = 100
-
 /**
  * Inside a plan view gone into (ARCHITECTURE §10, "Views: one way to work in them"): the plan it
  * looks at is shown and edited, the rest of it veiled; its area outlined, its name at the top left,
@@ -330,26 +327,14 @@ function PlanInside(props: { node: NodeOf<'planview'> }) {
     const { doc: before, view: { zoom } } = useStore.getState()
     const start = before.nodes[node.id]
     if (start?.type !== 'planview') return
-    const s = planViewScale(start)
+    const index = { n: 4, e: 5, s: 6, w: 7 }[side]
+    const handle = planViewHandles(start)[index]
     const from = { x: e.clientX, y: e.clientY }
     const target = e.currentTarget
     target.setPointerCapture(e.pointerId)
     const move = (event: PointerEvent) => {
-      const d = Math.round(((side === 'e' || side === 'w' ? event.clientX - from.x : event.clientY - from.y) / zoom))
-      const a = { ...start.area }
-      if (side === 'e') a.width = Math.max(SMALLEST_AREA, a.width + d)
-      if (side === 's') a.height = Math.max(SMALLEST_AREA, a.height + d)
-      if (side === 'w') {
-        const moved = Math.min(d, a.width - SMALLEST_AREA)
-        a.x += moved
-        a.width -= moved
-      }
-      if (side === 'n') {
-        const moved = Math.min(d, a.height - SMALLEST_AREA)
-        a.y += moved
-        a.height -= moved
-      }
-      preview([{ op: 'update_node', id: start.id, patch: { area: a, x: start.x + (a.x - start.area.x) * s, y: start.y + (a.y - start.area.y) * s } }])
+      const to = { x: handle.x + Math.round((event.clientX - from.x) / zoom), y: handle.y + Math.round((event.clientY - from.y) / zoom) }
+      preview([{ op: 'update_node', id: start.id, patch: movePlanViewHandle(start, index, to) }])
     }
     const up = () => {
       target.removeEventListener('pointermove', move)

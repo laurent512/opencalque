@@ -1,5 +1,5 @@
 import { childrenOf, isVisible, rootOf } from './document'
-import { planLookedAt, planViewMark, planViewPrimitives } from './planview'
+import { movePlanViewHandle, planLookedAt, planViewHandles, planViewMark, planViewPrimitives } from './planview'
 import { add, applyTransform, besidePath, centroid, curveOf, dist, inverseTransform, len, mid, norm, parallelPath, perp, rotate, scale, sub, type Bounds, type Vec2, ellipseArc, unionBounds } from './geometry'
 import { dividerLine, dividerPoints } from './divider'
 import { fadeColor, resolveColor, unseenColor } from './colors'
@@ -1208,6 +1208,10 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
     },
     // Moved, it is drawn elsewhere; what it shows is its area, which stays on the plan.
     move: moveXY,
+    // On the plan it looks at, the corners and sides of its area, which size it, and the area whole,
+    // moved by its outline (`planViewHandles`), as an elevation's line or a camera's eye is.
+    handles: (node) => planViewHandles(node),
+    moveHandle: (node, index, p) => movePlanViewHandle(node, index, p),
     // It stays upright, to be read: it goes to where its corner is taken.
     transform: (node, t) => ({ ...t.point(node) }),
   },

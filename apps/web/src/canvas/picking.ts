@@ -345,7 +345,9 @@ export function handleAt(c: Canvas, at: Vec2): number {
     }
     return viewEdgeAt(c, at)?.index ?? -1
   }
-  return c.handles.findIndex((h) => dist(toScreen(h), at) < 7)
+  // A plan view's last handle is its area whole, taken by its outline (`gestures/select.ts`), not by a point.
+  const handles = node?.type === 'planview' ? c.handles.slice(0, 8) : c.handles
+  return handles.findIndex((h) => dist(toScreen(h), at) < 7)
 }
 
 /** The flip control of the one selected door or window under a point of the canvas (`flipArrows`), or null. */

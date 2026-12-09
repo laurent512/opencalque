@@ -172,3 +172,42 @@ test('goes in a mosaic when dragged onto it by its name', async ({ page }) => {
   // In the mosaic, its cell sizes it: no corners to drag.
   await expect(page.locator('.view-label .view-frame-grip')).toHaveCount(0)
 })
+
+test('shows another part of the plan when the outline of its area is dragged on the plan, and more or less of it by its corners and sides', async ({ page }) => {
+  await recordSaves(page)
+  await startWith(page)
+  await openEditor(page)
+  const plan = drawing({ ...room, pv: { id: 'pv', type: 'planview', parent: 'page_1', layer: 'layer_1', order: 'a5', name: 'Kitchen', area: { x: -500, y: -500, width: 3000, height: 1500 }, x: 6000, y: 0, scale: 2 } }, { version: 16 })
+  await choose(page, () => page.keyboard.press('Control+o'), 'v.opencalque', plan)
+  await page.keyboard.press('Shift+1')
+  await page.waitForTimeout(500)
+  const at = await drawingOnScreen(page)
+  // Its outline on the plan, taken and dragged: the area moves, the view stays where it is drawn.
+  await page.mouse.move(...at(1000, -500))
+  await page.mouse.down()
+  await page.mouse.move(...at(1250, -250), { steps: 4 })
+  await page.mouse.move(...at(1500, 0), { steps: 4 })
+  await page.mouse.up()
+  await expect(page.locator('.view-label.active', { hasText: 'Kitchen' })).toHaveCount(1)
+  let view = (await saved(page)).nodes.pv
+  expect(view.area).toEqual({ x: 0, y: 0, width: 3000, height: 1500 })
+  expect([view.x, view.y]).toEqual([6000, 0])
+  // Its bottom right corner, selected: larger both ways, the view where it was.
+  await page.mouse.move(...at(3000, 1500))
+  await page.mouse.down()
+  await page.mouse.move(...at(3250, 1750), { steps: 4 })
+  await page.mouse.move(...at(3500, 2000), { steps: 4 })
+  await page.mouse.up()
+  view = (await saved(page)).nodes.pv
+  expect(view.area).toEqual({ x: 0, y: 0, width: 3500, height: 2000 })
+  expect([view.x, view.y]).toEqual([6000, 0])
+  // Its left side: more of the plan on the left, what it showed staying where it was drawn.
+  await page.mouse.move(...at(0, 1000))
+  await page.mouse.down()
+  await page.mouse.move(...at(-250, 1000), { steps: 4 })
+  await page.mouse.move(...at(-500, 1000), { steps: 4 })
+  await page.mouse.up()
+  view = (await saved(page)).nodes.pv
+  expect(view.area).toEqual({ x: -500, y: 0, width: 4000, height: 2000 })
+  expect([view.x, view.y]).toEqual([5000, 0])
+})

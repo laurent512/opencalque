@@ -128,7 +128,8 @@ export function CanvasView() {
   const handles = useMemo(() => {
     const node = selection.length === 1 ? doc.nodes[selection[0]] : undefined
     // A view's handles are on the plan it looks at, wherever the view is shown: there only.
-    const elsewhere = (node?.type === 'elevation' || node?.type === 'camera') && lookedAt(doc, node) !== rootOf(doc, scope)?.id
+    const here = rootOf(doc, scope)?.id
+    const elsewhere = node?.type === 'planview' ? planLookedAt(doc, node) !== here : (node?.type === 'elevation' || node?.type === 'camera') && lookedAt(doc, node) !== here
     return node && !elsewhere && !lockedAmong(doc, selection) ? (kindOf(node).handles?.(node, registry, doc) ?? []) : []
   }, [doc, selection, scope])
 
@@ -242,7 +243,11 @@ export function CanvasView() {
     }),
     [selection, doc],
   )
-  const drawnHandles = useMemo(() => (selection.length === 1 && doc.nodes[selection[0]]?.type === 'elevation' && handles.length === 10 ? handles.slice(3, 7) : handles), [handles, selection, doc])
+  // A plan view's area is moved by its outline, not by a point (`planViewHandles`): only its corners and sides are drawn.
+  const drawnHandles = useMemo(() => {
+    const type = selection.length === 1 ? doc.nodes[selection[0]]?.type : undefined
+    return type === 'elevation' && handles.length === 10 ? handles.slice(3, 7) : type === 'planview' ? handles.slice(0, 8) : handles
+  }, [handles, selection, doc])
   const selectionLabels = useMemo((): SizeLabel[] => {
     const node = tool === 'select' && selection.length === 1 ? doc.nodes[selection[0]] : undefined
     if (node?.type === 'paper') return paperLabel(node)

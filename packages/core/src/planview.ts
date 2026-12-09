@@ -57,6 +57,46 @@ export function planViewArea(view: Pick<PlanView, 'area'>): Vec2[] {
   ]
 }
 
+/** The least a plan view shows of its plan, in mm each way: its sides dragged no closer. */
+export const SMALLEST_PLAN_AREA = 100
+
+/**
+ * The handles of a plan view, on the plan it looks at: the corners of its area (0 to 3, from the top
+ * left, clockwise) and the middles of its sides (4 to 7: top, right, bottom, left), which make it
+ * larger or smaller; then its top left corner again (8), which moves the whole area, taken by its
+ * outline rather than by a point (the canvas draws and finds only the first eight).
+ */
+export function planViewHandles(view: Pick<PlanView, 'area'>): Vec2[] {
+  const [nw, ne, se, sw] = planViewArea(view)
+  const mid = (p: Vec2, q: Vec2) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 })
+  return [nw, ne, se, sw, mid(nw, ne), mid(ne, se), mid(se, sw), mid(sw, nw), nw]
+}
+
+/**
+ * A handle of a plan view dragged to `p` (`planViewHandles`). A corner or a side makes its area
+ * larger or smaller, never under `SMALLEST_PLAN_AREA`, and the view moves by as much where it is
+ * drawn when its left or top side moves, so that what it still shows stays where it was on the
+ * sheet. The whole area moved (8) shows another part of the plan in the same frame.
+ */
+export function movePlanViewHandle(view: PlanView, index: number, p: Vec2): Partial<PlanView> {
+  const a = { ...view.area }
+  if (index === 8) return { area: { ...a, x: p.x, y: p.y } }
+  const right = a.x + a.width
+  const bottom = a.y + a.height
+  const west = index === 0 || index === 3 || index === 7
+  const east = index === 1 || index === 2 || index === 5
+  const north = index === 0 || index === 1 || index === 4
+  const south = index === 2 || index === 3 || index === 6
+  if (west) a.x = Math.min(p.x, right - SMALLEST_PLAN_AREA)
+  if (west) a.width = right - a.x
+  if (east) a.width = Math.max(SMALLEST_PLAN_AREA, p.x - a.x)
+  if (north) a.y = Math.min(p.y, bottom - SMALLEST_PLAN_AREA)
+  if (north) a.height = bottom - a.y
+  if (south) a.height = Math.max(SMALLEST_PLAN_AREA, p.y - a.y)
+  const s = planViewScale(view)
+  return { area: a, x: view.x + (a.x - view.area.x) * s, y: view.y + (a.y - view.area.y) * s }
+}
+
 /** How far past its frame a plan view's walls are cut, in mm of the page: their cut edge out of sight, past the frame they are clipped to. */
 const CUT_MARGIN = 20
 

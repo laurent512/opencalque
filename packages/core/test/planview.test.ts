@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
-import { applyEdit, applyOps, buildScene, planViewNotes, createDocument, FORMAT_VERSION, nodePrimitives, parseDocument, planViewFrame, primitiveBounds, Registry, serializeDocument, type Document, type NodeOf, type Op, type Primitive } from '../src'
+import { applyEdit, applyOps, buildScene, kindOf, planViewNotes, SMALLEST_PLAN_AREA, createDocument, FORMAT_VERSION, nodePrimitives, parseDocument, planViewFrame, primitiveBounds, Registry, serializeDocument, type Document, type NodeOf, type Op, type Primitive } from '../src'
 
 /*
  * A plan view (ARCHITECTURE §10, "Views: one way to work in them", step 3): part of a plan drawn
@@ -134,5 +134,22 @@ describe('a plan view', () => {
     const n = 100 / (view.scale ?? 1)
     expect(Math.abs(n - Math.round(n))).toBeLessThan(1e-6)
     expect(Math.round(n)).toBe(75)
+  })
+
+  it('is sized by the corners and sides of its area on the plan, what it still shows staying put, and shows another part when the area moves whole', () => {
+    const view = plan().nodes.pv as NodeOf<'planview'>
+    const handles = kindOf(view).handles!(view, registry)
+    expect(handles).toHaveLength(9)
+    const moveHandle = (index: number, p: { x: number; y: number }) => kindOf(view).moveHandle!(view, index, p, registry)
+    // The bottom right corner: larger, drawn where it was.
+    expect(moveHandle(2, { x: 2000, y: 1500 })).toEqual({ area: { x: -500, y: -500, width: 2500, height: 2000 }, x: 6000, y: 0 })
+    // The left side: more on the left, the view moved left by as much, twice as large.
+    expect(moveHandle(7, { x: -1000, y: 123 })).toEqual({ area: { x: -1000, y: -500, width: 2500, height: 1500 }, x: 5000, y: 0 })
+    // The top side, past the bottom: no smaller than the least it shows.
+    const squeezed = (moveHandle(4, { x: 0, y: 5000 }) as Partial<NodeOf<'planview'>>).area!
+    expect(squeezed.height).toBe(SMALLEST_PLAN_AREA)
+    expect(squeezed.y + squeezed.height).toBe(1000)
+    // The whole area, by its corner: another part of the plan, in the same frame.
+    expect(moveHandle(8, { x: 0, y: 0 })).toEqual({ area: { x: 0, y: 0, width: 2000, height: 1500 } })
   })
 })
