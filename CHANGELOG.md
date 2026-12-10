@@ -14,6 +14,10 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - PDFs are much lighter: what they hold is compressed, as every PDF reader expects, and a picture that lies off a sheet no longer goes in its file. A sheet of plans alone comes out several times smaller, one with a 3D view often ten times smaller, before its quality is lowered. The PDFs the command line makes are compressed too.
 - A run of walls brought back near where it started closes there, on the first point clicked, whether the walls are drawn by their middle or by a face. It could snap instead to a corner of the first wall's faces, or to a line carried on past it, and leave the room not quite closed. Alt still lets the pointer go where it is.
 
+### Fixed
+- In sections and elevations, a flight of stairs seen from the side shows its steps even when a higher flight stands behind it (the first flight of a U-shaped stair), not only the edges of its treads.
+- In sections and elevations, the two flights of a U-shaped stair seen from in front are drawn apart, each with its side along the gap between them, and a flight standing free shows its side.
+
 ## 2.19.0 — 2026-12-09
 
 ### New

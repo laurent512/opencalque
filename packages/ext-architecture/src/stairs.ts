@@ -1,4 +1,4 @@
-import { add, arcPoints, CUT_FILL, norm, perp, scale, sub, transformPrimitive, type KindSolid, type ParamDef, type ParametricKind, type Primitive, type Stairwell, type Vec2, type ViewCut } from '@opencalque/core'
+import { add, arcPoints, CUT_FILL, distToSegment, norm, perp, pointInPolygon, scale, sub, transformPrimitive, type KindSolid, type ParamDef, type ParametricKind, type Primitive, type Stairwell, type Vec2, type ViewCut } from '@opencalque/core'
 import { atLeast, clamp, count, HEIGHT, line, mirrorAlong, outline, pt, STEPS, TREAD, TURN, WIDTH } from './shared'
 import { buildOf, NOSING, plainStair, SEEN, SLAB, spiralRun, stairStructureSolids, stairStructureView, straightRun, STRUCTURE, TREAD_THICKNESS, type Stair } from './stair-structure'
 
@@ -193,14 +193,25 @@ function stairwell({ well, foot, height }: Flights): Stairwell {
   return foot < 0 ? { outline: well, way: 'down', depth: height } : { outline: well, way: 'up' }
 }
 
-/** What a tread (or a spiral's column) takes of a view: where it is across it, how high its top is, how near the viewer, and whether its edge is drawn. */
+/** What a tread (or a spiral's column) takes of a view: where it is across it, how high its top is, how near the viewer, and whether its edge is drawn; `ring`, its outline on the plan, as far as the view sees it. */
 interface Span {
   from: number
   to: number
   top: number
   depth: number
   edge: boolean
+  ring: Vec2[]
 }
+
+/** The points of a ring where it turns by more than 20°: its corners, not the points along an arc (a spiral's treads). */
+const corners = (ring: Vec2[]) =>
+  ring.filter((p, i) => {
+    const [a, b] = [norm(sub(p, ring[(i + ring.length - 1) % ring.length])), norm(sub(ring[(i + 1) % ring.length], p))]
+    return a.x * b.x + a.y * b.y < Math.cos((20 * Math.PI) / 180)
+  })
+
+/** Whether a point is on a ring or inside it, within a millimetre. */
+const touches = (ring: Vec2[], p: Vec2) => pointInPolygon(p, ring) || ring.some((a, i) => distToSegment(p, a, ring[(i + 1) % ring.length]) < 1)
 
 /** The highest of `spans` at each point across the view, down to the floor (at height 0, `y`): a ring for each run of the view they take without a break. */
 function silhouette(spans: Span[], y: (h: number) => number): Vec2[][] {
@@ -276,26 +287,30 @@ function profile({ treads, foot, column, height }: Flights, view: 'front' | 'bac
   // How far in front of the line, and how near the viewer.
   const ahead = cut ? (p: Vec2) => cut.toward.x * p.x + cut.toward.y * p.y - cut.at : () => -1
   const near = (p: Vec2) => (cut ? cut.toward.x * p.x + cut.toward.y * p.y : view === 'front' ? p.y : -p.y)
-  const solids = [...treads.map(({ outline: ring, top }) => ({ ring, top, edge: true })), ...(column ? [{ ring: arcPoints(pt(0, 0), column, 0, 360, 24).slice(0, 24), top: height, edge: false }] : [])]
+  const solids: { ring: Vec2[]; top: number; edge: boolean }[] = [
+    ...treads.map(({ outline: ring, top }) => ({ ring, top, edge: true })),
+    ...(column ? [{ ring: arcPoints(pt(0, 0), column, 0, 360, 24).slice(0, 24), top: height, edge: false }] : []),
+  ]
   const spans: Span[] = []
   const cuts: Span[] = []
   for (const { ring, top, edge } of solids) {
     // Cut where the line goes through it, or runs along its back edge (between two treads).
-    if (cut) for (const [from, to] of crossings(ring, ahead, across)) cuts.push({ from, to, top, depth: 0, edge: false })
+    if (cut) for (const [from, to] of crossings(ring, ahead, across)) cuts.push({ from, to, top, depth: 0, edge: false, ring: [] })
     const seen = cut ? behind(ring, ahead) : ring
     if (seen.length < 3 || area(seen) < 1) continue
     const ss = seen.map(across)
     const middle = seen.reduce((sum, p) => add(sum, p), pt(0, 0))
-    spans.push({ from: Math.min(...ss), to: Math.max(...ss), top, depth: near(scale(middle, 1 / seen.length)), edge })
+    spans.push({ from: Math.min(...ss), to: Math.max(...ss), top, depth: near(scale(middle, 1 / seen.length)), edge, ring: seen })
   }
   // Plus 0, so that the floor is at 0 and not at -0.
   const y = (h: number) => -(foot + h) + 0
   const prims: Primitive[] = silhouette(spans, y).map((ring) => ({ ...outline(ring), fill: SEEN }))
+  const hiding = view !== 'side' || !!cut
   // The edge of each tread, less where one nearer and higher stands in front of it.
   for (const tread of spans) {
     if (!tread.edge) continue
     let pieces: [number, number][] = [[tread.from, tread.to]]
-    if (view !== 'side' || cut) {
+    if (hiding) {
       for (const other of spans) {
         if (other === tread || other.top <= tread.top || other.depth <= tread.depth) continue
         pieces = pieces.flatMap(([s0, s1]): [number, number][] => {
@@ -308,6 +323,46 @@ function profile({ treads, foot, column, height }: Flights, view: 'front' | 'bac
       }
     }
     for (const [s0, s1] of pieces) prims.push(line([pt(s0, y(tread.top)), pt(s1, y(tread.top))]))
+  }
+  // The upright edges of the solid, at the corners of its treads: each from the top of the highest
+  // other tread touching that corner (the floor where none does) up to its own top, none where one
+  // as high touches it: below that, the two make one flat side. Seen from the side, those are the
+  // steps of a flight, which the outline does not draw where a flight behind it is higher (the near
+  // flight of a U-shaped stair); in front, the side of each flight along the gap of a U-shaped
+  // stair. Only below the outline on both sides of the corner (above it, the outline draws it), and
+  // less where something nearer and higher stands in front of it: a tread hides its own corners at
+  // the back.
+  const highest = (s: number) => Math.max(0, ...spans.filter((span) => span.from < s && span.to > s).map((span) => span.top))
+  const uprights = new Map<number, [number, number][]>()
+  for (const tread of spans) {
+    if (!tread.edge) continue
+    for (const corner of corners(tread.ring)) {
+      const touching = spans.filter((other) => other !== tread && other.edge && touches(other.ring, corner))
+      const low = Math.max(0, ...touching.map((other) => Math.min(other.top, tread.top)))
+      const s = across(corner)
+      const high = Math.min(tread.top, highest(s - 1), highest(s + 1))
+      if (high - low <= 1) continue
+      const depth = near(corner)
+      let pieces: [number, number][] = [[low, high]]
+      if (hiding) {
+        for (const other of spans) {
+          if (other.depth <= depth + 1 || other.from > s + 1 || other.to < s - 1 || other.top <= low) continue
+          pieces = pieces.flatMap(([h0, h1]): [number, number][] => [[Math.max(h0, Math.min(h1, other.top)), h1]]).filter(([h0, h1]) => h1 - h0 > 1)
+        }
+      }
+      const at = Math.round(s)
+      uprights.set(at, [...(uprights.get(at) ?? []), ...pieces])
+    }
+  }
+  // At each place across, one line for each run of them that meet or overlap.
+  for (const [at, pieces] of uprights) {
+    const runs: [number, number][] = []
+    for (const [h0, h1] of pieces.sort((a, b) => a[0] - b[0])) {
+      const last = runs[runs.length - 1]
+      if (last && h0 <= last[1] + 1) last[1] = Math.max(last[1], h1)
+      else runs.push([h0, h1])
+    }
+    for (const [h0, h1] of runs) prims.push(line([pt(at, y(h0)), pt(at, y(h1))]))
   }
   // Where the line cuts through it, over all of that.
   for (const ring of silhouette(cuts, y)) prims.push({ ...outline(ring, { strokeWidth: 1 }), fill: CUT_FILL })

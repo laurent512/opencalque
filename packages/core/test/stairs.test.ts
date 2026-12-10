@@ -137,6 +137,41 @@ describe('a stair in a section through it', () => {
     expect(section(7000).some((p) => p.kind === 'path' && p.fill === CUT_FILL && overStair(p))).toBe(false)
   })
 
+  it('shows the steps of a flight seen from the side before its line reaches it, as it does once cut (#70)', () => {
+    // A U-shaped stair at (2000, 6000), its flights up and back down the sheet, seen from the west by
+    // a section along x = 1000, which does not touch it: its first flight is nearest, under the second.
+    const doc = add(room('arch.stair.u'), ...viewOps({ id: 's', a: { x: 1000, y: 100 }, b: { x: 1000, y: 7900 }, depth: 7000, x: 0, y: 20000, dimensions: false }).map((op) => (op as { node: Record<string, unknown> }).node))
+    const prims = elevationPrimitives(doc.nodes.sv as NodeOf<'elevation'>, doc, registry)
+    expect(prims.some((p) => p.kind === 'path' && p.fill === CUT_FILL)).toBe(false)
+    const flights = props('arch.stair.u', { height: 2600 })
+    const n1 = Math.round(flights.steps / 2)
+    const rise = 2600 / (flights.steps + 2)
+    // A riser up from each tread of the first flight to the next, and from its last to the landing:
+    // upright lines a rise high, all under the landing.
+    const risers = prims.filter((p) => {
+      if (p.kind !== 'path' || p.closed || p.points.length !== 2) return false
+      const [a, b] = p.points
+      return Math.abs(a.x - b.x) < 1e-6 && Math.abs(Math.abs(a.y - b.y) - rise) < 1 && 20000 - Math.min(a.y, b.y) <= (n1 + 1) * rise + 1
+    })
+    expect(risers).toHaveLength(n1)
+  })
+
+  it('shows from in front where each flight of a U-shaped stair ends at the gap between them', () => {
+    // Seen from the south: its first flight (x 2000 to 2900) climbing away, its second (3000 to 3900,
+    // past a gap of 100) coming down towards the viewer, the landing behind both.
+    const doc = add(room('arch.stair.u'), ...viewOps({ id: 's', a: { x: 0, y: 7000 }, b: { x: 8000, y: 7000 }, depth: 7000, x: 0, y: 20000, dimensions: false }).map((op) => (op as { node: Record<string, unknown> }).node))
+    const prims = elevationPrimitives(doc.nodes.sv as NodeOf<'elevation'>, doc, registry)
+    const upright = (x: number) =>
+      prims.filter((p) => p.kind === 'path' && !p.closed && p.points.length === 2 && p.points.every((q) => Math.abs(q.x - x) < 1)).map((p) => primitiveBounds(p)!)
+    const flights = props('arch.stair.u', { height: 2600 })
+    const rise = 2600 / (flights.steps + 2)
+    const n1 = Math.round(flights.steps / 2)
+    // The side of the first flight, from the floor to its top tread; of the second, up to the landing
+    // seen over the gap (above it, the outline).
+    expect(upright(2900).map((b) => [Math.round(20000 - b.maxY), Math.round(20000 - b.minY)])).toEqual([[0, Math.round(n1 * rise)]])
+    expect(upright(3000).map((b) => [Math.round(20000 - b.maxY), Math.round(20000 - b.minY)])).toEqual([[0, Math.round((n1 + 1) * rise)]])
+  })
+
   it('cuts every shape of stair the line goes through, and a spiral round its column', () => {
     for (const stair of STAIRS) {
       // Through the middle of the stair, wherever it starts: its plan's box.
