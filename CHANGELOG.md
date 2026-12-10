@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.20.0 — 2026-12-10
 
 ### New
 - The line of view of an elevation or a section turns about its middle: selected, it has a knob below its marker, on the side it is seen from, dragged round by whole degrees, by steps of 15° with Shift, freely with Alt; and its Properties show its Rotation, which may be typed. An elevation turned off its wall becomes a section along its new line.
