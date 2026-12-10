@@ -129,13 +129,13 @@ async function holdsKey(env: Env, number: number, key: string): Promise<boolean>
  * a pull request, no issue at all) gets a new issue as before, so that a report cannot be pushed
  * onto any thread of the repository, and one whose issue cannot be read is not lost.
  */
-async function followedUp(token: string, repository: string, report: Report): Promise<{ number: number; state: string } | null> {
+async function followedUp(token: string, repository: string, report: Report): Promise<{ number: number; state: string; labels: (string | { name?: string })[] } | null> {
   const number = followedIssue(report.title)
   if (!number) return null
   try {
     const issue = await github<{ number: number; state: string; pull_request?: unknown; labels: (string | { name?: string })[] }>(token, 'GET', `/repos/${repository}/issues/${number}`)
     const fromApp = issue.labels.some((label) => (typeof label === 'string' ? label : label.name) === FROM_APP)
-    return fromApp && !issue.pull_request ? { number: issue.number, state: issue.state } : null
+    return fromApp && !issue.pull_request ? { number: issue.number, state: issue.state, labels: issue.labels } : null
   } catch (error) {
     if (!(error instanceof GitHubError && error.status === 404)) console.error(error)
     return null
@@ -170,6 +170,7 @@ export async function feedback(request: Request, env: Env): Promise<Response> {
       const comment = await github<{ html_url: string }>(token, 'POST', `/repos/${env.FEEDBACK_REPO}/issues/${followed.number}/comments`, { body: commentBody(report, stored) })
       // A closed report is opened again by its follow-up ("it still does not work"), so that it is read.
       if (followed.state === 'closed') await github(token, 'PATCH', `/repos/${env.FEEDBACK_REPO}/issues/${followed.number}`, { state: 'open' }).catch((error) => console.error(error))
+      await answered(token, env.FEEDBACK_REPO, followed)
       return json(201, { url: comment.html_url, number: followed.number })
     }
     const issue = await github<{ html_url: string; number: number }>(token, 'POST', `/repos/${env.FEEDBACK_REPO}/issues`, {
@@ -189,6 +190,18 @@ type Issue = { number: number; title: string; state: 'open' | 'closed'; html_url
 type Comment = { body: string | null; created_at: string; user: { login: string } | null; author_association?: string }
 
 const isFromApp = (issue: Issue) => !issue.pull_request && issue.labels.some((label) => (typeof label === 'string' ? label : label.name) === FROM_APP)
+
+/** The label of a report whose reporter was asked something and has not answered yet. */
+const AWAITING_ANSWER = 'awaiting-answer'
+
+/**
+ * Takes `awaiting-answer` off a report its reporter has just answered, so that the list of issues
+ * no longer shows it waiting for them. Never fails the answer itself.
+ */
+async function answered(token: string, repository: string, issue: { number: number; labels: (string | { name?: string })[] }): Promise<void> {
+  if (!issue.labels.some((label) => (typeof label === 'string' ? label : label.name) === AWAITING_ANSWER)) return
+  await github(token, 'DELETE', `/repos/${repository}/issues/${issue.number}/labels/${AWAITING_ANSWER}`).catch((error) => console.error(error))
+}
 
 /**
  * What `/thread` and `/reply` are asked with: a report's number and its key, checked before
@@ -259,6 +272,7 @@ export async function reply(request: Request, env: Env): Promise<Response> {
     const comment = await github<{ html_url: string }>(token, 'POST', `/repos/${env.FEEDBACK_REPO}/issues/${asked.number}/comments`, { body: replyBody(text, attachedSection(media, stored)) })
     // As for a follow-up: "it still does not work" on a closed report is read only if it is open.
     if (issue.state === 'closed') await github(token, 'PATCH', `/repos/${env.FEEDBACK_REPO}/issues/${asked.number}`, { state: 'open' }).catch((error) => console.error(error))
+    await answered(token, env.FEEDBACK_REPO, issue)
     return json(201, { url: comment.html_url })
   } catch (error) {
     console.error(error)
