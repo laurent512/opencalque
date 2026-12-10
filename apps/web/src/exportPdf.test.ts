@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { toPDF } from '@opencalque/core'
+import { pdfDraft } from '@opencalque/core'
 import { exportPdf } from './actions'
 import { pdfFonts } from './pdfFonts'
 import { platform } from './platform'
@@ -8,7 +8,9 @@ import { toast } from './windows'
 vi.mock('@opencalque/core', async (original) => ({
   ...await original<typeof import('@opencalque/core')>(),
   pdfFontCharacters: vi.fn(() => ['中']),
-  toPDF: vi.fn(() => new Uint8Array([37, 80, 68, 70])),
+  pdfPictures: vi.fn(() => []),
+  pdfDraft: vi.fn(() => ({})),
+  pdfFromDraft: vi.fn(() => new Uint8Array([37, 80, 68, 70])),
 }))
 vi.mock('./prefs', () => ({ usePrefs: { getState: () => ({}) } }))
 vi.mock('./pdfFonts', () => ({ pdfFonts: vi.fn() }))
@@ -46,7 +48,7 @@ describe('canceling a PDF export', () => {
     expect(await result).toBe(false)
     font.resolve([])
     await font.promise
-    expect(toPDF).not.toHaveBeenCalled()
+    expect(pdfDraft).not.toHaveBeenCalled()
     expect(platform.save).not.toHaveBeenCalled()
     expect(toast).not.toHaveBeenCalled()
   })
@@ -62,7 +64,7 @@ describe('canceling a PDF export', () => {
     font.resolve([])
     expect(await canceled).toBe(false)
     expect(await retry).toBe(true)
-    expect(toPDF).toHaveBeenCalledOnce()
+    expect(pdfDraft).toHaveBeenCalledOnce()
     expect(platform.save).toHaveBeenCalledOnce()
   })
 
@@ -73,7 +75,7 @@ describe('canceling a PDF export', () => {
     }, controller.signal)
     expect(result).toBe(false)
     expect(platform.save).not.toHaveBeenCalled()
-    if (stopAt !== 'saving') expect(toPDF).not.toHaveBeenCalled()
+    if (stopAt !== 'saving') expect(pdfDraft).not.toHaveBeenCalled()
     expect(toast).not.toHaveBeenCalled()
   })
 

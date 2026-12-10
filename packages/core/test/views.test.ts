@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
 import electrical from '../../warehouse/extensions/electrical.json'
 import furniture from '../../warehouse/extensions/furniture.json'
-import { asBaseUnit, applyOps, sheetScaleAt, coveredInScene, buildScene, childrenOf, placeInOps, relocateClip, withPlacement, viewPlacement, toSVG, elevationWall, farSide, keptViewPatch, viewScale, lineOf, moveOps, moveViewCorner, moveViewEdge, parseDocument, readDocument, serializeDocument, transformOps, viewOfFace, type Vec2, checkDrawing, copyNodes, createDocument, declarativeExtension, depthThrough, elevationHeightOps, elevationItemAt, elevationItemsOf, elevationMovePatch, elevationSplitOps, elevationSplits, applyEdit, heightAboveFloor, heightText, kindOf, mountAt, mountedOn, nodePrimitives, pasteNodes, Registry, seenArea, snapMountToWall, wallFaceAt, type Document, type NodeOf, type Op, type Primitive } from '../src'
+import { asBaseUnit, applyOps, sheetScaleAt, coveredInScene, buildScene, childrenOf, placeInOps, relocateClip, withPlacement, viewPlacement, toSVG, turnViewPatch, viewTurn, elevationWall, farSide, keptViewPatch, viewScale, lineOf, moveOps, moveViewCorner, moveViewEdge, parseDocument, readDocument, serializeDocument, transformOps, viewOfFace, type Vec2, checkDrawing, copyNodes, createDocument, declarativeExtension, depthThrough, elevationHeightOps, elevationItemAt, elevationItemsOf, elevationMovePatch, elevationSplitOps, elevationSplits, applyEdit, heightAboveFloor, heightText, kindOf, mountAt, mountedOn, nodePrimitives, pasteNodes, Registry, seenArea, snapMountToWall, wallFaceAt, type Document, type NodeOf, type Op, type Primitive } from '../src'
 import { viewNodes, type ViewSpec } from './view-nodes'
 
 /*
@@ -847,6 +847,35 @@ describe('what is made to be fixed on a wall but stands in the room', () => {
     // Beyond its depth, it is not drawn.
     const shallow = applyOps(doc, [{ op: 'update_node', id: 'vv', patch: { depth: 500 } }])
     expect(boxes(drawn(shallow))).not.toContainEqual([1700, 7850, 2300, 8550])
+  })
+})
+
+describe('a view’s line, turned about its middle', () => {
+  // The north elevation: its line at y = 1100 from x = 100 to 4900, running east.
+  const view = () => add(room(), north).nodes.vv as NodeOf<'elevation'>
+
+  it('says the way its line runs, from its start to its end, clockwise from east', () => {
+    expect(viewTurn(view())).toBe(0)
+    expect(viewTurn({ a: { x: 0, y: 0 }, b: { x: 0, y: 100 } })).toBe(90)
+    expect(viewTurn({ a: { x: 0, y: 0 }, b: { x: 0, y: -100 } })).toBe(270)
+  })
+
+  it('turns about its middle, as long and seeing as far, and no longer an elevation of the face', () => {
+    // A quarter turn: from (2500, -1300) to (2500, 3500), its middle where it was.
+    const patch = turnViewPatch(view(), 90)
+    expect(patch).toEqual({ a: { x: 2500, y: -1300 }, b: { x: 2500, y: 3500 } })
+    const turned = applyOps(add(room(), north), [{ op: 'update_node', id: 'vv', patch }])
+    const line = turned.nodes.vv as NodeOf<'elevation'>
+    expect(viewTurn(line)).toBe(90)
+    expect(line.depth).toBe(view().depth)
+    expect(elevationWall(turned, line)).toBeNull()
+    // Turned right round, it looks the other way from where it stood.
+    expect(turnViewPatch(view(), 180)).toEqual({ a: { x: 4900, y: 1100 }, b: { x: 100, y: 1100 } })
+  })
+
+  it('is left as it is when it has no length or the angle is no number', () => {
+    expect(turnViewPatch({ a: { x: 5, y: 5 }, b: { x: 5, y: 5 } }, 45)).toEqual({})
+    expect(turnViewPatch(view(), Number.NaN)).toEqual({})
   })
 })
 

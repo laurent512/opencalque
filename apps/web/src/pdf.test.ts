@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
+import { crc32, deflateSync } from 'node:zlib'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { applyOps, createDocument, paperSize, Registry, toPDF, type Op } from '@opencalque/core'
+import { applyOps, createDocument, paperSize, pdfDraft, pdfFromDraft, pdfPictures, Registry, toPDF, type Op } from '@opencalque/core'
 import { architecture } from '@opencalque/ext-architecture'
 // The same reader the app uses to import PDFs, here to check that what is exported is a real one.
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
@@ -22,6 +23,9 @@ const doc = applyOps(createDocument('House'), [
   add({ type: 'image', asset: 'scan', x: 10000, y: 2000, width: 3000, height: 2000, opacity: 0.6 }),
   add({ type: 'line', a: { x: 30500, y: 500 }, b: { x: 31500, y: 2500 }, modifiers: [{ type: 'crop', frame: { x: 30400, y: 400 }, params: { width: 600, height: 600 } }] }),
 ])
+
+// The drawing commands as written, to read them here: a PDF is compressed otherwise.
+const plain = { compress: false }
 
 const open = async (bytes: Uint8Array) => getDocument({ data: bytes.slice(), useSystemFonts: false, isEvalSupported: false } as any).promise
 
@@ -84,7 +88,7 @@ describe('PDF export', () => {
   })
 
   it('draws to scale: 6 m of wall at 1:50 is 120 mm on the sheet', async () => {
-    const text = new TextDecoder('latin1').decode(toPDF(doc, registry, ['a3']))
+    const text = new TextDecoder('latin1').decode(toPDF(doc, registry, ['a3'], plain))
     // The wall's centerline runs from x = 2000 to 8000 mm of drawing: 40 to 160 mm of paper, 113.386 to 453.543 points.
     // Its outline is 100 mm either side of that in the drawing, 2 mm on paper.
     const xs = [...text.matchAll(/(-?[\d.]+) (-?[\d.]+) [ml]\b/g)].map((m) => Number(m[1]))
@@ -106,7 +110,7 @@ describe('PDF export', () => {
       const list = await (await pdf.getPage(number)).getOperatorList()
       expect(list.fnArray.length).toBeGreaterThan(5)
     }
-    const text = new TextDecoder('latin1').decode(toPDF(doc, registry))
+    const text = new TextDecoder('latin1').decode(toPDF(doc, registry, undefined, plain))
     expect(text).toContain('/Filter /DCTDecode')
     expect(text).toContain('/ca 0.13')
     expect(text).toContain('W n')
@@ -116,8 +120,8 @@ describe('PDF export', () => {
   it('lays a picture used as a pattern tile by tile, cut to its shape, embedding it once', async () => {
     // A floor of 3 by 2 m in pictures of 1 m by 50 cm, its rows moved half along: 4 rows of 3 or 4.
     const laid = applyOps(doc, [add({ type: 'rect', id: 'floor', x: 2000, y: 8000, width: 3000, height: 2000, style: { fill: '#ffffff', pattern: { kind: 'Picture', family: { type: 'picture', asset: 'scan', width: 1000, height: 500, offset: 0.5, angle: 0 } } } })])
-    const before = new TextDecoder('latin1').decode(toPDF(doc, registry, ['a3']))
-    const text = new TextDecoder('latin1').decode(toPDF(laid, registry, ['a3']))
+    const before = new TextDecoder('latin1').decode(toPDF(doc, registry, ['a3'], plain))
+    const text = new TextDecoder('latin1').decode(toPDF(laid, registry, ['a3'], plain))
     // The same picture: embedded once, as the picture on the sheet already is.
     expect(text.match(/\/Filter \/DCTDecode/g)).toHaveLength(before.match(/\/Filter \/DCTDecode/g)!.length)
     const drawn = (pdf: string) => pdf.match(/ Do/g)?.length ?? 0
@@ -156,5 +160,83 @@ describe('PDF export', () => {
   it('exports only the papers asked for, and says so when there is none', () => {
     expect(new TextDecoder('latin1').decode(toPDF(doc, registry, ['a4']))).toContain('/Count 1')
     expect(() => toPDF(createDocument(), registry)).toThrow(/no paper/)
+  })
+})
+
+/** A PNG of a smooth shade, as a 3D view's picture is: `width` × `height` pixels, red and green growing across and down. */
+function shade(width: number, height: number): string {
+  const chunk = (type: string, body: Buffer) => {
+    const head = Buffer.alloc(8)
+    head.writeUInt32BE(body.length)
+    head.write(type, 4, 'latin1')
+    const sum = Buffer.alloc(4)
+    sum.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), body])))
+    return Buffer.concat([head, body, sum])
+  }
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(width)
+  header.writeUInt32BE(height, 4)
+  header.set([8, 2, 0, 0, 0], 8)
+  const rows = Buffer.alloc((width * 3 + 1) * height)
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) rows.set([Math.round((x * 255) / width), Math.round((y * 255) / height), 128], y * (width * 3 + 1) + 1 + x * 3)
+  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))])
+  return png.toString('base64')
+}
+
+describe('PDF size', () => {
+  // A view's picture, 800 × 500 pixels, printed 160 mm wide on an A3 at 1:50.
+  const viewed = applyOps(doc, [
+    { op: 'add_asset', asset: { id: 'view', mime: 'image/png', data: shade(800, 500), width: 800, height: 500 } },
+    add({ type: 'image', id: 'picture', asset: 'view', x: 1000, y: 7000, width: 8000, height: 5000 }),
+  ])
+
+  it('compresses the drawing and its pixels, and is read the same', async () => {
+    const plainBytes = toPDF(viewed, registry, ['a3'], plain)
+    const packed = toPDF(viewed, registry, ['a3'])
+    // 800 × 500 pixels are 1.2 MB as they are.
+    expect(plainBytes.length).toBeGreaterThan(1_200_000)
+    expect(packed.length).toBeLessThan(plainBytes.length / 10)
+    const text = new TextDecoder('latin1').decode(packed)
+    expect(text).toContain('/Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns 800 >>')
+    const page = await (await open(packed)).getPage(1)
+    expect((await page.getTextContent()).items.map((item: any) => item.str)).toContain('Séjour 24,32 m² (été)')
+    // The picture comes out of the file with the pixels it went in with.
+    const list = await page.getOperatorList()
+    const name = list.argsArray[list.fnArray.lastIndexOf(85)][0]
+    const image: { width: number; height: number; data: Uint8ClampedArray } = await new Promise((resolve) => page.objs.get(name, resolve))
+    expect([image.width, image.height]).toEqual([800, 500])
+    const channels = image.data.length / (800 * 500)
+    const at = (x: number, y: number) => Array.from(image.data.subarray((y * 800 + x) * channels, (y * 800 + x) * channels + 3))
+    expect(at(400, 250)).toEqual([128, 128, 128])
+    expect(at(799, 0)).toEqual([255, 0, 128])
+  })
+
+  it('lists the pictures on the sheets with how large they print, and embeds a smaller one given in place of one', () => {
+    const [picture, ...others] = pdfPictures(viewed, registry, ['a3']).sort((a, b) => b.width - a.width)
+    expect(picture).toMatchObject({ width: 800, height: 500, printed: { width: 160, height: 100 } })
+    // The scan, 3 m wide at 1:50.
+    expect(others).toMatchObject([{ width: 3, height: 2, printed: { width: 60, height: 40 } }])
+    // The A4 lies elsewhere on the page: neither is on it, and neither goes in its file.
+    expect(pdfPictures(viewed, registry, ['a4'])).toEqual([])
+    expect(new TextDecoder('latin1').decode(toPDF(viewed, registry, ['a4']))).not.toContain('/Subtype /Image')
+
+    const measured = new Map<string, number>()
+    const whole = toPDF(viewed, registry, ['a3'], { measured })
+    expect(measured.get(picture.href)).toBeGreaterThan(1000)
+    const smaller = new Map([[picture.href, `data:image/jpeg;base64,${jpeg}`]])
+    const light = toPDF(viewed, registry, ['a3'], { pictures: smaller, measured })
+    expect(measured.get(picture.href)).toBe(Buffer.from(jpeg, 'base64').length)
+    const text = new TextDecoder('latin1').decode(light)
+    // The scan was a JPEG already: the two are embedded as two JPEGs, drawn where they were.
+    expect(text.match(/\/Filter \/DCTDecode/g)).toHaveLength(2)
+    expect(text).not.toContain('/Predictor')
+    expect(light.length).toBeLessThan(whole.length)
+  })
+
+  it('writes a drawn PDF again with other pictures, the same as one drawn anew', () => {
+    const [picture] = pdfPictures(viewed, registry, ['a3']).sort((a, b) => b.width - a.width)
+    const smaller = new Map([[picture.href, `data:image/jpeg;base64,${jpeg}`]])
+    const draft = pdfDraft(viewed, registry, ['a3'])
+    for (const options of [{}, { pictures: smaller }, plain, {}]) expect(pdfFromDraft(draft, options)).toEqual(toPDF(viewed, registry, ['a3'], options))
   })
 })

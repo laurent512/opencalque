@@ -49,7 +49,7 @@ describe('PNG pictures', () => {
       add({ type: 'text', id: 'serif', x: 1000, y: 7000, text: 'Serif', size: 300, font: 'serif' }),
       add({ type: 'text', id: 'mono', x: 1000, y: 8000, text: 'Mono', size: 300, font: 'monospace', bold: true }),
     ])
-    const pdf = Buffer.from(toPDF(doc, registry)).toString('latin1')
+    const pdf = Buffer.from(toPDF(doc, registry, undefined, { compress: false })).toString('latin1')
     expect(pdf).toContain('/Subtype /Image /Width 2 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length 6')
     expect(pdf).toContain('/Im1 Do')
     for (const [font, words] of [['F1', 'Plain'], ['F2', 'Strong'], ['F3', 'Serif'], ['F6', 'Mono']]) expect(pdf).toMatch(new RegExp(`/${font} [\\d.]+ Tf[^\\n]*\\(${words}\\) Tj`))

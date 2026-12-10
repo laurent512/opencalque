@@ -5213,7 +5213,8 @@ button.feedback-thumb:focus-visible {
   padding: 10px 20px 4px;
 }
 
-.export-options h3 {
+.export-options h3,
+.export-settings h3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -5301,6 +5302,343 @@ button.feedback-thumb:focus-visible {
 
 .export-options .field {
   padding-left: 0;
+}
+
+/* The formats, the first step: a click goes on to the next, so nothing is under them. */
+.dialog.export.step-format .export-formats {
+  padding-bottom: 20px;
+}
+
+/* The steps of an export, in the header: those done can be gone back to. */
+.export-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 0 auto 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.export-steps li {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.export-steps li + li::before {
+  content: '';
+  width: 14px;
+  height: 1px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+.export-steps button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.export-steps .done button {
+  cursor: pointer;
+}
+
+.export-steps .done button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.export-steps .current {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.export-steps .number {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--hover);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.export-steps .current .number {
+  background: var(--accent);
+  color: #fff;
+}
+
+.export-steps .done .number {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.export-steps .faint {
+  font-weight: 400;
+}
+
+.dialog.export footer {
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.export-summary {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The sheets of a PDF, each drawn small, to tick: page by page when there are several. */
+.export-page + .export-page {
+  margin-top: 10px;
+}
+
+.export-page h4 {
+  margin: 6px 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.export-sheets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 12px;
+  padding: 4px 0 8px;
+}
+
+.export-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  cursor: pointer;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+
+.export-sheet:hover {
+  border-color: var(--accent);
+}
+
+.export-sheet.chosen {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.export-sheet input[type='checkbox'] {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 1;
+  margin: 0;
+}
+
+.export-sheet:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.export-thumb {
+  display: grid;
+  height: 120px;
+  margin-bottom: 4px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--hover);
+}
+
+.export-sheet:not(.chosen) .export-thumb canvas {
+  opacity: 0.55;
+}
+
+.export-thumb canvas,
+.export-preview-box canvas,
+.export-preview-box img {
+  background: #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 22%);
+}
+
+.export-sheet strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.export-sheet .faint {
+  font-size: 11px;
+}
+
+/* What is exported, drawn as it comes out, beside how. */
+.export-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 20px;
+  padding: 10px 20px 4px;
+}
+
+.export-split .export-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+@media (max-width: 760px) {
+  .export-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.export-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.export-preview .hint {
+  margin: 0;
+}
+
+.export-preview-box {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 340px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--hover);
+}
+
+.export-preview-box img {
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+}
+
+.export-preview-status {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 14%);
+  font-size: 12px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.export-preview-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.export-settings {
+  min-width: 0;
+}
+
+.export-settings .export-section {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.export-settings .hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+/* The qualities of a PDF's pictures, each with the size of the file it makes. */
+.export-qualities {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.export-quality {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.export-quality:hover {
+  border-color: var(--accent);
+}
+
+.export-quality.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.export-quality .dot {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+
+.export-quality.active .dot {
+  border: 4px solid var(--accent);
+}
+
+.export-quality .size {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.export-quality.active .size {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.export-quality .note {
+  grid-column: 2 / 4;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.export-error {
+  margin: 10px 0 0;
+  color: var(--danger-text);
+  font-size: 12px;
 }
 
 /* Yes or no, as two tabs side by side, in place of a checkbox */

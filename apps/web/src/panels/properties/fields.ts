@@ -1,4 +1,4 @@
-import { add, CONTROL, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, frameGrips, heightInPlace, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern } from '@opencalque/core'
+import { add, CONTROL, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, frameGrips, heightInPlace, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern } from '@opencalque/core'
 import { msg, t } from '../../i18n'
 import { registry } from '../../extensions'
 import { frameShown } from '../../perspective/seen'
@@ -481,6 +481,17 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
     { ...len('a.y', msg('Y'), undefined, VIEW_SEES), row: { id: 'a', name: 'Y', label: msg('Start') } },
     { ...len('b.x', msg('X'), undefined, VIEW_SEES), row: { id: 'b', name: 'X', label: msg('End') } },
     { ...len('b.y', msg('Y'), undefined, VIEW_SEES), row: { id: 'b', name: 'Y', label: msg('End') } },
+    // The way its line runs, worked out from its ends; typed, the line turns about its middle (`turnViewPatch`), as its knob on the plan turns it.
+    {
+      path: 'turn',
+      label: msg('Rotation'),
+      type: 'number',
+      angle: true,
+      section: VIEW_SEES,
+      note: msg('The way its line runs, from its start to its end. Changed, the line turns about its middle: an elevation turned off its wall becomes a section.'),
+      get: (node) => Math.round(viewTurn(node as NodeOf<'elevation'>) * 100) / 100,
+      set: (node, value) => (typeof value === 'number' && Number.isFinite(value) ? [{ op: 'update_node', id: node.id, patch: turnViewPatch(node as NodeOf<'elevation'>, value) }] : []),
+    },
     len('depth', msg('Depth'), 6000, VIEW_SEES),
     { path: 'walls', label: msg('Walls in front'), type: 'boolean', fallback: true, section: REPRESENTATION, note: msg('The walls between its line and the faces it looks at, cut or in the way, drawn grey; without them, all of each face shows.') },
   ],

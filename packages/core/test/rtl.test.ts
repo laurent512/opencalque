@@ -91,7 +91,7 @@ describe('Arabic and Hebrew in a PDF', () => {
   it('prints a line of Arabic shaped and turned round, a run set apart in it where it falls', () => {
     const doc = sheet({ text: 'سلام' }, { text: 'שלום' })
     expect(pdfFontCharacters(doc, registry)).toContain('س')
-    const pdf = Buffer.from(toPDF(doc, registry, undefined, { fonts: [latin, arabic, hebrew] })).toString('latin1')
+    const pdf = Buffer.from(toPDF(doc, registry, undefined, { fonts: [latin, arabic, hebrew], compress: false })).toString('latin1')
     expect(pdf).toMatch(/\/BaseFont \/[A-Z]{6}\+NotoSansArabic-Regular /)
     expect(pdf).toMatch(/\/BaseFont \/[A-Z]{6}\+NotoSansHebrew-Regular /)
     // The glyphs in the order they show, from the left: meem, lam-alef, seen at its start.
@@ -101,7 +101,7 @@ describe('Arabic and Hebrew in a PDF', () => {
     expect(pdf).toMatch(/Tf <000100020003> Tj/)
     // A word in bold: its run keeps its look, in its place on the page.
     const rich = sheet({ text: 'غرفة Salon', spans: [{ from: 5, to: 10, bold: true }] })
-    const out = Buffer.from(toPDF(rich, registry, undefined, { fonts: [latin, arabic] })).toString('latin1')
+    const out = Buffer.from(toPDF(rich, registry, undefined, { fonts: [latin, arabic], compress: false })).toString('latin1')
     // Salon first on the page, outlined bold; then the Arabic, plain.
     expect(out).toMatch(/2 Tr [^\n]*<00010002000300040005> Tj\n[^\n]*0 Tr [^\n]*Tj/)
   })

@@ -117,7 +117,7 @@ describe('a control link', () => {
     const lines = (dxf: string) => dxf.split('\n').filter((line) => line === 'LINE').length
     // Its curve is drawn as many short lines.
     expect(lines(toDXF(doc, 'page_1', registry)) - lines(toDXF(only, 'page_1', registry))).toBeGreaterThan(20)
-    const pdf = (d: Document) => Buffer.from(toPDF(d, registry)).toString('latin1')
+    const pdf = (d: Document) => Buffer.from(toPDF(d, registry, undefined, { compress: false })).toString('latin1')
     expect(pdf(only)).not.toMatch(/\] 0 d/)
     expect(pdf(doc)).toMatch(/\] 0 d/)
   })

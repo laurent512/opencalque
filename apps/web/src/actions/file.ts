@@ -1,9 +1,10 @@
-import { applyOps, componentsOf, createDocument, dxfOps, freeComponentName, importComponents, NewerFormatError, numbersOps, parseDocument, pdfFontCharacters, quantities, quantitiesCsv, readDocument, serializeDocument, settingsOf, svgBox, toDXF, toPDF, toSVG, type Document, type Op, type QuantityLabels } from '@opencalque/core'
+import { applyOps, componentsOf, createDocument, dxfOps, freeComponentName, importComponents, NewerFormatError, numbersOps, parseDocument, pdfDraft, pdfFontCharacters, pdfFromDraft, pdfPictures, quantities, quantitiesCsv, readDocument, serializeDocument, settingsOf, svgBox, toDXF, toSVG, type Document, type Op, type PdfDraft, type PdfPicture, type QuantityLabels } from '@opencalque/core'
 import { abortable } from '../abortable'
 import { showPanel } from '../dock'
 import { registry } from '../extensions'
 import { language, t, tn } from '../i18n'
 import { pdfFonts } from '../pdfFonts'
+import { qualityOf, smallerPictures, type PdfQuality } from '../pdfQuality'
 import { platform, type OpenedFile } from '../platform'
 import { usePrefs } from '../prefs'
 import { recoverable } from '../recovery'
@@ -178,11 +179,73 @@ export const drawingName = (fileName: string) => {
 }
 
 /** What a PDF export is doing, told to the export window as it goes. */
-export type PdfExportStage = 'fonts' | 'rendering' | 'saving'
+export type PdfExportStage = 'fonts' | 'pictures' | 'rendering' | 'saving'
+
+/** A PDF made and not yet saved: its bytes, and what the export window tells of its size. */
+export interface MadePdf {
+  bytes: Uint8Array
+  /** The pictures on its sheets, and how large each prints. */
+  pictures: PdfPicture[]
+  /** The lighter copies embedded in place of pictures, by the data URL of each. */
+  copies: Map<string, string>
+  /** The bytes each picture took in the file, by its data URL: its copy's, or its own. */
+  measured: Map<string, number>
+}
+
+/**
+ * The last PDF drawn, for the drawing, the papers and the marks it was drawn for: written again
+ * with the pictures of another quality, it is not drawn again, which is what takes long.
+ */
+let drawn: { doc: Document; key: string; draft: PdfDraft } | null = null
+
+/** Lets go of the last PDF drawn, once the export window is closed: it can be large. */
+export function forgetDrawnPdf(): void {
+  drawn = null
+}
+
+/**
+ * A PDF of these papers (every paper of the drawing, without any given) at a quality of its
+ * pictures, made but not saved: what the export window shows, measures, then saves as it is.
+ */
+export async function makePdf(ids: string[] | undefined, quality: PdfQuality, onProgress?: (stage: PdfExportStage) => Promise<void>, signal?: AbortSignal): Promise<MadePdf> {
+  signal?.throwIfAborted()
+  await keepViewPictures()
+  const { doc } = get()
+  const marks = usePrefs.getState().exportMarks
+  // Letters the standard PDF fonts lack (Chinese, Greek, Polish…) need a font, loaded the first time.
+  await onProgress?.('fonts')
+  signal?.throwIfAborted()
+  const fonts = await abortable(pdfFonts(pdfFontCharacters(doc, registry, ids), language()), signal)
+  const pictures = pdfPictures(doc, registry, ids, { marks })
+  let copies = new Map<string, string>()
+  if (pictures.length > 0 && quality !== 'best') {
+    await onProgress?.('pictures')
+    signal?.throwIfAborted()
+    copies = await abortable(smallerPictures(pictures, quality), signal)
+  }
+  await onProgress?.('rendering')
+  signal?.throwIfAborted()
+  const key = `${ids?.join(',') ?? ''}|${marks}`
+  let draft = drawn?.doc === doc && drawn.key === key ? drawn.draft : null
+  if (!draft) {
+    draft = pdfDraft(doc, registry, ids, { fonts, marks })
+    drawn = { doc, key, draft }
+  }
+  const measured = new Map<string, number>()
+  const bytes = pdfFromDraft(draft, { pictures: copies, measured })
+  return { bytes, pictures, copies, measured }
+}
+
+/** Saves a PDF made of `count` sheets, and says so. Whether it was saved. */
+export async function savePdf(bytes: Uint8Array, count: number): Promise<boolean> {
+  const stored = await platform.save(bytes, `${baseName()}.pdf`)
+  if (stored) toast(tn(count, 'Exported {n} sheet as PDF, to scale', 'Exported {n} sheets as PDF, to scale'))
+  return stored !== null
+}
 
 /**
  * Exports papers as a PDF at their real size and scale: the selected ones, or every paper of the
- * drawing, one page each.
+ * drawing, one page each, its pictures at the quality last chosen.
  * `only` gives the papers to take, in order; without it, the selected ones, or every paper.
  */
 export const exportPdf = async (only?: string[], onProgress?: (stage: PdfExportStage) => Promise<void>, signal?: AbortSignal): Promise<boolean> => {
@@ -190,22 +253,15 @@ export const exportPdf = async (only?: string[], onProgress?: (stage: PdfExportS
   await guarded(async () => {
     try {
       signal?.throwIfAborted()
-      await keepViewPictures()
       const { doc, selection } = get()
       const papers = Object.values(doc.nodes).filter((node) => node.type === 'paper')
       if (papers.length === 0) return toast(t('Add a paper first (F): it sets the size and the scale of the printed sheet.'))
       const chosen = only ?? papers.filter((paper) => selection.includes(paper.id)).map((paper) => paper.id)
       const ids = chosen.length > 0 ? chosen : undefined
-      // Letters the standard PDF fonts lack (Chinese, Greek, Polish…) need a font, loaded the first time.
-      await onProgress?.('fonts')
-      signal?.throwIfAborted()
-      const fonts = await abortable(pdfFonts(pdfFontCharacters(doc, registry, ids), language()), signal)
-      await onProgress?.('rendering')
-      signal?.throwIfAborted()
-      const pdf = toPDF(doc, registry, ids, { fonts, marks: usePrefs.getState().exportMarks })
+      const { bytes } = await makePdf(ids, qualityOf(usePrefs.getState().pdfQuality), onProgress, signal).finally(forgetDrawnPdf)
       await onProgress?.('saving')
       signal?.throwIfAborted()
-      const stored = await platform.save(pdf, `${baseName()}.pdf`)
+      const stored = await platform.save(bytes, `${baseName()}.pdf`)
       signal?.throwIfAborted()
       exported = stored !== null
       if (stored) toast(tn(chosen.length || papers.length, 'Exported {n} sheet as PDF, to scale', 'Exported {n} sheets as PDF, to scale'))

@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { SecretStore } from './platform'
 import type { DeclarativeExtension, PaperSeries, SnapKind } from '@opencalque/core'
 import { msg } from './i18n'
+import type { PdfQuality } from './pdfQuality'
 import type { Surroundings } from './surroundings'
 import { readScrollPref, readWheelSpeed, type ScrollPref } from './canvas/wheel'
 import { TOOLBAR_DEFAULT, type SavedToolbar, type ToolbarLayout } from './toolbar'
@@ -70,6 +71,8 @@ export interface Prefs {
   dividerShape: 'straight' | 'curved'
   /** Whether exports and prints carry the marks drawn on the plan to work with (the eyes of viewpoints, the lines of views): the export window's Viewpoints and view lines. */
   exportMarks: boolean
+  /** How sharp the pictures of an exported PDF are (`PDF_QUALITIES`): its lines and texts are drawn the same at every one. */
+  pdfQuality: PdfQuality
   /**
    * Viewpoints (`panels/properties/viewpoint.tsx`): how their views are drawn (lines on white,
    * shaded, or a depth map), and what the description given with a picture asks of the photograph
@@ -158,6 +161,7 @@ const DEFAULTS: Prefs = {
   dimensionMode: 'corners',
   dividerShape: 'straight',
   exportMarks: false,
+  pdfQuality: 'high',
   perspective: { look: 'clay', preset: '', style: '', light: '' },
   scroll: 'auto',
   wheelSpeed: 1,

@@ -4,6 +4,16 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- The line of view of an elevation or a section turns about its middle: selected, it has a knob below its marker, on the side it is seen from, dragged round by whole degrees, by steps of 15° with Shift, freely with Alt; and its Properties show its Rotation, which may be typed. An elevation turned off its wall becomes a section along its new line.
+
+### Improved
+- Exporting goes a step at a time. First the format; then what goes in it: for a PDF, every sheet of the drawing drawn small, as it will print, to tick; for a picture or a DXF, the page or the selection drawn as it comes out, beside its options. Then, for a PDF, the file itself, shown large a sheet at a time, beside the quality of its pictures: Best, High, Medium or Low, each with the size of the file it makes, so a PDF can be made lighter to send. Lines and texts stay sharp at every quality: only the pictures on the sheets (views of 3D viewpoints, photos, scans) are given fewer pixels, as JPEGs. The quality chosen is kept for the next export.
+- PDFs are much lighter: what they hold is compressed, as every PDF reader expects, and a picture that lies off a sheet no longer goes in its file. A sheet of plans alone comes out several times smaller, one with a 3D view often ten times smaller, before its quality is lowered. The PDFs the command line makes are compressed too.
+- A run of walls brought back near where it started closes there, on the first point clicked, whether the walls are drawn by their middle or by a face. It could snap instead to a corner of the first wall's faces, or to a line carried on past it, and leave the room not quite closed. Alt still lets the pointer go where it is.
+
 ## 2.19.0 — 2026-12-09
 
 ### New

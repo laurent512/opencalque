@@ -33,6 +33,8 @@ import {
   moveViewCorner,
   perp,
   keptViewPatch,
+  turnViewPatch,
+  viewTurn,
   boundsContainPoint,
   moveGuides,
   type MoveSnap,
@@ -79,7 +81,7 @@ import { formatLength, formatNumber } from '../../units'
 import { heldAxis, heldBySteps, heldNearest, lineEnd, snap, squareFrom, type Target } from '../aim'
 import { edgeGripAt } from './edge'
 import { ALIGN_REACH, MOUNT_REACH, SNAP_REACH, TOUCH_REACH, type ElevationEdges, type GestureOf } from '../gesture'
-import { clearanceAt, cornerAt, dimensionEndAt, dimensionEndLine, endAt, faceAt, flipAt, looseEndAt, frameCornerAt, frameCursor, frameGripAt, framingAt, gripAt, gripBox, handleAt, inViewGripAt, inViewSplitAt, lineUp, pointedAt, throughMosaic, titleAt, viewEdgeAt, viewLineHandleAt } from '../picking'
+import { clearanceAt, cornerAt, dimensionEndAt, dimensionEndLine, endAt, faceAt, flipAt, looseEndAt, frameCornerAt, frameCursor, frameGripAt, framingAt, gripAt, gripBox, handleAt, inViewGripAt, inViewSplitAt, lineUp, pointedAt, throughMosaic, titleAt, viewEdgeAt, viewKnobAt, viewLineHandleAt } from '../picking'
 import { drawing } from '../drawing'
 import { AXES, candidateKey, lineKey, refusalsOf, SETTLE, STILL, wallKey } from '../refusals'
 import { get, type Canvas, type Move, type Press, type Release } from '../runtime'
@@ -164,6 +166,14 @@ export const selectDown: Press = (c, e, at, world) => {
       corner === 'knob'
         ? { kind: 'rotate', nodes, pivot: middle, from: Math.atan2(world.y - middle.y, world.x - middle.x), start: box.rotation, box: ownBox ? undefined : box }
         : { kind: 'scale', nodes, pivot: points[(corner + 2) % 4], corner: points[corner] }
+    return
+  }
+  // The knob of the selected view's line: the line turns about its middle.
+  const turning = viewKnobAt(c, at)
+  if (turning) {
+    const pivot = { x: (turning.a.x + turning.b.x) / 2, y: (turning.a.y + turning.b.y) / 2 }
+    c.setGripCursor('grabbing')
+    c.gesture = { kind: 'viewTurn', node: turning, pivot, from: Math.atan2(world.y - pivot.y, world.x - pivot.x), start: viewTurn(turning) }
     return
   }
   // The line across an end of the selected wall (not the point on it): the end goes along the wall,
@@ -655,6 +665,19 @@ export const rotateMove: Move<'rotate'> = (_c, g, e, _at, world, out) => {
   out.status = t('Rotation {degrees}°', { degrees: String(Math.round((((degrees % 360) + 360) % 360) * 100) / 100) })
 }
 
+/**
+ * A view's line turned by its knob, about its middle: by whole degrees, with Shift to the nearest
+ * 15° of the way it ends up running (0° level), with Alt freely. The status says that way, as its
+ * Properties do.
+ */
+export const viewTurnMove: Move<'viewTurn'> = (_c, g, e, _at, world, out) => {
+  const raw = ((Math.atan2(world.y - g.pivot.y, world.x - g.pivot.x) - g.from) * 180) / Math.PI
+  const step = e.shiftKey ? 15 : e.altKey ? 0.01 : 1
+  const degrees = e.shiftKey ? Math.round((g.start + raw) / step) * step : g.start + Math.round(raw / step) * step
+  out.previewed = preview([{ op: 'update_node', id: g.node.id, patch: turnViewPatch(g.node, degrees) }])
+  out.status = t('Rotation {degrees}°', { degrees: String(Math.round((((degrees % 360) + 360) % 360) * 100) / 100) })
+}
+
 /** As in CAD, a box dragged leftwards picks up what it touches, and one dragged rightwards what lies wholly inside it. */
 const crossing = (g: GestureOf<'marquee'>, world: Vec2) => world.x < g.start.x
 
@@ -921,6 +944,13 @@ export const hover: Move<'idle'> = (c, _g, _e, at, world, out) => {
   if (inView) {
     out.status = inView.item.raises ? t('Drag it along the wall, or up and down to raise or lower it') : t('Drag it along the wall')
     if (c.gripCursor !== 'move') c.setGripCursor('move')
+    if (s.wallFace !== null) useStore.setState({ wallFace: null })
+    return
+  }
+  // Over the knob of the selected view's line, a press turns the line.
+  if (viewKnobAt(c, at)) {
+    out.status = t('Drag to turn the line of view about its middle; Shift by steps of 15°')
+    if (c.gripCursor !== 'grab') c.setGripCursor('grab')
     if (s.wallFace !== null) useStore.setState({ wallFace: null })
     return
   }

@@ -1,5 +1,5 @@
 import { gridLevels, type GridSetting } from '../view'
-import { boundsFrame, boundsOfPoints, count, equalValues, SOFT_EDGE, frameGrips, hatchStrokes, patternPeriod, pictureRows, span, paintOrder, type HatchLaid, type PicturePaint, primitiveBounds, rotate, sceneBounds, type Bounds, type MoveGuides, type PaintStep, type Primitive, type ResizeFrame, runLook, type TextPrim, type TextRun, type SceneItem, type Snap, type Vec2 } from '@opencalque/core'
+import { boundsFrame, boundsOfPoints, count, MARKER, equalValues, SOFT_EDGE, frameGrips, hatchStrokes, patternPeriod, pictureRows, span, paintOrder, type HatchLaid, type PicturePaint, primitiveBounds, rotate, sceneBounds, type Bounds, type MoveGuides, type PaintStep, type Primitive, type ResizeFrame, runLook, type TextPrim, type TextRun, type SceneItem, type Snap, type Vec2 } from '@opencalque/core'
 
 // Pictures decode asynchronously. Until one is ready it is simply not drawn, and the canvas is
 // told to repaint when it arrives.
@@ -233,6 +233,8 @@ export interface Overlay {
   note?: { at: Vec2; text: string }
   /** The flip controls of the one selected door or window (`flipArrows`), in screen pixels: double-headed arrows, clicked to turn it over. */
   flips?: { from: Vec2; to: Vec2 }[]
+  /** The line of the one selected view whose knob is shown (`viewKnob`), in world coordinates: dragged, it turns the line about its middle. */
+  viewKnob?: { a: Vec2; b: Vec2 } | null
   /** Whether the box around the selection gets its grips: corners to scale by, a knob to turn by. */
   grips?: boolean
   /**
@@ -278,6 +280,22 @@ export function viewArrow(a: Vec2, b: Vec2, end: 'a' | 'b', toScreen: (p: Vec2) 
   const look = { x: along.y, y: -along.x }
   const tip = end === 'a' ? p : q
   return { from: { x: tip.x - look.x * VIEW_ARROW, y: tip.y - look.y * VIEW_ARROW }, tip, look, along }
+}
+
+/**
+ * The knob that turns a selected view's line about its middle, on screen: off the middle of the
+ * line on the side it is seen from, past its marker (`MARKER`, `zoom` pixels a millimetre) and the
+ * word under it, and the stem it stands on from there. `toScreen` takes a point of the drawing.
+ */
+export function viewKnob(a: Vec2, b: Vec2, zoom: number, toScreen: (p: Vec2) => Vec2): { stem: Vec2; knob: Vec2 } | null {
+  const [p, q] = [toScreen(a), toScreen(b)]
+  const length = Math.hypot(q.x - p.x, q.y - p.y)
+  if (length < 1) return null
+  // The side it is seen from, as its arrows are.
+  const back = { x: -(q.y - p.y) / length, y: (q.x - p.x) / length }
+  const middle = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }
+  const off = Math.max(36, (MARKER / 2) * zoom + 4)
+  return { stem: { x: middle.x + back.x * off, y: middle.y + back.y * off }, knob: { x: middle.x + back.x * (off + 20), y: middle.y + back.y * (off + 20) } }
 }
 
 /** Ends of selected walls are shown as joined or not for at most this many walls: past that, the marks would hide the plan. */
@@ -1378,6 +1396,18 @@ export function drawScene(
   // a little larger than the square grips of a selection box, which scale rather than move a point.
   ctx.fillStyle = '#ffffff'
   ctx.lineWidth = 1.5
+  // The knob of a selected view's line, as a box's knob is: a stem and a round grip, dragged to turn the line.
+  const knob = overlay.viewKnob && viewKnob(overlay.viewKnob.a, overlay.viewKnob.b, view.zoom, toScreen)
+  if (knob) {
+    ctx.beginPath()
+    ctx.moveTo(knob.stem.x, knob.stem.y)
+    ctx.lineTo(knob.knob.x, knob.knob.y)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.arc(knob.knob.x, knob.knob.y, 4.5, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+  }
   for (const h of handles) {
     const p = toScreen(h)
     ctx.beginPath()

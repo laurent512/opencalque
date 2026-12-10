@@ -207,6 +207,29 @@ export function moveViewEnd(node: Pick<ViewLine, 'a' | 'b'>, end: 'a' | 'b', p: 
   return { a: keeps ? at(t) : { x: tidy(p.x), y: tidy(p.y) } }
 }
 
+/** The way a view's line runs from its start to its end, in degrees from 0 to 360 (Y points down, so turning clockwise on the plan): what Properties shows as its rotation. */
+export function viewTurn(node: Pick<ViewLine, 'a' | 'b'>): number {
+  const degrees = (Math.atan2(node.b.y - node.a.y, node.b.x - node.a.x) * 180) / Math.PI
+  return ((degrees % 360) + 360) % 360
+}
+
+/**
+ * The patch that turns a view's line about its middle until it runs at `degrees` (`viewTurn`), as
+ * long and seeing as far: its marker stays where it is, looking the other way. Turned off the face
+ * of a wall, an elevation's far side leaves it, and it is a section along its new line.
+ */
+export function turnViewPatch(node: Pick<ViewLine, 'a' | 'b'>, degrees: number): Record<string, unknown> {
+  const length = dist(node.a, node.b)
+  if (length < 1e-6 || !Number.isFinite(degrees)) return {}
+  const middle = { x: (node.a.x + node.b.x) / 2, y: (node.a.y + node.b.y) / 2 }
+  const r = (degrees * Math.PI) / 180
+  const half = { x: (Math.cos(r) * length) / 2, y: (Math.sin(r) * length) / 2 }
+  return {
+    a: { x: tidy(middle.x - half.x), y: tidy(middle.y - half.y) },
+    b: { x: tidy(middle.x + half.x), y: tidy(middle.y + half.y) },
+  }
+}
+
 /** How far, in degrees, a corner may turn the area it is dragged by and the area still keep its way: the sine. */
 const KEEP_TURN = Math.sin((3 * Math.PI) / 180)
 

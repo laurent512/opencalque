@@ -49,6 +49,8 @@ export type Gesture =
   /** `box`: the box of a selection with no turn of its own (a group, several things), turned with the pointer while it is dragged. */
   /** `start`: the angle the box stands at when the drag starts, which Shift's steps of 15° count from 0 of. */
   | { kind: 'rotate'; nodes: Node[]; pivot: Vec2; from: number; start: number; box?: ResizeFrame }
+  /** The knob of a selected view's line being dragged: the line turns about its middle (`pivot`), from the way it ran (`start`, in degrees) as the pointer goes round from the angle it started at (`from`, in radians). */
+  | { kind: 'viewTurn'; node: NodeOf<'elevation'>; pivot: Vec2; from: number; start: number }
   | { kind: 'marquee'; start: Vec2; keep: string[] }
   /**
    * A two-point shape whose first point is set. `press` is where and when the button went down,

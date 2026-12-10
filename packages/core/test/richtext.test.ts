@@ -150,7 +150,7 @@ describe('rich text', () => {
     ])
     const svg = toSVG(doc, 'page_1', registry)
     expect(svg).toContain('>Plain <tspan font-weight="bold" fill="#ff0000">bold</tspan> <tspan font-size="150" font-style="italic" text-decoration="line-through">slanted</tspan></text>')
-    const pdf = Buffer.from(toPDF(doc, registry)).toString('latin1')
+    const pdf = Buffer.from(toPDF(doc, registry, undefined, { compress: false })).toString('latin1')
     expect(pdf).toContain('/BaseFont /Helvetica-Oblique')
     expect(pdf).toMatch(/1 0 0 rg \/F2 [\d.]+ Tf \(bold\) Tj/)
     expect(pdf).toMatch(/\/F7 [\d.]+ Tf \(slanted\) Tj/)

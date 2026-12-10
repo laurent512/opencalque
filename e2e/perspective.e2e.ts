@@ -549,8 +549,8 @@ test('exports the eyes of viewpoints and the lines of views only when asked to i
   const svg = async () => {
     const count: number = await page.evaluate(() => (window as any).saves.length)
     await page.keyboard.press('Control+e')
-    await page.getByRole('radio', { name: /SVG/ }).click()
-    await page.locator('.dialog.export footer button').click()
+    await page.getByRole('button', { name: /SVG/ }).click()
+    await page.locator('.dialog.export').getByRole('button', { name: 'Export…' }).click()
     await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(count + 1)
     return page.evaluate(() => (window as any).saves.at(-1) as string)
   }
@@ -566,6 +566,7 @@ test('exports the eyes of viewpoints and the lines of views only when asked to i
   expect(file.assets[file.nodes.c.picture]).toMatchObject({ mime: 'image/png' })
   // Asked for: the eye too, and the choice is kept for the next export.
   await page.keyboard.press('Control+e')
+  await page.getByRole('button', { name: /SVG/ }).click()
   const option = page.getByRole('checkbox', { name: 'Viewpoints and view lines' })
   await expect(option).not.toBeChecked()
   await option.check()
@@ -573,7 +574,62 @@ test('exports the eyes of viewpoints and the lines of views only when asked to i
   const marked = await svg()
   expect(marked).toContain('<ellipse')
   await page.keyboard.press('Control+e')
+  await page.getByRole('button', { name: /SVG/ }).click()
   await expect(option).toBeChecked()
+})
+
+test('exports a PDF a step at a time: its sheets drawn small to tick, then how light its pictures are, with the size of the file at each', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const plan = drawing(
+    {
+      n: { id: 'n', type: 'wall', parent: 'page_1', layer: 'layer_1', order: 'a1', a: { x: 0, y: 0 }, b: { x: 4000, y: 0 }, thickness: 200 },
+      c: { id: 'c', type: 'camera', parent: 'page_1', layer: 'layer_1', order: 'a2', name: 'Viewpoint 1', a: { x: 2000, y: 2500 }, b: { x: 2000, y: 1000 }, frame: { x: 5000, y: 0, width: 8000, height: 5000 } },
+      viewed: { id: 'viewed', type: 'paper', parent: 'page_1', layer: 'layer_1', order: 'a3', name: 'With the view', x: -1000, y: -1000, width: 21000, height: 14850, scale: 50 },
+      bare: { id: 'bare', type: 'paper', parent: 'page_1', layer: 'layer_1', order: 'a4', name: 'Bare sheet', x: 0, y: 40000, width: 21000, height: 29700, scale: 100 },
+    },
+    { version: 6 },
+  )
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
+  await page.keyboard.press('Control+e')
+  const dialog = page.locator('.dialog.export')
+  await dialog.getByRole('button', { name: /PDF/ }).click()
+  // Every sheet, ticked, each drawn from the PDF it makes.
+  const sheets = dialog.locator('.export-sheet')
+  await expect(sheets).toHaveCount(2)
+  await expect(dialog.locator('.export-sheet canvas')).toHaveCount(2)
+  await sheets.filter({ hasText: 'Bare sheet' }).getByRole('checkbox').uncheck()
+  await expect(dialog.locator('footer')).toContainText('1 sheet chosen')
+  await dialog.getByRole('button', { name: 'Next' }).click()
+
+  // The file shown large, and its size at each quality: lighter as its pictures are.
+  await expect(dialog.locator('.export-preview-box canvas')).toBeVisible()
+  const sizes = dialog.locator('.export-quality .size')
+  await expect(sizes).toHaveCount(4)
+  await expect.poll(async () => (await sizes.allTextContents()).every((text) => /\d/.test(text))).toBe(true)
+  const bytes = (text: string) => {
+    const [, number, unit] = /([\d.,]+)\s*(KB|MB)/.exec(text)!
+    return Number(number.replace(',', '.')) * (unit === 'MB' ? 1e6 : 1e3)
+  }
+  const [best, high, medium, low] = (await sizes.allTextContents()).map(bytes)
+  expect(best).toBeGreaterThan(high)
+  expect(high).toBeGreaterThan(low)
+  expect(medium).toBeGreaterThanOrEqual(low)
+  // Chosen, a quality is the size of the file made, said in the footer too, and kept for the next export.
+  await dialog.getByRole('radio', { name: /Low/ }).click()
+  await expect(dialog.getByRole('radio', { name: /Low/ })).toHaveAttribute('aria-checked', 'true')
+  await expect(dialog.locator('.export-summary')).toHaveText(/^1 sheet · \d+ KB$/)
+  const count: number = await page.evaluate(() => (window as any).saves.length)
+  await dialog.getByRole('button', { name: 'Export…' }).click()
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(count + 1)
+  await expect(dialog).toBeHidden()
+  await page.keyboard.press('Control+e')
+  await dialog.getByRole('button', { name: /PDF/ }).click()
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await expect(dialog.getByRole('radio', { name: /Low/ })).toHaveAttribute('aria-checked', 'true')
+  // Both sheets this time, opened afresh: the bare one has no picture, the file is the size of the two.
+  await expect(dialog.locator('.export-summary')).toHaveText(/^2 sheets · \d+ KB$/)
 })
 
 test('moves a view to another page from its right-click menu, keeps its eye on the plan, and comes back by cut and paste', async ({ page }) => {

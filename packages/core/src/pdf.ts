@@ -1,9 +1,11 @@
 import { parseColor } from './colors'
-import { rotate, type Vec2 } from './geometry'
+import { deflate } from './deflate'
+import { span } from './perf'
+import { boundsTouch, rotate, type Vec2 } from './geometry'
 import { decodePng } from './png'
 import { isVisible, leavesOf, rootOf } from './document'
 import { nodePrimitives } from './kinds'
-import { HELVETICA_WIDTHS, PRINT_MM_PER_PIXEL, pictureTiles, printedPrims, runLook, textRuns, type Primitive } from './primitives'
+import { HELVETICA_WIDTHS, PRINT_MM_PER_PIXEL, pictureTiles, primitiveBounds, printedPrims, runLook, textRuns, type Primitive } from './primitives'
 import type { Registry } from './registry'
 import { buildScene, paintOrder, printedScene, type PaintStep } from './scene'
 import type { Document, NodeOf } from './schema'
@@ -19,7 +21,9 @@ import { readTrueType, type TrueTypeFont } from './truetype'
  * nothing needs embedding: Helvetica, Times or Courier, each plain or bold, chosen from the
  * text's own font. Those know only Western European letters; a text with any other (Chinese,
  * Greek, Polish…) is printed in TrueType fonts given to `toPDF`, of which only the glyphs used are
- * embedded. JPEG pictures are taken as they are; PNG ones are read into plain pixels.
+ * embedded. JPEG pictures are taken as they are; PNG ones are read into plain pixels. Everything
+ * else is compressed (`deflate`), unless asked not to be. A picture can be given in place of one
+ * of the drawing's, smaller, for a smaller file (`pictures`): the vector drawing never changes.
  */
 
 /**
@@ -145,13 +149,39 @@ function runsOf(fonts: Embedded[], text: string): { font: number; numbers: numbe
   return runs
 }
 
+/** A picture read to be embedded: a JPEG as it is; anything else as plain pixels, three bytes each. */
+interface Picture {
+  bytes: Uint8Array
+  width: number
+  height: number
+  channels: number
+  jpeg: boolean
+}
+
+/** A picture's data URL read, or null when it is of a kind not embedded or cannot be read (damaged, an interlaced PNG). */
+function readPicture(href: string): Picture | null {
+  const [, format, data] = /^data:image\/(jpeg|png);base64,(.*)$/s.exec(href) ?? []
+  if (!data) return null
+  const bytes = fromBase64(data)
+  if (format === 'jpeg') {
+    const info = jpegInfo(bytes)
+    return info && { bytes, ...info, jpeg: true }
+  }
+  try {
+    const pixels = decodePng(bytes)
+    return pixels && { bytes: pixels.rgb, width: pixels.width, height: pixels.height, channels: 3, jpeg: false }
+  } catch {
+    return null
+  }
+}
+
 /** Everything a page's drawing commands refer to by name. Shared by all the pages of a file. */
 interface Resources {
   /** Opacities in use, as "fill stroke" keys, in the order they were first needed. */
   alphas: string[]
-  /** A JPEG goes in as it is; anything else as plain pixels, three bytes each. */
-  images: { bytes: Uint8Array; width: number; height: number; channels: number; jpeg: boolean }[]
-  /** The picture already added for a data URL, so one used on several pages is stored once. */
+  /** Each picture by its data URL, read: a picture used on several pages is stored once. */
+  images: { href: string; picture: Picture }[]
+  /** The place of each picture already added, by its data URL. */
   imageByHref: Map<string, number>
   /** The fonts given for what the standard ones cannot print, in the order they are tried. */
   fonts: Embedded[]
@@ -247,28 +277,12 @@ function pageContent(doc: Document, paper: Paper, registry: Registry, resources:
         if (lines.length > 0) out.push(`q ${matrix} cm`, ...lines, 'Q')
       }
     } else if (prim.kind === 'image') {
-      const [, format, data] = /^data:image\/(jpeg|png);base64,(.*)$/s.exec(prim.href) ?? []
       let index = resources.imageByHref.get(prim.href)
-      if (index === undefined && data) {
-        const bytes = fromBase64(data)
-        let image: Resources['images'][number] | null = null
-        if (format === 'jpeg') {
-          const info = jpegInfo(bytes)
-          image = info && { bytes, ...info, jpeg: true }
-        } else {
-          // A PNG that cannot be read (damaged, or interlaced) is left out, like any other kind of picture.
-          let pixels: ReturnType<typeof decodePng> = null
-          try {
-            pixels = decodePng(bytes)
-          } catch {
-            pixels = null
-          }
-          image = pixels && { bytes: pixels.rgb, width: pixels.width, height: pixels.height, channels: 3, jpeg: false }
-        }
-        if (image) {
-          index = resources.images.push(image) - 1
-          resources.imageByHref.set(prim.href, index)
-        }
+      // A picture that cannot be read is left out, like any other kind of picture.
+      const picture = index === undefined ? readPicture(prim.href) : null
+      if (picture) {
+        index = resources.images.push({ href: prim.href, picture }) - 1
+        resources.imageByHref.set(prim.href, index)
       }
       if (index !== undefined) {
         // A picture is drawn in a unit square whose corner is its bottom left: place that square on the picture.
@@ -303,7 +317,7 @@ function pageContent(doc: Document, paper: Paper, registry: Registry, resources:
     out.push('Q')
   }
 
-  for (const step of paintOrder(sheetPrimitives(doc, paper, registry, marks).flatMap((prim) => (prim.picture ? pictureTiles(prim) : [prim])))) paint(step)
+  for (const step of paintOrder(drawnOnSheet(doc, paper, registry, marks))) paint(step)
   return { width: paper.width * perMm, height, commands: out.join('\n') }
 }
 
@@ -323,6 +337,21 @@ function sheetPrimitives(doc: Document, paper: Paper, registry: Registry, marks 
     if (!held.some((leaf) => leaf.type === 'paper')) return shown(item.prims)
     return held.flatMap((leaf) => (leaf.type === 'paper' && leaf.id !== paper.id ? [] : shown(nodePrimitives(leaf, ctx))))
   })
+}
+
+/**
+ * What a sheet draws, one by one: a shape filled with a picture as its tiles, and without the
+ * pictures that lie off the sheet, which nobody would see and would only make the file heavier.
+ */
+function drawnOnSheet(doc: Document, paper: Paper, registry: Registry, marks = false): Primitive[] {
+  const sheet = { minX: paper.x, minY: paper.y, maxX: paper.x + paper.width, maxY: paper.y + paper.height }
+  return sheetPrimitives(doc, paper, registry, marks)
+    .flatMap((prim) => (prim.picture ? pictureTiles(prim) : [prim]))
+    .filter((prim) => {
+      if (prim.kind !== 'image') return true
+      const bounds = primitiveBounds(prim)
+      return bounds !== null && boundsTouch(bounds, sheet)
+    })
 }
 
 /** The papers to export: those given, in that order, or every paper of the document, page by page. */
@@ -364,6 +393,105 @@ export interface PdfOptions {
   fonts?: Uint8Array[]
   /** The marks drawn to work with (the eyes of viewpoints, the lines of views), printed too, as on screen. */
   marks?: boolean
+  /**
+   * Pictures to embed in place of the drawing's, by the data URL of the one each stands for: the
+   * same picture with fewer pixels, or as a JPEG, for a smaller file (`pdfPictures` says which
+   * there are and how large each prints). Where it is drawn and how large does not change.
+   */
+  pictures?: ReadonlyMap<string, string>
+  /** Whether what can be is compressed, as it is unless this is false: a file several times smaller, read the same. */
+  compress?: boolean
+  /** Filled in with the bytes each picture takes in the file, by the data URL of the drawing's: what a smaller one would save. */
+  measured?: Map<string, number>
+}
+
+/** A picture on the sheets of a PDF: its pixels, and the most room it takes on one, in millimetres of paper. */
+export interface PdfPicture {
+  href: string
+  width: number
+  height: number
+  printed: { width: number; height: number }
+}
+
+/** The pixel size of a picture, read from the header of its data URL: only JPEG and PNG ones are printed. */
+function pictureSize(href: string): { width: number; height: number } | null {
+  const [, format, data] = /^data:image\/(jpeg|png);base64,(.*)$/s.exec(href) ?? []
+  if (!data) return null
+  if (format === 'jpeg') return jpegInfo(fromBase64(data))
+  // A PNG's size is in its header, past its signature and the header's length and name: 24 bytes are 32 in base64.
+  const head = fromBase64(data.slice(0, 32))
+  if (head.length < 24) return null
+  const u32 = (i: number) => ((head[i] << 24) | (head[i + 1] << 16) | (head[i + 2] << 8) | head[i + 3]) >>> 0
+  return { width: u32(16), height: u32(20) }
+}
+
+/**
+ * The pictures on these papers (every paper, without any given), each once: how many pixels it has
+ * and how large it prints where it prints largest. What a smaller copy of each needs, for a lighter
+ * PDF: a picture 100 mm wide on paper is sharp at 300 dpi with 1181 pixels across.
+ */
+export function pdfPictures(doc: Document, registry: Registry, paperIds?: string[], options: { marks?: boolean } = {}): PdfPicture[] {
+  const found = new Map<string, PdfPicture>()
+  for (const paper of papersOf(doc, paperIds)) {
+    const scale = paper.scale ?? 100
+    for (const prim of drawnOnSheet(doc, paper, registry, options.marks)) {
+      if (prim.kind !== 'image') continue
+      let picture = found.get(prim.href)
+      if (!picture) {
+        const size = pictureSize(prim.href)
+        if (!size) continue
+        picture = { href: prim.href, ...size, printed: { width: 0, height: 0 } }
+        found.set(prim.href, picture)
+      }
+      picture.printed.width = Math.max(picture.printed.width, Math.abs(prim.width) / scale)
+      picture.printed.height = Math.max(picture.printed.height, Math.abs(prim.height) / scale)
+    }
+  }
+  return [...found.values()]
+}
+
+/**
+ * Pixels laid out for a PDF's "PNG predictor": each line behind a byte saying how it was filtered,
+ * the filter that leaves the smallest numbers chosen line by line, as PNG encoders do. Compressed,
+ * a view's flat colours and smooth shades come out far smaller than the pixels themselves.
+ */
+function predicted(pixels: Uint8Array, width: number, channels: number): Uint8Array {
+  const stride = width * channels
+  const height = Math.floor(pixels.length / stride)
+  const out = new Uint8Array((stride + 1) * height)
+  const trial = new Uint8Array(stride)
+  for (let y = 0; y < height; y++) {
+    const row = y * stride
+    let best = Infinity
+    for (let filter = 0; filter <= 4; filter++) {
+      let cost = 0
+      for (let x = 0; x < stride; x++) {
+        const value = pixels[row + x]
+        const left = x >= channels ? pixels[row + x - channels] : 0
+        const up = y > 0 ? pixels[row + x - stride] : 0
+        const corner = x >= channels && y > 0 ? pixels[row + x - stride - channels] : 0
+        let guess = 0
+        if (filter === 1) guess = left
+        else if (filter === 2) guess = up
+        else if (filter === 3) guess = (left + up) >> 1
+        else if (filter === 4) {
+          const p = left + up - corner
+          const [a, b, c] = [Math.abs(p - left), Math.abs(p - up), Math.abs(p - corner)]
+          guess = a <= b && a <= c ? left : b <= c ? up : corner
+        }
+        const residue = (value - guess) & 0xff
+        trial[x] = residue
+        cost += residue < 128 ? residue : 256 - residue
+        if (cost >= best) break
+      }
+      if (cost < best) {
+        best = cost
+        out[y * (stride + 1)] = filter
+        out.set(trial, y * (stride + 1) + 1)
+      }
+    }
+  }
+  return out
 }
 
 /**
@@ -371,40 +499,94 @@ export interface PdfOptions {
  * order given; with none given, every paper of the document, page by page.
  */
 export function toPDF(doc: Document, registry: Registry, paperIds?: string[], options: PdfOptions = {}): Uint8Array {
+  return span('pdf', () => pdfFromDraft(pdfDraft(doc, registry, paperIds, options), options))
+}
+
+/**
+ * A PDF drawn and not yet written: its pages' drawing commands, the pictures and fonts they use.
+ * Drawing is what takes long; writing it (`pdfFromDraft`) with other pictures, or compressed or not,
+ * is quick, and what it compresses or reads it keeps, for the next time it is written.
+ */
+export interface PdfDraft {
+  pages: { width: number; height: number; commands: Uint8Array }[]
+  alphas: string[]
+  images: { href: string; picture: Picture }[]
+  fonts: Embedded[]
+  /** What was written once, kept: compressed (`true`) or not, the streams of each page, of each picture by the data URL embedded, and the fonts' objects. */
+  kept: Map<boolean, { pages: Map<number, [string, Uint8Array]>; pictures: Map<string, [string, Uint8Array]>; fonts?: (string | [string, Uint8Array])[] }>
+}
+
+/** These papers drawn for a PDF (every paper of the document, page by page, without any given), to write it once or several times. */
+export function pdfDraft(doc: Document, registry: Registry, paperIds?: string[], options: Pick<PdfOptions, 'fonts' | 'marks'> = {}): PdfDraft {
   const papers = papersOf(doc, paperIds)
   if (papers.length === 0) throw new Error('There is no paper to export. A paper sets the size and the scale of a printed sheet.')
-
   const given = (options.fonts ?? []).map((bytes): Embedded => ({ font: readTrueType(bytes), glyphs: [0], numbers: new Map([[0, 0]]), characters: [''] }))
   const resources: Resources = { alphas: [], images: [], imageByHref: new Map(), fonts: given }
-  const pages = papers.map((paper) => pageContent(doc, paper, registry, resources, options.marks))
+  const pages = span('pdf: pages', () =>
+    papers.map((paper) => {
+      const page = pageContent(doc, paper, registry, resources, options.marks)
+      return { width: page.width, height: page.height, commands: Uint8Array.from([...page.commands].map((char) => char.charCodeAt(0) & 0xff)) }
+    }),
+  )
+  return { pages, alphas: resources.alphas, images: resources.images, fonts: given, kept: new Map() }
+}
+
+/** A drawn PDF written as a file, with the pictures given in place of its own (`pictures`), compressed unless asked not to be. */
+export function pdfFromDraft(draft: PdfDraft, options: Pick<PdfOptions, 'pictures' | 'compress' | 'measured'> = {}): Uint8Array {
+  const compress = options.compress !== false
+  let kept = draft.kept.get(compress)
+  if (!kept) draft.kept.set(compress, (kept = { pages: new Map(), pictures: new Map() }))
+  /** A stream's dictionary and bytes: compressed, unless asked not to be, and the dictionary told how. */
+  const stream = (entries: string[], bytes: Uint8Array, parameters?: string): [string, Uint8Array] => {
+    const packed = compress ? span('pdf: compress', () => deflate(bytes)) : bytes
+    const filter = compress ? ['/Filter /FlateDecode', ...(parameters ? [`/DecodeParms ${parameters}`] : [])] : []
+    return [`<< ${[...entries, ...filter, `/Length ${packed.length}`].join(' ')} >>`, packed]
+  }
   // A given font none of whose glyphs was used is left out; the others take five objects each.
-  const used = given.flatMap((embedded, i) => (embedded.glyphs.length > 1 ? [{ embedded, name: `F${FONTS.length + i + 1}` }] : []))
-  const fonts = used.flatMap(({ embedded }, i) => embeddedFont(embedded, 3 + FONTS.length + 5 * i))
+  const used = draft.fonts.flatMap((embedded, i) => (embedded.glyphs.length > 1 ? [{ embedded, name: `F${FONTS.length + i + 1}` }] : []))
+  const fonts = (kept.fonts ??= used.flatMap(({ embedded }, i) => embeddedFont(embedded, 3 + FONTS.length + 5 * i, stream)))
+  const image = (href: string, picture: Picture): [string, Uint8Array] => {
+    const entries = ['/Type /XObject /Subtype /Image', `/Width ${picture.width} /Height ${picture.height}`, `/ColorSpace ${picture.channels === 1 ? '/DeviceGray' : '/DeviceRGB'} /BitsPerComponent 8`]
+    // A JPEG is compressed already, in its own way, which readers undo.
+    if (picture.jpeg) return [`<< ${entries.join(' ')} /Filter /DCTDecode /Length ${picture.bytes.length} >>`, picture.bytes]
+    let object = kept.pictures.get(href)
+    if (!object) {
+      object = compress ? stream(entries, predicted(picture.bytes, picture.width, picture.channels), `<< /Predictor 15 /Colors ${picture.channels} /BitsPerComponent 8 /Columns ${picture.width} >>`) : stream(entries, picture.bytes)
+      kept.pictures.set(href, object)
+    }
+    return object
+  }
 
   // Objects, in the order they are numbered: the catalog, the list of pages, the fonts, the
   // opacities, the pictures, then a page and its drawing commands for each paper.
-  const chunks: (string | Uint8Array)[] = []
+  const { pages, alphas, images } = draft
   const firstAlpha = 3 + FONTS.length + fonts.length
-  const firstImage = firstAlpha + resources.alphas.length
-  const firstPage = firstImage + resources.images.length
+  const firstImage = firstAlpha + alphas.length
+  const firstPage = firstImage + images.length
   const names = (prefix: string, first: number, count: number) => Array.from({ length: count }, (_, i) => `/${prefix}${i + 1} ${first + i} 0 R`).join(' ')
-  const shared = `<< /Font << ${[names('F', 3, FONTS.length), ...used.map(({ name }, i) => `/${name} ${3 + FONTS.length + 5 * i} 0 R`)].join(' ')} >> /ExtGState << ${names('GS', firstAlpha, resources.alphas.length)} >> /XObject << ${names('Im', firstImage, resources.images.length)} >> >>`
+  const shared = `<< /Font << ${[names('F', 3, FONTS.length), ...used.map(({ name }, i) => `/${name} ${3 + FONTS.length + 5 * i} 0 R`)].join(' ')} >> /ExtGState << ${names('GS', firstAlpha, alphas.length)} >> /XObject << ${names('Im', firstImage, images.length)} >> >>`
   const objects: (string | [string, Uint8Array])[] = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${firstPage + i * 2} 0 R`).join(' ')}] >>`,
     ...FONTS.map((name) => `<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`),
     ...fonts,
-    ...resources.alphas.map((key) => `<< /Type /ExtGState /ca ${key.split(' ')[0]} /CA ${key.split(' ')[1]} >>`),
-    ...resources.images.map((image): [string, Uint8Array] => [
-      `<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace ${image.channels === 1 ? '/DeviceGray' : '/DeviceRGB'} /BitsPerComponent 8${image.jpeg ? ' /Filter /DCTDecode' : ''} /Length ${image.bytes.length} >>`,
-      image.bytes,
-    ]),
+    ...alphas.map((key) => `<< /Type /ExtGState /ca ${key.split(' ')[0]} /CA ${key.split(' ')[1]} >>`),
+    ...images.map(({ href, picture }): [string, Uint8Array] => {
+      // The one given in its place, when it can be read; else the drawing's own.
+      const given = options.pictures?.get(href)
+      const instead = given ? readPicture(given) : null
+      const object = instead && given ? image(given, instead) : image(href, picture)
+      options.measured?.set(href, object[1].length)
+      return object
+    }),
     ...pages.flatMap((page, i): (string | [string, Uint8Array])[] => {
-      const commands = Uint8Array.from([...page.commands].map((char) => char.charCodeAt(0) & 0xff))
-      return [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(page.width)} ${n(page.height)}] /Resources ${shared} /Contents ${firstPage + i * 2 + 1} 0 R >>`, [`<< /Length ${commands.length} >>`, commands]]
+      let content = kept.pages.get(i)
+      if (!content) kept.pages.set(i, (content = stream([], page.commands)))
+      return [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(page.width)} ${n(page.height)}] /Resources ${shared} /Contents ${firstPage + i * 2 + 1} 0 R >>`, content]
     }),
   ]
 
+  const chunks: (string | Uint8Array)[] = []
   let length = 0
   const offsets: number[] = []
   const write = (part: string | Uint8Array) => {
@@ -446,7 +628,7 @@ const ascii = (text: string) => Uint8Array.from([...text].map((char) => char.cha
  * The objects of the embedded font, numbered from `first`: the font a page refers to, the glyphs
  * it is made of, their description, the font file cut down to them, and what each one stands for.
  */
-function embeddedFont({ font, glyphs, characters }: Embedded, first: number): (string | [string, Uint8Array])[] {
+function embeddedFont({ font, glyphs, characters }: Embedded, first: number, stream: (entries: string[], bytes: Uint8Array) => [string, Uint8Array]): (string | [string, Uint8Array])[] {
   const file = font.subset(glyphs.slice(1))
   // A subset is named after its glyphs, behind six capitals, so two different ones are not taken for each other.
   let hash = 0
@@ -471,7 +653,7 @@ function embeddedFont({ font, glyphs, characters }: Embedded, first: number): (s
     `<< /Type /Font /Subtype /Type0 /BaseFont /${name} /Encoding /Identity-H /DescendantFonts [${first + 1} 0 R] /ToUnicode ${first + 4} 0 R >>`,
     `<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${first + 2} 0 R /CIDToGIDMap /Identity /W [0 [${widths}]] >>`,
     `<< /Type /FontDescriptor /FontName /${name} /Flags 4 /FontBBox [${font.bbox.map(scale).join(' ')}] /ItalicAngle 0 /Ascent ${scale(font.ascent)} /Descent ${scale(font.descent)} /CapHeight ${scale(font.capHeight)} /StemV 80 /FontFile2 ${first + 3} 0 R >>`,
-    [`<< /Length ${file.length} /Length1 ${file.length} >>`, file],
-    [`<< /Length ${unicode.length} >>`, unicode],
+    stream([`/Length1 ${file.length}`], file),
+    stream([], unicode),
   ]
 }

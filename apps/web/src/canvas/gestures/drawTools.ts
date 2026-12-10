@@ -5,7 +5,7 @@ import { showPanel } from '../../dock'
 import { formatLength, formatNumber } from '../../units'
 import { gridStep } from '../../view'
 import { heldAxis, heldBySteps, lineEnd, snap, type Target } from '../aim'
-import { BOXES, CHAINED, DRAG_DISTANCE, DRAG_TIME, SAME_POINT, type DimensionChain, type GestureOf, type Keys } from '../gesture'
+import { BOXES, CHAINED, DRAG_DISTANCE, DRAG_TIME, SAME_POINT, SNAP_REACH, type DimensionChain, type GestureOf, type Keys } from '../gesture'
 import { get, reset, syncStep, type Canvas, type Move, type Press, type Release } from '../runtime'
 import { usePrefs } from '../../prefs'
 import { newFrame } from '../../perspective/seen'
@@ -18,9 +18,17 @@ import { arcNode, axisOf, constrain, currentStyle, paperFormats, polyline, shape
  * for its line (`offset`), and in a chain the next one starting from its second point and an arc one that it goes through (`arc`); and text.
  */
 
+/** How near, in pixels, a run of walls has to come back to its first point to close on it, before anything else nearby. */
+const CLOSE_REACH = 2 * SNAP_REACH
+
 /** Where the second point of the two-point shape being drawn goes, for the pointer where it is. */
 export function aim(c: Canvas, g: GestureOf<'draw'>, world: Vec2, e: Keys): Target {
   const { tool } = get()
+  // Back near where a run of walls started, the wall ends there and closes the run: on the first
+  // point clicked, whichever line the walls are drawn by (their middle or a face), not on a corner
+  // of the first wall's faces nor on a line carried on past it, which are as near and are not what
+  // closing a room means. Alt still lets the pointer go where it is.
+  if (tool === 'wall' && g.segments >= 2 && !e.altKey && dist(world, g.origin) * get().view.zoom < CLOSE_REACH) return { p: g.origin, marker: { p: g.origin, kind: 'point' } }
   // A lintel is held by Shift to steps of 15° from its start, as a turn is.
   if (tool === 'lintel' && e.shiftKey && !e.altKey && !heldAxis(g.start, world)) return heldBySteps(c, world, g.start, 15, [g.id]).target
   // Ortho holds the lines that are not chained as well: a dimension, an axis of the grid.

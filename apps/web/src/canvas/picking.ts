@@ -2,7 +2,7 @@ import { framedInCell, laidOutAmong, pictureExtent, type ElevationItem, type Ele
 import { registry } from '../extensions'
 import { usePrefs } from '../prefs'
 import { toWorld, visibleArea } from '../view'
-import { boxGrips, viewArrow } from './draw'
+import { boxGrips, viewArrow, viewKnob } from './draw'
 import { flipArrowAt, flipArrows, type FlipArrow } from './flips'
 import { END_POINT, FACE_MIN } from './gesture'
 import { get, type BoxFrame, type Canvas } from './runtime'
@@ -326,6 +326,23 @@ export function viewEdgeAt(c: Canvas, at: Vec2): { index: number; edge: [Vec2, V
 export function viewLineHandleAt(c: Canvas, at: Vec2): boolean {
   const { doc, selection, tool } = get()
   return tool === 'select' && selection.length === 1 && doc.nodes[selection[0]]?.type === 'elevation' && handleAt(c, at) >= 0
+}
+
+/**
+ * The one selected view whose line a knob turns (`viewKnob`): an elevation whose handles are shown,
+ * so on the plan it looks at and not locked, with the select tool.
+ */
+export function knobbedView(doc: Document, selection: string[], handles: Vec2[], tool: string): NodeOf<'elevation'> | null {
+  const node = selection.length === 1 ? doc.nodes[selection[0]] : undefined
+  return tool === 'select' && node?.type === 'elevation' && handles.length === 10 ? node : null
+}
+
+/** The selected view whose knob is under a point of the canvas, which a press turns about the middle of its line. */
+export function viewKnobAt(c: Canvas, at: Vec2): NodeOf<'elevation'> | null {
+  const { doc, selection, tool, view } = get()
+  const node = knobbedView(doc, selection, c.handles, tool)
+  const knob = node && viewKnob(node.a, node.b, view.zoom, onScreen)
+  return knob && dist(knob.knob, at) < 8 ? node : null
 }
 
 /** The handle of the one selected object under a point of the canvas, as its index, or -1. */

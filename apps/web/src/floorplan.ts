@@ -2,6 +2,7 @@ import { buildScene, boundsContainPoint, childrenOf, dist, layersOf, applyOps, m
 import { guarded, zoomToFit } from './actions'
 import { showPanel } from './dock'
 import { t } from './i18n'
+import { loadPdfjs } from './pdfjs'
 import { platform } from './platform'
 import { registry } from './extensions'
 import { apply, layerHere, select, setTool, useStore } from './store'
@@ -45,12 +46,7 @@ function blankCanvas(width: number, height: number, see = false): [HTMLCanvasEle
  * knows its paper size, so the guess assumes it was drawn at 1:100.
  */
 async function fromPdf(bytes: Uint8Array): Promise<Source | null> {
-  // Loaded on demand: the PDF library is larger than the rest of the app.
-  const pdfjs = await import('pdfjs-dist')
-  // Running the "worker" code on this thread avoids a separate worker file, which a desktop app
-  // loaded from disk cannot always start. Rendering one page is quick enough.
-  ;(globalThis as any).pdfjsWorker ??= await import('pdfjs-dist/build/pdf.worker.mjs')
-  const pdf = await pdfjs.getDocument({ data: bytes }).promise
+  const pdf = await (await loadPdfjs()).getDocument({ data: bytes }).promise
   let number = 1
   if (pdf.numPages > 1) {
     const answer = window.prompt(t('This PDF has {n} pages. Which one do you want to import?', { n: pdf.numPages }), '1')

@@ -63,7 +63,7 @@ describe('letters the standard PDF fonts lack', () => {
 
   it('prints them in the first given font that has them, embedding only the glyphs used', () => {
     const doc = sheet({ text: 'Plain' }, { text: '房间 Łódź', bold: true, align: 'center' })
-    const pdf = Buffer.from(toPDF(doc, registry, undefined, { fonts: [latin, chinese] })).toString('latin1')
+    const pdf = Buffer.from(toPDF(doc, registry, undefined, { fonts: [latin, chinese], compress: false })).toString('latin1')
     expect(pdf).toMatch(/\/F1 [\d.]+ Tf[^\n]*\(Plain\) Tj/)
     expect(pdf).toMatch(/\/BaseFont \/[A-Z]{6}\+NotoSans-Regular /)
     expect(pdf).toMatch(/\/BaseFont \/[A-Z]{6}\+NotoSansSC-Regular /)
@@ -75,10 +75,10 @@ describe('letters the standard PDF fonts lack', () => {
 
   it('leaves out a given font none of whose glyphs is used, and prints "?" with none given', () => {
     const doc = sheet({ text: 'Łódź' })
-    const pdf = Buffer.from(toPDF(doc, registry, undefined, { fonts: [latin, chinese] })).toString('latin1')
+    const pdf = Buffer.from(toPDF(doc, registry, undefined, { fonts: [latin, chinese], compress: false })).toString('latin1')
     expect(pdf).toContain('NotoSans-Regular')
     expect(pdf).not.toContain('NotoSansSC')
-    expect(Buffer.from(toPDF(doc, registry)).toString('latin1')).toContain('(?\\363d?) Tj')
+    expect(Buffer.from(toPDF(doc, registry, undefined, { compress: false })).toString('latin1')).toContain('(?\\363d?) Tj')
   })
 })
 

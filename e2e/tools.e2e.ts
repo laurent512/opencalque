@@ -109,6 +109,20 @@ test('closes a run of walls back to where it started with a double-click on its 
   expect(walls).toContainEqual(expect.objectContaining({ a: { x: 3000, y: 2000 }, b: { x: 0, y: 0 } }))
 })
 
+test('closes a run of walls on its first point when the pointer comes back near it, not on a corner of the first wall', async ({ page }) => {
+  const at = await blank(page)
+  await page.keyboard.press('w')
+  await click(page, at(0, 0))
+  await click(page, at(3000, 0))
+  await click(page, at(3000, 2000))
+  // Nearer the outer corner of the first wall's face than its first point, and still it closes there.
+  await page.mouse.move(at(0, -90).x, at(0, -90).y, { steps: 4 })
+  await click(page, at(0, -90))
+  const walls = (await saved(page)).filter((n) => n.type === 'wall')
+  expect(walls).toHaveLength(3)
+  expect(walls).toContainEqual(expect.objectContaining({ a: { x: 3000, y: 2000 }, b: { x: 0, y: 0 } }))
+})
+
 test('draws a rectangle by dragging and an ellipse by two clicks', async ({ page }) => {
   const at = await blank(page)
   await page.keyboard.press('r')
@@ -1627,6 +1641,28 @@ test('shows on the plan what a view sees, and sets its depth by the handle at it
   await page.mouse.up()
   expect((await saved(page)).find((n) => n.type === 'elevation')).toMatchObject({ depth: 500 })
   await expect(field(page, 'Depth')).toHaveValue('500')
+})
+
+test('turns a view’s line about its middle by its knob, and by its rotation typed in Properties', async ({ page }) => {
+  const at = await planWithElevation(page)
+  await objectRows(page).filter({ hasText: 'North' }).click()
+  // The knob stands below the middle of the line, (2000, 1100), on the side it is seen from, past its
+  // marker (250 mm) and 20 pixels more (`viewKnob`).
+  const [mx, my] = at(2000, 1100)
+  const zoom = (at(1000, 0)[0] - at(0, 0)[0]) / 1000
+  const off = Math.max(36, 250 * zoom + 4) + 20
+  await page.mouse.move(mx, my + off)
+  await page.mouse.down()
+  // Brought round to the left of the middle: a quarter turn clockwise, the line now running down.
+  await page.mouse.move(mx - off * 0.7, my + off * 0.7, { steps: 4 })
+  await page.mouse.move(mx - off, my, { steps: 4 })
+  await page.mouse.up()
+  expect((await saved(page)).find((n) => n.type === 'elevation')).toMatchObject({ a: { x: 2000, y: -900 }, b: { x: 2000, y: 3100 }, depth: 1000 })
+  await expect(field(page, 'Rotation')).toHaveValue('90')
+  // Typed, it turns about its middle again.
+  await field(page, 'Rotation').fill('180')
+  await field(page, 'Rotation').press('Enter')
+  expect((await saved(page)).find((n) => n.type === 'elevation')).toMatchObject({ a: { x: 4000, y: 1100 }, b: { x: 0, y: 1100 } })
 })
 
 test('keeps an elevation on its face when its depth is typed: its line moves', async ({ page }) => {
