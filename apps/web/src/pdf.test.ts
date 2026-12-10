@@ -233,7 +233,8 @@ describe('PDF size', () => {
     expect(light.length).toBeLessThan(whole.length)
   })
 
-  it('writes a drawn PDF again with other pictures, the same as one drawn anew', () => {
+  // Eight PDFs of a sheet with a 3D view: over vitest's 5 s on CI's machines.
+  it('writes a drawn PDF again with other pictures, the same as one drawn anew', { timeout: 30_000 }, () => {
     const [picture] = pdfPictures(viewed, registry, ['a3']).sort((a, b) => b.width - a.width)
     const smaller = new Map([[picture.href, `data:image/jpeg;base64,${jpeg}`]])
     const draft = pdfDraft(viewed, registry, ['a3'])
