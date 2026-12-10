@@ -224,17 +224,25 @@ describe('the door of the desktop app', () => {
 
 describe('what starts the server of the desktop app', () => {
   const exe = 'C:/Program Files/OpenCalque/OpenCalque.exe'
+  const on = { platform: 'win32', version: '2.20.0' }
   it('is the app itself once installed, and takes no script', () => {
-    expect(agentCommand({ exe, packaged: true, appPath: 'x', env: {} })).toEqual({ command: exe, args: ['--mcp'] })
+    expect(agentCommand({ exe, packaged: true, appPath: 'x', env: {}, ...on })).toEqual({ command: exe, args: ['--mcp'] })
   })
 
   it('is what the person started, not the copy a portable app or an AppImage runs from', () => {
-    expect(agentCommand({ exe: 'C:/Temp/unpacked.exe', packaged: true, appPath: 'x', env: { PORTABLE_EXECUTABLE_FILE: 'D:/OpenCalque.exe' } }).command).toBe('D:/OpenCalque.exe')
-    expect(agentCommand({ exe: '/tmp/.mount_x/opencalque', packaged: true, appPath: 'x', env: { APPIMAGE: '/home/me/OpenCalque.AppImage' } }).command).toBe('/home/me/OpenCalque.AppImage')
+    expect(agentCommand({ exe: 'C:/Temp/unpacked.exe', packaged: true, appPath: 'x', env: { PORTABLE_EXECUTABLE_FILE: 'D:/OpenCalque.exe' }, ...on }).command).toBe('D:/OpenCalque.exe')
+    expect(agentCommand({ exe: '/tmp/.mount_x/opencalque', packaged: true, appPath: 'x', env: { APPIMAGE: '/home/me/OpenCalque.AppImage' }, platform: 'linux', version: '2.20.0' }).command).toBe('/home/me/OpenCalque.AppImage')
   })
 
   it('names the app to Electron when run from a checkout', () => {
-    expect(agentCommand({ exe: 'electron', packaged: false, appPath: 'apps/desktop', env: {} })).toEqual({ command: 'electron', args: ['apps/desktop', '--mcp'] })
+    expect(agentCommand({ exe: 'electron', packaged: false, appPath: 'apps/desktop', env: {}, ...on })).toEqual({ command: 'electron', args: ['apps/desktop', '--mcp'] })
+  })
+
+  // The program of a Mac app is killed as it registers with the system when it cannot reach the
+  // window server, as from a sandboxed agent, before any of its code runs (#101).
+  it('is the npm package of the same version on macOS, never the app', () => {
+    const mac = agentCommand({ exe: '/Applications/OpenCalque.app/Contents/MacOS/OpenCalque', packaged: true, appPath: 'x', env: {}, platform: 'darwin', version: '2.20.0' })
+    expect(mac).toEqual({ command: 'npx', args: ['-y', 'opencalque@2.20.0', 'mcp', '--live'], node: true })
   })
 })
 

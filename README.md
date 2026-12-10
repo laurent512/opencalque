@@ -92,11 +92,13 @@ A batch is all-or-nothing and every result is validated, so a script or a model 
 
 OpenCalque serves drawings to an agent over [MCP](https://modelcontextprotocol.io), with the tools the assistant uses: edit with operations, read, measure, check what came out wrong, and look at a picture of the result. A model with no tools can read [opencalque.com/llms.txt](https://opencalque.com/llms.txt).
 
-**The drawing open in the desktop app**: turn on *Let agents on this computer work on the open drawing* under Preferences › AI, which gives the command to run once with the real path of your app. With Claude Code:
+**The drawing open in the desktop app**: turn on *Let agents on this computer work on the open drawing* under Preferences › AI, which gives the command to run once with the real path of your app, for Claude Code and for Codex. With Claude Code on Windows:
 
 ```sh
 claude mcp add opencalque-live -- "C:\Users\you\AppData\Local\Programs\OpenCalque\OpenCalque.exe" --mcp
 ```
+
+On macOS the app cannot be its own MCP server (macOS stops it when an agent's sandbox keeps it from the window server), so the command runs the npm package of the app's version instead, which needs Node 22 or later (`npx -y opencalque@<version> mcp --live`).
 
 **Drawings on disk**, with Node 22 or later:
 
@@ -104,7 +106,7 @@ claude mcp add opencalque-live -- "C:\Users\you\AppData\Local\Programs\OpenCalqu
 claude mcp add opencalque -- npx -y opencalque mcp
 ```
 
-For any other MCP client (Claude Desktop, Cursor, VS Code, Gemini CLI…), the command is the app with `--mcp`, or `npx` with `-y opencalque mcp`. Give the agent absolute paths. Edits to the open drawing appear on the canvas and are undone with `Ctrl+Z`; edits to a file are written at once, so do not have the app and an agent work on the same file ([more](docs/FORMAT.md#agents-a-file-or-the-open-drawing)). While it is on, the desktop app listens on this computer only, behind a token kept in `.opencalque/bridge.json` in your home folder: turn it off when you are not using it.
+For any other MCP client (Claude Desktop, Cursor, VS Code, Gemini CLI…), the command is the app with `--mcp` (on macOS, `npx` with `-y opencalque mcp --live`), or `npx` with `-y opencalque mcp`. Give the agent absolute paths. Edits to the open drawing appear on the canvas and are undone with `Ctrl+Z`; edits to a file are written at once, so do not have the app and an agent work on the same file ([more](docs/FORMAT.md#agents-a-file-or-the-open-drawing)). While it is on, the desktop app listens on this computer only, behind a token kept in `.opencalque/bridge.json` in your home folder: turn it off when you are not using it.
 
 ## The assistant and your data
 

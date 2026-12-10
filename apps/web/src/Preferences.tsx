@@ -210,11 +210,13 @@ const shellWord = (word: string) => (/^[\w./:=-]+$/.test(word) ? word : `"${word
 /** Agents outside the app: whether they may work on the open drawing, and how to connect one. */
 function AgentSettings() {
   const agentBridge = usePrefs((p) => p.agentBridge)
-  const [connect, setConnect] = useState('')
+  const [server, setServer] = useState<{ line: string; node?: boolean }>()
   useEffect(() => {
-    void platform.agentBridge?.command().then(({ command, args }) => setConnect(`claude mcp add opencalque-live -- ${[command, ...args].map(shellWord).join(' ')}`))
+    void platform.agentBridge?.command().then(({ command, args, node }) => setServer({ line: [command, ...args].map(shellWord).join(' '), node }))
   }, [])
-  const copy = () => void navigator.clipboard.writeText(connect).then(() => toast(t('Copied to the clipboard')))
+  // The same server for each agent, added the way that agent adds one.
+  const connect = server ? ['claude', 'codex'].map((agent) => `${agent} mcp add opencalque-live -- ${server.line}`) : []
+  const copy = (line: string) => void navigator.clipboard.writeText(line).then(() => toast(t('Copied to the clipboard')))
   return (
     <>
       <Toggle
@@ -229,15 +231,16 @@ function AgentSettings() {
         }
       />
       <div className="pref-item">
-        <p className="hint">{t('To connect Claude Code, run this once in a terminal:')}</p>
-        {connect && (
-          <div className="pref-command">
-            <code>{connect}</code>
-            <button className="text-button" onClick={copy}>
+        <p className="hint">{t('To connect Claude Code or Codex, run its line once in a terminal:')}</p>
+        {connect.map((line) => (
+          <div key={line} className="pref-command">
+            <code>{line}</code>
+            <button className="text-button" onClick={() => copy(line)}>
               {t('Copy')}
             </button>
           </div>
-        )}
+        ))}
+        {server?.node && <p className="hint">{t('This needs Node.js 22 or later on this computer.')}</p>}
         <p className="hint">
           <a href={`${REPOSITORY}#ai-agents`} target="_blank" rel="noreferrer">
             {t('Other agents, and working on files')}

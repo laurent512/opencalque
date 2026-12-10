@@ -133,8 +133,8 @@ export interface BridgeResult {
 export interface AgentBridge {
   /** Opens or closes it. */
   set(on: boolean): void
-  /** What an agent runs to come in: the app itself, as an MCP server. */
-  command(): Promise<{ command: string; args: string[] }>
+  /** What an agent runs to come in: the app itself as an MCP server, or on macOS the npm package's (`node`: it needs Node.js). */
+  command(): Promise<{ command: string; args: string[]; node?: boolean }>
   /** Hears what agents ask for and answers. */
   onCall(listener: (name: string, input: unknown) => Promise<BridgeResult>): void
 }

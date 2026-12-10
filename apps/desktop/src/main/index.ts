@@ -521,7 +521,7 @@ app.whenReady().then(() => {
 
   // Agents on this computer, while the person lets them (bridge.ts): what they ask runs in the window.
   ipcMain.on('bridge:set', (event, on: boolean) => void setBridge(on, event.sender))
-  ipcMain.handle('bridge:command', () => agentCommand({ exe: process.execPath, packaged: app.isPackaged, appPath: app.getAppPath(), env: process.env }))
+  ipcMain.handle('bridge:command', () => agentCommand({ exe: process.execPath, packaged: app.isPackaged, appPath: app.getAppPath(), env: process.env, platform: process.platform, version: app.getVersion() }))
   ipcMain.on('bridge:result', (_, id: number, result: unknown) => {
     bridgeCalls.get(id)?.(result)
     bridgeCalls.delete(id)

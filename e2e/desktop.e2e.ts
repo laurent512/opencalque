@@ -248,9 +248,12 @@ test('desktop: the app gives the command that makes it a server, and that comman
 
     // Exactly what Preferences shows, as a terminal would split it.
     await openAiPreferences(page)
-    const code = page.locator('.pref-command code')
-    await expect(code).toHaveText(/^claude mcp add opencalque-live -- /)
-    const shown = (await code.textContent())!
+    const lines = page.locator('.pref-command code')
+    await expect(lines).toHaveCount(2)
+    await expect(lines.first()).toHaveText(/^claude mcp add opencalque-live -- /)
+    const shown = (await lines.first().textContent())!
+    // Codex is given the same server.
+    await expect(lines.last()).toHaveText(`codex mcp add opencalque-live -- ${shown.split(' -- ')[1]}`)
     const words = [...shown.split(' -- ')[1].matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2])
     expect(words.at(-1)).toBe('--mcp')
 

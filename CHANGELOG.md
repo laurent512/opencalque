@@ -4,6 +4,14 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Improved
+- Preferences › AI gives the command to connect Codex, as well as Claude Code.
+
+### Fixed
+- On macOS, connecting Claude Code or Codex to the open drawing no longer crashes: Preferences › AI gives a command that runs the server through Node.js 22 or later instead of the app itself.
+
 ## 2.20.0 — 2026-12-10
 
 ### New

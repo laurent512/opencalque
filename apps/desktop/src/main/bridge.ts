@@ -16,12 +16,25 @@ import { dirname, join } from 'node:path'
 /** Where the app says how to reach it, and the CLI looks: the same for an installed app and a checkout. */
 export const BRIDGE_FILE = process.env.OPENCALQUE_BRIDGE_FILE ?? join(homedir(), '.opencalque', 'bridge.json')
 
+/** What an agent runs to come in, and whether it needs Node.js on the computer. */
+export interface AgentCommand {
+  command: string
+  args: string[]
+  node?: boolean
+}
+
 /**
  * What runs the MCP server of this app, for the person to give their agent. A portable app and an
  * AppImage run from a copy that goes away: the environment says where the file the person started
  * is. Run from a checkout, Electron must be told which app it is.
+ *
+ * Not on macOS, where the program of an app bundle registers with the system as an app before any
+ * of its code runs, and is killed (SIGABRT in `_RegisterApplication`) when it cannot reach the
+ * window server, as from a sandboxed agent (#101). There the agent runs the npm package's server of
+ * the same version, plain Node, whose tools are the app's.
  */
-export function agentCommand({ exe, packaged, appPath, env }: { exe: string; packaged: boolean; appPath: string; env: Record<string, string | undefined> }): { command: string; args: string[] } {
+export function agentCommand({ exe, packaged, appPath, env, platform, version }: { exe: string; packaged: boolean; appPath: string; env: Record<string, string | undefined>; platform: string; version: string }): AgentCommand {
+  if (platform === 'darwin') return { command: 'npx', args: ['-y', `opencalque@${version}`, 'mcp', '--live'], node: true }
   return { command: env.PORTABLE_EXECUTABLE_FILE ?? env.APPIMAGE ?? exe, args: packaged ? ['--mcp'] : [appPath, '--mcp'] }
 }
 
