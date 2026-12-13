@@ -92,6 +92,44 @@ describe('the area round a point, among many lines', () => {
     // A small one, found quick.
     expect(find(at(50, 50), true)).toMatchObject({ area: expect.closeTo(10_000, -1) })
   })
+
+  it('says to look further from the first window too, which zoomed out can hold the whole plan', () => {
+    // Issue #104: the first window round the pointer was made one whatever it held, and the editor stopped.
+    const many = Array.from({ length: QUICK_FILL_POINTS / 2 + 10 }, (_, i) => line([1000 + (i % 100) * 20, 1000 + Math.floor(i / 100) * 20], [1010 + (i % 100) * 20, 1000 + Math.floor(i / 100) * 20]))
+    const find = areaFinder([...square, ...many], 2, 1_000_000)
+    expect(find(at(50_000, 50_000), true)).toBe('further')
+    expect(find(at(50_000, 50_000))).toMatchObject({ area: expect.closeTo(1e10, -5) })
+  })
+
+  it('finds an area among curves of many points in a moment, when the gap is large beside their turns', () => {
+    // Issue #104: 300 wavy lines of 200 points each, which thickened all at once took seconds, and
+    // minutes on a plan imported from DXF.
+    const wavy = Array.from({ length: 300 }, (_, k): Primitive => ({ kind: 'path', points: Array.from({ length: 200 }, (_, i) => at((k % 20) * 600 + i * 2, Math.floor(k / 20) * 600 + (i % 2) * 5 + 200)) }))
+    const room: Primitive = { kind: 'path', closed: true, points: [at(-1000, -1000), at(13_000, -1000), at(13_000, 13_000), at(-1000, 13_000)] }
+    const started = performance.now()
+    const found = finder([room, ...wavy], 150, 3000)(at(-500, -500))!
+    expect(performance.now() - started).toBeLessThan(3000)
+    // The room less the wavy lines, each a band about 700 by 300 once grown by the gap and shrunk back.
+    expect(found.area).toBeGreaterThan(1.9e8)
+    expect(found.area).toBeLessThan(1.96e8)
+  })
+
+  it('closes an area with a curve of many points as with one of few', () => {
+    // A half circle of 2000 points closed by its diameter, and a whole circle inside a box.
+    const half: Primitive = { kind: 'path', points: Array.from({ length: 2000 }, (_, i) => at(1000 * Math.cos((Math.PI * i) / 1999), -1000 * Math.sin((Math.PI * i) / 1999))) }
+    expect(finder([half, line([-1000, 0], [1000, 0])], 2)(at(0, -500))!.area).toBeCloseTo((Math.PI * 1e6) / 2, -3)
+    const circle: Primitive = { kind: 'path', closed: true, points: Array.from({ length: 2000 }, (_, i) => at(3000 + 1000 * Math.cos((2 * Math.PI * i) / 2000), 3000 + 1000 * Math.sin((2 * Math.PI * i) / 2000))) }
+    const find = finder([circle, box(0, 0, 6000, 6000)], 2)
+    expect(find(at(3000, 3000))!.area).toBeCloseTo(Math.PI * 1e6, -3)
+    expect(find(at(500, 500))!.area).toBeCloseTo(36e6 - Math.PI * 1e6, -3)
+  })
+
+  it('takes a line of more points than a call takes arguments', () => {
+    // A line imported from DXF can hold 150 000 points: its box was found by spreading them into Math.min.
+    const long: Primitive = { kind: 'path', points: Array.from({ length: 150_000 }, (_, i) => at(i / 15, 0)) }
+    // The area looked for far from it, so that it is not thickened.
+    expect(areaFinder([long, box(0, 50_000, 1000, 1000)], 2)(at(500, 50_500))).toMatchObject({ area: expect.closeTo(1e6, -1) })
+  })
 })
 
 describe('an outline with holes as one ring', () => {
