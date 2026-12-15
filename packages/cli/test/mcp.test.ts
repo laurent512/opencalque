@@ -246,7 +246,9 @@ describe('what starts the server of the desktop app', () => {
   })
 })
 
-describe('the command line', () => {
+// Each call starts the command line afresh, compiled from its sources by tsx: a second or two each,
+// more on a busy or slow machine (Windows on CI), so a test of several calls takes more than 5 s.
+describe('the command line', { timeout: 30_000 }, () => {
   const plan = () => {
     const file = join(folder, `cli-${Math.random().toString(36).slice(2)}.opencalque`)
     writeFileSync(file, serializeDocument(createDocument('Plan')))
