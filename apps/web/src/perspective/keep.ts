@@ -1,9 +1,11 @@
-import { cameraSun, lookedAt, massing, newId, rootOf, viewLayers, type Camera, type Document, type Op, type Solid } from '@opencalque/core'
+import { cameraSun, groundOf, levelsShown, lookedAt, newId, raisedStoreys, rootOf, viewLayers, type Camera, type Document, type Op, type Solid } from '@opencalque/core'
 import { registry } from '../extensions'
 import { t } from '../i18n'
 import { usePrefs } from '../prefs'
 import { keep, useStore } from '../store'
 import { frameShown, type Look } from './seen'
+import { floorSheets } from './sheets'
+import { drawnOf, levelsLeftOut, plansOf, storeysIn3d } from './storeys'
 
 /*
  * The picture each 3D view keeps of itself in the drawing (`picture` on its viewpoint, an asset):
@@ -19,14 +21,18 @@ const KEPT_SIDE = 1600
  * its frame (`r`, its width over its height): drawn `sharp` times as large, then made smaller, for
  * smooth lines (twice for a picture saved or copied; once for the one kept, made at each save).
  */
-export async function viewPicture(doc: Document, camera: Camera, look: Look, r: number, longSide: number, sharp = 2, solids = seenBy(doc, camera)): Promise<{ blob: Blob; width: number; height: number }> {
-  if (!solids) throw new Error(t('The picture could not be made.'))
+export async function viewPicture(doc: Document, camera: Camera, look: Look, r: number, longSide: number, sharp = 2, seen = seenBy(doc, camera)): Promise<{ blob: Blob; width: number; height: number }> {
+  if (!seen) throw new Error(t('The picture could not be made.'))
+  // The plans it lays flat (`plans`), painted before the renderer is made.
+  const sheets = await floorSheets(doc, camera)
   const { PerspectiveView: View } = await import('./render')
   const [width, height] = r >= 1 ? [longSide, Math.round(longSide / r)] : [Math.round(longSide * r), longSide]
   const big = document.createElement('canvas')
   const view = new View(big)
   try {
-    view.setSolids(solids)
+    // The ground round the plans too: they lie over their floors alone (`floorOutlines`).
+    view.setSolids(seen.solids, true, undefined, seen.fades, seen.ground)
+    view.setSheets(sheets)
     view.setSun(cameraSun(doc, camera))
     view.render(camera, look, width * sharp, height * sharp, sharp)
     const out = document.createElement('canvas')
@@ -45,10 +51,19 @@ export async function viewPicture(doc: Document, camera: Camera, look: Look, r: 
   }
 }
 
-/** What a viewpoint sees: the plan it looks at raised to its heights; none when it looks at no page. */
-function seenBy(doc: Document, camera: Camera): Solid[] | null {
+/**
+ * What a viewpoint sees: the plan it looks at raised to its heights, less what its Visibility
+ * modifiers leave out, with how opaque it draws the levels it sees through (`drawnOf`), and how high
+ * the ground is under it (`groundOf`); none when it looks at no page.
+ */
+function seenBy(doc: Document, camera: Camera): { solids: Solid[]; fades: Map<Solid, number>; ground: number } | null {
   const page = rootOf(doc, lookedAt(doc, camera))
-  return page ? massing(doc, page.id, registry, [camera.a], camera.a, viewLayers(camera)) : null
+  if (!page) return null
+  const gap = levelsShown(camera).spread
+  const storeys = raisedStoreys(doc, page.id, registry, [camera.a], camera.a, viewLayers(camera), levelsLeftOut(doc, camera), gap)
+  const { hidden, fades } = drawnOf(doc, storeys, storeysIn3d(doc, camera))
+  const solids = storeys.flatMap((storey) => storey.solids).filter((solid) => !hidden.has(solid))
+  return { solids, fades, ground: groundOf(doc, page.id, storeys, gap, (solid) => !hidden.has(solid)) }
 }
 
 /** A blob's bytes in base64, as assets keep them. */
@@ -58,6 +73,11 @@ async function base64(blob: Blob): Promise<string> {
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
   return btoa(text)
 }
+
+/** A number for each state of the drawing: a view that lays its plans flat draws whatever is drawn on them, which its solids do not say. */
+const stamps = new WeakMap<object, number>()
+let lastStamp = 0
+const stampOf = (nodes: object): number => stamps.get(nodes) ?? (stamps.set(nodes, ++lastStamp), lastStamp)
 
 /** The state of the drawing the pictures were last made for, and in what look: nothing to make again while it is the same. */
 let keptFor: { nodes: Document['nodes']; look: Look } | null = null
@@ -81,10 +101,10 @@ export async function keepViewPictures(): Promise<void> {
   for (const camera of cameras) {
     const frame = frameShown(doc, camera)
     const framed = camera.frame ? {} : { frame }
-    const solids = seenBy(doc, camera)
-    if (!solids) continue
+    const seen = seenBy(doc, camera)
+    if (!seen) continue
     const r = frame.width / frame.height
-    const of = JSON.stringify([camera.a, camera.b, camera.fov, camera.eyeHeight, camera.pitch, Math.round(r * 1000), look, cameraSun(doc, camera), solids])
+    const of = JSON.stringify([camera.a, camera.b, camera.fov, camera.eyeHeight, camera.pitch, Math.round(r * 1000), look, cameraSun(doc, camera), seen.solids, seen.ground, [...seen.fades.values()], plansOf(storeysIn3d(doc, camera)).size > 0 ? stampOf(doc.nodes) : null])
     // Seeing what it saw when its picture was made, as it saw it: the picture it keeps is right.
     if (camera.picture && doc.assets?.[camera.picture] && madeOf.get(camera.picture) === of) {
       if (!camera.frame) ops.push({ op: 'update_node', id: camera.id, patch: framed })
@@ -92,7 +112,7 @@ export async function keepViewPictures(): Promise<void> {
     }
     let made: Awaited<ReturnType<typeof viewPicture>>
     try {
-      made = await viewPicture(doc, camera, look, r, KEPT_SIDE, 1, solids)
+      made = await viewPicture(doc, camera, look, r, KEPT_SIDE, 1, seen)
     } catch {
       continue
     }

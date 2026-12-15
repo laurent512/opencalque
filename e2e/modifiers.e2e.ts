@@ -1,0 +1,99 @@
+import { expect, test } from '@playwright/test'
+import { choose, drawing, failOnErrors, openEditor, recordSaves, startWith } from './support'
+
+/*
+ * The modifiers of an object in Properties (ARCHITECTURE, "The building", and `ModifierStack`): each
+ * folds under its name, one open at a time, and is dragged by its name to another place, as the rows
+ * of Structure are, a view's own (layers, levels) as any other.
+ */
+failOnErrors()
+
+const crop = { type: 'crop', frame: { x: 0, y: 0 }, params: { width: 500, height: 500 } }
+const repeat = { type: 'array', frame: { x: 0, y: 0 }, params: { dx: 1200, dy: 1200 } }
+const box = drawing({
+  box: { id: 'box', type: 'rect', parent: 'page_1', layer: 'layer_1', order: 'a0', name: 'Box', x: 0, y: 0, width: 1000, height: 1000, modifiers: [crop, repeat] },
+  c: { id: 'c', type: 'camera', parent: 'page_1', layer: 'layer_1', order: 'a1', name: 'Viewpoint 1', a: { x: 500, y: 5000 }, b: { x: 500, y: 2000 }, modifiers: [{ type: 'level', params: {} }, { type: 'layers', params: { layers: {} } }] },
+})
+
+test('the modifiers fold one at a time, and one is dragged by its name to another place', async ({ page }) => {
+  await recordSaves(page)
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'box.opencalque', box)
+  await page.locator('[data-panel="objects"] .row').filter({ hasText: 'Box' }).click()
+  const properties = page.locator('[data-panel="properties"]')
+  const fold = (name: string) => properties.getByRole('button', { name, exact: true })
+  const names = properties.locator('.modifier-name')
+  await expect(names).toHaveText(['Crop', 'Repeat'])
+  // The first open, to begin with; opening another closes it.
+  await expect(fold('Crop')).toHaveAttribute('aria-expanded', 'true')
+  await expect(fold('Repeat')).toHaveAttribute('aria-expanded', 'false')
+  await fold('Repeat').click()
+  await expect(fold('Repeat')).toHaveAttribute('aria-expanded', 'true')
+  await expect(fold('Crop')).toHaveAttribute('aria-expanded', 'false')
+  // Repeat dragged by its name over Crop's upper half: it goes first, still open.
+  const crops = properties.locator('.modifier', { has: page.getByRole('button', { name: 'Crop', exact: true }) })
+  await fold('Repeat').dragTo(crops, { targetPosition: { x: 60, y: 4 } })
+  await expect(names).toHaveText(['Repeat', 'Crop'])
+  await expect(fold('Repeat')).toHaveAttribute('aria-expanded', 'true')
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
+  const doc = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
+  expect(doc.nodes.box.modifiers.map((m: { type: string }) => m.type)).toEqual(['array', 'crop'])
+})
+
+test('the modifiers of a view are dragged too: its Layers above its Visibility', async ({ page }) => {
+  await recordSaves(page)
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'box.opencalque', box)
+  await page.locator('[data-panel="objects"] .row').filter({ hasText: 'Viewpoint 1' }).click()
+  const properties = page.locator('[data-panel="properties"]')
+  const names = properties.locator('.modifier-name')
+  await expect(names).toHaveText(['Visibility', 'Layers'])
+  const visibility = properties.locator('.modifier', { has: page.getByRole('button', { name: 'Visibility', exact: true }) })
+  await visibility.scrollIntoViewIfNeeded()
+  await properties.getByRole('button', { name: 'Layers', exact: true }).dragTo(visibility, { targetPosition: { x: 60, y: 4 } })
+  await expect(names).toHaveText(['Layers', 'Visibility'])
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
+  const doc = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
+  expect(doc.nodes.c.modifiers.map((m: { type: string }) => m.type)).toEqual(['layers', 'level'])
+})
+
+test('dragging a modifier shows no scrollbar of another panel', async ({ page }) => {
+  // Structure long enough to scroll, and scrolled: its scrollbar is the one that came up.
+  const nodes: Record<string, unknown> = { box: { id: 'box', type: 'rect', parent: 'page_1', layer: 'layer_1', order: 'b0', name: 'Box', x: 0, y: 0, width: 1000, height: 1000, modifiers: [crop, repeat] } }
+  for (let i = 0; i < 60; i++) nodes[`r${i}`] = { id: `r${i}`, type: 'rect', parent: 'page_1', layer: 'layer_1', order: 'a' + '123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'[i], name: `Rect ${i}`, x: 2000 + i * 10, y: 0, width: 100, height: 100 }
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'many.opencalque', drawing(nodes))
+  const rows = page.locator('[data-panel="objects"] .row')
+  await rows.filter({ hasText: 'Box' }).first().click()
+  await rows.first().hover()
+  await page.mouse.wheel(0, 200)
+  const properties = page.locator('[data-panel="properties"]')
+  const repeatName = properties.getByRole('button', { name: 'Repeat', exact: true })
+  await repeatName.scrollIntoViewIfNeeded()
+  await repeatName.hover()
+  // Its scrollbar gone once the pointer has left it.
+  await expect(page.locator('.scroll-thumb.awake')).toHaveCount(0)
+  const from = (await repeatName.boundingBox())!
+  const to = (await properties.getByRole('button', { name: 'Crop', exact: true }).boundingBox())!
+  // Whether a scrollbar comes up at any moment of the drag: it showed for a second, then went.
+  await page.evaluate(() => {
+    ;(window as any).woke = false
+    const watch = new MutationObserver(() => {
+      if (document.querySelector('.scroll-thumb.awake')) (window as any).woke = true
+    })
+    for (const thumb of document.querySelectorAll('.scroll-thumb')) watch.observe(thumb, { attributes: true, attributeFilter: ['class'] })
+  })
+  await page.mouse.move(from.x + 20, from.y + 8)
+  await page.mouse.down()
+  for (let i = 1; i <= 8; i++) await page.mouse.move(from.x + 20, from.y + 8 - ((from.y + 8 - (to.y + 3)) * i) / 8)
+  await expect(page.locator('.modifier.dragged')).toHaveCount(1)
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => (window as any).woke)).toBe(false)
+  await page.mouse.up()
+  await expect(properties.locator('.modifier-name')).toHaveText(['Repeat', 'Crop'])
+})

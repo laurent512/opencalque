@@ -1,12 +1,19 @@
 import { sceneOf } from '../scenes'
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { Lock } from 'lucide-react'
-import { buildScene, cameraSun, coveredInScene, fovOf, hitTest, isLocked, isVisible, leavesOf, lookAround, moveOps, solidAt, span, stepAside, wallFollowOps, type Asset, type Camera, type Document } from '@opencalque/core'
+import { Box, Lock } from 'lucide-react'
+import { buildScene, cameraSun, coveredInScene, fovOf, groundOf, hitTest, isLocked, isVisible, leavesOf, levelsShown, lookedAt, moveOps, rootOf, solidAt, span, wallFollowOps, type Asset, type Camera, type Document, type Op } from '@opencalque/core'
 import { t } from '../i18n'
 import { usePrefs } from '../prefs'
-import { commit, preview, select, useStore } from '../store'
+import { apply, commit, preview, select, useStore } from '../store'
 import { goIntoView } from '../navigation'
-import type { PerspectiveView } from './render'
+import type { PerspectiveView, Sheet } from './render'
+import { floorSheets, sheetSlabs } from './sheets'
+import { drawnOf, plansOf, storeysIn3d, storeysKey } from './storeys'
+import { boxOf, cameraFor, depthOf, orbited, panned, pivotOf, pointAt, zoomedAt, type Point3 } from './eye'
+import { cameraPatch, Carried, useWalking, viewpointEye, WalkEdge, WalkingBar } from './walking'
+import { NavBar, useDrag } from './NavBar'
+import { seeIn3D } from '../actions/stage3d'
+import { useNextFrame } from './nextFrame'
 import { camerasOf, framesOf, later, planMoved, useSeen, type Frame, type Look } from './seen'
 import { viewPainted, viewPictures } from '../canvas/draw'
 import { nameBox } from '../canvas/ElevationLabels'
@@ -28,10 +35,8 @@ import { draggedOps, dropOnMosaics, holderSelected, mosaicOf, pressTakes, worldA
  * the pointer.
  */
 
-/** How far ahead what follows the pointer is, when the view is dragged to move where it stands, in mm: across a room. */
-const GRAB_DEPTH = 3000
-/** How far a turn of the wheel walks, in mm for each pixel it scrolls (a notch is about 100: 25 cm), how much it changes the lens with Ctrl, and how long it is still before its turns are one step of undo, in ms. */
-const WALK_PER_PIXEL = 2.5
+/** How far a turn of the wheel walks, as a share of how far the eye is from what it shows, for each pixel it scrolls (a notch is about 100), how much it changes the lens with Ctrl, and how long it is still before its turns are one step of undo, in ms. */
+const WALK_PER_PIXEL = 0.0015
 const LENS_PER_PIXEL = 0.002
 const WHEEL_PAUSE = 400
 /**
@@ -49,6 +54,11 @@ const MOST_PIXELS = 3200
 const NARROWEST = 500
 /** How far the pointer may go, in pixels, for a press and release to be a click rather than a drag. */
 const CLICK = 4
+/** How far a click on Zoom in or Zoom out walks, as a share of how far the eye is from what it shows. */
+const ZOOM_STEP = 0.25
+/** How many degrees a pixel of a drag turns round what is in the middle of the view, across and up. */
+const ORBIT_ACROSS = 0.4
+const ORBIT_UP = 0.25
 
 /** Where a frame is taken to be sized: its corners and the middles of its sides, by the compass. */
 type Grip = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
@@ -212,7 +222,17 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
   // Drawn again only in sight, large enough, and with the plan still: while it is zoomed or panned,
   // nothing heavy is done, and the last picture is stretched.
   const shown = !props.off && !small && props.settled
-  const seen = useSeen(camera, shown)
+  const raised = useSeen(camera, shown)
+  // What its Visibility modifiers leave out of what it raised, and how opaque it draws the levels it
+  // sees through (`drawnOf`), as the page's 3D does: the same while what is drawn is.
+  const storeys = useMemo(() => (raised ? storeysIn3d(raised.doc, camera) : []), [raised?.doc, camera])
+  const drawnKey = storeysKey(storeys)
+  const laid = [...plansOf(storeys)].join(' ')
+  const seen = useMemo(() => {
+    if (!raised) return null
+    const { hidden, fades } = drawnOf(raised.doc, raised.storeys, storeys)
+    return { ...raised, solids: hidden.size === 0 ? raised.solids : raised.solids.filter((solid) => !hidden.has(solid)), fades, hidden }
+  }, [raised, drawnKey])
   const canvas = useRef<HTMLCanvasElement>(null)
   const drawer = useRef<PerspectiveView | null>(null)
   const [ready, setReady] = useState(false)
@@ -286,19 +306,56 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
   // Its slabs built, only while it is shown: never in the middle of a zoom, and not again for the same.
   // The first time, its shaders are then compiled beside the page before it is drawn (`prepare`).
   const given = useRef<unknown>(null)
+  // The plans it lays flat on their floors (`plans`), painted again only when what it raised is.
+  const [sheets, setSheets] = useState<Sheet[]>([])
+  useEffect(() => {
+    if (!laid || !seen || !shown) return setSheets((was) => (was.length === 0 ? was : []))
+    let on = true
+    floorSheets(seen.doc, camera, seen.solids)
+      .then((made) => on && setSheets(made))
+      .catch(() => on && setSheets([]))
+    return () => {
+      on = false
+    }
+  }, [laid, seen?.solids, shown])
   useEffect(() => {
     if (!ready || !seen || !shown || given.current === seen.solids) return
     const first = given.current === null
     given.current = seen.solids
     const view = drawer.current
-    span('views: slabs built', () => view?.setSolids(seen.solids))
+    // The ground round the plans too: they lie over their floors alone (`floorOutlines`); under the lowest level it shows.
+    const root = rootOf(seen.doc, lookedAt(seen.doc, camera))
+    const ground = root ? groundOf(seen.doc, root.id, seen.storeys, levelsShown(camera).spread, (solid) => !seen.hidden.has(solid)) : 0
+    span('views: slabs built', () => view?.setSolids(seen.solids, true, undefined, seen.fades, ground))
     if (!first || !view) return
     view.setSun(sunOf(seen.doc, camera))
     view
       .prepare()
       .catch(() => {})
       .then(() => drawer.current === view && setWarm(true))
-  }, [ready, seen?.solids, shown])
+  }, [ready, seen?.solids, shown, sheets])
+  // What it shows, to turn round what is in the middle of it and to see it all: the plans laid flat are found under the pointer too.
+  const hits = useMemo(() => (seen ? [...seen.solids, ...sheetSlabs(sheets)] : []), [seen?.solids, sheets])
+  const shows = useMemo(() => boxOf(hits, []), [hits])
+  const eye = useMemo(() => viewpointEye(camera.id, camera), [camera])
+  const walk = useWalking({ camera, eye, entered: inHand, solids: seen?.solids ?? null, hits, canvas, project: (x, y, h) => drawer.current?.project(x, y, h) ?? null })
+  // What a drag does, as the bar says, and what a press held does in its place (the middle button, or Shift, moves).
+  const { drag, setDrag, setHeld, doing } = useDrag()
+  /** The viewpoint moved as `to` is, as one step of undo. */
+  const moveTo = (to: Camera) => apply([{ op: 'update_node', id: camera.id, patch: cameraPatch(to) } as Op])
+  const aspect = () => {
+    const rect = canvas.current?.getBoundingClientRect()
+    return rect && rect.height >= 1 ? rect.width / rect.height : frame.width / frame.height
+  }
+  /** Goes towards what the middle of the view shows (`by` 1) or back from it (-1), by a share of how far it is: by a share of how far the building was, a click close up went through a wall. */
+  const walkBy = (by: 1 | -1) => moveTo(zoomedAt(camera, hits, shows, 0.5, 0.5, aspect(), by * ZOOM_STEP))
+  /** Looks at all it shows, from above at an angle, far enough off to see it all. */
+  const seeAll = () => moveTo(cameraFor(shows, aspect()))
+
+  useEffect(() => {
+    if (!ready) return
+    drawer.current?.setSheets(sheets)
+  }, [ready, sheets])
 
   // What is selected is lit where the view shows it, whether picked there or on the plan; a group, all it holds.
   const selection = useStore((s) => s.selection)
@@ -317,8 +374,9 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     setDrawn({ width: box.width, height: box.height })
   }, [box.width, box.height, props.settled])
 
+  const nextFrame = useNextFrame()
   useEffect(() => {
-    if (!ready || !warm || !seen || !shown || drawn.width < 1) return
+    if (!ready || !warm || !seen || !shown || drawn.width < 1) return nextFrame(null)
     // Drawn twice as large as shown, its lines two pixels apart: one on the screen, smooth; while
     // something is dragged, as large as shown, to keep up.
     const scale = Math.min(Math.min(2, window.devicePixelRatio || 1) * (editing ? 1 : 2), MOST_PIXELS / drawn.width)
@@ -337,26 +395,21 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
       }
       viewPainted(camera.id)
     }
-    const id = requestAnimationFrame(() => {
+    nextFrame(() => {
       if (editing) draw()
       else after = window.setTimeout(draw)
     })
-    return () => {
-      cancelAnimationFrame(id)
-      clearTimeout(after)
-    }
-  }, [ready, warm, seen, camera, look, drawn, editing, lit, shown])
+    return () => clearTimeout(after)
+  }, [ready, warm, seen, camera, look, drawn, editing, lit, shown, sheets])
 
   /*
-   * Clicked, it selects what is under the pointer. Dragged, if it is in hand, the view is taken
-   * along as a photograph would be: what is under the pointer stays under it. With the left
-   * button, it turns where it looks; with the middle one (the wheel), or the left one and Shift,
-   * it moves where it stands, sideways and up and down, as what is `GRAB_DEPTH` away would follow
-   * the pointer. A view not in hand is not turned by a drag: dragged, it is moved on the plan, as
+   * Clicked, it selects what is under the pointer. Dragged, if it is in hand, it turns round
+   * what the middle of the view shows (`pivot`) or moves, as the bar under it says; with the
+   * middle button (the wheel), or the left one and Shift, it moves. A view not in hand is not turned by a drag: dragged, it is moved on the plan, as
    * anything else pressed and dragged there, unless it is locked (`framing`); selected with other
    * things, it moves them all with it (`carrying`), as a drag of the selection on the plan does.
    */
-  const grab = useRef<{ x: number; y: number; camera: Camera; frame: Frame; moving: boolean; looking: boolean; framing: boolean; carrying: boolean; moved: boolean; clickTakes: string; enters: boolean } | null>(null)
+  const grab = useRef<{ x: number; y: number; camera: Camera; frame: Frame; moving: boolean; looking: boolean; framing: boolean; carrying: boolean; moved: boolean; clickTakes: string; enters: boolean; pivot: Point3; held: Point3 } | null>(null)
   /**
    * Whether the plan has something stacked over the view where the pointer is: then the press is
    * the plan's (handed to it), as what is over the view is drawn over it.
@@ -383,6 +436,11 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
       e.preventDefault()
       return
     }
+    // Walking, the pointer looks round as it moves: a press does nothing.
+    if (walk.walking) {
+      e.preventDefault()
+      return
+    }
     const moving = e.button === 1 || (e.button === 0 && e.shiftKey)
     if (e.button !== 0 && !moving) return
     // A press on another view lets go of the one gone into.
@@ -401,9 +459,17 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     // Selected alone already, a click goes into it, as a double-click does from further out.
     const selection = useStore.getState().selection
     const enters = !inHand && !withMosaic && !moving && selection.length === 1 && selection[0] === camera.id
-    grab.current = { x: e.clientX, y: e.clientY, camera, frame, moving, looking: inHand && !withMosaic, framing: !inHand && !together && !moving && !locked && !withMosaic, carrying: (together && !moving) || withMosaic, moved: false, clickTakes: inHolder ? camera.id : taken, enters }
+    // What is under the pointer, taken once for the whole drag: turned round, and carried along by a move at its own depth; nothing there, what the middle of the view shows.
+    const rect = e.currentTarget.getBoundingClientRect()
+    const aspect = rect.width / Math.max(1, rect.height)
+    const under = inHand ? pointAt(camera, hits, (e.clientX - rect.left) / Math.max(1, rect.width), (e.clientY - rect.top) / Math.max(1, rect.height), aspect, shows) : null
+    const pivot = under ?? (inHand ? pivotOf(camera, shows, hits, aspect) : { x: 0, y: 0, z: 0 })
+    const held = pivot
+    grab.current = { x: e.clientX, y: e.clientY, camera, frame, moving: moving || (inHand && drag === 'pan'), looking: inHand && !withMosaic, framing: !inHand && !together && !moving && !locked && !withMosaic, carrying: (together && !moving) || withMosaic, moved: false, clickTakes: inHolder ? camera.id : taken, enters, pivot, held }
+    if (inHand && moving) setHeld('pan')
   }
-  const lookAroundTo = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+  const dragTo = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (walk.walking) return walk.hover(e)
     const from = grab.current
     const rect = e.currentTarget.getBoundingClientRect()
     if (!from || rect.width < 1 || rect.height < 1) return
@@ -427,19 +493,15 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     }
     if (!from.looking) return
     const across = fovOf(from.camera)
-    let patch: Partial<Camera> | null
-    if (from.moving) {
-      // How many millimetres a pixel is, that far ahead.
-      const mm = (2 * GRAB_DEPTH * Math.tan((across * Math.PI) / 360)) / rect.width
-      patch = stepAside(from.camera, -dx * mm, dy * mm)
-    } else {
-      const up = (360 / Math.PI) * Math.atan(Math.tan((across * Math.PI) / 360) * (rect.height / rect.width))
-      patch = lookAround(from.camera, (-dx * across) / rect.width, (dy * up) / rect.height)
-    }
-    if (patch && (dx !== 0 || dy !== 0)) preview([{ op: 'update_node', id: from.camera.id, patch }])
+    // Moved, what was under the pointer goes along with it, as far ahead as it is; turned, round it,
+    // which stays where it is in the view: dragged to the right, it turns to the right.
+    const mm = (2 * depthOf(from.camera, from.moving ? from.held : from.pivot) * Math.tan((across * Math.PI) / 360)) / rect.width
+    const to = from.moving ? panned(from.camera, -dx * mm, dy * mm) : orbited(from.camera, from.pivot, dx * ORBIT_ACROSS, dy * ORBIT_UP)
+    if (dx !== 0 || dy !== 0) preview([{ op: 'update_node', id: from.camera.id, patch: cameraPatch(to) } as Op])
   }
   const stopLooking = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.classList.remove('moving', 'dragging', 'carried')
+    setHeld(null)
     const from = grab.current
     if (!from) return
     grab.current = null
@@ -478,9 +540,9 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
    * another are one step of undo, kept when the wheel has been still a moment (`WHEEL_PAUSE`). Over
    * any other, the wheel is the plan's: it is handed to the plan.
    */
-  const latest = useRef({ camera, inHand })
-  latest.current = { camera, inHand }
-  const wheeling = useRef<{ camera: Camera; ahead: number; fov: number; timer: number } | null>(null)
+  const latest = useRef({ camera, inHand, shows, hits, walking: walk.walking, lens: walk.lens })
+  latest.current = { camera, inHand, shows, hits, walking: walk.walking, lens: walk.lens }
+  const wheeling = useRef<{ camera: Camera; now: Camera; fov: number; timer: number } | null>(null)
   const endWheeling = () => {
     const was = wheeling.current
     if (!was) return
@@ -494,7 +556,9 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     if (!element) return
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
-      const { camera: now, inHand: held } = latest.current
+      const { camera: now, inHand: held, shows: around, hits: seen, walking, lens } = latest.current
+      // Walking, the keys walk: the wheel changes the lens, and never flies the walker off its floor.
+      if (walking) return lens(e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1))
       if (!held) {
         const plan = document.querySelector<HTMLCanvasElement>('.stage canvas.canvas')
         plan?.dispatchEvent(new WheelEvent('wheel', e))
@@ -502,13 +566,18 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
       }
       if (grab.current) return
       const step = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1)
-      const turn = wheeling.current?.camera.id === now.id ? wheeling.current : { camera: now, ahead: 0, fov: fovOf(now), timer: 0 }
+      const turn = wheeling.current?.camera.id === now.id ? wheeling.current : { camera: now, now, fov: fovOf(now), timer: 0 }
       window.clearTimeout(turn.timer)
       if (e.ctrlKey) turn.fov = Math.min(150, Math.max(10, turn.fov * Math.exp(step * LENS_PER_PIXEL)))
-      else turn.ahead -= step * WALK_PER_PIXEL
-      const moved = stepAside(turn.camera, 0, 0, turn.ahead)
+      else {
+        // Towards what is under the pointer, by a share of how far it is, as in the 3D view.
+        const rect = canvas.current?.getBoundingClientRect()
+        if (!rect || rect.width < 1 || rect.height < 1) return
+        turn.now = zoomedAt(turn.now, seen, around, (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height, rect.width / rect.height, -step * WALK_PER_PIXEL)
+      }
       const fov = Math.round(turn.fov * 10) / 10
-      if (moved) preview([{ op: 'update_node', id: turn.camera.id, patch: { a: moved.a, b: moved.b, ...(fov !== fovOf(turn.camera) ? { fov } : {}) } }])
+      const { a, b, eyeHeight } = cameraPatch(turn.now)
+      preview([{ op: 'update_node', id: turn.camera.id, patch: { a, b, eyeHeight, ...(fov !== fovOf(turn.camera) ? { fov } : {}) } } as Op])
       turn.timer = window.setTimeout(endWheeling, WHEEL_PAUSE)
       wheeling.current = turn
     }
@@ -600,7 +669,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
 
   const name = camera.name || t('Viewpoint')
   return (
-    <div ref={holder} className={`view-frame${active ? ' active' : ''}${props.covered?.frame ? ' covered' : ''}${props.covered?.name ? ' name-covered' : ''}${entered ? ' in-hand' : ''}${props.faded ? ' faded' : ''}${locked ? ' locked' : ''}${fixed ? ' fixed' : ''}${props.passive ? ' passive' : ''}`} style={{ left: box.left, top: box.top, width: box.width, height: box.height }} onContextMenu={openMenu}>
+    <div ref={holder} className={`view-frame${active ? ' active' : ''}${props.covered?.frame ? ' covered' : ''}${props.covered?.name ? ' name-covered' : ''}${entered ? ' in-hand' : ''}${props.faded ? ' faded' : ''}${locked ? ' locked' : ''}${fixed ? ' fixed' : ''}${props.passive ? ' passive' : ''}${walk.walking ? ' walking' : ''}`} style={{ left: box.left, top: box.top, width: box.width, height: box.height }} onContextMenu={openMenu}>
       <div className="view-frame-name" title={locked ? t('Locked: click to select the view; unlock it in Properties to move it') : t('Click to select the view, drag to move it on the plan')} onPointerDown={handle(null)} onDoubleClick={goInto}>
         {locked && <Lock size={10} aria-hidden />}
         {name}
@@ -610,16 +679,28 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
       ) : (
         <canvas
           ref={canvas}
-          title={!entered ? (active && !together ? t('Click to go into the view and select what it shows; drag to move it') : t('Click to select the view, drag to move it; double-click to go into it, to select what it shows and look around')) : fixed ? t('Camera fixed: click to select what it shows; the wheel zooms the plan; Esc to come out') : t('Click to select · drag to look around · middle button: move · wheel: walk · Esc: come out')}
+          title={!entered ? (active && !together ? t('Click to go into the view and select what it shows; drag to move it') : t('Click to select the view, drag to move it; double-click to go into it, to select what it shows and look around')) : fixed ? t('Camera fixed: click to select what it shows; the wheel zooms the plan; Esc to come out') : walk.walking ? undefined : t('Click to select · drag to turn round or move, as the bar says · middle button: move · wheel: come nearer · Esc: come out')}
           onPointerDown={startLooking}
           onDoubleClick={goInto}
           onMouseDown={(e) => e.button === 1 && e.preventDefault()}
-          onPointerMove={lookAroundTo}
+          onPointerMove={dragTo}
           onPointerUp={stopLooking}
           onPointerCancel={stopLooking}
           onLostPointerCapture={stopLooking}
+          onPointerLeave={walk.leave}
         />
       )}
+      {entered && !fixed && !walk.walking && (
+        <NavBar doing={doing} setDrag={setDrag} zoom={walkBy} seeAll={seeAll} stickman={walk.stickman(() => canvas.current?.getBoundingClientRect())}>
+          <hr />
+          <button type="button" className="icon-button" title={t('See in 3D, in place of the plan')} aria-label={t('See in 3D, in place of the plan')} onClick={() => seeIn3D(useStore.getState().doc.nodes[camera.id]?.type === 'camera' ? (useStore.getState().doc.nodes[camera.id] as Camera) : camera)}>
+            <Box size={16} />
+          </button>
+        </NavBar>
+      )}
+      {entered && walk.walking && <WalkingBar camera={camera} eye={eye} down={walk.down} onKeep={walk.stay} keepTitle={t('Stop walking here: the view stays where it is')} onStop={walk.stop} />}
+      <WalkEdge edge={walk.edge} />
+      {walk.carried && <Carried carried={walk.carried} width={box.width} height={box.height} />}
       {!laidOut && GRIPS.map((grip) => (
         <div key={grip} className={`view-frame-grip ${grip}`} title={t('Drag to size the view')} onPointerDown={handle(grip)} />
       ))}

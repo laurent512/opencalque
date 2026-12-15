@@ -73,7 +73,7 @@ export function ElevationLabels() {
   const views = useMemo(() => {
     const page = rootOf(doc, scope)
     // Inside a view, what is shown is in its coordinates, not the page's.
-    return page && page.type === 'page' && doc.nodes[scope]?.type !== 'elevation' ? span('view labels: boxes', () => viewBoxes(doc, page.id)) : []
+    return page && page.type !== 'component' && doc.nodes[scope]?.type !== 'elevation' ? span('view labels: boxes', () => viewBoxes(doc, page.id)) : []
   }, [doc, scope])
   // What is stacked over a view where its name is hides its name, as it hides its drawing.
   const scene = useMemo(() => (views.length > 0 ? sceneOf(doc, rootOf(doc, scope)!.id) : []), [doc, scope, views])

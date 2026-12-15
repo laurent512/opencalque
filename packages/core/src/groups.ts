@@ -49,12 +49,13 @@ export function ungroupNode(doc: Document, groupId: string): { doc: Document; op
 export function cloneOps(doc: Document, id: string, offset: Vec2, into?: string): { ops: Op[]; id: string } {
   const node = doc.nodes[id]
   if (!node) throw new OpError(`Unknown node "${id}"`)
-  const copyId = newId(node.type === 'group' ? 'group' : 'n')
+  const copyId = newId(node.type === 'group' || node.type === 'level' ? node.type : 'n')
   const { order, ...rest } = node
   const copy = { ...rest, ...movePatch(node, offset), id: copyId, parent: into ?? node.parent }
   // Inside a copied group the members keep their order; the top-level copy goes on top.
   const ops: Op[] = [{ op: 'add_node', node: (into ? { ...copy, order } : copy) as NodeInput }]
-  if (isGroupLike(node)) for (const child of childrenOf(doc, id)) ops.push(...cloneOps(doc, child.id, offset, copyId).ops)
+  // A level copied (with its page) takes its plan along.
+  if (isGroupLike(node) || node.type === 'level') for (const child of childrenOf(doc, id)) ops.push(...cloneOps(doc, child.id, offset, copyId).ops)
   return { ops, id: copyId }
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyOps, buildScene, createDocument, hitTest, moveOps, Registry, roomAt, roomBounds, roomRegions, segmentsInside, toDXF, wallFollowOps, type Document, type Op } from '../src'
+import { applyOps, boundsOfPoints, buildScene, createDocument, floorOutlines, hitTest, moveOps, overhead, Registry, roomAt, roomBounds, roomRegions, segmentsInside, toDXF, wallFollowOps, type Document, type Op } from '../src'
 
 const registry = new Registry()
 const add = (node: Record<string, unknown>): Op => ({ op: 'add_node', node: { parent: 'page_1', ...node } }) as Op
@@ -322,5 +322,26 @@ describe('the spaces found again as walls are dragged', () => {
       roomRegions(doc, 'page_1')
     }
     expect(shape(roomRegions(doc, 'page_1'))).toEqual(shape(fresh(doc)))
+  })
+})
+
+describe('the floor a 3D lays a plan on', () => {
+  it('covers the walls and the rooms they close, just past their outer faces, and nothing round them', () => {
+    const floor = floorOutlines(house, 'page_1')
+    expect(floor).toHaveLength(1)
+    // The outer faces are 100 mm past the walls' lines; the floor reaches 10 mm further.
+    const b = boundsOfPoints(floor[0])!
+    expect([b.minX, b.minY, b.maxX, b.maxY].map(Math.round)).toEqual([-110, -110, 6110, 4110])
+  })
+
+  it('is one outline for each building apart, and none without walls', () => {
+    const two = applyOps(house, [wall('shed-a', 10000, 0, 12000, 0), wall('shed-b', 12000, 0, 12000, 2000)])
+    expect(floorOutlines(two, 'page_1')).toHaveLength(2)
+    expect(floorOutlines(createDocument(), 'page_1')).toEqual([])
+  })
+
+  it('takes ceilings for overhead, walls not', () => {
+    expect(overhead(house, { node: '', role: 'ceiling', outline: [], bottom: 2500, top: 2520 })).toBe(true)
+    expect(overhead(house, { node: 'top', role: 'wall', outline: [], bottom: 0, top: 2500 })).toBe(false)
   })
 })

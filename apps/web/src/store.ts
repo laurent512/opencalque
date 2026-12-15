@@ -1,11 +1,13 @@
 import { create } from 'zustand'
-import { applyEdit, applyOps, equalValues, span, createDocument, holdsChildren, layerIn, layersOf, mosaicsLayoutOps, movesMuch, newId, pickedIn, withoutHeldPieces, numbersOps, pagesOf, roomsAfterEdit, type Document, type NodeInput, type NodeOf, type Op, type Pattern, type Vec2, wallEndsAt } from '@opencalque/core'
+import { applyEdit, applyOps, equalValues, span, createDocument, holdsChildren, layerIn, layersOf, mosaicsLayoutOps, movesMuch, newId, pickedIn, withoutHeldPieces, numbersOps, pagesOf, planOfPage, roomsAfterEdit, type Document, type NodeInput, type NodeOf, type Op, type Pattern, type Vec2, wallEndsAt } from '@opencalque/core'
 import { registry } from './extensions'
 import { t } from './i18n'
 import { usePrefs } from './prefs'
 import type { StoredFile } from './platform'
 import type { Tool } from './tools'
 import { readNumbers } from './units'
+import { LOOK, planFor, showable, solidBelow } from './plans'
+import type { Category } from './categories'
 import type { View } from './view'
 import { closeWindows, toast } from './windows'
 
@@ -46,6 +48,63 @@ export interface Step {
   ops: Op[]
 }
 
+/** Where the eye of a page's 3D stands and how it looks, its height over the floor of the page's lowest level (`view3d` on the page). */
+export interface Eye3 {
+  a: Vec2
+  b: Vec2
+  eyeHeight: number
+  pitch?: number
+  fov?: number
+}
+
+/**
+ * How the editor shows the levels of a page (the 2D and 3D settings, `ViewMenus.tsx`):
+ * which its 3D shows, how far apart, with their plans on their floors or not, and which levels the
+ * plan of one draws faint under it. Navigation, as where the 3D's eye is: one for the page, following
+ * the level shown, never a step of undo nor a change to save (the owner's choice, after it was kept
+ * on each level and set in Properties, where it read as something of the level).
+ */
+export interface Look {
+  /** In 3D, the ceilings and roofs of the level shown, closed; else open above, to see into the rooms. */
+  closed: boolean
+  /** How far apart the levels are spread, in mm. */
+  spread: number
+  /** In 3D, the plan of the level shown laid flat on its floor. */
+  plans: boolean
+  /**
+   * How opaque the levels under the one shown are drawn faint under its plan, the nearest first, 0
+   * not drawn; those over it. Counted from the level shown, so the rule follows it.
+   */
+  below: readonly number[]
+  above: readonly number[]
+  /**
+   * How opaque the 3D shows the levels under the one shown, the nearest first, from 0 (not shown)
+   * to 1 (solid); those over it. Counted from the level shown, as `below` and `above` are.
+   */
+  below3d: readonly number[]
+  above3d: readonly number[]
+  /**
+   * What the levels drawn faint under the plan show of what they hold (`categories.ts`), the same
+   * for all; null, what they show when nothing says (`SHOWN_2D`).
+   */
+  faintShows: readonly Category[] | null
+  /** What the 3D shows of the level shown (`SHOWN_3D` when nothing says). */
+  shows3d: readonly Category[] | null
+  /**
+   * How the 3D shows the other levels, set apart from the level shown (the owner's choice, December
+   * 2026: one list for the level one is on, one for the others): what they show, their ceilings and
+   * roofs, their plans on their floors (of those shown solid).
+   */
+  others3d: Others3d
+}
+
+/** How the 3D shows the levels other than the one shown (`Look`). */
+export interface Others3d {
+  shows: readonly Category[] | null
+  closed: boolean
+  plans: boolean
+}
+
 /** The open drawing, its history, and where in it the user is. Opening another drawing replaces all of it. */
 interface Session {
   doc: Document
@@ -76,6 +135,18 @@ interface Session {
    * or scope lets it go (`goIntoView`, `comeOutOfView` in `navigation.ts`).
    */
   openView: string | null
+  /**
+   * Whether the plan shown is seen in 3D, in place of the plan (the 2D / 3D switch, `Stage3D`): it
+   * and the plan are two ways to see the same page.
+   */
+  stage3d: boolean
+  /**
+   * Where the eye of each page's 3D is, by page, once moved: navigation, as panning the plan is, so
+   * neither a step of undo nor a change to save; written into the file when it is saved (`forFile`).
+   */
+  eyes: Readonly<Record<string, Eye3>>
+  /** How each page's levels are shown, by page, once changed (`Look`): written into the file when it is saved, as `eyes`. */
+  looks: Readonly<Record<string, Partial<Look>>>
   /**
    * The plan view gone into (a double-click): the plan it looks at is shown, framed on its area,
    * the rest faded, and edited there; `back` is where it was gone into from, where Esc comes back
@@ -206,7 +277,8 @@ function layerToOpen(doc: Document): string {
 }
 
 function session(doc: Document, file: StoredFile | null): Session {
-  const page = pagesOf(doc)[0].id
+  // The first page, or its ground floor when it has levels.
+  const page = planOfPage(doc, pagesOf(doc)[0].id)
   return {
     doc,
     past: [],
@@ -220,6 +292,9 @@ function session(doc: Document, file: StoredFile | null): Session {
     trail: null,
     openView: null,
     openPlan: null,
+    stage3d: false,
+    eyes: {},
+    looks: {},
     selection: [],
     corner: null,
     activeLayer: layerToOpen(doc),
@@ -282,9 +357,11 @@ const set = useStore.setState
 
 /** State that refers to things in the document, repaired after the document changed under it. */
 function settle(s: State, doc: Document): Partial<State> {
-  const page = doc.nodes[s.page]?.type === 'page' ? s.page : pagesOf(doc)[0].id
+  // A level taken away, its page.
+  // A page that has levels, its lowest: levels first made on the page shown, or the last but one taken away and undone.
+  const page = planFor(doc, showable(doc, s.page) ? s.page : s.doc.nodes[s.page]?.parent && showable(doc, s.doc.nodes[s.page]!.parent!) ? s.doc.nodes[s.page]!.parent! : pagesOf(doc)[0].id)
   const scopeNode = doc.nodes[s.scope]
-  const scope = scopeNode && holdsChildren(scopeNode) ? s.scope : page
+  const scope = page === s.page && scopeNode && holdsChildren(scopeNode) ? s.scope : page
   // What is selected is in the place being edited; but something an elevation shows, inside a group
   // there, is picked where it is shown and stays selected while it stays in its group.
   // So are the notes of a plan view gone into, over the plan.
@@ -651,5 +728,64 @@ export function forFile(doc: Document, s: State = get()): Document {
   const { activeLayer: _, ...others } = meta ?? {}
   const kept = Object.hasOwn(doc.layers, s.activeLayer) && s.activeLayer !== layersOf(doc)[0].id ? { activeLayer: s.activeLayer } : {}
   const written = { ...others, ...kept }
-  return Object.keys(written).length > 0 ? { ...rest, meta: written } : rest
+  const out = withLooks(withEyes(rest, s.eyes), s.looks)
+  return Object.keys(written).length > 0 ? { ...out, meta: written } : out
+}
+
+/**
+ * `doc` with how each page's levels are shown (`looks`) written on its page, only what differs from
+ * what is shown when nothing is said (`lookOf`): its 3D's in `view3d`, the levels drawn faint in `faint`.
+ */
+function withLooks<D extends Pick<Document, 'nodes'>>(doc: D, looks: State['looks']): D {
+  let nodes: Document['nodes'] | null = null
+  for (const [id, look] of Object.entries(looks)) {
+    const page = doc.nodes[id]
+    if (page?.type !== 'page') continue
+    const view3d: Record<string, unknown> = { ...page.view3d }
+    const faint: Record<string, unknown> = { ...page.faint }
+    const put = (into: Record<string, unknown>, key: string, value: unknown, byDefault: unknown) => {
+      if (value === undefined) return
+      if (JSON.stringify(value) === JSON.stringify(byDefault)) delete into[key]
+      else into[key] = value
+    }
+    put(view3d, 'closed', look.closed, false)
+    put(view3d, 'below', look.below3d, solidBelow(doc as unknown as Document, id))
+    put(view3d, 'above', look.above3d, LOOK.above3d)
+    put(view3d, 'spread', look.spread, 0)
+    put(view3d, 'plans', look.plans, false)
+    put(faint, 'below', look.below, LOOK.below)
+    put(faint, 'above', look.above, LOOK.above)
+    put(faint, 'shows', look.faintShows, LOOK.faintShows)
+    put(view3d, 'shows', look.shows3d, LOOK.shows3d)
+    // The other levels, only where they are set otherwise than the level shown: left out, they are as it is.
+    if (look.others3d !== undefined) {
+      const others: Record<string, unknown> = {}
+      const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+      if (!same(look.others3d.shows, look.shows3d)) others.shows = look.others3d.shows
+      if (look.others3d.closed !== (look.closed ?? false)) others.closed = look.others3d.closed
+      if (look.others3d.plans !== (look.plans ?? false)) others.plans = look.others3d.plans
+      if (Object.keys(others).length > 0) view3d.others = others
+      else delete view3d.others
+    }
+    const { view3d: _, faint: __, ...rest } = page
+    nodes ??= { ...doc.nodes }
+    nodes[id] = { ...rest, ...(Object.keys(view3d).length > 0 ? { view3d } : {}), ...(Object.keys(faint).length > 0 ? { faint } : {}) } as typeof page
+  }
+  return nodes ? { ...doc, nodes } : doc
+}
+
+/** `doc` with where the eye of each page's 3D is (`eyes`) written on its page, rounded as a viewpoint's is. */
+function withEyes<D extends Pick<Document, 'nodes'>>(doc: D, eyes: State['eyes']): D {
+  let nodes: Document['nodes'] | null = null
+  for (const [id, eye] of Object.entries(eyes)) {
+    const page = doc.nodes[id]
+    if (page?.type !== 'page') continue
+    const round = (p: Vec2) => ({ x: Math.round(p.x), y: Math.round(p.y) })
+    const pitch = eye.pitch === undefined ? undefined : Math.round(eye.pitch * 10) / 10
+    const view3d = { ...page.view3d, a: round(eye.a), b: round(eye.b), eyeHeight: Math.round(eye.eyeHeight), ...(pitch ? { pitch } : { pitch: undefined }), ...(eye.fov !== undefined ? { fov: Math.round(eye.fov * 10) / 10 } : {}) }
+    if (view3d.pitch === undefined) delete view3d.pitch
+    nodes ??= { ...doc.nodes }
+    nodes[id] = { ...page, view3d }
+  }
+  return nodes ? { ...doc, nodes } : doc
 }

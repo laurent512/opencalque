@@ -60,6 +60,10 @@
           "description": {
             "type": "string"
           },
+          "keywords": {
+            "description": "Other words the object library finds it by, besides its label, separated by spaces, in English: \"tv telly screen\". Translated as one text, as the label is.",
+            "type": "string"
+          },
           "params": {
             "type": "array",
             "items": {
@@ -230,6 +234,10 @@
             "properties": {
               "x": {
                 "type": "string"
+              },
+              "free": {
+                "description": "Its two ends move anywhere, each alone, the object turning to lie between them (a light strip on a ceiling), rather than only along its X axis (a radiator, which keeps to its wall).",
+                "type": "boolean"
               }
             },
             "required": [

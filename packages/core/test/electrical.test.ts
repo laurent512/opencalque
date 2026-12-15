@@ -60,7 +60,7 @@ describe('sockets', () => {
 
 describe('the electrical symbols', () => {
   it('all draw with their usual parameters, and those fixed on walls draw a front for elevations', () => {
-    expect(registry.parametric.size).toBe(22)
+    expect(registry.parametric.size).toBe(23)
     for (const kind of registry.parametric.values()) {
       const usual = registry.resolveProps(kind, {})
       expect(kind.build(usual, {}).length, kind.kind).toBeGreaterThan(0)

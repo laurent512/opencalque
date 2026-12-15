@@ -6,12 +6,38 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ## Unreleased
 
+### New
+- Levels: a page can hold the storeys of a building, listed under it in the Pages panel, where they fold under the building with an arrow. Each has its height floor to floor, typed in Properties while nothing is selected; a level made taller raises those above it, and its walls stand as high unless they have a height of their own. A wall with no height of its own shows the height it stands at, faint in its Height field.
+- The button beside Add a page in the Pages panel adds a level on top of the page shown, with copies of the walls of the level under it to draw the floor from; the first one makes the page a building. A page's or a level's "···" menu adds a level above or below (a basement, a crawl space), duplicates it or deletes it; Add an empty level is in the command palette, and Page Up and Page Down go from one level to the next. A click on a building goes to its lowest level.
+- The Pages panel says what each page is: a picture beside its name, a sheet, a building once it has levels, a floor for a level, which a click changes (a house, a garden, a kitchen, a mood board…). Pages and levels are dragged there: a page dropped among the levels of a building becomes one of its floors, a level dropped among the pages a page of its own, and levels are put in another order.
+- A 2D / 3D switch at the top right of the drawing (F3) shows the plan in 3D in its place, with the levels under the one you are on. It is moved from a bar at its foot: drag to turn round what is under the pointer or to move it, the wheel goes towards what is under the pointer and stops short of it, and the bar zooms and shows it all again. A click selects what it shows. The pin in its bar keeps the view on the plan as a 3D view, to print. The first time a page is seen in 3D a progress bar shows how far it has got; switching back after that is immediate. A plan with nothing that stands up says so, with a button to draw walls.
+- Display options, a button beside the 2D / 3D switch, sets how the mode in use shows the drawing. On the plan: the grid, the temporary dimensions, snapping, and Visibility of other levels, each level drawn faint or not, with how opaque they are and what they show (walls, doors and windows, floors and stairs, furniture, texts and dimensions, lines and shapes). By default the level below is drawn faint, showing what one traces over, and snapped to (Other levels drawn faint, in snapping). In 3D: Visibility of the current level (what it shows, its ceilings and roofs, its plan laid on its floor) and of the other levels, each solid, seen through as an X-ray, or not shown, and how far apart the levels are spread. All this follows the level shown and is kept with the page. The zoom bar at the bottom right is gone: the wheel, the keys and the View menu zoom.
+- A 3D view on the plan has the same settings as two modifiers in its Properties, Visibility of the current level and Visibility of other levels, each set and switched off alone; it shows the level it stands on alone until others are chosen, so adding a level later changes no view already drawn. Elevations, sections and tables of quantities show the whole building, and Visibility of levels hides some in an elevation or a section.
+- Walk through the building: click the stickman at the end of the 3D's bar (or a 3D view's) and click again on a floor to put it down there, or drag it there; a double-click walks from where the view stands. Look round with the mouse, no click needed (at a side of the view it keeps turning, faster near the edge), walk with W A S D (Z Q S D on a French keyboard) or the arrows, Shift to go faster, and roll the wheel for a longer or wider lens. Walls stop you, doors let you through, and how high your eyes are is set in the walking bar. Esc puts the view back where it was; the pin keeps where you walked to.
+- Send to page (Ctrl+Shift+M, in the Edit menu and the right-click menu): what is selected is moved or copied to another page, a level of one, or a new page, at the same place there, in one step that one Undo takes back.
+- A 3D view's camera can be hidden from the plan, its view staying where it is: the eye on the Camera row under the view in the Structure panel hides it or shows it again.
+- New objects: a freezer, upright or a chest, and one under the worktop; a sideboard; a television, on the wall or on its foot; a speaker; and an intercom, the unit inside with or without video, or a video doorbell at the door. Each is drawn on the plan, in elevations and in 3D.
+- Drawings with levels are saved in format 17: older versions refuse to open them, with a message saying so.
+
 ### Improved
 - Preferences › AI gives the command to connect Codex, as well as Claude Code.
+- The object library finds an object by other words than its name, in your language and in English: "tv" finds the television, "doorbell" or "sonnette" the intercom, "fridge" the refrigerator, "couch" the sofa. The Components panel finds the drawing's objects by the same words.
+- An object or a component taken from the library follows the pointer by its middle as it is placed, not by its corner or its end.
+- In a 3D view gone into, turning and moving keep their pace close up: a drag turns round what is under the pointer, which stays where it is, a near wall follows the pointer when moved, and the wheel goes towards what is under the pointer rather than through a wall. The 3D follows a value of Properties as it is scrubbed with Alt (a door swings, a stair grows) rather than when the button is let go.
+- A light strip's ends move anywhere, each alone, as a wall's do: the strip turns to lie between them.
+- Leaving a drawing with unsaved changes is asked in the app's own window (Save, Don't save, Cancel), before a new drawing, before opening another and, in the desktop app, before closing the window.
+- Every window closes on Escape wherever the focus is, and while one is open no shortcut acts on the drawing. Their titles are no longer bold.
+- Every icon of the app is drawn with the same, lighter line, and no focus ring comes round buttons any more.
+- The modifiers in Properties fold under their names, one open at a time, and are put in another order by dragging one by its name, as in Structure.
+- Dragging a row in Pages, Structure or a list of Properties, the gap between two rows is one place with one line; dropped just under an open group's row, an object goes into the group.
+- The mark of a row of tabs (and of Yes / No choices) slides to the one you choose.
 
 ### Fixed
 - On macOS, connecting Claude Code or Codex to the open drawing no longer crashes: Preferences › AI gives a command that runs the server through Node.js 22 or later instead of the app itself.
 - Fill area no longer freezes the app on large drawings, such as plans imported from DXF: moving the pointer stays smooth, and a click finds the area in a second or two.
+- Dragging something in a panel no longer brings up the scrollbar of another panel for a moment.
+- In a narrow Properties panel, a row of pictures turned into a dropdown (the ends of a wall, a line's ends and dashes) shows the name of what is chosen beside its picture.
+- A unit at the end of a pair of values (Position, Size) no longer sticks out of its box.
 
 ## 2.20.0 — 2026-12-10
 

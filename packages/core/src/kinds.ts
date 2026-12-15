@@ -1016,6 +1016,8 @@ function fadedPrimitive(prim: Primitive, by: number): Primitive {
 const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
   page: { primitives: () => [], move: () => ({}), transform: () => null },
   component: { primitives: () => [], move: () => ({}), transform: () => null },
+  // A level draws nothing itself: its plan is shown when it is gone to, and raised in views (`building`).
+  level: { primitives: () => [], move: () => ({}), transform: () => null },
   group: {
     primitives: (node, ctx) => {
       const prims = childrenOf(ctx.doc, node.id)
@@ -1105,9 +1107,10 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
     // Its view, as the editor last drew it (`picture`), on a white sheet in its frame: what prints
     // and exports, and what the editor paints its live view over (`viewPictures`). Its eye, on the
     // plan it looks at: on its own page, unless its view is shown on another page (`page`), where the
-    // plan it looks at draws it (`foreignViews`); there to place it, never printed (`screen`).
+    // plan it looks at draws it (`foreignViews`); there to place it, never printed (`screen`), and
+    // left off when it says so (`mark: false`, as a view kept from the 3D view is made).
     primitives: (node, ctx) => {
-      const eye = ctx.mark || lineHere(ctx.doc, node) ? cameraPrimitives(node).map((p) => ({ ...p, screen: true })) : []
+      const eye = node.mark !== false && (ctx.mark || lineHere(ctx.doc, node)) ? cameraPrimitives(node).map((p) => ({ ...p, screen: true })) : []
       return ctx.mark ? eye : [...keptPicture(node, ctx.doc), ...eye]
     },
     // Moved, its view is shown elsewhere, as an elevation is: where it stands is set by its eye (moved
@@ -1117,15 +1120,16 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
     // Where the eye is, which moves it looking the same way; the tip of its mark, which turns it
     // (its mark is always as long, `MARK_LENGTH`: nothing of the view depends on it); and the two
     // ends of the arc of what it sees, dragged sideways to make it see wider or narrower.
-    // Fixed (`fixed`), it has none: where it stands and the way it looks are kept.
-    handles: (node) => (node.fixed ? [] : [node.a, markTip(node) ?? node.b, ...cameraEdges(node)]),
+    // Fixed (`fixed`), it has none: where it stands and the way it looks are kept. Its mark left off
+    // the plan (`mark: false`), none either: nothing is there to take.
+    handles: (node) => (node.fixed || node.mark === false ? [] : [node.a, markTip(node) ?? node.b, ...cameraEdges(node)]),
     moveHandle: (node, index, p) => {
       if (index === 0) return moveAB(node, sub(p, node.a))
       if (index === 1) return dist(p, node.a) < 1e-6 ? {} : { b: p }
       const fov = fovThrough(node, p)
       return fov === null ? {} : { fov }
     },
-    snapPoints: (node) => [node.a],
+    snapPoints: (node) => (node.mark === false ? [] : [node.a]),
     snapLines: () => [],
     transform: transformAB,
   },

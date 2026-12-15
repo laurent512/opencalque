@@ -1,4 +1,4 @@
-import { childrenOf, isContainer, isGroupLike, leavesOf } from '../document'
+import { childrenOf, isGroupLike, isPlanRoot, leavesOf } from '../document'
 import { boundsTouch, type Bounds } from '../geometry'
 import { count, profiling, span } from '../perf'
 import type { Document, Node } from '../schema'
@@ -139,7 +139,7 @@ function leafRoot(doc: Document, node: Node): string | null {
   for (let hops = 0; parent !== null && hops < 1000; hops++) {
     const holder = doc.nodes[parent]
     if (!holder) return null
-    if (isContainer(holder)) return holder.id
+    if (isPlanRoot(holder)) return holder.id
     if (!isGroupLike(holder)) return null
     parent = holder.parent
   }
@@ -327,7 +327,7 @@ export class Database<E = unknown> {
       if (is) for (const leaf of leavesUnder(after, id)) this.came(after, leaf, moved)
       return
     }
-    if ((was && isContainer(was)) || (is && isContainer(is))) return
+    if ((was && isPlanRoot(was)) || (is && isPlanRoot(is))) return
     const [from, to] = [was ? leafRoot(before, was) : null, is ? leafRoot(after, is) : null]
     if (reordered || from !== to) {
       if (was && from) this.typesChanged.set(typeKey(from, was.type), now)

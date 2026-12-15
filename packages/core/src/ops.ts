@@ -2,7 +2,7 @@ import { generateKeyBetween } from 'fractional-indexing'
 import * as z from 'zod'
 import { withoutColorRef } from './colors'
 import { withDimensionStyle } from './dimensions'
-import { componentUses, holdsChildren, isContainer, isOrderKey, layersOf, linkable, MOSAIC_PIECES, newId, orderAfter, rootOf, VIEW_CONTENTS } from './document'
+import { componentUses, holdsChildren, isContainer, isOrderKey, isPlan, layersOf, linkable, MOSAIC_PIECES, newId, orderAfter, rootOf, VIEW_CONTENTS } from './document'
 import {
   AssetSchema,
   DEFAULT_MATERIAL,
@@ -373,7 +373,9 @@ function checkNode(d: Document, node: Node): void {
     return
   }
   const parent = node.parent === null ? undefined : d.nodes[node.parent]
-  if (!parent || !holdsChildren(parent)) throw new OpError(`Node ${node.id}: parent must be an existing page, component or group`)
+  if (!parent || !holdsChildren(parent)) throw new OpError(`Node ${node.id}: parent must be an existing page, level, component or group`)
+  // A level is a storey of the building on its page: it goes on the page itself, in nothing else.
+  if (node.type === 'level' && parent.type !== 'page') throw new OpError(`Node ${node.id}: a level goes directly on a page (its parent), not in a ${parent.type}`)
   // Walking up from the parent must reach a page or component without meeting the node itself.
   for (let up: Node | undefined = parent; up && !isContainer(up); up = up.parent === null ? undefined : d.nodes[up.parent]) {
     if (up.id === node.id) throw new OpError('A group cannot be placed inside itself')
@@ -411,7 +413,7 @@ function checkNode(d: Document, node: Node): void {
   if (node.type === 'room' && node.material !== undefined && !d.materials?.[node.material]) throw new OpError(`Unknown material "${node.material}"`)
   if (node.type === 'wall' && node.material !== undefined && !d.materials?.[node.material]) throw new OpError(`Wall ${node.id}: unknown material "${node.material}"`)
   if (node.type === 'parametric' && node.material !== undefined && !d.materials?.[node.material]) throw new OpError(`Object ${node.id}: unknown material "${node.material}"`)
-  if ((node.type === 'elevation' || node.type === 'camera') && node.page !== undefined && d.nodes[node.page]?.type !== 'page') throw new OpError(`Node ${node.id}: "page" is "${node.page}", which is not a page of the drawing; leave it out for a view of the plan of the page it is on`)
+  if ((node.type === 'elevation' || node.type === 'camera') && node.page !== undefined && !isPlan(d.nodes[node.page])) throw new OpError(`Node ${node.id}: "page" is "${node.page}", which is not a page or a level of the drawing; leave it out for a view of the plan of the page it is on`)
   if (node.type === 'link') checkLink(d, node, root.id)
   if (node.type === 'instance') {
     if (d.nodes[node.component]?.type !== 'component') throw new OpError(`Unknown component "${node.component}"`)

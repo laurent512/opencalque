@@ -264,6 +264,21 @@ describe('a viewpoint', () => {
     expect(node.type === 'camera' && node.b).toEqual({ x: 3500, y: 3500 })
   })
 
+  it('left off the plan (`mark: false`), draws no eye there, nor on the plan of another page, and has no handle nor point to snap to', () => {
+    const doc = add(room(), { ...camera, mark: false, frame: { x: 6000, y: 0, width: 4000, height: 2500 } })
+    const node = doc.nodes.c
+    expect(nodePrimitives(node, { doc, registry, depth: 0 }).some((p) => p.screen)).toBe(false)
+    expect(kindOf(node).handles!(node, registry, doc)).toEqual([])
+    expect(kindOf(node).snapPoints!(node)).toEqual([])
+    expect(hitTest(buildScene(doc, 'page_1', registry), camera.a, 10)?.id).not.toBe('c')
+    // Seen from a sheet, the plan it looks at does not draw it either.
+    const sheet = applyOps(doc, [{ op: 'add_node', node: { type: 'page', id: 'sheet', parent: null } }, { op: 'update_node', id: 'c', patch: { parent: 'sheet', page: 'page_1' } }])
+    expect(buildScene(sheet, 'page_1', registry).some((item) => item.id === 'c' && item.prims.length > 0)).toBe(false)
+    // Shown again, it is drawn as before.
+    const shown = applyOps(doc, [{ op: 'update_node', id: 'c', patch: { mark: null } }])
+    expect(nodePrimitives(shown.nodes.c, { doc: shown, registry, depth: 0 }).some((p) => p.kind === 'ellipse')).toBe(true)
+  })
+
   it('is drawn to work with only: the exports leave out its eye, and the line of an elevation, but not the elevation', () => {
     const plain = room()
     const doc = add(

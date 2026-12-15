@@ -2,7 +2,7 @@ import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing'
 import { host } from './host'
 import { pictureOfFill } from './pattern-families'
 import { baseUnitOf14 } from './former-kinds'
-import { FORMAT, FORMAT_VERSION, type ContainerNode, type Document, type DrawingSettings, type Layer, type Node } from './schema'
+import { FORMAT, FORMAT_VERSION, type ContainerNode, type Document, type DrawingSettings, type Layer, type Node, type NodeOf, type PlanRoot } from './schema'
 
 export function newId(prefix = 'n'): string {
   const alphabet = '0123456789abcdefghijklmnopqrstuvwxyz'
@@ -29,12 +29,15 @@ export const settingsOf = (doc: Pick<Document, 'settings'>): Required<Pick<Drawi
 
 export const isContainer = (node: Node): node is ContainerNode => node.type === 'page' || node.type === 'component'
 
+/** What a plan is worked out in (`rootOf`): a page, a component, or a level of a page, whose walls join and close rooms among themselves. */
+export const isPlanRoot = (node: Node): node is PlanRoot => isContainer(node) || node.type === 'level'
+
 /** Whether other nodes can have this node as their parent. */
 /** What an elevation or a section may hold: what is drawn on it, annotations, in its own coordinates (along its line from its start, up from its floor, in mm). */
 export const VIEW_CONTENTS: string[] = ['dimension', 'autodimensions', 'text', 'annotation', 'line', 'polyline', 'rect', 'ellipse']
 
 // A view (an elevation, a section) holds what is drawn on it, in its own coordinates (`VIEW_CONTENTS`); a plan view, its notes, in those of the plan it shows.
-export const holdsChildren = (node: Node): boolean => isContainer(node) || node.type === 'group' || node.type === 'elevation' || node.type === 'planview' || node.type === 'mosaic'
+export const holdsChildren = (node: Node): boolean => isPlanRoot(node) || node.type === 'group' || node.type === 'elevation' || node.type === 'planview' || node.type === 'mosaic'
 
 /** What a mosaic may hold: pictures and views, which it lays out in its cells. */
 export const MOSAIC_PIECES: string[] = ['image', 'camera', 'elevation', 'planview']
@@ -77,12 +80,108 @@ export const pagesOf = (doc: Document) => roots(doc).filter((n) => n.type === 'p
 export const componentsOf = (doc: Document) => roots(doc).filter((n) => n.type === 'component')
 export const layersOf = (doc: Document): Layer[] => Object.values(doc.layers).sort(byOrder)
 
-/** The page or component a node ultimately belongs to, through any groups. */
-export function rootOf(doc: Document, id: string | null): ContainerNode | undefined {
+/**
+ * The plan a node belongs to, through any groups: its level, on a page that has levels, else its
+ * page or component. Everything worked out from a plan (walls joining, rooms, openings, what a
+ * sheet holds) is worked out within it. `pageOf` goes on to the page.
+ */
+export function rootOf(doc: Document, id: string | null): PlanRoot | undefined {
   let node = id === null ? undefined : doc.nodes[id]
   // The guard stops a malformed document with a parent loop from hanging the walk.
+  for (let hops = 0; node && !isPlanRoot(node) && hops < 1000; hops++) node = node.parent === null ? undefined : doc.nodes[node.parent]
+  return node && isPlanRoot(node) ? node : undefined
+}
+
+/** The page or component a node ultimately belongs to, through any groups and its level. */
+export function pageOf(doc: Document, id: string | null): ContainerNode | undefined {
+  let node = id === null ? undefined : doc.nodes[id]
   for (let hops = 0; node && !isContainer(node) && hops < 1000; hops++) node = node.parent === null ? undefined : doc.nodes[node.parent]
   return node && isContainer(node) ? node : undefined
+}
+
+/** Whether a view can look at a node's plan (`page` on a view): a page, or a level of one. */
+export const isPlan = (node: Node | undefined): boolean => node?.type === 'page' || node?.type === 'level'
+
+/** The levels of a page, from the lowest up: in their order, each standing on the one before. */
+export function levelsOn(doc: Document, pageId: string): NodeOf<'level'>[] {
+  return childrenOf(doc, pageId).filter((node): node is NodeOf<'level'> => node.type === 'level')
+}
+
+/**
+ * How high the floor of each level of a page is, in mm, by level id: the lowest at 0, and each next
+ * one at the top of the one under it (`height`). There is no ground apart from the levels (the owner's
+ * choice, after a height above the ground on the lowest, which read as the height of an empty space):
+ * a basement, or the crawl space under a raised floor, is a level of its own.
+ */
+export function levelFloors(doc: Document, pageId: string): Map<string, number> {
+  const floors = new Map<string, number>()
+  const levels = levelsOn(doc, pageId)
+  let at = 0
+  for (const level of levels) {
+    floors.set(level.id, at)
+    at += level.height
+  }
+  return floors
+}
+
+/** How high the floor of a plan is over the floor of the lowest level of its page, in mm: its level's, or 0. */
+export function floorOf(doc: Document, rootId: string | null): number {
+  const root = rootOf(doc, rootId)
+  return root?.type === 'level' && root.parent !== null ? (levelFloors(doc, root.parent).get(root.id) ?? 0) : 0
+}
+
+/**
+ * Everything drawn on a plan, as `leavesOf`, and for a page that has levels on every level of it
+ * too: what a table of the page counts, the whole building.
+ */
+export function leavesAcross(doc: Document, id: string): Node[] {
+  const levels = doc.nodes[id]?.type === 'page' ? levelsOn(doc, id) : []
+  if (levels.length === 0) return leavesOf(doc, id)
+  return [...leavesOf(doc, id).filter((node) => node.type !== 'level'), ...levels.flatMap((level) => leavesOf(doc, level.id))]
+}
+
+/**
+ * The plans a view of the plan `rootId` shows, each with how high its floor stands over the floor
+ * of `rootId`, in mm: `rootId` alone, or on a page that has levels the page's own and each level
+ * of it that is shown (not hidden, nor hidden in the view by `levels`, from `viewLevels`), spread
+ * `gap` mm further apart for each level between it and `rootId` (a 3D view's `spread`).
+ */
+export function storeysOf(doc: Document, rootId: string, levels?: Readonly<Record<string, boolean>>, gap = 0): { id: string; base: number }[] {
+  const page = pageOf(doc, rootId)
+  const all = page?.type === 'page' ? levelsOn(doc, page.id) : []
+  if (!page || all.length === 0) return [{ id: rootId, base: 0 }]
+  const floors = levelFloors(doc, page.id)
+  const from = floorOf(doc, rootId)
+  // Spread apart (`gap`), each level `gap` further from the one looked from for each level between them.
+  const at = Math.max(0, all.findIndex((level) => level.id === rootId))
+  const shown = all.filter((level) => level.visible !== false && levels?.[level.id] !== false)
+  return [{ id: page.id, base: -from || 0 }, ...shown.map((level) => ({ id: level.id, base: (floors.get(level.id) ?? 0) - from + (all.indexOf(level) - at) * gap }))]
+}
+
+/**
+ * What a page keeps of how the editor last showed it, which draws and raises nothing: where its
+ * 3D's eye was and what it showed (`view3d`), and the levels its plans drew faint (`faint`).
+ */
+const HOW_SEEN = new Set(['view3d', 'faint'])
+
+/**
+ * Whether two versions of a node differ only in how the editor shows it (`HOW_SEEN`): nothing drawn
+ * or raised from it changes, and a level shown or left out in the 3D draws nothing again.
+ */
+export function onlyHowSeen(was: Node | undefined, now: Node | undefined): boolean {
+  if (!was || !now || was === now || was.type !== now.type || (now.type !== 'page' && now.type !== 'level')) return false
+  const before = was as unknown as Record<string, unknown>
+  const after = now as unknown as Record<string, unknown>
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) if (!HOW_SEEN.has(key) && before[key] !== after[key]) return false
+  return true
+}
+
+/** The level just under a level, on its page: what is drawn faintly under it. */
+export function levelBelow(doc: Document, levelId: string): NodeOf<'level'> | undefined {
+  const level = doc.nodes[levelId]
+  if (level?.type !== 'level' || level.parent === null) return undefined
+  const levels = levelsOn(doc, level.parent)
+  return levels[levels.findIndex((one) => one.id === levelId) - 1]
 }
 
 /**
@@ -218,7 +317,8 @@ export function checkIntegrity(doc: Document): string[] {
     if (node.type === 'instance' && node.style !== undefined) problems.push(`Node ${key}: an instance has a style`)
     if (node.type === 'image' && !doc.assets?.[node.asset]) problems.push(`Node ${key}: unknown asset "${node.asset}"`)
     if (node.type === 'camera' && node.picture !== undefined && !doc.assets?.[node.picture]) problems.push(`Node ${key}: unknown asset "${node.picture}"`)
-    if ((node.type === 'elevation' || node.type === 'camera') && node.page !== undefined && doc.nodes[node.page]?.type !== 'page') problems.push(`Node ${key}: looks at "${node.page}", which is not a page`)
+    if ((node.type === 'elevation' || node.type === 'camera') && node.page !== undefined && !isPlan(doc.nodes[node.page])) problems.push(`Node ${key}: looks at "${node.page}", which is not a page or a level`)
+    if (node.type === 'level' && parent && parent.type !== 'page') problems.push(`Node ${key}: a level inside a ${parent.type}, not on a page`)
     if (node.type === 'link' && (node.from === node.to || !linkable(doc.nodes[node.from]) || !linkable(doc.nodes[node.to]))) problems.push(`Node ${key}: a link that does not join two objects ("${node.from}", "${node.to}")`)
     if (node.type === 'instance' && node.of !== undefined && (node.of === node.id || !linkable(doc.nodes[node.of]))) problems.push(`Node ${key}: a tag of no object of the drawing ("${node.of}")`)
     if (node.type === 'instance') {
@@ -257,12 +357,12 @@ export function serializeDocument(doc: Document): string {
   const assets = Object.fromEntries(Object.entries(doc.assets ?? {}).filter(([id]) => used.has(id)))
   const { assets: _, ...rest } = doc
   // A drawing says the oldest version that knows all it holds, so that older versions of the app
-  // still open it: 16 with a plan view (2.19), 15 with a mosaic or a cropped picture (2.18), 14 with a base unit holding a sink, a hob, a dishwasher or nothing under its worktop (2.13), 13 with a dimension written as DIN 1356-1 has it (2.12), 12 with a sun's shade shorter than a quarter of the real sun's (2.10), 11 with a tag (an instance of an object, 2.9), 10 with a material of id "default", which an older one would give the walls of none (2.5), 9 with a pattern of a picture (2.5), which an older one would drop on saving, 8 with a sun (2.4), 7 with a spline pulled by its points (2.3), 6 with a viewpoint or an elevation (2.2; from 1.9 to 2.1 an elevation was the
+  // still open it: 17 with a level (2.21), 16 with a plan view (2.19), 15 with a mosaic or a cropped picture (2.18), 14 with a base unit holding a sink, a hob, a dishwasher or nothing under its worktop (2.13), 13 with a dimension written as DIN 1356-1 has it (2.12), 12 with a sun's shade shorter than a quarter of the real sun's (2.10), 11 with a tag (an instance of an object, 2.9), 10 with a material of id "default", which an older one would give the walls of none (2.5), 9 with a pattern of a picture (2.5), which an older one would drop on saving, 8 with a sun (2.4), 7 with a spline pulled by its points (2.3), 6 with a viewpoint or an elevation (2.2; from 1.9 to 2.1 an elevation was the
   // view of a line of its own, which they would misread), 5 with a desk that an older version would
   // draw with an office chair (1.12), 4 with a link (1.10), else 2 (1.2).
   const nodes = Object.values(doc.nodes)
   const din = nodes.some((n) => (n.type === 'dimension' || n.type === 'radialDimension' || n.type === 'angleDimension' || n.type === 'autodimensions') && n.unit === 'din') || Object.values(doc.dimensionStyles ?? {}).some((style) => style.unit === 'din')
-  const needed = nodes.some((n) => n.type === 'planview') ? 16 : nodes.some((n) => n.type === 'mosaic' || (n.type === 'image' && n.crop !== undefined)) ? 15 : nodes.some(baseUnitOf14) ? 14 : din ? 13 : nodes.some((n) => n.type === 'sun' && n.reach !== undefined && n.reach < 0.25) ? 12 : nodes.some((n) => (n.type === 'instance' && n.of !== undefined) || n.type === 'radialDimension' || n.type === 'angleDimension' || n.type === 'construction') ? 11 : doc.materials?.default ? 10 : pictured.length > 0 ? 9 : nodes.some((n) => n.type === 'sun') ? 8 : nodes.some((n) => n.type === 'polyline' && n.smooth === 'spline') ? 7 : nodes.some((n) => n.type === 'camera' || n.type === 'elevation') ? 6 : nodes.some(deskDrewChair) ? 5 : nodes.some((n) => n.type === 'link') ? 4 : 2
+  const needed = nodes.some((n) => n.type === 'level') ? 17 : nodes.some((n) => n.type === 'planview') ? 16 : nodes.some((n) => n.type === 'mosaic' || (n.type === 'image' && n.crop !== undefined)) ? 15 : nodes.some(baseUnitOf14) ? 14 : din ? 13 : nodes.some((n) => n.type === 'sun' && n.reach !== undefined && n.reach < 0.25) ? 12 : nodes.some((n) => (n.type === 'instance' && n.of !== undefined) || n.type === 'radialDimension' || n.type === 'angleDimension' || n.type === 'construction') ? 11 : doc.materials?.default ? 10 : pictured.length > 0 ? 9 : nodes.some((n) => n.type === 'sun') ? 8 : nodes.some((n) => n.type === 'polyline' && n.smooth === 'spline') ? 7 : nodes.some((n) => n.type === 'camera' || n.type === 'elevation') ? 6 : nodes.some(deskDrewChair) ? 5 : nodes.some((n) => n.type === 'link') ? 4 : 2
   const version = Math.min(doc.version, needed)
   return JSON.stringify(used.size > 0 ? { ...rest, version, assets } : { ...rest, version }, null, 2) + '\n'
 }

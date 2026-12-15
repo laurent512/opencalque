@@ -92,10 +92,10 @@ describe('a plan view', () => {
 
   it('comes in format 16: a drawing of 15 opens unchanged', () => {
     const doc = plan()
-    expect(FORMAT_VERSION).toBe(16)
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(16)
     const { pv: _, ...nodes } = doc.nodes
     const older = parseDocument(JSON.parse(JSON.stringify({ ...doc, version: 15, nodes })))
-    expect(older.version).toBe(16)
+    expect(older.version).toBe(FORMAT_VERSION)
     expect(Object.keys(older.nodes).sort()).toEqual(Object.keys(nodes).sort())
   })
 

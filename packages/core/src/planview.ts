@@ -1,4 +1,4 @@
-import { childrenOf, isVisible, rootOf } from './document'
+import { childrenOf, isPlan, isVisible, rootOf } from './document'
 import { boundsTouch, type Bounds, type Vec2 } from './geometry'
 import { viewLayers } from './modifiers'
 import { primitiveBounds, transformPrimitive, type Primitive } from './primitives'
@@ -24,7 +24,7 @@ export const planViewScale = (view: Pick<PlanView, 'scale'>): number => Math.min
 
 /** The page a plan view looks at: the one it says (`page`) while the drawing has it, else the page it is on. */
 export function planLookedAt(doc: Document, view: Pick<PlanView, 'page' | 'parent'>): string | null {
-  if (view.page && doc.nodes[view.page]?.type === 'page') return view.page
+  if (view.page && isPlan(doc.nodes[view.page])) return view.page
   return rootOf(doc, view.parent)?.id ?? null
 }
 

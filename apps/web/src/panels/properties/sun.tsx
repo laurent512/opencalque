@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { clockTime, DEFAULT_SITE, northOf, readMoment, rootOf, sunOf, sunPath, siteOf, sunsOf, type NodeOf, type Op, type Site } from '@opencalque/core'
+import { clockTime, DEFAULT_SITE, northOf, pageOf, readMoment, rootOf, sunOf, sunPath, siteOf, sunsOf, type NodeOf, type Op, type Site } from '@opencalque/core'
 import { t } from '../../i18n'
 import { Select } from '../../Select'
 import { timeZones } from '../../site'
@@ -150,7 +150,9 @@ export function SiteFields({ page }: { page: string | null }) {
   const site = doc.settings?.site
   const shown: Site = site ?? DEFAULT_SITE
   const setSite = (patch: Partial<Site>) => apply([{ op: 'set_document', settings: { site: { ...shown, ...patch } } } as Op])
-  const pageNode = page ? rootOf(doc, page) : undefined
+  // North is the page's, for every level of it; the suns are of the plan shown.
+  const pageNode = page ? pageOf(doc, page) : undefined
+  const plan = page ? rootOf(doc, page) : undefined
   return (
     <>
       <Field
@@ -177,7 +179,7 @@ export function SiteFields({ page }: { page: string | null }) {
           onCommit={(north: number) => apply([{ op: 'update_node', id: pageNode.id, patch: { north: Math.abs(north % 360) < 1e-9 ? null : ((north % 360) + 360) % 360 } }])}
         />
       )}
-      <p className="hint">{sunsOf(doc, pageNode?.id ?? '').length > 1 ? t('Where the building is goes for every sun of the drawing, and north for every sun on this page.') : t('Where the building is goes for the whole drawing, and north for this page.')}</p>
+      <p className="hint">{sunsOf(doc, plan?.id ?? '').length > 1 ? t('Where the building is goes for every sun of the drawing, and north for every sun on this page.') : t('Where the building is goes for the whole drawing, and north for this page.')}</p>
     </>
   )
 }

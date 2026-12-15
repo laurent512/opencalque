@@ -160,9 +160,9 @@ export function HatchRows({ value, onChange, layer, none }: { value: Pattern | u
     ...(own && value && laid ? [{ value: OWN, label: t('Picture'), picture: <PatternPicture pattern={value} /> }] : own && value && family ? [{ value: OWN, label: ownName(family), picture: <PatternPicture pattern={value} /> }] : []),
     ...HATCH_PATTERNS.map(option),
     // Last, a pattern read from a file: chosen, it asks for the file, and the pattern is what it read.
-    { value: PAT, label: t('Import .pat…'), picture: <FileUp size={15} strokeWidth={1.6} aria-hidden /> },
+    { value: PAT, label: t('Import .pat…'), picture: <FileUp size={15} aria-hidden /> },
     // And a picture laid in rows: a photograph of marble, of a carpet.
-    { value: LAY_PICTURE, label: t('Picture…'), picture: <ImageIcon size={15} strokeWidth={1.6} aria-hidden /> },
+    { value: LAY_PICTURE, label: t('Picture…'), picture: <ImageIcon size={15} aria-hidden /> },
   ]
   const importPicture = async () => {
     const file = await platform.openBytes(LAID_EXTENSIONS)

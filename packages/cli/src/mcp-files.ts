@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { basename, extname, resolve } from 'node:path'
-import { applyEdit, createDocument, DRAWING_TOOLS, pagesOf, readDocument, runDrawingTool, serializeDocument, type Document, type DrawingHost, type Registry, type ToolOutcome, type ToolSpec } from '@opencalque/core'
+import { applyEdit, createDocument, DRAWING_TOOLS, pagesOf, planOfPage, readDocument, runDrawingTool, serializeDocument, type Document, type DrawingHost, type Registry, type ToolOutcome, type ToolSpec } from '@opencalque/core'
 import { schema, text, type Backend } from './mcp'
 import { renderPicture } from './render'
 
@@ -54,7 +54,7 @@ export function fileBackend(start: string | undefined, registry: Registry): Back
       const host: DrawingHost = {
         registry,
         doc: () => doc,
-        scope: () => pagesOf(doc)[0].id,
+        scope: () => planOfPage(doc, pagesOf(doc)[0].id),
         apply: (ops) => {
           doc = applyEdit(doc, ops, registry).doc
           writeDrawing(file, doc)

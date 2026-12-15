@@ -23,6 +23,7 @@ import { TableSettings } from './tables'
 import { PlacingOpening, WallToolPresets } from './presets'
 import { ViewCamera, ViewDescription, ViewPicture } from './viewpoint'
 import { SiteFields, SunMoment } from './sun'
+import { LevelSettings } from './building'
 import { Select } from '../../Select'
 
 /* The Properties panel: what is selected, or the tool in use when nothing is. */
@@ -276,6 +277,7 @@ function Selection({ nodes }: { nodes: Node[] }) {
     // A viewpoint is its view: its representation (its frame, how it is drawn), its camera, and what to say of it to an image model.
     single && node.type === 'camera' && { title: REPRESENTATION, after: <ViewPicture camera={node} /> },
     single && node.type === 'camera' && { title: CAMERA, ...(pagesOf(doc).length > 1 ? { before: <LooksAt node={node} /> } : {}), after: <ViewCamera camera={node} /> },
+    // What it shows of its building is its two Visibility modifiers, among its modifiers (`CurrentLevelVisibility`, `OtherLevelsVisibility`).
     single && node.type === 'camera' && { title: msg('Description'), before: <ViewDescription camera={node} /> },
     // A sun: its day and hour; then where the building is, the drawing's, and north, its page's.
     single && node.type === 'sun' && { title: msg('Sun'), before: <SunMoment sun={node} /> },
@@ -440,6 +442,8 @@ export function Properties() {
   const corner = useStore((s) => s.corner)
   // A corner that is no longer one (its walls were moved or undone) shows as nothing selected.
   const onCorner = corner !== null && wallEndsAt(doc, useStore.getState().scope, corner).length > 0
+  // A level shown: how high it stands is here too (the owner's choice, rather than in the Pages panel).
+  const level = useStore((s) => (s.doc.nodes[s.page]?.type === 'level' ? s.page : null))
   return (
     <div className="panel-body">
       <FoldingSections.Provider value>
@@ -477,6 +481,8 @@ export function Properties() {
           <Section title={t('Measure tool')}>
             <p className="hint">{t('Click two points to read the distance between them. Nothing is added to the drawing. Use the Dimension tool to annotate.')}</p>
           </Section>
+        ) : level ? (
+          <LevelSettings id={level} />
         ) : (
           <section className="section untitled">
             <p className="hint">{t('Nothing selected')}</p>

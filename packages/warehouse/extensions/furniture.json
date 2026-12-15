@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "id": "opencalque.furniture",
   "name": "Adjustable furniture",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "author": "OpenCalque",
   "description": "Tables, beds and shelving whose size and number of seats or bays you set.",
   "translations": {
@@ -27,7 +27,21 @@
       "Wall shelf": "Étagère murale",
       "A board fixed on the wall on its brackets, at eye height over a worktop or anywhere: for jars, spices, utensils. Its height above the floor is that of its underside.": "Une planche fixée au mur sur ses équerres, à hauteur des yeux au-dessus d’un plan de travail ou ailleurs : pour les pots, les épices, les ustensiles. Sa hauteur au-dessus du sol est celle de son dessous.",
       "Thickness": "Épaisseur",
-      "Brackets": "Équerres"
+      "Brackets": "Équerres",
+      "Television": "Téléviseur",
+      "On a foot": "Sur pied",
+      "A flat screen on the wall, or on its foot on a unit. Its height above the floor is that of its underside: the bottom of its screen, or of its foot. Width is the screen’s: a 55-inch is about 1.23 m wide.": "Un écran plat au mur, ou sur son pied sur un meuble. Sa hauteur au-dessus du sol est celle de son dessous : le bas de son écran, ou de son pied. La largeur est celle de l’écran : un 55 pouces fait environ 1,23 m de large.",
+      "Speaker": "Enceinte",
+      "A loudspeaker on the floor, its drivers at the front, away from the wall. Made low, it is a bookshelf speaker. Height is to its top.": "Une enceinte posée au sol, ses haut-parleurs à l’avant, à l’opposé du mur. Faite basse, c’est une enceinte d’étagère. La hauteur va jusqu’à son sommet.",
+      "Height": "Hauteur",
+      "dining table chairs": "table à manger chaises",
+      "bed twin": "lit simple une place",
+      "bed double queen king": "lit double deux places",
+      "bookcase bookshelf shelves storage": "bibliothèque étagère rangement",
+      "shelf shelves": "étagère tablette",
+      "drape drapes": "rideau voilage",
+      "tv telly screen flat screen monitor": "télé tv téléviseur écran",
+      "loudspeaker hifi hi-fi audio sound music": "enceinte haut-parleur hifi son musique"
     },
     "es": {
       "Adjustable furniture": "Mobiliario ajustable",
@@ -49,7 +63,21 @@
       "Wall shelf": "Estante de pared",
       "A board fixed on the wall on its brackets, at eye height over a worktop or anywhere: for jars, spices, utensils. Its height above the floor is that of its underside.": "Una tabla fijada a la pared sobre sus escuadras, a la altura de los ojos sobre una encimera o en cualquier otro lugar: para tarros, especias, utensilios. Su altura sobre el suelo es la de su cara inferior.",
       "Thickness": "Grosor",
-      "Brackets": "Escuadras"
+      "Brackets": "Escuadras",
+      "Television": "Televisor",
+      "On a foot": "Sobre pie",
+      "A flat screen on the wall, or on its foot on a unit. Its height above the floor is that of its underside: the bottom of its screen, or of its foot. Width is the screen’s: a 55-inch is about 1.23 m wide.": "Una pantalla plana en la pared, o sobre su pie encima de un mueble. Su altura sobre el suelo es la de su parte inferior: el borde inferior de la pantalla, o de su pie. El ancho es el de la pantalla: una de 55 pulgadas mide unos 1,23 m.",
+      "Speaker": "Altavoz",
+      "A loudspeaker on the floor, its drivers at the front, away from the wall. Made low, it is a bookshelf speaker. Height is to its top.": "Un altavoz de suelo, con sus conos delante, lejos de la pared. Hecho bajo, es un altavoz de estantería. La altura llega hasta arriba.",
+      "Height": "Altura",
+      "dining table chairs": "mesa comedor sillas",
+      "bed twin": "cama individual",
+      "bed double queen king": "cama matrimonio",
+      "bookcase bookshelf shelves storage": "estantería librería",
+      "shelf shelves": "estante balda repisa",
+      "drape drapes": "cortina visillo",
+      "tv telly screen flat screen monitor": "tele tv televisor pantalla",
+      "loudspeaker hifi hi-fi audio sound music": "altavoz bafle parlante hifi sonido música"
     },
     "de": {
       "Adjustable furniture": "Anpassbare Möbel",
@@ -71,7 +99,21 @@
       "Wall shelf": "Wandregal",
       "A board fixed on the wall on its brackets, at eye height over a worktop or anywhere: for jars, spices, utensils. Its height above the floor is that of its underside.": "Ein Brett, auf seinen Konsolen an der Wand befestigt, in Augenhöhe über einer Arbeitsplatte oder anderswo: für Gläser, Gewürze, Küchenhelfer. Seine Höhe über dem Boden ist die seiner Unterseite.",
       "Thickness": "Dicke",
-      "Brackets": "Konsolen"
+      "Brackets": "Konsolen",
+      "Television": "Fernseher",
+      "On a foot": "Auf Standfuß",
+      "A flat screen on the wall, or on its foot on a unit. Its height above the floor is that of its underside: the bottom of its screen, or of its foot. Width is the screen’s: a 55-inch is about 1.23 m wide.": "Ein Flachbildschirm an der Wand oder auf seinem Fuß auf einem Möbel. Seine Höhe über dem Boden ist die seiner Unterkante: des Bildschirms oder des Fußes. Die Breite ist die des Bildschirms: ein 55-Zoll-Gerät ist etwa 1,23 m breit.",
+      "Speaker": "Lautsprecher",
+      "A loudspeaker on the floor, its drivers at the front, away from the wall. Made low, it is a bookshelf speaker. Height is to its top.": "Ein Standlautsprecher, die Chassis vorn, von der Wand abgewandt. Niedrig gemacht ist er ein Regallautsprecher. Die Höhe reicht bis oben.",
+      "Height": "Höhe",
+      "dining table chairs": "esstisch stühle",
+      "bed twin": "einzelbett bett",
+      "bed double queen king": "doppelbett bett",
+      "bookcase bookshelf shelves storage": "regal bücherregal",
+      "shelf shelves": "wandregal brett",
+      "drape drapes": "vorhang gardine",
+      "tv telly screen flat screen monitor": "fernseher tv bildschirm flachbildschirm",
+      "loudspeaker hifi hi-fi audio sound music": "lautsprecher box boxen musik"
     },
     "zh": {
       "Adjustable furniture": "可调家具",
@@ -93,7 +135,21 @@
       "Wall shelf": "墙面搁板",
       "A board fixed on the wall on its brackets, at eye height over a worktop or anywhere: for jars, spices, utensils. Its height above the floor is that of its underside.": "用托架固定在墙上的一块板，位于台面上方齐眼高度或其他位置：放罐子、调料、厨具。其离地高度为其底面的高度。",
       "Thickness": "厚度",
-      "Brackets": "托架"
+      "Brackets": "托架",
+      "Television": "电视机",
+      "On a foot": "带底座",
+      "A flat screen on the wall, or on its foot on a unit. Its height above the floor is that of its underside: the bottom of its screen, or of its foot. Width is the screen’s: a 55-inch is about 1.23 m wide.": "挂在墙上的平板屏幕，或用底座放在柜上。其离地高度为底面高度：屏幕底边或底座底面。宽度为屏幕宽度：55 英寸约 1.23 米宽。",
+      "Speaker": "音箱",
+      "A loudspeaker on the floor, its drivers at the front, away from the wall. Made low, it is a bookshelf speaker. Height is to its top.": "落地音箱，扬声器在正面，背向墙壁。做矮了就是书架音箱。高度量到顶部。",
+      "Height": "高度",
+      "dining table chairs": "餐桌 椅子",
+      "bed twin": "单人床 床",
+      "bed double queen king": "双人床 床",
+      "bookcase bookshelf shelves storage": "书架 置物架",
+      "shelf shelves": "隔板 搁板",
+      "drape drapes": "窗帘",
+      "tv telly screen flat screen monitor": "电视 电视机 屏幕",
+      "loudspeaker hifi hi-fi audio sound music": "音箱 音响 喇叭"
     },
     "ja": {
       "Adjustable furniture": "サイズ可変の家具",
@@ -115,7 +171,21 @@
       "Wall shelf": "壁付け棚",
       "A board fixed on the wall on its brackets, at eye height over a worktop or anywhere: for jars, spices, utensils. Its height above the floor is that of its underside.": "ブラケットで壁に固定した板。調理台の上の目の高さなどに：瓶、スパイス、調理器具のために。床からの高さは下面までの高さです。",
       "Thickness": "厚さ",
-      "Brackets": "ブラケット"
+      "Brackets": "ブラケット",
+      "Television": "テレビ",
+      "On a foot": "スタンド付き",
+      "A flat screen on the wall, or on its foot on a unit. Its height above the floor is that of its underside: the bottom of its screen, or of its foot. Width is the screen’s: a 55-inch is about 1.23 m wide.": "壁掛けの薄型画面、またはスタンドで家具の上に置いたもの。床からの高さは下端の高さ：画面の下端、またはスタンドの底です。幅は画面の幅：55 インチで約 1.23 m です。",
+      "Speaker": "スピーカー",
+      "A loudspeaker on the floor, its drivers at the front, away from the wall. Made low, it is a bookshelf speaker. Height is to its top.": "床置きのスピーカー。ユニットは前面、壁と反対側にあります。低くするとブックシェルフ型になります。高さは最上部までです。",
+      "Height": "高さ",
+      "dining table chairs": "ダイニングテーブル 椅子",
+      "bed twin": "シングルベッド ベッド",
+      "bed double queen king": "ダブルベッド ベッド",
+      "bookcase bookshelf shelves storage": "本棚 棚 シェルフ",
+      "shelf shelves": "棚 ウォールシェルフ",
+      "drape drapes": "カーテン",
+      "tv telly screen flat screen monitor": "テレビ TV 画面",
+      "loudspeaker hifi hi-fi audio sound music": "スピーカー オーディオ"
     },
     "ko": {
       "Adjustable furniture": "크기 조절 가구",
@@ -137,7 +207,21 @@
       "Wall shelf": "벽 선반",
       "A board fixed on the wall on its brackets, at eye height over a worktop or anywhere: for jars, spices, utensils. Its height above the floor is that of its underside.": "브래킷으로 벽에 고정한 판으로, 조리대 위 눈높이나 다른 곳에: 병, 향신료, 조리도구를 위해. 바닥에서의 높이는 아랫면까지의 높이입니다.",
       "Thickness": "두께",
-      "Brackets": "브래킷"
+      "Brackets": "브래킷",
+      "Television": "텔레비전",
+      "On a foot": "스탠드형",
+      "A flat screen on the wall, or on its foot on a unit. Its height above the floor is that of its underside: the bottom of its screen, or of its foot. Width is the screen’s: a 55-inch is about 1.23 m wide.": "벽에 거는 평면 화면, 또는 스탠드로 가구 위에 놓은 것. 바닥에서의 높이는 아랫면의 높이입니다: 화면 아래쪽, 또는 스탠드 바닥. 너비는 화면 너비입니다: 55인치는 약 1.23 m입니다.",
+      "Speaker": "스피커",
+      "A loudspeaker on the floor, its drivers at the front, away from the wall. Made low, it is a bookshelf speaker. Height is to its top.": "바닥에 놓는 스피커로, 유닛은 벽 반대쪽인 앞면에 있습니다. 낮게 만들면 북쉘프 스피커입니다. 높이는 맨 위까지입니다.",
+      "Height": "높이",
+      "dining table chairs": "식탁 의자",
+      "bed twin": "싱글 침대",
+      "bed double queen king": "더블 침대",
+      "bookcase bookshelf shelves storage": "책장 선반",
+      "shelf shelves": "벽 선반",
+      "drape drapes": "커튼",
+      "tv telly screen flat screen monitor": "티비 tv 텔레비전 화면",
+      "loudspeaker hifi hi-fi audio sound music": "스피커 오디오"
     },
     "tr": {
       "Adjustable furniture": "Ayarlanabilir mobilya",
@@ -159,7 +243,21 @@
       "Wall shelf": "Duvar rafı",
       "A board fixed on the wall on its brackets, at eye height over a worktop or anywhere: for jars, spices, utensils. Its height above the floor is that of its underside.": "Konsolları üzerinde duvara sabitlenmiş bir tahta; tezgâhın üzerinde göz hizasında ya da başka bir yerde: kavanozlar, baharatlar, mutfak gereçleri için. Yerden yüksekliği alt yüzünün yüksekliğidir.",
       "Thickness": "Kalınlık",
-      "Brackets": "Konsollar"
+      "Brackets": "Konsollar",
+      "Television": "Televizyon",
+      "On a foot": "Ayaklı",
+      "A flat screen on the wall, or on its foot on a unit. Its height above the floor is that of its underside: the bottom of its screen, or of its foot. Width is the screen’s: a 55-inch is about 1.23 m wide.": "Duvarda düz bir ekran, ya da ayağıyla bir mobilyanın üstünde. Yerden yüksekliği alt kenarınınkidir: ekranın ya da ayağının altı. Genişlik ekranınkidir: 55 inçlik bir ekran yaklaşık 1,23 m genişliğindedir.",
+      "Speaker": "Hoparlör",
+      "A loudspeaker on the floor, its drivers at the front, away from the wall. Made low, it is a bookshelf speaker. Height is to its top.": "Yerde duran bir hoparlör, sürücüleri önde, duvardan uzakta. Alçak yapılırsa raf hoparlörüdür. Yükseklik en üstüne kadardır.",
+      "Height": "Yükseklik",
+      "dining table chairs": "yemek masası sandalye",
+      "bed twin": "tek kişilik yatak",
+      "bed double queen king": "çift kişilik yatak",
+      "bookcase bookshelf shelves storage": "kitaplık raf",
+      "shelf shelves": "duvar rafı",
+      "drape drapes": "perde",
+      "tv telly screen flat screen monitor": "tv televizyon ekran",
+      "loudspeaker hifi hi-fi audio sound music": "hoparlör ses müzik"
     }
   },
   "objects": [
@@ -168,6 +266,7 @@
       "height": "750",
       "category": "dining",
       "label": "Table with chairs",
+      "keywords": "dining table chairs",
       "params": [
         { "key": "length", "label": "Length", "type": "number", "default": 1800, "unit": "length" },
         { "key": "width", "label": "Width", "type": "number", "default": 900, "unit": "length" },
@@ -292,6 +391,7 @@
       "height": "500",
       "category": "bedroom",
       "label": "Single bed",
+      "keywords": "bed twin",
       "params": [
         { "key": "width", "label": "Width", "type": "number", "default": 900, "unit": "length" },
         { "key": "length", "label": "Length", "type": "number", "default": 1900, "unit": "length" }
@@ -343,6 +443,7 @@
       "height": "500",
       "category": "bedroom",
       "label": "Double bed",
+      "keywords": "bed double queen king",
       "params": [
         { "key": "width", "label": "Width", "type": "number", "default": 1600, "unit": "length" },
         { "key": "length", "label": "Length", "type": "number", "default": 2000, "unit": "length" }
@@ -394,6 +495,7 @@
       "height": "2000",
       "category": "living",
       "label": "Shelving unit",
+      "keywords": "bookcase bookshelf shelves storage",
       "params": [
         { "key": "length", "label": "Length", "type": "number", "default": 2000, "unit": "length" },
         { "key": "depth", "label": "Depth", "type": "number", "default": 400, "unit": "length" },
@@ -421,6 +523,7 @@
       "height": "max(1, thickness)",
       "category": "kitchen",
       "label": "Wall shelf",
+      "keywords": "shelf shelves",
       "description": "A board fixed on the wall on its brackets, at eye height over a worktop or anywhere: for jars, spices, utensils. Its height above the floor is that of its underside.",
       "params": [
         {"key": "length", "label": "Length", "type": "number", "default": 1200, "unit": "length"},
@@ -451,6 +554,7 @@
       "height": "railHeight",
       "category": "living",
       "label": "Curtain",
+      "keywords": "drape drapes",
       "params": [
         {"key": "length", "label": "Length", "type": "number", "default": 2000, "unit": "length"},
         {"key": "double", "label": "Two panels", "type": "boolean", "default": true},
@@ -486,6 +590,75 @@
         {"path": [["length - 70",0],["length - 50",0],["length - 50", "gap"],["length - 70", "gap"]], "bottom": "railHeight + 10", "top": "railHeight + 25", "finish": "metal"},
         {"repeat": {"count": "max(2, round((double ? length / 2 : length) / 100))"}, "path": [["i * (((double ? length / 2 : length) * (1 - 0.85 * min(100, max(0, opened)) / 100)) / max(2, round((double ? length / 2 : length) / 100)))", "gap"],["(i + 0.5) * (((double ? length / 2 : length) * (1 - 0.85 * min(100, max(0, opened)) / 100)) / max(2, round((double ? length / 2 : length) / 100)))", "gap - (sqrt(((double ? length / 2 : length) / max(2, round((double ? length / 2 : length) / 100))) * ((double ? length / 2 : length) / max(2, round((double ? length / 2 : length) / 100))) / 4 + 900 - (((double ? length / 2 : length) * (1 - 0.85 * min(100, max(0, opened)) / 100)) / max(2, round((double ? length / 2 : length) / 100))) * (((double ? length / 2 : length) * (1 - 0.85 * min(100, max(0, opened)) / 100)) / max(2, round((double ? length / 2 : length) / 100))) / 4)) * cos(180 * i)"],["(i + 1) * (((double ? length / 2 : length) * (1 - 0.85 * min(100, max(0, opened)) / 100)) / max(2, round((double ? length / 2 : length) / 100)))", "gap"],["(i + 0.5) * (((double ? length / 2 : length) * (1 - 0.85 * min(100, max(0, opened)) / 100)) / max(2, round((double ? length / 2 : length) / 100)))", "gap - (sqrt(((double ? length / 2 : length) / max(2, round((double ? length / 2 : length) / 100))) * ((double ? length / 2 : length) / max(2, round((double ? length / 2 : length) / 100))) / 4 + 900 - (((double ? length / 2 : length) * (1 - 0.85 * min(100, max(0, opened)) / 100)) / max(2, round((double ? length / 2 : length) / 100))) * (((double ? length / 2 : length) * (1 - 0.85 * min(100, max(0, opened)) / 100)) / max(2, round((double ? length / 2 : length) / 100))) / 4) - 10) * cos(180 * i)"]], "bottom": 10, "top": "railHeight - 15"},
         {"when": "double", "repeat": {"count": "max(2, round((double ? length / 2 : length) / 100))"}, "path": [["length - i * (((double ? length / 2 : length) * (1 - 0.85 * min(100, max(0, opened)) / 100)) / max(2, round((double ? length / 2 : length) / 100)))", "gap"],["length - (i + 0.5) * (((double ? length / 2 : length) * (1 - 0.85 * min(100, max(0, opened)) / 100)) / max(2, round((double ? length / 2 : length) / 100)))", "gap - (sqrt(((double ? length / 2 : length) / max(2, round((double ? length / 2 : length) / 100))) * ((double ? length / 2 : length) / max(2, round((double ? length / 2 : length) / 100))) / 4 + 900 - (((double ? length / 2 : length) * (1 - 0.85 * min(100, max(0, opened)) / 100)) / max(2, round((double ? length / 2 : length) / 100))) * (((double ? length / 2 : length) * (1 - 0.85 * min(100, max(0, opened)) / 100)) / max(2, round((double ? length / 2 : length) / 100))) / 4)) * cos(180 * i)"],["length - (i + 1) * (((double ? length / 2 : length) * (1 - 0.85 * min(100, max(0, opened)) / 100)) / max(2, round((double ? length / 2 : length) / 100)))", "gap"],["length - (i + 0.5) * (((double ? length / 2 : length) * (1 - 0.85 * min(100, max(0, opened)) / 100)) / max(2, round((double ? length / 2 : length) / 100)))", "gap - (sqrt(((double ? length / 2 : length) / max(2, round((double ? length / 2 : length) / 100))) * ((double ? length / 2 : length) / max(2, round((double ? length / 2 : length) / 100))) / 4 + 900 - (((double ? length / 2 : length) * (1 - 0.85 * min(100, max(0, opened)) / 100)) / max(2, round((double ? length / 2 : length) / 100))) * (((double ? length / 2 : length) * (1 - 0.85 * min(100, max(0, opened)) / 100)) / max(2, round((double ? length / 2 : length) / 100))) / 4) - 10) * cos(180 * i)"]], "bottom": 10, "top": "railHeight - 15"}
+      ]
+    },
+    {
+      "kind": "furn.tv",
+      "mount": {"on": "wall", "height": 800, "measured": "bottom"},
+      "height": "((max(100, width)) * 0.575) + (foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0)",
+      "category": "living",
+      "label": "Television",
+      "keywords": "tv telly screen flat screen monitor",
+      "description": "A flat screen on the wall, or on its foot on a unit. Its height above the floor is that of its underside: the bottom of its screen, or of its foot. Width is the screen’s: a 55-inch is about 1.23 m wide.",
+      "params": [
+        {"key": "width", "label": "Width", "type": "number", "default": 1230, "unit": "length"},
+        {"key": "foot", "label": "On a foot", "type": "boolean", "default": false}
+      ],
+      "size": {"x": "width"},
+      "draw": [
+        {"when": "foot", "path": [["(max(100, width)) / 2 - (min(500, max(150, (max(100, width)) * 0.3))) / 2", 0], ["(max(100, width)) / 2 + (min(500, max(150, (max(100, width)) * 0.3))) / 2", 0], ["(max(100, width)) / 2 + (min(500, max(150, (max(100, width)) * 0.3))) / 2", "(min(300, max(120, (max(100, width)) * 0.2)))"], ["(max(100, width)) / 2 - (min(500, max(150, (max(100, width)) * 0.3))) / 2", "(min(300, max(120, (max(100, width)) * 0.2)))"]], "closed": true, "radius": 20, "strokeWidth": 0.5},
+        {"path": [["(max(100, width)) * 0.15", "(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0)"], ["(max(100, width)) * 0.85", "(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0)"], ["(max(100, width)) * 0.85", "(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05))) * 0.55"], ["(max(100, width)) * 0.15", "(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05))) * 0.55"]], "closed": true},
+        {"path": [[0, "(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05))) * 0.55"], ["(max(100, width))", "(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05))) * 0.55"], ["(max(100, width))", "(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05)))"], [0, "(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05)))"]], "closed": true}
+      ],
+      "front": [
+        {"path": [[0, "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0)"], ["(max(100, width))", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0)"], ["(max(100, width))", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0) - ((max(100, width)) * 0.575)"], [0, "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0) - ((max(100, width)) * 0.575)"]], "closed": true, "radius": 6},
+        {"path": [["(min(15, max(5, (max(100, width)) * 0.012)))", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0) - (min(15, max(5, (max(100, width)) * 0.012)))"], ["(max(100, width)) - (min(15, max(5, (max(100, width)) * 0.012)))", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0) - (min(15, max(5, (max(100, width)) * 0.012)))"], ["(max(100, width)) - (min(15, max(5, (max(100, width)) * 0.012)))", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0) - ((max(100, width)) * 0.575) + (min(15, max(5, (max(100, width)) * 0.012)))"], ["(min(15, max(5, (max(100, width)) * 0.012)))", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0) - ((max(100, width)) * 0.575) + (min(15, max(5, (max(100, width)) * 0.012)))"]], "closed": true, "strokeWidth": 0.5},
+        {"when": "foot", "path": [["(max(100, width)) / 2 - (min(500, max(150, (max(100, width)) * 0.3))) / 2", 0], ["(max(100, width)) / 2 + (min(500, max(150, (max(100, width)) * 0.3))) / 2", 0], ["(max(100, width)) / 2 + (min(500, max(150, (max(100, width)) * 0.3))) / 2", -12], ["(max(100, width)) / 2 - (min(500, max(150, (max(100, width)) * 0.3))) / 2", -12]], "closed": true},
+        {"when": "foot", "path": [["(max(100, width)) / 2 - 30", -12], ["(max(100, width)) / 2 + 30", -12], ["(max(100, width)) / 2 + 30", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0)"], ["(max(100, width)) / 2 - 30", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0)"]], "closed": true}
+      ],
+      "side": [
+        {"path": [["(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05))) * 0.55", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0)"], ["(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05)))", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0)"], ["(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05)))", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0) - ((max(100, width)) * 0.575)"], ["(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05))) * 0.55", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0) - ((max(100, width)) * 0.575)"]], "closed": true},
+        {"path": [["(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0)", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0) - ((max(100, width)) * 0.575) * 0.15"], ["(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05))) * 0.55", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0) - ((max(100, width)) * 0.575) * 0.15"], ["(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05))) * 0.55", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0) - ((max(100, width)) * 0.575) * 0.85"], ["(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0)", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0) - ((max(100, width)) * 0.575) * 0.85"]], "closed": true},
+        {"when": "foot", "path": [[0, 0], ["(min(300, max(120, (max(100, width)) * 0.2)))", 0], ["(min(300, max(120, (max(100, width)) * 0.2)))", -12], [0, -12]], "closed": true},
+        {"when": "foot", "path": [["(min(300, max(120, (max(100, width)) * 0.2))) / 2 - 15", -12], ["(min(300, max(120, (max(100, width)) * 0.2))) / 2 + 15", -12], ["(min(300, max(120, (max(100, width)) * 0.2))) / 2 + 15", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0)"], ["(min(300, max(120, (max(100, width)) * 0.2))) / 2 - 15", "-(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0)"]], "closed": true}
+      ],
+      "solids": [
+        {"path": [[0, "(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05))) * 0.55"], ["(max(100, width))", "(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05))) * 0.55"], ["(max(100, width))", "(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05)))"], [0, "(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05)))"]], "bottom": "(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0)", "top": "(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0) + ((max(100, width)) * 0.575)", "finish": "dark"},
+        {"path": [["(max(100, width)) * 0.15", "(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0)"], ["(max(100, width)) * 0.85", "(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0)"], ["(max(100, width)) * 0.85", "(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05))) * 0.55"], ["(max(100, width)) * 0.15", "(foot ? ((min(300, max(120, (max(100, width)) * 0.2))) - (min(60, max(25, (max(100, width)) * 0.05)))) / 2 : 0) + (min(60, max(25, (max(100, width)) * 0.05))) * 0.55"]], "bottom": "(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0) + ((max(100, width)) * 0.575) * 0.15", "top": "(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0) + ((max(100, width)) * 0.575) * 0.85"},
+        {"when": "foot", "path": [["(max(100, width)) / 2 - (min(500, max(150, (max(100, width)) * 0.3))) / 2", 0], ["(max(100, width)) / 2 + (min(500, max(150, (max(100, width)) * 0.3))) / 2", 0], ["(max(100, width)) / 2 + (min(500, max(150, (max(100, width)) * 0.3))) / 2", "(min(300, max(120, (max(100, width)) * 0.2)))"], ["(max(100, width)) / 2 - (min(500, max(150, (max(100, width)) * 0.3))) / 2", "(min(300, max(120, (max(100, width)) * 0.2)))"]], "bottom": 0, "top": 12},
+        {"when": "foot", "path": [["(max(100, width)) / 2 - 30", "(min(300, max(120, (max(100, width)) * 0.2))) / 2 - 15"], ["(max(100, width)) / 2 + 30", "(min(300, max(120, (max(100, width)) * 0.2))) / 2 - 15"], ["(max(100, width)) / 2 + 30", "(min(300, max(120, (max(100, width)) * 0.2))) / 2 + 15"], ["(max(100, width)) / 2 - 30", "(min(300, max(120, (max(100, width)) * 0.2))) / 2 + 15"]], "bottom": 12, "top": "(foot ? min(90, max(40, (max(100, width)) * 0.06)) : 0)"}
+      ]
+    },
+    {
+      "kind": "furn.speaker",
+      "mount": {"on": "floor"},
+      "height": "(max(100, height))",
+      "category": "living",
+      "label": "Speaker",
+      "keywords": "loudspeaker hifi hi-fi audio sound music",
+      "description": "A loudspeaker on the floor, its drivers at the front, away from the wall. Made low, it is a bookshelf speaker. Height is to its top.",
+      "params": [
+        {"key": "width", "label": "Width", "type": "number", "default": 220, "unit": "length"},
+        {"key": "depth", "label": "Depth", "type": "number", "default": 300, "unit": "length"},
+        {"key": "height", "label": "Height", "type": "number", "default": 1000, "unit": "length"}
+      ],
+      "box": {"width": "width", "height": "depth"},
+      "draw": [
+        {"path": [[0, 0], ["(max(1, width))", 0], ["(max(1, width))", "(max(1, depth))"], [0, "(max(1, depth))"]], "closed": true, "radius": "min(15, (min((max(1, width)), (max(1, depth)))) / 10)"},
+        {"path": [["(max(1, width)) / 2 - 0.12 * (min((max(1, width)), (max(1, depth))))", "(max(1, depth)) / 2 - 0.3 * (min((max(1, width)), (max(1, depth))))"], ["(max(1, width)) / 2 + 0.12 * (min((max(1, width)), (max(1, depth))))", "(max(1, depth)) / 2 - 0.3 * (min((max(1, width)), (max(1, depth))))"], ["(max(1, width)) / 2 + 0.12 * (min((max(1, width)), (max(1, depth))))", "(max(1, depth)) / 2 - 0.1 * (min((max(1, width)), (max(1, depth))))"], ["(max(1, width)) / 2 - 0.12 * (min((max(1, width)), (max(1, depth))))", "(max(1, depth)) / 2 - 0.1 * (min((max(1, width)), (max(1, depth))))"]], "closed": true, "strokeWidth": 0.5},
+        {"path": [["(max(1, width)) / 2 - 0.12 * (min((max(1, width)), (max(1, depth))))", "(max(1, depth)) / 2 - 0.1 * (min((max(1, width)), (max(1, depth))))"], ["(max(1, width)) / 2 + 0.12 * (min((max(1, width)), (max(1, depth))))", "(max(1, depth)) / 2 - 0.1 * (min((max(1, width)), (max(1, depth))))"], ["(max(1, width)) / 2 + 0.32 * (min((max(1, width)), (max(1, depth))))", "(max(1, depth)) / 2 + 0.3 * (min((max(1, width)), (max(1, depth))))"], ["(max(1, width)) / 2 - 0.32 * (min((max(1, width)), (max(1, depth))))", "(max(1, depth)) / 2 + 0.3 * (min((max(1, width)), (max(1, depth))))"]], "closed": true, "strokeWidth": 0.5}
+      ],
+      "front": [
+        {"path": [[0, 0], ["(max(1, width))", 0], ["(max(1, width))", "-(max(100, height))"], [0, "-(max(100, height))"]], "closed": true, "radius": "min(10, (max(1, width)) / 20)"},
+        {"path": [[0, "-(min(40, (max(100, height)) / 10))"], ["(max(1, width))", "-(min(40, (max(100, height)) / 10))"]], "strokeWidth": 0.5},
+        {"ellipse": {"cx": "(max(1, width)) / 2", "cy": "-(max(100, height)) + (min((max(1, width)) * 0.3, (max(100, height)) * 0.12))", "rx": "((min((max(1, width)) * 0.36, (max(100, height)) * 0.14)) * 0.35)", "ry": "((min((max(1, width)) * 0.36, (max(100, height)) * 0.14)) * 0.35)"}, "strokeWidth": 0.5},
+        {"repeat": {"count": "((max(100, height)) >= 3.5 * (max(1, width)) ? 2 : 1)"}, "ellipse": {"cx": "(max(1, width)) / 2", "cy": "-(max(100, height)) + (min((max(1, width)) * 0.3, (max(100, height)) * 0.12)) + ((min((max(1, width)) * 0.36, (max(100, height)) * 0.14)) * 0.35) + (min((max(1, width)) * 0.36, (max(100, height)) * 0.14)) + 20 + i * (2 * (min((max(1, width)) * 0.36, (max(100, height)) * 0.14)) + 20)", "rx": "(min((max(1, width)) * 0.36, (max(100, height)) * 0.14))", "ry": "(min((max(1, width)) * 0.36, (max(100, height)) * 0.14))"}, "strokeWidth": 0.5},
+        {"repeat": {"count": "((max(100, height)) >= 3.5 * (max(1, width)) ? 2 : 1)"}, "ellipse": {"cx": "(max(1, width)) / 2", "cy": "-(max(100, height)) + (min((max(1, width)) * 0.3, (max(100, height)) * 0.12)) + ((min((max(1, width)) * 0.36, (max(100, height)) * 0.14)) * 0.35) + (min((max(1, width)) * 0.36, (max(100, height)) * 0.14)) + 20 + i * (2 * (min((max(1, width)) * 0.36, (max(100, height)) * 0.14)) + 20)", "rx": "(min((max(1, width)) * 0.36, (max(100, height)) * 0.14)) * 0.3", "ry": "(min((max(1, width)) * 0.36, (max(100, height)) * 0.14)) * 0.3"}, "strokeWidth": 0.5}
+      ],
+      "side": [
+        {"path": [[0, 0], ["(max(1, depth))", 0], ["(max(1, depth))", "-(max(100, height))"], [0, "-(max(100, height))"]], "closed": true, "radius": "min(10, (max(1, depth)) / 20)"},
+        {"path": [[0, "-(min(40, (max(100, height)) / 10))"], ["(max(1, depth))", "-(min(40, (max(100, height)) / 10))"]], "strokeWidth": 0.5},
+        {"path": [["(max(1, depth)) - min(20, (max(1, depth)) / 10)", "-(min(40, (max(100, height)) / 10))"], ["(max(1, depth)) - min(20, (max(1, depth)) / 10)", "-(max(100, height))"]], "strokeWidth": 0.5}
       ]
     }
   ]

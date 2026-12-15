@@ -1,5 +1,5 @@
 import { generateNKeysBetween } from 'fractional-indexing'
-import { checkIntegrity, componentUses, holdsChildren, isContainer, isOrderKey, linkable, newId, orderAfter, rootOf } from './document'
+import { checkIntegrity, componentUses, holdsChildren, isContainer, isOrderKey, isPlan, linkable, newId, orderAfter, pageOf, rootOf } from './document'
 import type { Document, Layer, Node } from './schema'
 
 const byOrder = <T extends { id: string; order: string }>(a: T, b: T) => (a.order < b.order ? -1 : a.order > b.order ? 1 : a.id < b.id ? -1 : 1)
@@ -96,11 +96,15 @@ export function repairDocument(input: Document): { doc: Document; repairs: strin
     for (const node of Object.values(nodes)) {
       if (isContainer(node)) continue
       const parent = node.parent === null ? undefined : nodes[node.parent]
-      if (parent && holdsChildren(parent) && rootOf(doc, node.parent)) continue
-      const onPage = Object.values(nodes).filter((n) => n.parent === firstPage.id)
-      set({ ...node, parent: firstPage.id, order: orderAfter(onPage.map((n) => n.order)) })
-      const why = !parent ? 'does not exist' : !holdsChildren(parent) ? 'cannot hold anything' : 'is not inside any page or component'
-      repairs.push(`Node "${node.id}" was inside "${node.parent}", which ${why}; it was put on the page "${firstPage.id}".`)
+      const misplaced = node.type === 'level' && parent !== undefined && parent.type !== 'page'
+      if (parent && holdsChildren(parent) && rootOf(doc, node.parent) && !misplaced) continue
+      // A level goes on the page it was inside of, there being one.
+      const page = misplaced ? pageOf(doc, node.parent) : undefined
+      const to = page?.type === 'page' ? page : firstPage
+      const onPage = Object.values(nodes).filter((n) => n.parent === to.id)
+      set({ ...node, parent: to.id, order: orderAfter(onPage.map((n) => n.order)) })
+      const why = misplaced ? `is not a page, and a level goes on a page` : !parent ? 'does not exist' : !holdsChildren(parent) ? 'cannot hold anything' : 'is not inside any page or component'
+      repairs.push(`Node "${node.id}" was inside "${node.parent}", which ${why}; it was put on the page "${to.id}".`)
       moved = true
     }
   }
@@ -153,7 +157,7 @@ export function repairDocument(input: Document): { doc: Document; repairs: strin
       set(rest)
       repairs.push(`Viewpoint "${node.id}" kept a picture ("${node.picture}") that is not in the drawing; it is made again when the drawing is saved.`)
     }
-    if ((node.type === 'elevation' || node.type === 'camera') && node.page !== undefined && nodes[node.page]?.type !== 'page') {
+    if ((node.type === 'elevation' || node.type === 'camera') && node.page !== undefined && !isPlan(nodes[node.page])) {
       const { page: _, ...rest } = node
       set(rest)
       repairs.push(`View "${node.id}" looked at a page ("${node.page}") that is not in the drawing; it looks at the plan of the page it is on.`)

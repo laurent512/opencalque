@@ -1,5 +1,5 @@
 import { count, profiling, span } from './perf'
-import { childrenOf, isGroupLike, isLocked, isVisible, leavesOf, rootOf } from './document'
+import { childrenOf, isGroupLike, isLocked, isVisible, leavesOf, onlyHowSeen, rootOf } from './document'
 import { footprintsFor } from './derive/footprint'
 import { roomAt } from './rooms'
 import { wallIndex } from './walls/spatial'
@@ -234,7 +234,8 @@ function changesOf(before: Document, after: Document, footprint: (node: Node) =>
       else placed(doc, node)
     }
   }
-  for (const id of Object.keys(after.nodes)) if (before.nodes[id] !== after.nodes[id]) changed(before.nodes[id], after.nodes[id])
+  // A page or a level changed only in how the editor shows it (`onlyHowSeen`) changes nothing drawn.
+  for (const id of Object.keys(after.nodes)) if (before.nodes[id] !== after.nodes[id] && !onlyHowSeen(before.nodes[id], after.nodes[id])) changed(before.nodes[id], after.nodes[id])
   for (const id of Object.keys(before.nodes)) if (!after.nodes[id]) changed(before.nodes[id], undefined)
   return { types, places: withJoined(after, places, footprint), casting, count }
 }
@@ -428,8 +429,9 @@ const sameSettings = (before: Document, after: Document) => [...Object.keys(afte
 
 function sceneOf(doc: Document, containerId: string, registry: Registry, previous: { doc: Document; scene: SceneItem[] } | undefined, settling: boolean, live: boolean): SceneItem[] {
   const ctx = { doc, registry, depth: 0, live }
-  // Kept only on the same page or group as it was: locked or hidden since, what it holds is not.
-  const before = previous && previous.doc.nodes[containerId] === doc.nodes[containerId] && sameSettings(previous.doc, doc) ? new Map(previous.scene.map((item) => [item.id, item])) : undefined
+  // Kept only on the same page or group as it was: locked or hidden since, what it holds is not; how the editor shows it changes nothing (`onlyHowSeen`).
+  const was = previous?.doc.nodes[containerId]
+  const before = previous && (was === doc.nodes[containerId] || onlyHowSeen(was, doc.nodes[containerId])) && sameSettings(previous.doc, doc) ? new Map(previous.scene.map((item) => [item.id, item])) : undefined
   const footprint = footprintsFor(registry)
   const changes: Changes = before ? changesOf(previous!.doc, doc, footprint) : { types: new Set<string>(), places: [], casting: 0, count: 0 }
   // Much moved at once during a gesture: what moved whole is its drawing moved (`shiftedItem`), drawn again once it ends.

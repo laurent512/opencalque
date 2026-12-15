@@ -21,7 +21,12 @@
       "Conifer": "Conifère",
       "Shrub": "Arbuste",
       "Its diameter is the width of its crown, its height to its top.": "Son diamètre est la largeur de sa couronne, sa hauteur va jusqu’à son sommet.",
-      "Its diameter is its width, its height to its top.": "Son diamètre est sa largeur, sa hauteur va jusqu’à son sommet."
+      "Its diameter is its width, its height to its top.": "Son diamètre est sa largeur, sa hauteur va jusqu’à son sommet.",
+      "plant": "arbre plante",
+      "poplar plant": "peuplier arbre plante",
+      "pine fir spruce evergreen": "sapin pin résineux",
+      "bush hedge plant": "arbuste buisson haie plante",
+      "vehicle parking automobile": "voiture véhicule stationnement auto"
     },
     "es": {
       "Outdoor": "Exterior",
@@ -37,7 +42,12 @@
       "Conifer": "Conífera",
       "Shrub": "Arbusto",
       "Its diameter is the width of its crown, its height to its top.": "Su diámetro es el ancho de su copa, su altura llega hasta la cima.",
-      "Its diameter is its width, its height to its top.": "Su diámetro es su ancho, su altura llega hasta la cima."
+      "Its diameter is its width, its height to its top.": "Su diámetro es su ancho, su altura llega hasta la cima.",
+      "plant": "árbol planta",
+      "poplar plant": "álamo árbol",
+      "pine fir spruce evergreen": "pino abeto",
+      "bush hedge plant": "arbusto seto planta",
+      "vehicle parking automobile": "coche auto vehículo aparcamiento"
     },
     "de": {
       "Outdoor": "Außenbereich",
@@ -53,7 +63,12 @@
       "Conifer": "Nadelbaum",
       "Shrub": "Strauch",
       "Its diameter is the width of its crown, its height to its top.": "Der Durchmesser ist die Breite der Krone, die Höhe reicht bis zur Spitze.",
-      "Its diameter is its width, its height to its top.": "Der Durchmesser ist seine Breite, die Höhe reicht bis zur Spitze."
+      "Its diameter is its width, its height to its top.": "Der Durchmesser ist seine Breite, die Höhe reicht bis zur Spitze.",
+      "plant": "baum pflanze",
+      "poplar plant": "pappel baum",
+      "pine fir spruce evergreen": "nadelbaum tanne kiefer fichte",
+      "bush hedge plant": "strauch busch hecke",
+      "vehicle parking automobile": "auto pkw fahrzeug parkplatz"
     },
     "zh": {
       "Outdoor": "室外",
@@ -69,7 +84,12 @@
       "Conifer": "针叶树",
       "Shrub": "灌木",
       "Its diameter is the width of its crown, its height to its top.": "直径是树冠的宽度，高度量到树顶。",
-      "Its diameter is its width, its height to its top.": "直径是它的宽度，高度量到顶部。"
+      "Its diameter is its width, its height to its top.": "直径是它的宽度，高度量到顶部。",
+      "plant": "树 植物",
+      "poplar plant": "杨树 树",
+      "pine fir spruce evergreen": "松树 针叶树",
+      "bush hedge plant": "灌木 树篱",
+      "vehicle parking automobile": "汽车 车 停车位"
     },
     "ja": {
       "Outdoor": "屋外",
@@ -85,7 +105,12 @@
       "Conifer": "針葉樹",
       "Shrub": "低木",
       "Its diameter is the width of its crown, its height to its top.": "直径は樹冠の幅、高さは頂部までです。",
-      "Its diameter is its width, its height to its top.": "直径はその幅、高さは頂部までです。"
+      "Its diameter is its width, its height to its top.": "直径はその幅、高さは頂部までです。",
+      "plant": "木 植栽",
+      "poplar plant": "木 植栽",
+      "pine fir spruce evergreen": "針葉樹 松",
+      "bush hedge plant": "低木 生垣",
+      "vehicle parking automobile": "車 自動車 駐車"
     },
     "ko": {
       "Outdoor": "실외",
@@ -101,7 +126,12 @@
       "Conifer": "침엽수",
       "Shrub": "관목",
       "Its diameter is the width of its crown, its height to its top.": "지름은 수관의 폭이고, 높이는 꼭대기까지입니다.",
-      "Its diameter is its width, its height to its top.": "지름은 그 폭이고, 높이는 꼭대기까지입니다."
+      "Its diameter is its width, its height to its top.": "지름은 그 폭이고, 높이는 꼭대기까지입니다.",
+      "plant": "나무 식물",
+      "poplar plant": "나무",
+      "pine fir spruce evergreen": "침엽수 소나무",
+      "bush hedge plant": "관목 울타리",
+      "vehicle parking automobile": "자동차 차 주차"
     },
     "tr": {
       "Outdoor": "Dış mekân",
@@ -117,7 +147,12 @@
       "Conifer": "Kozalaklı ağaç",
       "Shrub": "Çalı",
       "Its diameter is the width of its crown, its height to its top.": "Çapı tacının genişliği, yüksekliği tepesine kadardır.",
-      "Its diameter is its width, its height to its top.": "Çapı genişliği, yüksekliği tepesine kadardır."
+      "Its diameter is its width, its height to its top.": "Çapı genişliği, yüksekliği tepesine kadardır.",
+      "plant": "ağaç bitki",
+      "poplar plant": "kavak ağaç",
+      "pine fir spruce evergreen": "çam köknar",
+      "bush hedge plant": "çalı çit",
+      "vehicle parking automobile": "araba otomobil araç otopark"
     }
   },
   "objects": [
@@ -125,6 +160,7 @@
       "kind": "out.tree",
       "category": "outdoor",
       "label": "Tree",
+      "keywords": "plant",
       "description": "Its diameter is the width of its crown, its height to its top.",
       "params": [
         { "key": "diameter", "label": "Diameter", "type": "number", "default": 4000, "unit": "length" },
@@ -1049,6 +1085,7 @@
       "kind": "out.tree.columnar",
       "category": "outdoor",
       "label": "Columnar tree",
+      "keywords": "poplar plant",
       "description": "Its diameter is the width of its crown, its height to its top.",
       "params": [
         { "key": "diameter", "label": "Diameter", "type": "number", "default": 1500, "unit": "length" },
@@ -1609,6 +1646,7 @@
       "kind": "out.tree.conifer",
       "category": "outdoor",
       "label": "Conifer",
+      "keywords": "pine fir spruce evergreen",
       "description": "Its diameter is the width of its crown, its height to its top.",
       "params": [
         { "key": "diameter", "label": "Diameter", "type": "number", "default": 3500, "unit": "length" },
@@ -1909,6 +1947,7 @@
       "kind": "out.shrub",
       "category": "outdoor",
       "label": "Shrub",
+      "keywords": "bush hedge plant",
       "description": "Its diameter is its width, its height to its top.",
       "params": [
         { "key": "diameter", "label": "Diameter", "type": "number", "default": 1200, "unit": "length" },
@@ -2378,6 +2417,7 @@
       "kind": "out.car",
       "category": "outdoor",
       "label": "Car",
+      "keywords": "vehicle parking automobile",
       "description": "Seen from above, its front to the right.",
       "params": [
         { "key": "length", "label": "Length", "type": "number", "default": 4500, "unit": "length" },

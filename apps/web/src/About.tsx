@@ -1,3 +1,4 @@
+import { Modal } from './Modal'
 import { useEffect, useState } from 'react'
 import { msg, t } from './i18n'
 import { platform } from './platform'
@@ -44,52 +45,50 @@ export function About() {
   useEffect(() => setLicences(false), [open])
   if (!open) return null
   return (
-    <div className="palette-backdrop" onMouseDown={close} onKeyDown={(e) => e.key === 'Escape' && close()}>
-      <div className="dialog about" role="dialog" aria-label={t('About')} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="about-head">
-          <Logo size={52} />
-          <div>
-            <h2>OpenCalque</h2>
-            <p>{t('Version {version}', { version: VERSION })}</p>
-            <p className="faint">{t('A free, open-source drawing tool for plans and layouts. No account, nothing sent anywhere.')}</p>
-            <p className="about-links">
-              {LINKS.map(([name, url]) => (
-                <a key={url} href={url} target="_blank" rel="noreferrer">
-                  {t(name)}
-                </a>
-              ))}
-              <button className="link-button" onClick={() => setLicences(!licences)}>
-                {licences ? t('What is new') : t('Licences')}
-              </button>
-            </p>
-          </div>
-          <button className="text-button" autoFocus onClick={close}>
-            {t('Done')}
-          </button>
+    <Modal label={t('About')} className="about" onClose={close}>
+      <div className="about-head">
+        <Logo size={52} />
+        <div>
+          <h2>OpenCalque</h2>
+          <p>{t('Version {version}', { version: VERSION })}</p>
+          <p className="faint">{t('A free, open-source drawing tool for plans and layouts. No account, nothing sent anywhere.')}</p>
+          <p className="about-links">
+            {LINKS.map(([name, url]) => (
+              <a key={url} href={url} target="_blank" rel="noreferrer">
+                {t(name)}
+              </a>
+            ))}
+            <button className="link-button" onClick={() => setLicences(!licences)}>
+              {licences ? t('What is new') : t('Licences')}
+            </button>
+          </p>
         </div>
-        <div className="about-notes">
-          <h3>{licences ? t('Licences') : t('What is new')}</h3>
-          {licences && <Licences />}
-          {!licences && RELEASES.map((release, i) => (
-            <article key={release.version} className={i === 0 ? 'latest' : ''}>
-              <h4>
-                {t('Version {version}', { version: release.version })}
-                <span className="faint">{release.date}</span>
-              </h4>
-              {release.sections.map((section) => (
-                <div key={section.title}>
-                  {section.title && <h5>{t(HEADINGS[section.title] ?? section.title)}</h5>}
-                  <ul>
-                    {section.items.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </article>
-          ))}
-        </div>
+        <button className="text-button" autoFocus onClick={close}>
+          {t('Done')}
+        </button>
       </div>
-    </div>
+      <div className="about-notes">
+        <h3>{licences ? t('Licences') : t('What is new')}</h3>
+        {licences && <Licences />}
+        {!licences && RELEASES.map((release, i) => (
+          <article key={release.version} className={i === 0 ? 'latest' : ''}>
+            <h4>
+              {t('Version {version}', { version: release.version })}
+              <span className="faint">{release.date}</span>
+            </h4>
+            {release.sections.map((section) => (
+              <div key={section.title}>
+                {section.title && <h5>{t(HEADINGS[section.title] ?? section.title)}</h5>}
+                <ul>
+                  {section.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </article>
+        ))}
+      </div>
+    </Modal>
   )
 }

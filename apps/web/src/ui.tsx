@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
-import { BrickWall, Cable, Camera, ChevronDown, Link2, Link2Off, ScanEye, Circle, Hexagon, Component, File, Frame, Group, Image, LayoutDashboard, Lock, LockOpen, MessageSquare, Minus, RulerDimensionLine, Shapes, SeparatorVertical, Spline, Square, SquareDashed, StickyNote, Sun, Table, Tag, Type, type LucideIcon } from 'lucide-react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { BrickWall, Rows3, Cable, Camera, ChevronDown, Link2, Link2Off, ScanEye, Circle, Hexagon, Component, File, Frame, Group, Image, LayoutDashboard, Lock, LockOpen, MessageSquare, Minus, RulerDimensionLine, Shapes, SeparatorVertical, Spline, Square, SquareDashed, StickyNote, Sun, Table, Tag, Type, type LucideIcon } from 'lucide-react'
 import type { Document, Node } from '@opencalque/core'
 import { AngleDimension, ConstructionLine, GridLine, RadiusDimension } from './icons'
 import { msg, t } from './i18n'
@@ -13,6 +13,7 @@ import { Select } from './Select'
 const TYPE_LABELS: Record<Node['type'], string> = {
   page: msg('Page'),
   component: msg('Component'),
+  level: msg('Level'),
   group: msg('Group'),
   line: msg('Line'),
   polyline: msg('Polyline'),
@@ -44,6 +45,7 @@ const TYPE_LABELS: Record<Node['type'], string> = {
 
 const TYPE_ICONS: Record<Node['type'], LucideIcon> = {
   page: File,
+  level: Rows3,
   component: Component,
   group: Group,
   line: Minus,
@@ -179,6 +181,8 @@ const LENGTH_STEP = 10
  */
 export function scrub(read: () => number | null, write: (value: number) => void, step = 1, min = -Infinity, snap?: number) {
   return {
+    // Marked, so that every field dragged so shows it while Alt is held (`watchScrubKey`).
+    'data-scrub': '',
     onPointerDown(e: React.PointerEvent<HTMLInputElement>) {
       const now = read()
       if (!e.altKey || e.button !== 0 || now === null || !Number.isFinite(now)) return
@@ -431,9 +435,42 @@ export function ProportionLock() {
  * when what it is about disagrees (several things selected). Not to be put in a label: a label would
  * hand every click to the first tab.
  */
+/**
+ * A row of choices whose mark slides to the one chosen, as a tab selector's does, rather than
+ * jumping to it (the owner's choice): the row (the element given the ref) is told where its chosen
+ * button is (`.active`, or pressed), as `--mark-x`, `--mark-y`, `--mark-w` and `--mark-h`, where
+ * its `::before` is drawn (`.slides` in styles.css), sliding only once it has been placed, so that
+ * it does not fly in when the row is first shown. Placed again as `chosen` changes, and as the row
+ * changes size (a panel made wider, a row first shown in a folded section).
+ */
+export function useSlidingMark<E extends HTMLElement = HTMLDivElement>(chosen: unknown) {
+  const ref = useRef<E>(null)
+  useLayoutEffect(() => {
+    const row = ref.current
+    if (!row) return
+    const place = () => {
+      const mark = row.querySelector<HTMLElement>(':scope > .active, :scope > [aria-pressed="true"]')
+      if (!mark || mark.offsetWidth === 0) return row.removeAttribute('data-mark')
+      row.style.setProperty('--mark-x', `${mark.offsetLeft}px`)
+      row.style.setProperty('--mark-y', `${mark.offsetTop}px`)
+      row.style.setProperty('--mark-w', `${mark.offsetWidth}px`)
+      row.style.setProperty('--mark-h', `${mark.offsetHeight}px`)
+      if (row.hasAttribute('data-mark')) return
+      row.setAttribute('data-mark', 'placed')
+      requestAnimationFrame(() => requestAnimationFrame(() => row.getAttribute('data-mark') === 'placed' && row.setAttribute('data-mark', 'slides')))
+    }
+    place()
+    const observer = new ResizeObserver(place)
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [chosen])
+  return ref
+}
+
 export function YesNo(props: { value: boolean | undefined; onChange: (value: boolean) => void; label: string; title?: string; words?: [yes: ReactNode, no: ReactNode]; titles?: [yes: string, no: string] }) {
+  const row = useSlidingMark(props.value)
   return (
-    <div className="yes-no" role="radiogroup" aria-label={props.label} title={props.title}>
+    <div ref={row} className="yes-no slides" role="radiogroup" aria-label={props.label} title={props.title}>
       {[true, false].map((one) => (
         <button key={String(one)} type="button" role="radio" aria-checked={props.value === one} aria-label={props.titles?.[one ? 0 : 1]} title={props.titles?.[one ? 0 : 1]} className={props.value === one ? 'active' : ''} onClick={() => props.value !== one && props.onChange(one)}>
           {props.words ? props.words[one ? 0 : 1] : one ? t('Yes') : t('No')}
@@ -445,8 +482,9 @@ export function YesNo(props: { value: boolean | undefined; onChange: (value: boo
 
 /** One of a few choices side by side, drawn as `YesNo` is: a word for each, and what it does when pointed at. */
 export function OneOf<T extends string>(props: { value: T; onChange: (value: T) => void; label: string; options: { value: T; word: ReactNode; title?: string }[] }) {
+  const row = useSlidingMark(props.value)
   return (
-    <div className="yes-no" role="radiogroup" aria-label={props.label}>
+    <div ref={row} className="yes-no slides" role="radiogroup" aria-label={props.label}>
       {props.options.map((one) => (
         <button key={one.value} type="button" role="radio" aria-checked={props.value === one.value} aria-label={one.title} title={one.title} className={props.value === one.value ? 'active' : ''} onClick={() => props.value !== one.value && props.onChange(one.value)}>
           {one.word}
@@ -491,7 +529,7 @@ export function Section(props: { title: string; count?: number; action?: ReactNo
       <h3>
         {folding ? (
           <button type="button" className="section-fold" aria-expanded={!folded} onClick={toggle}>
-            <ChevronDown size={10} strokeWidth={2.5} />
+            <ChevronDown size={10} className="icon-bold" />
             {heading}
           </button>
         ) : (
@@ -515,6 +553,12 @@ const JUSTIFY_LINES: ['left' | 'center' | 'right', number][] = [
   ['center', 9],
   ['right', 13],
 ]
+
+/**
+ * The line the pictures of a row of choices are drawn with, in pixels on the screen: what Lucide's
+ * 1.5 comes to at the 13-16 px icons are shown at, so that they weigh the same as the icons.
+ */
+export const PICTURE_LINE = 1
 
 /** The least room a picture of a row of choices needs, in pixels: with less, the row is a dropdown. */
 const PICTURE_ROOM = 30
@@ -551,7 +595,7 @@ export function PictureRow<T extends string>(props: {
   return (
     <div ref={setBox} className="picture-row">
       {narrow ? (
-        <Select value={props.value ?? ''} placeholder="—" aria-label={props.label} className={`picture-select ${props.className}`} options={props.choices.map((choice) => ({ value: choice.value, label: choice.name, picture: choice.picture }))} onChange={(value) => props.onPick(value as T)} />
+        <Select named value={props.value ?? ''} placeholder="—" aria-label={props.label} className={`picture-select ${props.className}`} options={props.choices.map((choice) => ({ value: choice.value, label: choice.name, picture: choice.picture }))} onChange={(value) => props.onPick(value as T)} />
       ) : (
         <div className={`end-picker ${props.className}`} role="radiogroup" aria-label={props.label} onMouseLeave={() => props.onHover?.(null)}>
           {props.choices.map((choice) => (
@@ -599,9 +643,9 @@ export function JustifyPicker(props: {
         name: props.names[value],
         // The wall as a band, and its line as a dashed line with its two corners.
         picture: (
-          <svg width="28" height="18" viewBox="0 0 28 18" fill="none" stroke="currentColor" strokeWidth="1.2">
+          <svg width="28" height="18" viewBox="0 0 28 18" fill="none" stroke="currentColor" strokeWidth={PICTURE_LINE}>
             <rect x="3" y="5" width="22" height="8" fill="currentColor" fillOpacity="0.18" />
-            <path d={`M3 ${y}h22`} strokeWidth="1.6" strokeDasharray="3 2" />
+            <path d={`M3 ${y}h22`} strokeDasharray="3 2" />
             <circle cx="3" cy={y} r="1.8" fill="currentColor" stroke="none" />
             <circle cx="25" cy={y} r="1.8" fill="currentColor" stroke="none" />
           </svg>
@@ -618,7 +662,7 @@ export function DashPicker(props: { value: unknown; none?: boolean; label?: stri
     value: String(i),
     name: t(name),
     picture: (
-      <svg width="28" height="18" viewBox="0 0 28 18" fill="none" stroke="currentColor" strokeWidth="1.6">
+      <svg width="28" height="18" viewBox="0 0 28 18" fill="none" stroke="currentColor" strokeWidth={PICTURE_LINE}>
         {/* The patterns are in screen pixels of a drawn line; here they are shown a little tighter to fit a few repeats. */}
         <path d="M2 9h24" strokeDasharray={pattern?.map((length) => length * 0.6).join(' ')} />
       </svg>
@@ -629,9 +673,9 @@ export function DashPicker(props: { value: unknown; none?: boolean; label?: stri
       value: 'none',
       name: t('No line'),
       picture: (
-        <svg width="28" height="18" viewBox="0 0 28 18" fill="none" stroke="currentColor" strokeWidth="1" opacity="0.5">
+        <svg width="28" height="18" viewBox="0 0 28 18" fill="none" stroke="currentColor" strokeWidth={PICTURE_LINE} opacity="0.5">
           <path d="M2 9h24" strokeDasharray="1 2.5" />
-          <path d="M10 4l8 10" strokeWidth="1.3" />
+          <path d="M10 4l8 10" />
         </svg>
       ),
     })
@@ -652,8 +696,9 @@ export function DashPicker(props: { value: unknown; none?: boolean; label?: stri
  * that are better seen side by side.
  */
 export function Tabs<T extends string>(props: { label: string; value: T | undefined; options: { value: T; label: string }[]; onChange: (value: T) => void; className?: string }) {
+  const row = useSlidingMark(props.value)
   return (
-    <div className={props.className ? `segments ${props.className}` : 'segments'} role="tablist" aria-label={props.label}>
+    <div ref={row} className={props.className ? `segments slides ${props.className}` : 'segments slides'} role="tablist" aria-label={props.label}>
       {props.options.map((option) => (
         <button key={option.value} type="button" role="tab" aria-selected={option.value === props.value} className={option.value === props.value ? 'active' : ''} onClick={() => props.onChange(option.value)}>
           {option.label}

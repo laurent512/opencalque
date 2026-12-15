@@ -5,14 +5,16 @@ import { useWindows } from '../windows'
 import { stopBrowsing } from '../actions/instances'
 import { zoomToViewPicture } from '../actions/view'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { assetUrl, framedInCell, planLookedAt, planViewNotes, isLocked, laidOutAmong, openMosaics, pictureExtent, type NodeOf, type Primitive, type SceneItem, boundsContainPoint, depthOf, dist, elevationItemAt, elevationItemIn, viewInside, elevationSides, elevationSplits, lookedAt, viewScale, rootOf, seenArea, shownInElevations, gridlineBubbles, wallEndState, boundsFrame, buildScene, connectedWalls, roomBounds, frameContains, frameGrips, hitTest, kindOf, modifierKind, modifierParams, newId, placedScene, resizeFrame, sceneAfterViewpoints, rotate, sceneBounds, turnedBox, wallEdgeLines, wallLength, wallMiddle } from '@opencalque/core'
+import { shows3d } from '../actions/stage3d'
+import { assetUrl, pageOf, framedInCell, planLookedAt, planViewNotes, isLocked, laidOutAmong, openMosaics, pictureExtent, type NodeOf, type Primitive, type SceneItem, boundsContainPoint, depthOf, dist, elevationItemAt, elevationItemIn, viewInside, elevationSides, elevationSplits, lookedAt, viewScale, rootOf, seenArea, shownInElevations, gridlineBubbles, wallEndState, boundsFrame, buildScene, connectedWalls, roomBounds, frameContains, frameGrips, hitTest, kindOf, modifierKind, modifierParams, newId, placedScene, resizeFrame, sceneAfterViewpoints, rotate, sceneBounds, turnedBox, wallEdgeLines, wallLength, wallMiddle } from '@opencalque/core'
 import { t } from '../i18n'
 import { finishTextEdit, zoomToFit } from '../actions'
 import { commandFor, executeById, onCommand } from '../commands'
 import { registry, useExtensions } from '../extensions'
 import { comeOutOfView, editComponent, forgetTrail, goIntoViewAt } from '../navigation'
 import { usePrefs } from '../prefs'
-import { surroundings } from '../surroundings'
+import { ofOtherLevel, surroundings } from '../surroundings'
+import { faintLevels, lookOf, type FaintLevel } from '../plans'
 import { apply, commit, preview, select, selectInView, selectionHere, setTool, useStore } from '../store'
 import { useTheme } from '../theme'
 import { formatLength, formatNumber, unitSuffix } from '../units'
@@ -121,11 +123,18 @@ export function CanvasView() {
   const through = useStore((s) => s.through)
   const editGroups = usePrefs((p) => p.editGroups)
   const editComponents = usePrefs((p) => p.editComponents)
+  // The levels drawn faint under the level shown, as the 2D settings say (`faintLevels`).
+  const faintKey = useStore((s) => JSON.stringify(faintLevels(s.doc, s.page, lookOf(s.doc, s.looks, pageOf(s.doc, s.page)?.id))))
   const around = useMemo(
-    () => surroundings(doc, page, scope, through, registry, { groups: editGroups, components: editComponents }, extensionsVersion),
-    [doc, page, scope, through, editGroups, editComponents, extensionsVersion],
+    () => surroundings(doc, page, scope, through, registry, { groups: editGroups, components: editComponents }, extensionsVersion, JSON.parse(faintKey) as FaintLevel[]),
+    [doc, page, scope, through, editGroups, editComponents, extensionsVersion, faintKey],
   )
-  const snappable = useMemo(() => (around.length > 0 ? [...scene, ...around] : scene), [scene, around])
+  // The levels drawn faint are held to as what is on the level shown, unless snapping says not.
+  const snapLevels = usePrefs((p) => p.snapToOtherLevels)
+  const snappable = useMemo(() => {
+    const near = snapLevels ? around : around.filter((item) => !ofOtherLevel.has(item))
+    return near.length > 0 ? [...scene, ...near] : scene
+  }, [scene, around, snapLevels])
 
   const handles = useMemo(() => {
     const node = selection.length === 1 ? doc.nodes[selection[0]] : undefined
@@ -413,7 +422,10 @@ export function CanvasView() {
   // While pictures or views are dragged over a mosaic or out of one: the cells they would take, and the boxes of those in a mosaic, where they are taken.
   const mosaicDrop = useMosaicDrop((s) => s.shown)
 
+  // Seen in 3D, the plan under it is not painted: painted again when it is shown.
+  const in3d = useStore(shows3d)
   useEffect(() => {
+    if (in3d) return
     const canvas = canvasRef.current!
     const dpr = window.devicePixelRatio || 1
     if (canvas.width !== viewport.width * dpr || canvas.height !== viewport.height * dpr) {
@@ -425,7 +437,7 @@ export function CanvasView() {
     const typing = editingId !== undefined
     const picked = typing ? [] : selection
     span('paint canvas', () => drawScene(canvas.getContext('2d')!, { ...viewport, dpr }, view, drawnScene, picked, typing ? [] : drawnHandles, { ...overlay, inViews, inViewGrips: inViewGrips.flatMap(({ item, sides }) => sides.map((side) => ({ box: item.box, side }))), inViewSplits: inViewGrips.flatMap(({ item, splits }) => splits.map((y) => ({ box: item.box, y }))), viewLines, viewWords: { start: t('Left'), end: t('Right'), front: t('Front') }, labels: overlay.labels ?? (typing ? [] : selectionLabels), titles, frames, corner, grips: !typing && tool === 'select' && !roomsOnly(doc, selection) && !lockedAmong(doc, selection) && !laidOutAmong(doc, selection), boxless: roomsOnly(doc, selection), frame: !typing && frame ? { grips: frame.grips, up: frame.up } : null, box: overlay.box ?? (typing ? null : ownBox), edgeHover: edgeLines, edgeGrips: typing ? [] : edgeGrips, wallLinks, clearances: clearanceLines, flips, controls, mosaicDrop, viewKnob: typing ? null : knobbedView(doc, selection, handles, tool) }, showGrid, palette, drawnAround, grid))
-  }, [drawnScene, drawnAround, view, viewport, selection, handles, frame, ownBox, selectionLabels, titles, frames, corner, overlay, showGrid, grid, palette, pictures, tool, edgeLines, wallLinks, clearanceLines, flips, inViews, inViewGrips, viewLines, drawnHandles, editingId, edgeGrips, mosaicDrop])
+  }, [drawnScene, drawnAround, view, viewport, selection, handles, frame, ownBox, selectionLabels, titles, frames, corner, overlay, showGrid, grid, palette, pictures, tool, edgeLines, wallLinks, clearanceLines, flips, inViews, inViewGrips, viewLines, drawnHandles, editingId, edgeGrips, mosaicDrop, in3d])
 
   // Lets the quick bar finish the shape in progress with the sizes typed there.
   useEffect(() => {

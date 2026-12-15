@@ -70,6 +70,41 @@ test('desktop: opens the file it is started with, saves over it with a backup an
   }
 })
 
+test('desktop: closing with unsaved changes is asked in the app, not in a dialog of the system', async () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'opencalque-e2e-'))
+  const env = { ...process.env, OPENCALQUE_ASK_ON_CLOSE: '1' } as Record<string, string>
+  delete env.ELECTRON_RUN_AS_NODE
+  const app = await electron.launch({ args: [APP, `--user-data-dir=${join(scratch, 'profile')}`], env, cwd: APP })
+  try {
+    const page = await app.firstWindow()
+    await reloadWith(page, {})
+    const box = (await page.locator('.stage canvas').boundingBox())!
+    await page.keyboard.press('w')
+    await page.mouse.click(box.x + 300, box.y + 400)
+    await page.mouse.click(box.x + 700, box.y + 400)
+    await page.keyboard.press('Escape')
+    const closeWindow = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close())
+    const question = page.getByRole('alertdialog', { name: 'Save the changes?' })
+
+    await expect(page.locator('[data-panel="objects"] .row')).toHaveCount(1)
+    // Cancelled: the window stays, with its drawing.
+    await closeWindow()
+    await expect(question).toBeVisible()
+    await question.getByRole('button', { name: 'Cancel' }).click()
+    await expect(question).toHaveCount(0)
+    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1)
+
+    // Not saved: the window closes.
+    const closed = new Promise<void>((done) => app.on('close', () => done()))
+    await closeWindow()
+    await question.getByRole('button', { name: "Don't save" }).click()
+    await closed
+  } finally {
+    await app.close().catch(() => {})
+    rmSync(scratch, { recursive: true, force: true })
+  }
+})
+
 test('desktop: keeps the key of the assistant encrypted in the profile, moving there one kept in plain text before', async () => {
   // The app is started twice.
   test.setTimeout(90_000)

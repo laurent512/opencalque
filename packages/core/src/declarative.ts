@@ -203,6 +203,10 @@ export const DeclarativeExtensionSchema = z
           kind: z.string().regex(/^[a-z0-9][a-z0-9.-]*$/).describe('Unique name of the object type, prefixed by the extension, e.g. "elec.socket".'),
           label: z.string(),
           description: z.string().optional(),
+          keywords: z
+            .string()
+            .optional()
+            .describe('Other words the object library finds it by, besides its label, separated by spaces, in English: "tv telly screen". Translated as one text, as the label is.'),
           params: z.array(
             z.object({
               key: z.string().regex(/^[A-Za-z_]\w*$/),
@@ -241,7 +245,13 @@ export const DeclarativeExtensionSchema = z
             .optional()
             .describe('Where the component library lists it: a room ("living", "dining", "bedroom", "office"), "bathroom", "kitchen", "electrical", "architecture", "annotation", or a section of its own.'),
           size: z
-            .object({ x: z.string() })
+            .object({
+              x: z.string(),
+              free: z
+                .boolean()
+                .optional()
+                .describe('Its two ends move anywhere, each alone, the object turning to lie between them (a light strip on a ceiling), rather than only along its X axis (a radiator, which keeps to its wall).'),
+            })
             .optional()
             .describe('The key of the length parameter that is its size along its X axis from the insertion point, such as a width. The object is then stretched on the canvas by the two ends of that size, rather than scaled.'),
           box: z
@@ -435,6 +445,7 @@ export function declarativeExtension(json: unknown): Extension {
       kind: object.kind,
       label: object.label,
       description: object.description,
+      keywords: object.keywords,
       params: object.params,
       opening: from && to ? (props) => ({ from: Number(from({ ...props, wall: 0 })), to: Number(to({ ...props, wall: 0 })) }) : undefined,
       size: object.size,

@@ -4,14 +4,15 @@ import { column } from './column'
 import { compass } from './compass'
 import { banquette, chair, cornerSofa, desk, highChair, officeChair, sofa } from './furniture'
 import { airConditioner, fireplace, gasBoiler, heatPump, radiator, towelRadiator, waterHeater } from './heating'
-import { bedsideTable, chestOfDrawers, wardrobe } from './bedroom'
-import { baseUnit, fridge, hood, splashback, tallUnit, wallCabinet, washingMachine, worktop } from './kitchen'
+import { bedsideTable, chestOfDrawers, sideboard, wardrobe } from './bedroom'
+import { baseUnit, freezer, fridge, hood, splashback, tallUnit, wallCabinet, washingMachine, worktop } from './kitchen'
 import { door, windowKind } from './openings'
 import { roof } from './roof'
 import { lintel } from './structure'
 import { pt } from './shared'
 import { lStair, spiralStair, straightStair, uStair } from './stairs'
 import { translations } from './translations'
+import { KEYWORDS } from './keywords'
 
 /**
  * Bundled extension, and the reference for writing one: it depends only on @opencalque/core and
@@ -30,29 +31,33 @@ export const architecture: Extension = {
   version: '0.5.0',
   translations,
   activate(api) {
-    for (const kind of [door, windowKind, straightStair, lStair, uStair, spiralStair, lintel, column]) api.registerParametric(kind)
+    // Each object with the other words it is searched by, and so each of its ready configurations.
+    const said = (keywords: string | undefined) => (keywords ? { keywords } : {})
+    const register = (kind: ParametricKind) =>
+      api.registerParametric({ ...kind, ...said(KEYWORDS[kind.kind]), ...(kind.models ? { models: kind.models.map((model) => ({ ...model, ...said(KEYWORDS[model.id]) })) } : {}) })
+    for (const kind of [door, windowKind, straightStair, lStair, uStair, spiralStair, lintel, column]) register(kind)
     // How tall each stands on the floor, which an elevation draws them as, and, for those whose back
     // goes against a wall (their own Y = 0), standing against it: they snap to walls and follow them.
     const tall = (kind: ParametricKind, mm: number, against = true): ParametricKind => ({ ...kind, height: () => mm, ...(against ? { mount: { on: 'floor' } } : {}) })
-    api.registerParametric(tall(washbasin('arch.washbasin', 'Washbasin', 600, 450, 1), 850))
-    api.registerParametric(tall(washbasin('arch.washbasin.double', 'Double washbasin', 1200, 500, 2), 850))
-    api.registerParametric(tall(bathtub, 580))
-    for (const kind of [toilet, wallHungToilet, showerTray, showerHead]) api.registerParametric(kind)
-    api.registerParametric(tall(fridge('arch.fridge', 'Fridge', 600, 650, 1, 1850), 1850))
-    api.registerParametric(tall(fridge('arch.fridge.american', 'American fridge', 910, 730, 2, 1780), 1780))
+    register(tall(washbasin('arch.washbasin', 'Washbasin', 600, 450, 1), 850))
+    register(tall(washbasin('arch.washbasin.double', 'Double washbasin', 1200, 500, 2), 850))
+    register(tall(bathtub, 580))
+    for (const kind of [toilet, wallHungToilet, showerTray, showerHead]) register(kind)
+    register(tall(fridge('arch.fridge', 'Fridge', 600, 650, 1, 1850), 1850))
+    register(tall(fridge('arch.fridge.american', 'American fridge', 910, 730, 2, 1780), 1780))
     // Standing against the wall, as tall as their height says: a base unit is a sink, a hob or a dishwasher too (its `models`).
-    for (const kind of [baseUnit, worktop, tallUnit, washingMachine, bedsideTable, chestOfDrawers, wardrobe]) api.registerParametric(kind)
+    for (const kind of [baseUnit, worktop, tallUnit, washingMachine, freezer, bedsideTable, chestOfDrawers, sideboard, wardrobe]) register(kind)
     // Hung on the wall at its height, not standing on the floor.
-    api.registerParametric(wallCabinet)
-    api.registerParametric(hood)
-    api.registerParametric(splashback)
+    register(wallCabinet)
+    register(hood)
+    register(splashback)
     // Against two walls, which a snap to one cannot put it against.
-    api.registerParametric(tall(cornerSofa, 850, false))
-    for (const kind of [sofa('arch.sofa', 'Sofa', 1600, 2), sofa('arch.armchair', 'Armchair', 850, 1), chair, highChair, banquette, desk, officeChair]) api.registerParametric(kind)
-    for (const kind of [radiator, towelRadiator, airConditioner, heatPump, gasBoiler, waterHeater, fireplace]) api.registerParametric(kind)
-    api.registerParametric(compass)
+    register(tall(cornerSofa, 850, false))
+    for (const kind of [sofa('arch.sofa', 'Sofa', 1600, 2), sofa('arch.armchair', 'Armchair', 850, 1), chair, highChair, banquette, desk, officeChair]) register(kind)
+    for (const kind of [radiator, towelRadiator, airConditioner, heatPump, gasBoiler, waterHeater, fireplace]) register(kind)
+    register(compass)
     // Over the walls, at their top: it stands against none.
-    api.registerParametric(roof)
+    register(roof)
 
     api.registerCommand({
       id: 'arch.room',

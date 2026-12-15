@@ -1,4 +1,4 @@
-import { isContainer, isVisible } from '../document'
+import { isPlanRoot, isVisible } from '../document'
 import { dist, mid, scale, type Vec2 } from '../geometry'
 import type { Op } from '../ops'
 import type { Registry } from '../registry'
@@ -67,7 +67,7 @@ export function rootThrough(r: Reader<Registry>, node: Node): string | null {
   for (let hops = 0; parent !== null && hops < 1000; hops++) {
     const holder = r.node(parent)
     if (!holder) return null
-    if (isContainer(holder)) return holder.id
+    if (isPlanRoot(holder)) return holder.id
     parent = holder.parent
   }
   return null

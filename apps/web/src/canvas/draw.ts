@@ -950,7 +950,32 @@ function drawGrid(ctx: CanvasRenderingContext2D, width: number, height: number, 
 }
 
 /** How opaque the rest of the drawing is drawn around a group or a component being edited. */
-const FADED = 0.3
+export const FADED = 0.3
+/**
+ * How opaque each item around what is edited is drawn, when not `FADED`: a level drawn faint under
+ * another, as faint as the 2D settings say (`surroundings` gives it).
+ */
+export const itemFades = new WeakMap<SceneItem, number>()
+
+const runsOf = new WeakMap<SceneItem[], { fade: number; items: SceneItem[] }[]>()
+/**
+ * `around` cut into runs of items drawn equally faint, in their order, each painted apart and laid
+ * down at once; worked out once for a list, whose runs keep what is worked out of them (`stepsOf`).
+ * A list is given anew when how faint its items are changes (`surroundings`).
+ */
+function fadeRuns(around: SceneItem[]): { fade: number; items: SceneItem[] }[] {
+  const known = runsOf.get(around)
+  if (known) return known
+  const runs: { fade: number; items: SceneItem[] }[] = []
+  for (const item of around) {
+    const fade = itemFades.get(item) ?? FADED
+    const last = runs[runs.length - 1]
+    if (last?.fade === fade) last.items.push(item)
+    else runs.push({ fade, items: [item] })
+  }
+  runsOf.set(around, runs)
+  return runs
+}
 let fade: HTMLCanvasElement | null = null
 /** A spare canvas the size of the drawing's, where what is around a group being edited is painted before it is laid down faded. */
 function fadeCanvas(width: number, height: number): HTMLCanvasElement {
@@ -1021,17 +1046,18 @@ function paintBase(
   const margin = 40 / view.zoom + VEIL_REACH
   const area = { minX: (rect.x - view.x) / view.zoom - margin, minY: (rect.y - view.y) / view.zoom - margin, maxX: (rect.x + rect.w - view.x) / view.zoom + margin, maxY: (rect.y + rect.h - view.y) / view.zoom + margin }
   const { sheets, drawn, papers } = stepsOf(scene, area)
-  const outside = around.length > 0 ? stepsOf(around, area) : null
+  const outside = around.length > 0 ? fadeRuns(around).map((run) => ({ fade: run.fade, ...stepsOf(run.items, area) })) : []
   // Once there are sheets of paper, what surrounds them is the desk they lie on.
-  ctx.fillStyle = papers || outside?.papers ? palette.desk : palette.surface
+  ctx.fillStyle = papers || outside.some((run) => run.papers) ? palette.desk : palette.surface
   ctx.fillRect(rect.x, rect.y, rect.w, rect.h)
   world()
   paintSteps(ctx, sheets, view.zoom, palette.ink, area)
   screen()
   if (showGrid) drawGrid(ctx, width, height, view, palette, grid)
-  if (outside) {
-    // The rest of the drawing, around a group or a component being edited: painted apart, then laid
-    // down faded as a whole, so that where its shapes overlap it is no darker than elsewhere.
+  for (const run of outside) {
+    // The rest of the drawing, around a group or a component being edited, or a level drawn faint:
+    // painted apart, then laid down faded as a whole, so that where its shapes overlap it is no
+    // darker than elsewhere; each level as faint as it is set.
     const faded = fadeCanvas(canvas.width, canvas.height)
     const f = faded.getContext('2d')!
     f.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -1042,11 +1068,11 @@ function paintBase(
     f.clip()
     f.setLineDash([])
     f.setTransform(dpr * view.zoom, 0, 0, dpr * view.zoom, dpr * view.x, dpr * view.y)
-    paintSteps(f, outside.sheets, view.zoom, palette.ink, area)
-    paintSteps(f, outside.drawn, view.zoom, palette.ink, area)
+    paintSteps(f, run.sheets, view.zoom, palette.ink, area)
+    paintSteps(f, run.drawn, view.zoom, palette.ink, area)
     f.restore()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.globalAlpha = FADED
+    ctx.globalAlpha = run.fade
     ctx.drawImage(faded, 0, 0)
     ctx.globalAlpha = 1
   }

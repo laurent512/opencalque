@@ -3,7 +3,7 @@ import { applyTransform, len, sub, type Vec2 } from './geometry'
 import type { Registry } from './registry'
 import { roomAt } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
-import { childrenOf, isVisible, leavesOf } from './document'
+import { childrenOf, isVisible, leavesAcross, leavesOf, pageOf, rootOf } from './document'
 import { listedAsModel, variantLabel, variantsOf, type VariantDetail } from './variants'
 import { wallLength, wallOpenings } from './walls'
 
@@ -123,14 +123,15 @@ const sum = (values: (number | null)[]): number | null => (values.some((v) => v 
  *
  * What the components placed on the page hold counts too, once for each placement and at the size
  * it is drawn: a floor of a building drawn as a component and placed on the page is measured with
- * the page. A wall's height is its own, or else the page's `wallHeight`. A wall is measured along
+ * the page. A wall's height is its own, or else its level's, or else the page's `wallHeight`. A wall is measured along
  * its middle line from end to end, so where two walls meet at a corner each counts to the corner's
  * middle point.
  */
 export function quantities(doc: Document, pageId: string, registry: Registry): Quantities {
-  const page = doc.nodes[pageId]
+  const page = pageOf(doc, pageId)
   const storey = page?.type === 'page' ? (page.wallHeight ?? null) : null
-  const nodes = leavesOf(doc, pageId)
+  // A page that has levels counts the whole building, a level its own floor.
+  const nodes = leavesAcross(doc, pageId)
   const all = placedOn(doc, nodes)
 
   // A material is told by its id: two of one name are counted apart. A wall or a floor of none is
@@ -167,7 +168,8 @@ export function quantities(doc: Document, pageId: string, registry: Registry): Q
       const thick = stretch > 0 ? (wall.thickness * Math.abs(det(map))) / stretch : wall.thickness
       // Round the curve, for a curved wall.
       const length = (wallLength(wall) * stretch) / 1000
-      const height = wall.height ?? storey
+      const level = rootOf(doc, wall.parent)
+      const height = wall.height ?? (level?.type === 'level' ? level.height : storey)
       const openings = wallOpenings(doc, wall, registry)
       let cut = 0
       for (const { node, from, to } of openings) {

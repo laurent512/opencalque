@@ -10,6 +10,8 @@
  *   view       zoom, and the view kept while a component opened from a list is edited
  *   instances  going through the placements of a component one by one
  *   mosaic     boards that lay out pictures and views: make one, arrange it
+ *   levels     the storeys of a building on a page: add one, set its floor, go up and down
+ *   stage3d    the plan shown seen in 3D, in place of the plan: the switch, its eye, what it shows, a view kept from it
  */
 export * from './clipboard'
 export { guarded } from './common'
@@ -20,3 +22,5 @@ export * from './walls'
 export * from './tables'
 export * from './instances'
 export * from './mosaic'
+export * from './levels'
+export * from './stage3d'

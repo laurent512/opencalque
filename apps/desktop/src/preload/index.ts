@@ -35,6 +35,14 @@ const desktop: Platform = {
     ipcRenderer.send('update:listen')
   },
   installUpdate: () => ipcRenderer.send('update:install'),
+  onCloseRequest: (listener) => {
+    ipcRenderer.on('app:closeRequest', async () => {
+      // Heard at once, so that the app does not ask in a dialog of its own; answered once the user has.
+      ipcRenderer.send('app:closeAsked')
+      ipcRenderer.send('app:closeAnswer', await listener().catch(() => false))
+    })
+    ipcRenderer.send('app:closeListen')
+  },
   setDirty: (dirty) => ipcRenderer.send('doc:dirty', dirty),
   log: (name, text) => ipcRenderer.send('log:write', name, text),
   secrets: {

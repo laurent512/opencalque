@@ -555,6 +555,11 @@ body > .dv-tab-ghost-drag::after {
   padding-right: var(--inset);
 }
 
+/* Not the values of a pair, whose row keeps that margin: their boxes would end short of the unit laid at their end. */
+.panel-frame:has(> .panel-head) .field-pair > :is(.field, .typed-row) {
+  padding-right: 0;
+}
+
 .panel-frame:has(> .panel-head) :is(.hint, .material-preview, .settings-heading, .list-add-link) {
   margin-right: var(--inset);
 }
@@ -921,6 +926,108 @@ body > .dv-tab-ghost-drag::after {
 .row .icon-button {
   width: 22px;
   height: 22px;
+}
+
+/* A page in the Pages panel: the arrow folding its levels, its picture, its name, its menu. */
+.row.page-row {
+  gap: 2px;
+  padding-left: calc(var(--inset) - 8px);
+}
+
+.page-fold {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.page-fold:hover {
+  color: var(--text);
+}
+
+i.page-fold {
+  cursor: default;
+}
+
+.page-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  /* The colour of its name, always (the owner's choice): the row's tint says which is shown. */
+  color: inherit;
+  cursor: pointer;
+}
+
+.page-icon:hover,
+.page-icon[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+/* A level of a page, under it, the highest first, its picture under the page's name. */
+.row.page-level {
+  --drop-indent: calc(var(--inset) + 18px);
+  gap: 2px;
+  padding-left: calc(var(--inset) + 18px);
+}
+
+.page-levels {
+  flex: none;
+  font-size: 11px;
+}
+
+/* A row's "···", seen while the row is pointed at, shown or its menu open. */
+.page-more {
+  display: flex;
+  flex: none;
+  opacity: 0;
+}
+
+.row:hover .page-more,
+.row.selected .page-more,
+.page-more:focus-within,
+.page-more:has([aria-expanded='true']) {
+  opacity: 1;
+}
+
+.page-icon-menu {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px;
+  width: 200px;
+}
+
+.page-icon-option {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.page-icon-option:hover {
+  background: var(--hover);
+}
+
+.page-icon-option.active {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .hint {
@@ -1574,22 +1681,161 @@ body > .dv-tab-ghost-drag::after {
 
 /* The stack of modifiers of the selected object */
 
+/* Each folds under its name, one open at a time, slid open and shut; no frame around it (the owner's choice). */
 .modifier {
-  margin: 4px 8px;
-  padding: 2px 0 4px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  position: relative;
+  /* Set in under the section, its grip under the section's title (the owner's choice). */
+  margin: 0 4px 0 calc(var(--inset) + 2px);
+}
+
+.modifier.dragged {
+  opacity: 0.5;
+}
+
+/* Where the modifier dragged would go: a line before this one or after it, as in Structure. */
+.modifier.drop-above::before,
+.modifier.drop-below::after {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  content: '';
+}
+
+.modifier.drop-above::before {
+  top: -1px;
+}
+
+.modifier.drop-below::after {
+  bottom: -1px;
 }
 
 .modifier .field {
   padding: 2px 8px;
 }
 
-.modifier .field > strong {
-  flex: 1;
+/* Grip, name, eye, bin, arrow: the name takes what the buttons leave, on one line. */
+.modifier .modifier-head {
+  gap: 2px;
+  padding: 2px 4px 2px 0;
 }
 
-.modifier.off > .field ~ * {
+/* Its eye and bin narrower than elsewhere, to leave the name the room. */
+.modifier-head > .icon-button {
+  width: 22px;
+  min-width: 22px;
+}
+
+.modifier-head > .modifier-grip {
+  display: flex;
+  flex: none;
+  align-self: stretch;
+  align-items: center;
+  color: var(--muted);
+  opacity: 0.45;
+  cursor: grab;
+  transition: opacity 0.12s;
+}
+
+.modifier-head:hover > .modifier-grip {
+  opacity: 0.9;
+}
+
+.modifier-head > .modifier-grip.alone {
+  visibility: hidden;
+}
+
+.modifier-fold {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: 24px;
+  padding: 3px 0 3px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Its name as a field's, under the title of the section: not bolder nor larger than it (the owner's choice). */
+.modifier-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modifier-arrow {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.modifier-arrow:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Down while folded, up while open. */
+.modifier-arrow > svg {
+  transition: transform 0.18s ease;
+}
+
+.modifier.open .modifier-arrow > svg {
+  transform: rotate(180deg);
+}
+
+.modifier-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.18s ease,
+    opacity 0.18s ease;
+}
+
+.modifier.open > .modifier-body {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.modifier-body > div {
+  min-height: 0;
+  overflow: hidden;
+  /* What it holds starts under its name, never left of it (the owner's choice): past the grip (13px), the gap and the name's own 2px. */
+  padding-left: 17px;
+  /* And ends where the fields of the other sections do, clear of the panel's scrollbar. */
+  padding-right: 8px;
+}
+
+/* Its fields and lines start and end at those edges: their names under the modifier's. */
+.modifier-body .field,
+.modifier-body .field-pair {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.modifier.open > .modifier-body > div {
+  padding-bottom: 6px;
+}
+
+.modifier.off > .modifier-body > div {
   opacity: 0.45;
 }
 
@@ -1607,6 +1853,21 @@ body > .dv-tab-ghost-drag::after {
 }
 .view-layer.off > span {
   text-decoration: line-through;
+}
+/* A switch named in words (the 3D's plan on the floor, its ceilings and roofs): its name takes the row, the switch at its end. */
+.field.switch-row > span:first-child {
+  flex: 1 1 auto;
+}
+/* Under the levels' rows of a 3D, what each of their buttons is. */
+.level-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.level-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .view-layer > i.layer-mark {
   width: 4px;
@@ -1664,7 +1925,8 @@ body > .dv-tab-ghost-drag::after {
 
 /* While Alt is held, a number can be dragged sideways to change it. */
 body.scrubbing .field.numeric > input,
-body.scrubbing .quick-field input[title] {
+body.scrubbing .quick-field input[title],
+body.scrubbing input[data-scrub] {
   cursor: ew-resize;
 }
 
@@ -1926,10 +2188,9 @@ body.scrubbing .quick-field input[title] {
   touch-action: none;
 }
 
-.toolbar {
-  position: absolute;
-  bottom: 16px;
-  left: 50%;
+/* The look of every bar floating over the drawing or a view: the toolbar, and those of a 3D view gone into (`floating-bar`). */
+.toolbar,
+.floating-bar {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1937,22 +2198,31 @@ body.scrubbing .quick-field input[title] {
   border-radius: 12px;
   background: var(--bg);
   box-shadow: 0 2px 14px rgb(0 0 0 / 15%), 0 0 0 1px var(--ring);
+}
+
+.toolbar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
   transform: translateX(-50%);
   /* Its transform makes it a layer of its own: above the view bar, which a narrow window puts over its right end, so the lists its buttons open are not under it. */
   z-index: 3;
 }
 
-.toolbar .icon-button {
+.toolbar .icon-button,
+.floating-bar .icon-button {
   width: 32px;
   height: 32px;
 }
 
 /* The tools are the main controls: dark at rest. The one in use keeps its white on the accent. */
-.toolbar .icon-button:not(.active) {
+.toolbar .icon-button:not(.active),
+.floating-bar .icon-button:not(.active) {
   color: var(--text);
 }
 
-.toolbar hr {
+.toolbar hr,
+.floating-bar hr {
   align-self: stretch;
   margin: 4px 2px;
   border: 0;
@@ -1967,128 +2237,7 @@ body.scrubbing .quick-field input[title] {
   text-align: right;
 }
 
-/*
- * The view bar, in the bottom right corner, level with the tool bar: a still square, which opens
- * upwards into the view settings and the zoom under the pointer, or while something in it has the
- * focus. Open all the time, it took too much of the drawing.
- */
-/* One width for the square and what it opens into, whatever the scale says: nothing moves as it opens or as the scale changes. */
-.view-bar {
-  position: absolute;
-  right: 16px;
-  bottom: 16px;
-  z-index: 2;
-  display: flex;
-  width: 44px;
-  flex-direction: column;
-}
-
-/* Too narrow for it beside the centred tool bar: it goes up over the right end of the tool bar's row. */
-@container stage (max-width: 820px) {
-  .view-bar {
-    bottom: 72px;
-  }
-}
-
-.view-handle {
-  display: grid;
-  width: 100%;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  place-items: center;
-  background: var(--bg);
-  box-shadow: 0 2px 14px rgb(0 0 0 / 15%), 0 0 0 1px var(--ring);
-  color: var(--text);
-  cursor: pointer;
-  /* Not needed all the time: faint until pointed at or reached with the keyboard. */
-  opacity: 0.5;
-  transition: opacity 120ms;
-}
-
-.view-more {
-  display: none;
-  box-sizing: border-box;
-  width: 100%;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  margin-bottom: 6px;
-  padding: 6px 0;
-  border-radius: 12px;
-  background: var(--bg);
-  box-shadow: 0 2px 14px rgb(0 0 0 / 15%), 0 0 0 1px var(--ring);
-}
-
-.view-bar:hover .view-more,
-.view-bar:focus-within .view-more {
-  display: flex;
-}
-
-.view-bar:hover .view-handle,
-.view-bar:focus-within .view-handle {
-  color: var(--accent);
-  opacity: 1;
-}
-
-.view-more .icon-button {
-  width: 28px;
-  height: 28px;
-}
-
-/* What the pointer holds to, opened by the magnet to the left of the bar, its foot level with the bar's, the bar staying open while it is. */
-.view-bar:has(.view-snaps-list) .view-more {
-  display: flex;
-}
-
-.view-snaps-list {
-  top: auto;
-  right: calc(100% + 10px);
-  bottom: 0;
-  left: auto;
-  width: 250px;
-  overflow: visible;
-}
-
-/* A bridge over the gap to the bar, so that going from the magnet to the list stays over the menu. */
-.view-snaps-list::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 100%;
-  width: 16px;
-}
-
-/* Taller than the bar in one column: in two, the switches for the grid and for objects side by side above the kinds, and Ortho below them. */
-.view-snaps-list.wide {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: 4px;
-  width: 470px;
-}
-
-.view-snaps-list.wide > hr {
-  grid-column: 1 / -1;
-  order: 1;
-  width: 100%;
-}
-
-.view-snaps-list.wide > .snap-kind {
-  order: 2;
-}
-
-/* Ortho, after the kinds, across the list's foot. */
-.view-snaps-list.wide > .snap-last {
-  order: 3;
-}
-
-.view-snaps-list.wide .snap-kind .menu-icon {
-  margin-left: 0;
-}
-
-/* A line of the list of snapping (the view bar's, View › Snapping): its tick, its icon, its name; the kinds of object snap set in under Snap to objects. */
+/* A line of the list of snapping (the 2D settings', View › Snapping): its tick, its icon, its name; the kinds of object snap set in under Snap to objects. */
 .snap-row {
   align-items: center;
 }
@@ -2112,38 +2261,6 @@ body.scrubbing .quick-field input[title] {
   opacity: 0.5;
 }
 
-/* A setting that is on: lit, but quieter than the tool in use. */
-.view-more .icon-button.active,
-.view-more .icon-button.active:hover:not(:disabled) {
-  background: var(--accent-soft);
-  color: var(--accent);
-  filter: none;
-}
-
-.view-more hr {
-  align-self: stretch;
-  margin: 3px 4px;
-  border: 0;
-  border-top: 1px solid var(--border);
-}
-
-.zoom-slider {
-  height: 88px;
-  writing-mode: vertical-lr;
-  direction: rtl;
-  accent-color: var(--accent);
-}
-
-.zoom-scale {
-  width: 100%;
-  padding: 2px 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  white-space: nowrap;
-}
 
 .status {
   position: absolute;
@@ -2595,7 +2712,14 @@ button.crumb.ahead:hover {
 
 .dialog h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
+  /* A window's title is never bold (the owner's choice): every window, through `Modal`. */
+  font-weight: normal;
+}
+
+/* The window takes the focus as it opens (`Modal`), to hear Escape: no ring for that. */
+.dialog:focus {
+  outline: none;
 }
 
 .dialog section {
@@ -2820,10 +2944,6 @@ button.crumb.ahead:hover {
   transform: translateX(12px);
 }
 
-.pref-switch:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .pref-switch,
@@ -3853,12 +3973,33 @@ button.feedback-thumb:focus-visible {
   cursor: pointer;
 }
 
-.row.drop-above {
-  box-shadow: inset 0 2px var(--accent);
+/* Where the rows dragged would go: one line on the edge between two rows (`rowDrag.ts`), starting
+   where this row's content does (`--drop-indent`), so that the end of a nested run (inside it) and
+   the row after it (outside) are told apart. */
+.row.drop-above,
+.row.drop-below {
+  position: relative;
 }
 
-.row.drop-below {
-  box-shadow: inset 0 -2px var(--accent);
+.row.drop-above::before,
+.row.drop-below::after {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  left: var(--drop-indent, 0px);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+  content: '';
+}
+
+.row.drop-above::before {
+  top: -1px;
+}
+
+.row.drop-below::after {
+  bottom: -1px;
 }
 
 /* Dropped here, it goes inside this group. */
@@ -4081,6 +4222,25 @@ button.feedback-thumb:focus-visible {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
+}
+
+/* Every button shows the pointer is on it (the owner's choice): a pill greys, a coloured one darkens, a text button is underlined. */
+.pill:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.pill.active:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(0.9);
+}
+
+.pill.danger:hover:not(:disabled) {
+  background: var(--danger);
+  filter: brightness(0.9);
+}
+
+.text-button:hover:not(:disabled) {
+  text-decoration: underline;
 }
 
 .warehouse-grid {
@@ -4325,10 +4485,17 @@ button.feedback-thumb:focus-visible {
   cursor: pointer;
 }
 
-/* A lighter line for the tool icons than the icon set's default. */
-.toolbar svg,
-.tool-menu svg {
+/*
+ * One line for every icon of the app, lighter than the icon set's default (2): set here, never on an
+ * icon (the owner's choice, after icons of three weights side by side). Only the small arrows of
+ * 10-12 px, which would fade at that weight, are drawn heavier (`icon-bold`).
+ */
+svg.lucide {
   stroke-width: 1.5;
+}
+
+svg.lucide.icon-bold {
+  stroke-width: 2.5;
 }
 
 /* A text being typed in place on the drawing */
@@ -4896,10 +5063,6 @@ button.feedback-thumb:focus-visible {
   color: var(--accent);
 }
 
-.dialog.welcome:focus {
-  outline: none;
-}
-
 /* The colour chooser as a swatch alone, in a row of a list or in a bar */
 
 .color-choice.compact {
@@ -5450,10 +5613,6 @@ button.feedback-thumb:focus-visible {
   margin: 0;
 }
 
-.export-sheet:has(input:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
 
 .export-thumb {
   display: grid;
@@ -5643,6 +5802,7 @@ button.feedback-thumb:focus-visible {
 
 /* Yes or no, as two tabs side by side, in place of a checkbox */
 .yes-no {
+  position: relative;
   display: inline-flex;
   flex: none;
   gap: 2px;
@@ -6517,10 +6677,6 @@ button.feedback-thumb:focus-visible {
     0 1px 2px rgb(0 0 0 / 25%);
 }
 
-.percent-range:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-}
 
 .field.percent-field > input:not([type]) {
   flex: none;
@@ -6606,6 +6762,7 @@ button.feedback-thumb:focus-visible {
    taking the room the shorter ones leave. Every tab is as bold as the chosen one, so choosing
    moves no text. */
 .segments {
+  position: relative;
   display: flex;
   gap: 2px;
   padding: 2px;
@@ -7435,7 +7592,9 @@ button.feedback-thumb:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel-search-wrap {
+  .panel-search-wrap,
+  .modifier-body,
+  .modifier-arrow > svg {
     transition: none;
   }
 }
@@ -7509,6 +7668,11 @@ input[type='search']::-webkit-search-cancel-button:hover {
 
 .question-choice > .select {
   flex: 1;
+}
+
+.dialog.send-to-page > p {
+  margin-top: 10px;
+  color: var(--muted);
 }
 
 .drill-actions .pill {
@@ -7640,4 +7804,881 @@ body.carrying * {
   .menu-list button {
     padding: 10px 12px;
   }
+}
+
+/* Moving in a 3D view gone into: what a drag does, nearer, further, all of it, and walking; floating at its foot (#99). */
+/* Under the view, not over it: a view is often small, and the bar hid a third of it. */
+.view-nav {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+}
+
+/* The stickman at the end of the bar: clicked, taken up until a second click puts it down on a floor; or dragged onto one (#92). */
+.view-stickman {
+  cursor: grab;
+}
+
+/* The stickman as it is carried: over the pointer, dangling as if held by the head, in the accent colour over a floor. */
+.view-carried {
+  position: absolute;
+  z-index: 3;
+  color: var(--muted);
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 6px));
+}
+
+.view-carried.over-floor {
+  color: var(--accent);
+}
+
+.view-carried svg {
+  display: block;
+  transform-origin: 50% 0;
+  animation: view-dangle 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes view-dangle {
+  from {
+    transform: rotate(-12deg);
+  }
+  to {
+    transform: rotate(12deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-carried svg {
+    animation: none;
+  }
+}
+
+/* Where the stickman would land: a ring on the floor under the pointer, seen as the floor is. */
+.view-landing {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.view-landing polygon {
+  fill: color-mix(in srgb, var(--accent) 25%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+/* The stickman at the head of the walking bar: says the view is walked in. */
+.view-walk-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0 2px 0 6px;
+  color: var(--accent);
+}
+
+/* What the mouse and the keys do while walking, drawn as keys (`WalkKeys`), small enough that the bar stays as low as the others. */
+.view-walk-keys {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px 0 4px;
+  color: var(--muted);
+}
+
+.walk-mouse {
+  display: flex;
+  align-items: center;
+  color: var(--text);
+}
+
+/* W A S D (Z Q S D) as on the keyboard: one key over three. */
+.walk-cluster {
+  display: grid;
+  grid-template-columns: repeat(3, 16px);
+  gap: 1px;
+}
+
+.walk-cluster > .up {
+  grid-column: 2;
+}
+
+.walk-cluster > .left {
+  grid-column: 1;
+}
+
+.walk-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 16px;
+  height: 14px;
+  padding: 0 3px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 0.08s, color 0.08s, border-color 0.08s;
+}
+
+/* Shift and Esc alone: as tall as a button's icon, beside the cluster. */
+.walk-key.wide {
+  height: 18px;
+  padding: 0 5px;
+  font-size: 10px;
+}
+
+/* A key held lights up, as the walker moves. */
+.walk-key.lit {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* While walking, the side of the view where the head keeps turning, shaded from its edge (`WalkEdge`). */
+.view-walk-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  color: var(--accent);
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.view-walk-edge.left {
+  left: 0;
+  justify-content: flex-start;
+  padding-left: 6px;
+  background: linear-gradient(to right, color-mix(in srgb, var(--accent) 28%, transparent), transparent);
+}
+
+.view-walk-edge.right {
+  right: 0;
+  justify-content: flex-end;
+  padding-right: 6px;
+  background: linear-gradient(to left, color-mix(in srgb, var(--accent) 28%, transparent), transparent);
+}
+
+/* The stickman taken up by a click, following the pointer until it is put down. */
+.view-stickman[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+/* Walking, the pointer looks round as it moves: it stays in sight. */
+.view-frame.walking > canvas,
+.view-frame.walking > canvas:active,
+.stage-3d.walking > canvas,
+.stage-3d.walking > canvas:active {
+  cursor: crosshair;
+}
+
+/* The plan shown seen in 3D, over the whole drawing area, the plan under it (#99). */
+.stage-3d {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #fff;
+}
+
+.stage-3d > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* A click selects what it shows: the arrow. The hand only while a drag turns it round. */
+  cursor: default;
+  touch-action: none;
+  transition: opacity 0.25s ease-out;
+}
+
+.stage-3d > canvas.dragging {
+  cursor: grabbing;
+}
+
+.stage-3d > canvas.moving {
+  cursor: move;
+}
+
+/* Kept under the plan once shown, hidden (`Stage3D`'s `active`). */
+.stage-3d[hidden] {
+  display: none;
+}
+
+/* Made behind its loader the first time: the view appears once drawn whole (`transition` above). */
+.stage-3d.loading > canvas {
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* How far the 3D has got being made (`Loader` in Stage3D.tsx): a cube turning over a bar, and what it is doing. */
+.stage-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  perspective: 400px;
+  pointer-events: none;
+}
+
+.stage-loader > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.loader-cube {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 14px;
+  transform-style: preserve-3d;
+  animation: loader-turn 2.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.loader-cube > i {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.loader-cube > i:nth-child(1) {
+  transform: translateZ(17px);
+}
+
+.loader-cube > i:nth-child(2) {
+  transform: rotateY(180deg) translateZ(17px);
+}
+
+.loader-cube > i:nth-child(3) {
+  transform: rotateY(90deg) translateZ(17px);
+}
+
+.loader-cube > i:nth-child(4) {
+  transform: rotateY(-90deg) translateZ(17px);
+}
+
+.loader-cube > i:nth-child(5) {
+  transform: rotateX(90deg) translateZ(17px);
+}
+
+.loader-cube > i:nth-child(6) {
+  transform: rotateX(-90deg) translateZ(17px);
+}
+
+@keyframes loader-turn {
+  from {
+    transform: rotateX(-28deg) rotateY(0deg);
+  }
+  to {
+    transform: rotateX(-28deg) rotateY(360deg);
+  }
+}
+
+/* Nothing to show in 3D: said in its middle, with a way to start (`Nothing` in Stage3D.tsx). */
+.stage-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(360px, calc(100% - 32px));
+  padding: 18px 22px;
+  border-radius: 12px;
+  /* On a card, as the bars over the view are: bare, the horizon ran through it. */
+  background: var(--bg);
+  box-shadow: 0 2px 14px rgb(0 0 0 / 15%), 0 0 0 1px var(--ring);
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+.stage-empty > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.stage-empty > .stage-empty-title {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.stage-empty > .pill {
+  margin-top: 6px;
+}
+
+.loader-bar {
+  width: 220px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--hover);
+}
+
+.loader-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 0.25s ease-out;
+}
+
+/* While what it shows is made again: a thin bar along its top, shown only when it takes long. */
+.stage-loader.compact {
+  inset: 0 0 auto;
+  display: block;
+  animation: loader-late 0.2s 0.3s both;
+}
+
+.stage-loader.compact > .loader-bar {
+  width: 100%;
+  height: 3px;
+  border-radius: 0;
+  background: transparent;
+}
+
+@keyframes loader-late {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader-cube {
+    animation: none;
+    transform: rotateX(-28deg) rotateY(35deg);
+  }
+}
+
+.stage-3d > .hint {
+  margin: 60px auto;
+  max-width: 420px;
+  text-align: center;
+}
+
+/* Its bar where the drawing tools are on the plan: at the foot of the drawing area. */
+.view-nav.stage-nav {
+  top: auto;
+  bottom: 16px;
+}
+
+/* 2D or 3D, at the top right of the drawing area, over both. */
+/* The top right corner of the drawing: the 2D / 3D switch, and beside it how the mode in use shows it (`ViewChoice`). */
+.stage-corner {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.view-choice {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 0 6px 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 8%), 0 0 0 1px var(--ring);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-choice > svg {
+  color: var(--muted);
+}
+
+.view-choice:hover {
+  background: color-mix(in srgb, var(--text) 4%, var(--bg));
+}
+
+.view-choice[aria-expanded='true'] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.mode-switch {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 8%), 0 0 0 1px var(--ring);
+}
+
+.mode-switch button {
+  min-width: 34px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mode-switch button:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+}
+
+.mode-switch button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.mode-switch {
+  --mark-bg: var(--accent);
+  --mark-radius: 6px;
+  --mark-shadow: none;
+}
+
+/*
+ * How the mode in use shows the drawing, opened from the button beside the switch (`ViewMenus.tsx`):
+ * the plan's zoom and settings as lines of a menu, then the levels drawn faint; the 3D's as choices.
+ */
+.view-menu {
+  position: fixed;
+  z-index: 20;
+  width: 264px;
+  /* The list of snapping hangs out of it, beside it. */
+  overflow: visible;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 14%), 0 0 0 1px var(--ring);
+  font-size: 12px;
+}
+
+/* The menu's lines, inside the window, not a menu of their own. */
+.view-menu .view-menu-list {
+  position: static;
+  width: auto;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+}
+
+/* Snapping: a line of the menu whose list opens beside the window, to its left, its top level with the line. */
+.view-menu-sub {
+  position: relative;
+}
+
+.view-menu .view-menu-sub > button.open {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.view-menu .view-menu-flyout {
+  top: -6px;
+  right: calc(100% + 8px);
+  left: auto;
+  width: 250px;
+  max-height: none;
+  overflow: visible;
+}
+
+/* A bridge over the gap to the line, so that going from it to the list stays over the menu. */
+.view-menu-flyout::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: 14px;
+}
+
+.view-menu button {
+  font: inherit;
+}
+
+.view-menu-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 8px 6px;
+  border-top: 1px solid var(--border);
+}
+
+.view-menu-options .view-spread {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.view-menu-options .view-spread input {
+  flex: 1;
+  min-width: 0;
+}
+
+.view-menu-options .field {
+  padding: 0;
+}
+
+.view-menu-options .field > span:first-child {
+  flex: none;
+  width: auto;
+}
+
+.view-menu-options .switch-row {
+  justify-content: space-between;
+}
+
+.view-menu-options .field > .level-spread-said {
+  flex: none;
+  width: auto;
+  min-width: 44px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: right;
+}
+
+/*
+ * The mark of the choice made in a row of them (`useSlidingMark` in ui.tsx: tabs, yes or no, 2D or
+ * 3D), drawn under the buttons where the row says, sliding from one to the next rather than
+ * jumping (the owner's choice). Until it is placed, the chosen button is marked by its own colour.
+ */
+.slides {
+  isolation: isolate;
+}
+
+.slides[data-mark]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: var(--mark-w);
+  height: var(--mark-h);
+  transform: translate(var(--mark-x), var(--mark-y));
+  border-radius: var(--mark-radius, 4px);
+  background: var(--mark-bg, var(--bg));
+  box-shadow: var(--mark-shadow, 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 8%));
+  pointer-events: none;
+}
+
+.slides[data-mark='slides']::before {
+  transition:
+    transform 0.26s cubic-bezier(0.3, 0.8, 0.3, 1),
+    width 0.26s cubic-bezier(0.3, 0.8, 0.3, 1),
+    height 0.26s cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+
+.slides > button {
+  transition: color 0.2s;
+}
+
+.slides[data-mark] > button.active,
+.slides[data-mark] > button[aria-pressed='true'],
+.slides[data-mark] > button[aria-pressed='true']:hover {
+  background: none;
+  box-shadow: none;
+}
+
+/*
+ * The bar at the foot of the drawing area as it becomes the other (`BarMorph` in Stage.tsx): an
+ * outline going from the size of the one to that of the other, under the new bar, whose own
+ * outline is put away meanwhile, what the old one held fading out in its middle.
+ */
+.bar-morph {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: 0 2px 14px rgb(0 0 0 / 15%), 0 0 0 1px var(--ring);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toolbar.morphing,
+.floating-bar.morphing {
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slides[data-mark='slides']::before,
+  .slides > button {
+    transition: none;
+  }
+}
+
+/* How high the walker's eyes are, in their bar: an eye and the height. */
+.view-walk-eyes {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 4px 0 6px;
+  color: var(--muted);
+}
+
+.view-walk-eyes input {
+  width: 64px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+  font: inherit;
+}
+
+.view-spread input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Which mode the display options set, over them (the owner's choice). */
+.view-menu-heading {
+  margin: 4px 8px 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Levels drawn faint, beside the window: presets, then each level with how opaque it is drawn. */
+.view-menu .faint-levels {
+  width: 300px;
+  padding: 8px;
+}
+
+.faint-list {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A level: its name and how it is shown; the level shown said so. */
+.faint-level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 2px;
+}
+
+.faint-level .faint-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.faint-level.off .faint-name {
+  color: var(--muted);
+}
+
+.faint-level em {
+  color: var(--muted);
+  font-style: normal;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.faint-level em {
+  padding-right: 6px;
+}
+
+/* Over the lines of the menu it sits in (`.menu-list button`): its own. */
+:is(.view-menu, .view-visibility) .faint-level .yes-no {
+  flex: none;
+  width: auto;
+}
+
+:is(.view-menu, .view-visibility) .faint-level .yes-no > button {
+  flex: none;
+  justify-content: center;
+  width: auto;
+  padding: 0 8px;
+}
+
+:is(.view-menu, .view-visibility) .faint-level .yes-no > button:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
+}
+
+:is(.view-menu, .view-visibility) .faint-level .yes-no > button.active,
+:is(.view-menu, .view-visibility) .faint-level .yes-no > button.active:hover:not(:disabled) {
+  background: var(--bg);
+}
+
+/*
+ * What a 3D view shows, in its Visibility modifier in Properties: the same lines as the 3D settings,
+ * under a title for the level it stands on and one for the others.
+ */
+.view-visibility {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 0 4px;
+}
+
+.view-visibility-part {
+  margin: 8px 2px 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.view-visibility-part:first-child {
+  margin-top: 2px;
+}
+
+.view-visibility .level-opacities .faint-level {
+  min-height: 28px;
+}
+
+.view-visibility .view-spread {
+  margin-top: 8px;
+}
+
+/* What the level shown shows, under its title, in its panel beside the 3D settings. */
+.current-elements .faint-part {
+  margin: 0 2px 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* A list of what is shown, the same for every level, under its title. */
+.elements-shown {
+  display: flex;
+  flex-direction: column;
+}
+
+/* How opaque every level shown is, and on the plan what they show, under a line. */
+.level-common {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+  padding: 8px 2px 2px;
+  border-top: 1px solid var(--border);
+}
+
+/* Elements shown, and at its right how faint every level drawn is. */
+.level-common-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 2px;
+}
+
+/* Opacity: a percentage typed, small, at the right of the title of what it sets. */
+.faint-opacity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.faint-percent {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--text);
+}
+
+.faint-percent input {
+  width: 32px;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-align: right;
+}
+
+.faint-percent input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+/* Greyed while nothing is drawn so, rather than left out: it is for all the levels, never one alone. */
+.faint-opacity.idle,
+.level-common.idle .faint-part,
+:is(.view-menu, .view-visibility) button.faint-category:disabled {
+  opacity: 0.45;
+}
+
+:is(.view-menu, .view-visibility) button.faint-category:disabled {
+  cursor: default;
+}
+
+.level-common .faint-part {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+:is(.view-menu, .view-visibility) button.faint-category {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 24px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+:is(.view-menu, .view-visibility) button.faint-category:hover:not(:disabled) {
+  background: transparent;
+  color: var(--accent);
+}
+
+:is(.view-menu, .view-visibility) .faint-category .menu-icon {
+  color: var(--muted);
+}
+
+/*
+ * No focus ring anywhere, the browser's nor ours (the owner's choice: a dark ring came round the
+ * 2D / 3D switch and the buttons of the floating bars). A field being typed in still shows it by its
+ * accent border, which is not a ring, and a text edited on the drawing keeps its dashed box.
+ */
+:is(button, a, summary, select, canvas, [role], [tabindex], .select, input:is([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='button'], [type='submit'])):focus-visible {
+  outline: none !important;
 }

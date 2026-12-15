@@ -1,4 +1,4 @@
-import { rootOf, settingsOf } from './document'
+import { isPlan, rootOf, settingsOf } from './document'
 import { unionBounds, type Bounds } from './geometry'
 import { primitiveBounds, transformPrimitive, type Primitive } from './primitives'
 import { objectLabel, quantities, quantitiesIn, type Quantities } from './quantities'
@@ -263,7 +263,7 @@ function measured(doc: Document, pageId: string, registry: Registry): Quantities
 
 /** The page a table counts: the one it names, or the page (or component) it is on. */
 export function tableSource(doc: Document, node: NodeOf<'table'>): string | null {
-  if (node.source && doc.nodes[node.source]?.type === 'page') return node.source
+  if (node.source && isPlan(doc.nodes[node.source])) return node.source
   return rootOf(doc, node.parent)?.id ?? null
 }
 

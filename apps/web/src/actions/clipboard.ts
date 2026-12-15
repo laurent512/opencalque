@@ -46,13 +46,25 @@ function scopePlacement(ids?: string[]): Transform[] | null {
   // plan, picked there, is the plan's, where it already is.
   const inside = doc.nodes[scope]
   if (inside?.type === 'elevation') return ids && ids.some((id) => doc.nodes[id]?.parent !== scope) ? [] : [viewPlacement(inside)]
-  if (rootOf(doc, scope)?.type === 'page') return []
+  const root = rootOf(doc, scope)
+  if (root && root.type !== 'component') return []
   const chain = (through ?? []).map((id) => doc.nodes[id])
   if (chain.length === 0 || chain.some((node) => node?.type !== 'instance')) return null
   return chain.map((node) => {
     const { x, y, rotation, flipX, scale } = node as Extract<Node, { type: 'instance' }>
     return { x, y, rotation, flipX, scale }
   })
+}
+
+/**
+ * A copy of the given objects (of the scope), placed as a page would hold them: taken out of the
+ * group or component they were seen through, to where they were seen. What Send to page lays on
+ * the other page.
+ */
+export function clipForPage(ids: string[]): Document {
+  const clip = withPlacement(copyNodes(get().doc, ids), scopePlacement(ids))
+  const from = clipPlacement(clip)
+  return from ? relocateClip(clip, from, [], registry) : clip
 }
 
 /** The size, in pixels along its longer side, of the picture a copy puts on the clipboard. */

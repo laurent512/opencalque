@@ -204,7 +204,7 @@ export function Select(props: {
         onKeyDown={onKeyDown}
       >
         {current?.picture && props.named ? (
-          <span className="select-value select-named">
+          <span className="select-value select-named" title={current.label}>
             <span className="select-picture">{current.picture}</span>
             <span className="select-label">{current.label}</span>
           </span>

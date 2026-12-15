@@ -1,3 +1,4 @@
+import { Modal } from './Modal'
 import { searchable } from './search'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { PAPER_SERIES, type PaperSeries } from '@opencalque/core'
@@ -343,7 +344,7 @@ function DrawingSettings() {
           hint={
             <>
               <p className="hint">{t('A point being placed snaps to the points of objects, the middle of a line, the centre and the quadrant points of a circle, where two lines or circles cross, the foot of a perpendicular, where a line touches a circle, or the line itself. An object being moved lines up with the sides and middles of the others, and keeps equal gaps with its neighbours.')}</p>
-              <p className="hint">{t('Each of these is switched on and off in View › Snapping, or from the magnet of the view bar.')}</p>
+              <p className="hint">{t('Each of these is switched on and off in View › Snapping, or under Snapping in the display options, beside the 2D / 3D switch.')}</p>
               <p className="hint">{t('Holding Alt while drawing or moving turns snapping off for that moment.')}</p>
             </>
           }
@@ -732,29 +733,27 @@ export function Preferences() {
   const [, title, , Page] = PAGES.find(([id]) => id === current) ?? PAGES[0]
 
   return (
-    <div className="palette-backdrop" onMouseDown={close} onKeyDown={(e) => e.key === 'Escape' && close()}>
-      <div className="dialog prefs" role="dialog" aria-label={t('Preferences')} onMouseDown={(e) => e.stopPropagation()}>
-        <nav className="prefs-nav" aria-label={t('Preferences')}>
-          <h2>{t('Preferences')}</h2>
-          {PAGES.map(([id, name, Icon]) => (
-            <button key={id} className={id === current ? 'active' : ''} aria-current={id === current ? 'page' : undefined} onClick={() => setCurrent(id)}>
-              <Icon size={15} />
-              {t(name)}
-            </button>
-          ))}
-        </nav>
-        <div className="prefs-page">
-          <header>
-            <h2>{t(title)}</h2>
-            <button className="text-button" onClick={close}>
-              {t('Done')}
-            </button>
-          </header>
-          <div className="prefs-content">
-            <Page />
-          </div>
+    <Modal label={t('Preferences')} className="prefs" onClose={close}>
+      <nav className="prefs-nav" aria-label={t('Preferences')}>
+        <h2>{t('Preferences')}</h2>
+        {PAGES.map(([id, name, Icon]) => (
+          <button key={id} className={id === current ? 'active' : ''} aria-current={id === current ? 'page' : undefined} onClick={() => setCurrent(id)}>
+            <Icon size={15} />
+            {t(name)}
+          </button>
+        ))}
+      </nav>
+      <div className="prefs-page">
+        <header>
+          <h2>{t(title)}</h2>
+          <button className="text-button" onClick={close}>
+            {t('Done')}
+          </button>
+        </header>
+        <div className="prefs-content">
+          <Page />
         </div>
       </div>
-    </div>
+    </Modal>
   )
 }

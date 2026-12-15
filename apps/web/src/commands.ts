@@ -1,7 +1,10 @@
 import { create } from 'zustand'
 import { platform } from './platform'
-import { buildScene, childrenOf, componentsOf, pagesOf, rootOf, SNAP_KINDS, unusedComponents } from '@opencalque/core'
+import { buildScene, childrenOf, componentsOf, levelsOn, pagesOf, rootOf, SNAP_KINDS, unusedComponents } from '@opencalque/core'
 import {
+  addLevel,
+  addLevelUnder,
+  stepLevel,
   addPage,
   deleteSelection,
   deleteUnusedComponents,
@@ -14,6 +17,7 @@ import {
   importLibrary,
   makeComponent,
   moveViewToPage,
+  canSendToPage,
   vectorizeSelection,
   newDocument,
   openDocument,
@@ -69,6 +73,7 @@ import {
   browseSelectedInstances,
   stepInstance,
   guarded,
+  toggle3d,
 } from './actions'
 import { registry } from './extensions'
 import { editComponent, showPage } from './navigation'
@@ -76,6 +81,7 @@ import { apply, layerHere, placesObject, redo, repeatTool, select, setTool, undo
 import { unit } from './units'
 import { type Tool } from './tools'
 import { toast, useWindows } from './windows'
+import { letThrough } from './Modal'
 import { PANELS, resetLayout, togglePanel, useDock, type PanelId } from './dock'
 import { drawing } from './canvas/drawing'
 import { importFile } from './drop'
@@ -226,6 +232,8 @@ const STATIC: Command[] = [
   { id: 'edit.copy', title: msg('Copy'), category: 'Edit', keys: ['Mod+C'], when: selected, run: copySelection },
   { id: 'edit.paste', title: msg('Paste'), category: 'Edit', keys: ['Mod+V'], interrupts: true, run: () => paste() },
   { id: 'edit.pasteInPlace', title: msg('Paste in place'), category: 'Edit', keys: ['Mod+Shift+V'], interrupts: true, keywords: 'same position page floor', run: () => paste(true) },
+  // Moved or copied to another page, or a new one, at the same place: the window asks which.
+  { id: 'edit.sendToPage', title: msg('Send to page…'), category: 'Edit', keys: ['Mod+Shift+M'], interrupts: true, keywords: 'move copy cut sheet page level floor', when: canSendToPage, run: () => useWindows.setState({ sendToPage: true }) },
   { id: 'edit.duplicate', title: msg('Duplicate selection'), short: msg('Duplicate'), category: 'Edit', keys: ['Mod+D'], interrupts: true, run: duplicateSelection },
   {
     id: 'edit.selectAll',
@@ -339,6 +347,7 @@ const STATIC: Command[] = [
     checked: () => prefs().showClearances,
     run: () => setPrefs({ showClearances: !prefs().showClearances }),
   },
+
   { id: 'view.toggleSnapGrid', title: msg('Snap to grid'), category: 'View', checked: () => prefs().snapToGrid, run: () => setPrefs({ snapToGrid: !prefs().snapToGrid }) },
   {
     id: 'view.toggleSnapObjects',
@@ -367,6 +376,16 @@ const STATIC: Command[] = [
     checked: () => prefs().alignAcrossSheets,
     // Switched on, it turns snapping to objects on too, without which it would do nothing.
     run: () => setPrefs(prefs().alignAcrossSheets ? { alignAcrossSheets: false } : { alignAcrossSheets: true, snapToObjects: true }),
+  },
+  {
+    id: 'view.snapOtherLevels',
+    title: msg('Snap to the other levels drawn faint'),
+    short: msg('Other levels drawn faint'),
+    category: 'View',
+    keywords: 'object snap osnap floor storey level below above faint',
+    checked: () => prefs().snapToOtherLevels,
+    // Switched on, it turns snapping to objects on too, without which it would do nothing.
+    run: () => setPrefs(prefs().snapToOtherLevels ? { snapToOtherLevels: false } : { snapToOtherLevels: true, snapToObjects: true }),
   },
   {
     id: 'view.toggleOrtho',
@@ -487,10 +506,20 @@ const STATIC: Command[] = [
   { id: 'prefs.toolbar', title: msg('Customise the toolbar'), category: 'General', global: true, run: () => useWindows.setState({ preferencesOpen: true, preferencesPage: 'toolbar' }) },
   { id: 'warehouse.extensions', title: msg('Extensions'), category: 'General', global: true, run: () => useWindows.setState({ preferencesOpen: true, preferencesPage: 'extensions' }) },
   { id: 'page.add', title: msg('Add page'), category: 'Pages', run: addPage },
+  // Levels: the storeys of a building on the page shown, gone to as pages are.
+  { id: 'level.add', title: msg('Add a level'), category: 'Pages', keywords: 'storey floor level building', run: () => addLevel() },
+  { id: 'view.toggle3d', title: msg('Switch between 2D and 3D'), category: 'View', keys: ['F3'], keywords: 'perspective 3d plan building levels storeys axonometric exploded walk', run: toggle3d },
+  { id: 'level.addUnder', title: msg('Add a level under the lowest'), category: 'Pages', keywords: 'storey floor level basement cellar crawl space below', run: () => addLevelUnder() },
+  { id: 'level.addEmpty', title: msg('Add an empty level'), category: 'Pages', keywords: 'storey floor level blank no walls', run: () => addLevel(undefined, false) },
+  { id: 'level.up', title: msg('Go to the level above'), category: 'Pages', keys: ['PageUp'], keywords: 'storey floor', when: () => onLevel(), run: () => stepLevel(1) },
+  { id: 'level.down', title: msg('Go to the level below'), category: 'Pages', keys: ['PageDown'], keywords: 'storey floor', when: () => onLevel(), run: () => stepLevel(-1) },
   { id: 'layer.add', title: msg('Add layer'), category: 'Layers', run: () => apply([{ op: 'add_layer', layer: { name: t('Layer {n}', { n: Object.keys(get().doc.layers).length + 1 }) } }]) },
 ]
 
 const update = useUpdate.getState
+
+/** Whether the plan shown is a level of a page. */
+const onLevel = () => get().doc.nodes[get().page]?.type === 'level'
 
 const UPDATES: Command[] = [
   { id: 'app.checkUpdate', title: msg('Check for a new version'), category: 'General', keywords: 'update upgrade', run: checkForUpdate },
@@ -572,6 +601,15 @@ export function allCommands(): Command[] {
       category: 'Pages',
       run: () => showPage(page.id),
     })),
+    ...pagesOf(doc).flatMap((page) =>
+      levelsOn(doc, page.id).map((level): Command => ({
+        id: `level.show.${level.id}`,
+        title: t('Go to level: {name}', { name: `${labelOf(doc, page)} › ${labelOf(doc, level)}` }),
+        keywords: 'Go to level storey floor',
+        category: 'Pages',
+        run: () => showPage(level.id),
+      })),
+    ),
     ...[...registry.commands.values()].map((command): Command => ({
       id: `extension.${command.id}`,
       title: command.title,
@@ -736,6 +774,9 @@ export function commandFor(e: KeyboardEvent): Command | null {
   if (typing && !reachesFromField(e)) return null
   return allCommands().find((c) => keysOf(c, overrides).includes(key) && (!typing || c.global) && (c.when?.() ?? true)) ?? null
 }
+
+// A window over the editor lets through only the keys of commands that work from a field.
+letThrough((e) => commandFor(e)?.global === true)
 
 /** Runs the command bound to a key press, if any. Installed once on the window. */
 export function handleKeyDown(e: KeyboardEvent): void {

@@ -1,6 +1,7 @@
 import { childrenOf } from './document'
 import { rotate } from './geometry'
 import { kindOf, nodePrimitives } from './kinds'
+import { placeless } from './modifiers'
 import type { Op } from './ops'
 import type { Registry } from './registry'
 import { frameMiddle, type ResizeFrame } from './resize'
@@ -23,6 +24,8 @@ export function transformOps(doc: Document, nodes: Node[], t: Similarity, regist
     node.modifiers?.length
       ? {
           modifiers: node.modifiers.map((m) => {
+            // A view's, which says what it shows, has no place to move.
+            if (placeless(m)) return m
             const frame = m.frame ?? { x: 0, y: 0 }
             return {
               ...m,

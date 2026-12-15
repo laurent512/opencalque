@@ -86,7 +86,7 @@ test('a line drawn parallel to a line the pointer rested on', async ({ page }) =
   expect(drawn.b.x).toBeGreaterThan(350)
 })
 
-test('snapping, to the grid and each kind of object snap, is switched on and off from View › Snapping and the magnet of the view bar', async ({ page }) => {
+test('snapping, to the grid and each kind of object snap, is switched on and off from View › Snapping and the display options', async ({ page }) => {
   await startWith(page)
   await openEditor(page)
   const prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem('opencalque.prefs') ?? '{}'))
@@ -103,19 +103,16 @@ test('snapping, to the grid and each kind of object snap, is switched on and off
   await expect.poll(async () => (await prefs()).snapsOff).toEqual(['crossing'])
   await page.keyboard.press('Escape')
 
-  // The magnet of the view bar opens the same list under the pointer: it shows Crossings off, switches it back on, and the grid off.
-  await page.locator('.view-handle').hover()
-  const magnet = page.locator('.view-more').getByRole('button', { name: 'Snapping' })
-  await expect(magnet).toHaveAttribute('aria-pressed', 'true')
-  await magnet.hover()
-  const list = page.locator('.view-snaps-list')
+  // Snapping, in the display options beside the 2D / 3D switch, opens the same list: it shows Crossings off, switches it back on, and the grid off.
+  await page.locator('.view-choice').click()
+  const settings = page.getByRole('dialog', { name: '2D settings' })
+  const magnet = settings.getByRole('button', { name: 'Snapping' })
+  // Ticked while the pointer holds to anything.
+  const ticked = magnet.locator('.menu-check svg')
+  await expect(ticked).toHaveCount(1)
+  await magnet.click()
+  const list = settings.getByRole('menu', { name: 'Snapping' })
   await expect(list).toBeVisible()
-  // No higher than the bar, and clear of the tool bar.
-  const box = (await list.boundingBox())!
-  const bar = (await page.locator('.view-bar').boundingBox())!
-  const tools = (await page.locator('.toolbar').boundingBox())!
-  expect(box.y).toBeGreaterThanOrEqual(bar.y - 1)
-  expect(box.x + box.width <= tools.x || box.x >= tools.x + tools.width || box.y + box.height <= tools.y).toBe(true)
   const listed = list.getByRole('menuitemcheckbox', { name: 'Crossings' })
   await expect(listed).toHaveAttribute('aria-checked', 'false')
   await listed.click()
@@ -125,19 +122,17 @@ test('snapping, to the grid and each kind of object snap, is switched on and off
   await expect.poll(prefs).toMatchObject({ snapToGrid: false })
   // Stored as nothing, the default.
   expect((await prefs()).snapsOff).toBeUndefined()
-  // Nothing snapping at all: the magnet goes out.
+  // Nothing snapping at all: Snapping is no longer ticked.
   await list.getByRole('menuitemcheckbox', { name: 'Snap to objects' }).click()
-  await expect(magnet).toHaveAttribute('aria-pressed', 'false')
-  // Ortho is the last of the list: on, it lights the magnet again, snapping still off, as it holds the pointer too.
+  await expect(ticked).toHaveCount(0)
+  // Ortho is the last of the list: on, it ticks Snapping again, snapping still off, as it holds the pointer too.
   const ortho = list.getByRole('menuitemcheckbox', { name: 'Ortho' })
   await expect(ortho).toHaveAttribute('aria-checked', 'false')
   await ortho.click()
   await expect(ortho).toHaveAttribute('aria-checked', 'true')
-  await expect(magnet).toHaveAttribute('aria-pressed', 'true')
+  await expect(ticked).toHaveCount(1)
   await expect.poll(prefs).toMatchObject({ ortho: true, snapToGrid: false, snapToObjects: false })
   await page.screenshot({ path: test.info().outputPath('ortho.png') })
-  // Nor is it a button of the view bar any more.
-  await expect(page.locator('.view-more').getByRole('button', { name: /^Ortho/ })).toHaveCount(0)
 })
 
 test('what is dragged past a line it would line up with goes on while the pointer moves, and settles on the line once it stops', async ({ page }) => {

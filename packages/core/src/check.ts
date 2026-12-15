@@ -1,4 +1,4 @@
-import { componentsOf, leavesOf, pagesOf, rootOf } from './document'
+import { childrenOf, componentsOf, leavesOf, levelsOn, pagesOf, rootOf } from './document'
 import { add, applyTransform, dist, scale, type Vec2 } from './geometry'
 import type { Registry } from './registry'
 import { GAP, roomAt } from './rooms'
@@ -15,7 +15,7 @@ import { wallIndex, wallsOver } from './walls/spatial'
  * says what to do about it. A drawing with problems is still a valid drawing.
  */
 
-export type ProblemKind = 'room-not-enclosed' | 'rooms-in-one-space' | 'wall-gap' | 'walls-overlap' | 'opening-not-in-wall' | 'opening-past-wall-end' | 'openings-overlap' | 'fixed-off-wall'
+export type ProblemKind = 'room-not-enclosed' | 'rooms-in-one-space' | 'wall-gap' | 'walls-overlap' | 'opening-not-in-wall' | 'opening-past-wall-end' | 'openings-overlap' | 'fixed-off-wall' | 'beside-levels'
 
 export interface DrawingProblem {
   kind: ProblemKind
@@ -217,13 +217,14 @@ const keyOf = (problem: DrawingProblem) => `${problem.kind}:${problem.nodes.join
  * and windows outside a wall, past its end or over one another. Each problem is told once.
  */
 export function checkDrawing(doc: Document, registry: Registry, roots?: Iterable<string>): DrawingProblem[] {
-  const ids = roots ? [...roots] : [...pagesOf(doc), ...componentsOf(doc)].map((node) => node.id)
+  const ids = roots ? [...roots] : [...pagesOf(doc).flatMap((page) => [page, ...levelsOn(doc, page.id)]), ...componentsOf(doc)].map((node) => node.id)
   const found = new Map<string, DrawingProblem>()
   const keep = (problem: DrawingProblem | null) => {
     if (problem && !found.has(keyOf(problem))) found.set(keyOf(problem), problem)
   }
   for (const id of ids) {
     if (!doc.nodes[id]) continue
+    besideLevels(doc, id).forEach(keep)
     const leaves = leavesOf(doc, id)
     const index = wallIndex(doc, id)
     const rooms = roomProblems(doc, leaves.filter((node): node is NodeOf<'room'> => node.type === 'room'))
@@ -242,6 +243,23 @@ export function checkDrawing(doc: Document, registry: Registry, roots?: Iterable
     for (const node of leaves) keep(fixedOffWall(doc, node, registry))
   }
   return [...found.values()]
+}
+
+/**
+ * What lies on a page that has levels beside them: such a page holds only its levels, and the editor
+ * shows it as the building in 3D, where nothing beside them is seen. What is drawn goes on a level.
+ */
+function besideLevels(doc: Document, pageId: string): DrawingProblem[] {
+  const levels = doc.nodes[pageId]?.type === 'page' ? levelsOn(doc, pageId) : []
+  if (levels.length === 0) return []
+  return childrenOf(doc, pageId)
+    .filter((node) => node.type !== 'level')
+    .map((node) => ({
+      kind: 'beside-levels' as const,
+      message: `${node.type} "${node.id}" is on page "${pageId}" beside its levels, where no level shows it: move it onto one of them (${levels.map((level) => `"${level.id}"`).join(', ')}) by setting its parent.`,
+      nodes: [node.id],
+      at: 'x' in node && typeof node.x === 'number' && 'y' in node && typeof node.y === 'number' ? { x: node.x, y: node.y } : 'a' in node && node.a && typeof node.a === 'object' ? (node.a as Vec2) : { x: 0, y: 0 },
+    }))
 }
 
 /** The pages and components an edit from `before` to `after` changed something in. */

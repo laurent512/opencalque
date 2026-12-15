@@ -11,7 +11,7 @@ import { recoverable } from '../recovery'
 import { hideSplash } from '../splash'
 import { apply, cancel, forFile, isDirty, loadDocument, restate, select, useStore } from '../store'
 import { readNumbers } from '../units'
-import { toast, useWindows } from '../windows'
+import { ask, toast, useWindows, type Question } from '../windows'
 import { baseName, guarded } from './common'
 import { zoomToFit } from './view'
 import { keepViewPictures } from '../perspective/keep'
@@ -23,7 +23,33 @@ const get = useStore.getState
 /** What a drawing file may be called: the current extension, the one from before the project was renamed, and plain JSON. */
 export const DRAWING_EXTENSIONS = ['opencalque', 'opencad', 'json']
 
-const confirmDiscard = () => !isDirty() || window.confirm(t('Discard unsaved changes?'))
+// The question being asked, so that asking again while it is open (the window's cross clicked twice) waits for the same answer.
+let asking: { question: Question; answer: Promise<boolean> } | null = null
+
+/**
+ * Whether the drawing shown may be left (for another, or to close the app): at once when nothing is
+ * unsaved, else once the user has said so in the app's own window (`ask`): Save, which saves it
+ * first and goes on only once it is saved, Don't save, or Cancel.
+ */
+export function confirmDiscard(): Promise<boolean> {
+  if (!isDirty()) return Promise.resolve(true)
+  if (asking && useWindows.getState().question === asking.question) return asking.answer
+  let done: (go: boolean) => void = () => {}
+  const answer = new Promise<boolean>((resolve) => (done = resolve))
+  const { doc, file } = get()
+  const question: Question = {
+    title: t('Save the changes?'),
+    message: t('The changes to “{name}” are not saved. They are lost unless you save them.', { name: file?.name ?? doc.name }),
+    action: t('Save'),
+    tone: 'accent',
+    run: () => void saveDocument().then(() => done(!isDirty())),
+    other: { action: t("Don't save"), run: () => done(true) },
+    cancel: () => done(false),
+  }
+  asking = { question, answer }
+  ask(question)
+  return answer
+}
 
 /** An empty drawing whose first page and layer are named in the current language. */
 export function blankDocument(): Document {
@@ -44,9 +70,10 @@ export function followNumbers(): void {
   restate((doc) => numbersOps(doc, numbers))
 }
 
-export function newDocument(): void {
-  if (confirmDiscard()) loadDocument(blankDocument(), null)
-}
+export const newDocument = () =>
+  guarded(async () => {
+    if (await confirmDiscard()) loadDocument(blankDocument(), null)
+  })
 
 /**
  * Reads the text of a drawing file. A drawing from a newer version of the app is refused in the
@@ -84,15 +111,15 @@ function openFile(file: OpenedFile): void {
 
 export const openDocument = () =>
   guarded(async () => {
-    if (!confirmDiscard()) return
+    if (!(await confirmDiscard())) return
     const file = await platform.open(DRAWING_EXTENSIONS)
     if (file) openFile(file)
   })
 
 /** Opens a drawing the system asked the running app to open (on macOS, a double-click in the Finder). */
 export const openRequested = (file: OpenedFile) =>
-  guarded(() => {
-    if (confirmDiscard()) openFile(file)
+  guarded(async () => {
+    if (await confirmDiscard()) openFile(file)
   })
 
 let started = false
@@ -118,6 +145,8 @@ export const startUp = () =>
       if (kept.length > 0 || (!file && usePrefs.getState().showWelcome)) useWindows.setState({ welcomeOpen: true })
       // Asked only now, so that a drawing the app was started for counts as the one it was launched with.
       platform.onOpenFile?.((file) => openRequested(file))
+      // The desktop app asks here, in the app's own window, before closing with unsaved changes.
+      platform.onCloseRequest?.(confirmDiscard)
     } finally {
       hideSplash()
     }
@@ -137,7 +166,7 @@ export type Example = keyof typeof EXAMPLES
 /** Opens a drawing that comes with the app, as a new one with no file: the furnished flat unless another is asked for. */
 export const openExample = (which: Example = 'apartment') =>
   guarded(async () => {
-    if (!confirmDiscard()) return
+    if (!(await confirmDiscard())) return
     const example = await EXAMPLES[which]()
     loadDocument(parseDocument(JSON.parse(example.default)), null)
     useWindows.setState({ welcomeOpen: false })
@@ -146,7 +175,7 @@ export const openExample = (which: Example = 'apartment') =>
 /** Reopens a drawing from the list the desktop app keeps. */
 export const openRecent = (path: string) =>
   guarded(async () => {
-    if (!confirmDiscard()) return
+    if (!(await confirmDiscard())) return
     const file = await platform.openRecent?.(path)
     if (!file) return toast(t('This file is no longer there'))
     openFile(file)

@@ -23,6 +23,9 @@ export const GridLine = createLucideIcon('grid-line', [
   ['path', { d: 'M12 21v1', key: 'dot' }],
 ])
 
+/** Stairs: a flight seen from the side, its steps rising to the right. */
+export const Stairs = createLucideIcon('stairs', [['path', { d: 'M3 20h5v-5h5v-5h5V5h3', key: 'flight' }]])
+
 /** A construction line: a dashed line running right across, through the two points that place it. */
 export const ConstructionLine = createLucideIcon('construction-line', [
   ['path', { d: 'M2 22l2.5-2.5', key: 'a' }],

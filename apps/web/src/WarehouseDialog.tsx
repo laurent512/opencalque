@@ -1,4 +1,5 @@
-import { searchable } from './search'
+import { Modal } from './Modal'
+import { objectWords, searchable } from './search'
 import { parametricPicture } from './pictures'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { applyOps, componentsOf, createDocument, declarativeExtension, SCHEDULES, toSVG, type DeclarativeExtension, type Document, type Op, type ParametricKind, type Schedule } from '@opencalque/core'
@@ -76,6 +77,8 @@ interface Card {
   key: string
   group: string
   name: string
+  /** What else a search finds it by, besides its name: other words for it, and its name in English. */
+  words?: string
   /** One short line under its name: the size it comes at, or a short note. */
   description: string
   /** What its tooltip says about it besides how to place it, when that is more than its card shows. */
@@ -218,6 +221,7 @@ function Components({ libraries }: { libraries: Library[] }) {
           group: kind.category ?? OBJECTS,
           parametric: true,
           name: t(kind.label),
+          words: objectWords(kind.label, kind.keywords),
           // The size it comes at; how it is placed and changed is said by its tooltip.
           description: defaultSize(kind),
           about: kind.description ? t(kind.description) : undefined,
@@ -230,6 +234,7 @@ function Components({ libraries }: { libraries: Library[] }) {
             group: kind.category ?? OBJECTS,
             parametric: true,
             name: t(model.label),
+            words: objectWords(model.label, model.keywords),
             description: defaultSize(kind, model.props),
             about: model.description ? t(model.description) : undefined,
             picture: parametricPicture(kind, model.props),
@@ -262,6 +267,8 @@ function Components({ libraries }: { libraries: Library[] }) {
           group: from?.categories?.[c.id] ?? id,
           library: { id, component: c.id },
           name: from ? own(from, c.name ?? c.id) : (c.name ?? c.id),
+          // Its name as the library writes it too, in English: "sofa" finds it in any language.
+          words: c.name ?? c.id,
           description: from ? own(from, c.description ?? '') : (c.description ?? ''),
           picture: svgUrl(toSVG(library, c.id, registry)),
           place: (carried) => add(library, [c.id], from, carried),
@@ -297,7 +304,7 @@ function Components({ libraries }: { libraries: Library[] }) {
   // Every section with what it holds that matches the search, which the list of sections counts.
   const found = groups.map((group) => ({
     ...group,
-    cards: [...objectCards, ...tableCards, ...libraryCards].filter((card) => card.group === group.id && words.every((word) => searchable(`${card.name} ${card.description} ${group.name}`).includes(word))),
+    cards: [...objectCards, ...tableCards, ...libraryCards].filter((card) => card.group === group.id && words.every((word) => searchable(`${card.name} ${card.words ?? ''} ${card.description} ${group.name}`).includes(word))),
   }))
   const counts: Record<string, number> = { all: 0 }
   for (const group of found) {
@@ -545,17 +552,15 @@ export function Warehouse() {
 
   if (!open) return null
   return (
-    <div className="palette-backdrop" onMouseDown={close} onKeyDown={(e) => e.key === 'Escape' && close()}>
-      <div className="dialog warehouse" role="dialog" aria-label={t('Object library')} onMouseDown={(e) => e.stopPropagation()}>
-        <header>
-          <h2>{t('Object library')}</h2>
-          {/* Nothing is to be confirmed here: the window is only closed, as Escape or a click beside it does. */}
-          <IconButton title={t('Close')} onClick={close}>
-            <X size={16} />
-          </IconButton>
-        </header>
-        <Components libraries={libraries} />
-      </div>
-    </div>
+    <Modal label={t('Object library')} className="warehouse" onClose={close}>
+      <header>
+        <h2>{t('Object library')}</h2>
+        {/* Nothing is to be confirmed here: the window is only closed, as Escape or a click beside it does. */}
+        <IconButton title={t('Close')} onClick={close}>
+          <X size={16} />
+        </IconButton>
+      </header>
+      <Components libraries={libraries} />
+    </Modal>
   )
 }

@@ -1,0 +1,132 @@
+import { childrenOf, levelsOn, newId, ordersAt, pageOf, pagesOf } from './document'
+import { cloneOps, placeInOps } from './groups'
+import { applyOps, type Op } from './ops'
+import type { Document, NodeOf } from './schema'
+import { heightOf, planWallHeight } from './walls/mount'
+import { wallsIn } from './walls/spatial'
+
+/*
+ * Levels: the storeys of a building drawn on one page (the `level` node type). A page that has none
+ * is one plan, as before; the first level made on it takes what the page holds, and the next stands
+ * on it. Each has a height, floor to floor, and its floor is the top of the one under it. The page
+ * then holds only its levels, a folder of them: the editor shows its lowest, and the building is seen
+ * in a 3D view, which shows every level (`raisedBuilding`), spread apart by its `spread`.
+ */
+
+/**
+ * How high a plan stands from its floor to the floor above, in mm: a level's own height, else as
+ * high as the plan's highest wall, else as high as its walls stand by default (`planWallHeight`).
+ */
+export function storeyHeight(doc: Document, rootId: string): number {
+  const root = doc.nodes[rootId]
+  if (root?.type === 'level') return root.height
+  const walls = wallsIn(doc, rootId)
+  return walls.length > 0 ? Math.max(...walls.map((wall) => heightOf(doc, wall))) : planWallHeight(doc, rootId)
+}
+
+/**
+ * The operations that add a level over the plan `on` (a page: over its highest level, or a level of
+ * one: just over it, the levels above moving up), as high as the plan under it (`storeyHeight`),
+ * named `name`. On a page with no levels yet, what the page holds goes first into a level of its own
+ * at floor 0, named `first`, which the new one stands on. With `walls`, the walls of the plan it
+ * stands on are copied onto it, where they are, to draw the floor above from. `under` adds it under
+ * the lowest level instead (a basement, a crawl space), as high as that one and with its walls, every
+ * level over it going up by as much. `id` is the new level's.
+ */
+export function newLevelOps(doc: Document, on: string, names: { name: string; first: string }, walls = false, under = false): { ops: Op[]; id: string } {
+  const page = pageOf(doc, on)
+  if (page?.type !== 'page') throw new Error(`"${on}" is not a page or a level of one`)
+  const ops: Op[] = []
+  let below = on === page.id ? (levelsOn(doc, page.id).at(-1)?.id ?? page.id) : on
+  let now = doc
+  if (levelsOn(doc, page.id).length === 0) {
+    // What the page holds becomes its ground floor.
+    const ground = newId('level')
+    const held = childrenOf(doc, page.id).map((node) => node.id)
+    const add: Op = { op: 'add_node', node: { type: 'level', id: ground, parent: page.id, name: names.first, height: storeyHeight(doc, page.id), order: ordersAt([], 0, 1)[0] } as never }
+    now = applyOps(doc, [add])
+    const moved = held.length > 0 ? placeInOps(now, held, ground) : []
+    now = applyOps(now, moved)
+    ops.push(add, ...moved)
+    below = ground
+  }
+  const id = newId('level')
+  const levels = childrenOf(now, page.id)
+  if (under) below = levelsOn(now, page.id)[0].id
+  const at = under ? 0 : levels.findIndex((node) => node.id === below) + 1
+  ops.push({ op: 'add_node', node: { type: 'level', id, parent: page.id, name: names.name, height: storeyHeight(now, below), order: ordersAt(levels, at, 1)[0] } as never })
+  if (walls) for (const wall of wallsIn(now, below)) ops.push(...cloneOps(now, wall.id, { x: 0, y: 0 }, id).ops)
+  return { ops, id }
+}
+
+/**
+ * The operations that copy a level, with all its plan, just over it, named `name`: the levels above
+ * go up by its height. `id` is the copy's.
+ */
+export function duplicateLevelOps(doc: Document, levelId: string, name: string): { ops: Op[]; id: string } {
+  const level = doc.nodes[levelId]
+  if (level?.type !== 'level' || level.parent === null) throw new Error(`"${levelId}" is not a level`)
+  const levels = childrenOf(doc, level.parent)
+  const order = ordersAt(levels, levels.findIndex((node) => node.id === levelId) + 1, 1)[0]
+  const { ops, id } = cloneOps(doc, levelId, { x: 0, y: 0 }, level.parent)
+  const [first, ...rest] = ops
+  if (first?.op !== 'add_node') return { ops, id }
+  return { ops: [{ ...first, node: { ...first.node, name, order } as never }, ...rest], id }
+}
+
+/**
+ * The operations that make `id` storeys of the page `building`, which has levels, put `at` among
+ * them (0 under the lowest, their number over the highest), the levels over that place going up. A
+ * page without levels becomes one level, named as it was, as high as its plan (`storeyHeight`),
+ * holding what it held where it was; a page of levels brings them all, in their order; either page
+ * is then gone. A level of another page moves on its own; one of `building`, to that place among its
+ * levels. `ids` are the levels it made or moved.
+ */
+export function intoLevelsOps(doc: Document, id: string, building: string, at: number): { ops: Op[]; ids: string[] } {
+  const levels = levelsOn(doc, building)
+  if (doc.nodes[building]?.type !== 'page' || levels.length === 0) throw new Error(`"${building}" is not a page with levels`)
+  const node = doc.nodes[id]
+  if (!node || id === building) return { ops: [], ids: [] }
+  const place = Math.max(0, Math.min(levels.length, Math.round(at)))
+  const target = place < levels.length ? { id: levels[place].id, after: false } : { id: levels[levels.length - 1].id, after: true }
+  if (node.type === 'level') return { ops: placeInOps(doc, [id], building, target), ids: [id] }
+  if (node.type !== 'page') throw new Error(`"${id}" is not a page or a level`)
+  const own = levelsOn(doc, id)
+  if (own.length > 0) return { ops: [...placeInOps(doc, own.map((level) => level.id), building, target), { op: 'remove_node', id }], ids: own.map((level) => level.id) }
+  const level = newId('level')
+  const add: Op = {
+    op: 'add_node',
+    node: { type: 'level', id: level, parent: building, name: node.name, ...(node.icon ? { icon: node.icon } : {}), height: storeyHeight(doc, id), order: ordersAt(levels, place, 1)[0] } as never,
+  }
+  const now = applyOps(doc, [add])
+  const held = childrenOf(doc, id).map((child) => child.id)
+  return { ops: [add, ...(held.length > 0 ? placeInOps(now, held, level) : []), { op: 'remove_node', id }], ids: [level] }
+}
+
+/**
+ * The operations that take the level `levelId` out of its building as a page of its own, named as
+ * it was (else `name`), holding its plan where it was, put among the pages `at` (0 the first). Its
+ * height goes with it as the height of the page's walls. The building keeps its other levels. `id`
+ * is the new page's.
+ */
+export function levelToPageOps(doc: Document, levelId: string, at: number, name: string): { ops: Op[]; id: string } {
+  const level = doc.nodes[levelId]
+  if (level?.type !== 'level') throw new Error(`"${levelId}" is not a level`)
+  const pages = pagesOf(doc)
+  const id = newId('page')
+  const add: Op = {
+    op: 'add_node',
+    node: { type: 'page', id, name: level.name ?? name, ...(level.icon ? { icon: level.icon } : {}), wallHeight: level.height, order: ordersAt(pages, Math.max(0, Math.min(pages.length, Math.round(at))), 1)[0] } as never,
+  }
+  const now = applyOps(doc, [add])
+  const held = childrenOf(doc, levelId).map((child) => child.id)
+  return { ops: [add, ...(held.length > 0 ? placeInOps(now, held, id) : []), { op: 'remove_node', id: levelId }], id }
+}
+
+/** The level a page's plan is drawn from by default: its lowest, or none for a page without levels. */
+export function groundLevel(doc: Document, pageId: string): NodeOf<'level'> | undefined {
+  return levelsOn(doc, pageId)[0]
+}
+
+/** The plan to draw of a page by default: its ground floor when it has levels, else the page. */
+export const planOfPage = (doc: Document, pageId: string): string => groundLevel(doc, pageId)?.id ?? pageId

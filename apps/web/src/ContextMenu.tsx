@@ -24,6 +24,7 @@ const ON_SELECTION = [
   'edit.copy',
   'edit.paste',
   'edit.duplicate',
+  'edit.sendToPage',
   'edit.delete',
   null,
   'edit.selectSimilar',
@@ -116,7 +117,8 @@ export function ContextMenu() {
   for (const id of [...(hasSelection ? ON_SELECTION : ON_NOTHING), ...(onPicture ? [null, 'tool.calibrate'] : []), ...(onPolyline ? [null, 'shape.close', 'shape.open', 'shape.curve', 'shape.straighten', 'shape.join', 'shape.explode'] : []), ...(onDevice ? [null, 'tool.connect'] : [])]) {
     const command = id === null ? null : commands.find((c) => c.id === id)
     if (command === undefined || (command && command.when && !command.when())) continue
-    if (onView && id === 'view.zoomToSelection') continue
+    // A view has Move to page instead, whose pages open beside it.
+    if (onView && (id === 'view.zoomToSelection' || id === 'edit.sendToPage')) continue
     if (command === null && (items.length === 0 || items[items.length - 1] === null)) continue
     items.push(command)
   }

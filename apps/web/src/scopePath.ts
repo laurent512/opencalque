@@ -1,4 +1,4 @@
-import { isContainer, type Document, type Node } from '@opencalque/core'
+import { isPlan, isPlanRoot, type Document, type Node } from '@opencalque/core'
 
 /** One place on the way to what is being edited: a page, a component or a group. */
 export interface ScopeStep {
@@ -23,7 +23,7 @@ export function scopePath(doc: Document, page: string, scope: string, through: s
   const placed = through && placedPath(doc, page, scope, through)
   if (placed) return { steps: placed, through }
   const steps = down(doc, scope, 0) ?? []
-  return { steps, through: doc.nodes[steps[0]?.id]?.type === 'page' ? [] : null }
+  return { steps, through: isPlan(doc.nodes[steps[0]?.id]) ? [] : null }
 }
 
 /**
@@ -51,13 +51,13 @@ function placedPath(doc: Document, page: string, scope: string, through: string[
   return steps
 }
 
-/** The page or component holding `id`, the groups between, and `id`, outermost first. */
+/** The plan holding `id` (a page, a level, a component), the groups between, and `id`, outermost first. */
 function down(doc: Document, id: string, depth: number): ScopeStep[] | null {
   const steps: ScopeStep[] = []
   // The cap stops a malformed document with a parent loop from hanging the walk.
   for (let node: Node | undefined = doc.nodes[id]; node && steps.length < 1000; node = node.parent === null ? undefined : doc.nodes[node.parent]) {
     steps.unshift({ id: node.id, depth })
-    if (isContainer(node)) return steps
+    if (isPlanRoot(node)) return steps
   }
   return null
 }

@@ -10,7 +10,7 @@
     },
     "version": {
       "type": "number",
-      "const": 16
+      "const": 17
     },
     "id": {
       "type": "string",
@@ -654,6 +654,11 @@
                 "type": "string",
                 "const": "page"
               },
+              "icon": {
+                "description": "The picture the list of pages shows beside it, by name: page, building, house, floor, roof, site, garden, interior, kitchen, bathroom, bedroom, garage, office, shop, details, furniture, mood, map. Left out, a page is shown as a sheet, one with levels as a building, a level as a floor. Never drawn.",
+                "type": "string",
+                "maxLength": 40
+              },
               "wallHeight": {
                 "description": "How high the walls of this page stand, in mm, unless a wall gives its own. Used to measure wall faces; nothing is drawn with it.",
                 "type": "number",
@@ -664,6 +669,189 @@
                 "type": "number",
                 "minimum": -360,
                 "maximum": 360
+              },
+              "view3d": {
+                "description": "The page seen in 3D in the editor, in place of its plan, as it was when the drawing was saved: where the eye was, one for the page whatever level is shown, and what it showed. Left out, it looks at all the page holds, from above at an angle, the level shown and those under it. Not printed: a viewpoint (\"camera\") is what puts a 3D view on a sheet.",
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "description": "Where the eye of its 3D stands, in mm on the plan.",
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "b": {
+                    "description": "A point on the plan it looks towards.",
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "eyeHeight": {
+                    "description": "How high the eye is, in mm over the floor of the lowest level (of the page, without levels).",
+                    "type": "number",
+                    "minimum": -100000,
+                    "maximum": 1000000
+                  },
+                  "pitch": {
+                    "description": "How far it looks up (positive) or down, in degrees.",
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "fov": {
+                    "description": "How many degrees it sees across.",
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 170
+                  },
+                  "closed": {
+                    "description": "true shows the ceilings and roofs of the level shown, closed; left out, it is open above, to see into the rooms from above. The other levels as \"others\" says.",
+                    "type": "boolean"
+                  },
+                  "below": {
+                    "description": "How opaque it shows each level under the one shown, the nearest first, from 0 (not shown) to 1 (solid); between, seen through. A level past the end of the list is not shown. Left out, every level under it, solid.",
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "above": {
+                    "description": "How opaque it shows each level over the one shown, the nearest first, as \"below\". Left out, none.",
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "spread": {
+                    "description": "How far apart it spreads the levels, in mm, as a viewpoint does (\"spread\" in its \"levels\" modifier).",
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
+                  "plans": {
+                    "description": "true lays the plan of the level shown flat on its floor. The other levels as \"others\" says.",
+                    "type": "boolean"
+                  },
+                  "shows": {
+                    "description": "What it shows of the level shown: a list of 'structure', 'openings', 'floors', 'objects'. Left out, or null, everything. The other levels as \"others\" says.",
+                    "anyOf": [
+                      {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 20
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "others": {
+                    "description": "How it shows the levels other than the one shown, each set otherwise than for the level shown. Left out, as the level shown.",
+                    "type": "object",
+                    "properties": {
+                      "shows": {
+                        "description": "What it shows of the other levels it shows, as \"shows\". Left out, as the level shown.",
+                        "anyOf": [
+                          {
+                            "maxItems": 10,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 20
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "closed": {
+                        "description": "Their ceilings and roofs, as \"closed\". Left out, as the level shown.",
+                        "type": "boolean"
+                      },
+                      "plans": {
+                        "description": "Their plans laid flat on their floors, of those shown solid, as \"plans\". Left out, as the level shown.",
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              },
+              "faint": {
+                "description": "Which other levels the plan of a level draws faint under it in the editor, and how faint, as it was when the drawing was saved: counted from the level shown, whichever it is. Never printed.",
+                "type": "object",
+                "properties": {
+                  "below": {
+                    "description": "How opaque each level under the one shown is drawn, the nearest first, from 0 (not drawn) to 1. Left out, [0.3]: the level just under it alone.",
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "above": {
+                    "description": "How opaque each level over the one shown is drawn, the nearest first. Left out, none.",
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "shows": {
+                    "description": "What the levels drawn faint draw of what they hold, the same for all: a list of 'structure', 'openings', 'floors', 'objects', 'notes', 'lines'. Left out, or null, all but 'objects' and 'notes'.",
+                    "anyOf": [
+                      {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 20
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "required": [
@@ -1101,6 +1289,215 @@
             ],
             "additionalProperties": false,
             "description": "Several nodes treated as one object: selected, moved and stacked together. It has no geometry; the nodes whose parent is this group keep their own coordinates. Groups can be nested."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string"
+              },
+              "parent": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Id of the page, component or group this node is directly inside. Null for pages and components."
+              },
+              "order": {
+                "type": "string",
+                "description": "Fractional index giving the z-order among siblings (plain string comparison, later = on top). A key of the fractional-indexing package, such as \"a0\", \"a1\" or \"a0V\"; leave it out when adding a node to put it on top."
+              },
+              "layer": {
+                "description": "Id of the layer the node is on. A node inside a component has none: what a component holds is drawn on the layer of each of its instances.",
+                "type": "string",
+                "minLength": 1
+              },
+              "visible": {
+                "description": "Defaults to true.",
+                "type": "boolean"
+              },
+              "locked": {
+                "description": "Defaults to false.",
+                "type": "boolean"
+              },
+              "style": {
+                "description": "Overrides the look of a node. Unset values fall back to the node kind, then the layer color. An instance has none: it looks as its component is drawn.",
+                "type": "object",
+                "properties": {
+                  "stroke": {
+                    "description": "CSS color of lines and text, or 'none'. Any colour property may instead be a shared colour, \"var(--<id>)\", or \"var(--layer)\": the colour of the node's layer.",
+                    "type": "string"
+                  },
+                  "strokeWidth": {
+                    "description": "Line weight in screen pixels (does not scale with zoom). On paper one pixel prints as 0.25 mm, so 2 is a 0.5 mm line.",
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "fill": {
+                    "description": "CSS fill color, or 'none', a shared colour \"var(--<id>)\", or \"var(--layer)\" to fill with the colour of the node's layer.",
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "description": "Which pattern. Plain hatching: 'Lines', 'Cross', 'Dots'. Materials as sections draw them where they are cut: 'Concrete', 'Aggregate', 'Gravel', 'Sand', 'Earth', 'Stone', 'Steel', 'Glass', 'Wood', 'Zigzag' (insulation). Surfaces, as floors are seen from above and walls in elevation: 'Planks', 'Tiles', 'Bricks', 'Herringbone', 'Basketweave', 'Hexagons', 'Grass', 'Marble' (veins). 'None' for no pattern where one would otherwise be taken from a material. With \"family\", the preset its sizes came from."
+                      },
+                      "spacing": {
+                        "description": "The size of one repeat of the pattern, in mm: the distance between its lines, the width of a plank, the height of a course of bricks. Each pattern has its own when not given.",
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "angle": {
+                        "description": "Degrees its strokes are turned by. Each pattern has its own when not given.",
+                        "type": "number"
+                      },
+                      "stroke": {
+                        "description": "The colour of its strokes. A CSS colour or a shared colour reference.",
+                        "type": "string"
+                      },
+                      "strokeWidth": {
+                        "description": "The weight of its strokes, in screen pixels as in a style. 0.6 when not given.",
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "opacity": {
+                        "description": "How opaque its strokes are, from 0 (not at all) to 1 (the default), on top of the opacity of their colour.",
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "family": {
+                        "description": "The pattern drawn, with its sizes in mm, in place of the preset \"kind\": {type: 'bond', length, height, offset} (bricks, tiles, planks), {type: 'herringbone', length, width}, {type: 'basketweave', size, pieces}, {type: 'hexagons', size}, {type: 'lines', gap, crossed?, dash?, space?}, {type: 'scatter', shape: 'stones'|'pebbles'|'concrete'|'dots', size, gap, seed}, each with an angle in degrees; or a picture laid in rows, {type: 'picture', asset: '<id of an asset>', width, height, offset (each row moved along by this part of a width), angle}, with \"kind\": 'Picture'. \"spacing\" and \"angle\" then say nothing.",
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A pattern of strokes drawn over a fill, inside each closed shape: the hatching that tells a material, or a floor."
+                  },
+                  "dash": {
+                    "description": "Dash pattern in screen pixels.",
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                },
+                "additionalProperties": false
+              },
+              "modifiers": {
+                "description": "Modifiers applied to what this node draws, one after the other in this order. On a group or an instance they apply to everything it holds.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "The kind of modifier: 'crop', or one registered by an extension. Unknown kinds are kept and skipped."
+                    },
+                    "enabled": {
+                      "description": "Defaults to true. A modifier that is switched off stays in the list.",
+                      "type": "boolean"
+                    },
+                    "params": {
+                      "description": "Parameters of the kind. Missing ones use the kind defaults.",
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "frame": {
+                      "description": "Where the modifier sits on the drawing: positions among its parameters are relative to it. It follows the node when the node is moved, turned or scaled.",
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "rotation": {
+                          "type": "number"
+                        },
+                        "flipX": {
+                          "type": "boolean"
+                        },
+                        "scale": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A non-destructive change to how a node is drawn; the node itself is not altered. 'crop' shows only what is inside the rectangle that starts at its frame and has params.width and params.height."
+                }
+              },
+              "meta": {
+                "description": "Free-form data for extensions and tools.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "type": {
+                "type": "string",
+                "const": "level"
+              },
+              "icon": {
+                "description": "The picture the list of pages shows beside it, by name: page, building, house, floor, roof, site, garden, interior, kitchen, bathroom, bedroom, garage, office, shop, details, furniture, mood, map. Left out, a page is shown as a sheet, one with levels as a building, a level as a floor. Never drawn.",
+                "type": "string",
+                "maxLength": 40
+              },
+              "height": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 100000,
+                "description": "How high it stands from its floor to the floor of the level above, in mm (2700 for 2.70 m). The floor of each level is the top of the one under it, so making a level taller raises every level over it. Also how high its walls stand when they give no height of their own."
+              }
+            },
+            "required": [
+              "id",
+              "parent",
+              "order",
+              "type",
+              "height"
+            ],
+            "additionalProperties": false,
+            "description": "A storey of the building drawn on a page, whose parent is always that page. Levels go from the lowest up, in their order, the lowest at 0 (a basement or a crawl space is a level under the others). It holds the plan of that floor (walls, rooms, doors, furniture), drawn in the coordinates of the page: its walls join only walls of the same level and close only its own rooms. Views and the 3D raise each level to its floor, from whichever level they are on. A page that has levels holds only levels."
           },
           {
             "type": "object",
@@ -2615,6 +3012,10 @@
                 "description": "true keeps where it stands and the way it looks: in the editor, dragging in its view or the wheel over it does not move it, nor does dragging its eye on the plan. Its values set here still change it. Left out, free.",
                 "type": "boolean"
               },
+              "mark": {
+                "description": "false leaves its camera off the plan (the dot and the lines of what it sees, never printed), its view still shown in its frame. Shown when left out.",
+                "type": "boolean"
+              },
               "frame": {
                 "description": "Where its view is on the page, in mm: the top left corner of the box, its width and its height, which give the shape of its picture (left out, 9/16 of its width). The editor draws the view there; printed and exported, it is its picture (\"picture\"). Left out, beside the plan, and not printed.",
                 "type": "object",
@@ -2695,7 +3096,7 @@
               "b"
             ],
             "additionalProperties": false,
-            "description": "A viewpoint: someone standing at a, looking towards b (level, or tilted up or down by pitch), as a photograph of the room would be taken. Drawn on the plan as a dot and the lines of what it sees; the editor shows the view it takes of the walls, doors, windows and furniture, raised to their heights, as a picture to give an image model with a description of what is in view."
+            "description": "A viewpoint: someone standing at a, looking towards b (level, or tilted up or down by pitch), as a photograph of the room would be taken. Drawn on the plan as a dot and the lines of what it sees (unless mark is false); the editor shows the view it takes of the walls, doors, windows and furniture, raised to their heights, as a picture to give an image model with a description of what is in view."
           },
           {
             "type": "object",

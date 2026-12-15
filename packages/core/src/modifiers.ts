@@ -168,12 +168,46 @@ export const layersModifier: ModifierKind = {
   views: true,
 }
 
+/**
+ * Which levels a view shows (the owner's choice, December 2026: in the list of modifiers, as layers
+ * are, rather than as properties of the view): on a page that has levels, each level unless hidden
+ * in the view (`params.levels`, by level id, false for one hidden), so that a 3D view can be looked
+ * into with the roof or the floor above taken off. A 3D view, the other levels than the one it
+ * stands on (`levelModifier`): each also seen through (a number, how opaque), what they show of what
+ * they hold, their ceilings and roofs, their plans laid on their floors, and how far apart the levels
+ * are spread (`levelsShown`). Like `layersModifier`, it changes nothing drawn: the view reads it.
+ */
+export const levelsModifier: ModifierKind = {
+  type: 'levels',
+  label: 'Visibility of other levels',
+  description: 'Which other levels of the building this view shows, solid or seen through, what they show of what they hold, and how far apart.',
+  params: [],
+  apply: (prims) => prims,
+  views: true,
+}
+
+/**
+ * What a 3D view shows of the level it stands on (`levelsShown`): what of what it holds, its
+ * ceilings and roofs, its plan laid on its floor. Apart from `levelsModifier`, which says the other
+ * levels, so that each is set, kept and switched off alone (the owner's choice). Read by the view too.
+ */
+export const levelModifier: ModifierKind = {
+  type: 'level',
+  label: 'Visibility of the current level',
+  description: 'What this view shows of the level it stands on: which elements, its ceilings and roofs, its plan laid on its floor.',
+  params: [],
+  apply: (prims) => prims,
+  views: true,
+}
+
 /** The modifiers every drawing can use, whatever extensions are in use. */
 export const BUILT_IN_MODIFIERS: ReadonlyMap<string, ModifierKind> = new Map([
   [cropModifier.type, cropModifier],
   [hatchModifier.type, hatchModifier],
   [arrayModifier.type, arrayModifier],
   [layersModifier.type, layersModifier],
+  [levelsModifier.type, levelsModifier],
+  [levelModifier.type, levelModifier],
 ])
 
 /** How each layer a view sets is shown there, by layer id: from its Layers modifier, switched on. None when it sets none: every layer as on the plan. */
@@ -184,6 +218,76 @@ export function viewLayers(view: Pick<Node, 'modifiers'>): Readonly<Record<strin
   const out: Record<string, boolean> = {}
   for (const [id, shown] of Object.entries(set as Record<string, unknown>)) if (typeof shown === 'boolean') out[id] = shown
   return Object.keys(out).length > 0 ? out : undefined
+}
+
+/** The levels an elevation or a section hides (`levelsModifier`: false, or seen through at 0), each false by its id; undefined when it hides none. A 3D view shows only those it names (`levelsShown`). */
+export function viewLevels(view: Pick<Node, 'modifiers'>): Readonly<Record<string, boolean>> | undefined {
+  const modifier = view.modifiers?.find((m) => m.type === levelsModifier.type && m.enabled !== false)
+  const set = modifier?.params?.levels
+  if (!set || typeof set !== 'object') return undefined
+  const out: Record<string, boolean> = {}
+  for (const [id, shown] of Object.entries(set as Record<string, unknown>)) if (shown === false || shown === 0) out[id] = false
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
+/** What a level of a 3D view shows (`levelsShown`): what it holds, by category (null: all), its ceilings and roofs, its plan laid on its floor. */
+export interface LevelLook {
+  shows: readonly string[] | null
+  ceilings: boolean
+  plans: boolean
+}
+
+/** What a 3D view shows of the levels of its building (`levelModifier`, `levelsModifier`). */
+export interface LevelsShown {
+  /** How opaque it shows each other level it names, by id: 0 not at all, 1 solid, between seen through. One it does not name, not at all. */
+  fades: Readonly<Record<string, number>>
+  /** The level it stands on (`levelModifier`), and the others (`levelsModifier`). */
+  own: LevelLook
+  others: LevelLook
+  /** How far apart it spreads the levels, in mm. */
+  spread: number
+}
+
+/** A level as a view shows it when nothing says otherwise: all it holds, closed, no plan laid. */
+const WHOLE: LevelLook = { shows: null, ceilings: true, plans: false }
+
+/**
+ * What a 3D view shows with neither modifier, or both switched off: the level it stands on alone,
+ * whole and closed, as built. The others are shown only once named (the owner's choice): a view
+ * drawn on a plan stays as it was when levels are added to the building later.
+ */
+export const LEVEL_ALONE: LevelsShown = { fades: {}, own: WHOLE, others: WHOLE, spread: 0 }
+
+/** What of a level a modifier's `shows`, `ceilings` and `plans` say (as in a file: anything); what they leave out, as when nothing says. */
+function lookIn(value: Record<string, unknown>): LevelLook {
+  const shows = value.shows === null ? null : Array.isArray(value.shows) ? value.shows.slice(0, 20).filter((one): one is string => typeof one === 'string') : WHOLE.shows
+  return { shows, ceilings: typeof value.ceilings === 'boolean' ? value.ceilings : WHOLE.ceilings, plans: typeof value.plans === 'boolean' ? value.plans : WHOLE.plans }
+}
+
+/** A view's modifier of `kind`, switched on. */
+const onOf = (view: Pick<Node, 'modifiers'>, kind: ModifierKind) => view.modifiers?.find((m) => m.type === kind.type && m.enabled !== false)
+
+/**
+ * What a 3D view shows of the levels of its building, from two modifiers switched on:
+ * `levelModifier` for the level it stands on (`shows`, `ceilings`, `plans`; each only taking away
+ * from the whole level), `levelsModifier` for the others (`levels`, by id, true or 1 for a level
+ * shown solid, a number under 1 for one seen through, as opaque as it says, false, 0 or not named
+ * for one left out; `shows`, `ceilings`, `plans`; `spread`). Read as a file gives them: anything
+ * else is left out.
+ */
+export function levelsShown(view: Pick<Node, 'modifiers'>): LevelsShown {
+  const mine = onOf(view, levelModifier)?.params
+  const theirs = onOf(view, levelsModifier)?.params
+  if (!mine && !theirs) return LEVEL_ALONE
+  const fades: Record<string, number> = {}
+  if (theirs?.levels && typeof theirs.levels === 'object') {
+    for (const [id, value] of Object.entries(theirs.levels as Record<string, unknown>).slice(0, 1000)) {
+      if (value === true) fades[id] = 1
+      else if (typeof value === 'number' && Number.isFinite(value) && value > 0) fades[id] = Math.min(1, value)
+    }
+  }
+  const spread = typeof theirs?.spread === 'number' && Number.isFinite(theirs.spread) ? Math.min(1e5, Math.max(0, theirs.spread)) : 0
+  return { fades, own: mine ? lookIn(mine) : WHOLE, others: theirs ? lookIn(theirs) : WHOLE, spread }
 }
 
 export const modifierKind = (registry: Registry, type: string): ModifierKind | undefined => registry.modifiers.get(type) ?? BUILT_IN_MODIFIERS.get(type)
@@ -215,10 +319,13 @@ export function applyModifiers(node: Node, prims: Primitive[], registry: Registr
   return out
 }
 
-/** The patch that carries a node's modifiers along when the node is moved by `d`, or nothing when it has none. */
+/** Whether a modifier has no place on the drawing: one of a view's (`views`), which says what it shows, its frame meaning nothing. */
+export const placeless = (modifier: Modifier): boolean => BUILT_IN_MODIFIERS.get(modifier.type)?.views === true
+
+/** The patch that carries a node's modifiers along when the node is moved by `d`, or nothing when it has none to carry. */
 export function movedModifiers(node: Node, d: Vec2): { modifiers?: Modifier[] } {
-  if (!node.modifiers?.length) return {}
-  return { modifiers: node.modifiers.map((m) => ({ ...m, frame: { ...m.frame, x: (m.frame?.x ?? 0) + d.x, y: (m.frame?.y ?? 0) + d.y } })) }
+  if (!node.modifiers?.some((m) => !placeless(m))) return {}
+  return { modifiers: node.modifiers.map((m) => (placeless(m) ? m : { ...m, frame: { ...m.frame, x: (m.frame?.x ?? 0) + d.x, y: (m.frame?.y ?? 0) + d.y } })) }
 }
 
 /**

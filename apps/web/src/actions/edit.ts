@@ -1,6 +1,8 @@
 import { goTo } from './instances'
 import { entryName, entryTarget, isModel, placementsOf } from '../entries'
 import {
+  layersModifier,
+  levelsModifier,
   alikeTo,
   floorMaterialOf,
   wallMaterialOf,
@@ -46,6 +48,10 @@ import {
   sub,
   viewInside,
   viewScale,
+  planOfPage,
+  pasteNodes,
+  layerIn,
+  rootOf,
   type Document,
   type NodeOf,
 } from '@opencalque/core'
@@ -57,7 +63,7 @@ import { apply, cancel, commit, layerHere, pickedInView, select, setTool, useSto
 import { materialInOps, unfilledPatch, withoutFill } from '../materials'
 import { gridStep } from '../view'
 import { ask, toast } from '../windows'
-import { withPaperContents } from './clipboard'
+import { clipForPage, withPaperContents } from './clipboard'
 import { guarded } from './common'
 
 /* What is done to the selection and to pages: delete, duplicate, transform, group, components, stacking order, alignment, styles. */
@@ -132,10 +138,17 @@ export function transformSelection(change: { rotation?: number; mirror?: 'horizo
 export function addModifier(type: string): void {
   const { doc, scope, selection } = get()
   const kind = modifierKind(registry, type)
-  // A view's layers: one to a view, first in its list, every layer as on the plan until set otherwise.
+  // A view's layers or levels: one of each to a view, at the head of its list, every layer as on the plan
+  // and every level shown, whole, until set otherwise.
   if (kind?.views) {
     const views = selection.filter((id) => !doc.nodes[id]?.modifiers?.some((m) => m.type === type))
-    apply(views.map((id): Op => ({ op: 'update_node', id, patch: { modifiers: [{ type, params: { layers: {} } }, ...(doc.nodes[id].modifiers ?? [])] } })))
+    const params = type === levelsModifier.type ? { levels: {} } : type === layersModifier.type ? { layers: {} } : {}
+    // After those of a view already there, so that they read in the order they were added.
+    const placed = (list: Modifier[]) => {
+      const at = list.findIndex((m) => !modifierKind(registry, m.type)?.views)
+      return at < 0 ? [...list, { type, params }] : [...list.slice(0, at), { type, params }, ...list.slice(at)]
+    }
+    apply(views.map((id): Op => ({ op: 'update_node', id, patch: { modifiers: placed(doc.nodes[id].modifiers ?? []) } })))
     return
   }
   const box = sceneBounds(buildScene(doc, scope, registry).filter((item) => selection.includes(item.id)))
@@ -506,11 +519,43 @@ export const moveViewToPage = (pageId: string) =>
     const { doc, selection } = get()
     const node = selection.length === 1 ? doc.nodes[selection[0]] : undefined
     if (!node || (node.type !== 'elevation' && node.type !== 'camera') || doc.nodes[pageId]?.type !== 'page') return
+    // On a page that has levels, onto its ground floor: the page holds only its levels.
+    const to = planOfPage(doc, pageId)
     const looked = lookedAt(doc, node)
-    if (!apply([{ op: 'update_node', id: node.id, patch: { parent: pageId, page: looked === pageId ? null : looked } }])) return
-    showPage(pageId)
+    if (!apply([{ op: 'update_node', id: node.id, patch: { parent: to, page: looked === to ? null : looked } }])) return
+    showPage(to)
     select([node.id])
     zoomToFit()
+  })
+
+/** Whether the selection can be sent to another page: something selected on a page, not inside a component or a view. */
+export function canSendToPage(): boolean {
+  const { doc, scope, selection } = get()
+  return selection.length > 0 && rootOf(doc, scope)?.type === 'page' && doc.nodes[scope]?.type !== 'elevation' && selection.every((id) => doc.nodes[id]?.parent === scope)
+}
+
+/**
+ * Copies or moves the selection to another page (`to`, a page or a level of one), or to a new page
+ * when `to` is null, at the same place: one undo step. Then goes there with what was sent selected.
+ * A view moved alone goes as Move to page takes it, still looking at its plan.
+ */
+export const sendToPage = (to: string | null, move: boolean) =>
+  guarded(() => {
+    if (!canSendToPage()) return
+    const { doc, selection, activeLayer } = get()
+    const ids = withPaperContents(selection)
+    const one = doc.nodes[ids[0]]
+    if (move && to && ids.length === 1 && (one?.type === 'camera' || one?.type === 'elevation')) return moveViewToPage(to)
+    const target = to ?? newId('page')
+    const page: Op[] = to ? [] : [{ op: 'add_node', node: { id: target, type: 'page', name: t('Page {n}', { n: pagesOf(doc).length + 1 }) } }]
+    const there = page.length > 0 ? applyOps(doc, page) : doc
+    if (!there.nodes[target]) return
+    // A page that has levels takes it on its lowest.
+    const plan = there.nodes[target].type === 'page' ? planOfPage(there, target) : target
+    const pasted = pasteNodes(there, clipForPage(ids), plan, { x: 0, y: 0 }, layerIn(there, plan, activeLayer))
+    if (!apply([...page, ...pasted.ops, ...(move ? removeOps(pasted.doc, ids) : [])])) return
+    showPage(plan)
+    select(pasted.ids)
   })
 
 /** Deletes a component of the drawing and every placement of it, once the user has said yes. */

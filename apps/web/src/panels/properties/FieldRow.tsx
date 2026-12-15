@@ -14,8 +14,8 @@ import { MaterialChoice, type MaterialOption } from '../../MaterialChoice'
 import { materialChoices, materialInOps, unfilledPatch } from '../../materials'
 import { showPanel } from '../../dock'
 import { WeightChoice } from '../../WeightChoice'
-import { DashPicker, Field, FieldPair, IconButton, OneOf, OpacitySlider, PercentField, PictureRow, ProportionLock, Section, YesNo } from '../../ui'
-import { formatAngle, formatLength } from '../../units'
+import { DashPicker, Field, FieldPair, IconButton, OneOf, OpacitySlider, PercentField, PICTURE_LINE, PictureRow, ProportionLock, Section, YesNo } from '../../ui'
+import { formatAngle, formatLength, formatNumber } from '../../units'
 import { FLOOR, FONTS, GEOMETRY, LOOK, LOOK_SECTIONS, rowName, rowsOf, type FieldSpec, type Option } from './fields'
 import { ListField } from './ListField'
 import { ObjectPicture } from './objectPicture'
@@ -115,12 +115,16 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
     return <PercentField label={t(field.label)} value={typeof value === 'number' ? value : mixed ? undefined : Number(value) || 0} onChange={commit} />
   }
   if (field.type === 'number' || (field.type === 'string' && !field.options && !field.material)) {
+    // What an empty field stands for, when every object selected takes the same (walls of one level).
+    const implied = field.implied && !mixed ? field.implied(node, doc) : undefined
+    const same = implied !== undefined && nodes.every((n) => field.implied!(n, doc) === implied)
+    const faint = same ? (field.length ? formatNumber(implied) : String(implied)) : undefined
     return (
       <Field
         label={t(field.label)}
-        placeholder={mixed ? t('Mixed') : field.empty && t(field.empty)}
+        placeholder={mixed || (implied !== undefined && !same) ? t('Mixed') : (faint ?? (field.empty && t(field.empty)))}
         note={field.note && t(field.note)}
-        from={field.empty && !mixed ? 0 : undefined}
+        from={same ? implied : field.empty && !mixed ? 0 : undefined}
         multiline={field.multiline}
         numeric={field.type === 'number'}
         length={field.length}
@@ -407,7 +411,7 @@ function EndPicker(props: { side: 'start' | 'end'; options: Option[]; value: str
         value: option.value,
         name: t(option.label),
         picture: (
-          <svg width="26" height="18" viewBox="0 0 26 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={props.side === 'start' ? { transform: 'scaleX(-1)' } : undefined}>
+          <svg width="26" height="18" viewBox="0 0 26 18" fill="none" stroke="currentColor" strokeWidth={PICTURE_LINE} strokeLinecap="round" strokeLinejoin="round" style={props.side === 'start' ? { transform: 'scaleX(-1)' } : undefined}>
             <path d={option.value === 'arrow' ? 'M3 9h12' : option.value === 'dot' ? 'M3 9h14' : 'M3 9h19'} />
             {END_SHAPES[option.value]}
           </svg>

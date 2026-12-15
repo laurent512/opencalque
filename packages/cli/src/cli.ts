@@ -13,6 +13,7 @@ import {
   nodeTypes,
   nodeTypeSchema,
   pagesOf,
+  planOfPage,
   parseOps,
   problemsMadeBy,
   quantities,
@@ -180,7 +181,7 @@ async function main(): Promise<void> {
     }
     case 'svg': {
       const doc = read(file)
-      const svg = toSVG(doc, page ?? pagesOf(doc)[0].id, registry)
+      const svg = toSVG(doc, page ?? planOfPage(doc, pagesOf(doc)[0].id), registry)
       if (out) writeFileSync(out, svg)
       else process.stdout.write(svg)
       return
@@ -189,7 +190,7 @@ async function main(): Promise<void> {
       const doc = read(file)
       const pixels = size === undefined ? 2000 : Number(size)
       if (!(pixels >= 16 && pixels <= 16000)) throw new Error('--size is a number of pixels from 16 to 16000.')
-      const { png } = renderPng(toSVG(doc, page ?? pagesOf(doc)[0].id, registry), pixels)
+      const { png } = renderPng(toSVG(doc, page ?? planOfPage(doc, pagesOf(doc)[0].id), registry), pixels)
       if (out) writeFileSync(out, png)
       else process.stdout.write(png)
       return
@@ -212,7 +213,7 @@ async function main(): Promise<void> {
     }
     case 'dxf': {
       const doc = read(file)
-      const dxf = toDXF(doc, page ?? pagesOf(doc)[0].id, registry)
+      const dxf = toDXF(doc, page ?? planOfPage(doc, pagesOf(doc)[0].id), registry)
       if (out) writeFileSync(out, dxf)
       else process.stdout.write(dxf)
       return

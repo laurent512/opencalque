@@ -1,4 +1,4 @@
-import { add, CONTROL, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, frameGrips, heightInPlace, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern } from '@opencalque/core'
+import { add, CONTROL, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, frameGrips, heightInPlace, heightOf, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern } from '@opencalque/core'
 import { msg, t } from '../../i18n'
 import { registry } from '../../extensions'
 import { frameShown } from '../../perspective/seen'
@@ -39,6 +39,8 @@ export interface FieldSpec {
   optional?: boolean
   /** For a number with no fallback: what it means unset, written faint in the empty field. Dragged with Alt, it starts from 0. */
   empty?: string
+  /** For an optional number: what it is when it has none of its own (a wall's height, its level's or its page's), written faint in the empty field and dragged from with Alt. */
+  implied?: (node: Node, doc: Document) => number | undefined
   /** For a color: what an unset value means, e.g. "from layer". */
   unset?: string
   /** Shown only for objects this is true of: a polygon has no ends, a line no fill. */
@@ -420,7 +422,7 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
   mosaic: MOSAIC_FIELDS,
   line: [...AB, ...LINE_ENDS, stroke(LOOK)],
   // A wall's fill is its material's: it has none of its own to set.
-  wall: [...AB, len('bulge', msg('Curve'), 0), len('thickness', msg('Thickness')), { ...len('height', msg('Height')), optional: true }, stroke(LOOK)],
+  wall: [...AB, len('bulge', msg('Curve'), 0), len('thickness', msg('Thickness')), { ...len('height', msg('Height')), optional: true, implied: (n, doc) => (n.type === 'wall' ? heightOf(doc, n) : undefined) }, stroke(LOOK)],
   dimension: DIMENSION,
   radialDimension: RADIAL_DIMENSION,
   angleDimension: ANGLE_DIMENSION,

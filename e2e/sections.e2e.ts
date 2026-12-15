@@ -84,8 +84,10 @@ test('a tall unit’s sections are a picture in Properties, as they stand: its C
   const next = (await blocks.nth(1).boundingBox())!
   await page.mouse.move(next.x + 60, next.y + next.height * 0.25, { steps: 3 })
   await expect(stack.locator('.drop-above, .drop-below')).toHaveCount(0)
+  // On the lower half of the microwave: the gap over the oven, one line, drawn on the oven's top edge.
   await page.mouse.move(target.x + 60, target.y + target.height * 0.8, { steps: 5 })
-  await expect(blocks.nth(2)).toHaveClass(/drop-below/)
+  await expect(stack.locator('.drop-above, .drop-below')).toHaveCount(1)
+  await expect(blocks.nth(3)).toHaveClass(/drop-above/)
   await page.mouse.up()
   await expect(blocks.nth(2)).toContainText('Open')
   await expect(pick(2)).toHaveAttribute('aria-pressed', 'true')

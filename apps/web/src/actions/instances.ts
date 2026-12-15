@@ -43,7 +43,7 @@ export function goTo(id: string): boolean {
   if (!node || node.parent === null) return false
   const root = rootOf(doc, node.parent)
   if (!root) return false
-  if (root.type === 'page') {
+  if (root.type !== 'component') {
     if (root.id !== page || scope !== root.id) showPage(root.id)
   } else if (rootOf(doc, scope)?.id !== root.id || scope !== root.id) editComponent(root.id)
   if (node.parent !== root.id) editComponent(node.parent)

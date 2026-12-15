@@ -37,7 +37,7 @@ function onFeetSide(d: number, h: number): Primitive[] {
 
 /** `rows` drawers one over the other from y0 up to y1, in `columns` side by side from x0 to x1. */
 function drawerGrid(x0: number, x1: number, y0: number, y1: number, rows: number, columns: number): Primitive[] {
-  const [r, c] = [Math.min(MAX_FRONTS, count(rows)), Math.min(4, count(columns))]
+  const [r, c] = [Math.min(MAX_FRONTS, count(rows)), Math.min(MAX_FRONTS, count(columns))]
   const [each, high] = [(x1 - x0) / c, (y0 - y1) / r]
   const prims: Primitive[] = []
   for (let i = 0; i < c; i++) {
@@ -85,6 +85,51 @@ export const chestOfDrawers: ParametricKind = {
   front: ({ width, height, drawers }) => {
     const [w, h] = [atLeast(100, width), atLeast(200, height)]
     return onFeet(w, h, (y0, y1) => drawerGrid(14, w - 14, y0, y1, drawers, w >= 1200 ? 2 : 1))
+  },
+  side: ({ depth, height }) => onFeetSide(atLeast(100, depth), atLeast(200, height)),
+}
+
+/** How high the row of drawers over a sideboard's doors is, in mm, at most. */
+const DRAWER_ROW = 150
+
+/**
+ * A sideboard ("buffet bas", a low storage unit): low and long, against the wall, behind its fronts
+ * doors side by side, a row of drawers over its doors, or drawers only, in as many columns as it
+ * has doors.
+ */
+export const sideboard: ParametricKind = {
+  kind: 'arch.sideboard',
+  label: 'Sideboard',
+  category: 'living',
+  description: 'A low storage unit against the wall: doors, a row of drawers over its doors, or drawers only, as many across as it has doors. Pull its sides to make it longer.',
+  params: [
+    { ...WIDTH, default: 1200 },
+    DEPTH(420),
+    HEIGHT(640),
+    { key: 'doors', label: 'Doors', type: 'number', default: 3 },
+    { key: 'fronts', label: 'Fronts', type: 'string', default: 'Doors', options: ['Doors', 'Doors and drawers', 'Drawers'] },
+  ],
+  box: sizedBox('width', 'depth', 300, 200),
+  mount: { on: 'floor' },
+  height: ({ height }) => atLeast(1, height),
+  build: ({ width, depth }) => planOf(atLeast(1, width), atLeast(1, depth)),
+  front: ({ width, height, doors, fronts }) => {
+    const [w, h] = [atLeast(100, width), atLeast(200, height)]
+    const n = Math.min(MAX_FRONTS, count(doors))
+    return onFeet(w, h, (y0, y1) => {
+      const [x0, x1] = [14, w - 14]
+      if (fronts === 'Drawers') return drawerGrid(x0, x1, y0, y1, Math.max(1, Math.round((y0 - y1) / 170)), n)
+      // A row of drawers takes up to 150 mm, never more than a third of the body.
+      const row = fronts === 'Doors and drawers' ? Math.min(DRAWER_ROW, (y0 - y1) / 3) : 0
+      const prims = row > 0 ? drawerGrid(x0, x1, y1 + row - GAP / 2, y1, 1, n) : []
+      const each = (x1 - x0) / n
+      for (let i = 0; i < n; i++) {
+        // Paired from where they meet, as a wardrobe's: the odd one left over opens from its right.
+        const [a, b] = [x0 + i * each + (i > 0 ? GAP / 2 : 0), x0 + (i + 1) * each - (i < n - 1 ? GAP / 2 : 0)]
+        prims.push(...door(a, b, y0, y1 + row + (row > 0 ? GAP / 2 : 0), n === 1 || i % 2 === 0 ? 'right' : 'left'))
+      }
+      return prims
+    })
   },
   side: ({ depth, height }) => onFeetSide(atLeast(100, depth), atLeast(200, height)),
 }

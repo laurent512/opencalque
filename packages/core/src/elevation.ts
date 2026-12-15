@@ -1,5 +1,5 @@
 import { count, span } from './perf'
-import { isVisible, leavesOf, rootOf } from './document'
+import { isPlan, isVisible, leavesOf, onlyHowSeen, rootOf, storeysOf } from './document'
 import { add, applyTransform, boundsOfPoints, dist, norm, perp, pointInPolygon, scale, sub, unionBounds, type Bounds, type Vec2 } from './geometry'
 import type { Op } from './ops'
 import { primitiveBounds, transformPrimitive, type PathPrim, type Primitive } from './primitives'
@@ -14,7 +14,7 @@ import { openingSpan, wallOpenings } from './walls/openings'
 import { wallOutline } from './walls/outline'
 import { wallsIn } from './walls/spatial'
 import { moveCornerOps } from './walls/joints'
-import { viewLayers } from './modifiers'
+import { viewLayers, viewLevels } from './modifiers'
 
 /*
  * Views of the plan (ARCHITECTURE §4, "Elevations and sections"), worked out from the plan each time
@@ -72,9 +72,9 @@ type Face = 'left' | 'right'
 /** What a line sees, and from where. */
 type Sight = Pick<ViewLine, 'a' | 'b' | 'depth'>
 
-/** The page a view looks at: the one it says (`page`) while the drawing has it, else the page or component it is on. */
+/** The plan a view looks at: the page or level it says (`page`) while the drawing has it, else the plan it is on (its level, page or component). */
 export function lookedAt(doc: Document, view: Pick<Elevation, 'page' | 'parent'>): string | null {
-  if (view.page && doc.nodes[view.page]?.type === 'page') return view.page
+  if (view.page && isPlan(doc.nodes[view.page])) return view.page
   return rootOf(doc, view.parent)?.id ?? view.parent
 }
 
@@ -1123,7 +1123,9 @@ function unchangedFor(before: Document, after: Document, view: Elevation, regist
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
     if (key !== 'nodes' && (before as Record<string, unknown>)[key] !== (after as Record<string, unknown>)[key]) return false
   }
-  const plan = lookedAt(after, view)
+  const looked = lookedAt(after, view)
+  // The plans it draws: its own, and on a page that has levels the others it shows.
+  const plans = new Set(looked ? [...storeysOf(before, looked, viewLevels(view)), ...storeysOf(after, looked, viewLevels(view))].map(({ id }) => id) : [])
   const seen = boundsOfPoints(seenArea(view))
   if (!seen) return false
   const near = (box: Bounds) => box.minX <= seen.maxX && box.maxX >= seen.minX && box.minY <= seen.maxY && box.maxY >= seen.minY
@@ -1131,7 +1133,7 @@ function unchangedFor(before: Document, after: Document, view: Elevation, regist
     if (!node || !SHOWN_IN_VIEWS.has(node.type)) return false
     const root = rootOf(doc, node.parent ?? node.id)
     if (root?.type === 'component' || node.type === 'component' || node.type === 'group') return true
-    if (root?.id !== plan) return false
+    if (!root || !plans.has(root.id)) return false
     if (node.type === 'wall') {
       const reach = node.thickness + Math.abs(node.bulge ?? 0) + ON_FACE
       return near({ minX: Math.min(node.a.x, node.b.x) - reach, maxX: Math.max(node.a.x, node.b.x) + reach, minY: Math.min(node.a.y, node.b.y) - reach, maxY: Math.max(node.a.y, node.b.y) + reach })
@@ -1146,6 +1148,8 @@ function unchangedFor(before: Document, after: Document, view: Elevation, regist
   }
   for (const id of new Set([...Object.keys(before.nodes), ...Object.keys(after.nodes)])) {
     const [was, now] = [before.nodes[id], after.nodes[id]]
+    // A level added, taken away, raised or hidden on the page moves what it draws; how the editor shows it, nothing.
+    if (was !== now && (was?.type === 'level' || now?.type === 'level') && !onlyHowSeen(was, now)) return false
     if (was !== now && (shows(was, before) || shows(now, after))) return false
   }
   return true
@@ -1220,8 +1224,29 @@ export function elevationWallSideOps(view: Elevation, doc: Document, seen: Eleva
 function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): Laid {
   const line = lineOf(doc, view)
   if (!line) return { prims: [], items: [], faces: [], length: 0 }
-  // What it sees from its line, drawn where it is.
-  const node = { ...line, x: view.x, y: view.y, walls: view.walls }
+  // On a page that has levels, every level the view shows, each at its floor over the view's own;
+  // what is on the others is drawn, but only what is on its own level is picked and dragged in it.
+  const storeys = line.parent ? storeysOf(doc, line.parent, viewLevels(view)) : []
+  if (storeys.length <= 1) return layoutOfPlan(view, doc, registry, storeys[0]?.id ?? line.parent, 0, true)
+  const laid = storeys.map(({ id, base }, i) => ({ id, laid: layoutOfPlan(view, doc, registry, id, base, i === 0) }))
+  const own = laid.find(({ id }) => id === line.parent)?.laid
+  return {
+    prims: laid.flatMap(({ laid }) => laid.prims),
+    items: own?.items ?? [],
+    walls: own?.walls ?? [],
+    faces: own?.faces ?? [],
+    length: laid[0].laid.length,
+  }
+}
+
+/**
+ * What a view draws of one plan (`plan`), its floor `base` mm over the view's own floor, and the
+ * line of the floor under it when `floorLine`.
+ */
+function layoutOfPlan(view: Elevation, doc: Document, registry: Registry, plan: string | null, base: number, floorLine: boolean): Laid {
+  const line = lineOf(doc, view)
+  // What it sees from its line, drawn where it is: a plan of a floor higher up, that much higher.
+  const node = { ...line, parent: plan, x: view.x, y: view.y - base, walls: view.walls }
   const length = dist(node.a, node.b)
   if (length < 1e-6) return { prims: [], items: [], faces: [], length }
   const d = norm(sub(node.b, node.a))
@@ -1435,7 +1460,7 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
   // What stands on the floor in view, beyond its line (or across it) up to its depth: furniture,
   // appliances, as boxes of the width they take along the view and as tall as they say. Only
   // outlined, so that nothing fixed on a face behind is hidden; a wall in front of one hides it.
-  for (const leaf of drawnBy ? everythingIn(doc, rootOf(doc, node.parent)?.id ?? '') : []) {
+  for (const leaf of drawnBy ? everythingIn(doc, plan ?? '') : []) {
     if ((leaf.type !== 'instance' && leaf.type !== 'parametric') || !shownHere(leaf)) continue
     if (leaf.type === 'parametric' && (mountOf(leaf, registry)?.on === 'wall' || openingSpan(leaf, registry) || under(leaf))) continue
     let tall: number | undefined
@@ -1470,7 +1495,7 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
   // put out in the room, a socket on a wall the view does not look at): drawn too, by its front at
   // its height, as what stands is.
   const onFaces = new Set(items.filter((item) => item.role === 'fixed').map((item) => item.node.id))
-  for (const leaf of drawnBy ? everythingIn(doc, rootOf(doc, node.parent)?.id ?? '') : []) {
+  for (const leaf of drawnBy ? everythingIn(doc, plan ?? '') : []) {
     if (leaf.type !== 'parametric' || onFaces.has(leaf.id) || mountOf(leaf, registry)?.on !== 'wall' || !shownHere(leaf)) continue
     const points = drawnBy!(leaf, doc, registry).flatMap(outlineOf)
     if (points.length === 0) continue
@@ -1512,7 +1537,7 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
   // Its name is not written: as for anything else, it names it in the Structure list. A title under
   // it is a text of its own, written where and as the person wants.
   // The worktops of units side by side are one length of worktop, with no line where they meet.
-  return { prims: [...joinRuns(ordered.flatMap((layer) => layer.prims.map(clipped))), floor], items, faces, length, walls: seenWalls }
+  return { prims: [...joinRuns(ordered.flatMap((layer) => layer.prims.map(clipped))), ...(floorLine ? [floor] : [])], items, faces, length, walls: seenWalls }
 }
 
 /** Which rows a view's automatic dimensions draw (`autodimensions`): each unless it says false. */

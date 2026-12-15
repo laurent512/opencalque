@@ -1,3 +1,4 @@
+import { Modal } from './Modal'
 import { useEffect, useRef, useState } from 'react'
 import { FileText, TriangleAlert, X } from 'lucide-react'
 import { serializeDocument, withoutAssets } from '@opencalque/core'
@@ -205,162 +206,160 @@ export function Feedback() {
   }
 
   return (
-    <div className="palette-backdrop" onMouseDown={close} onKeyDown={(e) => e.key === 'Escape' && (shown ? setShown(null) : close())}>
-      <div className="dialog feedback with-reports" role="dialog" aria-label={t('Feedback')} tabIndex={-1} ref={box} onMouseDown={(e) => e.stopPropagation()}>
-        <header>
-          <h2>{t('Feedback')}</h2>
-          <button className="text-button" onClick={close}>
-            {t('Close')}
-          </button>
-        </header>
-        <ShowContext.Provider value={setShown}>
-          <div className="feedback-body">
-            <ReportList
-              selected={opened?.number ?? null}
-              onSelect={(feedbackReport) => {
-                // A new report after one was sent starts empty.
-                if (feedbackReport === null && status.step === 'sent') setStatus({ step: 'writing' })
-                useWindows.setState({ feedbackReport })
-              }}
-            />
-            <div className="feedback-main">
-              {opened ? (
-                <ReportThread
-                  key={opened.number}
-                  report={opened}
-                  text={replies[opened.number] ?? ''}
-                  onText={(text) => setReplies((all) => ({ ...all, [opened.number]: text }))}
-                  media={mediaOf(opened.number)}
-                  onMedia={(m) => change(opened.number, () => m)}
-                  onCapture={(recording) => startCapture(opened.number, recording)}
-                  onSent={() => {
-                    setReplies((all) => ({ ...all, [opened.number]: '' }))
-                    forget(opened.number)
-                  }}
-                  captureError={captureError}
-                />
-              ) : status.step === 'sent' ? (
-                <section className="feedback-sent">
-                  <p>{t('Thank you. Your report is on GitHub, where the answers will be written:')}</p>
-                  <p>
-                    <a href={status.url} target="_blank" rel="noreferrer">
-                      {status.url}
-                    </a>
-                  </p>
-                  {status.kept && <p>{t('You will find the answers here too, under Your reports, where you can reply to them.')}</p>}
-                </section>
-              ) : (
-                <>
-                  <section>
-                    <Tabs
-                      className="feedback-kind"
-                      label={t('Kind')}
-                      value={kind}
-                      onChange={setKind}
-                      options={[
-                        { value: 'bug', label: t('Something does not work') },
-                        { value: 'idea', label: t('An idea or a request') },
-                      ]}
+    <Modal label={t('Feedback')} className="feedback with-reports" boxRef={box} onClose={close} onEscape={() => (shown ? setShown(null) : close())}>
+      <header>
+        <h2>{t('Feedback')}</h2>
+        <button className="text-button" onClick={close}>
+          {t('Close')}
+        </button>
+      </header>
+      <ShowContext.Provider value={setShown}>
+        <div className="feedback-body">
+          <ReportList
+            selected={opened?.number ?? null}
+            onSelect={(feedbackReport) => {
+              // A new report after one was sent starts empty.
+              if (feedbackReport === null && status.step === 'sent') setStatus({ step: 'writing' })
+              useWindows.setState({ feedbackReport })
+            }}
+          />
+          <div className="feedback-main">
+            {opened ? (
+              <ReportThread
+                key={opened.number}
+                report={opened}
+                text={replies[opened.number] ?? ''}
+                onText={(text) => setReplies((all) => ({ ...all, [opened.number]: text }))}
+                media={mediaOf(opened.number)}
+                onMedia={(m) => change(opened.number, () => m)}
+                onCapture={(recording) => startCapture(opened.number, recording)}
+                onSent={() => {
+                  setReplies((all) => ({ ...all, [opened.number]: '' }))
+                  forget(opened.number)
+                }}
+                captureError={captureError}
+              />
+            ) : status.step === 'sent' ? (
+              <section className="feedback-sent">
+                <p>{t('Thank you. Your report is on GitHub, where the answers will be written:')}</p>
+                <p>
+                  <a href={status.url} target="_blank" rel="noreferrer">
+                    {status.url}
+                  </a>
+                </p>
+                {status.kept && <p>{t('You will find the answers here too, under Your reports, where you can reply to them.')}</p>}
+              </section>
+            ) : (
+              <>
+                <section>
+                  <Tabs
+                    className="feedback-kind"
+                    label={t('Kind')}
+                    value={kind}
+                    onChange={setKind}
+                    options={[
+                      { value: 'bug', label: t('Something does not work') },
+                      { value: 'idea', label: t('An idea or a request') },
+                    ]}
+                  />
+                  <label className="feedback-field">
+                    <span>{t('Title')}</span>
+                    <input ref={titleField} value={title} maxLength={LIMITS.title} placeholder={t('In a few words')} onChange={(e) => setTitle(e.target.value)} />
+                  </label>
+                  <label className="feedback-field">
+                    <span>{t('Description')}</span>
+                    <textarea
+                      rows={8}
+                      value={description}
+                      maxLength={LIMITS.description}
+                      placeholder={kind === 'bug' ? t('What you did, step by step, what happened then, and what you expected') : t('What you would like to do, and why')}
+                      onChange={(e) => setDescription(e.target.value)}
                     />
-                    <label className="feedback-field">
-                      <span>{t('Title')}</span>
-                      <input ref={titleField} value={title} maxLength={LIMITS.title} placeholder={t('In a few words')} onChange={(e) => setTitle(e.target.value)} />
-                    </label>
-                    <label className="feedback-field">
-                      <span>{t('Description')}</span>
-                      <textarea
-                        rows={8}
-                        value={description}
-                        maxLength={LIMITS.description}
-                        placeholder={kind === 'bug' ? t('What you did, step by step, what happened then, and what you expected') : t('What you would like to do, and why')}
-                        onChange={(e) => setDescription(e.target.value)}
-                      />
-                    </label>
-                  </section>
-                  <section>
-                    <h3>{t('Attach')}</h3>
-                    <MediaTiles media={attached} onChange={(m) => change('new', () => m)} onShow={setShown}>
-                      {attach.drawing && drawingFits && (
-                        <li className="feedback-tile">
-                          <div className="feedback-thumb file" title={drawing.name}>
-                            <FileText size={20} />
-                            <span>{drawing.name}</span>
-                          </div>
-                          <button className="feedback-remove" title={t('Take out')} aria-label={t('Take out')} onClick={() => setAttach({ ...attach, drawing: false })}>
-                            <X size={12} />
-                          </button>
-                        </li>
-                      )}
-                      {attach.errors && errors.length > 0 && (
-                        <li className="feedback-tile">
-                          <div className="feedback-thumb file">
-                            <TriangleAlert size={20} />
-                            <span>{t('Errors ({count})', { count: errors.length })}</span>
-                          </div>
-                          <button className="feedback-remove" title={t('Take out')} aria-label={t('Take out')} onClick={() => setAttach({ ...attach, errors: false })}>
-                            <X size={12} />
-                          </button>
-                        </li>
-                      )}
-                    </MediaTiles>
-                    <div className="feedback-add">
-                      <CaptureButtons media={attached} onCapture={(recording) => startCapture('new', recording)} />
-                      {!attach.drawing && (
-                        <button className="pill" disabled={!drawingFits} onClick={() => setAttach({ ...attach, drawing: true })} title={drawingFits ? undefined : t('The open drawing is too large to attach')}>
-                          <FileText size={14} /> {t('The open drawing, without its pictures')}
+                  </label>
+                </section>
+                <section>
+                  <h3>{t('Attach')}</h3>
+                  <MediaTiles media={attached} onChange={(m) => change('new', () => m)} onShow={setShown}>
+                    {attach.drawing && drawingFits && (
+                      <li className="feedback-tile">
+                        <div className="feedback-thumb file" title={drawing.name}>
+                          <FileText size={20} />
+                          <span>{drawing.name}</span>
+                        </div>
+                        <button className="feedback-remove" title={t('Take out')} aria-label={t('Take out')} onClick={() => setAttach({ ...attach, drawing: false })}>
+                          <X size={12} />
                         </button>
-                      )}
-                      {errors.length > 0 && !attach.errors && (
-                        <button className="pill" onClick={() => setAttach({ ...attach, errors: true })}>
-                          <TriangleAlert size={14} /> {t('The errors the app ran into ({count})', { count: errors.length })}
+                      </li>
+                    )}
+                    {attach.errors && errors.length > 0 && (
+                      <li className="feedback-tile">
+                        <div className="feedback-thumb file">
+                          <TriangleAlert size={20} />
+                          <span>{t('Errors ({count})', { count: errors.length })}</span>
+                        </div>
+                        <button className="feedback-remove" title={t('Take out')} aria-label={t('Take out')} onClick={() => setAttach({ ...attach, errors: false })}>
+                          <X size={12} />
                         </button>
-                      )}
-                    </div>
-                    {captureError && (
-                      <p className="feedback-failed" role="alert">
-                        {captureError}
-                      </p>
+                      </li>
                     )}
-                    {attach.errors && errors.length > 0 && <pre className="feedback-errors">{errors.join('\n\n')}</pre>}
-                    <details className="feedback-environment">
-                      <summary>{t('What else is sent')}</summary>
-                      <table>
-                        <tbody>
-                          {Object.entries(environment()).map(([label, value]) => (
-                            <tr key={label}>
-                              <th>{label}</th>
-                              <td>{value}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </details>
-                    <p className="hint">{t('Your report will be public: it becomes an issue on GitHub, where anyone can read it. You need no GitHub account, and no name or address is sent. Leave out anything private.')}</p>
-                    {status.step === 'failed' && (
-                      <p className="feedback-failed" role="alert">
-                        {t('It could not be sent: {reason}', { reason: status.reason })}{' '}
-                        <a href={newIssueUrl(REPOSITORY, report())} target="_blank" rel="noreferrer">
-                          {t('Post it on GitHub yourself')}
-                        </a>
-                      </p>
-                    )}
-                    <div className="feedback-actions">
-                      <button className="pill active" disabled={!title.trim() || status.step === 'sending'} onClick={send}>
-                        {status.step === 'sending' ? t('Sending…') : status.step === 'failed' ? t('Try again') : t('Send')}
+                  </MediaTiles>
+                  <div className="feedback-add">
+                    <CaptureButtons media={attached} onCapture={(recording) => startCapture('new', recording)} />
+                    {!attach.drawing && (
+                      <button className="pill" disabled={!drawingFits} onClick={() => setAttach({ ...attach, drawing: true })} title={drawingFits ? undefined : t('The open drawing is too large to attach')}>
+                        <FileText size={14} /> {t('The open drawing, without its pictures')}
                       </button>
-                    </div>
-                  </section>
-                </>
-              )}
-            </div>
+                    )}
+                    {errors.length > 0 && !attach.errors && (
+                      <button className="pill" onClick={() => setAttach({ ...attach, errors: true })}>
+                        <TriangleAlert size={14} /> {t('The errors the app ran into ({count})', { count: errors.length })}
+                      </button>
+                    )}
+                  </div>
+                  {captureError && (
+                    <p className="feedback-failed" role="alert">
+                      {captureError}
+                    </p>
+                  )}
+                  {attach.errors && errors.length > 0 && <pre className="feedback-errors">{errors.join('\n\n')}</pre>}
+                  <details className="feedback-environment">
+                    <summary>{t('What else is sent')}</summary>
+                    <table>
+                      <tbody>
+                        {Object.entries(environment()).map(([label, value]) => (
+                          <tr key={label}>
+                            <th>{label}</th>
+                            <td>{value}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </details>
+                  <p className="hint">{t('Your report will be public: it becomes an issue on GitHub, where anyone can read it. You need no GitHub account, and no name or address is sent. Leave out anything private.')}</p>
+                  {status.step === 'failed' && (
+                    <p className="feedback-failed" role="alert">
+                      {t('It could not be sent: {reason}', { reason: status.reason })}{' '}
+                      <a href={newIssueUrl(REPOSITORY, report())} target="_blank" rel="noreferrer">
+                        {t('Post it on GitHub yourself')}
+                      </a>
+                    </p>
+                  )}
+                  <div className="feedback-actions">
+                    <button className="pill active" disabled={!title.trim() || status.step === 'sending'} onClick={send}>
+                      {status.step === 'sending' ? t('Sending…') : status.step === 'failed' ? t('Try again') : t('Send')}
+                    </button>
+                  </div>
+                </section>
+              </>
+            )}
           </div>
-        </ShowContext.Provider>
-        {shown && (
-          <div className="feedback-preview" onMouseDown={() => setShown(null)}>
-            {shown.video ? <video src={shown.url} controls autoPlay onMouseDown={(e) => e.stopPropagation()} /> : <img alt="" src={shown.url} />}
-          </div>
-        )}
-      </div>
-    </div>
+        </div>
+      </ShowContext.Provider>
+      {shown && (
+        <div className="feedback-preview" onMouseDown={() => setShown(null)}>
+          {shown.video ? <video src={shown.url} controls autoPlay onMouseDown={(e) => e.stopPropagation()} /> : <img alt="" src={shown.url} />}
+        </div>
+      )}
+    </Modal>
   )
 }

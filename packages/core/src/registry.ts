@@ -174,6 +174,8 @@ export interface KindModel {
   id: string
   label: string
   description?: string
+  /** Other words it is searched by, as its kind's `keywords`. */
+  keywords?: string
   props: Record<string, ParamValue>
 }
 
@@ -182,6 +184,12 @@ export interface ParametricKind {
   kind: string
   label: string
   description?: string
+  /**
+   * Other words the object library finds it by, besides its name, separated by spaces, in English
+   * ("tv telly screen" for a television). Translated as one text, as its label is, into the words
+   * people search with in each language; both the English and the translation are searched.
+   */
+  keywords?: string
   /**
    * Where the component library lists it, among the components of the same kind: a room
    * ('living', 'dining', 'bedroom', 'office'), one of the libraries' ids ('bathroom', 'kitchen',

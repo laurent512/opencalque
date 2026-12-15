@@ -1,20 +1,22 @@
-import { searchable } from '../search'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Camera, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Funnel, Eye, EyeOff, Image, MoveHorizontal, LayoutGrid, List, Lock, LockOpen, Pencil, Plus, Replace, ScanEye, Trash2, Copy } from 'lucide-react'
-import { childrenOf, componentPlacements, componentsOf, isLocked, isVisible, layersOf, lookedAt, pagesOf, pickedIn, rootOf, viewsLookingAt, toSVG, type Document, type Node, type NodeOf, type Op, type Variant, colorsOf, colorUses } from '@opencalque/core'
-import { addPage, browseInstances, deleteEntry, deleteUnusedComponents, editModel, moveInOrder, duplicatePage, openComponent, placeIn, replaceInstances, stopBrowsing, zoomToViewMark, zoomToViewPicture } from '../actions'
+import { objectWords, searchable } from '../search'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { ArrowDownToLine, ArrowUpToLine, Camera, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Funnel, Eye, EyeOff, FilePlus, Image, MoveHorizontal, LayoutGrid, List, Lock, LockOpen, Pencil, Plus, Replace, ScanEye, Trash2, Copy } from 'lucide-react'
+import { childrenOf, componentPlacements, componentsOf, isLocked, isPlan, isVisible, layersOf, levelsOn, lookedAt, pageOf, pagesOf, pickedIn, rootOf, viewsLookingAt, toSVG, type Document, type Node, type NodeOf, type Op, type Variant, colorsOf, colorUses } from '@opencalque/core'
+import { addLevel, addLevelBelow, addLevelUnder, addPage, dropAmongLevels, dropAmongPages, duplicateLevel, browseInstances, deleteEntry, deleteUnusedComponents, editModel, moveInOrder, duplicatePage, openComponent, placeIn, replaceInstances, stopBrowsing, zoomToViewMark, zoomToViewPicture } from '../actions'
+import { create } from 'zustand'
 import { EntryChoice } from '../EntryChoice'
+import { LevelPlus, PageIcon } from '../PageIcon'
 import { entryName, entryOf, modelEntry, modelsOf } from '../entries'
 import { parametricPicture } from '../pictures'
 import { carry, svgUrl } from '../carry'
 import { ColorChoice } from '../ColorChoice'
 import { registry, useExtensions } from '../extensions'
-import { msg, t } from '../i18n'
+import { msg, t, tn } from '../i18n'
 import { MoreMenu } from '../MoreMenu'
 import { editComponent, showPage } from '../navigation'
 import { setPrefs, usePrefs } from '../prefs'
 import { apply, select, selectViewPart, setTool, useSettledDoc, useStore, type ViewPart } from '../store'
-import { EditableText, IconButton, labelOf, TypeIcon } from '../ui'
+import { EditableText, Field, IconButton, labelOf, TypeIcon } from '../ui'
 import { useWindows } from '../windows'
 import { PanelActions, PanelSearch, SearchToggle } from '../panelHead'
 import { useRowDrag } from '../rowDrag'
@@ -57,36 +59,163 @@ export function Colors() {
   )
 }
 
-/** A page in the list: a click shows it; dragged, it takes its place among the others. */
+/** The pages whose levels are folded under them in the list, for the session. */
+const useFoldedPages = create<{ folded: readonly string[] }>(() => ({ folded: [] }))
+
+const foldPage = (id: string) =>
+  useFoldedPages.setState(({ folded }) => ({ folded: folded.includes(id) ? folded.filter((one) => one !== id) : [...folded, id] }))
+
+/**
+ * A page in the list: a click shows it (a page with levels, its lowest level: the page is their
+ * folder, a building); dragged, it takes its place among the others. Its picture says what it is
+ * and can be changed (`PageIcon`). Its levels are listed under it, the highest first, behind an
+ * arrow that folds them; what else can be done with it is in its "···" menu (`PageMenu`).
+ */
 function PageRow({ id, count }: { id: string; count: number }) {
   const doc = useSettledDoc()
   const scope = useStore((s) => s.scope)
+  const folded = useFoldedPages((s) => s.folded.includes(id))
   const page = doc.nodes[id]
-  // The first page comes first: dropped above a page, a page goes before it.
-  const { drop, handlers } = useRowDrag({ list: 'pages', id, draggable: count > 1, take: () => [id], place: (ids, at) => moveInOrder(ids, id, at === 'below') })
+  const levels = levelsOn(doc, id)
+  // The first page comes first: dropped above a page, a page goes before it, and a level taken out
+  // of its building becomes a page there. Into a building it goes on top of its levels
+  // (`dropAmongLevels`); just under it while they are shown is above the highest (`useRowDrag`).
+  const { drop, handlers } = useRowDrag({
+    list: 'pages',
+    id,
+    draggable: count > 1,
+    take: () => [id],
+    holds: levels.length > 0,
+    place: ([dragged], at) => {
+      if (at === 'into') return dropAmongLevels(dragged, id, levels.length)
+      if (doc.nodes[dragged]?.type === 'level') return dropAmongPages(dragged, pagesOf(doc).findIndex((one) => one.id === id) + (at === 'below' ? 1 : 0))
+      moveInOrder([dragged], id, at === 'below')
+    },
+  })
+  // Folded, the page stands for the level shown on it.
+  const lit = id === scope || (folded && levels.some((level) => level.id === scope))
   return (
-    <div className={`row clickable${id === scope ? ' selected' : ''}${drop ? ` drop-${drop}` : ''}`} onClick={() => showPage(id)} {...handlers}>
-      <EditableText value={labelOf(doc, page)} onChange={rename(id)} />
-      <IconButton title={t('Duplicate this page, with what is on it')} onClick={() => duplicatePage(id)}>
-        <Copy size={13} />
-      </IconButton>
-      {count > 1 && (
-        <IconButton title={t('Delete page')} onClick={() => apply([{ op: 'remove_node', id }])}>
-          <Trash2 size={13} />
-        </IconButton>
-      )}
+    <>
+      <div className={`row clickable page-row${lit ? ' selected' : ''}${drop ? ` drop-${drop}` : ''}`} onClick={() => showPage(id)} {...handlers}>
+        {levels.length > 0 ? (
+          <button
+            type="button"
+            className="page-fold"
+            title={folded ? t('Show its levels') : t('Fold its levels')}
+            aria-label={folded ? t('Show its levels') : t('Fold its levels')}
+            aria-expanded={!folded}
+            onClick={(e) => {
+              e.stopPropagation()
+              foldPage(id)
+            }}
+          >
+            {folded ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+          </button>
+        ) : (
+          <i className="page-fold" />
+        )}
+        <PageIcon doc={doc} node={page} />
+        <EditableText value={labelOf(doc, page)} onChange={rename(id)} />
+        {folded && <span className="page-levels faint">{tn(levels.length, '{n} level', '{n} levels')}</span>}
+        <PageMenu id={id} count={count} levels={levels.length} />
+      </div>
+      {!folded &&
+        [...levels].reverse().map((level) => (
+          <LevelRow key={level.id} level={level} />
+        ))}
+    </>
+  )
+}
+
+/** What can be done with a page besides showing it: levels added over it or under it, a copy, deleting it. */
+function PageMenu({ id, count, levels }: { id: string; count: number; levels: number }) {
+  return (
+    <span className="page-more" onClick={(e) => e.stopPropagation()}>
+      <MoreMenu
+        title={t('Page actions')}
+        actions={[
+          levels === 0
+            ? { label: t('Add levels'), icon: <ArrowUpToLine size={14} />, run: () => addLevel(id) }
+            : { label: t('Add a level on top'), icon: <ArrowUpToLine size={14} />, run: () => addLevel(id) },
+          ...(levels > 0 ? [{ label: t('Add a level under'), icon: <ArrowDownToLine size={14} />, run: () => addLevelUnder(id) }] : []),
+          null,
+          { label: t('Duplicate'), icon: <Copy size={14} />, run: () => duplicatePage(id) },
+          { label: t('Delete'), icon: <Trash2 size={14} />, disabled: count < 2, run: () => apply([{ op: 'remove_node', id }]) },
+        ]}
+      />
+    </span>
+  )
+}
+
+/**
+ * A level of a page: a click goes to it. How high it stands is in Properties (`LevelSettings`; the
+ * owner's choice), not beside its name. Its menu adds a level just over or under it, copies it, or
+ * deletes it with what is on it.
+ */
+function LevelRow({ level }: { level: NodeOf<'level'> }) {
+  const doc = useSettledDoc()
+  const page = useStore((s) => s.page)
+  const shown = page === level.id
+  // The highest is listed first: dropped above a level, a level or a page goes just over it, as one
+  // more level of the building (a page becomes an intermediate floor), and the levels over it go up.
+  const { drop, handlers } = useRowDrag({
+    list: 'pages',
+    id: level.id,
+    take: () => [level.id],
+    place: ([dragged], at) => {
+      const building = level.parent!
+      dropAmongLevels(dragged, building, levelsOn(doc, building).findIndex((one) => one.id === level.id) + (at === 'above' ? 1 : 0))
+    },
+    // Under its page: the end of the building's levels and the page after it are two places.
+    depth: 1,
+    // Not its own building among its levels.
+    within: (ids) => ids.includes(level.parent!),
+  })
+  return (
+    <div className={`row clickable page-level${shown ? ' selected' : ''}${drop ? ` drop-${drop}` : ''}`} onClick={() => showPage(level.id)} {...handlers}>
+      <PageIcon doc={doc} node={level} />
+      <EditableText value={labelOf(doc, level)} onChange={rename(level.id)} />
+      <span className="page-more" onClick={(e) => e.stopPropagation()}>
+        <MoreMenu
+          title={t('Level actions')}
+          actions={[
+            { label: t('Add a level above'), icon: <ArrowUpToLine size={14} />, run: () => addLevel(level.id) },
+            { label: t('Add a level below'), icon: <ArrowDownToLine size={14} />, run: () => addLevelBelow(level.id) },
+            null,
+            { label: t('Duplicate'), icon: <Copy size={14} />, run: () => duplicateLevel(level.id) },
+            { label: t('Delete'), icon: <Trash2 size={14} />, run: () => apply([{ op: 'remove_node', id: level.id }]) },
+          ]}
+        />
+      </span>
     </div>
   )
 }
 
+/**
+ * The pages of the drawing and their levels. Its two buttons add a page and a level: the level goes
+ * on top of the page shown (or the page of the level shown), which it names, so that levels are found
+ * without the "···" menu of a page; the first makes the page a building.
+ */
 export function Pages() {
   const doc = useSettledDoc()
+  const shown = useStore((s) => s.page)
   const pages = pagesOf(doc)
+  const building = pageOf(doc, shown)
+  const page = building?.type === 'page' ? building : undefined
+  const name = page ? labelOf(doc, page) : ''
+  const levelTitle = !page
+    ? t('Add a level')
+    : levelsOn(doc, page.id).length === 0
+      ? t('Add levels to {page}', { page: name })
+      : t('Add a level on top of {page}', { page: name })
   return (
     <section className="section untitled">
       <PanelActions>
+        <IconButton title={levelTitle} disabled={!page} onClick={() => addLevel()}>
+          <LevelPlus size={14} />
+        </IconButton>
         <IconButton title={t('Add page')} onClick={addPage}>
-          <Plus size={14} />
+          <FilePlus size={14} />
         </IconButton>
       </PanelActions>
       {pages.map((page) => (
@@ -193,10 +322,11 @@ export function Components() {
   const chosen = new Set(selection.flatMap((id) => entryOf(doc.nodes[id]) ?? []))
   const browsing = useWindows((s) => s.browsing?.entry)
   const listed = [
-    ...components.map((component) => ({ entry: component.id, name: component.name ?? component.id, model: undefined as Variant | undefined })),
-    ...models.map((model) => ({ entry: modelEntry(model), name: entryName(doc, modelEntry(model)), model })),
+    ...components.map((component) => ({ entry: component.id, name: component.name ?? component.id, words: '', model: undefined as Variant | undefined })),
+    // A model of objects is found by the other words its kind is searched by too, as in the library.
+    ...models.map((model) => ({ entry: modelEntry(model), name: entryName(doc, modelEntry(model)), words: objectWords(model.label, registry.parametric.get(model.kind)?.keywords), model })),
   ]
-    .filter((one) => words.every((word) => searchable(one.name).includes(word)))
+    .filter((one) => words.every((word) => searchable(`${one.name} ${one.words}`).includes(word)))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
   const action = (
     <span className="section-actions">
@@ -377,7 +507,7 @@ function linesOf(doc: Document, container: string, open: ReadonlySet<string>): L
   // On a page, the views of other pages that look at its plan come first, as their eyes and lines
   // are drawn over it: the same objects as on their own pages, with their parts; what an elevation
   // holds is drawn with it, on its own page, and listed there only.
-  if (doc.nodes[container]?.type === 'page') {
+  if (isPlan(doc.nodes[container])) {
     for (const node of viewsLookingAt(doc, container)) {
       lines.push({ node, depth: 0, foreign: true })
       if (open.has(node.id)) lines.push({ node, depth: 1, part: 'line', foreign: true }, { node, depth: 1, part: 'view', foreign: true })
@@ -453,6 +583,7 @@ function ObjectRow({ node, depth, open, toggle, show, twists }: { node: Node; de
     },
     // A group, a mosaic (which takes pictures and views only, `placeInOps`), or a view (what is dropped in it is brought into its coordinates).
     holds: node.type === 'group' || node.type === 'mosaic' || node.type === 'elevation',
+    depth,
     // A group is not dropped into what it holds.
     within: (ids) => {
       for (let up = node.parent; up; up = doc.nodes[up]?.parent ?? null) if (ids.includes(up)) return true
@@ -463,7 +594,8 @@ function ObjectRow({ node, depth, open, toggle, show, twists }: { node: Node; de
   return (
     <div
       className={`row clickable${selected ? ' selected' : ''}${drop ? ` drop-${drop}` : ''}`}
-      style={{ paddingLeft: `calc(var(--inset) + ${(twists ? -10 : 2) + depth * 14}px)` }}
+      // The line saying where what is dragged goes starts at the row's own depth, inside a group or not.
+      style={{ paddingLeft: `calc(var(--inset) + ${(twists ? -10 : 2) + depth * 14}px)`, '--drop-indent': depth > 0 ? `calc(var(--inset) + ${depth * 14 - 4}px)` : '0px' } as CSSProperties}
       onClick={(e) => pick(e)}
       onContextMenu={(e) => {
         e.preventDefault()
@@ -543,6 +675,16 @@ function PartRow({ node, part, depth, twists }: { node: NodeOf<'camera' | 'eleva
       <Icon size={13} className="type-icon" aria-hidden />
       <span className="view-part-name">{t(PARTS[node.type][part])}</span>
       {elsewhere && <span className="view-part-page">{labelOf(doc, elsewhere)}</span>}
+      {/* A viewpoint's camera shown on the plan or left off it (`mark`), its view staying in its frame. */}
+      {part === 'line' && node.type === 'camera' && (
+        <IconButton
+          title={node.mark === false ? t('Show the camera on the plan') : t('Hide the camera on the plan')}
+          on={node.mark === false}
+          onClick={() => apply([{ op: 'update_node', id: node.id, patch: { mark: node.mark === false ? null : false } }])}
+        >
+          {node.mark === false ? <EyeOff size={13} /> : <Eye size={13} />}
+        </IconButton>
+      )}
     </div>
   )
 }
@@ -656,7 +798,7 @@ export function Objects() {
       }
     }
     walk(scope)
-    for (const node of doc.nodes[scope]?.type === 'page' ? viewsLookingAt(doc, scope) : []) ids.add(node.id)
+    for (const node of isPlan(doc.nodes[scope]) ? viewsLookingAt(doc, scope) : []) ids.add(node.id)
     setOpen(ids)
   }
   const sort = SHOWN.find(([key]) => key === shown)![1]

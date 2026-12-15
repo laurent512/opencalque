@@ -125,6 +125,38 @@ export function roomRegions(doc: Document, parentId: string | null): Region[] {
   return regions
 }
 
+/** How far a floor reaches past the outer faces of its walls, in mm: enough to leave no crack along them, not to stand out. */
+const FLOOR_REACH = 10
+
+/**
+ * The floor the walls of a plan stand on: each building's walls and every space they close, as one
+ * outline apiece, a little past their outer faces (`FLOOR_REACH`); none for a plan with no walls. A
+ * 3D view lays a level's plan on it (#99): over a rectangle round the building, it was a board.
+ */
+export function floorOutlines(doc: Document, rootId: string): Vec2[][] {
+  const walls = leavesOf(doc, rootId).filter((n): n is NodeOf<'wall'> => n.type === 'wall' && n.thickness >= THIN)
+  const outlines = walls
+    .map((wall) => toPath(wallOutline(wall, doc)))
+    .filter((path) => path.length > 2)
+    .map((path) => (ClipperLib.Clipper.Orientation(path) ? path : path.reverse()))
+  if (outlines.length === 0) return []
+  // Grown by the gap taken as touching first, so that walls nearly meeting close their rooms as they
+  // do on the plan; round, since the mitred tips of walls meeting at a corner, grown mitred, stuck out
+  // past it as spikes.
+  const round = new ClipperLib.ClipperOffset(4, 0.25 * SCALE)
+  round.AddPaths(outlines, ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon)
+  const solid: Path[] = []
+  round.Execute(solid, (GAP / 2) * SCALE)
+  const clipper = new ClipperLib.Clipper()
+  clipper.AddPaths(solid, ClipperLib.PolyType.ptSubject, true)
+  const tree = new ClipperLib.PolyTree()
+  clipper.Execute(ClipperLib.ClipType.ctUnion, tree, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero)
+  // The outer outline of each piece alone (its rooms are its floor, not holes in it), shrunk back to
+  // sharp corners, then out past the faces.
+  const outer = tree.Childs().filter((child) => !child.IsHole()).map((child) => child.Contour())
+  return grown(grown(outer, -GAP / 2, ClipperLib.EndType.etClosedPolygon), FLOOR_REACH, ClipperLib.EndType.etClosedPolygon).map(fromPath)
+}
+
 /** The spaces last found on each page or component, with what they were found from (`roomRegions`). */
 const lastFound = new Map<string, Found>()
 interface Found {

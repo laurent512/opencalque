@@ -212,7 +212,7 @@ function MaterialList() {
         return (
           <div key={category} className="material-group">
             <button type="button" className="material-group-head" aria-expanded={open} onClick={() => fold(category)}>
-              <ChevronDown size={10} strokeWidth={2.5} />
+              <ChevronDown size={10} className="icon-bold" />
               <span>{t(title)}</span>
             </button>
             {open && members.map((material) => <MaterialRow key={material.id} material={material} id={material.id} name={material.name} />)}

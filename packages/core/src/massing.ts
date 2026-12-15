@@ -1,4 +1,4 @@
-import { childrenOf, leavesOf } from './document'
+import { childrenOf, leavesOf, levelsOn, storeysOf } from './document'
 import { applyTransform, inverseTransform, boundsOfPoints, boundsTouch, dist, distToSegment, mid, norm, pointInPolygon, scale, sub, add, type Bounds, type Vec2 } from './geometry'
 import { convexHull, DEFAULT_WALL_HEIGHT, heightOf, heightsOf, outlineOf, shownOnPlan } from './elevation'
 import { nodePrimitives } from './kinds'
@@ -6,6 +6,7 @@ import type { Primitive } from './primitives'
 import type { Finish, KindSolid, ParametricKind, Registry } from './registry'
 import { roomAt, roomRegions, type Region } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
+import { ROOF_KIND } from './roofs'
 import { heightAboveFloor, heightInPlace, mountOf, propsInPlace } from './walls/mount'
 import { hostWall, openingSpan, wallOpenings } from './walls/openings'
 import { readWallAndNear, wallParts } from './walls/outline'
@@ -178,6 +179,59 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
   return solids
 }
 
+/**
+ * The building `rootId` is a plan of, raised: `massing` of each plan a view of it shows
+ * (`storeysOf`), each level lifted to its floor, over the floor of `rootId`. A plan of a page that
+ * has no levels is raised alone. `also` is of the plan `rootId` itself; `from` is looked from on
+ * each floor, which picks its building there. Spread apart by `gap` (a 3D view's `spread`), each
+ * level is that much further from the floor of `rootId` for each level between them.
+ */
+export function raisedBuilding(doc: Document, rootId: string, registry: Registry, also: Vec2[] = [], from?: Vec2, layers?: Readonly<Record<string, boolean>>, levels?: Readonly<Record<string, boolean>>, gap = 0): Solid[] {
+  return raisedStoreys(doc, rootId, registry, also, from, layers, levels, gap).flatMap(({ solids }) => solids)
+}
+
+/**
+ * `raisedBuilding`, plan by plan: the solids of each plan it raises (the page's own, then each level
+ * from the lowest), apart. A level is then shown or left out by what is drawn, without raising the
+ * building again (the page's 3D, `Stage3D`).
+ */
+export function raisedStoreys(doc: Document, rootId: string, registry: Registry, also: Vec2[] = [], from?: Vec2, layers?: Readonly<Record<string, boolean>>, levels?: Readonly<Record<string, boolean>>, gap = 0): { id: string; solids: Solid[] }[] {
+  const storeys = storeysOf(doc, rootId, levels, gap)
+  if (storeys.length === 1 && storeys[0].id === rootId) return [{ id: rootId, solids: massing(doc, rootId, registry, also, from, layers) }]
+  return storeys.map(({ id, base }) => {
+    const solids = massing(doc, id, registry, id === rootId ? also : [], from, layers)
+    return { id, solids: base === 0 ? solids : solids.map((solid) => lifted(solid, base)) }
+  })
+}
+
+/**
+ * How high the ground is under the plans `raisedStoreys` gave for `rootId`, in mm as they are
+ * raised: under the floor of the lowest of them that draws something (`drawn`, of what it raised;
+ * all, when not given), so that a level shown under the one looked from stands on it rather than
+ * under it; 0, the floor of `rootId`, when nothing is drawn. `gap` as `raisedStoreys` was given it.
+ */
+export function groundOf(doc: Document, rootId: string, storeys: { id: string; solids: Solid[] }[], gap = 0, drawn?: (solid: Solid) => boolean): number {
+  const bases = new Map(storeysOf(doc, rootId, undefined, gap).map(({ id, base }) => [id, base]))
+  let ground = Infinity
+  for (const storey of storeys) if (storey.solids.some((solid) => !drawn || drawn(solid))) ground = Math.min(ground, bases.get(storey.id) ?? 0)
+  return Number.isFinite(ground) ? ground : 0
+}
+
+/**
+ * Whether `solid` is overhead: the ceiling of a room, or a roof. A view that leaves them out
+ * (`ceilings` false on a viewpoint, or on the page's 3D) sees into the rooms from above.
+ */
+export function overhead(doc: Document, solid: Solid): boolean {
+  if (solid.role === 'ceiling') return true
+  const node = doc.nodes[solid.node]
+  return node?.type === 'parametric' && node.kind === ROOF_KIND
+}
+
+/** A solid raised by `by`, in mm, with the drawings on its faces. */
+function lifted(solid: Solid, by: number): Solid {
+  return { ...solid, bottom: solid.bottom + by, top: solid.top + by, ...(solid.drawings ? { drawings: { ...solid.drawings, base: solid.drawings.base + by } } : {}) }
+}
+
 /** A ceiling's outline (`massing`), by the outline of the space it is over: the same while the space is (`roomRegions` keeps them), and the shade cast by it with it. */
 const ceilingOutlines = new WeakMap<Vec2[], Vec2[]>()
 function ceilingOutline(space: Vec2[]): Vec2[] {
@@ -216,15 +270,28 @@ const SAME_BUILDING = 300
  */
 export function buildingAround(walls: NodeOf<'wall'>[], p: Vec2): { walls: NodeOf<'wall'>[]; bounds: Bounds; others: Bounds[] } | null {
   if (walls.length === 0) return null
+  let first = 0
+  for (let i = 1; i < walls.length; i++) if (distToSegment(p, walls[i].a, walls[i].b) < distToSegment(p, walls[first].a, walls[first].b)) first = i
+  const groups = wallGroups(walls, first)
+  const boxOf = (found: number[]): Bounds => boundsOfPoints(found.flatMap((i) => [walls[i].a, walls[i].b]))!
+  return { walls: groups[0].map((i) => walls[i]), bounds: boxOf(groups[0]), others: groups.slice(1).map(boxOf) }
+}
+
+/**
+ * The walls of each building (as `buildingAround` finds them), as their indexes in `walls`: the
+ * building of `first` first, the others in the order of their first wall.
+ */
+function wallGroups(walls: NodeOf<'wall'>[], first = 0): number[][] {
   const reach = (wall: NodeOf<'wall'>) => wall.thickness + SAME_BUILDING
   const boxes = walls.map((wall) => {
     const r = reach(wall)
     return { minX: Math.min(wall.a.x, wall.b.x) - r, minY: Math.min(wall.a.y, wall.b.y) - r, maxX: Math.max(wall.a.x, wall.b.x) + r, maxY: Math.max(wall.a.y, wall.b.y) + r }
   })
+  const kept = new Set<number>()
   /** The walls of one building, from one of them. */
-  const joined = (first: number, kept: Set<number>): number[] => {
-    const found = [first]
-    kept.add(first)
+  const joined = (from: number): number[] => {
+    const found = [from]
+    kept.add(from)
     for (let at = 0; at < found.length; at++) {
       const i = found[at]
       for (let j = 0; j < walls.length; j++) {
@@ -236,14 +303,27 @@ export function buildingAround(walls: NodeOf<'wall'>[], p: Vec2): { walls: NodeO
     }
     return found
   }
-  const boxOf = (found: number[]): Bounds => boundsOfPoints(found.flatMap((i) => [walls[i].a, walls[i].b]))!
-  let first = 0
-  for (let i = 1; i < walls.length; i++) if (distToSegment(p, walls[i].a, walls[i].b) < distToSegment(p, walls[first].a, walls[first].b)) first = i
-  const kept = new Set<number>()
-  const inside = joined(first, kept)
-  const others: Bounds[] = []
-  for (let i = 0; i < walls.length; i++) if (!kept.has(i)) others.push(boxOf(joined(i, kept)))
-  return { walls: inside.map((i) => walls[i]), bounds: boxOf(inside), others }
+  const groups = walls.length > 0 ? [joined(first)] : []
+  for (let i = 0; i < walls.length; i++) if (!kept.has(i)) groups.push(joined(i))
+  return groups
+}
+
+/** The most walls `buildingsOf` sorts into buildings: past it, a page is one building (the sort goes over every pair). */
+const MOST_SORTED = 4000
+
+/**
+ * The buildings of a page that has levels: the walls of all its levels that meet or nearly meet on
+ * the plan, whichever level they are on (as `buildingAround` finds them), each as the box round
+ * them, from left to right. Plans drawn apart on one page (two versions of a flat side by side) are
+ * two buildings, which its view in the editor shows or hides each by itself.
+ */
+export function buildingsOf(doc: Document, pageId: string): Bounds[] {
+  const walls = [pageId, ...levelsOn(doc, pageId).map((level) => level.id)].flatMap((id) => wallsIn(doc, id))
+  if (walls.length === 0) return []
+  if (walls.length > MOST_SORTED) return [boundsOfPoints(walls.flatMap((wall) => [wall.a, wall.b]))!]
+  return wallGroups(walls)
+    .map((group) => boundsOfPoints(group.flatMap((i) => [walls[i].a, walls[i].b]))!)
+    .sort((a, b) => a.minX - b.minX || a.minY - b.minY)
 }
 
 /** How far apart two boxes are: 0 when they touch or overlap. */

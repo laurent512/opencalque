@@ -46,6 +46,13 @@ export function startScrollbars(): () => void {
   /** The area under the pointer, if one scrolls. */
   let hovered: HTMLElement | null = null
   let dragging: Axis | null = null
+  /**
+   * Whether the browser took the pointer away, as it does when something starts being dragged (a
+   * row, a modifier, a file): the pointer then "leaves" the page without leaving the window, which
+   * is not a reason to show the thumbs, of the area last scrolled, perhaps another panel (the
+   * owner's report: Structure's came up as a modifier was dragged in Properties).
+   */
+  let taken = false
   let awake = false
   let frame = 0
   let sleep: ReturnType<typeof setTimeout> | null = null
@@ -112,6 +119,8 @@ export function startScrollbars(): () => void {
   }
 
   const over = (event: PointerEvent) => {
+    // The pointer is back over the page.
+    taken = false
     if (dragging || event.target === thumbs.y || event.target === thumbs.x) return
     const found = scrollerOf(event.target)
     if (found === hovered) return
@@ -121,6 +130,8 @@ export function startScrollbars(): () => void {
   }
 
   const out = (event: PointerEvent) => {
+    // The pointer taken by a drag beginning: it has not left the window.
+    if (taken) return
     // The pointer left the window.
     if (event.relatedTarget === null && !dragging) {
       hovered = null
@@ -179,7 +190,25 @@ export function startScrollbars(): () => void {
     lastY = event.clientY
   }
 
+  // A drag: no thumb while something is carried, but for an area it scrolls (`scrolled`); until the pointer comes back.
+  const lost = () => {
+    taken = true
+  }
+  const carried = () => {
+    taken = true
+    hovered = null
+    if (sleep) clearTimeout(sleep)
+    setAwake(false)
+  }
+  const back = () => {
+    taken = false
+  }
+
   window.addEventListener('pointerdown', press, true)
+  document.addEventListener('pointercancel', lost, true)
+  document.addEventListener('dragstart', carried, true)
+  document.addEventListener('dragend', back, true)
+  document.addEventListener('pointerdown', back, true)
   document.addEventListener('pointerover', over, true)
   document.addEventListener('pointerout', out, true)
   document.addEventListener('pointermove', moved, { capture: true, passive: true })
@@ -187,6 +216,10 @@ export function startScrollbars(): () => void {
 
   return () => {
     window.removeEventListener('pointerdown', press, true)
+    document.removeEventListener('pointercancel', lost, true)
+    document.removeEventListener('dragstart', carried, true)
+    document.removeEventListener('dragend', back, true)
+    document.removeEventListener('pointerdown', back, true)
     document.removeEventListener('pointerover', over, true)
     document.removeEventListener('pointerout', out, true)
     document.removeEventListener('pointermove', moved, true)

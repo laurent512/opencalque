@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "id": "opencalque.electrical",
   "name": "Electrical symbols",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "author": "OpenCalque",
   "description": "Sockets, switches and light points for electrical layouts.",
   "translations": {
@@ -47,7 +47,32 @@
       "Switch with a dimmer": "Interrupteur avec variateur",
       "Two circuits": "Deux circuits",
       "Length": "Longueur",
-      "Height": "Hauteur"
+      "Height": "Hauteur",
+      "Intercom": "Interphone",
+      "An intercom or a video door phone: the unit inside, with its screen when it has video, or the station at the door, with its call button and its camera, as a video doorbell.": "Un interphone ou un visiophone : le poste intérieur, avec son écran s’il a la vidéo, ou la platine de rue, avec son bouton d’appel et sa caméra, comme une sonnette vidéo.",
+      "Part": "Élément",
+      "Indoor unit": "Poste intérieur",
+      "Door station": "Platine de rue",
+      "Video": "Vidéo",
+      "outlet plug power receptacle": "prise courant électrique",
+      "light switch": "interrupteur",
+      "lamp ceiling fixture luminaire": "lampe plafonnier luminaire point lumineux",
+      "sconce lamp": "applique lampe",
+      "lamp hanging chandelier": "suspension lustre lampe",
+      "downlight spotlight recessed": "spot encastré",
+      "led strip batten": "réglette led ruban",
+      "cooker outlet oven power": "prise cuisinière four plaque",
+      "television aerial antenna coax outlet": "prise antenne télé coaxial",
+      "ethernet rj45 data lan internet": "rj45 ethernet internet réseau",
+      "button bell": "poussoir sonnette",
+      "fuse box breaker panel distribution board": "tableau électrique disjoncteur coffret",
+      "fire alarm detector": "détecteur de fumée incendie",
+      "ventilation vent extractor": "ventilation vmc extracteur",
+      "heater convector": "radiateur électrique convecteur",
+      "presence sensor pir": "détecteur présence mouvement",
+      "blind roller": "volet roulant store",
+      "remote control smart home": "télécommande sans fil domotique",
+      "doorbell door bell doorphone videophone video door phone interphone entryphone": "sonnette interphone visiophone portier vidéo sonnette digitale"
     },
     "es": {
       "Motion detector": "Detector de movimiento",
@@ -89,7 +114,32 @@
       "Switch with a dimmer": "Interruptor con regulador",
       "Two circuits": "Dos circuitos",
       "Length": "Longitud",
-      "Height": "Altura"
+      "Height": "Altura",
+      "Intercom": "Interfono",
+      "An intercom or a video door phone: the unit inside, with its screen when it has video, or the station at the door, with its call button and its camera, as a video doorbell.": "Un interfono o un videoportero: la unidad interior, con su pantalla si tiene vídeo, o la placa de calle, con su pulsador de llamada y su cámara, como un timbre con vídeo.",
+      "Part": "Elemento",
+      "Indoor unit": "Unidad interior",
+      "Door station": "Placa de calle",
+      "Video": "Vídeo",
+      "outlet plug power receptacle": "enchufe toma corriente",
+      "light switch": "interruptor",
+      "lamp ceiling fixture luminaire": "lámpara plafón luz",
+      "sconce lamp": "aplique lámpara",
+      "lamp hanging chandelier": "colgante lámpara araña",
+      "downlight spotlight recessed": "foco empotrado",
+      "led strip batten": "tira led regleta",
+      "cooker outlet oven power": "toma cocina horno",
+      "television aerial antenna coax outlet": "toma antena televisión",
+      "ethernet rj45 data lan internet": "rj45 ethernet internet red",
+      "button bell": "pulsador timbre",
+      "fuse box breaker panel distribution board": "cuadro eléctrico disyuntor",
+      "fire alarm detector": "detector humo incendio",
+      "ventilation vent extractor": "ventilador extractor ventilación",
+      "heater convector": "radiador eléctrico convector",
+      "presence sensor pir": "detector presencia movimiento",
+      "blind roller": "persiana enrollable",
+      "remote control smart home": "mando inalámbrico domótica",
+      "doorbell door bell doorphone videophone video door phone interphone entryphone": "timbre portero videoportero interfono"
     },
     "de": {
       "Motion detector": "Bewegungsmelder",
@@ -131,7 +181,32 @@
       "Switch with a dimmer": "Schalter mit Dimmer",
       "Two circuits": "Zwei Stromkreise",
       "Length": "Länge",
-      "Height": "Höhe"
+      "Height": "Höhe",
+      "Intercom": "Gegensprechanlage",
+      "An intercom or a video door phone: the unit inside, with its screen when it has video, or the station at the door, with its call button and its camera, as a video doorbell.": "Eine Gegensprechanlage oder Videosprechanlage: die Innenstation, mit Bildschirm bei Video, oder die Außenstation an der Tür, mit Klingeltaste und Kamera, wie eine Videotürklingel.",
+      "Part": "Teil",
+      "Indoor unit": "Innenstation",
+      "Door station": "Außenstation",
+      "Video": "Video",
+      "outlet plug power receptacle": "steckdose",
+      "light switch": "schalter lichtschalter",
+      "lamp ceiling fixture luminaire": "lampe deckenleuchte",
+      "sconce lamp": "wandleuchte",
+      "lamp hanging chandelier": "pendelleuchte hängelampe",
+      "downlight spotlight recessed": "einbaustrahler spot",
+      "led strip batten": "led-streifen lichtleiste",
+      "cooker outlet oven power": "herdanschluss",
+      "television aerial antenna coax outlet": "antennendose fernseher",
+      "ethernet rj45 data lan internet": "netzwerk lan rj45",
+      "button bell": "taster klingel",
+      "fuse box breaker panel distribution board": "sicherungskasten verteiler",
+      "fire alarm detector": "rauchmelder",
+      "ventilation vent extractor": "lüfter ventilator",
+      "heater convector": "elektroheizung konvektor",
+      "presence sensor pir": "bewegungsmelder präsenzmelder",
+      "blind roller": "rollladen rollo",
+      "remote control smart home": "funkschalter fernbedienung smart home",
+      "doorbell door bell doorphone videophone video door phone interphone entryphone": "klingel türklingel gegensprechanlage videosprechanlage türsprechanlage"
     },
     "zh": {
       "Motion detector": "移动探测器",
@@ -173,7 +248,32 @@
       "Switch with a dimmer": "带调光的开关",
       "Two circuits": "两路",
       "Length": "长度",
-      "Height": "高度"
+      "Height": "高度",
+      "Intercom": "对讲机",
+      "An intercom or a video door phone: the unit inside, with its screen when it has video, or the station at the door, with its call button and its camera, as a video doorbell.": "对讲机或可视门铃：室内机（带视频时有屏幕），或门口机（带呼叫按钮和摄像头，如可视门铃）。",
+      "Part": "部件",
+      "Indoor unit": "室内机",
+      "Door station": "门口机",
+      "Video": "视频",
+      "outlet plug power receptacle": "插座",
+      "light switch": "开关",
+      "lamp ceiling fixture luminaire": "灯 吸顶灯",
+      "sconce lamp": "壁灯",
+      "lamp hanging chandelier": "吊灯",
+      "downlight spotlight recessed": "筒灯 射灯",
+      "led strip batten": "灯带",
+      "cooker outlet oven power": "大功率插座",
+      "television aerial antenna coax outlet": "电视插座 有线电视",
+      "ethernet rj45 data lan internet": "网线 网口 网络",
+      "button bell": "按钮 门铃",
+      "fuse box breaker panel distribution board": "配电箱 电箱",
+      "fire alarm detector": "烟感 烟雾报警",
+      "ventilation vent extractor": "排气扇 换气扇",
+      "heater convector": "电暖器",
+      "presence sensor pir": "感应器 人体感应",
+      "blind roller": "卷帘",
+      "remote control smart home": "无线开关 遥控 智能家居",
+      "doorbell door bell doorphone videophone video door phone interphone entryphone": "门铃 可视门铃 对讲 可视对讲"
     },
     "ja": {
       "Motion detector": "人感センサー",
@@ -215,7 +315,32 @@
       "Switch with a dimmer": "調光スイッチ",
       "Two circuits": "2 回路",
       "Length": "長さ",
-      "Height": "高さ"
+      "Height": "高さ",
+      "Intercom": "インターホン",
+      "An intercom or a video door phone: the unit inside, with its screen when it has video, or the station at the door, with its call button and its camera, as a video doorbell.": "インターホンまたはテレビドアホン：室内の親機（映像付きなら画面あり）、または玄関の子機（呼び出しボタンとカメラ付き、ビデオドアベルのように）。",
+      "Part": "機器",
+      "Indoor unit": "室内親機",
+      "Door station": "玄関子機",
+      "Video": "映像",
+      "outlet plug power receptacle": "コンセント",
+      "light switch": "スイッチ",
+      "lamp ceiling fixture luminaire": "照明 シーリングライト",
+      "sconce lamp": "ブラケット 壁付け照明",
+      "lamp hanging chandelier": "ペンダントライト",
+      "downlight spotlight recessed": "ダウンライト",
+      "led strip batten": "LEDテープ 間接照明",
+      "cooker outlet oven power": "200V コンセント",
+      "television aerial antenna coax outlet": "テレビ端子 アンテナ",
+      "ethernet rj45 data lan internet": "LAN 情報コンセント",
+      "button bell": "押しボタン",
+      "fuse box breaker panel distribution board": "分電盤",
+      "fire alarm detector": "火災報知器 煙感知器",
+      "ventilation vent extractor": "換気扇",
+      "heater convector": "電気ヒーター",
+      "presence sensor pir": "人感センサー",
+      "blind roller": "シャッター",
+      "remote control smart home": "リモコン ワイヤレス",
+      "doorbell door bell doorphone videophone video door phone interphone entryphone": "インターホン ドアホン チャイム 呼び鈴"
     },
     "ko": {
       "Motion detector": "동작 감지기",
@@ -257,7 +382,32 @@
       "Switch with a dimmer": "조광 스위치",
       "Two circuits": "2회로",
       "Length": "길이",
-      "Height": "높이"
+      "Height": "높이",
+      "Intercom": "인터폰",
+      "An intercom or a video door phone: the unit inside, with its screen when it has video, or the station at the door, with its call button and its camera, as a video doorbell.": "인터폰 또는 비디오폰: 실내기(영상이 있으면 화면 포함), 또는 현관의 호출기(호출 버튼과 카메라 포함, 비디오 초인종처럼).",
+      "Part": "구성",
+      "Indoor unit": "실내기",
+      "Door station": "현관 호출기",
+      "Video": "영상",
+      "outlet plug power receptacle": "콘센트",
+      "light switch": "스위치",
+      "lamp ceiling fixture luminaire": "조명 천장등",
+      "sconce lamp": "벽등",
+      "lamp hanging chandelier": "펜던트 조명",
+      "downlight spotlight recessed": "다운라이트 매입등",
+      "led strip batten": "led 라인 조명",
+      "cooker outlet oven power": "전용 콘센트",
+      "television aerial antenna coax outlet": "tv 단자 안테나",
+      "ethernet rj45 data lan internet": "랜 인터넷",
+      "button bell": "푸시 버튼",
+      "fuse box breaker panel distribution board": "분전반 두꺼비집",
+      "fire alarm detector": "화재 감지기 연기",
+      "ventilation vent extractor": "환풍기",
+      "heater convector": "전기 히터",
+      "presence sensor pir": "동작 감지기 센서",
+      "blind roller": "셔터 롤러",
+      "remote control smart home": "리모컨 무선",
+      "doorbell door bell doorphone videophone video door phone interphone entryphone": "초인종 인터폰 비디오폰 도어폰"
     },
     "tr": {
       "Motion detector": "Hareket dedektörü",
@@ -299,7 +449,32 @@
       "Switch with a dimmer": "Dimmerli anahtar",
       "Two circuits": "İki devre",
       "Length": "Uzunluk",
-      "Height": "Yükseklik"
+      "Height": "Yükseklik",
+      "Intercom": "Diyafon",
+      "An intercom or a video door phone: the unit inside, with its screen when it has video, or the station at the door, with its call button and its camera, as a video doorbell.": "Bir diyafon ya da görüntülü diyafon: içerideki ünite, görüntülüyse ekranıyla, ya da kapıdaki panel, çağrı düğmesi ve kamerasıyla, görüntülü kapı zili gibi.",
+      "Part": "Parça",
+      "Indoor unit": "İç ünite",
+      "Door station": "Kapı paneli",
+      "Video": "Görüntü",
+      "outlet plug power receptacle": "priz",
+      "light switch": "anahtar",
+      "lamp ceiling fixture luminaire": "lamba tavan lambası",
+      "sconce lamp": "aplik",
+      "lamp hanging chandelier": "sarkıt avize",
+      "downlight spotlight recessed": "spot gömme",
+      "led strip batten": "led şerit",
+      "cooker outlet oven power": "fırın prizi",
+      "television aerial antenna coax outlet": "anten prizi",
+      "ethernet rj45 data lan internet": "ethernet internet ağ",
+      "button bell": "buton zil",
+      "fuse box breaker panel distribution board": "sigorta kutusu pano",
+      "fire alarm detector": "duman dedektörü yangın",
+      "ventilation vent extractor": "aspiratör havalandırma",
+      "heater convector": "elektrikli radyatör",
+      "presence sensor pir": "hareket sensörü",
+      "blind roller": "panjur",
+      "remote control smart home": "kumanda kablosuz",
+      "doorbell door bell doorphone videophone video door phone interphone entryphone": "kapı zili zil diyafon görüntülü"
     }
   },
   "objects": [
@@ -308,6 +483,7 @@
       "category": "electrical",
       "mount": { "on": "wall", "height": 300 },
       "label": "Socket",
+      "keywords": "outlet plug power receptacle",
       "description": "Placed beside a wall, it goes on its face. Several are side by side, or stacked one above the other.",
       "params": [
         { "key": "count", "label": "Count", "type": "number", "default": 1 },
@@ -349,6 +525,7 @@
       "category": "electrical",
       "mount": { "on": "wall", "back": 60, "out": "up", "height": 1100 },
       "label": "Switch",
+      "keywords": "light switch",
       "params": [
         { "key": "twoWay", "label": "Two-way", "type": "boolean", "default": false },
         { "key": "double", "label": "Two circuits", "type": "boolean", "default": false }
@@ -384,6 +561,7 @@
       "kind": "elec.light",
       "category": "electrical",
       "label": "Ceiling light",
+      "keywords": "lamp ceiling fixture luminaire",
       "params": [{ "key": "size", "label": "Size", "type": "number", "default": 240, "unit": "length" }],
       "ports": [
         { "key": "in", "label": "Control", "carries": "control", "way": "in", "required": true }
@@ -399,6 +577,7 @@
       "category": "electrical",
       "mount": { "on": "wall", "height": 1800 },
       "label": "Wall light",
+      "keywords": "sconce lamp",
       "params": [{ "key": "size", "label": "Size", "type": "number", "default": 240, "unit": "length" }],
       "ports": [
         { "key": "in", "label": "Control", "carries": "control", "way": "in", "required": true }
@@ -417,6 +596,7 @@
       "kind": "elec.pendant",
       "category": "electrical",
       "label": "Pendant light",
+      "keywords": "lamp hanging chandelier",
       "params": [{ "key": "size", "label": "Size", "type": "number", "default": 300, "unit": "length" }],
       "ports": [
         { "key": "in", "label": "Control", "carries": "control", "way": "in", "required": true }
@@ -432,6 +612,7 @@
       "kind": "elec.spot",
       "category": "electrical",
       "label": "Recessed spotlight",
+      "keywords": "downlight spotlight recessed",
       "params": [{ "key": "size", "label": "Size", "type": "number", "default": 120, "unit": "length" }],
       "ports": [
         { "key": "in", "label": "Control", "carries": "control", "way": "in", "required": true }
@@ -445,8 +626,9 @@
       "kind": "elec.strip",
       "category": "electrical",
       "label": "Light strip",
+      "keywords": "led strip batten",
       "params": [{ "key": "length", "label": "Length", "type": "number", "default": 1200, "unit": "length" }],
-      "size": { "x": "length" },
+      "size": { "x": "length", "free": true },
       "ports": [
         { "key": "in", "label": "Control", "carries": "control", "way": "in", "required": true }
       ],
@@ -459,6 +641,7 @@
       "kind": "elec.socket32",
       "category": "electrical",
       "label": "Socket, 32 A",
+      "keywords": "cooker outlet oven power",
       "mount": { "on": "wall", "height": 300 },
       "params": [],
       "draw": [
@@ -488,6 +671,7 @@
       "kind": "elec.tv",
       "category": "electrical",
       "label": "TV socket",
+      "keywords": "television aerial antenna coax outlet",
       "mount": { "on": "wall", "height": 300 },
       "params": [],
       "draw": [
@@ -518,6 +702,7 @@
       "kind": "elec.network",
       "category": "electrical",
       "label": "Network socket",
+      "keywords": "ethernet rj45 data lan internet",
       "mount": { "on": "wall", "height": 300 },
       "params": [],
       "draw": [
@@ -544,6 +729,7 @@
       "kind": "elec.pushbutton",
       "category": "electrical",
       "label": "Push button",
+      "keywords": "button bell",
       "mount": { "on": "wall", "height": 1100 },
       "params": [],
       "ports": [
@@ -599,6 +785,7 @@
       "kind": "elec.board",
       "category": "electrical",
       "label": "Consumer unit",
+      "keywords": "fuse box breaker panel distribution board",
       "mount": { "on": "wall", "height": 1400 },
       "params": [],
       "draw": [
@@ -625,6 +812,7 @@
       "kind": "elec.smoke",
       "category": "electrical",
       "label": "Smoke detector",
+      "keywords": "fire alarm detector",
       "params": [],
       "draw": [
         { "path": [[-150, -150], [150, -150], [150, 150], [-150, 150]], "closed": true },
@@ -636,6 +824,7 @@
       "kind": "elec.fan",
       "category": "electrical",
       "label": "Extractor fan",
+      "keywords": "ventilation vent extractor",
       "params": [],
       "ports": [
         { "key": "in", "label": "Control", "carries": "control", "way": "in" }
@@ -649,6 +838,7 @@
       "kind": "elec.radiator",
       "category": "electrical",
       "label": "Electric radiator",
+      "keywords": "heater convector",
       "mount": { "on": "wall", "height": 450 },
       "params": [
         { "key": "length", "label": "Length", "type": "number", "default": 1000, "unit": "length" },
@@ -671,6 +861,7 @@
       "kind": "elec.motion",
       "category": "electrical",
       "label": "Motion detector",
+      "keywords": "presence sensor pir",
       "params": [],
       "ports": [
         { "key": "out", "label": "Control", "carries": "control", "way": "out" }
@@ -717,6 +908,7 @@
       "kind": "elec.shutter",
       "category": "electrical",
       "label": "Roller shutter",
+      "keywords": "blind roller",
       "mount": { "on": "wall", "height": 2300 },
       "params": [
         { "key": "length", "label": "Length", "type": "number", "default": 1000, "unit": "length" }
@@ -756,6 +948,7 @@
       "kind": "elec.remote",
       "category": "electrical",
       "label": "Wireless switch",
+      "keywords": "remote control smart home",
       "description": "Battery switch or remote that controls lights and sockets by radio, as smart home systems do.",
       "mount": { "on": "wall", "height": 1100 },
       "params": [],
@@ -780,6 +973,46 @@
         {"path": [[-39.42,0], [39.42,0], [39.42,10], [-39.42,10]], "bottom": 73, "top": 77},
         {"path": [[-36.66,0], [36.66,0], [36.66,10], [-36.66,10]], "bottom": 77, "top": 80},
         {"path": [[-20,10], [20,10], [20,15], [-20,15]], "upper": [[-20,10], [20,10], [20,13], [-20,13]], "bottom": 16, "top": 64}
+      ]
+    },
+    {
+      "kind": "elec.intercom",
+      "category": "electrical",
+      "label": "Intercom",
+      "keywords": "doorbell door bell doorphone videophone video door phone interphone entryphone",
+      "description": "An intercom or a video door phone: the unit inside, with its screen when it has video, or the station at the door, with its call button and its camera, as a video doorbell.",
+      "mount": {"on": "wall", "height": 1500},
+      "height": "(part == 'Door station') ? 170 : video ? 150 : 210",
+      "params": [
+        {"key": "part", "label": "Part", "type": "string", "default": "Indoor unit", "options": ["Indoor unit", "Door station"]},
+        {"key": "video", "label": "Video", "type": "boolean", "default": true}
+      ],
+      "draw": [
+        {"path": [[-100, 0], [100, 0], [100, 200], [-100, 200]], "closed": true, "radius": 20},
+        {"path": [[-65, 85], [-40, 85], [-40, 115], [-65, 115]], "closed": true},
+        {"path": [[-40, 85], [-10, 55], [-10, 145], [-40, 115]], "closed": true},
+        {"when": "(part != 'Door station' && video)", "path": [[20, 65], [75, 65], [75, 135], [20, 135]], "closed": true},
+        {"when": "(part == 'Door station')", "ellipse": {"cx": 48, "cy": 120, "rx": 30, "ry": 30}},
+        {"when": "(part == 'Door station')", "fill": "stroke", "ellipse": {"cx": 48, "cy": 120, "rx": 10, "ry": 10}},
+        {"when": "(part == 'Door station') && video", "fill": "stroke", "ellipse": {"cx": 48, "cy": 50, "rx": 14, "ry": 14}}
+      ],
+      "front": [
+        {"when": "(part != 'Door station' && video)", "path": [[-110.0, -75.0], [110.0, -75.0], [110.0, 75.0], [-110.0, 75.0]], "closed": true, "radius": 10},
+        {"when": "(part != 'Door station' && video)", "path": [[-95, -60], [45, -60], [45, 60], [-95, 60]], "closed": true, "strokeWidth": 0.5},
+        {"when": "(part != 'Door station' && video)", "repeat": {"count": 3}, "ellipse": {"cx": 78, "cy": "-35 + 35 * i", "rx": 10, "ry": 10}, "strokeWidth": 0.5},
+        {"when": "(part != 'Door station' && !video)", "path": [[-50.0, -105.0], [50.0, -105.0], [50.0, 105.0], [-50.0, 105.0]], "closed": true, "radius": 12},
+        {"when": "(part != 'Door station' && !video)", "repeat": {"count": 4}, "path": [[-25, "-75 + 10 * i"], [25, "-75 + 10 * i"]], "strokeWidth": 0.5},
+        {"when": "(part != 'Door station' && !video)", "ellipse": {"cx": 0, "cy": 55, "rx": 16, "ry": 16}, "strokeWidth": 0.5},
+        {"when": "(part == 'Door station')", "path": [[-50.0, -85.0], [50.0, -85.0], [50.0, 85.0], [-50.0, 85.0]], "closed": true, "radius": 12},
+        {"when": "(part == 'Door station') && video", "ellipse": {"cx": 0, "cy": -55, "rx": 15, "ry": 15}, "strokeWidth": 0.5},
+        {"when": "(part == 'Door station') && video", "fill": "stroke", "ellipse": {"cx": 0, "cy": -55, "rx": 6, "ry": 6}},
+        {"when": "(part == 'Door station')", "repeat": {"count": 3}, "path": [[-22, "-18 + 9 * i"], [22, "-18 + 9 * i"]], "strokeWidth": 0.5},
+        {"when": "(part == 'Door station')", "ellipse": {"cx": 0, "cy": 45, "rx": 22, "ry": 22}, "strokeWidth": 0.5}
+      ],
+      "solids": [
+        {"when": "(part != 'Door station' && video)", "path": [[-110, 0], [110, 0], [110, 25], [-110, 25]], "bottom": 0, "top": 150, "radius": 8},
+        {"when": "(part != 'Door station' && !video)", "path": [[-50, 0], [50, 0], [50, 40], [-50, 40]], "bottom": 0, "top": 210, "radius": 8},
+        {"when": "(part == 'Door station')", "path": [[-50, 0], [50, 0], [50, 35], [-50, 35]], "bottom": 0, "top": 170, "radius": 8}
       ]
     }
   ]

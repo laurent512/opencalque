@@ -28,7 +28,7 @@ export interface Submenu {
  */
 export const MENUS: [string, (string | null | Submenu)[]][] = [
   [msg('File'), ['file.new', 'file.open', 'file.save', 'file.saveAs', 'file.autosave', 'file.backups', null, 'file.import', 'file.export', null, 'file.drawingSettings', 'tool.calibrate']],
-  [msg('Edit'), ['edit.undo', 'edit.redo', null, 'edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.delete', null, 'edit.selectAll', 'edit.selectSimilar', 'edit.selectSameType', 'edit.selectSameLayer', 'edit.selectSameMaterial', 'edit.deselect']],
+  [msg('Edit'), ['edit.undo', 'edit.redo', null, 'edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.sendToPage', 'edit.delete', null, 'edit.selectAll', 'edit.selectSimilar', 'edit.selectSameType', 'edit.selectSameLayer', 'edit.selectSameMaterial', 'edit.deselect']],
   // What is done to the selection as an object, as against editing in general: arranging, transforming, modifying.
   // Not the stacking order, in the toolbar's Arrange list (and the right-click menu, and [ ]), nor
   // turning and mirroring, which are in the toolbar beside the Rotate tool (and on their keys),

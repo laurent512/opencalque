@@ -10,7 +10,7 @@ import { ColorChoice } from '../../ColorChoice'
 import { WeightChoice } from '../../WeightChoice'
 import { StrokeChoice } from '../../StrokeChoice'
 import { penOf } from '../../strokes'
-import { DashPicker, Field, FieldPair, IconButton, JustifyPicker, PictureRow, Section, YesNo } from '../../ui'
+import { DashPicker, Field, FieldPair, IconButton, JustifyPicker, PICTURE_LINE, PictureRow, Section, YesNo } from '../../ui'
 import { formatLength } from '../../units'
 import { MaterialChoice, type MaterialOption } from '../../MaterialChoice'
 import { materialChoices, materialInOps, unfilledPatch } from '../../materials'
@@ -164,12 +164,12 @@ function JointPicker(props: { choices: JointChoice[]; value: JointChoice | undef
         value: choice,
         name: t(props.names?.[choice] ?? JOINT_PICTURES[choice].name),
         picture: (
-          <svg width="28" height="20" viewBox="0 0 28 20" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round">
+          <svg width="28" height="20" viewBox="0 0 28 20" fill="none" stroke="currentColor" strokeWidth={PICTURE_LINE} strokeLinejoin="round" strokeLinecap="round">
             {JOINT_PICTURES[choice].own && <path d={JOINT_PICTURES[choice].own} fill="currentColor" fillOpacity="0.22" stroke="none" />}
             {/* Automatic is drawn as what it gives here and now, sharp or cut off, with an "A" to say it chose. */}
             <path d={choice === 'auto' && props.cuts ? JOINT_PICTURES.bevel.lines : JOINT_PICTURES[choice].lines} />
             {choice === 'auto' && (
-              <text x="20.5" y="19" fontSize="8" fontWeight="700" fill="currentColor" stroke="none" textAnchor="middle">
+              <text x="20.5" y="19" fontSize="8" fontWeight="500" fill="currentColor" stroke="none" textAnchor="middle">
                 A
               </text>
             )}

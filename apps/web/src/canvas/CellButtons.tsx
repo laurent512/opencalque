@@ -60,7 +60,7 @@ export function CellButtons() {
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => apply(ops)}
       >
-        <Icon size={12} strokeWidth={2.5} />
+        <Icon size={12} className="icon-bold" />
       </button>
     )
   }

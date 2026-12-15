@@ -23,6 +23,25 @@ describe('the warehouse', () => {
   })
 })
 
+describe('the words objects are searched by', () => {
+  it('are said in every language of their extension', () => {
+    for (const extension of bundledExtensions()) {
+      for (const [language, texts] of Object.entries(extension.translations ?? {})) {
+        const unsaid = extension.objects.flatMap((object) => (object.keywords && !texts[object.keywords] ? [`${object.kind} (${language})`] : []))
+        expect(unsaid).toEqual([])
+      }
+    }
+  })
+
+  it('find the television by "tv", and the doorbell by the intercom it is', () => {
+    const registry = standardRegistry()
+    const found = (word: string) => [...registry.parametric.values()].filter((kind) => `${kind.label} ${kind.keywords ?? ''}`.toLowerCase().includes(word)).map((kind) => kind.kind)
+    expect(found('tv')).toEqual(expect.arrayContaining(['furn.tv', 'elec.tv']))
+    expect(found('doorbell')).toContain('elec.intercom')
+    expect(registry.translations.fr[registry.parametric.get('furn.tv')!.keywords!]).toContain('télé')
+  })
+})
+
 describe('the curtain', () => {
   const registry = standardRegistry()
   const curtain = registry.parametric.get('furn.curtain')!

@@ -3,8 +3,8 @@ import { msg } from './i18n'
 import { setPrefs, usePrefs } from './prefs'
 
 /*
- * The kinds of object snap, each switched on and off on its own (View › Snapping, the magnet of
- * the view bar, the command list), as CAD programs let one choose what the pointer holds to. Snap
+ * The kinds of object snap, each switched on and off on its own (View › Snapping, Snapping in the
+ * display options beside the 2D / 3D switch, the command list), as CAD programs let one choose what the pointer holds to. Snap
  * to objects stays the switch for all of them at once; the lists of them are `SnapMenu.tsx`.
  */
 

@@ -134,6 +134,69 @@ export const fridge = (kind: string, label: string, width: number, depth: number
   },
 })
 
+/** How high a chest freezer's lid is, in mm. */
+const LID = 70
+
+/**
+ * A freezer ("congélateur"): upright, its one door at the front as a fridge's, or a chest, its lid
+ * on top hinged at the back and its handle on the front edge of the lid. Against the wall by its
+ * back. A chest freezer and an upright one under the worktop are its ready configurations.
+ */
+export const freezer: ParametricKind = {
+  kind: 'arch.freezer',
+  label: 'Freezer',
+  category: 'kitchen',
+  description: 'Upright, its door at the front, or a chest, its lid on top. Its height is to its very top. Pull its sides to make it wider or deeper.',
+  params: [{ ...WIDTH, default: 600 }, DEPTH(650), HEIGHT(1850), { key: 'type', label: 'Type', type: 'string', default: 'Upright', options: ['Upright', 'Chest'], segmented: true }],
+  models: [
+    { id: 'arch.freezer.chest', label: 'Chest freezer', description: 'A freezer opened from above, its lid hinged at the back.', props: { type: 'Chest', width: 1100, depth: 700, height: 850 } },
+    { id: 'arch.freezer.under', label: 'Under-counter freezer', description: 'An upright freezer as high as a worktop, under it or beside it.', props: { type: 'Upright', width: 600, depth: 600, height: 850 } },
+  ],
+  box: sizedBox('width', 'depth', MIN_FRIDGE),
+  mount: { on: 'floor' },
+  height: ({ height }) => atLeast(1, height),
+  build({ width, depth, type }) {
+    const [w, d] = [atLeast(1, width), atLeast(1, depth)]
+    if (type === 'Chest') {
+      // Its lid seen from above, a little in from the body, and the handle along its front edge,
+      // within the body: what stood out of the outline would be raised in 3D as part of it.
+      const inset = Math.min(30, w / 10, d / 10)
+      const reach = Math.min(250, w / 3)
+      return [
+        outline([pt(0, 0), pt(w, 0), pt(w, d), pt(0, d)]),
+        roundBox(inset, inset, w - inset, d - inset, Math.min(20, inset), THIN),
+        line([pt(w / 2 - reach / 2, d - inset / 2), pt(w / 2 + reach / 2, d - inset / 2)], THIN),
+      ]
+    }
+    // As a fridge of one door: its body, its door at the front and the handle by the edge it opens from.
+    const door = Math.min(60, d / 5)
+    return [outline([pt(0, 0), pt(w, 0), pt(w, d - door), pt(0, d - door)]), roundBox(0, d - door, w, d, [0, 0, 12, 12]), line([pt(40, d - door / 2), pt(Math.min(200, w / 3), d - door / 2)], THIN)]
+  },
+  front({ width, height, type }) {
+    const [w, h] = [atLeast(1, width), atLeast(200, height)]
+    const base = Math.min(60, h / 15)
+    if (type === 'Chest') {
+      // Its body on a plinth, the lid over it and the handle under the lid's front edge.
+      const lid = Math.min(LID, h / 6)
+      const reach = Math.min(250, w / 3)
+      return [
+        roundBox(0, 0, w, -h, [8, 8, 0, 0]),
+        line([pt(0, -base), pt(w, -base)], THIN),
+        line([pt(0, -h + lid), pt(w, -h + lid)], THIN),
+        rect(w / 2 - reach / 2, -h + lid, w / 2 + reach / 2, -h + lid + Math.min(30, h / 20), THIN),
+      ]
+    }
+    return [rect(0, 0, w, -h), line([pt(0, -base), pt(w, -base)], THIN), ...door(0, w, -base - 3, -h + 3, 'left', 'Bar', 'Top')]
+  },
+  side({ depth, height, type }) {
+    const [d, h] = [atLeast(1, depth), atLeast(200, height)]
+    if (type !== 'Chest') return boxSide(d, h, Math.min(60, d / 5))
+    const lid = Math.min(LID, h / 6)
+    // The lid over the body, hinged at the back.
+    return [rect(0, 0, d, -h), line([pt(0, -h + lid), pt(d, -h + lid)], THIN), circle(Math.min(30, d / 10), -h + lid, Math.min(10, lid / 4), THIN)]
+  },
+}
+
 /** The most doors a wall cabinet is drawn with: a value typed by mistake must not draw a thousand. */
 const MAX_DOORS = 8
 /** What is above the plane a plan is cut at is drawn dashed. */

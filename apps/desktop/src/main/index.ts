@@ -14,6 +14,8 @@ import { checkForUpdate, installOnClose, installUpdate, keptOpen, listen } from 
 // asks about unsaved changes: that dialog would come up on the screen, with the focus.
 const inBackground = process.env.OPENCALQUE_BACKGROUND === '1'
 if (inBackground) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+// A test of closing with unsaved changes, in the background too: asked in the page only, never in a dialog of the system's.
+const askOnClose = !inBackground || process.env.OPENCALQUE_ASK_ON_CLOSE === '1'
 
 // Started by an agent (mcp.ts): no window, and a profile of its own, to leave the running app's alone.
 const servingAgents = process.argv.includes('--mcp')
@@ -38,6 +40,58 @@ let labels = {
   deny: 'Do not allow',
 }
 let claude: ChildProcess | null = null
+
+// Closing a window with unsaved changes is asked in the page, in the app's own window (`confirmDiscard`):
+// the pages that listen for the question, those asked and not yet answered (whether they heard it),
+// and those whose closing was agreed to.
+const askable = new WeakSet<WebContents>()
+const asked = new WeakMap<WebContents, { heard: boolean }>()
+const leaving = new WeakSet<WebContents>()
+/** How long a page has to say it heard the question before the app asks in a dialog of the system's instead, in milliseconds. */
+const HEARD_WITHIN = 1500
+
+/**
+ * Asks whether a window with unsaved changes may close: in the page, which answers once the user
+ * has; in a dialog of the system's when the page does not listen (not loaded yet) or does not say
+ * at once that it heard (stuck), so that the window can always be closed.
+ */
+function askBeforeClosing(win: BrowserWindow): void {
+  const page = win.webContents
+  // Asked already: the question is on the screen.
+  if (asked.has(page)) return
+  if (!askable.has(page) || page.isCrashed()) return askInDialog(win)
+  const question = { heard: false }
+  asked.set(page, question)
+  page.send('app:closeRequest')
+  setTimeout(() => {
+    if (question.heard || asked.get(page) !== question) return
+    asked.delete(page)
+    askInDialog(win)
+  }, HEARD_WITHIN)
+}
+
+/** The question of `askBeforeClosing`, in a dialog of the system's. */
+function askInDialog(win: BrowserWindow): void {
+  if (win.isDestroyed()) return
+  // Off the screen, a dialog would come up on it all the same: the window closes.
+  if (inBackground) return closeAnswered(win, true)
+  const choice = dialog.showMessageBoxSync(win, {
+    type: 'warning',
+    message: labels.unsaved,
+    buttons: [labels.discard, labels.cancel],
+    defaultId: 1,
+    cancelId: 1,
+  })
+  closeAnswered(win, choice === 0)
+}
+
+/** Closes the window once that was agreed to; otherwise it stays, and an update waiting for it to close waits for the app to close later. */
+function closeAnswered(win: BrowserWindow, close: boolean): void {
+  if (win.isDestroyed()) return
+  if (!close) return keptOpen()
+  leaving.add(win.webContents)
+  win.close()
+}
 
 /**
  * Writes a file so that it is never left half-written, whatever happens while it is being
@@ -348,19 +402,9 @@ function createWindow(): void {
     if (input.type === 'keyDown' && input.key === 'F12') win.webContents.toggleDevTools()
   })
   win.on('close', (event) => {
-    if (!dirty || inBackground) return
-    const choice = dialog.showMessageBoxSync(win, {
-      type: 'warning',
-      message: labels.unsaved,
-      buttons: [labels.discard, labels.cancel],
-      defaultId: 1,
-      cancelId: 1,
-    })
-    if (choice === 1) {
-      event.preventDefault()
-      // Closing to install an update stops here too: it is installed when the app closes later.
-      keptOpen()
-    }
+    if (!dirty || !askOnClose || leaving.has(win.webContents)) return
+    event.preventDefault()
+    askBeforeClosing(win)
   })
 
   // `electron-vite dev` serves the web app with hot reload; a build loads it from disk.
@@ -477,6 +521,17 @@ app.whenReady().then(() => {
   })
   ipcMain.on('doc:dirty', (_, value: boolean) => {
     dirty = value
+  })
+  ipcMain.on('app:closeListen', (event) => askable.add(event.sender))
+  ipcMain.on('app:closeAsked', (event) => {
+    const question = asked.get(event.sender)
+    if (question) question.heard = true
+  })
+  ipcMain.on('app:closeAnswer', (event, close: unknown) => {
+    if (!asked.has(event.sender)) return
+    asked.delete(event.sender)
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (win) closeAnswered(win, close === true)
   })
 
   // The web app chooses light or dark; the system's buttons over the menu bar and its dialogs follow.

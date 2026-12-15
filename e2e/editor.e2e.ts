@@ -259,8 +259,6 @@ test('offers the papers in groups in the PDF export window, with the others', as
 
 test('opens a drawing that needs repairs, and says so; refuses one from a newer version', async ({ page }) => {
   await startWith(page)
-  // "Discard unsaved changes?" before opening the second file.
-  page.on('dialog', (dialog) => dialog.accept())
   await openEditor(page)
   const broken = drawing({ w: { id: 'w', type: 'wall', parent: 'page_1', order: 'a1', a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, thickness: 200, layer: 'missing' } })
   await choose(page, () => page.keyboard.press('Control+o'), 'broken.opencalque', broken)
@@ -270,7 +268,16 @@ test('opens a drawing that needs repairs, and says so; refuses one from a newer 
   await drawWall(page, [300, 500], [700, 500])
   await expect(objectRows(page)).toHaveCount(2)
 
-  await choose(page, () => page.keyboard.press('Control+o'), 'future.opencalque', drawing({}, { version: 99 }))
+  // The wall drawn is not saved: it is let go before opening the next file.
+  await choose(
+    page,
+    async () => {
+      await page.keyboard.press('Control+o')
+      await page.getByRole('alertdialog', { name: 'Save the changes?' }).getByRole('button', { name: "Don't save" }).click()
+    },
+    'future.opencalque',
+    drawing({}, { version: 99 }),
+  )
   await expect(page.locator('.toast')).toContainText('future.opencalque was saved by a newer version of OpenCalque')
   await expect(objectRows(page)).toHaveCount(2)
 })
@@ -343,7 +350,7 @@ test('pastes a picture copied in another program as it is, rather than what was 
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': png, 'text/html': new Blob(['<img src="plan.png">'], { type: 'text/html' }) })])
   })
   // Pixels per millimetre.
-  const zoom = page.locator('.view-bar .zoom-scale')
+  const zoom = page.locator('.view-choice')
   const seen = Number(await zoom.getAttribute('data-zoom'))
   await page.keyboard.press('Control+v')
   // On top, selected, whole: not a plan to trace, which goes under everything on a layer of its own, faded, and changes the view and the tool.
@@ -1045,8 +1052,8 @@ test('makes a stair longer by its top in whole steps, and wider by its side', as
   await page.locator('.warehouse-card', { has: page.locator('strong', { hasText: /^Stair, straight$/ }) }).click()
   const box = (await canvas(page).boundingBox())!
   // At the first zoom (0.1 px/mm, the origin at 320, 220): its foot at (1800, 3800) mm, 900 wide and 12 steps of 270 up,
-  // so on screen from x 500 to 590 and from y 276 to 600.
-  await page.mouse.click(box.x + 500, box.y + 600)
+  // so on screen from x 500 to 590 and from y 276 to 600. It is held by its middle as it is placed.
+  await page.mouse.click(box.x + 545, box.y + 438)
   await page.keyboard.press('Escape')
   await objectRows(page).filter({ hasText: 'Stair, straight' }).click()
   const field = (name: string) => page.locator('.field', { has: page.locator(`span:text-is("${name}")`) }).locator('input')
@@ -1145,13 +1152,16 @@ test('lines up what is moved on a sheet with what is on that sheet only, unless 
   await expect(field('Y')).not.toHaveValue('1033')
   await page.keyboard.press('Control+z')
   await expect(field('Y')).toHaveValue('3000')
-  // Lined up across sheets, from the magnet's list, it does.
-  await page.locator('.view-handle').hover()
-  await page.locator('.view-more').getByRole('button', { name: 'Snapping' }).hover()
-  const across = page.locator('.view-snaps-list').getByRole('menuitemcheckbox', { name: 'Lined up across sheets' })
+  // Lined up across sheets, from Snapping in the 2D settings, it does.
+  await page.locator('.view-choice').click()
+  await page.getByRole('dialog', { name: '2D settings' }).getByRole('button', { name: 'Snapping' }).click()
+  const across = page.getByRole('dialog', { name: '2D settings' }).getByRole('menuitemcheckbox', { name: 'Lined up across sheets' })
   await expect(across).toHaveAttribute('aria-checked', 'false')
   await across.click()
   await expect(across).toHaveAttribute('aria-checked', 'true')
+  // Escape closes the settings, a second lets go of the box, to be dragged again from its middle.
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: '2D settings' })).toBeHidden()
   await page.keyboard.press('Escape')
   await drag(3250, 1033 + 250 + 40)
   await expect(field('Y')).toHaveValue('1033')
@@ -1277,14 +1287,15 @@ test('drags a component from the library onto the drawing, where it is let go', 
   // The library closes as soon as the card is dragged, and the chair follows the pointer.
   await page.mouse.move(card.x + card.width / 2 + 20, card.y + card.height / 2, { steps: 4 })
   await expect(page.getByRole('dialog', { name: 'Object library' })).toBeHidden()
-  // At the first zoom (0.1 px/mm, the origin at 320, 220): let go at (-200, 800) mm, a chair is put there, one, and selected.
+  // At the first zoom (0.1 px/mm, the origin at 320, 220): let go at (-200, 800) mm, a chair is put there, one, and selected,
+  // by its middle: it is drawn from (0, 22) to (450, 480) about its insertion point, which goes on the grid.
   await page.mouse.move(box.x + 300, box.y + 300, { steps: 8 })
   await page.mouse.up()
   await expect(objectRows(page)).toHaveCount(1)
   await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveText(/Chair/)
   const field = (name: string) => page.locator('.field', { has: page.locator(`span:text-is("${name}")`) }).locator('input')
-  await expect(field('X')).toHaveValue('-200')
-  await expect(field('Y')).toHaveValue('800')
+  await expect(field('X')).toHaveValue('-400')
+  await expect(field('Y')).toHaveValue('500')
   // Done: a click on the drawing now selects, it places nothing more.
   await page.mouse.click(box.x + 600, box.y + 500)
   await expect(objectRows(page)).toHaveCount(1)
@@ -1504,8 +1515,8 @@ test('resizes a table by its side, the furniture installed before it could be', 
   await page.locator('.warehouse-card', { has: page.locator('strong', { hasText: /^Table with chairs$/ }) }).click()
   const box = (await canvas(page).boundingBox())!
   // At the first zoom (0.1 px/mm, the origin at 320, 220): its corner at (1800, 2800) mm, 1800 long and 900 wide,
-  // so on screen from x 500 to 680 and from y 500 to 590.
-  await page.mouse.click(box.x + 500, box.y + 500)
+  // so on screen from x 500 to 680 and from y 500 to 590. It is held by its middle as it is placed.
+  await page.mouse.click(box.x + 590, box.y + 545)
   await page.keyboard.press('Escape')
   await objectRows(page).filter({ hasText: 'Table with chairs' }).click()
   const field = (name: string) => page.locator('.field', { has: page.locator(`span:text-is("${name}")`) }).locator('input')
@@ -1801,8 +1812,8 @@ test('opens a component from its row filling the view, and comes back to the vie
   await page.keyboard.press('v')
   await objectRows(page).first().click()
   await page.keyboard.press('Control+Alt+k')
-  const zoom = page.locator('.view-bar .zoom-scale')
-  const seen = await zoom.innerText()
+  const zoom = page.locator('.view-choice')
+  const seen = (await zoom.getAttribute('data-zoom'))!
   await page.locator('.dv-tab:has(.rail-tab[title="Components"])').click()
   await page.locator('[data-panel="components"] .row').first().getByRole('button', { name: 'Edit component' }).click()
   // Inside it, its rectangle of 300 × 200 mm in the middle of the view, at 2 px a millimetre: its
@@ -1813,7 +1824,7 @@ test('opens a component from its row filling the view, and comes back to the vie
   // Out again (Esc lets go of the rectangle, then leaves), the drawing is as it was, its placement selected.
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
-  await expect(zoom).toHaveText(seen)
+  await expect(zoom).toHaveAttribute('data-zoom', seen)
   await expect(objectRows(page).first()).toHaveClass(/selected/)
 })
 
@@ -1957,6 +1968,27 @@ test('puts an object in a group by dropping its row on the group, and takes one 
   await row('Inside').dragTo(row('Under'), { targetPosition: { x: 60, y: height - 3 } })
   await expect(objectRows(page)).toHaveText(['Set', 'Over', 'Under', 'Inside'])
   expect(await indent('Inside')).toBe(await indent('Set'))
+})
+
+test('a row dropped just under an open group goes in it, on top, where the line is drawn', async ({ page }) => {
+  await startWith(page)
+  await openEditor(page)
+  const nodes = {
+    under: { id: 'under', type: 'rect', name: 'Under', parent: 'page_1', order: 'a1', x: 0, y: 0, width: 1000, height: 1000 },
+    set: { id: 'set', type: 'group', name: 'Set', parent: 'page_1', order: 'a3' },
+    inside: { id: 'inside', type: 'rect', name: 'Inside', parent: 'set', order: 'a0', x: 4000, y: 0, width: 500, height: 500 },
+  }
+  await choose(page, () => page.keyboard.press('Control+o'), 'gap.opencalque', drawing(nodes))
+  await page.locator('.dv-tab:has(.rail-tab[title="Structure"])').click()
+  await objectRows(page).filter({ hasText: 'Set' }).getByTitle('Show what is inside').click()
+  await expect(objectRows(page)).toHaveText(['Set', 'Inside', 'Under'])
+  const row = (name: string) => objectRows(page).filter({ hasText: new RegExp(`^${name}$`) })
+  const height = (await row('Set').boundingBox())!.height
+  // The group's lower edge and its first row's upper edge are one gap: one line, over Inside.
+  await row('Under').dragTo(row('Set'), { targetPosition: { x: 60, y: height - 3 } })
+  await expect(objectRows(page)).toHaveText(['Set', 'Under', 'Inside'])
+  const indent = async (name: string) => parseFloat(await row(name).evaluate((element) => getComputedStyle(element).paddingLeft))
+  expect((await indent('Under')) - (await indent('Set'))).toBe(14)
 })
 
 test('with Shift, a dimension keeps level and stops on the line it crosses', async ({ page }) => {
@@ -2589,43 +2621,35 @@ test('exports a page as a PNG picture of the size chosen', async ({ page }) => {
   expect(word(20)).toBeLessThan(2000)
 })
 
-test('zooms and switches the grid, snapping and temporary dimensions from the view bar, and draws a paper from the shapes', async ({ page }) => {
+test('switches the grid and temporary dimensions from the display options beside the 2D / 3D switch, and draws a paper from the shapes', async ({ page }) => {
   await startWith(page)
   await openEditor(page)
-  // A still square in the corner, which opens under the pointer.
-  const bar = page.getByRole('toolbar', { name: 'View' })
-  const scale = bar.locator('.zoom-scale')
-  await expect(bar).toBeHidden()
-  const handle = page.getByRole('button', { name: 'View: zoom, grid and snapping' })
-  const closed = await handle.boundingBox()
-  await handle.hover()
-  await expect(bar).toBeVisible()
-  // Nothing moves as it opens, nor as the scale gets longer or shorter.
-  expect(await handle.boundingBox()).toEqual(closed)
-  const width = (await bar.boundingBox())!.width
-  for (const press of ['Home', 'End']) {
-    await bar.getByRole('slider', { name: 'Zoom' }).focus()
-    await page.keyboard.press(press)
-    expect(await handle.boundingBox()).toEqual(closed)
-    expect((await bar.boundingBox())!.width).toBe(width)
-  }
-  await expect(scale).toHaveText('5.3:1')
-  // As far out as it goes: zooming in from there.
-  await page.keyboard.press('Home')
-  await expect(scale).toHaveText('1:1890')
-  const before = Number(await scale.getAttribute('data-zoom'))
-  await bar.getByRole('button', { name: /^Zoom in/ }).click()
-  await expect.poll(async () => Number(await scale.getAttribute('data-zoom'))).toBeCloseTo(before * 1.25, 5)
-  // The slider at its far end: as close as the view goes, 20 px a millimetre, shown as a scale.
-  await bar.getByRole('slider', { name: 'Zoom' }).focus()
-  await page.keyboard.press('End')
-  await expect(scale).toHaveText('5.3:1')
-  // Each setting lit while on, and kept as a preference.
-  const grid = bar.getByRole('button', { name: /^Show grid/ })
-  await expect(grid).toHaveAttribute('aria-pressed', 'true')
+  // One button beside the 2D / 3D switch, the same in 2D and in 3D, opens how the plan is shown;
+  // no zoom bar in a corner, nor zoom in the menu: the wheel, the keys and View zoom.
+  await expect(page.locator('.view-bar')).toHaveCount(0)
+  const choice = page.getByRole('button', { name: 'Display options' })
+  const size = await choice.boundingBox()
+  await choice.click()
+  const settings = page.getByRole('dialog', { name: '2D settings' })
+  await expect(settings.getByRole('menuitem', { name: /^Zoom/ })).toHaveCount(0)
+  // Snapping opens beside the window, to its left.
+  await settings.getByRole('button', { name: 'Snapping' }).hover()
+  const snapping = settings.getByRole('menu', { name: 'Snapping' })
+  await expect(snapping).toBeVisible()
+  expect((await snapping.boundingBox())!.x + (await snapping.boundingBox())!.width).toBeLessThanOrEqual((await settings.boundingBox())!.x)
+  await page.screenshot({ path: test.info().outputPath('display-options.png'), clip: { x: 500, y: 30, width: 800, height: 560 } })
+  // Each setting ticked while on, and kept as a preference.
+  const grid = settings.getByRole('menuitemcheckbox', { name: /^Show grid/ })
+  await expect(grid).toHaveAttribute('aria-checked', 'true')
   await grid.click()
-  await expect(grid).toHaveAttribute('aria-pressed', 'false')
-  await bar.getByRole('button', { name: /^Show temporary dimensions/ }).click()
+  await expect(grid).toHaveAttribute('aria-checked', 'false')
+  await settings.getByRole('menuitemcheckbox', { name: /^Show temporary dimensions/ }).click()
+  await page.keyboard.press('Escape')
+  // In 3D, the same button, as wide.
+  await page.locator('.mode-switch').getByRole('button', { name: '3D', exact: true }).click()
+  await expect(page.locator('.stage-3d')).toBeVisible()
+  expect(await choice.boundingBox()).toEqual(size)
+  await page.locator('.mode-switch').getByRole('button', { name: '2D', exact: true }).click()
   const prefs = JSON.parse((await page.evaluate(() => localStorage.getItem('opencalque.prefs')))!)
   expect(prefs).toMatchObject({ showGrid: false, showClearances: false })
 

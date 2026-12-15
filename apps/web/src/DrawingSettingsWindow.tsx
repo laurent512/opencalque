@@ -1,3 +1,4 @@
+import { Modal } from './Modal'
 import { drawingSettingsOps, GRID_DIVISIONS, TITLE_FIELDS, type DrawingSettings, type TitleField } from '@opencalque/core'
 import { msg, t } from './i18n'
 import { usePrefs } from './prefs'
@@ -118,47 +119,45 @@ export function DrawingSettingsWindow() {
   const info = (field: (typeof INFO)[number][0]) => doc.info?.[field] ?? ''
   const write = (field: (typeof INFO)[number][0], text: string) => text.trim() !== info(field) && apply([{ op: 'set_document', info: { [field]: text.trim() || null } }])
   return (
-    <div className="palette-backdrop" onMouseDown={close} onKeyDown={(e) => e.key === 'Escape' && close()}>
-      <div className="dialog drawing-settings" role="dialog" aria-label={t('Drawing settings')} onMouseDown={(e) => e.stopPropagation()}>
-        <header>
-          <h2>{t('Drawing settings')}</h2>
-          <button className="text-button" onClick={close}>
-            {t('Done')}
-          </button>
-        </header>
-        <section>
-          <h3>{t('Project')}</h3>
-          {INFO.map(([field, label]) => (
-            <label key={field} className="pref-field">
-              <span>{t(label)}</span>
-              {field === 'address' ? (
-                <textarea key={`${doc.id} ${info(field)}`} rows={2} defaultValue={info(field)} onBlur={(e) => write(field, e.target.value)} />
-              ) : (
-                <input
-                  key={`${doc.id} ${info(field)}`}
-                  defaultValue={info(field)}
-                  placeholder={field === 'project' ? doc.name : undefined}
-                  onBlur={(e) => write(field, e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-                />
-              )}
-            </label>
-          ))}
-          <label className="pref-field">
-            <span>{t('Title block')}</span>
-            <Select
-              value={doc.settings?.titleBlock?.layout ?? 'corner'}
-              onChange={(layout) => set({ titleBlock: layout === 'strip' ? { layout: 'strip', labels: stripLabels() } : {} })}
-              options={[
-                { value: 'corner', label: t('In the bottom right corner') },
-                { value: 'strip', label: t('Down the right edge, with captions') },
-              ]}
-            />
+    <Modal label={t('Drawing settings')} className="drawing-settings" onClose={close}>
+      <header>
+        <h2>{t('Drawing settings')}</h2>
+        <button className="text-button" onClick={close}>
+          {t('Done')}
+        </button>
+      </header>
+      <section>
+        <h3>{t('Project')}</h3>
+        {INFO.map(([field, label]) => (
+          <label key={field} className="pref-field">
+            <span>{t(label)}</span>
+            {field === 'address' ? (
+              <textarea key={`${doc.id} ${info(field)}`} rows={2} defaultValue={info(field)} onBlur={(e) => write(field, e.target.value)} />
+            ) : (
+              <input
+                key={`${doc.id} ${info(field)}`}
+                defaultValue={info(field)}
+                placeholder={field === 'project' ? doc.name : undefined}
+                onBlur={(e) => write(field, e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              />
+            )}
           </label>
-          <p className="hint">{t('Shown in the title block of every sheet, and where a text says {project}, {client}, {address} or {author}.')}</p>
-        </section>
-        <GridSettings key={doc.id} grid={doc.settings?.grid} />
-      </div>
-    </div>
+        ))}
+        <label className="pref-field">
+          <span>{t('Title block')}</span>
+          <Select
+            value={doc.settings?.titleBlock?.layout ?? 'corner'}
+            onChange={(layout) => set({ titleBlock: layout === 'strip' ? { layout: 'strip', labels: stripLabels() } : {} })}
+            options={[
+              { value: 'corner', label: t('In the bottom right corner') },
+              { value: 'strip', label: t('Down the right edge, with captions') },
+            ]}
+          />
+        </label>
+        <p className="hint">{t('Shown in the title block of every sheet, and where a text says {project}, {client}, {address} or {author}.')}</p>
+      </section>
+      <GridSettings key={doc.id} grid={doc.settings?.grid} />
+    </Modal>
   )
 }

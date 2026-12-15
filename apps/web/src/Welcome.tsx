@@ -1,12 +1,13 @@
+import { Modal } from './Modal'
 import { useEffect, useRef, useState } from 'react'
 import { Briefcase, Building2, FilePlus, FileText, FolderOpen, History, House, LayoutTemplate, MessageSquarePlus, Sparkles, TriangleAlert, X, type LucideIcon } from 'lucide-react'
-import { guarded, newDocument, openDocument, openExample, openRecent, type Example } from './actions'
+import { confirmDiscard, guarded, newDocument, openDocument, openExample, openRecent, type Example } from './actions'
 import { language, LANGUAGES, msg, t } from './i18n'
 import { platform } from './platform'
 import { setPrefs, usePrefs } from './prefs'
 import { forget, recoverable, restore, type Kept } from './recovery'
 import { VERSION } from './release'
-import { isDirty, useStore } from './store'
+import { useStore } from './store'
 import { IconButton } from './ui'
 import { UNITS } from './units'
 import { useWindows } from './windows'
@@ -29,7 +30,7 @@ function Choice(props: { icon: LucideIcon; title: string; note: string; onClick:
   return (
     <button className="welcome-choice" onClick={props.onClick}>
       <i>
-        <props.icon size={20} strokeWidth={1.7} />
+        <props.icon size={20} />
       </i>
       <strong>{props.title}</strong>
       <span>{props.note}</span>
@@ -73,7 +74,7 @@ export function Welcome() {
   if (!open) return null
   const bringBack = (kept: Kept) =>
     guarded(async () => {
-      if (isDirty() && !window.confirm(t('Discard unsaved changes?'))) return
+      if (!(await confirmDiscard())) return
       await restore(kept)
       close()
     })
@@ -90,102 +91,99 @@ export function Welcome() {
   }
 
   return (
-    <div className="palette-backdrop welcome-backdrop" onMouseDown={close} onKeyDown={(e) => e.key === 'Escape' && close()}>
-      {/* The window itself takes the keyboard, so that Esc closes it without any one control looking chosen. */}
-      <div className="dialog welcome" role="dialog" aria-label={t('Welcome to OpenCalque')} tabIndex={-1} ref={box} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="welcome-head">
-          <Logo size={46} />
-          <div className="welcome-title">
-            <h2>{t('Welcome to OpenCalque')}</h2>
-            <p className="faint">{t('Plans and layouts drawn to scale, free and open source.')}</p>
-          </div>
-          <button className="welcome-news" onClick={() => useWindows.setState({ welcomeOpen: false, aboutOpen: true })}>
-            <Sparkles size={13} />
-            {t('What is new')}
-            <span>{VERSION}</span>
-          </button>
+    <Modal label={t('Welcome to OpenCalque')} className="welcome" backdropClassName="welcome-backdrop" boxRef={box} onClose={close}>
+      <div className="welcome-head">
+        <Logo size={46} />
+        <div className="welcome-title">
+          <h2>{t('Welcome to OpenCalque')}</h2>
+          <p className="faint">{t('Plans and layouts drawn to scale, free and open source.')}</p>
         </div>
-        {lost.length > 0 && (
-          <div className="welcome-recent welcome-recover">
-            <h3>
-              <TriangleAlert size={14} />
-              {t('Unsaved work from a window that closed unexpectedly')}
-            </h3>
-            <div className="welcome-recover-list">
-              {lost.map((kept) => (
-                <div key={kept.session} className="welcome-recover-row">
-                  <button title={t('Open it as an unsaved drawing')} onClick={() => bringBack(kept)}>
-                    <History size={14} />
-                    <span>{kept.fileName ?? kept.name}</span>
-                    <span className="faint">{new Date(kept.changed).toLocaleString(language())}</span>
-                  </button>
-                  <IconButton title={t('Throw this unsaved work away')} onClick={() => throwAway(kept)}>
-                    <X size={12} />
-                  </IconButton>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        <div className="welcome-choices">
-          <Choice
-            icon={FilePlus}
-            title={t('New drawing')}
-            note={t('Start from an empty page')}
-            onClick={() => {
-              close()
-              newDocument()
-            }}
-          />
-          <Choice icon={FolderOpen} title={t('Open a drawing…')} note={t('Carry on with a file from this computer')} onClick={openFile} />
-          <Choice icon={LayoutTemplate} title={t('Start with an example')} note={t('A flat, a house or an office, to explore and take apart')} onClick={() => setExamples(!examples)} />
-        </div>
-        {examples && (
-          <div className="welcome-recent welcome-examples">
-            <h3>{t('Examples')}</h3>
-            {EXAMPLES.map(([which, Icon, name, note]) => (
-              <button key={which} onClick={() => openExample(which)}>
-                <Icon size={14} />
-                <span>{t(name)}</span>
-                <span className="faint">{t(note)}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        {recent.length > 0 && (
-          <div className="welcome-recent">
-            <h3>{t('Recent drawings')}</h3>
-            {recent.map((file) => (
-              <button key={file.path} title={file.path} onClick={() => openRecent(file.path)}>
-                <FileText size={14} />
-                <span>{file.name}</span>
-                <span className="faint">{file.path}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        {/* Taken from the computer at the first start; here to be seen, and put right if the guess was wrong. */}
-        <div className="welcome-settings">
-          <label>
-            <span>{t('Language')}</span>
-            <Select value={chosenLanguage} onChange={(language) => setPrefs({ language })} options={[{ value: 'auto', label: t('Same as the system') }, ...LANGUAGES.map(([code, name]) => ({ value: code, label: name }))]} />
-          </label>
-          <label>
-            <span>{t('Unit')}</span>
-            <Select value={chosenUnit} onChange={(unit) => setPrefs({ unit: unit as typeof chosenUnit })} options={UNITS.map(([code, name]) => ({ value: code, label: t(name) }))} />
-          </label>
-        </div>
-        <footer>
-          <label>
-            <input type="checkbox" checked={show} onChange={(e) => setPrefs({ showWelcome: e.target.checked })} />
-            {t('Show this window when the app starts')}
-          </label>
-          <button className="text-button welcome-feedback" onClick={() => useWindows.setState({ welcomeOpen: false, feedbackOpen: true, feedbackReport: null })}>
-            <MessageSquarePlus size={13} />
-            {t('Report a bug or suggest an idea')}
-          </button>
-        </footer>
+        <button className="welcome-news" onClick={() => useWindows.setState({ welcomeOpen: false, aboutOpen: true })}>
+          <Sparkles size={13} />
+          {t('What is new')}
+          <span>{VERSION}</span>
+        </button>
       </div>
-    </div>
+      {lost.length > 0 && (
+        <div className="welcome-recent welcome-recover">
+          <h3>
+            <TriangleAlert size={14} />
+            {t('Unsaved work from a window that closed unexpectedly')}
+          </h3>
+          <div className="welcome-recover-list">
+            {lost.map((kept) => (
+              <div key={kept.session} className="welcome-recover-row">
+                <button title={t('Open it as an unsaved drawing')} onClick={() => bringBack(kept)}>
+                  <History size={14} />
+                  <span>{kept.fileName ?? kept.name}</span>
+                  <span className="faint">{new Date(kept.changed).toLocaleString(language())}</span>
+                </button>
+                <IconButton title={t('Throw this unsaved work away')} onClick={() => throwAway(kept)}>
+                  <X size={12} />
+                </IconButton>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="welcome-choices">
+        <Choice
+          icon={FilePlus}
+          title={t('New drawing')}
+          note={t('Start from an empty page')}
+          onClick={() => {
+            close()
+            newDocument()
+          }}
+        />
+        <Choice icon={FolderOpen} title={t('Open a drawing…')} note={t('Carry on with a file from this computer')} onClick={openFile} />
+        <Choice icon={LayoutTemplate} title={t('Start with an example')} note={t('A flat, a house or an office, to explore and take apart')} onClick={() => setExamples(!examples)} />
+      </div>
+      {examples && (
+        <div className="welcome-recent welcome-examples">
+          <h3>{t('Examples')}</h3>
+          {EXAMPLES.map(([which, Icon, name, note]) => (
+            <button key={which} onClick={() => openExample(which)}>
+              <Icon size={14} />
+              <span>{t(name)}</span>
+              <span className="faint">{t(note)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {recent.length > 0 && (
+        <div className="welcome-recent">
+          <h3>{t('Recent drawings')}</h3>
+          {recent.map((file) => (
+            <button key={file.path} title={file.path} onClick={() => openRecent(file.path)}>
+              <FileText size={14} />
+              <span>{file.name}</span>
+              <span className="faint">{file.path}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {/* Taken from the computer at the first start; here to be seen, and put right if the guess was wrong. */}
+      <div className="welcome-settings">
+        <label>
+          <span>{t('Language')}</span>
+          <Select value={chosenLanguage} onChange={(language) => setPrefs({ language })} options={[{ value: 'auto', label: t('Same as the system') }, ...LANGUAGES.map(([code, name]) => ({ value: code, label: name }))]} />
+        </label>
+        <label>
+          <span>{t('Unit')}</span>
+          <Select value={chosenUnit} onChange={(unit) => setPrefs({ unit: unit as typeof chosenUnit })} options={UNITS.map(([code, name]) => ({ value: code, label: t(name) }))} />
+        </label>
+      </div>
+      <footer>
+        <label>
+          <input type="checkbox" checked={show} onChange={(e) => setPrefs({ showWelcome: e.target.checked })} />
+          {t('Show this window when the app starts')}
+        </label>
+        <button className="text-button welcome-feedback" onClick={() => useWindows.setState({ welcomeOpen: false, feedbackOpen: true, feedbackReport: null })}>
+          <MessageSquarePlus size={13} />
+          {t('Report a bug or suggest an idea')}
+        </button>
+      </footer>
+    </Modal>
   )
 }

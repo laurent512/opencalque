@@ -71,6 +71,40 @@ describe('stretching a door or a window by its ends', () => {
   })
 })
 
+describe('an object an extension describes as data, its ends free', () => {
+  const strip = declarativeExtension({
+    format: 'opencalque-extension',
+    formatVersion: 1,
+    id: 'test.strip',
+    name: 'Strip',
+    version: '1.0.0',
+    objects: [
+      {
+        kind: 'test.strip',
+        label: 'Strip',
+        params: [{ key: 'length', label: 'Length', type: 'number', default: 1000, unit: 'length' }],
+        size: { x: 'length', free: true },
+        draw: [{ path: [[0, 0], ['length', 0]] }],
+      },
+    ],
+  })
+  const withStrip = new Registry().use(strip)
+  const node = { ...opening('test.strip'), props: {} }
+  const pull = (n: NodeOf<'parametric'>, index: number, p: { x: number; y: number }) => ({ ...n, ...kindOf(n).moveHandle!(n, index, p, withStrip) }) as NodeOf<'parametric'>
+
+  it('turns about its start when its end is dragged off its axis', () => {
+    const after = pull(node, 1, { x: 1000, y: 1000 })
+    expect(after).toMatchObject({ x: 1000, y: 0, rotation: 90, props: { length: 1000 } })
+  })
+
+  it('turns about its end when its start is dragged, the end staying put', () => {
+    const end = kindOf(node).handles!(node, withStrip)[1]
+    const after = pull(node, 0, { x: 2000, y: -1000 })
+    expect(after).toMatchObject({ x: 2000, y: -1000, rotation: 90 })
+    near(kindOf(after).handles!(after, withStrip)[1], end)
+  })
+})
+
 describe('resizing a stair as a box', () => {
   const stair = (kind: string, props: Record<string, unknown>, extra: Partial<NodeOf<'parametric'>> = {}): NodeOf<'parametric'> => ({ id: 's', type: 'parametric', parent: 'page_1', order: 'a0', kind, props, x: 1000, y: 5000, rotation: 0, ...extra }) as NodeOf<'parametric'>
   const frame = (node: NodeOf<'parametric'>) => resizeFrame(node, registry)!

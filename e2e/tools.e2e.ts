@@ -128,7 +128,7 @@ test('draws a rectangle by dragging and an ellipse by two clicks', async ({ page
   await page.keyboard.press('r')
   await drag(page, at(0, 0), at(2000, 1000))
   await page.keyboard.press('o')
-  // Under it: further right, a narrow canvas has the view bar standing against its edge.
+  // Under it.
   await click(page, at(0, 1500))
   await click(page, at(2000, 2500))
   const nodes = await saved(page)

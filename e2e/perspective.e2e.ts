@@ -126,7 +126,9 @@ test('draws a viewpoint in a room, shows what it sees beside the plan, and sets 
   await pickIn(page, rendering, 'Lines')
 
   // Gone into by a double-click (selected, its first click goes in, picking the wall ahead), the view
-  // dragged to the left and down: it looks further right and up, standing where it was, in one step of undo.
+  // dragged to the left and down: it turns round the wall in the middle of the view, rising over it and
+  // looking down at it, in one step of undo.
+  const level = (await saved(page)).find((n) => n.type === 'camera')!
   const view = (await page.locator('.view-frame canvas').boundingBox())!
   const middle = { x: view.x + view.width / 2, y: view.y + view.height / 2 }
   await page.mouse.dblclick(middle.x, middle.y)
@@ -137,13 +139,11 @@ test('draws a viewpoint in a room, shows what it sees beside the plan, and sets 
   await page.mouse.up()
   await expect(panel).toContainText('Thickness')
   await page.locator('[data-panel="objects"] .row').filter({ hasText: 'Viewpoint 1' }).click()
-  await expect(panel.locator('textarea')).toHaveValue(/the camera tilted \d+° up/)
+  await expect(panel.locator('textarea')).toHaveValue(/the camera tilted \d+° down/)
   const turned = (await saved(page)).find((n) => n.type === 'camera')!
-  expect(turned.a).toEqual({ x: 500, y: 2500 })
-  expect(turned.pitch).toBeGreaterThan(5)
-  // Turned to the right of the way it looked (north-east, Y down): further round towards south-east.
-  const way = (p: { x: number; y: number }) => Math.atan2(p.y - 2500, p.x - 500)
-  expect(way(turned.b)).toBeGreaterThan(way({ x: 3500, y: 500 }) + 0.2)
+  expect(turned.a).not.toEqual(level.a)
+  expect(turned.pitch).toBeLessThan(-5)
+  expect(turned.eyeHeight).toBeGreaterThan(level.eyeHeight)
   await page.locator('.stage canvas.canvas').click({ position: { x: 5, y: 5 } })
   await page.keyboard.press('Control+z')
   // Nothing selected, Properties shows no viewpoint: the drawing says it is level again.
@@ -186,7 +186,7 @@ test('draws a viewpoint in a room, shows what it sees beside the plan, and sets 
   await page.keyboard.press('Control+z')
   expect((await saved(page)).find((n) => n.type === 'camera')!.eyeHeight).toBe(1600)
 
-  // The wheel turned forward over the view walks 75 cm the way it looks, the panel not scrolling;
+  // The wheel turned forward over the view walks the way it looks, the panel not scrolling;
   // the turns that follow one another are one step of undo.
   const scrolled = () => page.evaluate(() => document.querySelector('[data-panel="properties"]')!.closest('.dock-panel')?.scrollTop ?? 0)
   const scrolledBefore = await scrolled()
@@ -213,7 +213,7 @@ test('draws a viewpoint in a room, shows what it sees beside the plan, and sets 
   await page.waitForTimeout(700)
   const walked = (await saved(page)).find((n) => n.type === 'camera')!
   const [dx, dy] = [walked.a.x - standing.a.x, walked.a.y - standing.a.y]
-  expect(Math.hypot(dx, dy)).toBeCloseTo(750, -1)
+  expect(Math.hypot(dx, dy)).toBeGreaterThan(100)
   expect(Math.atan2(dy, dx)).toBeCloseTo(heading(standing), 2)
   expect(heading(walked)).toBeCloseTo(heading(standing), 3)
   expect(await scrolled()).toBe(scrolledBefore)

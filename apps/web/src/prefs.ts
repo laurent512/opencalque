@@ -41,6 +41,8 @@ export interface Prefs {
   ortho: boolean
   /** What is moved lines up with what is on other sheets too, not only on its own (`lineUp`). */
   alignAcrossSheets: boolean
+  /** The pointer holds to the other levels drawn faint under the level shown, as to what is on it (`surroundings`, `ofOtherLevel`). */
+  snapToOtherLevels: boolean
   /** Show how far the one object selected stands from the walls around it, as dimensions to type into. */
   showClearances: boolean
   /** Put a room, with its name and area, in each space walls close as they are drawn (`roomsAfterEdit`). */
@@ -151,6 +153,7 @@ const DEFAULTS: Prefs = {
   snapsOff: [],
   ortho: false,
   alignAcrossSheets: false,
+  snapToOtherLevels: true,
   showClearances: true,
   autoRooms: true,
   perfMonitor: false,

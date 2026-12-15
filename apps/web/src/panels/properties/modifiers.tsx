@@ -1,13 +1,16 @@
-import { type Node, layersOf, modifierKind, modifierKinds, modifierParams, resolveColor, type Modifier } from '@opencalque/core'
-import { ArrowDown, ArrowUp, Eye, EyeOff, Trash2 } from 'lucide-react'
+import { type Document, type Node, type NodeOf, layersOf, levelModifier, levelsModifier, levelsOn, lookedAt, modifierKind, modifierKinds, modifierParams, pageOf, resolveColor, type Modifier } from '@opencalque/core'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, Eye, EyeOff, GripVertical, Trash2 } from 'lucide-react'
 import { addModifier } from '../../actions'
 import { msg, t } from '../../i18n'
 import { registry, useExtensions } from '../../extensions'
 import { apply, useStore } from '../../store'
 import { LayerMark } from '../../LayerChoice'
-import { Field, FieldPair, IconButton, Section, YesNo } from '../../ui'
+import { Field, FieldPair, IconButton, labelOf, Section, YesNo } from '../../ui'
 import { Select } from '../../Select'
 import { nameOf } from '../../FillChoice'
+import { useRowDrag, type Drop } from '../../rowDrag'
+import { CurrentLevelVisibility, OtherLevelsVisibility } from './building'
 
 /* The Modifiers section: the modifiers of the selected object, in order, each with its parameters. */
 
@@ -27,7 +30,63 @@ export const MODIFIER_TEXTS = [
   msg('Step down'),
   msg('Layers'),
   msg('Shows or hides layers in this view only; the others are shown as on the plan.'),
+  msg('Visibility of the current level'),
+  msg('What this view shows of the level it stands on: which elements, its ceilings and roofs, its plan laid on its floor.'),
+  msg('Visibility of other levels'),
+  msg('Which other levels of the building this view shows, solid or seen through, what they show of what they hold, and how far apart.'),
 ]
+
+/** What a view on a page without levels calls what it shows of its plan; an elevation, of the levels it shows. */
+const VISIBILITY = msg('Visibility')
+const LEVELS_SHOWN = msg('Visibility of levels')
+
+/** What a modifier is called on `node`: the Visibility of a 3D view of a plan with no levels has no other level to tell it from, an elevation no level it stands on. */
+function modifierLabel(doc: Document, node: Node, type: string, label: string): string {
+  if (type === levelModifier.type && levelsSeen(doc, node).length === 0) return t(VISIBILITY)
+  if (type === levelsModifier.type && node.type === 'elevation') return t(LEVELS_SHOWN)
+  return t(label)
+}
+
+/** Which view modifiers `node` can be given: Visibility of the current level to a 3D view, of the levels to a view of a building that has some; Layers to any view. */
+function offered(doc: Document, node: Node, type: string): boolean {
+  if (!isView(node)) return false
+  if (type === levelModifier.type) return node.type === 'camera'
+  if (type === levelsModifier.type) return node.type !== 'planview' && levelsSeen(doc, node).length > 0
+  return true
+}
+
+/** The levels of the building a view looks at, the highest first: none when its page has none. */
+function levelsSeen(doc: Document, view: Node): NodeOf<'level'>[] {
+  if (view.type !== 'elevation' && view.type !== 'camera') return []
+  const looked = lookedAt(doc, view)
+  const page = looked ? pageOf(doc, looked) : undefined
+  return page?.type === 'page' ? [...levelsOn(doc, page.id)].reverse() : []
+}
+
+/** The levels of a view (a Levels modifier), each with the eye of whether the view shows it; only those hidden are stored. */
+function ViewLevels({ node, modifier, change }: { node: Node; modifier: Modifier; change: (patch: Partial<Modifier>) => void }) {
+  const doc = useStore((s) => s.doc)
+  const set = (modifier.params?.levels ?? {}) as Record<string, unknown>
+  return (
+    <div className="view-layers">
+      {levelsSeen(doc, node).map((level) => {
+        const shown = set[level.id] !== false
+        const toggle = () => {
+          const { [level.id]: _, ...rest } = set
+          change({ params: { ...modifier.params, levels: shown ? { ...rest, [level.id]: false } : rest } })
+        }
+        return (
+          <div key={level.id} className={`field view-layer${shown ? '' : ' off'}`}>
+            <span>{labelOf(doc, level)}</span>
+            <IconButton title={shown ? t('Hide in this view') : t('Show in this view')} onClick={toggle}>
+              {shown ? <Eye size={13} /> : <EyeOff size={13} />}
+            </IconButton>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 
 /** What is a view of the plan, which a Layers modifier can be given. */
 export const isView = (node: Node): boolean => node.type === 'elevation' || node.type === 'camera' || node.type === 'planview'
@@ -67,15 +126,45 @@ function ViewLayers({ modifier, change }: { modifier: Modifier; change: (patch: 
 
 /**
  * The modifiers of the selected object: changes to how it is drawn that leave the object itself
- * alone. They apply from the top of the list down, each to the result of the one above.
+ * alone. They apply from the top of the list down, each to the result of the one above. Each folds
+ * under its name, one open at a time (the owner's choice): the first, until another is opened; one
+ * just added opens.
  */
 export function ModifierStack({ node }: { node: Node }) {
   // Read so the kinds on offer follow extensions being installed or removed.
   useExtensions((s) => s.version)
+  const doc = useStore((s) => s.doc)
   const list = node.modifiers ?? []
+  // Which one is open, for the object it was opened on: another object selected opens its first.
+  const [opened, setOpened] = useState<{ node: string; index: number | null }>({ node: node.id, index: 0 })
+  const open = opened.node === node.id ? opened.index : 0
+  const openAt = (index: number | null) => setOpened({ node: node.id, index })
+  // One added to the same object opens: the first whose kind is not where it was (a view's go at the head of the list), else the last.
+  const types = list.map((m) => m.type)
+  const was = useRef({ node: node.id, types })
+  useEffect(() => {
+    const before = was.current
+    if (before.node === node.id && types.length > before.types.length) {
+      const added = types.findIndex((type, i) => type !== before.types[i])
+      setOpened({ node: node.id, index: added < 0 ? types.length - 1 : added })
+    }
+    was.current = { node: node.id, types }
+  })
   const set = (next: Modifier[]) => apply([{ op: 'update_node', id: node.id, patch: { modifiers: next.length > 0 ? next : null } }])
   const change = (index: number, patch: Partial<Modifier>) => set(list.map((m, i) => (i === index ? { ...m, ...patch } : m)))
-  const swap = (a: number, b: number) => set(list.map((m, i) => (i === a ? list[b] : i === b ? list[a] : m)))
+  /** The `from`-th put at `place` (counted in the list as it is), the open one going with it where it was moved. */
+  const move = (from: number, place: number) => {
+    const to = place > from ? place - 1 : place
+    if (to === from) return
+    const next = list.filter((_, i) => i !== from)
+    next.splice(to, 0, list[from])
+    set(next)
+    if (open !== null) openAt(open === from ? to : open > from && open <= to ? open - 1 : open < from && open >= to ? open + 1 : open)
+  }
+  const remove = (index: number) => {
+    set(list.filter((_, i) => i !== index))
+    if (open !== null && index <= open) openAt(index === open ? null : open - 1)
+  }
   return (
     <Section
       title={t('Modifiers')}
@@ -87,8 +176,9 @@ export function ModifierStack({ node }: { node: Node }) {
           placeholder={t('Add…')}
           onChange={addModifier}
           options={modifierKinds(registry)
-            .filter((kind) => (kind.views ? isView(node) && !list.some((m) => m.type === kind.type) : true))
-            .map((kind) => ({ value: kind.type, label: t(kind.label), title: kind.description && t(kind.description) }))}
+            // One of each of a view's to a view, and only those it can use; not for a plan view the levels (it is of one plan).
+            .filter((kind) => (kind.views ? offered(doc, node, kind.type) && !list.some((m) => m.type === kind.type) : true))
+            .map((kind) => ({ value: kind.type, label: modifierLabel(doc, node, kind.type, kind.label), title: kind.description && t(kind.description) }))}
         />
       }
     >
@@ -97,62 +187,114 @@ export function ModifierStack({ node }: { node: Node }) {
         const params = kind ? modifierParams(kind, modifier.params) : {}
         const frame = modifier.frame ?? { x: 0, y: 0 }
         const on = modifier.enabled !== false
+        const unfolded = open === index
+        const label = kind ? modifierLabel(doc, node, kind.type, kind.label) : modifier.type
         return (
-          <div key={index} className={`modifier${on ? '' : ' off'}`}>
-            <div className="field">
-              <strong title={kind?.description && t(kind.description)}>{kind ? t(kind.label) : modifier.type}</strong>
+          <ModifierRow key={index} list={`modifiers:${node.id}`} index={index} count={list.length} move={move} className={`modifier${on ? '' : ' off'}${unfolded ? ' open' : ''}`}>
+            <div className="field modifier-head">
+              {/* Where it is taken to drag it, on the left as in Structure; its name drags it as well. Kept in its place with one modifier alone, so names line up. */}
+              <div className={`modifier-grip${list.length > 1 ? '' : ' alone'}`} title={t('Drag to move it')} aria-hidden>
+                <GripVertical size={13} />
+              </div>
+              {/* On one line, cut short with "…" when the panel is narrow (the owner's choice): its whole name in its tip. */}
+              <button type="button" className="modifier-fold" aria-expanded={unfolded} title={[label, kind?.description && t(kind.description)].filter(Boolean).join(' · ')} onClick={() => openAt(unfolded ? null : index)}>
+                <span className="modifier-name">{label}</span>
+              </button>
               <IconButton title={on ? t('Switch off') : t('Switch on')} onClick={() => change(index, { enabled: !on })}>
                 {on ? <Eye size={13} /> : <EyeOff size={13} />}
               </IconButton>
-              {/* A view's layers are read before anything is drawn, wherever they are in the list. */}
-              <IconButton title={t('Move up')} onClick={() => swap(index, index - 1)} disabled={index === 0 || !!kind?.views}>
-                <ArrowUp size={13} />
-              </IconButton>
-              <IconButton title={t('Move down')} onClick={() => swap(index, index + 1)} disabled={index === list.length - 1 || !!kind?.views}>
-                <ArrowDown size={13} />
-              </IconButton>
-              <IconButton title={t('Remove')} onClick={() => set(list.filter((_, i) => i !== index))}>
+              <IconButton title={t('Remove')} onClick={() => remove(index)}>
                 <Trash2 size={13} />
               </IconButton>
+              {/* The arrow that folds it, on the right (the owner's choice); the name folds it too, for the keyboard. */}
+              <button type="button" className="modifier-arrow" tabIndex={-1} aria-hidden onClick={() => openAt(unfolded ? null : index)}>
+                <ChevronDown size={12} className="icon-bold" />
+              </button>
             </div>
-            {!kind && <p className="hint">{t('This kind of modifier is not installed, so it is skipped. It stays in the drawing.')}</p>}
-            {kind?.views && <ViewLayers modifier={modifier} change={(patch) => change(index, patch)} />}
-            {kind && !kind.views && (
-              <>
-                <FieldPair label={t('X, Y')}>
-                  <Field label={t('X')} numeric length value={frame.x} onCommit={(x) => change(index, { frame: { ...frame, x } })} />
-                  <Field label={t('Y')} numeric length value={frame.y} onCommit={(y) => change(index, { frame: { ...frame, y } })} />
-                </FieldPair>
-                {kind.params.map((p) =>
-                  p.type === 'number' ? (
-                    <Field
-                      key={p.key}
-                      label={t(p.label)}
-                      numeric
-                      length={p.unit === 'length'}
-                      suffix={p.unit === 'angle' ? '°' : undefined}
-                      min={p.unit === 'length' ? 1 : undefined}
-                      value={params[p.key]}
-                      onCommit={(value) => change(index, { params: { ...modifier.params, [p.key]: value } })}
-                    />
-                  ) : p.options ? (
-                    <label key={p.key} className="field">
-                      <span>{t(p.label)}</span>
-                      <Select value={String(params[p.key])} onChange={(chosen) => change(index, { params: { ...modifier.params, [p.key]: chosen } })} options={p.options.map((option) => ({ value: option, label: p.key === 'pattern' && modifier.type === 'hatch' ? nameOf(option) : t(option) }))} />
-                    </label>
-                  ) : p.type === 'boolean' ? (
-                    <div key={p.key} className="field">
-                      <span>{t(p.label)}</span>
-                      <YesNo value={params[p.key] === true} label={t(p.label)} onChange={(on) => change(index, { params: { ...modifier.params, [p.key]: on } })} />
-                    </div>
-                  ) : null,
+            {/* Slid open and shut (`grid-template-rows`); shut, nothing in it can be reached. */}
+            <div className="modifier-body" inert={!unfolded}>
+              <div>
+                {!kind && <p className="hint">{t('This kind of modifier is not installed, so it is skipped. It stays in the drawing.')}</p>}
+                {kind?.type === levelModifier.type && node.type === 'camera' && <CurrentLevelVisibility camera={node} modifier={modifier} index={index} />}
+                {kind?.type === levelsModifier.type && (node.type === 'camera' ? <OtherLevelsVisibility camera={node} modifier={modifier} index={index} /> : <ViewLevels node={node} modifier={modifier} change={(patch) => change(index, patch)} />)}
+                {kind?.views && kind.type !== levelsModifier.type && kind.type !== levelModifier.type && <ViewLayers modifier={modifier} change={(patch) => change(index, patch)} />}
+                {kind && !kind.views && (
+                  <>
+                    <FieldPair label={t('X, Y')}>
+                      <Field label={t('X')} numeric length value={frame.x} onCommit={(x) => change(index, { frame: { ...frame, x } })} />
+                      <Field label={t('Y')} numeric length value={frame.y} onCommit={(y) => change(index, { frame: { ...frame, y } })} />
+                    </FieldPair>
+                    {kind.params.map((p) =>
+                      p.type === 'number' ? (
+                        <Field
+                          key={p.key}
+                          label={t(p.label)}
+                          numeric
+                          length={p.unit === 'length'}
+                          suffix={p.unit === 'angle' ? '°' : undefined}
+                          min={p.unit === 'length' ? 1 : undefined}
+                          value={params[p.key]}
+                          onCommit={(value) => change(index, { params: { ...modifier.params, [p.key]: value } })}
+                        />
+                      ) : p.options ? (
+                        <label key={p.key} className="field">
+                          <span>{t(p.label)}</span>
+                          <Select value={String(params[p.key])} onChange={(chosen) => change(index, { params: { ...modifier.params, [p.key]: chosen } })} options={p.options.map((option) => ({ value: option, label: p.key === 'pattern' && modifier.type === 'hatch' ? nameOf(option) : t(option) }))} />
+                        </label>
+                      ) : p.type === 'boolean' ? (
+                        <div key={p.key} className="field">
+                          <span>{t(p.label)}</span>
+                          <YesNo value={params[p.key] === true} label={t(p.label)} onChange={(on) => change(index, { params: { ...modifier.params, [p.key]: on } })} />
+                        </div>
+                      ) : null,
+                    )}
+                  </>
                 )}
-              </>
-            )}
-          </div>
+              </div>
+            </div>
+          </ModifierRow>
         )
       })}
-      {list.length > 1 && <p className="hint">{t('Applied from the top down: each works on the result of the one above it.')}</p>}
+      {list.length > 1 && <p className="hint">{t('Applied from the top down: each works on the result of the one above it. Drag one by its name to change the order.')}</p>}
     </Section>
   )
 }
+
+/**
+ * A modifier in the list, dragged by its name to another place as the rows of Structure are
+ * (`useRowDrag`), and only while pressed on its name, so that its fields stay to type and pick in:
+ * dropped on its upper half, it goes before it, on its lower half after it. Every one of them, a
+ * view's own (layers, levels) too (the owner's choice), though those are read before anything is
+ * drawn wherever they are.
+ */
+function ModifierRow({ list, index, count, move, className, children }: { list: string; index: number; count: number; move: (from: number, place: number) => void; className: string; children: ReactNode }) {
+  const [held, setHeld] = useState(false)
+  const placeOf = (where: Drop) => (where === 'above' ? index : index + 1)
+  const { drop, lifted, handlers } = useRowDrag({
+    list,
+    id: String(index),
+    draggable: held,
+    take: () => [String(index)],
+    place: ([from], where) => move(Number(from), placeOf(where)),
+    // Next to where it is, it would stay.
+    still: ([from], where) => {
+      const place = placeOf(where)
+      return place === Number(from) || place === Number(from) + 1 || place > count
+    },
+  })
+  return (
+    <div
+      className={`${className}${lifted ? ' dragged' : ''}${drop ? ` drop-${drop}` : ''}`}
+      {...handlers}
+      onPointerDown={(e) => setHeld(count > 1 && !!(e.target as Element).closest('.modifier-head'))}
+      onPointerUp={() => setHeld(false)}
+      onDragEnd={() => {
+        handlers.onDragEnd()
+        setHeld(false)
+      }}
+    >
+      {children}
+    </div>
+  )
+}
+

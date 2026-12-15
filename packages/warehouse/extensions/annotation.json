@@ -19,7 +19,9 @@
       "Length": "Longueur",
       "Divisions": "Divisions",
       "Level": "Niveau",
-      "Text size": "Taille du texte"
+      "Text size": "Taille du texte",
+      "orientation compass": "nord orientation boussole",
+      "elevation height datum": "niveau altitude cote"
     },
     "es": {
       "Plan annotations": "Anotaciones de plano",
@@ -33,7 +35,9 @@
       "Length": "Longitud",
       "Divisions": "Divisiones",
       "Level": "Nivel",
-      "Text size": "Tamaño del texto"
+      "Text size": "Tamaño del texto",
+      "orientation compass": "norte orientación brújula",
+      "elevation height datum": "nivel cota altura"
     },
     "de": {
       "Plan annotations": "Planbeschriftung",
@@ -47,7 +51,9 @@
       "Length": "Länge",
       "Divisions": "Teilungen",
       "Level": "Höhe",
-      "Text size": "Textgröße"
+      "Text size": "Textgröße",
+      "orientation compass": "nord nordpfeil",
+      "elevation height datum": "höhe kote"
     },
     "zh": {
       "Plan annotations": "平面图标注",
@@ -61,7 +67,9 @@
       "Length": "长度",
       "Divisions": "分段数",
       "Level": "标高",
-      "Text size": "文字大小"
+      "Text size": "文字大小",
+      "orientation compass": "指北针 北",
+      "elevation height datum": "标高"
     },
     "ja": {
       "Plan annotations": "図面記号",
@@ -75,7 +83,9 @@
       "Length": "長さ",
       "Divisions": "分割数",
       "Level": "レベル",
-      "Text size": "文字サイズ"
+      "Text size": "文字サイズ",
+      "orientation compass": "方位 北",
+      "elevation height datum": "レベル 高さ"
     },
     "ko": {
       "Plan annotations": "도면 기호",
@@ -89,7 +99,9 @@
       "Length": "길이",
       "Divisions": "눈금 수",
       "Level": "레벨",
-      "Text size": "글자 크기"
+      "Text size": "글자 크기",
+      "orientation compass": "방위 북",
+      "elevation height datum": "레벨 높이"
     },
     "tr": {
       "Plan annotations": "Plan açıklamaları",
@@ -103,7 +115,9 @@
       "Length": "Uzunluk",
       "Divisions": "Bölmeler",
       "Level": "Kot",
-      "Text size": "Metin boyutu"
+      "Text size": "Metin boyutu",
+      "orientation compass": "kuzey pusula",
+      "elevation height datum": "kot seviye"
     }
   },
   "objects": [
@@ -111,6 +125,7 @@
       "kind": "note.north",
       "category": "annotation",
       "label": "North arrow",
+      "keywords": "orientation compass",
       "params": [{ "key": "size", "label": "Size", "type": "number", "default": 800, "unit": "length" }],
       "draw": [
         { "ellipse": { "cx": 0, "cy": 0, "rx": "size / 2", "ry": "size / 2" } },
@@ -149,6 +164,7 @@
       "kind": "note.level",
       "category": "annotation",
       "label": "Level marker",
+      "keywords": "elevation height datum",
       "params": [
         { "key": "level", "label": "Level", "type": "string", "default": "+0.00" },
         { "key": "size", "label": "Size", "type": "number", "default": 200, "unit": "length" }
@@ -163,6 +179,7 @@
       "kind": "note.level.plan",
       "category": "annotation",
       "label": "Level marker, plan",
+      "keywords": "elevation height datum",
       "description": "The height of the floor where it is put, as plans write it.",
       "params": [
         { "key": "level", "label": "Level", "type": "string", "default": "+0.00" },

@@ -46,9 +46,14 @@ const FINISHES: Record<NonNullable<Solid['finish']>, { shaded: number; ink: numb
   metal: { shaded: 0xc4c8cc, ink: 0xdedede },
 }
 
-/** How near and how far the eye sees, in mm. */
+/** How near and how far the eye sees, in mm: further, as far as what it is given reaches (`render`). */
+/** How long `makePieces` holds the page at most before letting the browser draw, in ms. */
+const SLICE = 12
+
 const NEAR = 100
 const FAR = 200000
+/** How many layers of faces of a level seen through are drawn behind its nearest: its walls, inside and out, and what stands in its rooms. */
+const PEELS = 6
 
 const EDGES = /* glsl */ `
   uniform sampler2D normals;
@@ -66,8 +71,17 @@ const EDGES = /* glsl */ `
   uniform sampler2D mask;
   uniform bool marked;
   uniform vec3 accent;
+  // How strongly what is selected is tinted: 0, only outlined.
+  uniform float tint;
   // In lines, a sun's shade, drawn over white into the shaded picture.
   uniform bool shadowed;
+  // Drawn over the picture of the solid levels: a level seen through, where its faces are nearest
+  // (white in layer, a line's width round them too, so that its outline is drawn), as opaque as fade.
+  uniform sampler2D layer;
+  uniform bool layered;
+  uniform float fade;
+  // A layer of faces of a level seen through, behind its nearest (PEELS): its lines alone, as opaque as fade.
+  uniform bool lining;
   varying vec2 vUv;
 
   // 1/z is what is linear across a flat surface on the picture: its second difference is 0 there.
@@ -87,8 +101,16 @@ const EDGES = /* glsl */ `
     vec2 oy = vec2(0.0, texel.y * (spread + 1.0));
     float around = texture2D(mask, vUv - ox).r + texture2D(mask, vUv + ox).r + texture2D(mask, vUv - oy).r + texture2D(mask, vUv + oy).r;
     float rim = m > 0.5 ? step(around, 3.5) : step(0.5, around);
-    vec3 tinted = mix(colour, accent, 0.28 * m);
+    vec3 tinted = mix(colour, accent, tint * m);
     return vec4(mix(tinted, accent, rim), 1.0);
+  }
+
+  vec4 seenThrough(vec4 colour) {
+    if (!layered) return colour;
+    vec2 ox = vec2(texel.x * spread, 0.0);
+    vec2 oy = vec2(0.0, texel.y * spread);
+    float m = max(texture2D(layer, vUv).r, max(max(texture2D(layer, vUv - ox).r, texture2D(layer, vUv + ox).r), max(texture2D(layer, vUv - oy).r, texture2D(layer, vUv + oy).r)));
+    return vec4(colour.rgb, m * fade);
   }
 
   void main() {
@@ -97,7 +119,7 @@ const EDGES = /* glsl */ `
       // A depth map: near is white, as depth models expect.
       float z = c > 0.0 ? 1.0 / c : far;
       float v = 1.0 - clamp(z / reach, 0.0, 1.0);
-      gl_FragColor = chosen(vec3(v));
+      gl_FragColor = seenThrough(chosen(vec3(v)));
       return;
     }
     vec2 dx = vec2(texel.x * spread, 0.0);
@@ -118,12 +140,48 @@ const EDGES = /* glsl */ `
     // A step of 1% in how far things are is a line: the glass of a window 10 cm behind the face of
     // a wall seen from 5 m. Flat surfaces have none, however steeply they are seen.
     float edge = max(smoothstep(0.004, 0.012, jump), smoothstep(0.08, 0.2, turn));
+    if (lining) {
+      gl_FragColor = vec4(look == 1 ? vec3(0.25) : vec3(0.0), edge * fade);
+      return;
+    }
     // What the objects' own drawings put on their faces, over white or the shaded picture; both
     // are in linear light, made sRGB here as the screen shows it.
     vec3 light = look == 1 || shadowed ? texture2D(shaded, vUv).rgb : vec3(1.0);
     vec3 base = pow(light * texture2D(inks, vUv).rgb, vec3(1.0 / 2.2));
     vec3 ink = look == 1 ? vec3(0.25) : vec3(0.0);
-    gl_FragColor = chosen(mix(base, ink, edge));
+    gl_FragColor = seenThrough(chosen(mix(base, ink, edge)));
+  }
+`
+
+/**
+ * A layer of the faces of a level seen through: those past the layer drawn before (`before`, its
+ * depth), and short of the solid levels (`solid`), which hide it; which way they face, as the first
+ * pass draws it, so that their lines are found the same way.
+ */
+const PEEL_VERTEX = /* glsl */ `
+  varying vec3 vNormal;
+  void main() {
+    vNormal = normalMatrix * normal;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`
+const PEEL = /* glsl */ `
+  uniform sampler2D before;
+  uniform sampler2D solid;
+  uniform vec2 texel;
+  uniform float near;
+  uniform float far;
+  varying vec3 vNormal;
+  float distanceOf(float d) { return near * far / (far - d * (far - near)); }
+  void main() {
+    vec2 uv = gl_FragCoord.xy * texel;
+    float z = distanceOf(gl_FragCoord.z);
+    // Past the face drawn before by more than the depth can tell apart: not that face again.
+    if (z <= distanceOf(texture2D(before, uv).x) + 5.0 + z * 0.0002) discard;
+    float s = texture2D(solid, uv).x;
+    if (s < 1.0 && z >= distanceOf(s)) discard;
+    vec3 n = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
+    gl_FragColor = vec4(n * 0.5 + 0.5, 1.0);
   }
 `
 
@@ -154,12 +212,57 @@ interface Piece {
   drawings: string[]
   /** The node of the plan it is of: what selecting that node lights in the view. */
   node: string
+  /** Kept made but not drawn: its level left out (`setSolids`'s `hidden`). */
+  hidden: boolean
+  /** How opaque its level is shown, 1 solid (`setSolids`'s `fades`). */
+  fade: number
 }
 
 /** A mesh of the view, with the geometry it is the only one to draw: what `drop` takes out and frees. */
 interface Drawn {
   geometry: THREE.BufferGeometry
   meshes: { scene: THREE.Scene; mesh: THREE.Mesh }[]
+}
+
+/**
+ * A picture laid flat, facing up, `height` mm above the floor, over `rect` of the plan: a level's
+ * plan a 3D view lays flat on its floor (`plans`, `floorSheets`). `node` is what lighting it takes.
+ */
+export interface Sheet {
+  node: string
+  picture: HTMLCanvasElement
+  rect: { x: number; y: number; w: number; h: number }
+  /** What of `rect` it covers, on the plan: the floor of its level (`floorOutlines`). All of it when not given. */
+  shapes?: Vec2[][]
+  height: number
+}
+
+/** A sheet's `shapes` laid flat, facing up, at `height`, each point taking the picture where it is in `rect`; each triangle with its own corners, as `merged` takes them to light it. */
+function sheetGeometry(shapes: Vec2[][], rect: Sheet['rect'], height: number): THREE.BufferGeometry {
+  const positions: number[] = []
+  const uvs: number[] = []
+  for (const shape of shapes) {
+    if (shape.length < 3) continue
+    const triangles = THREE.ShapeUtils.triangulateShape(
+      shape.map((p) => new THREE.Vector2(p.x, p.y)),
+      [],
+    )
+    for (const corners of triangles) {
+      const [a, b, c] = corners.map((i) => shape[i])
+      // Facing up: three.js takes as the front the side its points go round anticlockwise, seen from above.
+      const up = (b.y - a.y) * (c.x - a.x) - (b.x - a.x) * (c.y - a.y) > 0
+      for (const p of up ? [a, b, c] : [a, c, b]) {
+        positions.push(p.x, height, p.y)
+        // The picture's first row (v = 1) towards the plan's smaller Y.
+        uvs.push((p.x - rect.x) / rect.w, 1 - (p.y - rect.y) / rect.h)
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  return geometry
 }
 
 /**
@@ -184,9 +287,16 @@ function merged(parts: { geometry: THREE.BufferGeometry; start: number; count: n
   return geometry
 }
 
-/** Pixels of a painted drawing to a millimetre, and the most it has on a side. */
+/**
+ * Pixels of a painted drawing to a millimetre, and the most it has on a side. At 2048, the floor of
+ * each room was a picture of 3 or 4 million pixels: 163 million for a plan of 30 flats, which the
+ * graphics card took 2 s to receive (6 s for 90 flats), the screen still meanwhile. At 1024 a line
+ * stays 2 pixels wide or more (`INK_SHARE`).
+ */
 const DENSITY = 1
-const LARGEST = 2048
+const LARGEST = 1024
+/** How many pixels of painted drawings are sent to the graphics card in a frame, behind the loader (`upload`). */
+const SENT_A_FRAME = 4_000_000
 /** How thick a line of a drawing is painted, in mm for each pixel of its weight on the plan. */
 const INK_MM = 3
 /**
@@ -270,8 +380,8 @@ function turning(ring: Vec2[]): number {
  * A solid raised from its outline on the plan, in three.js's axes, face by face: its top, its
  * bottom and its sides, each in the group of the material of the drawing it takes (0 for none).
  */
-/** The ground: a square `span` wide round (cx, cy) on the plan, just under the floor, facing up, with `holes` cut out of it. */
-function groundGeometry(cx: number, cy: number, span: number, holes: Vec2[][]): THREE.BufferGeometry {
+/** The ground: a square `span` wide round (cx, cy) on the plan, just under the floor at `at`, facing up, with `holes` cut out of it. */
+function groundGeometry(cx: number, cy: number, span: number, holes: Vec2[][], at = 0): THREE.BufferGeometry {
   const half = span / 2
   const square = [
     { x: cx - half, y: cy - half },
@@ -287,7 +397,7 @@ function groundGeometry(cx: number, cy: number, span: number, holes: Vec2[][]): 
   )
   const positions: number[] = []
   for (const corners of triangles) {
-    const [a, b, c] = corners.map((i) => new THREE.Vector3(all[i].x, -1, all[i].y))
+    const [a, b, c] = corners.map((i) => new THREE.Vector3(all[i].x, at - 1, all[i].y))
     // Facing up: three.js takes as the front the side its points go round anticlockwise.
     const up = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).y > 0
     for (const p of up ? [a, b, c] : [a, c, b]) positions.push(p.x, p.y, p.z)
@@ -417,6 +527,8 @@ export class PerspectiveView {
   private corners: Vec2[] = []
   /** The drawings painted, by what they draw, kept while some object in view draws them. */
   private painted = new Map<string, Painted | null>()
+  /** The pictures already sent to the graphics card (`upload`). */
+  private sent = new WeakSet<THREE.Texture>()
   /**
    * The solids drawn, by what they are: a change of the plan makes again only those it changed, so
    * that the view keeps up with an edit of a large plan.
@@ -426,9 +538,23 @@ export class PerspectiveView {
   private ground: Drawn | null = null
   /** The meshes the pieces are drawn with, a few for all of them (`batch`). */
   private batches: Drawn[] = []
+  /** How opaque each level seen through is shown, the most opaque first: each drawn over the solid ones (`render`). */
+  private layers: number[] = []
+  /** Where the faces of the level seen through being drawn are nearest, white over black. */
+  private layerTarget: THREE.WebGLRenderTarget
+  /**
+   * A level seen through is an X-ray: behind its nearest faces, each layer of them in turn (`PEELS`),
+   * drawn into one of two pictures from the depth of the other, its lines laid over the view; and
+   * how far the solid levels are, which hide them.
+   */
+  private peels: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]
+  private solidTarget: THREE.WebGLRenderTarget
+  private peelMaterial: THREE.ShaderMaterial
   /** The nodes selected, lit in the view, and the mesh of their pieces drawn into the mask (`maskScene`). */
   private selected = new Set<string>()
   private chosen: Drawn | null = null
+  /** The sheets laid in the view (`setSheets`), each with the picture it shows. */
+  private sheets: { node: string; drawn: Drawn; texture: THREE.CanvasTexture; ink: THREE.Material; corners: Vec2[]; height: number }[] = []
   private maskScene = new THREE.Scene()
   private maskTarget: THREE.WebGLRenderTarget
   private black = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide })
@@ -444,8 +570,8 @@ export class PerspectiveView {
   private sky = new THREE.HemisphereLight(0xffffff, 0xb8b4ac, 1.6)
   private sunLight = new THREE.DirectionalLight(0xffffff, 1.4)
   private sun: { towards: Vec2; altitude: number } | null = null
-  /** The box round the solids, and how high they go: what the sun's shade is worked out over. */
-  private box = { minX: -5000, minY: -5000, maxX: 5000, maxY: 5000, top: 3000 }
+  /** The box round the solids, from the ground up to how high they go: what the sun's shade is worked out over. */
+  private box = { minX: -5000, minY: -5000, maxX: 5000, maxY: 5000, bottom: 0, top: 3000 }
   /** In lines, the depth of the nearest faces first, then the shade where they are in it, over white. */
   private depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })
   private shadeOnly = new THREE.ShadowMaterial({ opacity: 0.18, side: THREE.DoubleSide, depthWrite: false, depthFunc: THREE.LessEqualDepth })
@@ -459,6 +585,20 @@ export class PerspectiveView {
     this.shadedTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true, samples: 4 })
     this.inkTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true, samples: 4 })
     this.maskTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true })
+    this.layerTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true })
+    const depthTarget = () => {
+      const depth = new THREE.DepthTexture(1, 1)
+      depth.type = THREE.UnsignedIntType
+      return new THREE.WebGLRenderTarget(1, 1, { depthTexture: depth, depthBuffer: true })
+    }
+    this.peels = [depthTarget(), depthTarget()]
+    this.solidTarget = depthTarget()
+    this.peelMaterial = new THREE.ShaderMaterial({
+      vertexShader: PEEL_VERTEX,
+      fragmentShader: PEEL,
+      side: THREE.DoubleSide,
+      uniforms: { before: { value: null }, solid: { value: this.solidTarget.depthTexture }, texel: { value: new THREE.Vector2(1, 1) }, near: { value: NEAR }, far: { value: FAR } },
+    })
     const material = new THREE.ShaderMaterial({
       vertexShader: QUAD_VERTEX,
       fragmentShader: EDGES,
@@ -475,12 +615,19 @@ export class PerspectiveView {
         reach: { value: 10000 },
         mask: { value: this.maskTarget.texture },
         marked: { value: false },
+        tint: { value: 0.28 },
         shadowed: { value: false },
+        layer: { value: this.layerTarget.texture },
+        layered: { value: false },
+        fade: { value: 1 },
+        lining: { value: false },
         // As the page gives it: the last pass writes its colours as they are, with no conversion from linear light.
         accent: { value: new THREE.Color().setStyle('#2f80ed', THREE.LinearSRGBColorSpace) },
       },
       depthTest: false,
       depthWrite: false,
+      // Blended over what is drawn already: only a level seen through is drawn less than opaque.
+      transparent: true,
     })
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material)
     this.quadScene.add(this.quad)
@@ -520,12 +667,12 @@ export class PerspectiveView {
       this.sky.intensity = sun ? 0.9 : 1.6
       return
     }
-    const { minX, minY, maxX, maxY, top } = this.box
-    const centre = new THREE.Vector3((minX + maxX) / 2, top / 2, (minY + maxY) / 2)
+    const { minX, minY, maxX, maxY, bottom, top } = this.box
+    const centre = new THREE.Vector3((minX + maxX) / 2, (bottom + top) / 2, (minY + maxY) / 2)
     const altitude = (Math.max(sun.altitude, 2) * Math.PI) / 180
     const way = new THREE.Vector3(sun.towards.x * Math.cos(altitude), Math.sin(altitude), sun.towards.y * Math.cos(altitude)).normalize()
     // Round all of it, and as far again as its shade reaches on the ground, up to 30 m.
-    const radius = Math.hypot(maxX - minX, maxY - minY, top) / 2 + Math.min(30000, top / Math.tan(Math.max(altitude, (10 * Math.PI) / 180)))
+    const radius = Math.hypot(maxX - minX, maxY - minY, top - bottom) / 2 + Math.min(30000, (top - bottom) / Math.tan(Math.max(altitude, (10 * Math.PI) / 180)))
     light.position.copy(centre).addScaledVector(way, radius * 2)
     light.target.position.copy(centre)
     light.target.updateMatrixWorld()
@@ -585,7 +732,7 @@ export class PerspectiveView {
     // In the pass of drawings, a slab of a finish is its tone, which every look shows: a black hob reads as one far off.
     const plain = solid.finish ? this.material(`ink ${solid.finish}`, () => new THREE.MeshBasicMaterial({ color: FINISHES[solid.finish!].ink, side: THREE.DoubleSide })) : this.white
     const inks = [plain, ...SLOTS.map((slot) => painted[slot]?.ink ?? plain)]
-    return { geometry, shaded, inks, drawings: Object.values(drawings) as string[], node: solid.node }
+    return { geometry, shaded, inks, drawings: Object.values(drawings) as string[], node: solid.node, hidden: false, fade: 1 }
   }
 
   /** Takes a mesh out of the view and frees its geometry; the materials it used are shared. */
@@ -601,36 +748,53 @@ export class PerspectiveView {
   private batch(): void {
     for (const drawn of this.batches) this.drop(drawn)
     this.batches = []
-    const pieces = [...this.pieces.values()]
+    const all = [...this.pieces.values()].filter((piece) => !piece.hidden)
     const whole = (piece: Piece) => ({ geometry: piece.geometry, start: 0, count: piece.geometry.getAttribute('position').count })
-    const add = (scene: THREE.Scene, material: THREE.Material | null, parts: ReturnType<typeof whole>[]) => {
-      if (parts.length === 0) return
-      const geometry = merged(parts)
-      const mesh = material ? new THREE.Mesh(geometry, material) : new THREE.Mesh(geometry)
-      // In the light of a sun: everything takes shade, and all but glass casts it.
-      if (scene === this.shadedScene) {
-        mesh.receiveShadow = true
-        mesh.castShadow = material !== this.materials.get('shaded glass')
+    // Those of each level seen through apart, at how opaque it is (`layers`), to be drawn over the solid ones.
+    this.layers = [...new Set(all.map((piece) => piece.fade).filter((fade) => fade < 1))].sort((a, b) => b - a)
+    for (const fade of [1, ...this.layers]) {
+      const pieces = all.filter((piece) => piece.fade === fade)
+      const add = (scene: THREE.Scene, material: THREE.Material | null, parts: ReturnType<typeof whole>[]) => {
+        if (parts.length === 0) return
+        const geometry = merged(parts)
+        const mesh = material ? new THREE.Mesh(geometry, material) : new THREE.Mesh(geometry)
+        mesh.userData.fade = fade
+        // In the light of a sun: everything takes shade, and all but glass casts it, and a level seen through.
+        if (scene === this.shadedScene) {
+          mesh.receiveShadow = true
+          mesh.castShadow = fade === 1 && material !== this.materials.get('shaded glass')
+        }
+        scene.add(mesh)
+        this.batches.push({ geometry, meshes: [{ scene, mesh }] })
       }
-      scene.add(mesh)
-      this.batches.push({ geometry, meshes: [{ scene, mesh }] })
+      add(this.scene, null, pieces.map(whole))
+      const shaded = new Map<THREE.Material, ReturnType<typeof whole>[]>()
+      const inks = new Map<THREE.Material, ReturnType<typeof whole>[]>()
+      for (const piece of pieces) {
+        const list = shaded.get(piece.shaded) ?? []
+        list.push(whole(piece))
+        shaded.set(piece.shaded, list)
+        for (const group of piece.geometry.groups) {
+          const material = piece.inks[group.materialIndex ?? 0]
+          const list = inks.get(material) ?? []
+          list.push({ geometry: piece.geometry, start: group.start, count: group.count })
+          inks.set(material, list)
+        }
+      }
+      for (const [material, parts] of shaded) add(this.shadedScene, material, parts)
+      for (const [material, parts] of inks) add(this.inkScene, material, parts)
     }
-    add(this.scene, null, pieces.map(whole))
-    const shaded = new Map<THREE.Material, ReturnType<typeof whole>[]>()
-    const inks = new Map<THREE.Material, ReturnType<typeof whole>[]>()
-    for (const piece of pieces) {
-      const list = shaded.get(piece.shaded) ?? []
-      list.push(whole(piece))
-      shaded.set(piece.shaded, list)
-      for (const group of piece.geometry.groups) {
-        const material = piece.inks[group.materialIndex ?? 0]
-        const list = inks.get(material) ?? []
-        list.push({ geometry: piece.geometry, start: group.start, count: group.count })
-        inks.set(material, list)
+  }
+
+  /** Only the meshes of the solid levels shown, and those of the level seen through at `fade` (`only`: those alone, nothing else). */
+  private showLayer(fade: number | null, only = false): void {
+    for (const scene of [this.scene, this.shadedScene, this.inkScene]) {
+      for (const child of scene.children) {
+        if (!(child instanceof THREE.Mesh)) continue
+        const of = (child.userData.fade as number | undefined) ?? 1
+        child.visible = only ? of === fade : of === 1 || of === fade
       }
     }
-    for (const [material, parts] of shaded) add(this.shadedScene, material, parts)
-    for (const [material, parts] of inks) add(this.inkScene, material, parts)
   }
 
   /**
@@ -659,6 +823,8 @@ export class PerspectiveView {
       waits.push(r.compileAsync(holding([this.normalMaterial, this.black]), this.eye, this.scene))
       r.setRenderTarget(this.maskTarget)
       waits.push(r.compileAsync(holding([this.whiteOver]), this.eye, this.maskScene))
+      r.setRenderTarget(this.peels[0])
+      waits.push(r.compileAsync(holding([this.peelMaterial]), this.eye, this.scene))
       r.setRenderTarget(this.shadedTarget)
       waits.push(r.compileAsync(this.shadedScene, this.eye))
       waits.push(r.compileAsync(holding([this.depthOnly, this.shadeOnly], true), this.eye, this.shadedScene))
@@ -667,6 +833,12 @@ export class PerspectiveView {
       r.setRenderTarget(null)
       waits.push(r.compileAsync(this.quadScene, this.quadCamera))
       await Promise.all(waits)
+      // The last pass drawn once onto the canvas, a few pixels large: drawn first at full size, it
+      // held the graphics card for seconds on Direct3D (6 s for a building of 100 flats, on a
+      // GeForce), and nothing on the screen moved, the loader's cube and its bar included (the
+      // owner's report); drawn small first, then large, it takes milliseconds.
+      r.setSize(8, 8, false)
+      r.render(this.quadScene, this.quadCamera)
     } finally {
       r.setRenderTarget(null)
       plane.dispose()
@@ -674,11 +846,42 @@ export class PerspectiveView {
   }
 
   /**
-   * Lights the nodes `ids` where the view shows them, tinted and outlined in `accent` (a CSS colour);
+   * Sends the drawings painted on the pieces, and the plans laid flat, to the graphics card before
+   * the view is first drawn, a few each frame, so that the screen goes on moving (the loader's cube
+   * and bar). Left to the first drawing, they were all sent at once after the loader had gone, and
+   * the screen stayed blank and still for seconds (the owner's report). `progress` is told the share
+   * sent; `stopped` says when it is no longer wanted. Those sent already are not sent again.
+   */
+  async upload(progress: (share: number) => void, stopped: () => boolean): Promise<void> {
+    const pixels = (texture: THREE.Texture) => {
+      const image = texture.image as { width?: number; height?: number } | null
+      return Math.max(1, (image?.width ?? 1) * (image?.height ?? 1))
+    }
+    const todo = [...[...this.painted.values()].map((painted) => painted?.texture), ...this.sheets.map((sheet) => sheet.texture)].filter((texture): texture is THREE.CanvasTexture => texture !== undefined && !this.sent.has(texture))
+    const total = todo.reduce((sum, texture) => sum + pixels(texture), 0)
+    let [done, frame] = [0, 0]
+    for (const texture of todo) {
+      if (frame >= SENT_A_FRAME) {
+        progress(done / total)
+        await new Promise((go) => requestAnimationFrame(go))
+        if (stopped()) return
+        frame = 0
+      }
+      this.renderer.initTexture(texture)
+      this.sent.add(texture)
+      done += pixels(texture)
+      frame += pixels(texture)
+    }
+    progress(1)
+  }
+
+  /**
+   * Lights the nodes `ids` where the view shows them, tinted (unless not `tinted`) and outlined in `accent` (a CSS colour);
    * none, nothing. The pictures saved and copied are drawn by a view of their own, with none.
    */
-  setSelected(ids: Iterable<string>, accent?: string): void {
+  setSelected(ids: Iterable<string>, accent?: string, tinted = true): void {
     this.selected = new Set(ids)
+    this.quad.material.uniforms.tint.value = tinted ? 0.28 : 0
     if (accent) this.quad.material.uniforms.accent.value.setStyle(accent, THREE.LinearSRGBColorSpace)
     this.light()
   }
@@ -688,7 +891,9 @@ export class PerspectiveView {
     if (this.chosen) this.drop(this.chosen)
     this.chosen = null
     if (this.selected.size === 0) return
-    const parts = [...this.pieces.values()].filter((piece) => this.selected.has(piece.node)).map((piece) => ({ geometry: piece.geometry, start: 0, count: piece.geometry.getAttribute('position').count }))
+    const parts = [...this.pieces.values(), ...this.sheets.map((sheet) => ({ node: sheet.node, geometry: sheet.drawn.geometry, hidden: false }))]
+      .filter((piece) => !piece.hidden && this.selected.has(piece.node))
+      .map((piece) => ({ geometry: piece.geometry, start: 0, count: piece.geometry.getAttribute('position').count }))
     if (parts.length === 0) return
     const geometry = merged(parts)
     const mesh = new THREE.Mesh(geometry, this.whiteOver)
@@ -698,38 +903,35 @@ export class PerspectiveView {
 
   /**
    * Puts the solids of the plan in the view, in place of those it had: those it had already, the
-   * same in every way, are kept as they were made.
+   * same in every way, are kept as they were made. Without `ground`, they stand in white. Those in
+   * `hidden` are not drawn, and kept if they were made: a level left out and shown again is drawn
+   * at once, not made again (the page's 3D). Those in `fades` are seen through, as opaque as it says.
+   * The ground lies at `groundAt` (`groundOf`): under the lowest level shown, not under the one looked from.
    */
-  setSolids(solids: Solid[]): void {
+  setSolids(solids: Solid[], ground = true, hidden?: ReadonlySet<Solid>, fades?: ReadonlyMap<Solid, number>, groundAt = 0): void {
     const pieces = new Map<string, Piece>()
     let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity]
     for (const solid of solids) {
-      // A slab of a finish of its own (a hob's glass, a tap) is its shape and its tone: nothing is painted on it.
-      const drawings: Partial<Record<Slot, string>> = {}
-      if (solid.drawings && !solid.finish) {
-        for (const slot of SLOTS) {
-          const prims = solid.drawings[slot]
-          if (prims && prims.length > 0) drawings[slot] = this.keyOf(prims)
-        }
-      }
-      let same = this.solidKeys.get(solid)
-      if (same === undefined) {
-        const { origin, along, facing, base } = solid.drawings ?? {}
-        same = JSON.stringify([solid.role, solid.finish, solid.outline, solid.holes, solid.upper, solid.bottom, solid.top, origin, along, facing, base, drawings])
-        this.solidKeys.set(solid, same)
-      }
+      const { same, drawings } = this.keyed(solid)
       // Two solids the same in every way are two pieces all the same.
       let key = same
       for (let n = 2; pieces.has(key); n++) key = `${same}#${n}`
       const kept = this.pieces.get(key)
+      const out = hidden?.has(solid) ?? false
+      // One not drawn is made once it is shown: kept, not made beforehand.
+      if (out && !kept) continue
       const piece = kept ?? this.piece(solid, drawings)
       if (kept) this.pieces.delete(key)
       if (!piece) continue
       // The same solid may now be another node's (one replaced by another just like it).
       piece.node = solid.node
+      piece.hidden = out
+      piece.fade = fades?.get(solid) ?? 1
       pieces.set(key, piece)
+      if (piece.hidden) continue
       for (const p of solid.outline) [minX, minY, maxX, maxY] = [Math.min(minX, p.x), Math.min(minY, p.y), Math.max(maxX, p.x), Math.max(maxY, p.y)]
     }
+    const shown = hidden && hidden.size > 0 ? solids.filter((solid) => !hidden.has(solid)) : solids
     // What the plan no longer holds is let go, and the drawings no solid shows any more.
     for (const piece of this.pieces.values()) piece.geometry.dispose()
     this.pieces = pieces
@@ -744,24 +946,139 @@ export class PerspectiveView {
     }
     // The ground, well beyond what is drawn, open where a stair goes down through the floor.
     if (this.ground) this.drop(this.ground)
+    this.ground = null
     if (!Number.isFinite(minX)) [minX, minY, maxX, maxY] = [-5000, -5000, 5000, 5000]
     const span = Math.max(maxX - minX, maxY - minY, 10000) * 6
-    const wells = solids.filter((solid) => solid.role === 'shaft').flatMap((solid) => solid.holes ?? [])
-    const ground = groundGeometry((minX + maxX) / 2, (minY + maxY) / 2, span, wells)
-    const groundShaded = this.material('ground', () => new THREE.MeshLambertMaterial({ color: COLOURS.ground }))
-    this.ground = {
-      geometry: ground,
-      meshes: [
-        { scene: this.scene, mesh: new THREE.Mesh(ground) },
-        { scene: this.shadedScene, mesh: new THREE.Mesh(ground, groundShaded) },
-        { scene: this.inkScene, mesh: new THREE.Mesh(ground, this.white) },
-      ],
+    const wells = shown.filter((solid) => solid.role === 'shaft').flatMap((solid) => solid.holes ?? [])
+    if (ground) {
+      const geometry = groundGeometry((minX + maxX) / 2, (minY + maxY) / 2, span, wells, groundAt)
+      const groundShaded = this.material('ground', () => new THREE.MeshLambertMaterial({ color: COLOURS.ground }))
+      this.ground = {
+        geometry,
+        meshes: [
+          { scene: this.scene, mesh: new THREE.Mesh(geometry) },
+          { scene: this.shadedScene, mesh: new THREE.Mesh(geometry, groundShaded) },
+          { scene: this.inkScene, mesh: new THREE.Mesh(geometry, this.white) },
+        ],
+      }
+      for (const { scene, mesh } of this.ground.meshes) scene.add(mesh)
+      this.ground.meshes[1].mesh.receiveShadow = true
     }
-    for (const { scene, mesh } of this.ground.meshes) scene.add(mesh)
-    this.ground.meshes[1].mesh.receiveShadow = true
-    this.corners = solids.flatMap((solid) => solid.outline)
-    this.box = { minX, minY, maxX, maxY, top: solids.reduce((most, solid) => Math.max(most, solid.top), 0) || 3000 }
+    this.corners = shown.flatMap((solid) => solid.outline)
+    this.box = { minX, minY, maxX, maxY, bottom: groundAt, top: shown.reduce((most, solid) => Math.max(most, solid.top), groundAt) || 3000 }
     this.placeSun()
+  }
+
+  /**
+   * What a solid is drawn as, as text (two solids the same in every way are two pieces all the
+   * same), and the drawings painted on it, by face.
+   */
+  private keyed(solid: Solid): { same: string; drawings: Partial<Record<Slot, string>> } {
+    // A slab of a finish of its own (a hob's glass, a tap) is its shape and its tone: nothing is painted on it.
+    const drawings: Partial<Record<Slot, string>> = {}
+    if (solid.drawings && !solid.finish) {
+      for (const slot of SLOTS) {
+        const prims = solid.drawings[slot]
+        if (prims && prims.length > 0) drawings[slot] = this.keyOf(prims)
+      }
+    }
+    let same = this.solidKeys.get(solid)
+    if (same === undefined) {
+      const { origin, along, facing, base } = solid.drawings ?? {}
+      same = JSON.stringify([solid.role, solid.finish, solid.outline, solid.holes, solid.upper, solid.bottom, solid.top, origin, along, facing, base, drawings])
+      this.solidKeys.set(solid, same)
+    }
+    return { same, drawings }
+  }
+
+  /**
+   * Makes beforehand, a slice at a time, the pieces `setSolids` will need for `solids` (`hidden` as
+   * it will be given them), so that it then makes none and holds the page only to put them
+   * together: between two slices the browser draws (a loader) and takes the clicks. `progress` is
+   * told the share made; `stopped` says when what it makes them for is no longer wanted. Two
+   * solids the same in every way are all of no volume or none.
+   */
+  async makePieces(solids: Solid[], hidden: ReadonlySet<Solid> | undefined, progress: (share: number) => void, stopped: () => boolean): Promise<void> {
+    const taken = new Set<string>()
+    const todo: { solid: Solid; drawings: Partial<Record<Slot, string>>; key: string }[] = []
+    for (const solid of solids) {
+      const { same, drawings } = this.keyed(solid)
+      let key = same
+      for (let n = 2; taken.has(key); n++) key = `${same}#${n}`
+      const kept = this.pieces.has(key)
+      if (!kept && hidden?.has(solid)) continue
+      taken.add(key)
+      if (!kept) todo.push({ solid, drawings, key })
+    }
+    if (todo.length > 0) progress(0)
+    let slice = performance.now()
+    for (let i = 0; i < todo.length; i++) {
+      if (performance.now() - slice > SLICE) {
+        progress(i / todo.length)
+        await new Promise((go) => setTimeout(go, 0))
+        if (stopped()) return
+        slice = performance.now()
+      }
+      const { solid, drawings, key } = todo[i]
+      if (this.pieces.has(key)) continue
+      const piece = this.piece(solid, drawings)
+      if (!piece) continue
+      piece.node = solid.node
+      this.pieces.set(key, piece)
+    }
+    progress(1)
+  }
+
+  /**
+   * Lays `sheets` in the view in place of those it had: white in the shaded pass, their picture in
+   * the pass of drawings, so that they show it in lines and in clay alike, outlined where they end.
+   */
+  setSheets(sheets: Sheet[]): void {
+    for (const sheet of this.sheets) {
+      this.drop(sheet.drawn)
+      sheet.texture.dispose()
+      sheet.ink.dispose()
+    }
+    this.sheets = sheets.map(({ node, picture, rect, shapes, height }) => {
+      const geometry = sheetGeometry(
+        shapes ?? [
+          [
+            { x: rect.x, y: rect.y },
+            { x: rect.x + rect.w, y: rect.y },
+            { x: rect.x + rect.w, y: rect.y + rect.h },
+            { x: rect.x, y: rect.y + rect.h },
+          ],
+        ],
+        rect,
+        height,
+      )
+      const texture = new THREE.CanvasTexture(picture)
+      texture.colorSpace = THREE.SRGBColorSpace
+      texture.anisotropy = 8
+      const ink = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
+      const drawn: Drawn = {
+        geometry,
+        meshes: [
+          { scene: this.scene, mesh: new THREE.Mesh(geometry) },
+          { scene: this.shadedScene, mesh: new THREE.Mesh(geometry, this.white) },
+          { scene: this.inkScene, mesh: new THREE.Mesh(geometry, ink) },
+        ],
+      }
+      for (const { scene, mesh } of drawn.meshes) scene.add(mesh)
+      const all = shapes?.flat() ?? []
+      const corners =
+        all.length > 0
+          ? [
+              { x: Math.min(...all.map((p) => p.x)), y: Math.min(...all.map((p) => p.y)) },
+              { x: Math.max(...all.map((p) => p.x)), y: Math.max(...all.map((p) => p.y)) },
+            ]
+          : [
+              { x: rect.x, y: rect.y },
+              { x: rect.x + rect.w, y: rect.y + rect.h },
+            ]
+      return { node, drawn, texture, ink, corners, height }
+    })
+    this.light()
   }
 
   /**
@@ -773,7 +1090,7 @@ export class PerspectiveView {
     height = Math.max(1, Math.round(height))
     this.renderer.setPixelRatio(1)
     this.renderer.setSize(width, height, false)
-    for (const target of [this.target, this.shadedTarget, this.inkTarget, this.maskTarget]) target.setSize(width, height)
+    for (const target of [this.target, this.shadedTarget, this.inkTarget, this.maskTarget, this.layerTarget, this.solidTarget, ...this.peels]) target.setSize(width, height)
     const aspect = width / height
     // Three.js takes the angle from top to bottom; a viewpoint says it from left to right.
     const across = (fovOf(camera) * Math.PI) / 180
@@ -785,6 +1102,24 @@ export class PerspectiveView {
     this.eye.up.set(0, 1, 0)
     // Tilted, it looks up or down from level; its verticals then converge, as in a photograph.
     this.eye.lookAt(camera.a.x + look3.x * 1000, h + Math.tan((pitchOf(camera) * Math.PI) / 180) * 1000, camera.a.y + look3.y * 1000)
+    // As far as the furthest of what it is given, past 200 m: a building seen whole from far off was cut away, all of it.
+    let furthest = 0
+    for (const p of [...this.corners, ...this.sheets.flatMap((sheet) => sheet.corners)]) furthest = Math.max(furthest, Math.hypot(p.x - camera.a.x, p.y - camera.a.y))
+    const far = Math.max(FAR, (furthest + Math.abs(h) + this.box.top - this.box.bottom) * 1.2)
+    // And from as near as the nearest of it: from far off, a near plane of 10 cm left too little
+    // depth to tell a plan laid on a floor from the ceiling 2 cm under it, which showed through it.
+    const around: { minX: number; minY: number; maxX: number; maxY: number } = { ...this.box }
+    for (const p of this.sheets.flatMap((sheet) => sheet.corners)) [around.minX, around.minY, around.maxX, around.maxY] = [Math.min(around.minX, p.x), Math.min(around.minY, p.y), Math.max(around.maxX, p.x), Math.max(around.maxY, p.y)]
+    const top = Math.max(this.box.top, ...this.sheets.map((sheet) => sheet.height))
+    const aside = Math.hypot(Math.max(0, around.minX - camera.a.x, camera.a.x - around.maxX), Math.max(0, around.minY - camera.a.y, camera.a.y - around.maxY))
+    const near = Math.max(NEAR, 0.5 * Math.hypot(aside, Math.max(0, h - top)))
+    this.eye.near = near
+    this.eye.far = far
+    this.quad.material.uniforms.near.value = near
+    this.quad.material.uniforms.far.value = far
+    this.peelMaterial.uniforms.near.value = near
+    this.peelMaterial.uniforms.far.value = far
+    this.peelMaterial.uniforms.texel.value.set(1 / width, 1 / height)
     this.eye.updateProjectionMatrix()
 
     const pass = (scene: THREE.Scene, target: THREE.WebGLRenderTarget, clear: number) => {
@@ -793,38 +1128,7 @@ export class PerspectiveView {
       this.renderer.clear()
       this.renderer.render(scene, this.eye)
     }
-    this.scene.overrideMaterial = this.normalMaterial
-    pass(this.scene, this.target, 0x8080ff)
-    if (look === 'clay') pass(this.shadedScene, this.shadedTarget, 0xffffff)
-    // In lines, the sun's shade: the depth of what is nearest, then the shade on it alone.
-    const shadowed = look === 'lines' && this.sunLight.castShadow
-    if (shadowed) {
-      this.shadedScene.overrideMaterial = this.depthOnly
-      pass(this.shadedScene, this.shadedTarget, 0xffffff)
-      this.shadedScene.overrideMaterial = this.shadeOnly
-      this.renderer.autoClear = false
-      this.renderer.render(this.shadedScene, this.eye)
-      this.renderer.autoClear = true
-      this.shadedScene.overrideMaterial = null
-    }
-    if (look !== 'depth') pass(this.inkScene, this.inkTarget, 0xffffff)
-    // What is selected: the whole view in black, its faces nearest, then the selected over it in white where they are seen.
-    const marked = this.chosen !== null
-    if (marked) {
-      this.scene.overrideMaterial = this.black
-      pass(this.scene, this.maskTarget, 0x000000)
-      this.renderer.autoClear = false
-      this.renderer.render(this.maskScene, this.eye)
-      this.renderer.autoClear = true
-    }
-    this.scene.overrideMaterial = this.normalMaterial
     const uniforms = this.quad.material.uniforms
-    uniforms.marked.value = marked
-    uniforms.shadowed.value = shadowed
-    uniforms.texel.value.set(1 / width, 1 / height)
-    uniforms.look.value = look === 'lines' ? 0 : look === 'clay' ? 1 : 2
-    // Whole pixels: compared at uneven distances on each side, a flat surface seen at a slant would show lines.
-    uniforms.spread.value = Math.max(1, Math.round(spread))
     // A depth map goes from white at the eye to black at the furthest corner ahead of it.
     let reach = 2000
     for (const p of this.corners) {
@@ -832,14 +1136,123 @@ export class PerspectiveView {
       if (dx * look3.x + dy * look3.y > 0) reach = Math.max(reach, Math.hypot(dx, dy) * 1.05)
     }
     uniforms.reach.value = reach
-    this.renderer.setRenderTarget(null)
-    this.renderer.setClearColor(0xffffff, 1)
-    this.renderer.clear()
-    this.renderer.render(this.quadScene, this.quadCamera)
+    uniforms.texel.value.set(1 / width, 1 / height)
+    uniforms.look.value = look === 'lines' ? 0 : look === 'clay' ? 1 : 2
+    // Whole pixels: compared at uneven distances on each side, a flat surface seen at a slant would show lines.
+    uniforms.spread.value = Math.max(1, Math.round(spread))
+    /** Every pass drawn of what is shown, then put together on the screen: over what it has (`fade`, a level seen through) or in its place. */
+    const drawn = (fade: number | null) => {
+      this.scene.overrideMaterial = this.normalMaterial
+      pass(this.scene, this.target, 0x8080ff)
+      if (look === 'clay') pass(this.shadedScene, this.shadedTarget, 0xffffff)
+      // In lines, the sun's shade: the depth of what is nearest, then the shade on it alone.
+      const shadowed = look === 'lines' && this.sunLight.castShadow
+      if (shadowed) {
+        this.shadedScene.overrideMaterial = this.depthOnly
+        pass(this.shadedScene, this.shadedTarget, 0xffffff)
+        this.shadedScene.overrideMaterial = this.shadeOnly
+        this.renderer.autoClear = false
+        this.renderer.render(this.shadedScene, this.eye)
+        this.renderer.autoClear = true
+        this.shadedScene.overrideMaterial = null
+      }
+      if (look !== 'depth') pass(this.inkScene, this.inkTarget, 0xffffff)
+      // What is selected: the whole view in black, its faces nearest, then the selected over it in white where they are seen.
+      const marked = this.chosen !== null
+      if (marked) {
+        this.scene.overrideMaterial = this.black
+        pass(this.scene, this.maskTarget, 0x000000)
+        this.renderer.autoClear = false
+        this.renderer.render(this.maskScene, this.eye)
+        this.renderer.autoClear = true
+      }
+      // A level seen through: where its faces are nearest, the same way.
+      if (fade !== null) {
+        this.scene.overrideMaterial = this.black
+        pass(this.scene, this.layerTarget, 0x000000)
+        this.showLayer(fade, true)
+        this.scene.overrideMaterial = this.whiteOver
+        this.renderer.autoClear = false
+        this.renderer.render(this.scene, this.eye)
+        this.renderer.autoClear = true
+        this.showLayer(fade)
+      }
+      this.scene.overrideMaterial = this.normalMaterial
+      uniforms.marked.value = marked
+      uniforms.shadowed.value = shadowed
+      uniforms.layered.value = fade !== null
+      uniforms.fade.value = fade ?? 1
+      this.renderer.setRenderTarget(null)
+      if (fade === null) {
+        this.renderer.setClearColor(0xffffff, 1)
+        this.renderer.clear()
+      }
+      this.renderer.autoClear = false
+      this.renderer.render(this.quadScene, this.quadCamera)
+      this.renderer.autoClear = true
+    }
+    /**
+     * The lines of the level seen through at `fade` behind its nearest faces, a layer at a time, each
+     * past the one before (the first, past what `drawn` left in the depth: the nearest of it and of
+     * the solid levels), and short of the solid levels: an X-ray of it, which a solid level in front hides.
+     */
+    const peeled = (fade: number) => {
+      const lines = uniforms.normals.value
+      const depths = uniforms.depths.value
+      this.showLayer(fade, true)
+      this.scene.overrideMaterial = this.peelMaterial
+      uniforms.lining.value = true
+      uniforms.marked.value = false
+      uniforms.layered.value = false
+      let before = this.target.depthTexture
+      for (let i = 0; i < PEELS; i++) {
+        const target = this.peels[i % 2]
+        this.peelMaterial.uniforms.before.value = before
+        pass(this.scene, target, 0x8080ff)
+        uniforms.normals.value = target.texture
+        uniforms.depths.value = target.depthTexture
+        this.renderer.setRenderTarget(null)
+        this.renderer.autoClear = false
+        this.renderer.render(this.quadScene, this.quadCamera)
+        this.renderer.autoClear = true
+        before = target.depthTexture
+      }
+      uniforms.normals.value = lines
+      uniforms.depths.value = depths
+      uniforms.lining.value = false
+      this.scene.overrideMaterial = this.normalMaterial
+    }
+    // The solid levels; then each level seen through drawn with them, laid over that picture where
+    // it is nearest: what is behind it shows through it, what is in front of it hides it; then its
+    // lines behind its nearest faces, as an X-ray.
+    this.showLayer(null)
+    drawn(null)
+    const xray = this.layers.length > 0 && look !== 'depth'
+    if (xray) {
+      this.scene.overrideMaterial = this.depthOnly
+      pass(this.scene, this.solidTarget, 0xffffff)
+      this.scene.overrideMaterial = this.normalMaterial
+    }
+    for (const fade of this.layers) {
+      this.showLayer(fade)
+      drawn(fade)
+      if (xray) peeled(fade)
+    }
+    this.showLayer(null)
+  }
+
+  /**
+   * Where a point of the plan at (x, y), `h` mm above the floor, is in the picture last drawn: from 0
+   * to 1 across and down; null behind the eye.
+   */
+  project(x: number, y: number, h: number): { u: number; v: number } | null {
+    const p = new THREE.Vector3(x, h, y).project(this.eye)
+    return p.z > 1 ? null : { u: (p.x + 1) / 2, v: (1 - p.y) / 2 }
   }
 
   dispose(): void {
     this.setSolids([])
+    this.setSheets([])
     if (this.ground) this.drop(this.ground)
     for (const material of this.materials.values()) material.dispose()
     for (const painted of this.painted.values()) {
@@ -847,7 +1260,8 @@ export class PerspectiveView {
       painted?.ink.dispose()
     }
     if (this.chosen) this.drop(this.chosen)
-    for (const target of [this.target, this.shadedTarget, this.inkTarget, this.maskTarget]) target.dispose()
+    for (const target of [this.target, this.shadedTarget, this.inkTarget, this.maskTarget, this.layerTarget, this.solidTarget, ...this.peels]) target.dispose()
+    this.peelMaterial.dispose()
     this.black.dispose()
     this.whiteOver.dispose()
     this.depthOnly.dispose()

@@ -63,6 +63,12 @@ export interface Platform {
   checkForUpdate?(): void
   /** Desktop only: hears what is known of a newer version, at once and then on every change. */
   onUpdate?(listener: (state: UpdateState) => void): void
+  /**
+   * Desktop only: asked when the window is closed with unsaved changes, the listener says whether it
+   * may close, once the user has answered in the app's own window (`confirmDiscard`). Until a page
+   * listens, or when it does not answer at once, the desktop app asks in a dialog of the system's.
+   */
+  onCloseRequest?(listener: () => Promise<boolean>): void
   /** Desktop only: closes the app, asking first about unsaved changes, installs the downloaded version and starts it. */
   installUpdate?(): void
   setDirty(dirty: boolean): void

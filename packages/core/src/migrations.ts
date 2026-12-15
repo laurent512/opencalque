@@ -533,4 +533,6 @@ export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   (doc) => doc,
   // Version 16 brings plan views (the `planview` node type), part of a plan drawn elsewhere at its own scale. Nothing else changes.
   (doc) => doc,
+  // Version 17 brings levels (the `level` node type), the storeys of a building on one page. Nothing else changes.
+  (doc) => doc,
 ]

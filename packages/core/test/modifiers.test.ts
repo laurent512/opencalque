@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  LEVEL_ALONE,
   applyOps,
+  levelsShown,
+  movedModifiers,
+  viewLevels,
   patternStrokes,
   PATTERN_FINEST,
   buildScene,
@@ -170,5 +174,51 @@ describe('a pattern laid over shapes of different sizes', () => {
     const floor = 200_000
     const strokes = patternStrokes([{ x: 0, y: 0 }, { x: floor, y: 0 }, { x: floor, y: floor }, { x: 0, y: floor }], { kind: 'Dots' })
     expect(strokes.length).toBeLessThanOrEqual(5000)
+  })
+})
+
+describe('a view’s Visibility modifiers', () => {
+  const view = (params: unknown, enabled?: boolean) => ({ modifiers: [{ type: 'levels', params: params as Record<string, unknown>, ...(enabled === undefined ? {} : { enabled }) }] })
+
+  /** A view with the Visibility of its current level (`level`) and of the other levels (`levels`), as given. */
+  const both = (mine: unknown, theirs: unknown) => ({ modifiers: [{ type: 'level', params: mine as Record<string, unknown> }, { type: 'levels', params: theirs as Record<string, unknown> }] })
+
+  it('shows the level it stands on alone, whole, closed, no plan laid, as built, when they say nothing or are switched off', () => {
+    expect(levelsShown({})).toEqual(LEVEL_ALONE)
+    expect(levelsShown(view({}))).toEqual(LEVEL_ALONE)
+    expect(levelsShown(both({}, {}))).toEqual(LEVEL_ALONE)
+    expect(levelsShown(view({ levels: { l1: false }, spread: 2000 }, false))).toEqual(LEVEL_ALONE)
+  })
+
+  it('reads the level it stands on from one, each other level left out or seen through and what they show from the other, apart', () => {
+    const shown = levelsShown(both({ shows: ['structure'], ceilings: false }, { levels: { l0: false, l1: 0.4, l2: 1, l3: 'x', l4: true }, plans: true, spread: 1500 }))
+    // Only those it shows: solid (1, true) or seen through.
+    expect(shown.fades).toEqual({ l1: 0.4, l2: 1, l4: 1 })
+    expect(shown.own).toEqual({ shows: ['structure'], ceilings: false, plans: false })
+    // Not as the level it stands on: whole, but for what they say.
+    expect(shown.others).toEqual({ shows: null, ceilings: true, plans: true })
+    expect(shown.spread).toBe(1500)
+    // Each alone: the other levels without the current level's, and the reverse.
+    expect(levelsShown(view({ ceilings: false })).own).toEqual(LEVEL_ALONE.own)
+    expect(levelsShown({ modifiers: [{ type: 'level', params: { plans: true } }] })).toEqual({ ...LEVEL_ALONE, own: { shows: null, ceilings: true, plans: true } })
+  })
+
+  it('keeps what a file gives within bounds; an elevation hides a level seen through at 0 as one left out', () => {
+    const shown = levelsShown(both({ shows: 'all', ceilings: 'no' }, { levels: { a: -2, b: Number.NaN, c: 7 }, spread: 1e9 }))
+    expect(shown.fades).toEqual({ c: 1 })
+    expect([shown.own.shows, shown.own.ceilings, shown.spread]).toEqual([null, true, 1e5])
+    expect(viewLevels(view({ levels: { a: 0, b: 0.5, c: false } }))).toEqual({ a: false, c: false })
+  })
+})
+
+describe('a view’s modifiers, which have no place', () => {
+  it('stay as they are when the view is moved or turned, a crop beside them moving with it', () => {
+    const doc = applyOps(createDocument('Plan'), [
+      { op: 'add_node', node: { type: 'camera', id: 'c', parent: 'page_1', a: { x: 0, y: 0 }, b: { x: 0, y: -1000 }, modifiers: [{ type: 'level', params: {} }, { type: 'levels', params: {} }] } as never },
+    ])
+    const camera = doc.nodes.c
+    expect(movedModifiers(camera, { x: 500, y: 0 })).toEqual({})
+    const both = { ...camera, modifiers: [{ type: 'levels', params: {} }, { type: 'crop', frame: { x: 0, y: 0 }, params: { width: 10, height: 10 } }] }
+    expect(movedModifiers(both as never, { x: 500, y: 0 }).modifiers).toEqual([{ type: 'levels', params: {} }, { type: 'crop', frame: { x: 500, y: 0 }, params: { width: 10, height: 10 } }])
   })
 })

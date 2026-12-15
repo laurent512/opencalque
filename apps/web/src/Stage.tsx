@@ -1,5 +1,5 @@
 import { InstanceBar } from './InstanceBar'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Component, Fragment, useEffect, useRef, useState, type RefObject } from 'react'
 import { rootOf, type Document } from '@opencalque/core'
 import {
   ChevronRight,
@@ -7,12 +7,9 @@ import {
   DoorOpen,
   Grid2x2,
   LibraryBig,
-  Maximize,
-  Minus,
   Redo2,
   FlipHorizontal2,
   FlipVertical2,
-  RulerDimensionLine,
   StickyNote,
   Undo2,
   type LucideIcon,
@@ -29,11 +26,8 @@ import {
   ArrowUpToLine,
   BringToFront,
   AlignVerticalSpaceAround,
-  Grid3x3,
-  Plus,
-  SlidersHorizontal,
 } from 'lucide-react'
-import { canFlipSide, MAX_ZOOM, MIN_ZOOM, zoomBy, zoomTo, zoomToFit } from './actions'
+import { canFlipSide, show3d, shows3d } from './actions'
 import { CanvasView } from './canvas/CanvasView'
 import { executeById, formatKey, useShortcutLabel } from './commands'
 import { msg, t } from './i18n'
@@ -46,15 +40,15 @@ import { hintsFor, type Hint, type Tool } from './tools'
 import { ICONS, isTool, SEPARATOR, shownTool, tidyToolbar, type ButtonTool } from './toolbar'
 import { TextEditor } from './TextEditor'
 import { ViewFrames } from './perspective/ViewFrames'
+import { Stage3D } from './perspective/Stage3D'
 import { ElevationLabels } from './canvas/ElevationLabels'
 import { CellButtons } from './canvas/CellButtons'
 import { HELD_BY_ORTHO } from './canvas/gesture'
 import { ClearanceEditor } from './ClearanceEditor'
-import { IconButton, labelOf, TypeIcon } from './ui'
+import { IconButton, labelOf, TypeIcon, useSlidingMark } from './ui'
+import { ViewChoice } from './ViewMenus'
 import { useWindows } from './windows'
-import { setPrefs, usePrefs, type Prefs } from './prefs'
-import { screenScale } from './view'
-import { SnapMenu } from './SnapMenu'
+import { usePrefs } from './prefs'
 
 
 /**
@@ -412,79 +406,6 @@ function Toolbar() {
   )
 }
 
-/** The view settings the view bar switches on and off, each by the command that does it elsewhere. */
-const VIEW_TOGGLES: [command: string, title: string, pref: keyof Prefs, icon: LucideIcon][] = [
-  ['view.toggleGrid', msg('Show grid'), 'showGrid', Grid3x3],
-  ['view.toggleClearances', msg('Show temporary dimensions'), 'showClearances', RulerDimensionLine],
-]
-
-/** The slider's steps: the zoom on a scale of its logarithm, so that each step multiplies it alike. */
-const [LOW, HIGH] = [Math.log(MIN_ZOOM), Math.log(MAX_ZOOM)]
-
-/**
- * How the drawing is looked at, in the bottom right corner: a still square, which opens upwards
- * under the pointer (or when it has the focus, for a keyboard or a touch) into the settings that
- * change what is shown and what the pointer holds to, each lit while on, then zooming in and out,
- * the slider, the scale the drawing is seen at on screen as an architect reads one (1:50), and
- * zooming to fit. The scale is not on the square: changing with every zoom, it drew the eye.
- */
-function ViewBar() {
-  const zoom = useStore((s) => s.view.zoom)
-  const prefs = usePrefs()
-  return (
-    <div className="view-bar">
-      <div className="view-more" role="toolbar" aria-label={t('View')}>
-        {VIEW_TOGGLES.map(([command, title, pref, Icon]) => (
-          <Fragment key={command}>
-            <ViewToggle command={command} title={t(title)} on={prefs[pref] === true} flip={() => setPrefs({ [pref]: !prefs[pref] })}>
-              <Icon size={16} />
-            </ViewToggle>
-            {/* Snapping, to the grid and to objects, is one button, which opens the list of what the pointer holds to. */}
-            {command === 'view.toggleGrid' && <SnapMenu />}
-          </Fragment>
-        ))}
-        <hr />
-        <CommandButton command="view.zoomIn" title={t('Zoom in')} onClick={() => zoomBy(1.25)}>
-          <Plus size={16} />
-        </CommandButton>
-        <input
-          type="range"
-          className="zoom-slider"
-          aria-label={t('Zoom')}
-          min={LOW}
-          max={HIGH}
-          step={(HIGH - LOW) / 400}
-          value={Math.log(zoom)}
-          onChange={(e) => zoomTo(Math.exp(Number(e.target.value)))}
-        />
-        <CommandButton command="view.zoomOut" title={t('Zoom out')} onClick={() => zoomBy(0.8)}>
-          <Minus size={16} />
-        </CommandButton>
-        {/* The zoom itself, in pixels per millimetre, for scripts and tests: the scale shown is rounded. */}
-        <span className="zoom-scale" data-zoom={zoom} title={t('The scale the drawing is seen at on screen, at 96 pixels to the inch')}>
-          {screenScale(zoom)}
-        </span>
-        <CommandButton command="view.zoomToFit" title={t('Zoom to fit')} onClick={zoomToFit}>
-          <Maximize size={16} />
-        </CommandButton>
-      </div>
-      <button type="button" className="view-handle" title={t('View: zoom, grid and snapping')} aria-label={t('View: zoom, grid and snapping')}>
-        <SlidersHorizontal size={16} />
-      </button>
-    </div>
-  )
-}
-
-/** A view setting as a button, lit while on, its shortcut in its title when it has one. */
-function ViewToggle(props: { command: string; title: string; on: boolean; flip: () => void; children: React.ReactNode }) {
-  const shortcut = useShortcutLabel(props.command)
-  return (
-    <IconButton title={shortcut ? `${props.title} (${shortcut})` : props.title} pressed={props.on} onClick={props.flip}>
-      {props.children}
-    </IconButton>
-  )
-}
-
 /** How many places the breadcrumb shows before folding the middle of the way into a list. */
 const CRUMBS = 5
 
@@ -627,22 +548,134 @@ function Status() {
   )
 }
 
-export function Stage() {
+/**
+ * The switch between the plan and the plan seen in 3D, at the top right of the drawing (#99, the
+ * owner's choice). 3D is there for the plan of a page or a level; inside a group or a component, it
+ * comes out to the plan first.
+ */
+function ModeSwitch({ in3d }: { in3d: boolean }) {
+  const shortcut = useShortcutLabel('view.toggle3d')
+  const said = (title: string) => (shortcut ? `${title} (${shortcut})` : title)
+  const row = useSlidingMark(in3d)
   return (
-    <main className="stage">
+    <div ref={row} className="mode-switch slides" role="group" aria-label={t('2D or 3D')}>
+      <button type="button" aria-pressed={!in3d} title={said(t('The plan'))} onClick={() => show3d(false)}>
+        {t('2D')}
+      </button>
+      <button type="button" aria-pressed={in3d} title={said(t('The plan seen in 3D'))} onClick={() => show3d(true)}>
+        {t('3D')}
+      </button>
+    </div>
+  )
+}
+
+/** The bar at the foot of the drawing area: the drawing tools on the plan, the bar to move or walk in 3D. */
+const FOOT_BAR = ':scope > .toolbar, :scope > .stage-3d:not([hidden]) > .stage-nav'
+/** How long it takes to become the other, in ms. */
+const MORPH = 300
+const MORPH_EASING = 'cubic-bezier(0.3, 0.8, 0.3, 1)'
+
+/**
+ * The bar at the foot of the drawing area becoming the other as the switch goes from 2D to 3D or
+ * back (the owner's choice: one bar that changes shape, not one put away and another shown): an
+ * outline under it goes from the size of the one to that of the other, what the one held fading
+ * out in it as what the other holds fades in. A class, for the bar as it was is only there before
+ * the switch is drawn (`getSnapshotBeforeUpdate`, which no hook has); the outline is the page's own
+ * element, put beside the new bar while it changes, so that it is under it whichever holds it.
+ */
+class BarMorph extends Component<{ in3d: boolean; stage: RefObject<HTMLElement | null> }> {
+  private ghost: HTMLElement | null = null
+
+  getSnapshotBeforeUpdate(before: { in3d: boolean }): { width: number; height: number; held: HTMLElement } | null {
+    const bar = before.in3d !== this.props.in3d ? this.props.stage.current?.querySelector<HTMLElement>(FOOT_BAR) : null
+    if (!bar || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null
+    const { width, height } = bar.getBoundingClientRect()
+    return width > 0 ? { width, height, held: bar.cloneNode(true) as HTMLElement } : null
+  }
+
+  componentDidUpdate(_: unknown, __: unknown, was: { width: number; height: number; held: HTMLElement } | null): void {
+    const stage = this.props.stage.current
+    const bar = was && stage?.querySelector<HTMLElement>(FOOT_BAR)
+    if (!was || !bar?.parentElement) return
+    this.ghost?.remove()
+    const within = bar.parentElement.getBoundingClientRect()
+    const now = bar.getBoundingClientRect()
+    const ghost = document.createElement('div')
+    ghost.className = 'bar-morph'
+    ghost.setAttribute('aria-hidden', 'true')
+    ghost.inert = true
+    Object.assign(ghost.style, { left: `${now.left + now.width / 2 - within.left}px`, bottom: `${within.bottom - now.bottom}px`, zIndex: getComputedStyle(bar).zIndex })
+    // What the bar held, as it was, in the middle of the outline: cut at its sides as it narrows.
+    Object.assign(was.held.style, { position: 'static', transform: 'none', background: 'none', boxShadow: 'none', flex: 'none', margin: '0' })
+    ghost.append(was.held)
+    bar.before(ghost)
+    this.ghost = ghost
+    bar.classList.add('morphing')
+    const size = (box: { width: number; height: number }) => ({ width: `${box.width}px`, height: `${box.height}px` })
+    const grown = ghost.animate([size(was), size(now)], { duration: MORPH, easing: MORPH_EASING, fill: 'forwards' })
+    was.held.animate([{ opacity: 1 }, { opacity: 0 }], { duration: MORPH * 0.45, fill: 'forwards' })
+    // The new bar seen only inside the outline as it grows: wider or taller than the old one, cut to it.
+    const [across, up] = [Math.max(0, (now.width - was.width) / 2), Math.max(0, now.height - was.height)]
+    bar.animate([{ clipPath: `inset(${up}px ${across}px 0 ${across}px round 12px)` }, { clipPath: 'inset(0 0 0 0 round 12px)' }], { duration: MORPH, easing: MORPH_EASING })
+    bar.animate([{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1 }], { duration: MORPH, easing: 'ease-out' })
+    const done = () => {
+      bar.classList.remove('morphing')
+      ghost.remove()
+      if (this.ghost === ghost) this.ghost = null
+    }
+    grown.finished.then(done, done)
+  }
+
+  componentWillUnmount(): void {
+    this.ghost?.remove()
+  }
+
+  render() {
+    return null
+  }
+}
+
+export function Stage() {
+  const in3d = useStore(shows3d)
+  const stage = useRef<HTMLElement>(null)
+  // The 3D, once shown, kept hidden under the plan: seen again, it is not made again (`Stage3D`).
+  const [kept3d, setKept3d] = useState(false)
+  useEffect(() => {
+    if (in3d) setKept3d(true)
+  }, [in3d])
+  // A drawing tool taken up (by its key) while in 3D: back to the plan, where it draws.
+  const tool = useStore((s) => s.tool)
+  useEffect(() => {
+    if (tool !== 'select' && useStore.getState().stage3d) show3d(false)
+  }, [tool])
+  return (
+    <main ref={stage} className={`stage${in3d ? ' in-3d' : ''}`}>
       <CanvasView />
-      <ViewFrames />
-      <ElevationLabels />
-      <CellButtons />
+      {(in3d || kept3d) && <Stage3D active={in3d} />}
+      {!in3d && (
+        <>
+          <ViewFrames />
+          <ElevationLabels />
+          <CellButtons />
+        </>
+      )}
       <Breadcrumb />
       <Status />
-      <Hints />
-      <InstanceBar />
-      <TextEditor />
-      <ClearanceEditor />
-      <QuickBar />
-      <Toolbar />
-      <ViewBar />
+      {!in3d && (
+        <>
+          <Hints />
+          <InstanceBar />
+          <TextEditor />
+          <ClearanceEditor />
+          <QuickBar />
+          <Toolbar />
+        </>
+      )}
+      <div className="stage-corner">
+        <ModeSwitch in3d={in3d} />
+        <ViewChoice in3d={in3d} />
+      </div>
+      <BarMorph in3d={in3d} stage={stage} />
     </main>
   )
 }

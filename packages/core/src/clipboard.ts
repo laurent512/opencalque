@@ -1,6 +1,6 @@
 import { importComponents, transplantOps } from './components'
 import { colorsOf } from './colors'
-import { childrenOf, createDocument, isGroupLike, layersOf, leavesOf, pagesOf, rootOf } from './document'
+import { childrenOf, createDocument, isGroupLike, layersOf, leavesOf, isPlan, pagesOf, rootOf } from './document'
 import { lookedAt } from './elevation'
 import { unionBounds, type Bounds, type Transform, type Vec2 } from './geometry'
 import { frameHeight } from './camera'
@@ -116,7 +116,7 @@ export function pasteNodes(doc: Document, clip: Document, parent: string, offset
     const frame = view.type === 'camera' && view.frame ? { frame: { ...view.frame, x: view.frame.x + offset.x, y: view.frame.y + offset.y } } : {}
     if (withWalls) return [{ op: 'update_node', id, patch: { a: { x: view.a.x + offset.x, y: view.a.y + offset.y }, b: { x: view.b.x + offset.x, y: view.b.y + offset.y }, ...frame } }]
     const page = pages[view.id]
-    const elsewhere = typeof page === 'string' && page !== here && pasted.nodes[page]?.type === 'page' ? { page } : {}
+    const elsewhere = typeof page === 'string' && page !== here && isPlan(pasted.nodes[page]) ? { page } : {}
     // Moved as everything pasted is, a viewpoint's eye goes back where it was: it looks where it did.
     const eye = view.type === 'camera' ? { a: view.a, b: view.b } : {}
     return Object.keys({ ...elsewhere, ...eye, ...frame }).length > 0 ? [{ op: 'update_node', id, patch: { ...elsewhere, ...eye, ...frame } }] : []

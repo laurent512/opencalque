@@ -1,4 +1,4 @@
-import { alignables, canSplit, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, rootOf, outerFaces, outerSide, placeAgainstWall, placeBeside, roomAt, roomFaces, roomViews, snapOpeningToWall, type Alignable, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
+import { alignables, applyOps, boundsOf, canSplit, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, nodePrimitives, rootOf, outerFaces, outerSide, placeAgainstWall, placeBeside, roomAt, roomFaces, roomViews, snapOpeningToWall, type Alignable, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
 import { libraryOps, paintLook, pickMaterial, pickStyle } from '../../actions'
 import { floorAt, showEyedropped } from '../../materialDrag'
 import { toast } from '../../windows'
@@ -48,6 +48,23 @@ function aroundPlaced(c: Canvas): Alignable[] {
   const before = base ?? doc
   if (around?.doc !== before) around = { doc: before, others: alignables(c.snappable, before, registry, new Set([c.placed])).others }
   return around.others
+}
+
+/**
+ * Where what is being placed from the library is held, from its insertion point: the middle of what
+ * it draws, turned as it is, so that a unit, a bed or a television, whose insertion point is a
+ * corner or an end, follows the pointer by its middle. Worked out once for what is placed and how it
+ * is turned, not at every move.
+ */
+let held: { placing: Placing; rotation: number; doc: Document; at: Vec2 } | null = null
+function heldBy(doc: Document, placing: Placing, node: NodeInput, ops: Op[], rotation: number): Vec2 {
+  if (held?.placing === placing && held.rotation === rotation && held.doc === doc) return held.at
+  // A library's component is not in the drawing yet: it is measured as it would come in.
+  const within = ops.length > 0 ? applyOps(doc, ops) : doc
+  const drawn = boundsOf(nodePrimitives({ ...node, x: 0, y: 0, order: 'a0' } as Node, { doc: within, registry, depth: 0 }).filter((p) => p.kind !== 'text'))
+  const at = drawn ? { x: (drawn.minX + drawn.maxX) / 2, y: (drawn.minY + drawn.maxY) / 2 } : { x: 0, y: 0 }
+  held = { placing, rotation, doc, at }
+  return at
 }
 
 export const eyedropperDown: Press = (c, _e, _at, world) => {
@@ -104,7 +121,8 @@ export const sunDown: Press = (c) => {
  * is, the place of the computer's time zone is written in with the first sun, to be corrected.
  */
 function sunHere(doc: Document, scope: string, p: Vec2, id: string, layer: Record<string, unknown>): Op[] | null {
-  if (rootOf(doc, scope)?.type !== 'page' || doc.nodes[scope]?.type === 'elevation') return null
+  const root = rootOf(doc, scope)
+  if (!root || root.type === 'component' || doc.nodes[scope]?.type === 'elevation') return null
   const guessed = doc.settings?.site ? null : guessedSite()
   const moment = newSunMoment(doc.settings?.site ?? guessed ?? DEFAULT_SITE)
   return [
@@ -288,7 +306,24 @@ export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
       ]),
     ])
   } else if (placesObject(s.tool) && s.placing && s.placing.type !== 'views') {
-    const target = snap(c, world, e, [c.placed])
+    // A library's component comes in with its first placement, in the same step.
+    const library = s.placing.type === 'library' ? fromLibrary(s.base ?? s.doc, s.placing) : null
+    // An object or a component is held by its middle, a table of quantities or a view by its corner.
+    const middle =
+      s.placing.type === 'parametric' || s.placing.type === 'instance' || s.placing.type === 'library'
+        ? heldBy(
+            s.base ?? s.doc,
+            s.placing,
+            s.placing.type === 'parametric'
+              ? { id: c.placed, type: 'parametric', parent: s.scope, kind: s.placing.kind, props: s.placing.props ?? {}, x: 0, y: 0, rotation: s.placingRotation }
+              : { id: c.placed, type: 'instance', parent: s.scope, component: library ? library.id : (s.placing as { component: string }).component, x: 0, y: 0, rotation: s.placingRotation },
+            library?.ops ?? [],
+            s.placingRotation,
+          )
+        : { x: 0, y: 0 }
+    // Its insertion point, where the pointer has it, is what snaps: to the grid and to points, as it
+    // did when it was held by that point, so that a unit or a stair still lands on whole steps.
+    const target = snap(c, { x: world.x - middle.x, y: world.y - middle.y }, e, [c.placed])
     out.marker = target.marker
     const common = { id: c.placed, rotation: s.placingRotation, parent: s.scope, ...layerHere(s), x: target.p.x, y: target.p.y }
     // Doors and windows jump onto the wall under the cursor and turn to follow it; what is fixed
@@ -301,14 +336,13 @@ export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
         : null
     if (onWall) out.marker = null
     // Away from walls, it is set beside what is next to it and in line with it, as when it is moved.
-    const beside = placed && !onWall && !e.altKey ? placeBeside(registry, { ...placed, rotation: s.placingRotation }, target.p, aroundPlaced(c), ALIGN_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom) : null
-    if (beside && (beside.x !== target.p.x || beside.y !== target.p.y)) {
+    const at = { x: common.x, y: common.y }
+    const beside = placed && !onWall && !e.altKey ? placeBeside(registry, { ...placed, rotation: s.placingRotation }, at, aroundPlaced(c), ALIGN_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom) : null
+    if (beside && (beside.x !== at.x || beside.y !== at.y)) {
       common.x = beside.x
       common.y = beside.y
       out.marker = null
     }
-    // A library's component comes in with its first placement, in the same step.
-    const library = s.placing.type === 'library' ? fromLibrary(s.base ?? s.doc, s.placing) : null
     // A table is not turned: it stays upright to be read.
     const { rotation: _, ...upright } = common
     // What is made of a material as a wall is (a column) is of the one the wall tool draws walls of, as they would be.

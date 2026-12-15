@@ -6,7 +6,7 @@ z.config({ jitless: true })
 export const FORMAT = 'opencalque'
 /** What `format` was before the project was renamed. Such drawings are still read. */
 export const FORMER_FORMAT = 'opencad'
-export const FORMAT_VERSION = 16
+export const FORMAT_VERSION = 17
 
 const Id = z.string().min(1)
 
@@ -234,12 +234,56 @@ export const WallEdgeSchema = z.object({
   dash: z.array(z.number().positive()).optional().describe('Dash pattern in screen pixels, as in a style.'),
 })
 
+/**
+ * What the other levels show of what they hold, the same for all: the categories shown
+ * ('structure': walls, dividers, columns, lintels, roofs; 'openings': doors and windows; 'floors':
+ * rooms and stairs; 'objects': furniture and the rest; 'notes': texts, dimensions, marks; 'lines':
+ * lines, shapes and pictures), or null for what is shown when nothing says.
+ */
+const levelShows = z.array(z.string().max(20)).max(10).nullable().optional()
+
+/**
+ * What the page's 3D shows, as the editor last showed it (navigation, as where its eye is): how
+ * opaque each level, counted from the level shown, whether closed by its ceilings and roofs, how far
+ * apart the levels are, and whether their plans are laid on their floors.
+ */
+const view3dShows = {
+  closed: z.boolean().optional().describe('true shows the ceilings and roofs of the level shown, closed; left out, it is open above, to see into the rooms from above. The other levels as "others" says.'),
+  below: z
+    .array(z.number().min(0).max(1))
+    .max(200)
+    .optional()
+    .describe('How opaque it shows each level under the one shown, the nearest first, from 0 (not shown) to 1 (solid); between, seen through. A level past the end of the list is not shown. Left out, every level under it, solid.'),
+  above: z.array(z.number().min(0).max(1)).max(200).optional().describe('How opaque it shows each level over the one shown, the nearest first, as "below". Left out, none.'),
+  spread: z.number().min(0).max(1e5).optional().describe('How far apart it spreads the levels, in mm, as a viewpoint does ("spread" in its "levels" modifier).'),
+  plans: z.boolean().optional().describe('true lays the plan of the level shown flat on its floor. The other levels as "others" says.'),
+  shows: levelShows.describe("What it shows of the level shown: a list of 'structure', 'openings', 'floors', 'objects'. Left out, or null, everything. The other levels as \"others\" says."),
+  others: z
+    .object({
+      shows: levelShows.describe('What it shows of the other levels it shows, as "shows". Left out, as the level shown.'),
+      closed: z.boolean().optional().describe('Their ceilings and roofs, as "closed". Left out, as the level shown.'),
+      plans: z.boolean().optional().describe('Their plans laid flat on their floors, of those shown solid, as "plans". Left out, as the level shown.'),
+    })
+    .optional()
+    .describe('How it shows the levels other than the one shown, each set otherwise than for the level shown. Left out, as the level shown.'),
+}
+
+/** The picture a page or a level is listed with (format 17): only for finding it, never drawn. */
+const pageIcon = z
+  .string()
+  .max(40)
+  .optional()
+  .describe(
+    'The picture the list of pages shows beside it, by name: page, building, house, floor, roof, site, garden, interior, kitchen, bathroom, bedroom, garage, office, shop, details, furniture, mood, map. Left out, a page is shown as a sheet, one with levels as a building, a level as a floor. Never drawn.',
+  )
+
 export const NodeSchema = z
   .discriminatedUnion('type', [
     z
       .object({
         ...base,
         type: z.literal('page'),
+        icon: pageIcon,
         wallHeight: z.number().positive().optional().describe('How high the walls of this page stand, in mm, unless a wall gives its own. Used to measure wall faces; nothing is drawn with it.'),
         north: z
           .number()
@@ -247,6 +291,27 @@ export const NodeSchema = z
           .max(360)
           .optional()
           .describe("Which way true north is on this page's plan, in degrees clockwise from up: 90 when north is to the right. Where the sun shines from (\"sun\") depends on it. Left out, 0: north is up."),
+        view3d: z
+          .object({
+            a: Vec2Schema.optional().describe('Where the eye of its 3D stands, in mm on the plan.'),
+            b: Vec2Schema.optional().describe('A point on the plan it looks towards.'),
+            eyeHeight: z.number().min(-1e5).max(1e6).optional().describe('How high the eye is, in mm over the floor of the lowest level (of the page, without levels).'),
+            pitch: z.number().min(-90).max(90).optional().describe('How far it looks up (positive) or down, in degrees.'),
+            fov: z.number().min(1).max(170).optional().describe('How many degrees it sees across.'),
+            ...view3dShows,
+          })
+          .optional()
+          .describe(
+            "The page seen in 3D in the editor, in place of its plan, as it was when the drawing was saved: where the eye was, one for the page whatever level is shown, and what it showed. Left out, it looks at all the page holds, from above at an angle, the level shown and those under it. Not printed: a viewpoint (\"camera\") is what puts a 3D view on a sheet.",
+          ),
+        faint: z
+          .object({
+            below: z.array(z.number().min(0).max(1)).max(200).optional().describe('How opaque each level under the one shown is drawn, the nearest first, from 0 (not drawn) to 1. Left out, [0.3]: the level just under it alone.'),
+            above: z.array(z.number().min(0).max(1)).max(200).optional().describe('How opaque each level over the one shown is drawn, the nearest first. Left out, none.'),
+            shows: levelShows.describe("What the levels drawn faint draw of what they hold, the same for all: a list of 'structure', 'openings', 'floors', 'objects', 'notes', 'lines'. Left out, or null, all but 'objects' and 'notes'."),
+          })
+          .optional()
+          .describe('Which other levels the plan of a level draws faint under it in the editor, and how faint, as it was when the drawing was saved: counted from the level shown, whichever it is. Never printed.'),
       })
       .describe('A drawing sheet. Top-level container.'),
     z
@@ -276,6 +341,16 @@ export const NodeSchema = z
       })
       .describe(
         'Several nodes treated as one object: selected, moved and stacked together. It has no geometry; the nodes whose parent is this group keep their own coordinates. Groups can be nested.',
+      ),
+    z
+      .object({
+        ...base,
+        type: z.literal('level'),
+        icon: pageIcon,
+        height: z.number().min(1).max(1e5).describe('How high it stands from its floor to the floor of the level above, in mm (2700 for 2.70 m). The floor of each level is the top of the one under it, so making a level taller raises every level over it. Also how high its walls stand when they give no height of their own.'),
+      })
+      .describe(
+        'A storey of the building drawn on a page, whose parent is always that page. Levels go from the lowest up, in their order, the lowest at 0 (a basement or a crawl space is a level under the others). It holds the plan of that floor (walls, rooms, doors, furniture), drawn in the coordinates of the page: its walls join only walls of the same level and close only its own rooms. Views and the 3D raise each level to its floor, from whichever level they are on. A page that has levels holds only levels.',
       ),
     z
       .object({ ...base, type: z.literal('line'), a: Vec2Schema, b: Vec2Schema, startMarker: tip.describe("Symbol at a. Defaults to 'none'."), endMarker: tip.describe("Symbol at b. Defaults to 'none'."), markerSize })
@@ -375,6 +450,7 @@ export const NodeSchema = z
         page: Id.optional().describe('The id of the page whose plan it looks at, when its view is shown on another page (where this node is). Left out, the plan of the page it is on.'),
         sun: Id.optional().describe('The id of the sun ("sun") its view is lit by, among those on the plan it looks at. Left out, or one that is not there, the first on that plan; with none, a soft light of its own.'),
         fixed: z.boolean().optional().describe('true keeps where it stands and the way it looks: in the editor, dragging in its view or the wheel over it does not move it, nor does dragging its eye on the plan. Its values set here still change it. Left out, free.'),
+        mark: z.boolean().optional().describe('false leaves its camera off the plan (the dot and the lines of what it sees, never printed), its view still shown in its frame. Shown when left out.'),
         frame: z
           .object({ x: z.number(), y: z.number(), width: z.number().positive(), height: z.number().positive().optional() })
           .optional()
@@ -383,7 +459,7 @@ export const NodeSchema = z
         cell,
       })
       .describe(
-        'A viewpoint: someone standing at a, looking towards b (level, or tilted up or down by pitch), as a photograph of the room would be taken. Drawn on the plan as a dot and the lines of what it sees; the editor shows the view it takes of the walls, doors, windows and furniture, raised to their heights, as a picture to give an image model with a description of what is in view.',
+        'A viewpoint: someone standing at a, looking towards b (level, or tilted up or down by pitch), as a photograph of the room would be taken. Drawn on the plan as a dot and the lines of what it sees (unless mark is false); the editor shows the view it takes of the walls, doors, windows and furniture, raised to their heights, as a picture to give an image model with a description of what is in view.',
       ),
     z
       .object({
@@ -834,6 +910,8 @@ export type Node = z.infer<typeof NodeSchema>
 export type NodeType = Node['type']
 export type NodeOf<T extends NodeType> = Extract<Node, { type: T }>
 export type ContainerNode = NodeOf<'page'> | NodeOf<'component'>
+/** What a plan is worked out in: a page, a component, or a level of a page (`rootOf`). */
+export type PlanRoot = ContainerNode | NodeOf<'level'>
 export type Document = z.infer<typeof DocumentSchema>
 export type DrawingSettings = z.infer<typeof DrawingSettingsSchema>
 export type Preset = z.infer<typeof PresetSchema>

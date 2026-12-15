@@ -1,5 +1,6 @@
-import { leavesOf, rootOf } from '../document'
-import { applyTransform, inverseTransform, perp, sub, type Vec2 } from '../geometry'
+import { leavesOf, pageOf, rootOf } from '../document'
+import { applyTransform, inverseTransform, perp, sub, unionBounds, type Bounds, type Vec2 } from '../geometry'
+import { primitiveBounds } from '../primitives'
 import { alignCandidates, alignMove, type AlignCandidate, type Alignable, type SkipCandidate } from '../snap'
 import type { Mount, Registry } from '../registry'
 import type { Document, Node, NodeOf } from '../schema'
@@ -53,10 +54,20 @@ export function heightAboveFloor(node: Node, registry: Registry): number | null 
 /** How high a wall stands when neither it nor its page says, in mm. */
 export const DEFAULT_WALL_HEIGHT = 2500
 
-/** How high a wall stands: its own height, else its page's, else `DEFAULT_WALL_HEIGHT`. */
+/** How high a wall stands: its own height, else its level's, else its page's, else `DEFAULT_WALL_HEIGHT`. */
 export function heightOf(doc: Document, wall: Wall): number {
-  const page = rootOf(doc, wall.parent)
-  return wall.height ?? (page?.type === 'page' ? page.wallHeight : undefined) ?? DEFAULT_WALL_HEIGHT
+  return wall.height ?? planWallHeight(doc, wall.parent)
+}
+
+/**
+ * How high walls stand on the plan of `id` when they give no height of their own: as high as its
+ * level, else its page's `wallHeight`, else `DEFAULT_WALL_HEIGHT`.
+ */
+export function planWallHeight(doc: Document, id: string | null): number {
+  const root = rootOf(doc, id)
+  if (root?.type === 'level') return root.height
+  const page = pageOf(doc, id)
+  return (page?.type === 'page' ? page.wallHeight : undefined) ?? DEFAULT_WALL_HEIGHT
 }
 
 /**
@@ -69,8 +80,7 @@ export function heightInPlace(doc: Document, node: Node, registry: Registry): nu
   const kind = node.type === 'parametric' ? registry.parametric.get(node.kind) : undefined
   if (!kind?.heightIn || node.type !== 'parametric') return null
   const on = mountedOn(doc, node, registry)
-  const page = rootOf(doc, node.parent)
-  const top = on ? heightOf(doc, on.wall) : ((page?.type === 'page' ? page.wallHeight : undefined) ?? DEFAULT_WALL_HEIGHT)
+  const top = on ? heightOf(doc, on.wall) : planWallHeight(doc, node.parent)
   let tall: number | null = null
   try {
     tall = kind.heightIn(registry.resolveProps(kind, node.props), Math.max(1, top - (heightAboveFloor(node, registry) ?? 0)))
@@ -274,9 +284,12 @@ function toWall(
   const { along, across } = course.project(p)
   const face = across >= middleAcross(wall) ? 'right' : 'left'
   // Its middle under the pointer, by the grid: what is as wide as a kitchen unit is put by its middle.
-  const box = kind!.box?.bounds(registry.resolveProps(kind!, node.props))
-  const middle = box ? (box.left + box.right) / 2 : 0
-  const half = box ? Math.abs(box.right - box.left) / 2 : 0
+  // What has no box is put by the middle of what it draws (a television, resized by its ends), but
+  // kept on the face only by that middle: a socket's symbol is drawn larger than the socket, which
+  // goes right into a corner.
+  const box = ownBox(registry, node)
+  const middle = box ? (box.minX + box.maxX) / 2 : 0
+  const half = box && kind!.box ? Math.abs(box.maxX - box.minX) / 2 : 0
   const first = mountAt(node, mount, wall, face, 0)
   // Which way its own X runs along the wall, once turned to stand out of it.
   const ownX = sub(applyTransform({ x: 1, y: 0 }, { ...first, flipX: node.flipX }), applyTransform({ x: 0, y: 0 }, { ...first, flipX: node.flipX }))
@@ -542,6 +555,23 @@ export function placeBeside(registry: Registry, node: { kind: string; props: Rec
   if (!moving) return at
   const fit = alignMove(moving, others, { x: 0, y: 0 }, reach, touch)
   return { x: tidy(at.x + fit.d.x), y: tidy(at.y + fit.d.y) }
+}
+
+/**
+ * The box of a parametric object in its own space: its kind's `box`, else what it draws, its words
+ * left out (a television resized by its two ends, a socket). Null when it draws nothing.
+ */
+function ownBox(registry: Registry, node: { kind: string; props: Record<string, unknown> }): Bounds | null {
+  const kind = registry.parametric.get(node.kind)
+  if (!kind) return null
+  const props = registry.resolveProps(kind, node.props)
+  const box = kind.box?.bounds(props)
+  if (box) return { minX: Math.min(box.left, box.right), maxX: Math.max(box.left, box.right), minY: Math.min(box.top, box.bottom), maxY: Math.max(box.top, box.bottom) }
+  try {
+    return kind.build(props, {}).reduce<Bounds | null>((b, p) => (p.kind === 'text' ? b : unionBounds(b, primitiveBounds(p))), null)
+  } catch {
+    return null
+  }
 }
 
 /** The upright box around a parametric object put at `place`, from its kind's box; null when its kind has none. */

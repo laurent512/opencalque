@@ -60,4 +60,14 @@ describe('every object that ships', () => {
       expect(drawn.maxY).toBeGreaterThan(FACE)
     }
   })
+
+  // Placed from the library, it follows the pointer by its middle, not by its insertion point: a
+  // television, resized by its ends, was held by its left end. What has a box is put by the middle
+  // of its box, a radiator's valve standing out of it at one end.
+  it.each(mounted.filter((kind) => !kind.box).map((kind) => [kind.kind]))('%s, put near a wall, has its middle under the pointer', (kind) => {
+    const at = snapMountToWall(plan(), 'page_1', registry, { kind, props: {} }, { x: 3000, y: 400 }, 600, 10)
+    const doc = plan({ type: 'parametric', id: 'o', kind, props: {}, ...at })
+    const drawn = boundsOf(buildScene(doc, 'page_1', registry).find((item) => item.id === 'o')!.prims.filter((p) => p.kind !== 'text'))!
+    expect(Math.abs((drawn.minX + drawn.maxX) / 2 - 3000)).toBeLessThanOrEqual(10)
+  })
 })

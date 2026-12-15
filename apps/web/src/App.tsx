@@ -20,6 +20,7 @@ import { platform } from './platform'
 import { startRecovery } from './recovery'
 import { Preferences } from './Preferences'
 import { QuestionWindow } from './QuestionWindow'
+import { SendToPageWindow } from './SendToPageWindow'
 import { PanelMenu } from './panelMenu'
 import { CarriedMaterial, EyedroppedMaterial } from './materialDrag'
 import { isDirty, useStore } from './store'
@@ -132,6 +133,7 @@ export function App() {
       <Notices />
       <PerfMonitor />
       <QuestionWindow />
+      <SendToPageWindow />
       <PanelMenu />
       <CarriedMaterial />
       <EyedroppedMaterial />

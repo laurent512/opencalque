@@ -2,6 +2,7 @@ import { applyTransform, buildScene, elevationItemAt, hitTest, isLocked, planLoo
 import { registry } from './extensions'
 import { ahead, scopePath, type ScopePath, type ScopeStep } from './scopePath'
 import { selectInView, useStore, type View } from './store'
+import { planFor, showable } from './plans'
 
 /*
  * Where in the drawing the user is: the page shown, the group or component gone into (`scope`), the
@@ -14,9 +15,11 @@ type Place = Pick<ReturnType<typeof useStore.getState>, 'doc' | 'page' | 'scope'
 const get = useStore.getState
 const set = useStore.setState
 
-/** Shows a page; showing the page already shown, from inside something, is leaving it for the page. */
-export function showPage(id: string): void {
+/** Shows a page or a level of one (a page with levels, the level last shown on it); showing the page already shown, from inside something, is leaving it for the page. */
+export function showPage(to: string): void {
   const { doc, scope, page, through, trail } = get()
+  // A page that has levels is a folder of them: its lowest is shown.
+  const id = planFor(doc, to)
   const left = id === page && scope !== page ? (trailFrom(doc, page, scope, through, trail) ?? { scope, through }) : null
   set({ page: id, scope: id, through: [], trail: left, selection: [], openView: null, openPlan: null })
 }
@@ -50,7 +53,7 @@ export function editComponent(id: string | null, instance?: NodeOf<'instance'>):
     const target = doc.nodes[id]
     if (target?.type === 'elevation') return enter({ scope: id, through, view: intoView(view, viewPlacement(target), 1) })
     if (target?.type !== 'component') return enter({ scope: id, through })
-    const chain = rootOf(doc, scope)?.type === 'page' ? [] : through
+    const chain = rootOf(doc, scope)?.type !== 'component' ? [] : through
     if (!instance || !chain) return enter({ scope: id, through: null })
     return enter({ scope: id, through: [...chain, instance.id], view: carried(view, doc, id, [instance], 1) })
   }
@@ -127,8 +130,9 @@ export function goIntoView(id: string, picked?: string): void {
     // Into the plan it looks at, where and as large as the view draws it on screen: the plan itself
     // is edited there, framed on its area.
     const { doc, page, scope, through, view } = get()
-    const plan = planLookedAt(doc, node)
-    if (!plan) return
+    const looked = planLookedAt(doc, node)
+    if (!looked) return
+    const plan = looked
     set({ page: plan, scope: plan, through: [], trail: null, selection: picked ? [picked] : [], openView: null, corner: null, viewPart: null, view: intoView(view, planViewTransform(node), 1), openPlan: { id, back: { page, scope, through } } })
   }
 }
@@ -165,7 +169,7 @@ export function comeOutOfView(select = true): void {
   if (openPlan) {
     const node = doc.nodes[openPlan.id]
     const back = node?.type === 'planview' ? intoView(view, planViewTransform(node), -1) : view
-    const there = doc.nodes[openPlan.back.page]?.type === 'page' && doc.nodes[openPlan.back.scope] ? openPlan.back : { page: get().page, scope: get().page, through: [] }
+    const there = showable(doc, openPlan.back.page) && doc.nodes[openPlan.back.scope] ? openPlan.back : { page: get().page, scope: get().page, through: [] }
     set({ ...there, view: back, trail: null, openView: null, openPlan: null, selection: node && select ? [openPlan.id] : [], corner: null, viewPart: null })
     return
   }

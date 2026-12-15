@@ -1,5 +1,5 @@
 import { checkDrawing, problemsMadeBy, type DrawingProblem } from './check'
-import { childrenOf, componentsOf, layersOf, leavesOf, pagesOf, rootOf, withoutAssets } from './document'
+import { childrenOf, componentsOf, layersOf, leavesOf, levelFloors, levelsOn, pagesOf, rootOf, withoutAssets } from './document'
 import { opsJsonSchema } from './jsonschema'
 import { controlsOn } from './networks/electrical'
 import { parseOps, type Op } from './ops'
@@ -78,7 +78,7 @@ const QUANTITY_PARTS = ['rooms', 'walls', 'openings', 'floors', 'materials', 'ob
 const UNITS = 'Areas are in m², lengths in m, volumes in m³, thicknesses and the sizes of doors and windows in mm. A room whose walls do not close has an area of 0.'
 
 const schema = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false })
-const pageInput = { type: 'string', description: 'Id of a page or component. Leave it out for the one being worked on.' }
+const pageInput = { type: 'string', description: 'Id of a page, a level of a page, or a component. Leave it out for the one being worked on.' }
 
 export const DRAWING_TOOLS: ToolSpec[] = [
   {
@@ -92,7 +92,7 @@ export const DRAWING_TOOLS: ToolSpec[] = [
     description:
       'Returns the current drawing as JSON: its layers, shared colours, materials, dimension styles and nodes. Pass "ids" to get only those nodes, with everything inside the groups among them, or "container" (a page, component or group id) to get what it holds. Use it when the drawing was too large to include with the request, or to check the result of an edit.',
     schema: schema({
-      container: { type: 'string', description: 'Id of a page, component or group.' },
+      container: { type: 'string', description: 'Id of a page, level, component or group.' },
       ids: { type: 'array', items: { type: 'string' }, description: 'Ids of the nodes to read.' },
     }),
   },
@@ -133,7 +133,7 @@ export const DRAWING_TOOLS: ToolSpec[] = [
   {
     name: 'check_drawing',
     description: 'Lists what is wrong with a page, whoever did it: rooms that have no floor, with the wall ends that may be why, rooms that share one, walls drawn over each other, doors and windows outside a wall, past its end or over one another. Each problem says what to do about it.',
-    schema: schema({ page: { type: 'string', description: 'Id of a page or component. Leave it out for the whole drawing.' } }),
+    schema: schema({ page: { type: 'string', description: 'Id of a page, a level of a page, or a component. Leave it out for the whole drawing.' } }),
   },
   {
     name: 'read_controls',
@@ -154,7 +154,12 @@ export function describeDrawing(doc: Document) {
     name: doc.name,
     unit: doc.unit,
     layers: layersOf(doc).map(({ id, name, visible, locked, color }) => ({ id, name, visible, locked, color })),
-    pages: pagesOf(doc).map((page) => ({ id: page.id, name: page.name, objects: held(page.id) })),
+    // A page of a building of several storeys, with each level and what it holds, from the ground up.
+    pages: pagesOf(doc).map((page) => {
+      const levels = levelsOn(doc, page.id)
+      const floors = levelFloors(doc, page.id)
+      return { id: page.id, name: page.name, objects: held(page.id), ...(levels.length > 0 ? { levels: levels.map((level) => ({ id: level.id, name: level.name, floor: floors.get(level.id), height: level.height, objects: held(level.id) })) } : {}) }
+    }),
     components: componentsOf(doc).map((component) => ({ id: component.id, name: component.name, objects: held(component.id) })),
   }
 }

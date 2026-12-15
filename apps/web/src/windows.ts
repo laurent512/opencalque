@@ -25,6 +25,8 @@ interface Windows {
   warehouse: 'components' | null
   /** What is asked before it is done (`ask`), while its window is open. */
   question: Question | null
+  /** Whether the window that sends the selection to another page is open (`SendToPageWindow`). */
+  sendToPage: boolean
   toast: string | null
   /** The placements of an entry of the Components panel (a component, or a model of parametric objects: `entries.ts`) being gone through one by one (`InstanceBar`), and the one shown. */
   browsing: { entry: string; current: string } | null
@@ -39,9 +41,15 @@ export interface Question {
   /** A choice to make before it is done, under the message (what is made of a material deleted is made of after). */
   body?: ReactNode
   run: () => void
+  /** How the button that does it looks: red for what takes something away (the default), blue for what keeps it (Save). */
+  tone?: 'danger' | 'accent'
+  /** A second way to go on, between Cancel and the action: Don't save, beside Save. */
+  other?: { action: string; run: () => void }
+  /** Called when nothing is done: Cancel, Escape, a press beside the window, or the window closed by something else. */
+  cancel?: () => void
 }
 
-const CLOSED: Windows = { welcomeOpen: false, preferencesOpen: false, preferencesPage: null, exportOpen: false, exportSelection: false, drawingSettingsOpen: false, aboutOpen: false, feedbackOpen: false, feedbackReport: null, warehouse: null, question: null, toast: null, browsing: null }
+const CLOSED: Windows = { welcomeOpen: false, preferencesOpen: false, preferencesPage: null, exportOpen: false, exportSelection: false, drawingSettingsOpen: false, aboutOpen: false, feedbackOpen: false, feedbackReport: null, warehouse: null, question: null, sendToPage: false, toast: null, browsing: null }
 
 export const useWindows = create<Windows>(() => CLOSED)
 

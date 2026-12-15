@@ -1,4 +1,4 @@
-import { pagesOf, rootOf } from './document'
+import { pageOf, pagesOf } from './document'
 import type { Document } from './schema'
 import type { TagField } from './tags'
 
@@ -25,7 +25,7 @@ export function fillFields(text: string, doc: Document, parentId: string | null,
     // {mark}, which tags wrote before a mark was a name, says the name.
     const field = written === 'mark' ? 'name' : written
     const pages = pagesOf(doc)
-    const page = rootOf(doc, parentId)
+    const page = pageOf(doc, parentId)
     switch (field) {
       case 'date':
         // The day the drawing is looked at or exported, written the way this computer writes dates.

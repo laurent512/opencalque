@@ -1,6 +1,6 @@
 import ClipperLib from 'clipper-lib'
 import { boundsContainPoint, boundsOfPoints, boundsTouch, pointInPolygon, type Vec2 } from './geometry'
-import { leavesOf, rootOf } from './document'
+import { leavesOf, pageOf, rootOf } from './document'
 import { lookedAt } from './elevation'
 import { massing, type Solid } from './massing'
 import { openingSpan } from './walls/openings'
@@ -42,7 +42,7 @@ export function siteOf(doc: Document): Site {
 
 /** Which way true north is on the plan of the page `id` is on, in degrees clockwise from up. */
 export function northOf(doc: Document, id: string | null): number {
-  const page = id ? rootOf(doc, id) : null
+  const page = id ? pageOf(doc, id) : null
   return page?.type === 'page' ? (page.north ?? 0) : 0
 }
 
@@ -331,7 +331,7 @@ const RAISED = new Set(['wall', 'divider', 'parametric', 'instance', 'room', 'gr
  * Each step of a drag of a dimension raised the whole plan again to find it the same.
  */
 function nothingRaised(before: Document['nodes'], after: Document['nodes']): boolean {
-  const onPage = (nodes: Document['nodes'], node: Node) => rootOf({ nodes } as Document, node.parent)?.type === 'page'
+  const onPage = (nodes: Document['nodes'], node: Node) => rootOf({ nodes } as Document, node.parent)?.type !== 'component'
   const unraised = (nodes: Document['nodes'], node: Node | undefined) => !node || (!RAISED.has(node.type) && onPage(nodes, node))
   for (const id of Object.keys(after)) if (before[id] !== after[id] && !(unraised(before, before[id]) && unraised(after, after[id]))) return false
   for (const id of Object.keys(before)) if (!after[id] && !unraised(before, before[id])) return false
