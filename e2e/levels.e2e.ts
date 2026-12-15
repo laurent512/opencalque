@@ -61,13 +61,14 @@ const typeIn = async (field: Locator, percent: string) => {
 const saved = async (page: Page) => {
   const count: number = await page.evaluate(() => (window as any).saves.length)
   await page.keyboard.press('Control+s')
-  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(count + 1)
+  // A drawing with a 3D view makes its picture before it is saved: seconds on CI, whose 3D is drawn without a graphics card.
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length), { timeout: 30_000 }).toBe(count + 1)
   return JSON.parse(await page.evaluate(() => (window as any).saves.at(-1)))
 }
 
 test('a level is added on a page, its plan shown with the one below faint, and gone up and down', async ({ page }) => {
-  // A long walk through levels, the 3D made, turned, walked and kept: some 20 s alone, past 30 with the other tests running, past 60 on CI, whose 3D is drawn without a graphics card.
-  test.setTimeout(150_000)
+  // A long walk through levels, the 3D made, turned, walked and kept: some 20 s alone, past 30 with the other tests running, two minutes on CI, whose 3D is drawn without a graphics card.
+  test.setTimeout(240_000)
   await recordSaves(page)
   await startWith(page)
   await openEditor(page)
