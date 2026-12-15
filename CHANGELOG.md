@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.21.0 — 2026-12-15
 
 ### New
 - Levels: a page can hold the storeys of a building, listed under it in the Pages panel, where they fold under the building with an arrow. Each has its height floor to floor, typed in Properties while nothing is selected; a level made taller raises those above it, and its walls stand as high unless they have a height of their own. A wall with no height of its own shows the height it stands at, faint in its Height field.
@@ -18,7 +18,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - A 3D view's camera can be hidden from the plan, its view staying where it is: the eye on the Camera row under the view in the Structure panel hides it or shows it again.
 - New objects: a freezer, upright or a chest, and one under the worktop; a sideboard; a television, on the wall or on its foot; a speaker; and an intercom, the unit inside with or without video, or a video doorbell at the door. Each is drawn on the plan, in elevations and in 3D.
 - Drawings with levels are saved in format 17: older versions refuse to open them, with a message saying so.
-- Lights show in 3D views. Ceiling lights, pendants, recessed spotlights and light strips hang from the ceiling (or sit at the height above the floor they are given, a strip under a wall cabinet), and wall lights stand on their wall; what gives light glows, with a soft halo round it and no outline over it, so that a thin light strip reads even from afar. With the light of a view set to Evening, lamps on or to Night, the daylight dims and each light lights the room from under it: a spot in its cone (its Beam angle, new in its Properties), the others in a wide soft pool, the nearest casting shade. A pendant now has a Drop, how far below the ceiling its shade hangs.
+- Lights show in 3D, in the 3D of the plan and in 3D views. Ceiling lights, pendants, recessed spotlights and light strips hang from the ceiling (or sit at the height above the floor they are given, a strip under a wall cabinet), and wall lights stand on their wall; what gives light glows, with a soft halo round it and no outline over it, so that a thin light strip reads even from afar. With the light of a view set to Evening, lamps on or to Night, the daylight dims and each light lights the room from under it: a spot in its cone (its Beam angle, new in its Properties), the others in a wide soft pool, the nearest casting shade. A pendant now has a Drop, how far below the ceiling its shade hangs.
 - A tumble dryer, in the object library beside the washing machine: as large as one, its large door bulging out of its front, its control panel with the drawer of its water tank, and the hatch of its condenser at its foot, in plan, in elevations and in 3D. Stacked on a washing machine, give it a height above the floor.
 - The PDF export prints in colour, in greys, or with black lines and grey fills, and several sheets can be exported as one PDF each, saved together in a .zip.
 - An exported PDF has a bookmark for each sheet, the project as its title, and the drawing's layers as layers a PDF reader can switch off.
