@@ -5,7 +5,7 @@ import { compass } from './compass'
 import { banquette, chair, cornerSofa, desk, highChair, officeChair, sofa } from './furniture'
 import { airConditioner, fireplace, gasBoiler, heatPump, radiator, towelRadiator, waterHeater } from './heating'
 import { bedsideTable, chestOfDrawers, sideboard, wardrobe } from './bedroom'
-import { baseUnit, freezer, fridge, hood, splashback, tallUnit, wallCabinet, washingMachine, worktop } from './kitchen'
+import { baseUnit, freezer, fridge, hood, splashback, tallUnit, tumbleDryer, wallCabinet, washingMachine, worktop } from './kitchen'
 import { door, windowKind } from './openings'
 import { roof } from './roof'
 import { lintel } from './structure'
@@ -46,7 +46,7 @@ export const architecture: Extension = {
     register(tall(fridge('arch.fridge', 'Fridge', 600, 650, 1, 1850), 1850))
     register(tall(fridge('arch.fridge.american', 'American fridge', 910, 730, 2, 1780), 1780))
     // Standing against the wall, as tall as their height says: a base unit is a sink, a hob or a dishwasher too (its `models`).
-    for (const kind of [baseUnit, worktop, tallUnit, washingMachine, freezer, bedsideTable, chestOfDrawers, sideboard, wardrobe]) register(kind)
+    for (const kind of [baseUnit, worktop, tallUnit, washingMachine, tumbleDryer, freezer, bedsideTable, chestOfDrawers, sideboard, wardrobe]) register(kind)
     // Hung on the wall at its height, not standing on the floor.
     register(wallCabinet)
     register(hood)

@@ -169,7 +169,11 @@ const Solid = {
   repeat: Look.repeat,
   bottom: Expr.describe('Where it starts, in mm above where the object stands (the floor, or its height above it; for what is fixed on a wall with no "height", the underside of its plate, 40 mm under the height it is fixed at). An expression over the parameters and the index of a repeat: slices stacked to make a round face upright.'),
   top: Expr.describe('Where it ends, in mm, as "bottom".'),
-  finish: z.enum(['plain', 'dark', 'metal', 'glass']).optional().describe('What it looks like: as the object (the default), dark (black glass, a screen), metal (steel, a tap) or glass, seen through (the panes of a window).'),
+  finish: z
+    .enum(['plain', 'dark', 'metal', 'light', 'glass'])
+    .optional()
+    .describe('What it looks like: as the object (the default), dark (black glass, a screen), metal (steel, a tap), light (what gives light: a shade, the lens of a spot, a strip; it glows in 3D views and lights what is round it) or glass, seen through (the panes of a window).'),
+  beam: Expr.optional().describe('For a slab of light: it shines down in a cone this many degrees across (a spot, 40). Left out, all round (a bulb, a shade, a strip).'),
 }
 const SolidSchema = z
   .union([
@@ -284,6 +288,10 @@ export const DeclarativeExtensionSchema = z
             .array(ShapeSchema)
             .optional()
             .describe('How it looks in an elevation seen from behind, in the same terms as "front": for what stands free, as a table. Left out, a box.'),
+          hangs: z
+            .boolean()
+            .optional()
+            .describe('Hangs from the ceiling over it (a ceiling light, a pendant, a spot): the "bottom" and "top" of its solids are measured from the ceiling, 0 there and below it negative, unless the object is given a height above the floor, which its underside is then at.'),
           solids: z
             .array(SolidSchema)
             .optional()
@@ -372,7 +380,7 @@ type SolidSource = NonNullable<DeclarativeExtension['objects'][number]['solids']
  * the other, which is how a round face standing upright (the well of a socket) is made of slabs.
  */
 function compileSolids(solids: SolidSource[]): (scope: Scope) => KindSolid[] {
-  const compiled = solids.map(({ bottom, top, finish, when, repeat, ...shape }) => ({
+  const compiled = solids.map(({ bottom, top, finish, beam, when, repeat, ...shape }) => ({
     draw: compileShapes(['path' in shape ? { ...withoutUpper(shape), closed: true } : shape] as Shape[])[0],
     upper: 'upper' in shape && shape.upper ? shape.upper.map(([x, y]) => [compileExpression(x), compileExpression(y)] as const) : null,
     when: when === undefined ? null : compileExpression(when),
@@ -381,6 +389,7 @@ function compileSolids(solids: SolidSource[]): (scope: Scope) => KindSolid[] {
     bottom: compileExpression(bottom),
     top: compileExpression(top),
     finish,
+    beam: beam === undefined ? null : compileExpression(beam),
   }))
   return (scope) => {
     const out: KindSolid[] = []
@@ -401,7 +410,8 @@ function compileSolids(solids: SolidSource[]): (scope: Scope) => KindSolid[] {
           const ring = ringOf(p)
           if (!ring) continue
           const leans = upper && upper.length === ring.length && upper.every((q) => Number.isFinite(q.x) && Number.isFinite(q.y))
-          out.push({ outline: ring, bottom, top, ...(leans ? { upper } : {}), ...(solid.finish ? { finish: solid.finish } : {}) })
+          const beam = solid.beam && Number(solid.beam(inner))
+          out.push({ outline: ring, bottom, top, ...(leans ? { upper } : {}), ...(solid.finish ? { finish: solid.finish } : {}), ...(beam && Number.isFinite(beam) && beam > 0 ? { beam: Math.min(beam, 170) } : {}) })
         }
       }
     }
@@ -452,6 +462,7 @@ export function declarativeExtension(json: unknown): Extension {
       sill: object.sill,
       height: tall ? (props) => Number(tall(props)) : undefined,
       mount: object.mount,
+      ...(object.hangs ? { hangs: true } : {}),
       category: object.category,
       box: object.box && boxOf(object.box.width, object.box.height),
       build: (props, env) => drawShapes(shapes, { ...props, wall: env.wallThickness ?? 0 }),

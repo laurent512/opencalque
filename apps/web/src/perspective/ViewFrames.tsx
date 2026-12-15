@@ -15,6 +15,7 @@ import { NavBar, useDrag } from './NavBar'
 import { seeIn3D } from '../actions/stage3d'
 import { useNextFrame } from './nextFrame'
 import { camerasOf, framesOf, later, planMoved, useSeen, type Frame, type Look } from './seen'
+import { duskOf } from './wishes'
 import { viewPainted, viewPictures } from '../canvas/draw'
 import { nameBox } from '../canvas/ElevationLabels'
 import { registry } from '../extensions'
@@ -144,6 +145,21 @@ function softPicture(asset: Asset): Promise<HTMLCanvasElement | null> {
   return made
 }
 
+/** A live view kept while its renderer is let go: small and blurred, like its saved picture. */
+function softCanvas(canvas: HTMLCanvasElement): HTMLCanvasElement | null {
+  if (canvas.width < 1 || canvas.height < 1) return null
+  const out = document.createElement('canvas')
+  out.width = Math.min(SOFT_WIDTH, canvas.width)
+  out.height = Math.max(1, Math.round((canvas.height * out.width) / canvas.width))
+  const context = out.getContext('2d')
+  if (!context) return null
+  context.fillStyle = '#ffffff'
+  context.fillRect(0, 0, out.width, out.height)
+  context.filter = 'blur(2px)'
+  context.drawImage(canvas, 0, 0, out.width, out.height)
+  return out
+}
+
 /** The sun a view is lit by, on the plan it looks at, as the drawing `doc` is. */
 const sunOf = (doc: Document, camera: Camera) => cameraSun(doc, doc.nodes[camera.id]?.type === 'camera' ? (doc.nodes[camera.id] as Camera) : camera)
 
@@ -216,6 +232,8 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
   const entered = props.inHand
   const inHand = entered && !fixed
   const look = usePrefs((s) => s.perspective.look) as Look
+  // The light chosen for it: in the evening or at night, its lamps lit.
+  const dusk = usePrefs((s) => duskOf(s.perspective.light))
   // Its own viewpoint being changed by a drag (in it, on the plan, a box scrubbed): drawn as large as shown, to keep up.
   const editing = useStore((s) => s.base !== null && s.base.nodes[camera.id] !== s.doc.nodes[camera.id])
   const small = box.width < SMALLEST
@@ -241,6 +259,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
   // plan paints the picture it keeps, softened (`softPicture`), or its white sheet.
   const [warm, setWarm] = useState(false)
   const [live, setLive] = useState(false)
+  const liveCanvas = useRef(false)
   const soft = useRef<HTMLCanvasElement | null>(null)
   const kept = useStore((s) => (camera.picture ? s.doc.assets?.[camera.picture] : undefined))
   useEffect(() => {
@@ -259,6 +278,8 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
 
   // Its renderer, made when it is first shown and the editor is idle, then kept (`seenNow`).
   const release = useRef(() => {
+    if (liveCanvas.current && canvas.current) soft.current = softCanvas(canvas.current) ?? soft.current
+    liveCanvas.current = false
     drawer.current?.dispose()
     drawer.current = null
     given.current = null
@@ -387,10 +408,12 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     const draw = () => {
       if (!drawer.current) return
       drawer.current.setSun(sunOf(seen.doc, camera))
-      span('views: drawn', () => drawer.current?.render(camera, look, drawn.width * scale, drawn.height * scale, Math.max(1, Math.floor(scale))))
+      drawer.current.setDusk(dusk)
+      span('views: drawn', () => drawer.current?.render(camera, look, drawn.width * scale, drawn.height * scale, Math.max(1, Math.floor(scale / 2))))
       // Drawn: its own picture is painted with the plan from now on, where its viewpoint is stacked (`viewPictures`).
       if (!live && canvas.current) {
         viewPictures.set(camera.id, canvas.current)
+        liveCanvas.current = true
         setLive(true)
       }
       viewPainted(camera.id)
@@ -400,7 +423,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
       else after = window.setTimeout(draw)
     })
     return () => clearTimeout(after)
-  }, [ready, warm, seen, camera, look, drawn, editing, lit, shown, sheets])
+  }, [ready, warm, seen, camera, look, dusk, drawn, editing, lit, shown, sheets])
 
   /*
    * Clicked, it selects what is under the pointer. Dragged, if it is in hand, it turns round

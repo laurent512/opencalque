@@ -244,6 +244,13 @@ export interface ParametricKind {
    */
   standsAt?: number
   /**
+   * Hangs from the ceiling over it (a ceiling light, a pendant, a spot): in 3D the heights of its
+   * solids are measured from the ceiling, 0 there and below it negative (a pendant's shade from
+   * -900 to -700), unless the object is given a height above the floor (`z`), which its underside
+   * is then at (a strip under a wall cabinet). Editors say "Ceiling" where its height is left out.
+   */
+  hangs?: boolean
+  /**
    * The outline on its plan, in its own coordinates, of what it is over: a roof, the walls it
    * covers. A view whose line has both its ends inside it is taken under it, a view of a room's
    * wall, and does not draw it; one from outside, or a section across the whole, does.
@@ -367,8 +374,17 @@ export interface KindSolid {
   /** From and to, in mm above where the object stands: the floor, or its height above it. */
   bottom: number
   top: number
-  /** What it looks like: as the object (the default), dark (a hob's glass), metal (a sink, a tap), or glass, seen through (a window's panes). */
+  /**
+   * What it looks like: as the object (the default), dark (a hob's glass), metal (a sink, a tap),
+   * light (what gives light: a lamp's shade, a spot's lens, a strip), or glass, seen through (a
+   * window's panes). A slab of light glows in 3D views and lights what is round it.
+   */
   finish?: Finish | 'glass'
+  /**
+   * For a slab of light: it shines down in a cone this many degrees across (a spot, 40). Left out,
+   * all round (a bulb, a shade, a strip, from points along its length).
+   */
+  beam?: number
   /**
    * Its outline at its top, when it narrows or widens as it goes up (a hood's canopy): as many points
    * as `outline`, each where that one has gone. Ignored on a slab with holes.
@@ -384,8 +400,8 @@ export interface KindSolid {
   side?: 1 | -1
 }
 
-/** What a slab looks like in a view: as the object, dark, or metal. */
-export type Finish = 'plain' | 'dark' | 'metal'
+/** What a slab looks like in a view: as the object, dark, metal, or giving light. */
+export type Finish = 'plain' | 'dark' | 'metal' | 'light'
 
 /** What a command can see and do. Documents are immutable: changes go through `apply`. */
 export interface CommandHost {

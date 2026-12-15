@@ -657,16 +657,7 @@ export const washingMachine: ParametricKind = {
   height: ({ height }) => atLeast(1, height),
   build: ({ width, depth }) => {
     const [w, d] = [atLeast(1, width), atLeast(1, depth)]
-    // The door bulges 40 mm out of the front: part of a circle through its two edges on the front and its middle.
-    const front = Math.max(d / 2, d - 40)
-    const [chord, bulge] = [Math.min(200, w / 3), Math.max(1, d - front)]
-    const r = (chord ** 2 + bulge ** 2) / (2 * bulge)
-    const centre = pt(w / 2, front + bulge - r)
-    const sweep = Math.asin(Math.min(1, chord / r))
-    const arc = Array.from({ length: 13 }, (_, i) => {
-      const a = Math.PI / 2 - sweep + (i / 12) * 2 * sweep
-      return pt(centre.x + r * Math.cos(a), centre.y + r * Math.sin(a))
-    })
+    const { front, arc } = portholeOnPlan(w, d, Math.min(200, w / 3))
     const drum = Math.min(210, w * 0.35, d * 0.35)
     return [
       roundBox(0, 0, w, front, [20, 20, 6, 6]),
@@ -700,6 +691,100 @@ export const washingMachine: ParametricKind = {
     const r = Math.min(210, (h - panel) / 2 - 40)
     const cy = -(h - panel) / 2 - 20
     return [rect(0, 0, body, -h), roundBox(body, cy + r * 0.8, d, cy - r * 0.8, [0, 12, 12, 0], THIN)]
+  },
+}
+
+/**
+ * The porthole door of a washing machine or a dryer `w` wide and `d` deep, seen from above: it
+ * bulges 40 mm out of the body's front (`front`), part of a circle through its two edges on the
+ * front, `chord` either side of the middle, and its middle.
+ */
+function portholeOnPlan(w: number, d: number, chord: number): { front: number; arc: Vec2[] } {
+  const front = Math.max(d / 2, d - 40)
+  const bulge = Math.max(1, d - front)
+  const r = (chord ** 2 + bulge ** 2) / (2 * bulge)
+  const centre = pt(w / 2, front + bulge - r)
+  const sweep = Math.asin(Math.min(1, chord / r))
+  const arc = Array.from({ length: 13 }, (_, i) => {
+    const a = Math.PI / 2 - sweep + (i / 12) * 2 * sweep
+    return pt(centre.x + r * Math.cos(a), centre.y + r * Math.sin(a))
+  })
+  return { front, arc }
+}
+
+/** How high a dryer's control panel is, and the hatch of its condenser at its foot, over its height `h`, in mm. */
+const dryerPanel = (h: number) => Math.min(110, h / 6)
+const dryerHatch = (h: number) => Math.min(130, h / 7)
+/** How large a dryer's door is, across its front `w` wide and over its height `h`, in mm: larger than a washing machine's. */
+const dryerDoor = (w: number, h: number) => Math.max(40, Math.min(240, w * 0.4, (h - dryerPanel(h) - dryerHatch(h)) / 2 - 20))
+/** How high the middle of a dryer's door is, as its front draws it (Y up negative). */
+const dryerDoorAt = (h: number) => -(dryerHatch(h) + (h - dryerPanel(h) - dryerHatch(h)) / 2)
+
+/**
+ * A tumble dryer ("sèche-linge"), front-loading, as large as a washing machine and drawn as one:
+ * seen from above, its top, its drum under it dashed, its door bulging out of its front and its
+ * knob. Seen from in front, its control panel with the drawer of its water tank, its large door,
+ * and the hatch of its condenser at its foot, with its vents. Stacked on a washing machine, it
+ * stands at the height above the floor it is given.
+ */
+export const tumbleDryer: ParametricKind = {
+  kind: 'arch.dryer',
+  label: 'Tumble dryer',
+  category: 'kitchen',
+  description: 'Free-standing, under the worktop, or stacked on a washing machine with its height above the floor: its door is at the front.',
+  params: [{ ...WIDTH, default: 600 }, DEPTH(600), HEIGHT(850)],
+  box: sizedBox('width', 'depth', 300),
+  mount: { on: 'floor', standOff: OFF_THE_WALL },
+  height: ({ height }) => atLeast(300, height),
+  build: ({ width, depth }) => {
+    const [w, d] = [atLeast(1, width), atLeast(1, depth)]
+    const { front, arc } = portholeOnPlan(w, d, Math.min(240, w * 0.4))
+    const drum = Math.min(230, w * 0.38, d * 0.38)
+    return [
+      roundBox(0, 0, w, front, [20, 20, 6, 6]),
+      { kind: 'ellipse', cx: w / 2, cy: d / 2, rx: drum, ry: drum, strokeWidth: 0.5, dash: [12, 8] },
+      outline(arc),
+      roundBox(w - Math.min(150, w / 4), front, w - Math.min(80, w / 8), front + 22, [0, 0, 8, 8], THIN),
+    ]
+  },
+  front: ({ width, height }) => {
+    const w = atLeast(1, width)
+    const h = atLeast(300, height)
+    const [panel, hatch, r, cy] = [dryerPanel(h), dryerHatch(h), dryerDoor(w, h), dryerDoorAt(h)]
+    // Its vents, where its hatch is tall enough to show them.
+    const vents = hatch < 80 ? [] : Array.from({ length: Math.min(40, Math.max(0, Math.floor((w - 160) / 40))) }, (_, i) => line([pt(80 + i * 40 + 20, -hatch + 30), pt(80 + i * 40 + 20, -30)], THIN))
+    return [
+      roundBox(0, 0, w, -h, [0, 0, 12, 12]),
+      // Its control panel: the drawer of its water tank at the left, a display when there is room for it, its knob at the right.
+      line([pt(0, -h + panel), pt(w, -h + panel)], THIN),
+      roundBox(Math.min(25, w * 0.05), -h + panel - 15, Math.min(220, w * 0.37), -h + 25, Math.min(6, panel / 8), THIN),
+      ...(w >= 420 ? [rect(w / 2 - 45, -h + panel - 40, w / 2 + 45, -h + 40, THIN)] : []),
+      circle(w - Math.min(80, w * 0.2), -h + panel / 2, Math.min(30, panel / 3, w * 0.08), THIN),
+      // Its door, a ring round its glass.
+      circle(w / 2, cy, r),
+      circle(w / 2, cy, r * 0.78, THIN),
+      // The hatch of its condenser, and its vents.
+      line([pt(0, -hatch), pt(w, -hatch)], THIN),
+      ...vents,
+    ]
+  },
+  side: ({ depth, height }) => {
+    const d = atLeast(1, depth)
+    const h = atLeast(300, height)
+    const body = Math.max(d / 2, d - 40)
+    const [r, cy] = [Math.min(240, (h - dryerPanel(h) - dryerHatch(h)) / 2 - 20), dryerDoorAt(h)]
+    return [rect(0, 0, body, -h), roundBox(body, cy + r * 0.8, d, cy - r * 0.8, [0, 12, 12, 0], THIN)]
+  },
+  // In 3D, its body, and its door standing out of its front as far up and down as the door goes.
+  solids: ({ width, depth, height }) => {
+    const [w, d] = [atLeast(1, width), atLeast(1, depth)]
+    const h = atLeast(300, height)
+    const { front, arc } = portholeOnPlan(w, d, Math.min(240, w * 0.4))
+    const [r, cy] = [dryerDoor(w, h), -dryerDoorAt(h)]
+    return [
+      { outline: roundCorners(box(0, 0, w, front), [20, 20, 6, 6]), bottom: 0, top: h },
+      { outline: arc, bottom: cy - r * 0.8, top: cy + r * 0.8 },
+    ]
   },
 }
 

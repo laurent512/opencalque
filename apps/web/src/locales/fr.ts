@@ -1199,6 +1199,8 @@ export const fr: Record<string, string> = {
   "Locked with its layer “{layer}”: unlock it in the Layers panel": "Verrouillé avec son calque « {layer} » : déverrouillez-le dans le panneau Calques",
   "Height above the floor, to its centre": "Hauteur au-dessus du sol, jusqu’à son centre",
   "Height above the floor, to its sill": "Hauteur au-dessus du sol, jusqu’à son allège",
+  "Ceiling": "Plafond",
+  "Height above the floor, to its underside; empty, on the ceiling": "Hauteur au-dessus du sol, jusqu’à son dessous ; vide, au plafond",
   "Height above the floor, to its underside": "Hauteur au-dessus du sol, jusqu’à son dessous",
   "Height above floor": "Hauteur au-dessus du sol",
   "Click beside a wall to fix it on that face": "Cliquez près d’un mur pour le fixer sur cette face",

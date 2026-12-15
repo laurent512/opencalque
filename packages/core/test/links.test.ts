@@ -68,6 +68,20 @@ describe('a control link', () => {
     expect(Math.abs(curve.points[Math.floor(curve.points.length / 2)].y)).toBeGreaterThan(200)
   })
 
+  it('reaches the circle of a switch however the switch is turned, and leaves from its middle', () => {
+    // Turned, the box round a switch takes in the corner its lever reaches across: cut there, the link stopped short of the circle.
+    for (let rotation = 0; rotation < 360; rotation += 15) {
+      const doc = applyOps(linked(), [{ op: 'update_node', id: 'switch', patch: { rotation } }])
+      const curve = drawn(doc, 'l1')[0]
+      if (curve.kind !== 'path') throw new Error('a path')
+      const [start, end] = [curve.points[0], curve.points[curve.points.length - 1]]
+      // The light's end on its circle of 120 too.
+      expect(Math.abs(Math.hypot(end.x - 3000, end.y) - 120), `turned ${rotation}°`).toBeLessThan(3)
+      // On its circle of 60 (drawn through points every 15°, a little inside it between them).
+      expect(Math.abs(Math.hypot(start.x, start.y) - 60), `turned ${rotation}°`).toBeLessThan(2)
+    }
+  })
+
   it('follows its ends: it has no position of its own', () => {
     const moved = applyOps(linked(), [{ op: 'update_node', id: 'light', patch: { x: 3000, y: 4000 } }])
     const curve = drawn(moved, 'l1')[0]

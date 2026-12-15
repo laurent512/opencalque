@@ -88,7 +88,22 @@ describe('a fireplace', () => {
     const top = (prims: Primitive[]) => Math.min(...prims.flatMap((p) => (p.kind === 'path' ? ys(p) : [])))
     expect(top(fireplace.front!(props()))).toBe(-2500)
     expect(top(fireplace.front!(props({ style: 'Open hearth' })))).toBe(-2500)
+    expect(top(fireplace.front!(props({ style: 'Open hearth', height: 1000 })))).toBe(-1000)
     expect(top(fireplace.side!(props({ style: 'Open hearth', height: 1000 })))).toBe(-1000)
+  })
+
+  it('shows its cassette behind glass in 3D, or its open firebox under its mantel and hood with its hearth slab in front', () => {
+    const cassette = fireplace.solids!(props(), {})
+    expect(Math.max(...cassette.map((s) => s.top))).toBe(2500)
+    expect(cassette.some((s) => s.finish === 'glass')).toBe(true)
+    expect(cassette.some((s) => s.finish === 'dark')).toBe(true)
+
+    const open = fireplace.solids!(props({ style: 'Open hearth' }), {})
+    expect(Math.max(...open.map((s) => s.top))).toBe(2500)
+    expect(open.some((s) => s.finish === 'dark')).toBe(true)
+    // The hearth slab reaches in front of the breast when given.
+    expect(Math.max(...open.flatMap((s) => s.outline.map((p) => p.y)))).toBe(900)
+    expect(Math.max(...fireplace.solids!(props({ style: 'Open hearth', hearth: 0 }), {}).flatMap((s) => s.outline.map((p) => p.y)))).toBeLessThan(550)
   })
 })
 

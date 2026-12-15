@@ -1,6 +1,7 @@
-import { roundCorners, type ParametricKind, type Primitive, type Vec2 } from '@opencalque/core'
+import { roundCorners, type KindSolid, type ParametricKind, type Primitive, type Vec2 } from '@opencalque/core'
 import { frontsOf, rect } from './fronts'
 import { atLeast, circle, clamp, count, DEPTH, line, MAX_BOWLS, outline, pt, roundBox, sizedBox, THIN, WIDTH } from './shared'
+import { box, disc, legs } from './solids'
 
 /** How high a washbasin's counter stands, how thick it is, and how low a vanity unit under it reaches, hung or on feet, in mm. */
 const COUNTER_TOP = 850
@@ -78,18 +79,10 @@ export const washbasin = (kind: string, label: string, width: number, depth: num
   build({ width, depth, bowls }) {
     const w = atLeast(1, width)
     const d = atLeast(1, depth)
-    const n = Math.min(MAX_BOWLS, count(bowls))
-    const share = w / n
-    const rx = clamp(share / 2 - 40, 20, 210)
-    const ry = clamp((d - 130) / 2, 20, 150)
-    // Between the taps at the back and a lip at the front.
-    const cy = Math.max(100 + ry, (100 + d - 30) / 2)
+    const { xs, rx, ry, cy, inset } = basinBowls(w, d, bowls)
     // Its front corners a little rounded; the back is against the wall.
     const prims: Primitive[] = [outline(roundCorners([pt(0, 0), pt(w, 0), pt(w, d), pt(0, d)], [0, 0, 20, 20]))]
-    // The slope of the bowl inside its rim, as far in as the bowl's size allows.
-    const inset = Math.min(25, rx / 3, ry / 3)
-    for (let i = 0; i < n; i++) {
-      const cx = (i + 0.5) * share
+    for (const cx of xs) {
       prims.push(
         { kind: 'ellipse', cx, cy, rx, ry },
         { kind: 'ellipse', cx, cy, rx: rx - inset, ry: ry - inset, ...THIN },
@@ -101,7 +94,64 @@ export const washbasin = (kind: string, label: string, width: number, depth: num
     }
     return prims
   },
+  solids: washbasinSolids,
 })
+
+/** Where the bowls of a washbasin `w` by `d` are, how large, and how far in the slope inside each rim reaches: what its plan and its solids share. */
+function basinBowls(w: number, d: number, bowls: number) {
+  const n = Math.min(MAX_BOWLS, count(bowls))
+  const share = w / n
+  const rx = clamp(share / 2 - 40, 20, 210)
+  const ry = clamp((d - 130) / 2, 20, 150)
+  // Between the taps at the back and a lip at the front.
+  const cy = Math.max(100 + ry, (100 + d - 30) / 2)
+  // The slope of the bowl inside its rim, as far in as the bowl's size allows.
+  const inset = Math.min(25, rx / 3, ry / 3)
+  return { share, rx, ry, cy, inset, xs: Array.from({ length: n }, (_, i) => (i + 0.5) * share) }
+}
+
+/** An ellipse as a ring of `n` points. */
+const oval = (cx: number, cy: number, rx: number, ry: number, n = 24): Vec2[] =>
+  Array.from({ length: n }, (_, i) => pt(cx + rx * Math.cos((2 * i * Math.PI) / n), cy + ry * Math.sin((2 * i * Math.PI) / n)))
+
+/** How far a washbasin's bowl reaches under its counter, and its slope inside its rim, in mm. */
+const BOWL_DEPTH = 130
+const BOWL_SLOPE = 50
+
+/**
+ * A washbasin in 3D: its counter open over each bowl, each bowl hollow under it, its outside
+ * narrowing down, a tap at the back reaching over it, and the vanity unit under them (hung or on its
+ * feet) round the bowls. With nothing under it, the bowls hang under the counter: a block down to
+ * the floor read as a cabinet.
+ */
+function washbasinSolids({ width, depth, bowls, below, feet }: Record<string, any>): KindSolid[] {
+  const w = atLeast(1, width)
+  const d = atLeast(1, depth)
+  const { share, xs, rx, ry, cy, inset } = basinBowls(w, d, bowls)
+  const under = COUNTER_TOP - COUNTER
+  const floor = under - BOWL_DEPTH
+  const solids: KindSolid[] = [{ outline: roundCorners(box(0, 0, w, d), [0, 0, 20, 20]), holes: xs.map((cx) => oval(cx, cy, rx, ry)), bottom: under, top: COUNTER_TOP }]
+  for (const cx of xs) {
+    solids.push(
+      { outline: oval(cx, cy, rx, ry), holes: [oval(cx, cy, rx - inset, ry - inset)], bottom: under - BOWL_SLOPE, top: under },
+      { outline: oval(cx, cy, rx * 0.75, ry * 0.75), upper: oval(cx, cy, rx, ry), bottom: floor, top: under - BOWL_SLOPE },
+      // Its tap: a foot on the counter, the spout rising from it and reaching over the bowl.
+      { outline: disc(cx, 60, 20, 16), bottom: COUNTER_TOP, top: COUNTER_TOP + 30, finish: 'metal' },
+      { outline: disc(cx, 60, 10, 16), bottom: COUNTER_TOP + 30, top: COUNTER_TOP + 180, finish: 'metal' },
+      { outline: box(cx - 10, 60, cx + 10, 160), bottom: COUNTER_TOP + 160, top: COUNTER_TOP + 180, finish: 'metal' },
+      { outline: box(cx - 10, 140, cx + 10, 160), bottom: COUNTER_TOP + 140, top: COUNTER_TOP + 160, finish: 'metal' },
+    )
+  }
+  if (below === 'Drawers' || below === 'Doors') {
+    const deep = Math.max(40, d - 20)
+    const foot = vanityFoot(feet === true)
+    // Round the bowls where it holds them; where it is too small to, they are hidden in it.
+    const fits = cy + ry + 2 < deep && rx + 2 < share / 2
+    solids.push({ outline: box(0, 0, w, deep), bottom: foot, top: floor }, { outline: box(0, 0, w, deep), ...(fits ? { holes: xs.map((cx) => oval(cx, cy, rx + 2, ry + 2)) } : {}), bottom: floor, top: under })
+    if (feet === true) solids.push(...legs(Math.min(30, w / 10), Math.min(30, deep / 10), w - Math.min(30, w / 10), deep - Math.min(30, deep / 10), Math.min(40, w / 8, deep / 8), VANITY_LEGS))
+  }
+  return solids
+}
 
 /**
  * A bowl seen from above, its back toward the wall at the top: nearly square at the back (the
@@ -187,6 +237,27 @@ export const toilet: ParametricKind = {
       outline(roundCorners([pt(c, -SEAT), pt(c, -SEAT - LID_THICK), pt(d - 5, -SEAT - LID_THICK), pt(d - 5, -SEAT)], [0, 0, LID_THICK / 2, 0])),
     ]
   },
+  // In 3D, its foot widening up to the bowl, the bowl, its seat and its lid closed on it, and behind,
+  // the cistern on the back of the bowl with its button on top.
+  solids({ width, depth }) {
+    const w = atLeast(1, width)
+    const d = atLeast(1, depth)
+    const c = Math.min(170, d / 4)
+    const rest = d - c
+    const cy = c + rest * (130 / 530)
+    const hw = w / 2 - 10 * (w / 380)
+    const ring = (inset: number) => bowl(w / 2, cy, hw - inset, cy - c - inset / 2, d - cy - inset)
+    const toe = c + rest * 0.55
+    const heel = c + (toe - c) * 0.35
+    return [
+      { outline: bowl(w / 2, heel, w * 0.2, heel - c, toe - heel), upper: bowl(w / 2, cy, w * 0.3, cy - c, d - 20 - cy), bottom: 0, top: SEAT - 80 },
+      { outline: ring(0), bottom: SEAT - 80, top: SEAT - 20 },
+      { outline: ring(6), bottom: SEAT - 20, top: SEAT },
+      { outline: ring(10), bottom: SEAT, top: SEAT + LID_THICK },
+      { outline: roundCorners(box(0, 0, w, c), [8, 8, Math.min(30, c / 3), Math.min(30, c / 3)]), bottom: SEAT, top: CISTERN_TOP },
+      { outline: disc(w / 2, c / 2, Math.min(32, c / 3), 16), bottom: CISTERN_TOP, top: CISTERN_TOP + 12, finish: 'metal' },
+    ]
+  },
 }
 
 /**
@@ -239,6 +310,26 @@ export const wallHungToilet: ParametricKind = {
       outline([pt(hinge - LID_THICK, top), pt(hinge, top), pt(hinge - 35, top - LID), pt(hinge - 35 - LID_THICK, top - LID + 5)]),
     ]
   },
+  // In 3D, off the floor: the bowl narrowing under it to where it is fixed to the wall, hollow under
+  // its open seat, its lid raised and leaning back to the wall, and the flush plate over it.
+  solids({ width, depth }) {
+    const w = atLeast(1, width)
+    const d = atLeast(1, depth)
+    const cy = d * (150 / 540)
+    const edge = bowl(w / 2, cy, w / 2, cy, d - cy, 6)
+    const [ox, oy, orx, ory] = [w / 2, d * (330 / 540), w * (112 / 360), d * (180 / 540)]
+    const low = d * 0.7
+    const hinge = d * (100 / 540)
+    const lean = Math.min(35, Math.max(0, hinge - LID_THICK))
+    const plate = Math.min(120, w / 2)
+    return [
+      { outline: bowl(w / 2, low * (150 / 540), w * 0.25, low * (150 / 540), low * (390 / 540), 6), upper: bowl(w / 2, cy, w * 0.45, cy, d - cy - 10, 6), bottom: HUNG_SEAT - 180, top: HUNG_SEAT - 40 },
+      { outline: edge, holes: [oval(ox, oy, orx * 0.85, ory * 0.85)], bottom: HUNG_SEAT - 40, top: HUNG_SEAT },
+      { outline: edge, holes: [oval(ox, oy, orx, ory)], bottom: HUNG_SEAT, top: HUNG_SEAT + 30 },
+      { outline: box(w * 0.07, hinge - LID_THICK, w * 0.93, hinge), upper: box(w * 0.07, hinge - LID_THICK - lean, w * 0.93, hinge - lean), bottom: HUNG_SEAT + 30, top: HUNG_SEAT + 30 + LID },
+      { outline: box(w / 2 - plate, 0, w / 2 + plate, 10), bottom: FLUSH_PLATE - 80, top: FLUSH_PLATE + 80 },
+    ]
+  },
 }
 
 /** How high a shower tray's rim stands, and the least it is made either way, in mm. */
@@ -279,10 +370,28 @@ export const showerTray: ParametricKind = {
   },
   front: ({ width }) => [rect(0, 0, atLeast(1, width), -TRAY)],
   side: ({ depth }) => [rect(0, 0, atLeast(1, depth), -TRAY)],
+  // In 3D, its rim round a floor set lower, the drain in its middle.
+  solids({ width, depth }) {
+    const w = atLeast(1, width)
+    const d = atLeast(1, depth)
+    const rim = Math.min(40, w / 6, d / 6)
+    const inner = roundCorners(box(rim, rim, w - rim, d - rim), 30)
+    return [
+      { outline: roundCorners(box(0, 0, w, d), 10), bottom: 0, top: TRAY - 25 },
+      { outline: roundCorners(box(0, 0, w, d), 10), holes: [inner], bottom: TRAY - 25, top: TRAY },
+      { outline: disc(w / 2, d / 2, Math.min(50, w / 6, d / 6), 16), bottom: TRAY - 25, top: TRAY - 24, finish: 'metal' },
+    ]
+  },
 }
 
-/** How high a bathtub's rim stands, in mm. */
+/** How high a bathtub's rim stands, and how deep its basin is, in mm. */
 const TUB = 580
+const TUB_DEPTH = 420
+/** A bathtub's basin inside its rim: the rim leaves a basin at least 50 mm across, rounder at the head, away from the drain, where one lies back. */
+function tubBasin(l: number, w: number, rim: number): Vec2[] {
+  const r = clamp(rim, 1, atLeast(1, Math.min(l, w) / 2 - 25))
+  return roundCorners([pt(r, r), pt(l - r, r), pt(l - r, w - r), pt(r, w - r)], [100, 250, 250, 100])
+}
 /** The least a bathtub is made, either way, by pulling its sides, in mm. */
 const MIN_TUB = 500
 
@@ -319,16 +428,30 @@ export const bathtub: ParametricKind = {
     const w = atLeast(1, width)
     return [rect(0, 0, w, -TUB), line([pt(0, -TUB + 40), pt(w, -TUB + 40)], THIN)]
   },
+  // In 3D, hollow: its rim round the basin, the bottom of the basin and its drain, and the mixer on
+  // the wall over the drain end.
+  solids({ length, width, rim }) {
+    const l = atLeast(1, length)
+    const w = atLeast(1, width)
+    const basin = tubBasin(l, w, rim)
+    const floor = TUB - TUB_DEPTH
+    const drain = Math.min(clamp(rim, 1, atLeast(1, Math.min(l, w) / 2 - 25)) + 140, l / 2)
+    const x = Math.min(clamp(rim, 1, l / 2) + 140, l / 2)
+    return [
+      { outline: box(0, 0, l, w), bottom: 0, top: floor },
+      { outline: box(0, 0, l, w), holes: [basin], bottom: floor, top: TUB },
+      { outline: disc(drain, w / 2, 25, 16), bottom: floor, top: floor + 1, finish: 'metal' },
+      { outline: box(x - 60, 0, x + 60, 50), bottom: TUB + 150, top: TUB + 190, finish: 'metal' },
+      { outline: box(x - 10, 30, x + 10, 110), bottom: TUB + 100, top: TUB + 150, finish: 'metal' },
+    ]
+  },
   build({ length, width, rim }) {
     const l = atLeast(1, length)
     const w = atLeast(1, width)
-    // The rim leaves a basin at least 50 mm across.
     const r = clamp(rim, 1, atLeast(1, Math.min(l, w) / 2 - 25))
-    // The basin is rounder at the head, away from the drain, where one lies back.
-    const basin = [pt(r, r), pt(l - r, r), pt(l - r, w - r), pt(r, w - r)]
     return [
       outline([pt(0, 0), pt(l, 0), pt(l, w), pt(0, w)]),
-      outline(roundCorners(basin, [100, 250, 250, 100])),
+      outline(tubBasin(l, w, rim)),
       { kind: 'ellipse', cx: Math.min(r + 140, l / 2), cy: w / 2, rx: 25, ry: 25 },
       { kind: 'ellipse', cx: Math.min(r + 140, l / 2), cy: w / 2, rx: 12, ry: 12, ...THIN },
     ]
@@ -407,4 +530,41 @@ export const showerHead: ParametricKind = {
     else prims.push(line([pt(40, -30), pt(40, top), pt(300, top)], { strokeWidth: 1.5 }), rect(175, top, 425, top + 17), roundBox(40, -650, 70, -400, 12))
     return prims
   },
+  // In 3D, what its elevations draw: the mixer and its handles, then the column and its overhead
+  // shower, the rail and its hand shower, or the arm and its head.
+  solids({ type }) {
+    const m = SHOWER_FOOT
+    const top = m + HEAD - MIXER
+    const metal = { finish: 'metal' as const }
+    const solids: KindSolid[] = [
+      { outline: box(-80, 0, 80, 60), bottom: m - 30, top: m + 30, ...metal },
+      { outline: disc(-55, 75, 15, 12), bottom: m - 15, top: m + 15, ...metal },
+      { outline: disc(55, 75, 15, 12), bottom: m - 15, top: m + 15, ...metal },
+    ]
+    if (type === 'Slide rail') {
+      solids.push(
+        { outline: disc(110, 30, 8, 12), bottom: m + 150, top: m + 850, ...metal },
+        { outline: box(95, 15, 125, 45), bottom: m + 660, top: m + 900 },
+        { outline: disc(110, 40, 35, 16), bottom: m + 900, top: m + 960 },
+      )
+    } else if (type === 'Fixed head') {
+      solids.push({ outline: box(-10, 0, 10, 250), bottom: m + 900, top: m + 940, ...metal }, { outline: disc(0, 250, 60, 24), bottom: m + 935, top: m + 960, ...metal })
+    } else {
+      solids.push(
+        { outline: disc(0, 40, 12, 12), bottom: m + 30, top, ...metal },
+        { outline: box(-10, 40, 10, 300), bottom: top - 12, top, ...metal },
+        { outline: disc(0, 300, 125, 24), bottom: top - 20, top: top - 8, ...metal },
+        { outline: box(15, 40, 45, 70), bottom: m + 400, top: m + 650 },
+        { outline: disc(30, 55, 30, 16), bottom: m + 650, top: m + 700 },
+      )
+    }
+    return solids
+  },
 }
+
+/**
+ * How far under the middle of its mixer a shower's solids stand from: a 3D view puts the foot of what
+ * is fixed on a wall, with no height of its own, 40 mm under where it is fixed (`objectHeights`), as
+ * it does a wall light's.
+ */
+const SHOWER_FOOT = 40

@@ -1991,6 +1991,10 @@
               ]
             }
           },
+          "hangs": {
+            "description": "Hangs from the ceiling over it (a ceiling light, a pendant, a spot): the \"bottom\" and \"top\" of its solids are measured from the ceiling, 0 there and below it negative, unless the object is given a height above the floor, which its underside is then at.",
+            "type": "boolean"
+          },
           "solids": {
             "description": "What it is made of in 3D, for the view of a viewpoint: slabs, each an outline standing from a bottom to a top. A table its top on its legs, a chair its seat, its legs and its back. Left out, the outline its plan draws, raised to its \"height\".",
             "type": "array",
@@ -2046,13 +2050,22 @@
                       ]
                     },
                     "finish": {
-                      "description": "What it looks like: as the object (the default), dark (black glass, a screen), metal (steel, a tap) or glass, seen through (the panes of a window).",
+                      "description": "What it looks like: as the object (the default), dark (black glass, a screen), metal (steel, a tap), light (what gives light: a shade, the lens of a spot, a strip; it glows in 3D views and lights what is round it) or glass, seen through (the panes of a window).",
                       "type": "string",
                       "enum": [
                         "plain",
                         "dark",
                         "metal",
+                        "light",
                         "glass"
+                      ]
+                    },
+                    "beam": {
+                      "description": "For a slab of light: it shines down in a cone this many degrees across (a spot, 40). Left out, all round (a bulb, a shade, a strip).",
+                      "type": [
+                        "number",
+                        "string",
+                        "boolean"
                       ]
                     },
                     "path": {
@@ -2178,13 +2191,22 @@
                       ]
                     },
                     "finish": {
-                      "description": "What it looks like: as the object (the default), dark (black glass, a screen), metal (steel, a tap) or glass, seen through (the panes of a window).",
+                      "description": "What it looks like: as the object (the default), dark (black glass, a screen), metal (steel, a tap), light (what gives light: a shade, the lens of a spot, a strip; it glows in 3D views and lights what is round it) or glass, seen through (the panes of a window).",
                       "type": "string",
                       "enum": [
                         "plain",
                         "dark",
                         "metal",
+                        "light",
                         "glass"
+                      ]
+                    },
+                    "beam": {
+                      "description": "For a slab of light: it shines down in a cone this many degrees across (a spot, 40). Left out, all round (a bulb, a shade, a strip).",
+                      "type": [
+                        "number",
+                        "string",
+                        "boolean"
                       ]
                     },
                     "ellipse": {

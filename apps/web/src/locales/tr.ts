@@ -1199,6 +1199,8 @@ export const tr: Record<string, string> = {
   "Locked with its layer “{layer}”: unlock it in the Layers panel": "Katmanı “{layer}” ile birlikte kilitli: Katmanlar panelinden kilidini açın",
   "Height above the floor, to its centre": "Zeminden yükseklik, merkezine kadar",
   "Height above the floor, to its sill": "Zeminden yükseklik, denizliğine kadar",
+  "Ceiling": "Tavan",
+  "Height above the floor, to its underside; empty, on the ceiling": "Zeminden yükseklik, alt yüzüne kadar; boşsa tavanda",
   "Height above the floor, to its underside": "Zeminden yükseklik, alt yüzüne kadar",
   "Height above floor": "Zeminden yükseklik",
   "Click beside a wall to fix it on that face": "O yüze sabitlemek için bir duvarın yanına tıklayın",

@@ -61,8 +61,8 @@ describe('an agent working on a file over MCP', () => {
   it('keeps the guide and each type of node well within what a client takes from a tool', async () => {
     const { call } = await connected(fileBackend(undefined, registry))
     const guide = (await call('read_guide')).text
-    // It lists every kind of object with its parameters, and grows with them: raised as they came (the sections of base units, hobs and sinks, the wall shelf, how high a door's handle is; the freezer, the sideboard, the television, the speaker and the intercom).
-    expect(guide.length).toBeLessThan(42_500)
+    // It lists every kind of object with its parameters, and grows with them: raised as they came (the sections of base units, hobs and sinks, the wall shelf, how high a door's handle is; the freezer, the sideboard, the television, the speaker and the intercom; the tumble dryer, a pendant's drop and a spot's beam angle).
+    expect(guide.length).toBeLessThan(43_000)
     expect(guide).toContain('arch.door')
     const types = /The types of node are ([^.]+)\./.exec(guide)![1].split(', ')
     expect(types).toContain('wall')

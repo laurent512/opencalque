@@ -24,8 +24,6 @@ const EXCEPT: Record<string, { kinds: string[]; from: 'widths' | 'behind' }> = {
   'bed blanket': { kinds: ['furn.bed', 'furn.bed.single'], from: 'widths' },
   // Known: its front keeps a bowl 240 mm wide however narrow it is made.
   'wall-hung bowl': { kinds: ['arch.toilet.wallhung'], from: 'widths' },
-  // Known: made small with an open hearth, its front stays wider than its plan.
-  'fireplace hearth': { kinds: ['arch.fireplace'], from: 'widths' },
   // Known: nothing draws it from behind.
   'car behind': { kinds: ['out.car'], from: 'behind' },
 }

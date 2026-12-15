@@ -3,11 +3,17 @@
   "formatVersion": 1,
   "id": "opencalque.electrical",
   "name": "Electrical symbols",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "author": "OpenCalque",
   "description": "Sockets, switches and light points for electrical layouts.",
   "translations": {
     "fr": {
+      "Fixed on the ceiling. Set a height above the floor to hang it lower.": "Fixé au plafond. Donnez-lui une hauteur au-dessus du sol pour le suspendre plus bas.",
+      "Hangs from the ceiling: its drop is how far below the ceiling the bottom of its shade is.": "Suspendue au plafond : sa hauteur de suspension est la distance entre le plafond et le bas de son abat-jour.",
+      "Drop": "Suspension",
+      "Set in the ceiling, it shines down in a cone as wide as its beam angle.": "Encastré dans le plafond, il éclaire vers le bas dans un cône aussi large que son angle de faisceau.",
+      "Beam angle": "Angle du faisceau",
+      "Along the ceiling; set a height above the floor for one under a wall cabinet or along a shelf.": "Le long du plafond ; donnez-lui une hauteur au-dessus du sol pour un ruban sous un meuble haut ou le long d’une étagère.",
       "Motion detector": "Détecteur de mouvement",
       "Roller shutter switch": "Interrupteur de volet roulant",
       "Roller shutter": "Volet roulant",
@@ -75,6 +81,12 @@
       "doorbell door bell doorphone videophone video door phone interphone entryphone": "sonnette interphone visiophone portier vidéo sonnette digitale"
     },
     "es": {
+      "Fixed on the ceiling. Set a height above the floor to hang it lower.": "Fijada al techo. Dale una altura sobre el suelo para colgarla más baja.",
+      "Hangs from the ceiling: its drop is how far below the ceiling the bottom of its shade is.": "Cuelga del techo: su caída es la distancia entre el techo y la parte inferior de su pantalla.",
+      "Drop": "Caída",
+      "Set in the ceiling, it shines down in a cone as wide as its beam angle.": "Empotrado en el techo, ilumina hacia abajo en un cono tan ancho como su ángulo de haz.",
+      "Beam angle": "Ángulo del haz",
+      "Along the ceiling; set a height above the floor for one under a wall cabinet or along a shelf.": "A lo largo del techo; dale una altura sobre el suelo para una tira bajo un mueble alto o a lo largo de un estante.",
       "Motion detector": "Detector de movimiento",
       "Roller shutter switch": "Interruptor de persiana",
       "Roller shutter": "Persiana enrollable",
@@ -142,6 +154,12 @@
       "doorbell door bell doorphone videophone video door phone interphone entryphone": "timbre portero videoportero interfono"
     },
     "de": {
+      "Fixed on the ceiling. Set a height above the floor to hang it lower.": "An der Decke befestigt. Gib eine Höhe über dem Boden an, um sie tiefer zu hängen.",
+      "Hangs from the ceiling: its drop is how far below the ceiling the bottom of its shade is.": "Hängt von der Decke: die Abhängung ist der Abstand von der Decke bis zur Unterkante des Schirms.",
+      "Drop": "Abhängung",
+      "Set in the ceiling, it shines down in a cone as wide as its beam angle.": "In die Decke eingebaut, leuchtet er in einem Kegel so breit wie sein Abstrahlwinkel nach unten.",
+      "Beam angle": "Abstrahlwinkel",
+      "Along the ceiling; set a height above the floor for one under a wall cabinet or along a shelf.": "Entlang der Decke; gib eine Höhe über dem Boden an für einen Streifen unter einem Hängeschrank oder entlang eines Regals.",
       "Motion detector": "Bewegungsmelder",
       "Roller shutter switch": "Rollladenschalter",
       "Roller shutter": "Rollladen",
@@ -209,6 +227,12 @@
       "doorbell door bell doorphone videophone video door phone interphone entryphone": "klingel türklingel gegensprechanlage videosprechanlage türsprechanlage"
     },
     "zh": {
+      "Fixed on the ceiling. Set a height above the floor to hang it lower.": "固定在天花板上。设置离地高度可将其吊低。",
+      "Hangs from the ceiling: its drop is how far below the ceiling the bottom of its shade is.": "从天花板垂下：吊长是天花板到灯罩底部的距离。",
+      "Drop": "吊长",
+      "Set in the ceiling, it shines down in a cone as wide as its beam angle.": "嵌入天花板，向下照射，光锥宽度等于其光束角。",
+      "Beam angle": "光束角",
+      "Along the ceiling; set a height above the floor for one under a wall cabinet or along a shelf.": "沿天花板安装；设置离地高度可用于吊柜下方或沿搁板安装的灯带。",
       "Motion detector": "移动探测器",
       "Roller shutter switch": "卷帘开关",
       "Roller shutter": "卷帘",
@@ -276,6 +300,12 @@
       "doorbell door bell doorphone videophone video door phone interphone entryphone": "门铃 可视门铃 对讲 可视对讲"
     },
     "ja": {
+      "Fixed on the ceiling. Set a height above the floor to hang it lower.": "天井に取り付けます。床からの高さを設定すると低く吊れます。",
+      "Hangs from the ceiling: its drop is how far below the ceiling the bottom of its shade is.": "天井から吊り下げます。吊り長さは天井からシェードの下端までの距離です。",
+      "Drop": "吊り長さ",
+      "Set in the ceiling, it shines down in a cone as wide as its beam angle.": "天井に埋め込まれ、ビーム角の広さの円錐で下を照らします。",
+      "Beam angle": "ビーム角",
+      "Along the ceiling; set a height above the floor for one under a wall cabinet or along a shelf.": "天井に沿って取り付けます。吊戸棚の下や棚に沿わせるには床からの高さを設定します。",
       "Motion detector": "人感センサー",
       "Roller shutter switch": "シャッタースイッチ",
       "Roller shutter": "電動シャッター",
@@ -343,6 +373,12 @@
       "doorbell door bell doorphone videophone video door phone interphone entryphone": "インターホン ドアホン チャイム 呼び鈴"
     },
     "ko": {
+      "Fixed on the ceiling. Set a height above the floor to hang it lower.": "천장에 고정됩니다. 바닥에서의 높이를 정하면 더 낮게 매달립니다.",
+      "Hangs from the ceiling: its drop is how far below the ceiling the bottom of its shade is.": "천장에 매달립니다. 늘어뜨림은 천장에서 갓 아래까지의 거리입니다.",
+      "Drop": "늘어뜨림",
+      "Set in the ceiling, it shines down in a cone as wide as its beam angle.": "천장에 매립되어 빔 각도만큼 넓은 원뿔로 아래를 비춥니다.",
+      "Beam angle": "빔 각도",
+      "Along the ceiling; set a height above the floor for one under a wall cabinet or along a shelf.": "천장을 따라 설치합니다. 상부장 아래나 선반을 따라 설치하려면 바닥에서의 높이를 정하세요.",
       "Motion detector": "동작 감지기",
       "Roller shutter switch": "롤러 셔터 스위치",
       "Roller shutter": "롤러 셔터",
@@ -410,6 +446,12 @@
       "doorbell door bell doorphone videophone video door phone interphone entryphone": "초인종 인터폰 비디오폰 도어폰"
     },
     "tr": {
+      "Fixed on the ceiling. Set a height above the floor to hang it lower.": "Tavana sabitlenir. Daha alçağa asmak için yerden bir yükseklik verin.",
+      "Hangs from the ceiling: its drop is how far below the ceiling the bottom of its shade is.": "Tavandan sarkar: sarkma, tavandan abajurunun altına kadar olan mesafedir.",
+      "Drop": "Sarkma",
+      "Set in the ceiling, it shines down in a cone as wide as its beam angle.": "Tavana gömülü, ışın açısı kadar geniş bir koni içinde aşağıyı aydınlatır.",
+      "Beam angle": "Işın açısı",
+      "Along the ceiling; set a height above the floor for one under a wall cabinet or along a shelf.": "Tavan boyunca; üst dolap altında veya raf boyunca bir şerit için yerden bir yükseklik verin.",
       "Motion detector": "Hareket dedektörü",
       "Roller shutter switch": "Panjur anahtarı",
       "Roller shutter": "Panjur",
@@ -562,6 +604,8 @@
       "category": "electrical",
       "label": "Ceiling light",
       "keywords": "lamp ceiling fixture luminaire",
+      "description": "Fixed on the ceiling. Set a height above the floor to hang it lower.",
+      "hangs": true,
       "params": [{ "key": "size", "label": "Size", "type": "number", "default": 240, "unit": "length" }],
       "ports": [
         { "key": "in", "label": "Control", "carries": "control", "way": "in", "required": true }
@@ -570,6 +614,10 @@
         { "ellipse": { "cx": 0, "cy": 0, "rx": "size / 2", "ry": "size / 2" } },
         { "path": [["-size * 0.354", "-size * 0.354"], ["size * 0.354", "size * 0.354"]] },
         { "path": [["-size * 0.354", "size * 0.354"], ["size * 0.354", "-size * 0.354"]] }
+      ],
+      "solids": [
+        {"ellipse": {"cx": 0, "cy": 0, "rx": "size / 2", "ry": "size / 2"}, "bottom": -15, "top": 0},
+        {"repeat": {"count": 4}, "path": [["(size * 0.45 * sin(30 + 15 * i)) * cos(0.0)", "(size * 0.45 * sin(30 + 15 * i)) * sin(0.0)"], ["(size * 0.45 * sin(30 + 15 * i)) * cos(22.5)", "(size * 0.45 * sin(30 + 15 * i)) * sin(22.5)"], ["(size * 0.45 * sin(30 + 15 * i)) * cos(45.0)", "(size * 0.45 * sin(30 + 15 * i)) * sin(45.0)"], ["(size * 0.45 * sin(30 + 15 * i)) * cos(67.5)", "(size * 0.45 * sin(30 + 15 * i)) * sin(67.5)"], ["(size * 0.45 * sin(30 + 15 * i)) * cos(90.0)", "(size * 0.45 * sin(30 + 15 * i)) * sin(90.0)"], ["(size * 0.45 * sin(30 + 15 * i)) * cos(112.5)", "(size * 0.45 * sin(30 + 15 * i)) * sin(112.5)"], ["(size * 0.45 * sin(30 + 15 * i)) * cos(135.0)", "(size * 0.45 * sin(30 + 15 * i)) * sin(135.0)"], ["(size * 0.45 * sin(30 + 15 * i)) * cos(157.5)", "(size * 0.45 * sin(30 + 15 * i)) * sin(157.5)"], ["(size * 0.45 * sin(30 + 15 * i)) * cos(180.0)", "(size * 0.45 * sin(30 + 15 * i)) * sin(180.0)"], ["(size * 0.45 * sin(30 + 15 * i)) * cos(202.5)", "(size * 0.45 * sin(30 + 15 * i)) * sin(202.5)"], ["(size * 0.45 * sin(30 + 15 * i)) * cos(225.0)", "(size * 0.45 * sin(30 + 15 * i)) * sin(225.0)"], ["(size * 0.45 * sin(30 + 15 * i)) * cos(247.5)", "(size * 0.45 * sin(30 + 15 * i)) * sin(247.5)"], ["(size * 0.45 * sin(30 + 15 * i)) * cos(270.0)", "(size * 0.45 * sin(30 + 15 * i)) * sin(270.0)"], ["(size * 0.45 * sin(30 + 15 * i)) * cos(292.5)", "(size * 0.45 * sin(30 + 15 * i)) * sin(292.5)"], ["(size * 0.45 * sin(30 + 15 * i)) * cos(315.0)", "(size * 0.45 * sin(30 + 15 * i)) * sin(315.0)"], ["(size * 0.45 * sin(30 + 15 * i)) * cos(337.5)", "(size * 0.45 * sin(30 + 15 * i)) * sin(337.5)"]], "upper": [["(size * 0.45 * sin(30 + 15 * (i + 1))) * cos(0.0)", "(size * 0.45 * sin(30 + 15 * (i + 1))) * sin(0.0)"], ["(size * 0.45 * sin(30 + 15 * (i + 1))) * cos(22.5)", "(size * 0.45 * sin(30 + 15 * (i + 1))) * sin(22.5)"], ["(size * 0.45 * sin(30 + 15 * (i + 1))) * cos(45.0)", "(size * 0.45 * sin(30 + 15 * (i + 1))) * sin(45.0)"], ["(size * 0.45 * sin(30 + 15 * (i + 1))) * cos(67.5)", "(size * 0.45 * sin(30 + 15 * (i + 1))) * sin(67.5)"], ["(size * 0.45 * sin(30 + 15 * (i + 1))) * cos(90.0)", "(size * 0.45 * sin(30 + 15 * (i + 1))) * sin(90.0)"], ["(size * 0.45 * sin(30 + 15 * (i + 1))) * cos(112.5)", "(size * 0.45 * sin(30 + 15 * (i + 1))) * sin(112.5)"], ["(size * 0.45 * sin(30 + 15 * (i + 1))) * cos(135.0)", "(size * 0.45 * sin(30 + 15 * (i + 1))) * sin(135.0)"], ["(size * 0.45 * sin(30 + 15 * (i + 1))) * cos(157.5)", "(size * 0.45 * sin(30 + 15 * (i + 1))) * sin(157.5)"], ["(size * 0.45 * sin(30 + 15 * (i + 1))) * cos(180.0)", "(size * 0.45 * sin(30 + 15 * (i + 1))) * sin(180.0)"], ["(size * 0.45 * sin(30 + 15 * (i + 1))) * cos(202.5)", "(size * 0.45 * sin(30 + 15 * (i + 1))) * sin(202.5)"], ["(size * 0.45 * sin(30 + 15 * (i + 1))) * cos(225.0)", "(size * 0.45 * sin(30 + 15 * (i + 1))) * sin(225.0)"], ["(size * 0.45 * sin(30 + 15 * (i + 1))) * cos(247.5)", "(size * 0.45 * sin(30 + 15 * (i + 1))) * sin(247.5)"], ["(size * 0.45 * sin(30 + 15 * (i + 1))) * cos(270.0)", "(size * 0.45 * sin(30 + 15 * (i + 1))) * sin(270.0)"], ["(size * 0.45 * sin(30 + 15 * (i + 1))) * cos(292.5)", "(size * 0.45 * sin(30 + 15 * (i + 1))) * sin(292.5)"], ["(size * 0.45 * sin(30 + 15 * (i + 1))) * cos(315.0)", "(size * 0.45 * sin(30 + 15 * (i + 1))) * sin(315.0)"], ["(size * 0.45 * sin(30 + 15 * (i + 1))) * cos(337.5)", "(size * 0.45 * sin(30 + 15 * (i + 1))) * sin(337.5)"]], "bottom": "-15 - max(25, size * 0.15) * cos(30 + 15 * i) / cos(30)", "top": "-15 - max(25, size * 0.15) * cos(30 + 15 * (i + 1)) / cos(30)", "finish": "light"}
       ]
     },
     {
@@ -590,6 +638,10 @@
       "front": [
         { "ellipse": { "cx": 0, "cy": 0, "rx": "size / 2", "ry": "size / 3" } },
         { "path": [["-size / 2", 0], ["size / 2", 0]] }
+      ],
+      "solids": [
+        { "path": [["-size / 2", 0], ["size / 2", 0], ["size / 2", 12], ["-size / 2", 12]], "bottom": "40 - size / 3", "top": "40 + size / 3" },
+        { "ellipse": { "cx": 0, "cy": 12, "rx": "size / 2 - 6", "ry": "size / 2 - 12" }, "bottom": "46 - size / 3", "top": "34 + size / 3", "finish": "light" }
       ]
     },
     {
@@ -597,7 +649,12 @@
       "category": "electrical",
       "label": "Pendant light",
       "keywords": "lamp hanging chandelier",
-      "params": [{ "key": "size", "label": "Size", "type": "number", "default": 300, "unit": "length" }],
+      "description": "Hangs from the ceiling: its drop is how far below the ceiling the bottom of its shade is.",
+      "hangs": true,
+      "params": [
+        { "key": "size", "label": "Size", "type": "number", "default": 300, "unit": "length" },
+        { "key": "drop", "label": "Drop", "type": "number", "default": 800, "unit": "length" }
+      ],
       "ports": [
         { "key": "in", "label": "Control", "carries": "control", "way": "in", "required": true }
       ],
@@ -606,6 +663,11 @@
         { "ellipse": { "cx": 0, "cy": 0, "rx": "size * 0.3", "ry": "size * 0.3" } },
         { "path": [["-size * 0.212", "-size * 0.212"], ["size * 0.212", "size * 0.212"]] },
         { "path": [["-size * 0.212", "size * 0.212"], ["size * 0.212", "-size * 0.212"]] }
+      ],
+      "solids": [
+        {"ellipse": {"cx": 0, "cy": 0, "rx": "max(40, size * 0.2)", "ry": "max(40, size * 0.2)"}, "bottom": -25, "top": 0},
+        {"ellipse": {"cx": 0, "cy": 0, "rx": "max(4, size * 0.012)", "ry": "max(4, size * 0.012)"}, "bottom": "-max(drop, size * 0.4 + 60) + size * 0.4 - 5", "top": -20, "finish": "dark"},
+        {"repeat": {"count": 5}, "path": [["(size / 2 * cos(18 * i)) * cos(0.0)", "(size / 2 * cos(18 * i)) * sin(0.0)"], ["(size / 2 * cos(18 * i)) * cos(22.5)", "(size / 2 * cos(18 * i)) * sin(22.5)"], ["(size / 2 * cos(18 * i)) * cos(45.0)", "(size / 2 * cos(18 * i)) * sin(45.0)"], ["(size / 2 * cos(18 * i)) * cos(67.5)", "(size / 2 * cos(18 * i)) * sin(67.5)"], ["(size / 2 * cos(18 * i)) * cos(90.0)", "(size / 2 * cos(18 * i)) * sin(90.0)"], ["(size / 2 * cos(18 * i)) * cos(112.5)", "(size / 2 * cos(18 * i)) * sin(112.5)"], ["(size / 2 * cos(18 * i)) * cos(135.0)", "(size / 2 * cos(18 * i)) * sin(135.0)"], ["(size / 2 * cos(18 * i)) * cos(157.5)", "(size / 2 * cos(18 * i)) * sin(157.5)"], ["(size / 2 * cos(18 * i)) * cos(180.0)", "(size / 2 * cos(18 * i)) * sin(180.0)"], ["(size / 2 * cos(18 * i)) * cos(202.5)", "(size / 2 * cos(18 * i)) * sin(202.5)"], ["(size / 2 * cos(18 * i)) * cos(225.0)", "(size / 2 * cos(18 * i)) * sin(225.0)"], ["(size / 2 * cos(18 * i)) * cos(247.5)", "(size / 2 * cos(18 * i)) * sin(247.5)"], ["(size / 2 * cos(18 * i)) * cos(270.0)", "(size / 2 * cos(18 * i)) * sin(270.0)"], ["(size / 2 * cos(18 * i)) * cos(292.5)", "(size / 2 * cos(18 * i)) * sin(292.5)"], ["(size / 2 * cos(18 * i)) * cos(315.0)", "(size / 2 * cos(18 * i)) * sin(315.0)"], ["(size / 2 * cos(18 * i)) * cos(337.5)", "(size / 2 * cos(18 * i)) * sin(337.5)"]], "upper": [["(size / 2 * cos(18 * (i + 1))) * cos(0.0)", "(size / 2 * cos(18 * (i + 1))) * sin(0.0)"], ["(size / 2 * cos(18 * (i + 1))) * cos(22.5)", "(size / 2 * cos(18 * (i + 1))) * sin(22.5)"], ["(size / 2 * cos(18 * (i + 1))) * cos(45.0)", "(size / 2 * cos(18 * (i + 1))) * sin(45.0)"], ["(size / 2 * cos(18 * (i + 1))) * cos(67.5)", "(size / 2 * cos(18 * (i + 1))) * sin(67.5)"], ["(size / 2 * cos(18 * (i + 1))) * cos(90.0)", "(size / 2 * cos(18 * (i + 1))) * sin(90.0)"], ["(size / 2 * cos(18 * (i + 1))) * cos(112.5)", "(size / 2 * cos(18 * (i + 1))) * sin(112.5)"], ["(size / 2 * cos(18 * (i + 1))) * cos(135.0)", "(size / 2 * cos(18 * (i + 1))) * sin(135.0)"], ["(size / 2 * cos(18 * (i + 1))) * cos(157.5)", "(size / 2 * cos(18 * (i + 1))) * sin(157.5)"], ["(size / 2 * cos(18 * (i + 1))) * cos(180.0)", "(size / 2 * cos(18 * (i + 1))) * sin(180.0)"], ["(size / 2 * cos(18 * (i + 1))) * cos(202.5)", "(size / 2 * cos(18 * (i + 1))) * sin(202.5)"], ["(size / 2 * cos(18 * (i + 1))) * cos(225.0)", "(size / 2 * cos(18 * (i + 1))) * sin(225.0)"], ["(size / 2 * cos(18 * (i + 1))) * cos(247.5)", "(size / 2 * cos(18 * (i + 1))) * sin(247.5)"], ["(size / 2 * cos(18 * (i + 1))) * cos(270.0)", "(size / 2 * cos(18 * (i + 1))) * sin(270.0)"], ["(size / 2 * cos(18 * (i + 1))) * cos(292.5)", "(size / 2 * cos(18 * (i + 1))) * sin(292.5)"], ["(size / 2 * cos(18 * (i + 1))) * cos(315.0)", "(size / 2 * cos(18 * (i + 1))) * sin(315.0)"], ["(size / 2 * cos(18 * (i + 1))) * cos(337.5)", "(size / 2 * cos(18 * (i + 1))) * sin(337.5)"]], "bottom": "-max(drop, size * 0.4 + 60) + size * 0.4 * sin(18 * i)", "top": "-max(drop, size * 0.4 + 60) + size * 0.4 * sin(18 * (i + 1))", "finish": "light"}
       ]
     },
     {
@@ -613,13 +675,22 @@
       "category": "electrical",
       "label": "Recessed spotlight",
       "keywords": "downlight spotlight recessed",
-      "params": [{ "key": "size", "label": "Size", "type": "number", "default": 120, "unit": "length" }],
+      "description": "Set in the ceiling, it shines down in a cone as wide as its beam angle.",
+      "hangs": true,
+      "params": [
+        { "key": "size", "label": "Size", "type": "number", "default": 120, "unit": "length" },
+        { "key": "beam", "label": "Beam angle", "type": "number", "default": 40, "unit": "angle" }
+      ],
       "ports": [
         { "key": "in", "label": "Control", "carries": "control", "way": "in", "required": true }
       ],
       "draw": [
         { "ellipse": { "cx": 0, "cy": 0, "rx": "size / 2", "ry": "size / 2" } },
         { "fill": "stroke", "ellipse": { "cx": 0, "cy": 0, "rx": "size * 0.21", "ry": "size * 0.21" } }
+      ],
+      "solids": [
+        { "ellipse": { "cx": 0, "cy": 0, "rx": "size / 2", "ry": "size / 2" }, "bottom": -8, "top": 0, "finish": "metal" },
+        { "ellipse": { "cx": 0, "cy": 0, "rx": "size * 0.3", "ry": "size * 0.3" }, "bottom": -10, "top": -2, "finish": "light", "beam": "min(120, max(10, beam))" }
       ]
     },
     {
@@ -627,6 +698,8 @@
       "category": "electrical",
       "label": "Light strip",
       "keywords": "led strip batten",
+      "description": "Along the ceiling; set a height above the floor for one under a wall cabinet or along a shelf.",
+      "hangs": true,
       "params": [{ "key": "length", "label": "Length", "type": "number", "default": 1200, "unit": "length" }],
       "size": { "x": "length", "free": true },
       "ports": [
@@ -635,6 +708,9 @@
       "draw": [
         { "path": [[0, -50], ["length", -50], ["length", 50], [0, 50]], "closed": true },
         { "path": [[0, 0], ["length", 0]] }
+      ],
+      "solids": [
+        { "path": [[0, -12], ["length", -12], ["length", 12], [0, 12]], "bottom": -12, "top": 0, "finish": "light" }
       ]
     },
     {
@@ -813,11 +889,16 @@
       "category": "electrical",
       "label": "Smoke detector",
       "keywords": "fire alarm detector",
+      "hangs": true,
       "params": [],
       "draw": [
         { "path": [[-150, -150], [150, -150], [150, 150], [-150, 150]], "closed": true },
         { "ellipse": { "cx": 0, "cy": 0, "rx": 100, "ry": 100 } },
         { "fill": "stroke", "ellipse": { "cx": 0, "cy": 0, "rx": 30, "ry": 30 } }
+      ],
+      "solids": [
+        {"ellipse": {"cx": 0, "cy": 0, "rx": 60, "ry": 60}, "bottom": -30, "top": 0},
+        {"path": [[40.0, 0.0], [37.0, 15.3], [28.3, 28.3], [15.3, 37.0], [0.0, 40.0], [-15.3, 37.0], [-28.3, 28.3], [-37.0, 15.3], [-40.0, 0.0], [-37.0, -15.3], [-28.3, -28.3], [-15.3, -37.0], [0.0, -40.0], [15.3, -37.0], [28.3, -28.3], [37.0, -15.3]], "upper": [[58.0, 0.0], [53.6, 22.2], [41.0, 41.0], [22.2, 53.6], [0.0, 58.0], [-22.2, 53.6], [-41.0, 41.0], [-53.6, 22.2], [-58.0, 0.0], [-53.6, -22.2], [-41.0, -41.0], [-22.2, -53.6], [0.0, -58.0], [22.2, -53.6], [41.0, -41.0], [53.6, -22.2]], "bottom": -42, "top": -30}
       ]
     },
     {
@@ -825,6 +906,7 @@
       "category": "electrical",
       "label": "Extractor fan",
       "keywords": "ventilation vent extractor",
+      "hangs": true,
       "params": [],
       "ports": [
         { "key": "in", "label": "Control", "carries": "control", "way": "in" }
@@ -832,6 +914,10 @@
       "draw": [
         { "ellipse": { "cx": 0, "cy": 0, "rx": 200, "ry": 200 } },
         { "path": [[-140, -100], [140, 100], [140, -100], [-140, 100]], "closed": true }
+      ],
+      "solids": [
+        { "path": [[-100, -100], [100, -100], [100, 100], [-100, 100]], "radius": 15, "bottom": -20, "top": 0 },
+        { "path": [[-70, -70], [70, -70], [70, 70], [-70, 70]], "radius": 8, "bottom": -23, "top": -20, "finish": "dark" }
       ]
     },
     {
@@ -862,6 +948,7 @@
       "category": "electrical",
       "label": "Motion detector",
       "keywords": "presence sensor pir",
+      "hangs": true,
       "params": [],
       "ports": [
         { "key": "out", "label": "Control", "carries": "control", "way": "out" }
@@ -873,6 +960,11 @@
         { "arc": { "cx": 0, "cy": 0, "r": 170, "from": -40, "to": 40 } },
         { "arc": { "cx": 0, "cy": 0, "r": 120, "from": 130, "to": 230 } },
         { "arc": { "cx": 0, "cy": 0, "r": 170, "from": 140, "to": 220 } }
+      ],
+      "solids": [
+        {"ellipse": {"cx": 0, "cy": 0, "rx": 45, "ry": 45}, "bottom": -8, "top": 0},
+        {"path": [[35.0, 0.0], [32.3, 13.4], [24.7, 24.7], [13.4, 32.3], [0.0, 35.0], [-13.4, 32.3], [-24.7, 24.7], [-32.3, 13.4], [-35.0, 0.0], [-32.3, -13.4], [-24.7, -24.7], [-13.4, -32.3], [0.0, -35.0], [13.4, -32.3], [24.7, -24.7], [32.3, -13.4]], "upper": [[45.0, 0.0], [41.6, 17.2], [31.8, 31.8], [17.2, 41.6], [0.0, 45.0], [-17.2, 41.6], [-31.8, 31.8], [-41.6, 17.2], [-45.0, 0.0], [-41.6, -17.2], [-31.8, -31.8], [-17.2, -41.6], [0.0, -45.0], [17.2, -41.6], [31.8, -31.8], [41.6, -17.2]], "bottom": -28, "top": -8},
+        {"path": [[20.0, 0.0], [18.5, 7.7], [14.1, 14.1], [7.7, 18.5], [0.0, 20.0], [-7.7, 18.5], [-14.1, 14.1], [-18.5, 7.7], [-20.0, 0.0], [-18.5, -7.7], [-14.1, -14.1], [-7.7, -18.5], [0.0, -20.0], [7.7, -18.5], [14.1, -14.1], [18.5, -7.7]], "upper": [[35.0, 0.0], [32.3, 13.4], [24.7, 24.7], [13.4, 32.3], [0.0, 35.0], [-13.4, 32.3], [-24.7, 24.7], [-32.3, 13.4], [-35.0, 0.0], [-32.3, -13.4], [-24.7, -24.7], [-13.4, -32.3], [0.0, -35.0], [13.4, -32.3], [24.7, -24.7], [32.3, -13.4]], "bottom": -40, "top": -28}
       ]
     },
     {

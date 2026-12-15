@@ -98,13 +98,33 @@ function norm3(v: V3): V3 {
 /** A point of the plan at a height, on the picture: X across, Y down. */
 const project = (p: V3): Vec2 => ({ x: dot(p, right), y: -dot(p, up) })
 
-/** The faces of a slab: its bottom, its top, and a quad up each side. */
-function faces(solid: Solid): { points: V3[]; finish?: string }[] {
-  const low = solid.outline.map((p): V3 => [p.x, p.y, solid.bottom])
-  const high = (solid.upper ?? solid.outline).map((p): V3 => [p.x, p.y, solid.top])
-  const sides = low.map((p, i) => [p, low[(i + 1) % low.length], high[(i + 1) % high.length], high[i]])
+/** A face of a slab: its outline, the holes cut through it (a basin in its counter), and whether it faces into one of them. */
+interface Face {
+  points: V3[]
+  holes?: V3[][]
+  /** The middle of the hole it is a wall of: it faces towards it. */
+  into?: V3
+  finish?: string
+}
+
+/** The faces of a slab: its bottom, its top, a quad up each side, and up each side of each hole through it. */
+function faces(solid: Solid): Face[] {
+  const holes = (solid.holes ?? []).filter((hole) => hole.length >= 3)
+  const ring = (points: Vec2[], z: number) => points.map((p): V3 => [p.x, p.y, z])
+  const low = ring(solid.outline, solid.bottom)
+  const high = ring(holes.length === 0 && solid.upper ? solid.upper : solid.outline, solid.top)
+  const walls = (a: V3[], b: V3[]) => a.map((p, i) => [p, a[(i + 1) % a.length], b[(i + 1) % b.length], b[i]])
   const finish = solid.role === 'glass' ? 'glass' : solid.finish
-  return [low, high, ...sides].map((points) => ({ points, finish }))
+  const inner = holes.flatMap((hole) => {
+    const into = hole.reduce<V3>((s, p) => [s[0] + p.x / hole.length, s[1] + p.y / hole.length, (solid.bottom + solid.top) / 2], [0, 0, 0])
+    return walls(ring(hole, solid.bottom), ring(hole, solid.top)).map((points) => ({ points, into, finish }))
+  })
+  return [
+    { points: low, holes: holes.map((hole) => ring(hole, solid.bottom)), finish },
+    { points: high, holes: holes.map((hole) => ring(hole, solid.top)), finish },
+    ...walls(low, high).map((points) => ({ points, finish })),
+    ...inner,
+  ]
 }
 
 /** Newell's normal, turned to point away from the middle of its slab. */
@@ -134,18 +154,23 @@ function axonometric(doc: Document): { svg: string; box: Bounds } | null {
   const drawn = solids.flatMap((solid) => {
     const all = [...solid.outline.map((p) => [p.x, p.y, solid.bottom]), ...(solid.upper ?? solid.outline).map((p) => [p.x, p.y, solid.top])] as V3[]
     const centre = all.reduce<V3>((s, p) => [s[0] + p[0] / all.length, s[1] + p[1] / all.length, s[2] + p[2] / all.length], [0, 0, 0])
-    return faces(solid).flatMap(({ points, finish }) => {
-      const n = normal(points, centre)
+    const far = Math.min(...all.map((p) => dot(p, toEye)))
+    return faces(solid).flatMap(({ points, holes, into, finish }) => {
+      // A wall of a hole faces into it, away from the slab round it.
+      const away = normal(points, into ?? centre)
+      const n: V3 = into ? [-away[0], -away[1], -away[2]] : away
       if (finish !== 'glass' && dot(n, toEye) <= 1e-6) return []
-      const depth = points.reduce((s, p) => s + dot(p, toEye), 0) / points.length
+      // A wall of a hole is inside its slab, behind all of its outside: drawn before it.
+      const depth = into ? far : points.reduce((s, p) => s + dot(p, toEye), 0) / points.length
       const shade = 0.45 + 0.5 * Math.max(0, dot(n, LIGHT))
-      return [{ depth, points: points.map(project), fill: finish === 'glass' ? 'rgba(170,200,230,0.35)' : grey(shade, finish) }]
+      return [{ depth, points: points.map(project), holes: (holes ?? []).map((hole) => hole.map(project)), fill: finish === 'glass' ? 'rgba(170,200,230,0.35)' : grey(shade, finish) }]
     })
   })
   if (drawn.length === 0) return null
   drawn.sort((a, b) => a.depth - b.depth)
   const box = boundsOf(drawn.map((face) => ({ kind: 'path', points: face.points, closed: true }) as never))!
-  const paths = drawn.map((face) => `<path d="M${face.points.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L')}Z" fill="${face.fill}" stroke="${face.fill}" stroke-width="1" stroke-linejoin="round"/>`)
+  const d = (ring: Vec2[]) => `M${ring.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L')}Z`
+  const paths = drawn.map((face) => `<path d="${[face.points, ...face.holes].map(d).join('')}" fill-rule="evenodd" fill="${face.fill}" stroke="${face.fill}" stroke-width="1" stroke-linejoin="round"/>`)
   return { svg: paths.join(''), box }
 }
 

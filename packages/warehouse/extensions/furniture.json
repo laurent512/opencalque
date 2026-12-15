@@ -421,6 +421,17 @@
           ]
         }
       ],
+      "solids": [
+        {"path": [[0, 0], ["width", 0], ["width", 50], [0, 50]], "bottom": 0, "top": 1000},
+        {"path": [[0, 50], [60, 50], [60, 110], [0, 110]], "bottom": 0, "top": 100},
+        {"path": [["width - 60", 50], ["width", 50], ["width", 110], ["width - 60", 110]], "bottom": 0, "top": 100},
+        {"path": [[0, "length - 60"], [60, "length - 60"], [60, "length"], [0, "length"]], "bottom": 0, "top": 100},
+        {"path": [["width - 60", "length - 60"], ["width", "length - 60"], ["width", "length"], ["width - 60", "length"]], "bottom": 0, "top": 100},
+        {"path": [[0, 50], ["width", 50], ["width", "length"], [0, "length"]], "radius": 25, "bottom": 100, "top": 300},
+        {"path": [[10, 60], ["width - 10", 60], ["width - 10", "length - 10"], [10, "length - 10"]], "radius": 40, "bottom": 300, "top": 500},
+        {"path": [[10, "min(620, length * 0.4)"], ["width - 10", "min(620, length * 0.4)"], ["width - 10", "length - 10"], [10, "length - 10"]], "radius": 40, "bottom": 500, "top": 520},
+        {"repeat": {"count": "width >= 1400 ? 2 : 1"}, "path": [["80 + i * ((width - 160 - ((width >= 1400 ? 2 : 1) - 1) * 60) / (width >= 1400 ? 2 : 1) + 60)", 100], ["80 + i * ((width - 160 - ((width >= 1400 ? 2 : 1) - 1) * 60) / (width >= 1400 ? 2 : 1) + 60) + max(1, (width - 160 - ((width >= 1400 ? 2 : 1) - 1) * 60) / (width >= 1400 ? 2 : 1))", 100], ["80 + i * ((width - 160 - ((width >= 1400 ? 2 : 1) - 1) * 60) / (width >= 1400 ? 2 : 1) + 60) + max(1, (width - 160 - ((width >= 1400 ? 2 : 1) - 1) * 60) / (width >= 1400 ? 2 : 1))", 480], ["80 + i * ((width - 160 - ((width >= 1400 ? 2 : 1) - 1) * 60) / (width >= 1400 ? 2 : 1) + 60)", 480]], "radius": 90, "bottom": 500, "top": 590}
+      ],
       "front": [
         { "closed": true, "path": [[0, 0], [60, 0], [60, -100], [0, -100]] },
         { "closed": true, "path": [["width - 60", 0], ["width", 0], ["width", -100], ["width - 60", -100]] },
@@ -472,6 +483,17 @@
             ["width - min(500, width * 0.3)", "620 + min(500, width * 0.3)"]
           ]
         }
+      ],
+      "solids": [
+        {"path": [[0, 0], ["width", 0], ["width", 50], [0, 50]], "bottom": 0, "top": 1000},
+        {"path": [[0, 50], [60, 50], [60, 110], [0, 110]], "bottom": 0, "top": 100},
+        {"path": [["width - 60", 50], ["width", 50], ["width", 110], ["width - 60", 110]], "bottom": 0, "top": 100},
+        {"path": [[0, "length - 60"], [60, "length - 60"], [60, "length"], [0, "length"]], "bottom": 0, "top": 100},
+        {"path": [["width - 60", "length - 60"], ["width", "length - 60"], ["width", "length"], ["width - 60", "length"]], "bottom": 0, "top": 100},
+        {"path": [[0, 50], ["width", 50], ["width", "length"], [0, "length"]], "radius": 25, "bottom": 100, "top": 300},
+        {"path": [[10, 60], ["width - 10", 60], ["width - 10", "length - 10"], [10, "length - 10"]], "radius": 40, "bottom": 300, "top": 500},
+        {"path": [[10, "min(620, length * 0.4)"], ["width - 10", "min(620, length * 0.4)"], ["width - 10", "length - 10"], [10, "length - 10"]], "radius": 40, "bottom": 500, "top": 520},
+        {"repeat": {"count": "width >= 1400 ? 2 : 1"}, "path": [["80 + i * ((width - 160 - ((width >= 1400 ? 2 : 1) - 1) * 60) / (width >= 1400 ? 2 : 1) + 60)", 100], ["80 + i * ((width - 160 - ((width >= 1400 ? 2 : 1) - 1) * 60) / (width >= 1400 ? 2 : 1) + 60) + max(1, (width - 160 - ((width >= 1400 ? 2 : 1) - 1) * 60) / (width >= 1400 ? 2 : 1))", 100], ["80 + i * ((width - 160 - ((width >= 1400 ? 2 : 1) - 1) * 60) / (width >= 1400 ? 2 : 1) + 60) + max(1, (width - 160 - ((width >= 1400 ? 2 : 1) - 1) * 60) / (width >= 1400 ? 2 : 1))", 480], ["80 + i * ((width - 160 - ((width >= 1400 ? 2 : 1) - 1) * 60) / (width >= 1400 ? 2 : 1) + 60)", 480]], "radius": 90, "bottom": 500, "top": 590}
       ],
       "front": [
         { "closed": true, "path": [[0, 0], [60, 0], [60, -100], [0, -100]] },

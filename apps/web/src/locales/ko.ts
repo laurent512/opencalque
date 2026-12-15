@@ -1199,6 +1199,8 @@ export const ko: Record<string, string> = {
   "Locked with its layer “{layer}”: unlock it in the Layers panel": "레이어 \"{layer}\"와 함께 잠겨 있습니다. 레이어 패널에서 잠금을 해제하세요",
   "Height above the floor, to its centre": "바닥에서의 높이, 중심까지",
   "Height above the floor, to its sill": "바닥에서의 높이, 창턱까지",
+  "Ceiling": "천장",
+  "Height above the floor, to its underside; empty, on the ceiling": "바닥에서의 높이, 아랫면까지. 비우면 천장",
   "Height above the floor, to its underside": "바닥에서의 높이, 아랫면까지",
   "Height above floor": "바닥에서의 높이",
   "Click beside a wall to fix it on that face": "벽 옆을 클릭해 그 면에 고정",

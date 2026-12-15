@@ -1199,6 +1199,8 @@ export const ja: Record<string, string> = {
   "Locked with its layer “{layer}”: unlock it in the Layers panel": "レイヤー「{layer}」とともにロックされています。レイヤーパネルでロックを解除してください",
   "Height above the floor, to its centre": "床からの高さ（中心まで）",
   "Height above the floor, to its sill": "床からの高さ（窓台まで）",
+  "Ceiling": "天井",
+  "Height above the floor, to its underside; empty, on the ceiling": "床からの高さ（下端まで）。空欄なら天井",
   "Height above the floor, to its underside": "床からの高さ（下端まで）",
   "Height above floor": "床からの高さ",
   "Click beside a wall to fix it on that face": "壁の近くをクリックしてその面に取り付け",

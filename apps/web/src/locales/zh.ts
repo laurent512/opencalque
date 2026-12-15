@@ -1199,6 +1199,8 @@ export const zh: Record<string, string> = {
   "Locked with its layer “{layer}”: unlock it in the Layers panel": "随图层“{layer}”一起锁定：请在图层面板中解锁",
   "Height above the floor, to its centre": "离地高度，至中心",
   "Height above the floor, to its sill": "离地高度，至窗台",
+  "Ceiling": "天花板",
+  "Height above the floor, to its underside; empty, on the ceiling": "离地高度，至底面；留空则在天花板",
   "Height above the floor, to its underside": "离地高度，至底面",
   "Height above floor": "离地高度",
   "Click beside a wall to fix it on that face": "在墙边点击，将其固定在该墙面上",

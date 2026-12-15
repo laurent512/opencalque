@@ -18,6 +18,8 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - A 3D view's camera can be hidden from the plan, its view staying where it is: the eye on the Camera row under the view in the Structure panel hides it or shows it again.
 - New objects: a freezer, upright or a chest, and one under the worktop; a sideboard; a television, on the wall or on its foot; a speaker; and an intercom, the unit inside with or without video, or a video doorbell at the door. Each is drawn on the plan, in elevations and in 3D.
 - Drawings with levels are saved in format 17: older versions refuse to open them, with a message saying so.
+- Lights show in 3D views. Ceiling lights, pendants, recessed spotlights and light strips hang from the ceiling (or sit at the height above the floor they are given, a strip under a wall cabinet), and wall lights stand on their wall; what gives light glows, with a soft halo round it and no outline over it, so that a thin light strip reads even from afar. With the light of a view set to Evening, lamps on or to Night, the daylight dims and each light lights the room from under it: a spot in its cone (its Beam angle, new in its Properties), the others in a wide soft pool, the nearest casting shade. A pendant now has a Drop, how far below the ceiling its shade hangs.
+- A tumble dryer, in the object library beside the washing machine: as large as one, its large door bulging out of its front, its control panel with the drawer of its water tank, and the hatch of its condenser at its foot, in plan, in elevations and in 3D. Stacked on a washing machine, give it a height above the floor.
 
 ### Improved
 - Preferences › AI gives the command to connect Codex, as well as Claude Code.
@@ -31,6 +33,11 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - The modifiers in Properties fold under their names, one open at a time, and are put in another order by dragging one by its name, as in Structure.
 - Dragging a row in Pages, Structure or a list of Properties, the gap between two rows is one place with one line; dropped just under an open group's row, an object goes into the group.
 - The mark of a row of tabs (and of Yes / No choices) slides to the one you choose.
+- The corner sofa is drawn in 3D as it is: its backs, its arms and a cushion for each seat and each back, where it was one block.
+- Bathrooms look like bathrooms in 3D, where their fixtures were blocks. A washbasin is a counter with its bowls hollowed out of it and its taps, the bowls hanging under it, or set in its vanity unit, hung or on its feet. A bathtub is hollow inside its rim, its mixer on the wall; a shower tray has its rim, its floor set lower and its drain. A toilet has its foot, its bowl, its seat and lid, and its cistern with its button; a wall-hung toilet hangs off the floor, its lid raised, the flush plate on the wall over it. A shower's fittings show as their elevations draw them: its mixer, and its column with its overhead shower, its slide rail or its fixed head.
+- Beds in 3D have their legs, frame, mattress, duvet, pillows and headboard, and a banquette its base, seat cushions and back cushions or panel, and its end panels, where each was one block.
+- Smoke detectors, extractor fans and motion detectors show in 3D, on the ceiling (or at the height above the floor they are given), where they were left out.
+- Fireplaces show in 3D as they are, a cassette behind glass in its dark frame or an open hearth with its splayed firebox, hearth slab, mantel shelf and narrower hood, where each was one block.
 
 ### Fixed
 - On macOS, connecting Claude Code or Codex to the open drawing no longer crashes: Preferences › AI gives a command that runs the server through Node.js 22 or later instead of the app itself.
@@ -38,6 +45,9 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Dragging something in a panel no longer brings up the scrollbar of another panel for a moment.
 - In a narrow Properties panel, a row of pictures turned into a dropdown (the ends of a wall, a line's ends and dashes) shows the name of what is chosen beside its picture.
 - A unit at the end of a pair of values (Position, Size) no longer sticks out of its box.
+- A saved 3D view is regenerated when drawing settings or extensions change, and letting go of a live renderer keeps its latest image rather than reverting to an old saved one.
+- Lines in 3D views are thinner and smoother when supersampled.
+- The dotted line from a switch to what it controls reaches the switch's circle however the switch is turned. Turned at some angles, it stopped short in the empty corner beside the switch's lever; and it now meets the edge of each symbol exactly, where it could stop a few centimetres short.
 
 ## 2.20.0 — 2026-12-10
 

@@ -476,3 +476,20 @@ export function ellipseArc(e: { cx: number; cy: number; rx: number; ry: number; 
     return { x: e.cx + local.x, y: e.cy + local.y }
   })
 }
+
+/** The smallest convex outline around points (Andrew's monotone chain), counter-clockwise. */
+export function convexHull(points: Vec2[]): Vec2[] {
+  const sorted = [...points].sort((p, q) => p.x - q.x || p.y - q.y)
+  if (sorted.length < 3) return sorted
+  const turn = (o: Vec2, p: Vec2, q: Vec2) => (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x)
+  const half = (list: Vec2[]) => {
+    const out: Vec2[] = []
+    for (const p of list) {
+      while (out.length >= 2 && turn(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop()
+      out.push(p)
+    }
+    out.pop()
+    return out
+  }
+  return [...half(sorted), ...half([...sorted].reverse())]
+}

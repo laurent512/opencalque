@@ -1,6 +1,6 @@
 import { childrenOf, leavesOf, levelsOn, storeysOf } from './document'
-import { applyTransform, inverseTransform, boundsOfPoints, boundsTouch, dist, distToSegment, mid, norm, pointInPolygon, scale, sub, add, type Bounds, type Vec2 } from './geometry'
-import { convexHull, DEFAULT_WALL_HEIGHT, heightOf, heightsOf, outlineOf, shownOnPlan } from './elevation'
+import { applyTransform, inverseTransform, boundsOfPoints, boundsTouch, convexHull, dist, distToSegment, mid, norm, pointInPolygon, scale, sub, add, type Bounds, type Vec2 } from './geometry'
+import { DEFAULT_WALL_HEIGHT, heightOf, heightsOf, outlineOf, shownOnPlan } from './elevation'
 import { nodePrimitives } from './kinds'
 import type { Primitive } from './primitives'
 import type { Finish, KindSolid, ParametricKind, Registry } from './registry'
@@ -45,6 +45,8 @@ export interface Solid {
   drawings?: SolidDrawings
   /** For a slab of an object its kind gives (`solids`): what it looks like. */
   finish?: Finish
+  /** For a slab of light (`finish` 'light') that shines down in a cone: how many degrees across (`KindSolid.beam`). */
+  beam?: number
   /** For a slab that narrows or widens as it goes up: its outline at its top, point for point (`KindSolid.upper`). */
   upper?: Vec2[]
 }
@@ -75,6 +77,8 @@ export interface SolidDrawings {
 
 /** Marks a slab that goes up to the ceiling (`KindSolid.toCeiling`), until `massing` knows how high it is. */
 const TO_CEILING = Symbol('to the ceiling')
+/** Marks a slab of an object that hangs from the ceiling (`ParametricKind.hangs`): its heights are from the ceiling, until `massing` knows how high it is. */
+const HUNG = Symbol('hung from the ceiling')
 
 /** How large what is fixed on a wall with no height of its own is drawn, in mm: a socket's plate. */
 const PLATE = 80
@@ -135,8 +139,11 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
     const own = objectSolids(doc, leaf, registry)
     if (!own.some((solid) => near(solid.outline))) continue
     for (const solid of own) {
-      // What goes up to the ceiling is made to, a copy of what is kept.
-      if (!(TO_CEILING in solid)) solids.push(solid)
+      // What goes up to the ceiling is made to, and what hangs from it hung there, a copy of what is kept.
+      if (HUNG in solid) {
+        const { [HUNG]: _, ...rest } = solid as Solid & { [HUNG]?: true }
+        solids.push({ ...rest, bottom: ceiling + solid.bottom, top: ceiling + solid.top })
+      } else if (!(TO_CEILING in solid)) solids.push(solid)
       else {
         const { [TO_CEILING]: _, ...rest } = solid as Solid & { [TO_CEILING]?: true }
         solids.push(ceiling > solid.bottom ? { ...rest, top: ceiling } : rest)
@@ -509,24 +516,27 @@ function raiseObject(doc: Document, node: NodeOf<'instance'> | NodeOf<'parametri
     } catch {
       slabs = []
     }
+    slabs = slabs.filter((slab) => slab.outline.length >= 3 && slab.top > slab.bottom)
     if (slabs.length > 0) {
-      const z = objectHeights(doc, node, registry)?.[0] ?? heightAboveFloor(node, registry) ?? 0
+      // What hangs from the ceiling is hung there once it is known (`massing`), unless the object is
+      // given a height of its own, which its underside is at.
+      const hung = kind.hangs ? (node.z === undefined ? 'ceiling' : node.z - Math.min(...slabs.map((slab) => slab.bottom))) : null
+      const z = hung === 'ceiling' ? 0 : (hung ?? objectHeights(doc, node, registry)?.[0] ?? heightAboveFloor(node, registry) ?? 0)
       const drawings = drawingsOf(doc, node, registry)
       const place = (ring: Vec2[]) => ring.map((p) => applyTransform(p, node))
-      return slabs
-        .filter((slab) => slab.outline.length >= 3 && slab.top > slab.bottom)
-        .map((slab) => ({
-          node: node.id,
-          role: slab.finish === 'glass' ? ('glass' as const) : ('object' as const),
-          outline: place(slab.outline),
-          ...(slab.holes?.length ? { holes: slab.holes.filter((hole) => hole.length >= 3).map(place) } : {}),
-          bottom: z + slab.bottom,
-          top: z + slab.top,
-          drawings,
-          ...(slab.finish === 'dark' || slab.finish === 'metal' ? { finish: slab.finish } : {}),
-          ...(slab.upper?.length === slab.outline.length && !slab.holes?.length ? { upper: place(slab.upper) } : {}),
-          ...(slab.toCeiling ? { [TO_CEILING]: true } : {}),
-        }))
+      return slabs.map((slab) => ({
+        node: node.id,
+        role: slab.finish === 'glass' ? ('glass' as const) : ('object' as const),
+        outline: place(slab.outline),
+        ...(slab.holes?.length ? { holes: slab.holes.filter((hole) => hole.length >= 3).map(place) } : {}),
+        bottom: z + slab.bottom,
+        top: z + slab.top,
+        drawings,
+        ...finishOf(slab),
+        ...(slab.upper?.length === slab.outline.length && !slab.holes?.length ? { upper: place(slab.upper) } : {}),
+        ...(slab.toCeiling && hung === null ? { [TO_CEILING]: true } : {}),
+        ...(hung === 'ceiling' ? { [HUNG]: true } : {}),
+      }))
     }
   }
   const heights = objectHeights(doc, node, registry)
@@ -579,9 +589,15 @@ function raiseOpening(node: NodeOf<'parametric'>, registry: Registry, kind: Para
       ...(slab.holes?.length ? { holes: slab.holes.filter((hole) => hole.length >= 3).map(place) } : {}),
       bottom: slab.bottom,
       top: slab.top,
-      ...(slab.finish === 'dark' || slab.finish === 'metal' ? { finish: slab.finish } : {}),
+      ...finishOf(slab),
       ...(slab.upper?.length === slab.outline.length && !slab.holes?.length ? { upper: place(slab.upper) } : {}),
     }))
+}
+
+/** What a slab of a kind looks like in 3D: its finish but glass (a role of its own), and the beam of one giving light. */
+function finishOf(slab: KindSolid): Pick<Solid, 'finish' | 'beam'> {
+  if (slab.finish !== 'dark' && slab.finish !== 'metal' && slab.finish !== 'light') return {}
+  return { finish: slab.finish, ...(slab.finish === 'light' && slab.beam && slab.beam > 0 ? { beam: Math.min(slab.beam, 170) } : {}) }
 }
 
 /**

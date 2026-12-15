@@ -674,15 +674,18 @@ const tidy = (n: number) => Math.round(n * 1000) / 1000
 /** A field of the size of a placed object, on the row of its width, depth and height. */
 const SIZE = (name: string) => ({ id: 'object size', name, size: true })
 
-/** How high above the floor an object is, as Z: its underside, unless it is fixed on a wall by its centre. Empty, it is on the floor, which it says. */
-const aboveFloor = (fixed?: ParametricKind['mount']): FieldSpec => ({
+/**
+ * How high above the floor an object is, as Z: its underside, unless it is fixed on a wall by its
+ * centre. Empty, it is on the floor, or for what hangs (`hangs`), on the ceiling, which it says.
+ */
+const aboveFloor = (fixed?: ParametricKind['mount'], hangs?: boolean): FieldSpec => ({
   path: 'z',
   label: msg('Height above floor'),
   type: 'number',
   length: true,
   optional: true,
-  ...(fixed?.on === 'wall' ? { fallback: fixed.height ?? 0 } : { empty: msg('Floor') }),
-  note: fixed?.on === 'wall' && fixed.measured !== 'bottom' ? msg('Height above the floor, to its centre') : msg('Height above the floor, to its underside'),
+  ...(fixed?.on === 'wall' ? { fallback: fixed.height ?? 0 } : { empty: hangs ? msg('Ceiling') : msg('Floor') }),
+  note: fixed?.on === 'wall' && fixed.measured !== 'bottom' ? msg('Height above the floor, to its centre') : hangs ? msg('Height above the floor, to its underside; empty, on the ceiling') : msg('Height above the floor, to its underside'),
 })
 
 /** The side `moving` of a placement's frame (`frameGrips`) put `value` from the side across it, `fixed`, which stays. */
@@ -879,7 +882,7 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
     ? sill
       ? [{ ...asField(sill), label: msg('Height above floor'), note: msg('Height above the floor, to its sill'), row: ROWS.z }]
       : []
-    : [aboveFloor(kind?.mount)]
+    : [aboveFloor(kind?.mount, kind?.hangs)]
   const shown = kind?.mount?.on === 'wall' ? [{ path: 'showHeight', label: msg('Height on plan'), type: 'boolean' as const, fallback: false }] : []
   const keys = kind ? sizeKeys(kind, props) : {}
   const sized = (['W', 'D', 'H'] as const).flatMap((name): FieldSpec[] => {

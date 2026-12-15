@@ -1,11 +1,12 @@
 import { cameraSun, groundOf, levelsShown, lookedAt, newId, raisedStoreys, rootOf, viewLayers, type Camera, type Document, type Op, type Solid } from '@opencalque/core'
-import { registry } from '../extensions'
+import { registry, useExtensions } from '../extensions'
 import { t } from '../i18n'
 import { usePrefs } from '../prefs'
 import { keep, useStore } from '../store'
 import { frameShown, type Look } from './seen'
 import { floorSheets } from './sheets'
 import { drawnOf, levelsLeftOut, plansOf, storeysIn3d } from './storeys'
+import { duskOf } from './wishes'
 
 /*
  * The picture each 3D view keeps of itself in the drawing (`picture` on its viewpoint, an asset):
@@ -21,7 +22,7 @@ const KEPT_SIDE = 1600
  * its frame (`r`, its width over its height): drawn `sharp` times as large, then made smaller, for
  * smooth lines (twice for a picture saved or copied; once for the one kept, made at each save).
  */
-export async function viewPicture(doc: Document, camera: Camera, look: Look, r: number, longSide: number, sharp = 2, seen = seenBy(doc, camera)): Promise<{ blob: Blob; width: number; height: number }> {
+export async function viewPicture(doc: Document, camera: Camera, look: Look, r: number, longSide: number, sharp = 2, seen = seenBy(doc, camera), light = usePrefs.getState().perspective.light): Promise<{ blob: Blob; width: number; height: number }> {
   if (!seen) throw new Error(t('The picture could not be made.'))
   // The plans it lays flat (`plans`), painted before the renderer is made.
   const sheets = await floorSheets(doc, camera)
@@ -34,6 +35,7 @@ export async function viewPicture(doc: Document, camera: Camera, look: Look, r: 
     view.setSolids(seen.solids, true, undefined, seen.fades, seen.ground)
     view.setSheets(sheets)
     view.setSun(cameraSun(doc, camera))
+    view.setDusk(duskOf(light))
     view.render(camera, look, width * sharp, height * sharp, sharp)
     const out = document.createElement('canvas')
     out.width = width
@@ -79,8 +81,8 @@ const stamps = new WeakMap<object, number>()
 let lastStamp = 0
 const stampOf = (nodes: object): number => stamps.get(nodes) ?? (stamps.set(nodes, ++lastStamp), lastStamp)
 
-/** The state of the drawing the pictures were last made for, and in what look: nothing to make again while it is the same. */
-let keptFor: { nodes: Document['nodes']; look: Look } | null = null
+/** The state the pictures were last made for (the drawing, its settings included), in what look and light, with which extensions: nothing to make again while it is the same. */
+let keptFor: { doc: Document; look: Look; light: string; extensions: number } | null = null
 /** What each view's kept picture was made of (where it stands and looks, its shape, its look, the sun it is lit by, what it sees), by its picture: not made again while that is the same. */
 const madeOf = new Map<string, string>()
 
@@ -95,8 +97,9 @@ export async function keepViewPictures(): Promise<void> {
   const { doc, base } = useStore.getState()
   const cameras = Object.values(doc.nodes).filter((node): node is Camera => node.type === 'camera')
   if (base || cameras.length === 0) return
-  const look = usePrefs.getState().perspective.look as Look
-  if (keptFor?.nodes === doc.nodes && keptFor.look === look) return
+  const { look, light } = usePrefs.getState().perspective as { look: Look; light: string }
+  const extensions = useExtensions.getState().version
+  if (keptFor?.doc === doc && keptFor.look === look && keptFor.light === light && keptFor.extensions === extensions) return
   const ops: Op[] = []
   for (const camera of cameras) {
     const frame = frameShown(doc, camera)
@@ -104,7 +107,7 @@ export async function keepViewPictures(): Promise<void> {
     const seen = seenBy(doc, camera)
     if (!seen) continue
     const r = frame.width / frame.height
-    const of = JSON.stringify([camera.a, camera.b, camera.fov, camera.eyeHeight, camera.pitch, Math.round(r * 1000), look, cameraSun(doc, camera), seen.solids, seen.ground, [...seen.fades.values()], plansOf(storeysIn3d(doc, camera)).size > 0 ? stampOf(doc.nodes) : null])
+    const of = JSON.stringify([camera.a, camera.b, camera.fov, camera.eyeHeight, camera.pitch, Math.round(r * 1000), look, duskOf(light), cameraSun(doc, camera), seen.solids, seen.ground, [...seen.fades.values()], plansOf(storeysIn3d(doc, camera)).size > 0 ? stampOf(doc.nodes) : null])
     // Seeing what it saw when its picture was made, as it saw it: the picture it keeps is right.
     if (camera.picture && doc.assets?.[camera.picture] && madeOf.get(camera.picture) === of) {
       if (!camera.frame) ops.push({ op: 'update_node', id: camera.id, patch: framed })
@@ -112,7 +115,7 @@ export async function keepViewPictures(): Promise<void> {
     }
     let made: Awaited<ReturnType<typeof viewPicture>>
     try {
-      made = await viewPicture(doc, camera, look, r, KEPT_SIDE, 1, seen)
+      made = await viewPicture(doc, camera, look, r, KEPT_SIDE, 1, seen, light)
     } catch {
       continue
     }
@@ -126,7 +129,7 @@ export async function keepViewPictures(): Promise<void> {
     madeOf.set(id, of)
     ops.push({ op: 'add_asset', asset: { id, mime: 'image/png', data, width: made.width, height: made.height } }, { op: 'update_node', id: camera.id, patch: { picture: id, ...framed } })
   }
-  if (useStore.getState().doc !== doc) return
+  if (useStore.getState().doc !== doc || useExtensions.getState().version !== extensions) return
   if (ops.length > 0 && !keep(ops)) return
-  keptFor = { nodes: useStore.getState().doc.nodes, look }
+  keptFor = { doc: useStore.getState().doc, look, light, extensions }
 }

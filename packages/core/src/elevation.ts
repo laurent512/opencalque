@@ -1,6 +1,6 @@
 import { count, span } from './perf'
 import { isPlan, isVisible, leavesOf, onlyHowSeen, rootOf, storeysOf } from './document'
-import { add, applyTransform, boundsOfPoints, dist, norm, perp, pointInPolygon, scale, sub, unionBounds, type Bounds, type Vec2 } from './geometry'
+import { add, applyTransform, boundsOfPoints, convexHull, dist, norm, perp, pointInPolygon, scale, sub, unionBounds, type Bounds, type Vec2 } from './geometry'
 import type { Op } from './ops'
 import { primitiveBounds, transformPrimitive, type PathPrim, type Primitive } from './primitives'
 import type { ParametricKind, Registry, ViewCut } from './registry'
@@ -987,23 +987,6 @@ function paintOrder(layers: Layer[]): Layer[] {
     for (const near of behind[next]) waiting[near]--
   }
   return order
-}
-
-/** The smallest convex outline around points (Andrew's monotone chain), counter-clockwise. */
-export function convexHull(points: Vec2[]): Vec2[] {
-  const sorted = [...points].sort((p, q) => p.x - q.x || p.y - q.y)
-  if (sorted.length < 3) return sorted
-  const turn = (o: Vec2, p: Vec2, q: Vec2) => (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x)
-  const half = (list: Vec2[]) => {
-    const out: Vec2[] = []
-    for (const p of list) {
-      while (out.length >= 2 && turn(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop()
-      out.push(p)
-    }
-    out.pop()
-    return out
-  }
-  return [...half(sorted), ...half([...sorted].reverse())]
 }
 
 /** Seen from in front, the side or behind: as the way an object faces (`facing`) turns from the way to the viewer (`viewer`), by less than 45°, more than 135°, or in between. */

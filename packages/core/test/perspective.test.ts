@@ -29,6 +29,28 @@ const room = (): Document =>
 const camera = { type: 'camera', id: 'c', a: { x: 2500, y: 3500 }, b: { x: 2500, y: 2500 } }
 
 describe('the plan raised to its heights', () => {
+  it('hangs a light from the ceiling, or at the height it is given, glowing, a spot with its beam', () => {
+    const lit = new Registry().use(architecture).use(declarativeExtension(electrical))
+    const doc = add(
+      room(),
+      { type: 'parametric', id: 'pendant', kind: 'elec.pendant', props: { size: 300, drop: 800 }, x: 2000, y: 2000 },
+      { type: 'parametric', id: 'spot', kind: 'elec.spot', props: { beam: 36 }, x: 3000, y: 2000 },
+      { type: 'parametric', id: 'strip', kind: 'elec.strip', props: { length: 1200 }, x: 1000, y: 500, z: 1400 },
+    )
+    const solids = massing(doc, 'page_1', lit)
+    const of = (id: string) => solids.filter((s) => s.node === id)
+    // The pendant's rose against the ceiling (the walls' 2600), its shade's bottom 800 under it.
+    expect(Math.max(...of('pendant').map((s) => s.top))).toBe(2600)
+    expect(Math.min(...of('pendant').map((s) => s.bottom))).toBeCloseTo(1800)
+    expect(of('pendant').some((s) => s.finish === 'light')).toBe(true)
+    // A spot set in the ceiling, its lens giving light in a cone 36° across.
+    expect(Math.max(...of('spot').map((s) => s.top))).toBe(2600)
+    expect(of('spot').find((s) => s.finish === 'light')?.beam).toBe(36)
+    // Given a height, a strip's underside is there, not on the ceiling.
+    expect(Math.min(...of('strip').map((s) => s.bottom))).toBe(1400)
+    expect(of('strip').every((s) => s.finish === 'light' && s.beam === undefined)).toBe(true)
+  })
+
   it('stands each wall as high as it is, with the wall above and below a window, and its glass', () => {
     const solids = massing(room(), 'page_1', registry)
     const north = solids.filter((s) => s.node === 'n')

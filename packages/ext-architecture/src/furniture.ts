@@ -55,31 +55,66 @@ export const cornerSofa: ParametricKind = {
         [60, 60, 50, 50, 10, 10, 10, 50, 50, 60],
       ),
     )
-    // Each cushion fills its cell but for a gap round it.
-    const cushion = (x0: number, y0: number, x1: number, y1: number, radius: number) => roundBox(x0 + 6, y0 + 6, x1 - 6, y1 - 6, radius)
-    const inner = back + 172
-    const along = (from: number, to: number) => {
-      const n = Math.max(1, Math.round((to - from) / SOFA_SEAT))
-      return Array.from({ length: n }, (_, i) => [from + ((to - from) * i) / n, from + ((to - from) * (i + 1)) / n] as const)
-    }
-    const top = along(d, l - arm)
-    const side = along(d, r - arm)
-    const prims: Primitive[] = [
-      frame,
-      // The backs: down the side from the corner, and along the top beyond it.
-      cushion(back, back, inner, d, 40),
-      ...side.map(([y0, y1]) => cushion(back, y0, inner, y1, 40)),
-      cushion(inner, back, d, inner, 40),
-      ...top.map(([x0, x1]) => cushion(x0, back, x1, inner, 40)),
-      // The seats: in the corner, then along each side.
-      cushion(inner, inner, d, d, 45),
-      ...top.map(([x0, x1]) => cushion(x0, inner, x1, d, 45)),
-      ...side.map(([y0, y1]) => cushion(inner, y0, d, y1, 45)),
-    ]
+    // Each cushion fills its cell but for a gap round it: the backs, down the side from the corner and along the top beyond it; the seats, in the corner, then along each side.
+    const { backs, seats } = cornerSofaCells(l, r, d)
+    const prims: Primitive[] = [frame, ...backs.map(([x0, y0, x1, y1]) => roundBox(x0 + 6, y0 + 6, x1 - 6, y1 - 6, 40)), ...seats.map(([x0, y0, x1, y1]) => roundBox(x0 + 6, y0 + 6, x1 - 6, y1 - 6, 45))]
     return props.corner === 'Right' ? mirrorAlong(prims, l) : prims
   },
+  // In 3D, on its feet: its two backs, its two arms, its base under the seats, and a cushion for each seat and each back, as the plan draws them.
+  solids: (props) => cornerSofaSolids(props),
   front: (props) => cornerSofaFront(props),
   side: (props) => cornerSofaSide(props),
+}
+
+/** The cells of a corner sofa's cushions, as its plan lays them out (corner on the left): its backs, then its seats, each a rectangle. */
+function cornerSofaCells(l: number, r: number, d: number) {
+  const back = SOFA_BACK
+  const inner = back + 172
+  const along = (from: number, to: number) => {
+    const n = Math.max(1, Math.round((to - from) / SOFA_SEAT))
+    return Array.from({ length: n }, (_, i) => [from + ((to - from) * i) / n, from + ((to - from) * (i + 1)) / n] as const)
+  }
+  const top = along(d, l - SOFA_ARM)
+  const side = along(d, r - SOFA_ARM)
+  type Cell = [number, number, number, number]
+  const backs: Cell[] = [[back, back, inner, d], ...side.map(([y0, y1]): Cell => [back, y0, inner, y1]), [inner, back, d, inner], ...top.map(([x0, x1]): Cell => [x0, back, x1, inner])]
+  const seats: Cell[] = [[inner, inner, d, d], ...top.map(([x0, x1]): Cell => [x0, inner, x1, d]), ...side.map(([y0, y1]): Cell => [inner, y0, d, y1])]
+  return { backs, seats }
+}
+
+/** A corner sofa in 3D, made with the corner on the left and mirrored for one on the right. */
+function cornerSofaSolids(props: Record<string, any>): KindSolid[] {
+  const { l, r, d } = cornerSofaSize(props)
+  const [back, arm] = [SOFA_BACK, SOFA_ARM]
+  const { backs, seats } = cornerSofaCells(l, r, d)
+  const base = SEAT - 120
+  const cushion = ([x0, y0, x1, y1]: [number, number, number, number], radius: number) => roundCorners(box(x0 + 6, y0 + 6, x1 - 6, y1 - 6), radius)
+  const solids: KindSolid[] = [
+    // Feet at its corners and under the corner.
+    ...[
+      [30, 30],
+      [l - 80, 30],
+      [l - 80, d - 80],
+      [30, r - 80],
+      [d - 80, r - 80],
+      [d - 80, d - 80],
+    ].map(([x, y]): KindSolid => ({ outline: box(x, y, x + 50, y + 50), bottom: 0, top: LEGS })),
+    // Its backs, along the top and down the side, to the top of the back.
+    { outline: roundCorners(box(0, 0, l, back), [60, 60, 0, 0]), bottom: LEGS, top: BACK_TOP },
+    { outline: roundCorners(box(0, back, back, r), [0, 0, 0, 60]), bottom: LEGS, top: BACK_TOP },
+    // Its arms at the two ends, to the top of an arm.
+    { outline: roundCorners(box(l - arm, back, l, d), [0, 0, 50, 50]), bottom: LEGS, top: ARM_TOP },
+    { outline: roundCorners(box(back, r - arm, d, r), [0, 50, 50, 0]), bottom: LEGS, top: ARM_TOP },
+    // The base the seats sit on.
+    { outline: box(back, back, l - arm, d), bottom: LEGS, top: base },
+    { outline: box(back, d, d, r - arm), bottom: LEGS, top: base },
+    ...seats.map((cell): KindSolid => ({ outline: cushion(cell, 45), bottom: base, top: SEAT })),
+    ...backs.map((cell): KindSolid => ({ outline: cushion(cell, 40), bottom: SEAT, top: BACK_TOP - 30 })),
+  ]
+  if (props.corner !== 'Right') return solids
+  // Mirrored across its length: each outline turned back to run the same way round.
+  const mirror = (ring: Vec2[]) => ring.map((p) => pt(l - p.x, p.y)).reverse()
+  return solids.map((solid) => ({ ...solid, outline: mirror(solid.outline) }))
 }
 
 /** How high a seat is, the top of an arm, the top of a back, and the legs under a sofa, in mm. */
@@ -519,5 +554,28 @@ export const banquette: ParametricKind = {
     // An end panel is what is seen of it from that end.
     if (left || right) prims.push(rect(0, 0, d, -Math.min(top, BANQUETTE_END_TOP), THIN))
     return prims
+  },
+  // In 3D, what its elevations draw: its base, closed over a plinth set back or on legs, a seat
+  // cushion for each place, and behind them back cushions leaning to the wall or a panel; its end panels.
+  solids(props) {
+    const { w, d, a, b, places, thick, top, left, right } = banquetteParts(props)
+    const solids: KindSolid[] = []
+    if (props.base === 'Legs') {
+      const rail = BANQUETTE_BASE - 70
+      const between = Math.min(MAX_PLACES, Math.max(0, Math.round((b - a) / 1200) - 1))
+      for (const x of [a + 30, ...Array.from({ length: between }, (_, i) => a + ((b - a) * (i + 1)) / (between + 1) - 20), b - 70]) {
+        for (const y of [30, d - 70]) solids.push({ outline: box(x, y, x + 40, y + 40), bottom: 0, top: rail })
+      }
+      solids.push({ outline: box(a, 0, b, d), bottom: rail, top: BANQUETTE_BASE })
+    } else solids.push({ outline: box(a + 50, 0, b - 50, d - 50), bottom: 0, top: BANQUETTE_PLINTH }, { outline: box(a, 0, b, d), bottom: BANQUETTE_PLINTH, top: BANQUETTE_BASE })
+    for (const [x0, x1] of places) {
+      solids.push({ outline: roundCorners(box(x0 + 6, thick + 6, x1 - 6, d - 8), 40), bottom: BANQUETTE_BASE, top: BANQUETTE_SEAT })
+      if (props.back === 'Cushions') solids.push({ outline: box(x0 + 6, 0, x1 - 6, thick - 6), upper: box(x0 + 6, 0, x1 - 6, thick * 0.55), bottom: BANQUETTE_BASE, top })
+    }
+    if (props.back === 'Panel') solids.push({ outline: box(a, 0, b, thick), bottom: BANQUETTE_BASE, top })
+    const end = Math.min(top, BANQUETTE_END_TOP)
+    if (left) solids.push({ outline: box(0, 0, left, d), bottom: 0, top: end })
+    if (right) solids.push({ outline: box(w - right, 0, w, d), bottom: 0, top: end })
+    return solids
   },
 }

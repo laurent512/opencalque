@@ -385,6 +385,29 @@ const CASSETTE_HEIGHT = 600
 /** The frame round a cassette's glass, in mm. */
 const CASSETTE_FRAME = 50
 
+/** The sizes shared by a fireplace's plan, elevations and 3D solids. */
+function fireplaceSizes({ width, depth, height, style, hearth }: Record<string, any>) {
+  const w = atLeast(1, width)
+  const d = atLeast(1, depth)
+  const h = atLeast(1, height)
+  if (style === 'Open hearth') {
+    const mantel = Math.min(MANTEL, h)
+    const shelf = Math.min(50, mantel * 0.12)
+    const bodyTop = mantel - shelf
+    const opening = Math.min(OPENING, mantel * 0.7, bodyTop * 0.85)
+    const slab = Math.max(0, Number(hearth) || 0)
+    const hearthH = Math.min(30, opening * 0.25)
+    const over = Math.min(25, w * 0.04, d * 0.08)
+    return { w, d, h, open: true as const, mantel, shelf, bodyTop, opening, slab, hearthH, over }
+  }
+  const m = Math.min(150, w * 0.15)
+  const glass = d - Math.min(30, d * 0.08)
+  const sill = Math.min(CASSETTE_SILL, h / 3)
+  const top = Math.min(sill + CASSETTE_HEIGHT, h * 0.8)
+  const frame = Math.min(CASSETTE_FRAME, (top - sill) / 4, (w - 2 * m) / 4)
+  return { w, d, h, open: false as const, m, glass, sill, top, frame }
+}
+
 /**
  * A fireplace ("cheminée"): its chimney breast against the wall by its back, as wide and deep as
  * its parameters, and in it either a cassette, a closed insert behind glass set flush with the
@@ -407,51 +430,114 @@ export const fireplace: ParametricKind = {
   box: sizedBox('width', 'depth', MIN_FIREPLACE, MIN_FIREPLACE_DEPTH),
   mount: { on: 'floor' },
   height: ({ height }) => atLeast(1, height),
-  build({ width, depth, style, hearth }) {
-    const w = atLeast(1, width)
-    const d = atLeast(1, depth)
-    if (style === 'Open hearth') {
+  build(props) {
+    const s = fireplaceSizes(props)
+    if (s.open) {
       // The masonry round the firebox, open at the front, and the slab in front of it.
-      const slab = Math.max(0, Number(hearth) || 0)
+      const { w, d, slab } = s
       const prims: Primitive[] = [outline([pt(w * 0.2, d), pt(0, d), pt(0, 0), pt(w, 0), pt(w, d), pt(w * 0.8, d), pt(w * 0.7, d * 0.25), pt(w * 0.3, d * 0.25)])]
       if (slab > 0) prims.push(outline([pt(0, d), pt(w, d), pt(w, d + slab), pt(0, d + slab)], THIN))
       return prims
     }
     // The cassette, flush with the front of the breast, its glass along the front.
-    const m = Math.min(150, w * 0.15)
-    const glass = d - Math.min(30, d * 0.08)
+    const { w, d, m, glass } = s
     return [outline([pt(0, 0), pt(w, 0), pt(w, d), pt(0, d)]), outline([pt(m, d * 0.25), pt(w - m, d * 0.25), pt(w - m, d), pt(m, d)]), line([pt(m, glass), pt(w - m, glass)], THIN)]
   },
-  front: ({ width, height, style }) => {
-    const w = atLeast(1, width)
-    const h = atLeast(1, height)
-    if (style === 'Open hearth') {
-      const mantel = Math.min(MANTEL, h)
-      const opening = Math.min(OPENING, mantel * 0.7)
-      const prims: Primitive[] = [rect(0, 0, w, -mantel), line([pt(w * 0.2, 0), pt(w * 0.2, -opening), pt(w * 0.8, -opening), pt(w * 0.8, 0)]), rect(-30, -mantel, w + 30, -mantel - 50, THIN)]
+  front(props) {
+    const s = fireplaceSizes(props)
+    if (s.open) {
+      const { w, h, mantel, bodyTop, opening, slab, hearthH, over } = s
+      const prims: Primitive[] = [
+        rect(0, 0, w, -bodyTop),
+        line([pt(w * 0.2, 0), pt(w * 0.2, -opening), pt(w * 0.8, -opening), pt(w * 0.8, 0)]),
+        rect(-over, -bodyTop, w + over, -mantel, THIN),
+      ]
+      if (slab > 0) prims.push(rect(0, 0, w, -hearthH, THIN))
       // The hood, narrower than the mantel, up to the top of the breast.
-      if (h > mantel + 50) prims.push(rect(w * 0.15, -mantel - 50, w * 0.85, -h))
+      if (h > mantel) prims.push(rect(w * 0.15, -mantel, w * 0.85, -h))
       return prims
     }
-    const m = Math.min(150, w * 0.15)
-    const sill = Math.min(CASSETTE_SILL, h / 3)
-    const top = Math.min(sill + CASSETTE_HEIGHT, h * 0.8)
-    const frame = Math.min(CASSETTE_FRAME, (top - sill) / 4, (w - 2 * m) / 4)
+    const { w, h, m, sill, top, frame } = s
     return [rect(0, 0, w, -h), rect(m, -sill, w - m, -top), rect(m + frame, -sill - frame, w - m - frame, -top + frame, THIN)]
   },
-  side: ({ depth, height, style, hearth }) => {
-    const d = atLeast(1, depth)
-    const h = atLeast(1, height)
-    if (style === 'Open hearth') {
-      const mantel = Math.min(MANTEL, h)
-      const slab = Math.max(0, Number(hearth) || 0)
-      const prims: Primitive[] = [rect(0, 0, d, -mantel)]
+  side(props) {
+    const s = fireplaceSizes(props)
+    if (s.open) {
+      const { d, h, mantel, bodyTop, slab, hearthH, over } = s
+      const prims: Primitive[] = [rect(0, 0, d, -bodyTop), rect(0, -bodyTop, d + over, -mantel, THIN)]
       if (h > mantel) prims.push(rect(0, -mantel, d * 0.7, -h))
-      if (slab > 0) prims.push(rect(d, 0, d + slab, -30, THIN))
+      if (slab > 0) prims.push(rect(d, 0, d + slab, -hearthH, THIN))
       return prims
     }
-    const sill = Math.min(CASSETTE_SILL, h / 3)
-    const top = Math.min(sill + CASSETTE_HEIGHT, h * 0.8)
+    const { d, sill, top, h } = s
     return [rect(0, 0, d, -h), rect(d * 0.25, -sill, d, -top, THIN)]
+  },
+  // In 3D: for a cassette, the breast round a dark cast-iron frame, its glass set back with a dark
+  // firebox behind it; for an open hearth, the splayed firebox with its dark fireback and ash bed,
+  // the hearth slab in front, the mantel shelf over it, and the narrower hood up to its height.
+  solids(props) {
+    const s = fireplaceSizes(props)
+    if (s.open) {
+      const { w, d, h, mantel, bodyTop, opening, slab, hearthH, over } = s
+      const back = d * 0.25
+      const liner = Math.min(12, back * 0.4)
+      const bed = slab > 0 ? hearthH : Math.min(2, hearthH)
+      const solids: KindSolid[] = [
+        { outline: box(0, 0, w, back - liner), bottom: 0, top: opening },
+        { outline: box(0, back - liner, w * 0.3, back), bottom: 0, top: opening },
+        { outline: box(w * 0.7, back - liner, w, back), bottom: 0, top: opening },
+        { outline: box(w * 0.3, back - liner, w * 0.7, back), bottom: 0, top: opening, finish: 'dark' },
+        { outline: [pt(0, back), pt(w * 0.3, back), pt(w * 0.2, d), pt(0, d)], bottom: 0, top: opening },
+        { outline: [pt(w * 0.7, back), pt(w, back), pt(w, d), pt(w * 0.8, d)], bottom: 0, top: opening },
+        { outline: [pt(w * 0.3, back), pt(w * 0.7, back), pt(w * 0.8, d), pt(w * 0.2, d)], bottom: 0, top: bed, finish: 'dark' },
+        // The lintel over the opening and the mantel shelf, split along the piers so no inner face draws over the front.
+        { outline: box(0, 0, w, back), bottom: opening, top: bodyTop },
+        { outline: box(0, back, w * 0.25, d), bottom: opening, top: bodyTop },
+        { outline: box(w * 0.25, back, w * 0.75, d), bottom: opening, top: bodyTop },
+        { outline: box(w * 0.75, back, w, d), bottom: opening, top: bodyTop },
+        { outline: box(-over, 0, w * 0.25, d + over), bottom: bodyTop, top: mantel },
+        { outline: box(w * 0.25, 0, w * 0.75, d + over), bottom: bodyTop, top: mantel },
+        { outline: box(w * 0.75, 0, w + over, d + over), bottom: bodyTop, top: mantel },
+      ]
+      if (slab > 0) solids.push({ outline: box(0, d, w, d + slab), bottom: 0, top: hearthH })
+      if (h > mantel) solids.push({ outline: box(w * 0.15, 0, w * 0.85, d * 0.7), bottom: mantel, top: h })
+      return solids
+    }
+    const { w, d, h, m, glass, sill, top, frame } = s
+    const recess = Math.min(100, d * 0.35)
+    const backWall = Math.min(glass - 1, Math.max(d * 0.25, glass - recess))
+    const pane = Math.min(4, (glass - backWall) / 2)
+    const backPlate = Math.min(2, (glass - pane - backWall) / 2)
+    const iL = m + frame
+    const iR = w - m - frame
+    const iB = sill + frame
+    const iT = top - frame
+    const band = (y0: number, y1: number, z0: number, z1: number): KindSolid[] => [
+      { outline: box(0, y0, m, y1), bottom: z0, top: z1 },
+      { outline: box(m, y0, w - m, y1), bottom: z0, top: z1 },
+      { outline: box(w - m, y0, w, y1), bottom: z0, top: z1 },
+    ]
+    const cheeks = (z0: number, z1: number): KindSolid[] => [
+      { outline: box(0, backWall, m, d), bottom: z0, top: z1 },
+      { outline: box(w - m, backWall, w, d), bottom: z0, top: z1 },
+    ]
+    return [
+      ...band(0, backWall, 0, sill),
+      ...band(0, backWall, sill, iB),
+      ...band(0, backWall, iB, iT),
+      ...band(0, backWall, iT, top),
+      ...band(0, backWall, top, h),
+      ...band(backWall, d, 0, sill),
+      ...band(backWall, d, top, h),
+      ...cheeks(sill, iB),
+      ...cheeks(iB, iT),
+      ...cheeks(iT, top),
+      { outline: box(m, backWall, w - m, d), bottom: sill, top: iB, finish: 'dark' },
+      { outline: box(m, backWall, w - m, d), bottom: iT, top, finish: 'dark' },
+      { outline: box(m, backWall, iL, d), bottom: iB, top: iT, finish: 'dark' },
+      { outline: box(iR, backWall, w - m, d), bottom: iB, top: iT, finish: 'dark' },
+      { outline: box(iL, backWall, iR, backWall + backPlate), bottom: iB, top: iT, finish: 'dark' },
+      { outline: box(iL, glass - pane, iR, glass), bottom: iB, top: iT, finish: 'glass' },
+    ]
   },
 }

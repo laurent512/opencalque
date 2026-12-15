@@ -38,3 +38,6 @@ export const LIGHTS: Wish[] = [
 export const styleWords = (style: string): string => STYLES.find((s) => s.id === style)?.words ?? ''
 
 export const lightWords = (light: string): string => LIGHTS.find((l) => l.id === light)?.words ?? ''
+
+/** The hour a light chosen draws 3D views in: the lamps lit in the evening and at night, else daylight. */
+export const duskOf = (light: string): 'day' | 'evening' | 'night' => (light === 'night' ? 'night' : light === 'evening' ? 'evening' : 'day')

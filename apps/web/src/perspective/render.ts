@@ -22,10 +22,20 @@ import { eyeHeightOf, fovOf, lookOf, pitchOf, seenFrom, type Camera, type Primit
  * With a sun on the plan it looks at (`cameraSun`), the view is lit by it and its shade is cast by
  * a shadow map: shaded, as light; in lines, as a grey laid over the white (`shadowed`), which a pass
  * of its own draws on the nearest faces only.
+ *
+ * What gives light (a slab of finish 'light': a lamp's shade, a spot, a strip) glows in every look.
+ * In the evening or at night (`setDusk`), the daylight dims and the sun sets, and each lights the
+ * view from under it (`lampsOf`), shining down: a spot in its cone, anything else in a wide soft one
+ * (a shade, a ceiling light, a strip from points along it: lit all round, a lamp just under the
+ * ceiling turned it white), the nearest casting shade; in lines, the light of the shaded picture is
+ * laid under them.
  */
 
 /** How the view is drawn: black lines on white, shaded grey with its lines, or how far each point is. */
 export type Look = 'lines' | 'clay' | 'depth'
+
+/** The light of the hour the view is drawn in: daylight (and the sun), or dusk or night, the lamps lit. */
+export type Dusk = 'day' | 'evening' | 'night'
 
 const COLOURS: Record<Solid['role'] | 'ground', number> = {
   wall: 0xf4f4f2,
@@ -44,6 +54,71 @@ const FINISHES: Record<NonNullable<Solid['finish']>, { shaded: number; ink: numb
   plain: { shaded: 0xd8d2c8, ink: 0xffffff },
   dark: { shaded: 0x232323, ink: 0x6a6a6a },
   metal: { shaded: 0xc4c8cc, ink: 0xdedede },
+  // What gives light: as bright as anything can be, in a warm tint every look shows.
+  light: { shaded: 0xffffff, ink: 0xffe2a0 },
+}
+
+/**
+ * The lamps: how far apart the points a strip lights from are, the most of them on one strip, the
+ * most lamps lit in a view (the nearest the eye), and how many of them cast shade (each a picture
+ * of the scene made again when the solids change, and a texture, of which a GPU has sixteen).
+ */
+const LAMP_SPACING = 350
+const MOST_ALONG = 10
+const MOST_LAMPS = 24
+const SHADED_LAMPS = 8
+/** How wide the cone of a lamp that says no beam is, in degrees: all it lights under it. */
+const WIDE = 150
+/** How far under a slab of light its lamp is, and how far it reaches, in mm. */
+const UNDER = 15
+const LAMP_REACH = 7000
+/** The colour of lamps, about 3000 K, and how strong one is: lighting half as much as the sky by day, 2 m away. */
+const LAMP_COLOUR = 0xffd7a6
+const LAMP_POWER = 0.8 * 2000 * 2000
+/** The sky at each hour: how strong, and its colour over and under. */
+const SKIES: Record<Dusk, { intensity: number; sky: number; ground: number }> = {
+  day: { intensity: 1.6, sky: 0xffffff, ground: 0xb8b4ac },
+  evening: { intensity: 0.45, sky: 0xbfcbe6, ground: 0x8c8478 },
+  night: { intensity: 0.12, sky: 0x9aa8cc, ground: 0x5c5650 },
+}
+
+/** Where a lamp is, and for a spot how wide its cone is across, in degrees; how strong, as a share of `LAMP_POWER`. */
+interface Lamp {
+  at: THREE.Vector3
+  beam?: number
+  power: number
+}
+
+/**
+ * Where a slab of light lights from: just under it, from its middle, or along it when it is long
+ * and narrow (a strip), from points `LAMP_SPACING` apart; a spot in its beam.
+ */
+function lampsOf(solid: Solid): Lamp[] {
+  const ring = solid.outline
+  let [p, q, far] = [ring[0], ring[0], 0]
+  for (let i = 0; i < ring.length; i++)
+    for (let j = i + 1; j < ring.length; j++) {
+      const d = Math.hypot(ring[j].x - ring[i].x, ring[j].y - ring[i].y)
+      if (d > far) [p, q, far] = [ring[i], ring[j], d]
+    }
+  const middle = { x: ring.reduce((sum, r) => sum + r.x, 0) / ring.length, y: ring.reduce((sum, r) => sum + r.y, 0) / ring.length }
+  const h = solid.bottom - UNDER
+  const beam = solid.beam && solid.beam > 0 ? { beam: solid.beam } : {}
+  if (far <= 0) return [{ at: new THREE.Vector3(middle.x, h, middle.y), ...beam, power: 1 }]
+  const axis = { x: (q.x - p.x) / far, y: (q.y - p.y) / far }
+  let [from, to, wide] = [Infinity, -Infinity, 0]
+  for (const r of ring) {
+    const [dx, dy] = [r.x - middle.x, r.y - middle.y]
+    const t = dx * axis.x + dy * axis.y
+    ;[from, to, wide] = [Math.min(from, t), Math.max(to, t), Math.max(wide, 2 * Math.abs(dx * axis.y - dy * axis.x))]
+  }
+  const n = far > 2.5 * wide && far >= 2 * LAMP_SPACING ? Math.min(MOST_ALONG, Math.round(far / LAMP_SPACING)) : 1
+  if (n === 1) return [{ at: new THREE.Vector3(middle.x, h, middle.y), ...beam, power: 1 }]
+  // A strip gives about as much light for its length as a lamp for every 60 cm of it.
+  return Array.from({ length: n }, (_, i) => {
+    const t = from + ((to - from) * (i + 0.5)) / n
+    return { at: new THREE.Vector3(middle.x + axis.x * t, h, middle.y + axis.y * t), ...beam, power: ((to - from) / n / 600) * 0.6 }
+  })
 }
 
 /** How near and how far the eye sees, in mm: further, as far as what it is given reaches (`render`). */
@@ -82,7 +157,21 @@ const EDGES = /* glsl */ `
   uniform float fade;
   // A layer of faces of a level seen through, behind its nearest (PEELS): its lines alone, as opaque as fade.
   uniform bool lining;
+  // What gives light, where it is seen (white), and whether anything does: drawn bright, with no
+  // line over it, and a halo round it. A strip only a few pixels wide was all line.
+  uniform sampler2D glows;
+  uniform bool glowing;
   varying vec2 vUv;
+
+  const vec3 GLOW = vec3(1.0, 0.92, 0.72);
+  // How much light is round a point: the glow averaged over squares 8 and 32 pixels across (the
+  // picture's smaller copies), each made up for how thin what glows is in it. Sampled at points
+  // round it instead, a thin strip showed as copies of itself.
+  float halo() {
+    float near = texture2D(glows, vUv, 3.0).r;
+    float far = texture2D(glows, vUv, 5.0).r;
+    return clamp(near * 2.5 + far * 5.0, 0.0, 1.0);
+  }
 
   // 1/z is what is linear across a flat surface on the picture: its second difference is 0 there.
   float inverseZ(vec2 uv) {
@@ -149,7 +238,17 @@ const EDGES = /* glsl */ `
     vec3 light = look == 1 || shadowed ? texture2D(shaded, vUv).rgb : vec3(1.0);
     vec3 base = pow(light * texture2D(inks, vUv).rgb, vec3(1.0 / 2.2));
     vec3 ink = look == 1 ? vec3(0.25) : vec3(0.0);
-    gl_FragColor = seenThrough(chosen(mix(base, ink, edge)));
+    if (!glowing) {
+      gl_FragColor = seenThrough(chosen(mix(base, ink, edge)));
+      return;
+    }
+    // On what glows and just round it, no line: its outline would hide it.
+    vec2 ox = vec2(texel.x * (spread + 1.0), 0.0);
+    vec2 oy = vec2(0.0, texel.y * (spread + 1.0));
+    float g = texture2D(glows, vUv).r;
+    float near = max(g, max(max(texture2D(glows, vUv - ox).r, texture2D(glows, vUv + ox).r), max(texture2D(glows, vUv - oy).r, texture2D(glows, vUv + oy).r)));
+    vec3 colour = mix(base, ink, edge * (1.0 - near));
+    gl_FragColor = seenThrough(chosen(mix(colour, GLOW, max(near, halo() * 0.6))));
   }
 `
 
@@ -557,6 +656,9 @@ export class PerspectiveView {
   private sheets: { node: string; drawn: Drawn; texture: THREE.CanvasTexture; ink: THREE.Material; corners: Vec2[]; height: number }[] = []
   private maskScene = new THREE.Scene()
   private maskTarget: THREE.WebGLRenderTarget
+  /** What gives light, drawn white over the view in black where it is seen (`glows` in the last pass); empty when nothing does. */
+  private glowScene = new THREE.Scene()
+  private glowTarget: THREE.WebGLRenderTarget
   private black = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide })
   // Drawn over the same faces as the black: it wins where they are as near (`LessEqualDepth`), and a little nearer still.
   private whiteOver = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthFunc: THREE.LessEqualDepth, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
@@ -570,6 +672,11 @@ export class PerspectiveView {
   private sky = new THREE.HemisphereLight(0xffffff, 0xb8b4ac, 1.6)
   private sunLight = new THREE.DirectionalLight(0xffffff, 1.4)
   private sun: { towards: Vec2; altitude: number } | null = null
+  /** The hour the view is drawn in (`setDusk`), the lamps of the slabs of light, and those lighting it now, nearest the eye. */
+  private dusk: Dusk = 'day'
+  private lamps: Lamp[] = []
+  private spots: THREE.SpotLight[] = []
+  private lampsPlaced = ''
   /** The box round the solids, from the ground up to how high they go: what the sun's shade is worked out over. */
   private box = { minX: -5000, minY: -5000, maxX: 5000, maxY: 5000, bottom: 0, top: 3000 }
   /** In lines, the depth of the nearest faces first, then the shade where they are in it, over white. */
@@ -599,6 +706,8 @@ export class PerspectiveView {
       side: THREE.DoubleSide,
       uniforms: { before: { value: null }, solid: { value: this.solidTarget.depthTexture }, texel: { value: new THREE.Vector2(1, 1) }, near: { value: NEAR }, far: { value: FAR } },
     })
+    // With its smaller copies, made after each drawing, which the halo is read from.
+    this.glowTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter })
     const material = new THREE.ShaderMaterial({
       vertexShader: QUAD_VERTEX,
       fragmentShader: EDGES,
@@ -621,6 +730,8 @@ export class PerspectiveView {
         layered: { value: false },
         fade: { value: 1 },
         lining: { value: false },
+        glows: { value: this.glowTarget.texture },
+        glowing: { value: false },
         // As the page gives it: the last pass writes its colours as they are, with no conversion from linear light.
         accent: { value: new THREE.Color().setStyle('#2f80ed', THREE.LinearSRGBColorSpace) },
       },
@@ -659,6 +770,16 @@ export class PerspectiveView {
   private placeSun(): void {
     const light = this.sunLight
     const sun = this.sun
+    const sky = SKIES[this.dusk]
+    this.sky.color.setHex(sky.sky)
+    this.sky.groundColor.setHex(sky.ground)
+    // In the evening and at night, the lamps light the view; no sun, a dim sky.
+    if (this.dusk !== 'day') {
+      light.castShadow = false
+      light.intensity = 0
+      this.sky.intensity = sky.intensity
+      return
+    }
     if (!sun || sun.altitude <= 0) {
       light.castShadow = false
       light.position.set(0.4, 1, 0.25)
@@ -685,6 +806,61 @@ export class PerspectiveView {
     light.intensity = 1.8
     this.sky.intensity = 1.6
     this.renderer.shadowMap.needsUpdate = true
+  }
+
+  /** The hour the view is drawn in: by day, lit by the sky and the sun; in the evening or at night, by its lamps. */
+  setDusk(dusk: Dusk): void {
+    if (dusk === this.dusk) return
+    this.dusk = dusk
+    this.placeSun()
+    this.placeLamps(null)
+  }
+
+  /**
+   * The lamps lighting the view: none by day; else the nearest the eye at `eye` (on the plan and in
+   * height), as many as `MOST_LAMPS`, the nearest of them casting shade. Lights are only made or let
+   * go when how many there are changes, since three.js makes its shaders again then; moved, their
+   * shade is made again.
+   */
+  private placeLamps(eye: THREE.Vector3 | null): void {
+    const lit = this.dusk === 'day' ? [] : [...this.lamps]
+    if (eye) lit.sort((a, b) => a.at.distanceToSquared(eye) - b.at.distanceToSquared(eye))
+    const chosen = lit.slice(0, MOST_LAMPS)
+    const strength = this.dusk === 'night' ? 1 : 0.8
+    while (this.spots.length > chosen.length) {
+      const light = this.spots.pop()!
+      this.shadedScene.remove(light, light.target)
+      light.dispose()
+    }
+    while (this.spots.length < chosen.length) {
+      const light = new THREE.SpotLight(LAMP_COLOUR, 0, LAMP_REACH, Math.PI / 6, 0.5, 2)
+      light.shadow.mapSize.set(1024, 1024)
+      light.shadow.camera.near = 10
+      light.shadow.camera.far = LAMP_REACH
+      light.shadow.bias = -0.0005
+      light.shadow.normalBias = 6
+      this.spots.push(light)
+      this.shadedScene.add(light, light.target)
+    }
+    const placed: string[] = []
+    chosen.forEach((lamp, i) => {
+      const light = this.spots[i]
+      light.position.copy(lamp.at)
+      light.target.position.set(lamp.at.x, lamp.at.y - 1000, lamp.at.z)
+      light.target.updateMatrixWorld()
+      // Its cone; a spot's light gathered in it, brighter where it falls, a lamp's spread soft round it.
+      const beam = Math.min(WIDE, lamp.beam ?? WIDE)
+      light.angle = (beam * Math.PI) / 360
+      light.penumbra = lamp.beam ? 0.35 : 1
+      light.intensity = LAMP_POWER * lamp.power * strength * (lamp.beam ? 2.5 : 1)
+      light.castShadow = i < SHADED_LAMPS
+      placed.push(`${lamp.at.x},${lamp.at.y},${lamp.at.z},${beam}`)
+    })
+    const key = placed.join(';')
+    if (key !== this.lampsPlaced) {
+      this.lampsPlaced = key
+      this.renderer.shadowMap.needsUpdate = true
+    }
   }
 
   /** What a drawing draws, as text: the key of what is painted of it. */
@@ -726,8 +902,11 @@ export class PerspectiveView {
     }
     const geometry = solidGeometry(solid, painted)
     if (!geometry) return null
+    // What gives light is as bright whatever lights it.
     const shaded = this.material(`shaded ${solid.finish ?? solid.role}`, () =>
-      new THREE.MeshLambertMaterial({ color: solid.finish ? FINISHES[solid.finish].shaded : COLOURS[solid.role], side: THREE.DoubleSide, ...(solid.role === 'glass' ? { transparent: true, opacity: 0.55 } : {}) }),
+      solid.finish === 'light'
+        ? new THREE.MeshBasicMaterial({ color: FINISHES.light.shaded, side: THREE.DoubleSide })
+        : new THREE.MeshLambertMaterial({ color: solid.finish ? FINISHES[solid.finish].shaded : COLOURS[solid.role], side: THREE.DoubleSide, ...(solid.role === 'glass' ? { transparent: true, opacity: 0.55 } : {}) }),
     )
     // In the pass of drawings, a slab of a finish is its tone, which every look shows: a black hob reads as one far off.
     const plain = solid.finish ? this.material(`ink ${solid.finish}`, () => new THREE.MeshBasicMaterial({ color: FINISHES[solid.finish!].ink, side: THREE.DoubleSide })) : this.white
@@ -783,6 +962,11 @@ export class PerspectiveView {
       }
       for (const [material, parts] of shaded) add(this.shadedScene, material, parts)
       for (const [material, parts] of inks) add(this.inkScene, material, parts)
+      // What gives light glows on the solid levels only: one seen through is an X-ray of its lines.
+      if (fade === 1) {
+        const light = this.materials.get('shaded light')
+        add(this.glowScene, this.whiteOver, pieces.filter((piece) => piece.shaded === light).map(whole))
+      }
     }
   }
 
@@ -967,6 +1151,9 @@ export class PerspectiveView {
     this.corners = shown.flatMap((solid) => solid.outline)
     this.box = { minX, minY, maxX, maxY, bottom: groundAt, top: shown.reduce((most, solid) => Math.max(most, solid.top), groundAt) || 3000 }
     this.placeSun()
+    // Their lamps, placed when the view is drawn, near the eye; and their shade made again with the solids'.
+    this.lamps = shown.filter((solid) => solid.finish === 'light' && solid.outline.length >= 3 && (fades?.get(solid) ?? 1) === 1).flatMap(lampsOf)
+    this.lampsPlaced = ''
   }
 
   /**
@@ -1090,7 +1277,7 @@ export class PerspectiveView {
     height = Math.max(1, Math.round(height))
     this.renderer.setPixelRatio(1)
     this.renderer.setSize(width, height, false)
-    for (const target of [this.target, this.shadedTarget, this.inkTarget, this.maskTarget, this.layerTarget, this.solidTarget, ...this.peels]) target.setSize(width, height)
+    for (const target of [this.target, this.shadedTarget, this.inkTarget, this.maskTarget, this.layerTarget, this.solidTarget, ...this.peels, this.glowTarget]) target.setSize(width, height)
     const aspect = width / height
     // Three.js takes the angle from top to bottom; a viewpoint says it from left to right.
     const across = (fovOf(camera) * Math.PI) / 180
@@ -1144,7 +1331,9 @@ export class PerspectiveView {
     const drawn = (fade: number | null) => {
       this.scene.overrideMaterial = this.normalMaterial
       pass(this.scene, this.target, 0x8080ff)
-      if (look === 'clay') pass(this.shadedScene, this.shadedTarget, 0xffffff)
+      // After dark, lines are laid over the light the lamps give, as shaded.
+      const dark = look === 'lines' && this.dusk !== 'day'
+      if (look === 'clay' || dark) pass(this.shadedScene, this.shadedTarget, 0xffffff)
       // In lines, the sun's shade: the depth of what is nearest, then the shade on it alone.
       const shadowed = look === 'lines' && this.sunLight.castShadow
       if (shadowed) {
@@ -1166,6 +1355,15 @@ export class PerspectiveView {
         this.renderer.render(this.maskScene, this.eye)
         this.renderer.autoClear = true
       }
+      // What gives light, on the solid levels: the whole view in black, its faces nearest, then what glows over it in white where it is seen.
+      const glowing = fade === null && look !== 'depth' && this.glowScene.children.length > 0
+      if (glowing) {
+        this.scene.overrideMaterial = this.black
+        pass(this.scene, this.glowTarget, 0x000000)
+        this.renderer.autoClear = false
+        this.renderer.render(this.glowScene, this.eye)
+        this.renderer.autoClear = true
+      }
       // A level seen through: where its faces are nearest, the same way.
       if (fade !== null) {
         this.scene.overrideMaterial = this.black
@@ -1179,7 +1377,8 @@ export class PerspectiveView {
       }
       this.scene.overrideMaterial = this.normalMaterial
       uniforms.marked.value = marked
-      uniforms.shadowed.value = shadowed
+      uniforms.shadowed.value = shadowed || dark
+      uniforms.glowing.value = glowing
       uniforms.layered.value = fade !== null
       uniforms.fade.value = fade ?? 1
       this.renderer.setRenderTarget(null)
@@ -1202,6 +1401,7 @@ export class PerspectiveView {
       this.showLayer(fade, true)
       this.scene.overrideMaterial = this.peelMaterial
       uniforms.lining.value = true
+      uniforms.glowing.value = false
       uniforms.marked.value = false
       uniforms.layered.value = false
       let before = this.target.depthTexture
@@ -1225,6 +1425,7 @@ export class PerspectiveView {
     // The solid levels; then each level seen through drawn with them, laid over that picture where
     // it is nearest: what is behind it shows through it, what is in front of it hides it; then its
     // lines behind its nearest faces, as an X-ray.
+    this.placeLamps(this.eye.position)
     this.showLayer(null)
     drawn(null)
     const xray = this.layers.length > 0 && look !== 'depth'
@@ -1260,13 +1461,14 @@ export class PerspectiveView {
       painted?.ink.dispose()
     }
     if (this.chosen) this.drop(this.chosen)
-    for (const target of [this.target, this.shadedTarget, this.inkTarget, this.maskTarget, this.layerTarget, this.solidTarget, ...this.peels]) target.dispose()
+    for (const target of [this.target, this.shadedTarget, this.inkTarget, this.maskTarget, this.layerTarget, this.solidTarget, ...this.peels, this.glowTarget]) target.dispose()
     this.peelMaterial.dispose()
     this.black.dispose()
     this.whiteOver.dispose()
     this.depthOnly.dispose()
     this.shadeOnly.dispose()
     this.sunLight.dispose()
+    for (const light of this.spots) light.dispose()
     this.quad.geometry.dispose()
     this.quad.material.dispose()
     this.normalMaterial.dispose()

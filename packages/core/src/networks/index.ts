@@ -1,7 +1,7 @@
 import { isVisible, leavesOf, linkable, rootOf } from '../document'
-import { add, dist, mid, norm, scale, sub, unionBounds, type Bounds, type Vec2 } from '../geometry'
+import { add, boundsOfPoints, convexHull, dist, mid, norm, pointInPolygon, scale, sub, type Vec2 } from '../geometry'
 import type { Op } from '../ops'
-import { primitiveBounds, type Primitive } from '../primitives'
+import type { Primitive } from '../primitives'
 import type { Port, Registry } from '../registry'
 import type { Document, Node, NodeOf } from '../schema'
 
@@ -96,12 +96,41 @@ export function toggleControlOps(
   return { ops: [{ op: 'add_node', node }], linked: true }
 }
 
-/** The box of what a node draws. */
-function boxOf(prims: Primitive[]): Bounds | null {
-  return prims.reduce<Bounds | null>((box, prim) => unionBounds(box, primitiveBounds(prim)), null)
+/** The points round an ellipse, every fifteen degrees, turned as it is. */
+function ellipseRing(p: Extract<Primitive, { kind: 'ellipse' }>): Vec2[] {
+  const turn = ((p.rotation ?? 0) * Math.PI) / 180
+  return Array.from({ length: 24 }, (_, i) => {
+    const a = (i * Math.PI) / 12
+    const [x, y] = [p.rx * Math.cos(a), p.ry * Math.sin(a)]
+    return { x: p.cx + x * Math.cos(turn) - y * Math.sin(turn), y: p.cy + x * Math.sin(turn) + y * Math.cos(turn) }
+  })
 }
 
-const inside = (p: Vec2, box: Bounds) => p.x > box.minX && p.x < box.maxX && p.y > box.minY && p.y < box.maxY
+/** What a link runs to on one of its ends: the outlines it stops at, and the point it aims for. */
+interface Body {
+  rings: Vec2[][]
+  middle: Vec2
+}
+
+/**
+ * The body of what a node draws, which a link runs to: its closed shapes (a switch's circle, not
+ * the line of its lever; a strip's outline), or for a symbol of open lines only (a socket, a wall
+ * light) the convex outline of all of it. Never the box round it, upright on the page: turned, a
+ * switch's box took in the empty corner its lever reaches across, and the link stopped short there.
+ */
+function bodyOf(prims: Primitive[]): Body | null {
+  const ring = (p: Primitive): Vec2[] => (p.kind === 'ellipse' ? ellipseRing(p) : p.kind === 'path' ? p.points : [])
+  const closed = prims.filter((p) => p.kind === 'ellipse' || (p.kind === 'path' && p.closed && p.points.length >= 3)).map(ring)
+  let rings = closed.length > 0 ? closed : [convexHull(prims.flatMap(ring))]
+  const box = boundsOfPoints(rings.flat())
+  if (!box) return null
+  const middle = { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 }
+  // Shapes apart, their middle between them (a remote's buttons): the outline round them all, which holds it.
+  if (!rings.some((r) => r.length >= 3 && pointInPolygon(middle, r))) rings = [convexHull(rings.flat())]
+  return { rings: rings.filter((r) => r.length >= 3), middle }
+}
+
+const inside = (p: Vec2, body: Body) => body.rings.some((r) => pointInPolygon(p, r))
 
 /** The middle of a page or component: of the points that place what it holds, worked out once per drawing. */
 const middles = new WeakMap<Document['nodes'], Map<string, Vec2 | null>>()
@@ -133,16 +162,15 @@ export function linkBend(doc: Document, link: Link, a: Vec2, b: Vec2): number {
 /** How finely the curve of a link is drawn: as many straight pieces. */
 const LINK_STEPS = 48
 
-/** The two ends of a link as it is drawn: the box and the middle of what each draws. Null when an end is missing, hidden, or on another page. */
-function linkEnds(doc: Document, link: Link, drawn: (node: Node) => Primitive[]): { boxes: [Bounds, Bounds]; a: Vec2; b: Vec2 } | null {
+/** The two ends of a link as it is drawn: the body of what each draws, and its middle (`bodyOf`). Null when an end is missing, hidden, or on another page. */
+function linkEnds(doc: Document, link: Link, drawn: (node: Node) => Primitive[]): { bodies: [Body, Body]; a: Vec2; b: Vec2 } | null {
   const ends = [doc.nodes[link.from], doc.nodes[link.to]]
   if (!ends.every(linkable)) return null
   const root = rootOf(doc, link.parent)
   if (ends.some((end) => !isVisible(doc, end!) || rootOf(doc, end!.parent) !== root)) return null
-  const [first, second] = ends.map((end) => boxOf(drawn(end!)))
+  const [first, second] = ends.map((end) => bodyOf(drawn(end!).filter((p) => p.kind !== 'text')))
   if (!first || !second) return null
-  const middle = (box: Bounds) => ({ x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 })
-  return { boxes: [first, second], a: middle(first), b: middle(second) }
+  return { bodies: [first, second], a: first.middle, b: second.middle }
 }
 
 /** To the left of the way from a to b, as seen on screen (Y grows downward): the side a positive bend bows to. */
@@ -152,31 +180,44 @@ const leftOf = (a: Vec2, b: Vec2): Vec2 => {
 }
 
 /**
- * The line a link is drawn along: from the middle of what one end draws to the middle of the other,
- * bowed for a control link, and cut where it enters each, so that it goes from the edge of one
- * symbol to the edge of the other. Null when an end is missing, hidden, on another page, or when the
+ * The line a link is drawn along: from the middle of the body of what one end draws (`bodyOf`) to
+ * that of the other, bowed for a control link, and cut where it enters each, so that it goes from
+ * the edge of one symbol to the edge of the other, however they are turned. Null when an end is missing, hidden, on another page, or when the
  * two cover each other. `drawn` gives what a node draws, in the drawing's coordinates.
  */
 export function linkPath(doc: Document, link: Link, drawn: (node: Node) => Primitive[]): Vec2[] | null {
   const ends = linkEnds(doc, link, drawn)
   if (!ends) return null
-  const { boxes, a, b } = ends
+  const { bodies, a, b } = ends
   const length = dist(a, b)
   if (length < 1e-6) return null
   const bend = linkBend(doc, link, a, b)
   // A quadratic curve: its middle stands off the straight line by half of what the bend says.
   const pull = add(mid(a, b), scale(leftOf(a, b), bend * length))
-  const points = Array.from({ length: LINK_STEPS + 1 }, (_, i) => {
-    const t = i / LINK_STEPS
+  const at = (t: number): Vec2 => {
     const [p, q, r] = [(1 - t) * (1 - t), 2 * (1 - t) * t, t * t]
     return { x: p * a.x + q * pull.x + r * b.x, y: p * a.y + q * pull.y + r * b.y }
-  })
+  }
+  const points = Array.from({ length: LINK_STEPS + 1 }, (_, i) => at(i / LINK_STEPS))
   let first = 0
-  while (first < points.length && inside(points[first], boxes[0])) first++
+  while (first < points.length && inside(points[first], bodies[0])) first++
   let last = points.length - 1
-  while (last >= first && inside(points[last], boxes[1])) last--
-  const kept = points.slice(first, last + 1)
-  return kept.length >= 2 ? kept : null
+  while (last >= first && inside(points[last], bodies[1])) last--
+  if (last - first < 1) return null
+  // Exactly where it crosses the outline of each end, between the step inside and the step out:
+  // the first step out stood up to a 48th of the link short of the symbol.
+  const edge = (inner: number, outer: number, body: Body) => {
+    let [i, o] = [inner, outer]
+    for (let k = 0; k < 16; k++) {
+      const m = (i + o) / 2
+      if (inside(at(m), body)) i = m
+      else o = m
+    }
+    return at(o)
+  }
+  const start = first > 0 ? [edge((first - 1) / LINK_STEPS, first / LINK_STEPS, bodies[0])] : []
+  const end = last < LINK_STEPS ? [edge((last + 1) / LINK_STEPS, last / LINK_STEPS, bodies[1])] : []
+  return [...start, ...points.slice(first, last + 1), ...end]
 }
 
 /** The middle of a control link's curve, which is dragged to bow it more, less, or the other way; null for a run or a link not drawn. */

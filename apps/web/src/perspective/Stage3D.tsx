@@ -13,6 +13,7 @@ import { useNextFrame } from './nextFrame'
 import { boxOf, cameraFor, depthOf, orbited, panned, pivotOf, pointAt, seesAny, zoomedAt, type Point3 } from './eye'
 import { Carried, useWalking, WalkEdge, WalkingBar } from './walking'
 import { useSeen, type Look } from './seen'
+import { duskOf } from './wishes'
 import { NavBar, useDrag } from './NavBar'
 
 /*
@@ -81,6 +82,8 @@ export function Stage3D({ active }: { active: boolean }) {
   const look = useMemo(() => lookOf(doc, looks, page?.id), [doc, looks, page?.id])
   const camera = useMemo(() => stageCamera(doc, level, eye3, look), [doc, level, eye3, look])
   const drawnAs = usePrefs((s) => s.perspective.look) as Look
+  // The hour it is drawn at, as the 3D views on the plan are: by day, or lit by its lamps in the evening or at night.
+  const dusk = usePrefs((s) => duskOf(s.perspective.light))
   // All the plan holds, as the plan shows it, raised once however it is turned, with every level:
   // those left out are not drawn, and are drawn again at once, the building not raised again.
   const [raising, setRaising] = useState(false)
@@ -280,11 +283,12 @@ export function Stage3D({ active }: { active: boolean }) {
       const view = drawer.current
       if (!view) return
       view.setSun(cameraSun(seen.doc, camera))
+      view.setDusk(dusk)
       span('views: drawn', () => view.render(camera, drawnAs, size.width * scale, size.height * scale, Math.max(1, Math.floor(scale))))
       // Drawn whole: the loader goes.
       if (done) setDrawnFor(shownKey)
     })
-  }, [active, ready, warm, seen, put, camera, drawnAs, size, sharp, lit, sheets, eye3 !== null, hits.length > 0, done, shownKey])
+  }, [active, ready, warm, seen, put, camera, drawnAs, dusk, size, sharp, lit, sheets, eye3 !== null, hits.length > 0, done, shownKey])
 
   /*
    * Clicked, it selects what is under the pointer. Dragged, it turns round what the middle of the
