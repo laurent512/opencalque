@@ -133,7 +133,10 @@ function usualUnit(): Prefs['unit'] {
 
 const DEFAULTS: Prefs = {
   language: 'auto',
-  theme: 'system',
+  // A dev server starts light (the owner's choice): each worktree serves on its own port, with
+  // preferences of its own, and would otherwise follow the system's dark setting every time.
+  // 'development' is the dev servers' mode only: tests run in 'test', builds in 'production'.
+  theme: import.meta.env.MODE === 'development' ? 'light' : 'system',
   darkCanvas: true,
   unit: usualUnit(),
   fraction: 16,
