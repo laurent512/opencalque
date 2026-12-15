@@ -185,11 +185,34 @@ interface Resources {
   imageByHref: Map<string, number>
   /** The fonts given for what the standard ones cannot print, in the order they are tried. */
   fonts: Embedded[]
+  /** The layers of the drawing that pages draw on, each once, as the PDF's layers (`/OC /L<n>`): their id and name. */
+  layers: { id: string; name: string }[]
+  /** How colours print (`PdfColours`). */
+  colours: PdfColours
+}
+
+/**
+ * How the colours of the sheets print: as they are; in shades of grey; or with black lines, as
+ * architects print plans: every line and text black (but white ones, which mask), fills and
+ * pictures in shades of grey.
+ */
+export type PdfColours = 'colour' | 'grey' | 'black'
+
+/** How light a colour is, from 0 to 1, as the eye sees it. */
+const lightness = (c: { r: number; g: number; b: number }) => 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
+
+/** A colour as it prints in these colours: for a line (a stroke, a text) or for a fill. */
+function tone<C extends { r: number; g: number; b: number; a: number }>(colour: C, colours: PdfColours, line: boolean): C {
+  if (colours === 'colour') return colour
+  const grey = lightness(colour)
+  if (colours === 'black' && line && grey < 0.98) return { ...colour, r: 0, g: 0, b: 0 }
+  return { ...colour, r: grey, g: grey, b: grey }
 }
 
 /** The drawing commands for one paper: what lies on it, brought to the page's own measure. */
-function pageContent(doc: Document, paper: Paper, registry: Registry, resources: Resources, marks = false): { width: number; height: number; commands: string } {
+function pageContent(doc: Document, paper: Paper, registry: Registry, resources: Resources, marks = false): { width: number; height: number; commands: string; pictures: DraftPage['pictures']; layers: number[] } {
   const perMm = POINT / (paper.scale ?? 100)
+  const pictures: DraftPage['pictures'] = []
   const height = paper.height * perMm
   const at = (p: Vec2) => `${n((p.x - paper.x) * perMm)} ${n(height - (p.y - paper.y) * perMm)}`
   const out: string[] = []
@@ -209,7 +232,7 @@ function pageContent(doc: Document, paper: Paper, registry: Registry, resources:
     }
     if (prim.kind === 'text') {
       const black = { r: 0, g: 0, b: 0, a: 1 }
-      const base = parseColor(prim.stroke) ?? black
+      const base = tone(parseColor(prim.stroke) ?? black, resources.colours, true)
       // A condensed face has no standard font: Helvetica is squeezed sideways instead.
       const narrow = /narrow|condensed/i.test(prim.font ?? '')
       const squeeze = narrow ? ' 82 Tz' : ''
@@ -221,7 +244,7 @@ function pageContent(doc: Document, paper: Paper, registry: Registry, resources:
       const pieces = ordered.map((run) => {
         const look = runLook(prim, run)
         const size = look.size * perMm
-        const ink = run.color === undefined ? base : (parseColor(run.color) ?? base)
+        const ink = run.color === undefined ? base : tone(parseColor(run.color) ?? base, resources.colours, true)
         let setting: string
         let shown: string
         let wide: number
@@ -285,6 +308,10 @@ function pageContent(doc: Document, paper: Paper, registry: Registry, resources:
         resources.imageByHref.set(prim.href, index)
       }
       if (index !== undefined) {
+        const scale = paper.scale ?? 100
+        const printed = pictures.find((each) => each.index === index) ?? pictures[pictures.push({ index, width: 0, height: 0 }) - 1]
+        printed.width = Math.max(printed.width, Math.abs(prim.width) / scale)
+        printed.height = Math.max(printed.height, Math.abs(prim.height) / scale)
         // A picture is drawn in a unit square whose corner is its bottom left: place that square on the picture.
         const across = rotate({ x: prim.width, y: 0 }, prim.rotation ?? 0)
         const down = rotate({ x: 0, y: prim.height }, prim.rotation ?? 0)
@@ -294,8 +321,10 @@ function pageContent(doc: Document, paper: Paper, registry: Registry, resources:
         out.push(`${n(across.x * perMm)} ${n(-across.y * perMm)} ${n(-down.x * perMm)} ${n(down.y * perMm)} ${n(x)} ${n(y)} cm /Im${index + 1} Do`)
       }
     } else {
-      const filled = fill ? parseColor(prim.fill) : null
-      const inked = stroke ? parseColor(prim.stroke ?? '#000000') : null
+      const fillColour = fill ? parseColor(prim.fill) : null
+      const strokeColour = stroke ? parseColor(prim.stroke ?? '#000000') : null
+      const filled = fillColour && tone(fillColour, resources.colours, false)
+      const inked = strokeColour && tone(strokeColour, resources.colours, true)
       // Touching fills are grown by a hairline in their own colour, as on screen, so no gap shows between them.
       const edge = inked ?? (filled && seam > 0 ? filled : null)
       const weight = inked ? ((prim.strokeWidth ?? 1) * widthScale + widthExtra) * WEIGHT : seam * WEIGHT
@@ -317,8 +346,33 @@ function pageContent(doc: Document, paper: Paper, registry: Registry, resources:
     out.push('Q')
   }
 
-  for (const step of paintOrder(drawnOnSheet(doc, paper, registry, marks))) paint(step)
-  return { width: paper.width * perMm, height, commands: out.join('\n') }
+  // Each run of steps on one layer of the drawing is marked as on that PDF layer, which a reader
+  // can switch off. The outline of merged shapes (walls) is on their layer when they share one.
+  const layerOf = new Map<Primitive, string | undefined>()
+  const prims = drawnOnSheet(doc, paper, registry, marks, layerOf)
+  const mergedLayers = new Set(prims.filter((p) => p.kind === 'path' && p.union && !p.backdrop).map((p) => layerOf.get(p)))
+  const mergedLayer = mergedLayers.size === 1 ? [...mergedLayers][0] : undefined
+  const used = new Set<number>()
+  let open: number | null = null
+  for (const step of paintOrder(prims)) {
+    const id = layerOf.has(step.prim) ? layerOf.get(step.prim) : mergedLayer
+    let index: number | null = null
+    if (id !== undefined && doc.layers[id]) {
+      index = resources.layers.findIndex((layer) => layer.id === id)
+      if (index < 0) index = resources.layers.push({ id, name: doc.layers[id].name }) - 1
+    }
+    if (index !== open) {
+      if (open !== null) out.push('EMC')
+      if (index !== null) {
+        out.push(`/OC /L${index + 1} BDC`)
+        used.add(index)
+      }
+      open = index
+    }
+    paint(step)
+  }
+  if (open !== null) out.push('EMC')
+  return { width: paper.width * perMm, height, commands: out.join('\n'), pictures, layers: [...used] }
 }
 
 /**
@@ -326,16 +380,21 @@ function pageContent(doc: Document, paper: Paper, registry: Registry, resources:
  * taken, the paper being in a group or not; a group that holds papers draws them, so what it holds
  * is taken one by one, without the papers but this one.
  */
-function sheetPrimitives(doc: Document, paper: Paper, registry: Registry, marks = false): Primitive[] {
+export function sheetPrimitives(doc: Document, paper: Paper, registry: Registry, marks = false, layerOf?: Map<Primitive, string | undefined>): Primitive[] {
   const page = rootOf(doc, paper.parent)?.id ?? paper.parent!
   const ctx = { doc, registry, depth: 0 }
-  const shown = (prims: Primitive[]) => (marks ? prims : printedPrims(prims)).filter((p) => p.backdrop !== true)
+  // Each primitive is on the layer of what draws it, as the DXF has it: the node on the page, or each node a group of papers holds.
+  const shown = (prims: Primitive[], layer: string | undefined) => {
+    const kept = (marks ? prims : printedPrims(prims)).filter((p) => p.backdrop !== true)
+    if (layerOf) for (const prim of kept) layerOf.set(prim, layer)
+    return kept
+  }
   return printedScene(buildScene(doc, page, registry), marks).flatMap((item) => {
-    if (item.node.type === 'paper') return item.id === paper.id ? shown(item.prims) : []
-    if (item.node.type !== 'group') return shown(item.prims)
+    if (item.node.type === 'paper') return item.id === paper.id ? shown(item.prims, item.node.layer) : []
+    if (item.node.type !== 'group') return shown(item.prims, item.node.layer)
     const held = leavesOf(doc, item.id).filter((leaf) => isVisible(doc, leaf))
-    if (!held.some((leaf) => leaf.type === 'paper')) return shown(item.prims)
-    return held.flatMap((leaf) => (leaf.type === 'paper' && leaf.id !== paper.id ? [] : shown(nodePrimitives(leaf, ctx))))
+    if (!held.some((leaf) => leaf.type === 'paper')) return shown(item.prims, item.node.layer)
+    return held.flatMap((leaf) => (leaf.type === 'paper' && leaf.id !== paper.id ? [] : shown(nodePrimitives(leaf, ctx), leaf.layer)))
   })
 }
 
@@ -343,10 +402,15 @@ function sheetPrimitives(doc: Document, paper: Paper, registry: Registry, marks 
  * What a sheet draws, one by one: a shape filled with a picture as its tiles, and without the
  * pictures that lie off the sheet, which nobody would see and would only make the file heavier.
  */
-function drawnOnSheet(doc: Document, paper: Paper, registry: Registry, marks = false): Primitive[] {
+export function drawnOnSheet(doc: Document, paper: Paper, registry: Registry, marks = false, layerOf?: Map<Primitive, string | undefined>): Primitive[] {
   const sheet = { minX: paper.x, minY: paper.y, maxX: paper.x + paper.width, maxY: paper.y + paper.height }
-  return sheetPrimitives(doc, paper, registry, marks)
-    .flatMap((prim) => (prim.picture ? pictureTiles(prim) : [prim]))
+  return sheetPrimitives(doc, paper, registry, marks, layerOf)
+    .flatMap((prim) => {
+      if (!prim.picture) return [prim]
+      const tiles = pictureTiles(prim)
+      if (layerOf) for (const tile of tiles) layerOf.set(tile, layerOf.get(prim))
+      return tiles
+    })
     .filter((prim) => {
       if (prim.kind !== 'image') return true
       const bounds = primitiveBounds(prim)
@@ -403,6 +467,10 @@ export interface PdfOptions {
   compress?: boolean
   /** Filled in with the bytes each picture takes in the file, by the data URL of the drawing's: what a smaller one would save. */
   measured?: Map<string, number>
+  /** How the colours print: as they are (the default), in greys, or with black lines (`PdfColours`). A JPEG picture is left as it is: give a grey one in its place (`pictures`). */
+  colours?: PdfColours
+  /** The names of the pages in the reader's bookmarks, one for each page written: by default, the name of its paper, else its number. */
+  outline?: string[]
 }
 
 /** A picture on the sheets of a PDF: its pixels, and the most room it takes on one, in millimetres of paper. */
@@ -508,31 +576,85 @@ export function toPDF(doc: Document, registry: Registry, paperIds?: string[], op
  * is quick, and what it compresses or reads it keeps, for the next time it is written.
  */
 export interface PdfDraft {
-  pages: { width: number; height: number; commands: Uint8Array }[]
+  pages: DraftPage[]
   alphas: string[]
   images: { href: string; picture: Picture }[]
   fonts: Embedded[]
+  /** The layers of the drawing the pages draw on, as the PDF's layers, in the order they came. */
+  layers: { id: string; name: string }[]
+  colours: PdfColours
+  /** What the file says it is: the project (or the drawing's name) and its author. */
+  info: { title: string; author?: string }
   /** What was written once, kept: compressed (`true`) or not, the streams of each page, of each picture by the data URL embedded, and the fonts' objects. */
   kept: Map<boolean, { pages: Map<number, [string, Uint8Array]>; pictures: Map<string, [string, Uint8Array]>; fonts?: (string | [string, Uint8Array])[] }>
 }
 
+/** A page of a drawn PDF: the paper it is, its size in points, its drawing commands, and the pictures it draws (by their place in `images`) with the most room each takes on it, in millimetres of paper. */
+export interface DraftPage {
+  paper: string
+  /** The paper's name, if it has one: the page's bookmark. */
+  name?: string
+  width: number
+  height: number
+  commands: Uint8Array
+  pictures: { index: number; width: number; height: number }[]
+  /** The layers it draws on, by their place in `layers`. */
+  layers: number[]
+}
+
 /** These papers drawn for a PDF (every paper of the document, page by page, without any given), to write it once or several times. */
-export function pdfDraft(doc: Document, registry: Registry, paperIds?: string[], options: Pick<PdfOptions, 'fonts' | 'marks'> = {}): PdfDraft {
+export function pdfDraft(doc: Document, registry: Registry, paperIds?: string[], options: Pick<PdfOptions, 'fonts' | 'marks' | 'colours'> = {}): PdfDraft {
+  const drawing = pdfDrawing(doc, registry, paperIds, options)
+  span('pdf: pages', () => {
+    while (drawing.next());
+  })
+  return drawing.draft
+}
+
+/**
+ * These papers drawn for a PDF a page at a time, each `next()` drawing one more, so that a window
+ * can show the first pages while the others are drawn, and stay alive meanwhile. The draft is
+ * written (`pdfFromDraft`) whole once every page is drawn, or a few of its pages at any time.
+ */
+export function pdfDrawing(doc: Document, registry: Registry, paperIds?: string[], options: Pick<PdfOptions, 'fonts' | 'marks' | 'colours'> = {}): { draft: PdfDraft; papers: string[]; next: () => boolean } {
   const papers = papersOf(doc, paperIds)
   if (papers.length === 0) throw new Error('There is no paper to export. A paper sets the size and the scale of a printed sheet.')
   const given = (options.fonts ?? []).map((bytes): Embedded => ({ font: readTrueType(bytes), glyphs: [0], numbers: new Map([[0, 0]]), characters: [''] }))
-  const resources: Resources = { alphas: [], images: [], imageByHref: new Map(), fonts: given }
-  const pages = span('pdf: pages', () =>
-    papers.map((paper) => {
-      const page = pageContent(doc, paper, registry, resources, options.marks)
-      return { width: page.width, height: page.height, commands: Uint8Array.from([...page.commands].map((char) => char.charCodeAt(0) & 0xff)) }
-    }),
-  )
-  return { pages, alphas: resources.alphas, images: resources.images, fonts: given, kept: new Map() }
+  const colours = options.colours ?? 'colour'
+  const resources: Resources = { alphas: [], images: [], imageByHref: new Map(), fonts: given, layers: [], colours }
+  const info = { title: doc.info?.project?.trim() || doc.name, author: doc.info?.author?.trim() || undefined }
+  const draft: PdfDraft = { pages: [], alphas: resources.alphas, images: resources.images, fonts: given, layers: resources.layers, colours, info, kept: new Map() }
+  const next = () => {
+    const paper = papers[draft.pages.length]
+    if (!paper) return false
+    const page = span('pdf: page', () => pageContent(doc, paper, registry, resources, options.marks))
+    draft.pages.push({ paper: paper.id, name: paper.name?.trim() || undefined, width: page.width, height: page.height, commands: Uint8Array.from([...page.commands].map((char) => char.charCodeAt(0) & 0xff)), pictures: page.pictures, layers: page.layers })
+    return draft.pages.length < papers.length
+  }
+  return { draft, papers: papers.map((paper) => paper.id), next }
 }
 
-/** A drawn PDF written as a file, with the pictures given in place of its own (`pictures`), compressed unless asked not to be. */
-export function pdfFromDraft(draft: PdfDraft, options: Pick<PdfOptions, 'pictures' | 'compress' | 'measured'> = {}): Uint8Array {
+/** The pictures these pages of a draft draw (all of them, without any given), and the most room each takes on them: as `pdfPictures` says, without drawing the sheets again. */
+export function draftPictures(draft: PdfDraft, pages?: number[]): PdfPicture[] {
+  const found = new Map<number, PdfPicture>()
+  for (const i of pages ?? draft.pages.map((_, i) => i)) {
+    for (const { index, width, height } of draft.pages[i]?.pictures ?? []) {
+      const { href, picture } = draft.images[index]
+      let each = found.get(index)
+      if (!each) found.set(index, (each = { href, width: picture.width, height: picture.height, printed: { width: 0, height: 0 } }))
+      each.printed.width = Math.max(each.printed.width, width)
+      each.printed.height = Math.max(each.printed.height, height)
+    }
+  }
+  return [...found.values()]
+}
+
+/**
+ * A drawn PDF written as a file, with the pictures given in place of its own (`pictures`),
+ * compressed unless asked not to be. Given `pages` (places in `draft.pages`), only those, in that
+ * order, and only the pictures they draw.
+ */
+export function pdfFromDraft(draft: PdfDraft, options: Pick<PdfOptions, 'pictures' | 'compress' | 'measured' | 'outline'> & { pages?: number[] } = {}): Uint8Array {
   const compress = options.compress !== false
   let kept = draft.kept.get(compress)
   if (!kept) draft.kept.set(compress, (kept = { pages: new Map(), pictures: new Map() }))
@@ -545,7 +667,9 @@ export function pdfFromDraft(draft: PdfDraft, options: Pick<PdfOptions, 'picture
   // A given font none of whose glyphs was used is left out; the others take five objects each.
   const used = draft.fonts.flatMap((embedded, i) => (embedded.glyphs.length > 1 ? [{ embedded, name: `F${FONTS.length + i + 1}` }] : []))
   const fonts = (kept.fonts ??= used.flatMap(({ embedded }, i) => embeddedFont(embedded, 3 + FONTS.length + 5 * i, stream)))
-  const image = (href: string, picture: Picture): [string, Uint8Array] => {
+  const image = (href: string, given: Picture): [string, Uint8Array] => {
+    // Pixels in greys when the colours print so; a JPEG is left as it is, a grey one being given in its place.
+    const picture = draft.colours !== 'colour' && !given.jpeg && given.channels === 3 && !kept.pictures.has(href) ? greyPicture(given) : given
     const entries = ['/Type /XObject /Subtype /Image', `/Width ${picture.width} /Height ${picture.height}`, `/ColorSpace ${picture.channels === 1 ? '/DeviceGray' : '/DeviceRGB'} /BitsPerComponent 8`]
     // A JPEG is compressed already, in its own way, which readers undo.
     if (picture.jpeg) return [`<< ${entries.join(' ')} /Filter /DCTDecode /Length ${picture.bytes.length} >>`, picture.bytes]
@@ -559,14 +683,28 @@ export function pdfFromDraft(draft: PdfDraft, options: Pick<PdfOptions, 'picture
 
   // Objects, in the order they are numbered: the catalog, the list of pages, the fonts, the
   // opacities, the pictures, then a page and its drawing commands for each paper.
-  const { pages, alphas, images } = draft
+  const { alphas } = draft
+  const chosen = options.pages ?? draft.pages.map((_, i) => i)
+  const pages = chosen.map((i) => draft.pages[i])
+  // A picture keeps its name (`/Im<n>`) on the pages that draw it, whichever others are left out.
+  const drawn = options.pages ? new Set(pages.flatMap((page) => page.pictures.map(({ index }) => index))) : null
+  const images = draft.images.map((image, index) => ({ ...image, index })).filter(({ index }) => !drawn || drawn.has(index))
+  // The layers the pages written draw on, in the drawing's order, each keeping its name (`/L<n>`) as images do.
+  const onPages = new Set(pages.flatMap((page) => page.layers))
+  const layers = draft.layers.map((layer, index) => ({ ...layer, index })).filter(({ index }) => onPages.has(index))
   const firstAlpha = 3 + FONTS.length + fonts.length
   const firstImage = firstAlpha + alphas.length
   const firstPage = firstImage + images.length
+  const firstLayer = firstPage + pages.length * 2
+  // The bookmarks: one for each page, after the root of the list; then what the file says it is.
+  const outlineRoot = firstLayer + layers.length
+  const info = outlineRoot + 1 + pages.length
   const names = (prefix: string, first: number, count: number) => Array.from({ length: count }, (_, i) => `/${prefix}${i + 1} ${first + i} 0 R`).join(' ')
-  const shared = `<< /Font << ${[names('F', 3, FONTS.length), ...used.map(({ name }, i) => `/${name} ${3 + FONTS.length + 5 * i} 0 R`)].join(' ')} >> /ExtGState << ${names('GS', firstAlpha, alphas.length)} >> /XObject << ${names('Im', firstImage, images.length)} >> >>`
+  const shared = `<< /Font << ${[names('F', 3, FONTS.length), ...used.map(({ name }, i) => `/${name} ${3 + FONTS.length + 5 * i} 0 R`)].join(' ')} >> /ExtGState << ${names('GS', firstAlpha, alphas.length)} >> /XObject << ${images.map(({ index }, i) => `/Im${index + 1} ${firstImage + i} 0 R`).join(' ')} >> /Properties << ${layers.map(({ index }, i) => `/L${index + 1} ${firstLayer + i} 0 R`).join(' ')} >> >>`
+  const layerRefs = layers.map((_, i) => `${firstLayer + i} 0 R`).join(' ')
+  const titles = pages.map((page, i) => options.outline?.[i] ?? page.name ?? String(i + 1))
   const objects: (string | [string, Uint8Array])[] = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Catalog /Pages 2 0 R${layers.length > 0 ? ` /OCProperties << /OCGs [${layerRefs}] /D << /Order [${layerRefs}] /ON [${layerRefs}] >> >>` : ''} /Outlines ${outlineRoot} 0 R${pages.length > 1 ? ' /PageMode /UseOutlines' : ''} >>`,
     `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${firstPage + i * 2} 0 R`).join(' ')}] >>`,
     ...FONTS.map((name) => `<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`),
     ...fonts,
@@ -580,10 +718,17 @@ export function pdfFromDraft(draft: PdfDraft, options: Pick<PdfOptions, 'picture
       return object
     }),
     ...pages.flatMap((page, i): (string | [string, Uint8Array])[] => {
-      let content = kept.pages.get(i)
-      if (!content) kept.pages.set(i, (content = stream([], page.commands)))
+      let content = kept.pages.get(chosen[i])
+      if (!content) kept.pages.set(chosen[i], (content = stream([], page.commands)))
       return [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(page.width)} ${n(page.height)}] /Resources ${shared} /Contents ${firstPage + i * 2 + 1} 0 R >>`, content]
     }),
+    ...layers.map(({ name }) => `<< /Type /OCG /Name ${pdfText(name)} >>`),
+    `<< /Type /Outlines /First ${outlineRoot + 1} 0 R /Last ${outlineRoot + pages.length} 0 R /Count ${pages.length} >>`,
+    ...titles.map((title, i) => {
+      const item = outlineRoot + 1 + i
+      return `<< /Title ${pdfText(title)} /Parent ${outlineRoot} 0 R${i > 0 ? ` /Prev ${item - 1} 0 R` : ''}${i < pages.length - 1 ? ` /Next ${item + 1} 0 R` : ''} /Dest [${firstPage + i * 2} 0 R /Fit] >>`
+    }),
+    `<< /Title ${pdfText(draft.info.title)}${draft.info.author ? ` /Author ${pdfText(draft.info.author)}` : ''} /Creator (OpenCalque) /Producer (OpenCalque) >>`,
   ]
 
   const chunks: (string | Uint8Array)[] = []
@@ -607,7 +752,7 @@ export function pdfFromDraft(draft: PdfDraft, options: Pick<PdfOptions, 'picture
   })
   const table = length
   write(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}`)
-  write(`trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`)
+  write(`trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info ${info} 0 R >>\nstartxref\n${table}\n%%EOF\n`)
 
   const file = new Uint8Array(length)
   let at = 0
@@ -619,6 +764,21 @@ export function pdfFromDraft(draft: PdfDraft, options: Pick<PdfOptions, 'picture
     }
   }
   return file
+}
+
+/** A text as a PDF string, whatever its letters: UTF-16, as readers take a name or a title. */
+function pdfText(text: string): string {
+  let hex = 'FEFF'
+  for (let i = 0; i < text.length; i++) hex += text.charCodeAt(i).toString(16).toUpperCase().padStart(4, '0')
+  return `<${hex}>`
+}
+
+/** A picture of plain pixels in shades of grey, one byte each. */
+function greyPicture(picture: Picture): Picture {
+  const count = picture.width * picture.height
+  const bytes = new Uint8Array(count)
+  for (let i = 0; i < count; i++) bytes[i] = Math.round(0.299 * picture.bytes[i * 3] + 0.587 * picture.bytes[i * 3 + 1] + 0.114 * picture.bytes[i * 3 + 2])
+  return { ...picture, bytes, channels: 1 }
 }
 
 /** The bytes of a text that is only ASCII, as a PDF stream holds them. */

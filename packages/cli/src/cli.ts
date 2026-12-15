@@ -20,6 +20,7 @@ import {
   readDocument,
   serializeDocument,
   toDXF,
+  svgScale,
   toSVG,
   type Document,
   toPDF,
@@ -181,7 +182,9 @@ async function main(): Promise<void> {
     }
     case 'svg': {
       const doc = read(file)
-      const svg = toSVG(doc, page ?? planOfPage(doc, pagesOf(doc)[0].id), registry)
+      // At a size on paper, the scale of the page's sheets, as the editor saves it.
+      const of = page ?? planOfPage(doc, pagesOf(doc)[0].id)
+      const svg = toSVG(doc, of, registry, { scale: svgScale(doc, of) })
       if (out) writeFileSync(out, svg)
       else process.stdout.write(svg)
       return

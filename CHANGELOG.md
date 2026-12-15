@@ -20,6 +20,9 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Drawings with levels are saved in format 17: older versions refuse to open them, with a message saying so.
 - Lights show in 3D views. Ceiling lights, pendants, recessed spotlights and light strips hang from the ceiling (or sit at the height above the floor they are given, a strip under a wall cabinet), and wall lights stand on their wall; what gives light glows, with a soft halo round it and no outline over it, so that a thin light strip reads even from afar. With the light of a view set to Evening, lamps on or to Night, the daylight dims and each light lights the room from under it: a spot in its cone (its Beam angle, new in its Properties), the others in a wide soft pool, the nearest casting shade. A pendant now has a Drop, how far below the ceiling its shade hangs.
 - A tumble dryer, in the object library beside the washing machine: as large as one, its large door bulging out of its front, its control panel with the drawer of its water tank, and the hatch of its condenser at its foot, in plan, in elevations and in 3D. Stacked on a washing machine, give it a height above the floor.
+- The PDF export prints in colour, in greys, or with black lines and grey fills, and several sheets can be exported as one PDF each, saved together in a .zip.
+- An exported PDF has a bookmark for each sheet, the project as its title, and the drawing's layers as layers a PDF reader can switch off.
+- Sheets can be exported as SVG or PNG pictures, each at the size of its paper (PNG at 150 or 300 dpi), several together in a .zip.
 
 ### Improved
 - Preferences › AI gives the command to connect Codex, as well as Claude Code.
@@ -38,6 +41,10 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Beds in 3D have their legs, frame, mattress, duvet, pillows and headboard, and a banquette its base, seat cushions and back cushions or panel, and its end panels, where each was one block.
 - Smoke detectors, extractor fans and motion detectors show in 3D, on the ceiling (or at the height above the floor they are given), where they were left out.
 - Fireplaces show in 3D as they are, a cassette behind glass in its dark frame or an open hearth with its splayed firebox, hearth slab, mantel shelf and narrower hood, where each was one block.
+- An exported SVG opens at a size on paper in Illustrator or Inkscape, at the scale of the page's sheets, its lines as wide as they print.
+- DXF exports carry each object's colour and line weight, by layer where they are the layer's; they are written as AutoCAD 2004 DXF rather than R12.
+- The Export window keeps one size from step to step and scrolls only its content, the steps and buttons staying in place; the format chosen is ticked, and Next goes on with it.
+- Choosing PDF shows the sheets at once, even with many: each is drawn small as soon as it is ready, and the Quality step opens finished.
 
 ### Fixed
 - On macOS, connecting Claude Code or Codex to the open drawing no longer crashes: Preferences › AI gives a command that runs the server through Node.js 22 or later instead of the app itself.

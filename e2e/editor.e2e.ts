@@ -219,6 +219,63 @@ test('exports what is selected from its right-click menu: papers as their sheets
   await expect(dialog.getByRole('tab', { name: 'A page' })).toHaveAttribute('aria-selected', 'true')
 })
 
+test('goes through the export window a step at a time, at one size, the buttons kept in sight, Escape closing it from any step', async ({ page }) => {
+  await startWith(page)
+  await openEditor(page)
+  // Twelve sheets with no picture: more than the window shows at once.
+  const papers = Object.fromEntries(
+    Array.from({ length: 12 }, (_, i) => [`p${i}`, { id: `p${i}`, type: 'paper', parent: 'page_1', layer: 'layer_1', order: `a${i.toString(36)}`, name: `Sheet ${i + 1}`, x: i * 50000, y: 0, width: 42000, height: 29700, scale: 100 }]),
+  )
+  await choose(page, () => page.keyboard.press('Control+o'), 'sheets.opencalque', drawing({ ...papers, box: { id: 'box', type: 'rect', parent: 'page_1', layer: 'layer_1', order: 'b0', name: 'Box', x: 1000, y: 1000, width: 2000, height: 1000 } }))
+  await objectRows(page).filter({ hasText: /^Box$/ }).click()
+  const dialog = page.locator('.dialog.export')
+  const steps = dialog.locator('.export-steps')
+  const size = async () => {
+    const box = (await dialog.boundingBox())!
+    return [Math.round(box.width), Math.round(box.height)]
+  }
+  await page.keyboard.press('Control+e')
+  const first = await size()
+  // The format last used is marked as chosen, and goes on with Next.
+  await expect(dialog.locator('.welcome-choice.active')).toHaveCount(1)
+  await expect(dialog.locator('.welcome-choice.active .export-chosen')).toBeVisible()
+  await expect(dialog.locator('.welcome-choice.active')).toContainText('PDF')
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await expect(steps.locator('.current')).toContainText('Sheets')
+  expect(await size()).toEqual(first)
+  // Only the sheets scroll: the steps and the buttons stay in sight.
+  await expect(dialog.locator('.export-sheet')).toHaveCount(12)
+  expect(await dialog.locator('.export-body').evaluate((body) => body.scrollHeight > body.clientHeight)).toBe(true)
+  await dialog.locator('.export-body').evaluate((body) => body.scrollTo(0, body.scrollHeight))
+  await expect(dialog.getByRole('button', { name: 'Next' })).toBeInViewport()
+  await expect(steps).toBeInViewport()
+  // The format clicked has gone with its step: Escape still closes the window, and only it.
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(objectRows(page).filter({ hasText: /^Box$/ })).toHaveClass(/selected/)
+
+  await page.keyboard.press('Control+e')
+  await dialog.getByRole('button', { name: /PDF/ }).click()
+  // The last step arrives as it stays: these sheets have no picture, and no quality is offered for them, not even for a moment.
+  await page.evaluate(() => {
+    const seen = ((window as any).qualitiesSeen = { offered: false })
+    new MutationObserver(() => {
+      if (document.querySelector('.dialog.export .export-quality')) seen.offered = true
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await expect(dialog).toContainText('These sheets hold no pictures')
+  await expect(dialog.locator('.export-summary')).toHaveText(/^12 sheets · \d+ KB$/)
+  expect(await page.evaluate(() => (window as any).qualitiesSeen.offered)).toBe(false)
+  expect(await size()).toEqual(first)
+  // Back to the formats from the steps: the step clicked is no longer a button to press, and Escape still closes.
+  await steps.getByRole('button', { name: /Format/ }).click()
+  await expect(dialog.locator('.export-chosen')).toHaveCount(1)
+  expect(await size()).toEqual(first)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+})
+
 test('sets a paper in sections: where it lies and its sheet under Geometry, then its title block, then what is on every sheet', async ({ page }) => {
   await startWith(page)
   await openEditor(page)

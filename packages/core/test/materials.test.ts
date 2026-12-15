@@ -1,3 +1,4 @@
+import { dxfLines } from './dxf-read'
 import { describe, expect, it } from 'vitest'
 import { applyOps, buildScene, checkIntegrity, paintOrder, copyNodes, createDocument, DEFAULT_MATERIAL, hostWall, UNSPECIFIED_WALL_FILL, OpError, parseOps, pasteNodes, readDocument, toDXF, toSVG, unknownProperties, endLineShown, wallEndsAt, wallEndsOf, wallPolygons, type Document, type Primitive, type Vec2 } from '../src'
 import { houseDoc, registry, wall } from './support/house'
@@ -229,7 +230,7 @@ describe('walls of different materials', () => {
     it('exports to DXF the outline as it is drawn', () => {
       // DXF's y runs up: the concrete's face at x = 1800 crossing the brick, from y = -800 to -1200.
       const lines = (doc: Document): Segment[] =>
-        [...toDXF(doc, 'page_1', registry).matchAll(/LINE\r?\n8\r?\n[^\r\n]+\r?\n10\r?\n([-0-9.]+)\r?\n20\r?\n([-0-9.]+)\r?\n11\r?\n([-0-9.]+)\r?\n21\r?\n([-0-9.]+)/g)].map((m) => m.slice(1, 5).map(Number) as Segment)
+        dxfLines(toDXF(doc, 'page_1', registry)) as Segment[]
       expect(upright(lines(crossing('brick under')), 1800, -1200, -800)).toBe(true)
       expect(upright(lines(crossing('brick over')), 1800, -1200, -800)).toBe(false)
     })
@@ -270,15 +271,13 @@ describe('walls of different materials', () => {
   })
 
   it('keep the line between them in a DXF, and none between two walls of one material', () => {
-    const lines = toDXF(lined, 'page_1', registry)
-      .split('\n')
-      .map((line) => line.trim())
-    const at = (y: number) => lines.reduce((count, line, i) => count + (line === '20' && Math.abs(Number(lines[i + 1]) + y) < 1e-6 && lines[i + 4] === '21' && Math.abs(Number(lines[i + 5]) + y) < 1e-6 ? 1 : 0), 0)
+    const lines = dxfLines(toDXF(lined, 'page_1', registry))
+    const at = (y: number) => lines.filter(([, y1, , y2]) => Math.abs(y1 + y) < 1e-6 && Math.abs(y2 + y) < 1e-6).length
     // Between the brick and the insulation, and between the insulation and the plaster.
     expect(at(200)).toBeGreaterThan(0)
     expect(at(300)).toBeGreaterThan(0)
     // The two brick walls end to end are one: no line across at x = 4000 between them.
-    const across = lines.some((line, i) => line === '10' && Math.abs(Number(lines[i + 1]) - 4000) < 1e-6 && lines[i + 4] === '11' && Math.abs(Number(lines[i + 5]) - 4000) < 1e-6 && Math.max(-Number(lines[i + 3]), -Number(lines[i + 7])) <= 200)
+    const across = lines.some(([x1, y1, x2, y2]) => Math.abs(x1 - 4000) < 1e-6 && Math.abs(x2 - 4000) < 1e-6 && Math.max(-y1, -y2) <= 200)
     expect(across).toBe(false)
   })
 

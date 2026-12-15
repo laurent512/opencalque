@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { crc32, deflateSync } from 'node:zlib'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { applyOps, createDocument, paperSize, pdfDraft, pdfFromDraft, pdfPictures, Registry, toPDF, type Op } from '@opencalque/core'
+import { applyOps, createDocument, draftPictures, paperSize, pdfDraft, pdfDrawing, pdfFromDraft, pdfPictures, Registry, toPDF, type Op, type PdfPicture } from '@opencalque/core'
 import { architecture } from '@opencalque/ext-architecture'
 // The same reader the app uses to import PDFs, here to check that what is exported is a real one.
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
@@ -239,5 +239,76 @@ describe('PDF size', () => {
     const smaller = new Map([[picture.href, `data:image/jpeg;base64,${jpeg}`]])
     const draft = pdfDraft(viewed, registry, ['a3'])
     for (const options of [{}, { pictures: smaller }, plain, {}]) expect(pdfFromDraft(draft, options)).toEqual(toPDF(viewed, registry, ['a3'], options))
+  })
+
+  it('names its sheets in the bookmarks, says what the drawing is, and puts each layer of the drawing on a layer of its own', async () => {
+    const layered = applyOps(createDocument('House'), [
+      { op: 'set_document', info: { project: 'Maison Dupont', author: 'Zoé' } },
+      { op: 'add_layer', layer: { id: 'walls', name: 'Murs', order: 'a1' } },
+      { op: 'add_layer', layer: { id: 'notes', name: 'Notes 注', order: 'a2' } },
+      add({ type: 'paper', id: 'first', name: 'Rez-de-chaussée', layer: 'layer_1', x: 0, y: 0, width: 21000, height: 14850, scale: 50 }),
+      add({ type: 'paper', id: 'second', layer: 'layer_1', x: 30000, y: 0, width: 21000, height: 14850, scale: 50 }),
+      add({ type: 'wall', layer: 'walls', a: { x: 2000, y: 2000 }, b: { x: 8000, y: 2000 }, thickness: 200 }),
+      add({ type: 'text', layer: 'notes', x: 3000, y: 5000, text: 'Séjour', size: 220 }),
+    ])
+    const pdf = await open(toPDF(layered, registry))
+    expect((await pdf.getOutline()).map((item: any) => item.title)).toEqual(['Rez-de-chaussée', '2'])
+    const { info } = (await pdf.getMetadata()) as any
+    expect([info.Title, info.Author]).toEqual(['Maison Dupont', 'Zoé'])
+    // The layers that draw something, by their names.
+    const config = await pdf.getOptionalContentConfig()
+    expect([...config].map(([, group]: any) => group.name).sort()).toEqual(['Murs', 'Notes 注'])
+    // Written with other names, from the editor, in its language.
+    expect((await (await open(toPDF(layered, registry, undefined, { outline: ['A', 'B'] }))).getOutline()).map((item: any) => item.title)).toEqual(['A', 'B'])
+  })
+
+  it('prints its colours as they are, in greys, or with black lines and grey fills', () => {
+    const coloured = applyOps(viewed, [
+      add({ type: 'rect', x: 1000, y: 1000, width: 2000, height: 1000, style: { stroke: '#ff0000', fill: '#00ff00' } }),
+      add({ type: 'text', x: 3000, y: 3000, text: 'Bleu', size: 220, style: { stroke: '#0000ff' } }),
+    ])
+    const commands = (colours?: 'colour' | 'grey' | 'black') => new TextDecoder('latin1').decode(toPDF(coloured, registry, ['a3'], { ...plain, colours }))
+    const colours = (text: string, operator: 'rg' | 'RG') => [...text.matchAll(new RegExp(`([\\d.]+) ([\\d.]+) ([\\d.]+) ${operator}\\b`, 'g'))].map((match) => match.slice(1, 4).map(Number))
+    const grey = ([r, g, b]: number[]) => r === g && g === b
+    expect(colours(commands(), 'RG')).toContainEqual([1, 0, 0])
+    expect(colours(commands(), 'rg')).toContainEqual([0, 1, 0])
+    // In greys: every colour a shade of grey, the pixels too.
+    const greys = commands('grey')
+    expect([...colours(greys, 'rg'), ...colours(greys, 'RG')].every(grey)).toBe(true)
+    // The view's pixels in one channel; a JPEG is left as it is, the editor giving a grey copy in its place.
+    expect(greys).toContain('/Width 800 /Height 500 /ColorSpace /DeviceGray')
+    expect(commands()).toContain('/Width 800 /Height 500 /ColorSpace /DeviceRGB')
+    // With black lines: every line and text black, or white; fills grey.
+    const black = commands('black')
+    expect(colours(black, 'RG').every(([r, g, b]) => (r === 0 && g === 0 && b === 0) || r + g + b > 2.9)).toBe(true)
+    expect(colours(black, 'rg').every(grey)).toBe(true)
+    expect(colours(black, 'rg')).toContainEqual([0, 0, 0])
+  })
+
+  // The export window draws the sheets a page at a time, shows them as they come, then writes those ticked from the same drawing.
+  it('draws a page at a time, and writes some of its pages with only the pictures they draw', { timeout: 30_000 }, async () => {
+    const drawing = pdfDrawing(viewed, registry, ['a4', 'a3'])
+    expect(drawing.papers).toEqual(['a4', 'a3'])
+    expect(drawing.next()).toBe(true)
+    expect(drawing.draft.pages.map((page) => page.paper)).toEqual(['a4'])
+    // The first page can be written and read before the second is drawn.
+    expect((await open(pdfFromDraft(drawing.draft, { pages: [0] }))).numPages).toBe(1)
+    expect(drawing.next()).toBe(false)
+    expect(drawing.next()).toBe(false)
+    expect(pdfFromDraft(drawing.draft)).toEqual(toPDF(viewed, registry, ['a4', 'a3']))
+    const sorted = (pictures: PdfPicture[]) => pictures.map(({ href, width, height, printed }) => ({ href, width, height, printed })).sort((a, b) => b.width - a.width)
+    expect(sorted(draftPictures(drawing.draft))).toEqual(sorted(pdfPictures(viewed, registry, ['a4', 'a3'])))
+    expect(draftPictures(drawing.draft, [0])).toEqual([])
+
+    // The A4 alone: no picture goes in its file. The A3 alone: its pictures, under the names its page draws them by.
+    expect(new TextDecoder('latin1').decode(pdfFromDraft(drawing.draft, { pages: [0] }))).not.toContain('/Subtype /Image')
+    const a3 = await open(pdfFromDraft(drawing.draft, { pages: [1] }))
+    expect(a3.numPages).toBe(1)
+    const list = await (await a3.getPage(1)).getOperatorList()
+    // Each picture drawn (paintImageXObject, 85) is found in the file.
+    expect(list.fnArray.filter((fn: number) => fn === 85)).toHaveLength(2)
+    // Both pages, the other way round.
+    const both = await open(pdfFromDraft(drawing.draft, { pages: [1, 0] }))
+    expect(Math.round(((await both.getPage(1)).getViewport({ scale: 1 }).width * 25.4) / 72)).toBe(420)
   })
 })

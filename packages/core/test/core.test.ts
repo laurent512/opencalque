@@ -1,3 +1,4 @@
+import { dxfEntities } from './dxf-read'
 import { describe, expect, it } from 'vitest'
 import {
   applyOps,
@@ -22,6 +23,7 @@ import {
   declarativeExtension,
   pasteNodes,
   toDXF,
+  dxfOps,
   paintOrder,
   withoutAssets,
   snapOpeningToWall,
@@ -470,6 +472,44 @@ describe('dxf', () => {
     expect(dxf).toContain('\n9\n$INSUNITS\n70\n4\n')
     expect(dxf).toContain('\n9\n$MEASUREMENT\n70\n1\n')
     expect(dxf).toContain('\n11\n200\n')
+  })
+
+  it('gives each layer its colour and most common weight, and an entity of another its own, as AutoCAD 2004 reads it', () => {
+    const doc = applyOps(createDocument(), [
+      { op: 'update_layer', id: 'layer_1', patch: { color: '#1e40af' } },
+      { op: 'add_node', node: { type: 'line', parent: 'page_1', layer: 'layer_1', a: { x: 0, y: 0 }, b: { x: 1000, y: 0 }, style: { stroke: 'var(--layer)', strokeWidth: 1 } } },
+      { op: 'add_node', node: { type: 'line', parent: 'page_1', layer: 'layer_1', a: { x: 0, y: 100 }, b: { x: 1000, y: 100 }, style: { stroke: 'var(--layer)', strokeWidth: 1 } } },
+      { op: 'add_node', node: { type: 'line', parent: 'page_1', layer: 'layer_1', a: { x: 0, y: 200 }, b: { x: 1000, y: 200 }, style: { stroke: '#ff0000', strokeWidth: 2 } } },
+      { op: 'add_node', node: { type: 'text', parent: 'page_1', layer: 'layer_1', x: 0, y: 800, text: 'Room', size: 150, style: { stroke: '#000000' } } },
+    ])
+    const dxf = toDXF(doc, 'page_1', registry)
+    expect(dxf).toContain('\n9\n$ACADVER\n1\nAC1018\n')
+    const rows = dxf.split('\n')
+    const pairs = Array.from({ length: Math.floor(rows.length / 2) }, (_, i) => [Number(rows[2 * i]), rows[2 * i + 1]] as const)
+    // Every object has a handle of its own; every owner named is one of them; the seed is past them all.
+    const objects = pairs.slice(pairs.findIndex(([, value]) => value === 'ENDSEC'))
+    const handles = objects.filter(([code]) => code === 5 || code === 105).map(([, value]) => value)
+    expect(new Set(handles).size).toBe(handles.length)
+    const owners = pairs.filter(([code]) => code === 330 || code === 350).map(([, value]) => value)
+    expect(owners.every((owner) => owner === '0' || handles.includes(owner))).toBe(true)
+    const seed = parseInt(pairs[pairs.findIndex(([, value]) => value === '$HANDSEED') + 1][1], 16)
+    expect(handles.every((each) => parseInt(each, 16) < seed)).toBe(true)
+    // The layer: its colour (the nearest index and the colour itself), and the weight of most of its lines, a quarter of a millimetre.
+    const layer = dxf.slice(dxf.indexOf('AcDbLayerTableRecord\n2\nLayer_1'))
+    expect(layer).toMatch(/^AcDbLayerTableRecord\n2\nLayer_1\n70\n0\n62\n\d+\n420\n1982639\n6\nContinuous\n370\n25\n/)
+    const lines = dxfEntities(dxf).filter((entity) => entity.type === 'LINE')
+    // Two lines ByLayer, one red and half a millimetre.
+    expect(lines.map((line) => [line.value(62), line.value(420), line.value(370)])).toEqual([
+      [undefined, undefined, undefined],
+      [undefined, undefined, undefined],
+      ['1', String(0xff0000), '50'],
+    ])
+    // Black text: colour 7, which CAD shows black on paper; no weight.
+    const [text] = dxfEntities(dxf).filter((entity) => entity.type === 'TEXT')
+    expect([text.value(62), text.value(420), text.value(370)]).toEqual(['7', undefined, undefined])
+    // The app reads it back.
+    const back = dxfOps(createDocument(), 'page_1', dxf)
+    expect(back.added).toBe(4)
   })
 
   it('exports only the objects given, in SVG and DXF, framed alone', () => {

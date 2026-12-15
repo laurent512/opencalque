@@ -1,4 +1,4 @@
-import { applyOps, componentsOf, createDocument, dxfOps, freeComponentName, importComponents, NewerFormatError, numbersOps, parseDocument, pdfDraft, pdfFontCharacters, pdfFromDraft, pdfPictures, quantities, quantitiesCsv, readDocument, serializeDocument, settingsOf, svgBox, toDXF, toSVG, type Document, type Op, type PdfDraft, type PdfPicture, type QuantityLabels } from '@opencalque/core'
+import { applyOps, componentsOf, createDocument, dxfOps, freeComponentName, importComponents, NewerFormatError, numbersOps, parseDocument, pdfDraft, pdfFontCharacters, pdfFromDraft, pdfPictures, quantities, quantitiesCsv, readDocument, serializeDocument, rootOf, settingsOf, sheetSVG, svgBox, svgScale, toDXF, toSVG, type Document, type Op, type PdfPicture, type QuantityLabels } from '@opencalque/core'
 import { abortable } from '../abortable'
 import { showPanel } from '../dock'
 import { registry } from '../extensions'
@@ -10,7 +10,9 @@ import { usePrefs } from '../prefs'
 import { recoverable } from '../recovery'
 import { hideSplash } from '../splash'
 import { apply, cancel, forFile, isDirty, loadDocument, restate, select, useStore } from '../store'
+import { labelOf } from '../ui'
 import { readNumbers } from '../units'
+import { crc32, fileNames, zip } from '../zip'
 import { ask, toast, useWindows, type Question } from '../windows'
 import { baseName, guarded } from './common'
 import { zoomToFit } from './view'
@@ -222,46 +224,34 @@ export interface MadePdf {
 }
 
 /**
- * The last PDF drawn, for the drawing, the papers and the marks it was drawn for: written again
- * with the pictures of another quality, it is not drawn again, which is what takes long.
- */
-let drawn: { doc: Document; key: string; draft: PdfDraft } | null = null
-
-/** Lets go of the last PDF drawn, once the export window is closed: it can be large. */
-export function forgetDrawnPdf(): void {
-  drawn = null
-}
-
-/**
  * A PDF of these papers (every paper of the drawing, without any given) at a quality of its
- * pictures, made but not saved: what the export window shows, measures, then saves as it is.
+ * pictures, made but not saved. The export window draws its sheets itself, a few at a time
+ * (`useSheetsDrawn`).
  */
 export async function makePdf(ids: string[] | undefined, quality: PdfQuality, onProgress?: (stage: PdfExportStage) => Promise<void>, signal?: AbortSignal): Promise<MadePdf> {
   signal?.throwIfAborted()
   await keepViewPictures()
   const { doc } = get()
-  const marks = usePrefs.getState().exportMarks
+  const { exportMarks: marks, pdfColours: colours } = usePrefs.getState()
+  const grey = colours !== 'colour'
   // Letters the standard PDF fonts lack (Chinese, Greek, Polish…) need a font, loaded the first time.
   await onProgress?.('fonts')
   signal?.throwIfAborted()
   const fonts = await abortable(pdfFonts(pdfFontCharacters(doc, registry, ids), language()), signal)
   const pictures = pdfPictures(doc, registry, ids, { marks })
   let copies = new Map<string, string>()
-  if (pictures.length > 0 && quality !== 'best') {
+  if (pictures.length > 0 && (quality !== 'best' || grey)) {
     await onProgress?.('pictures')
     signal?.throwIfAborted()
-    copies = await abortable(smallerPictures(pictures, quality), signal)
+    copies = await abortable(smallerPictures(pictures, quality, grey), signal)
   }
   await onProgress?.('rendering')
   signal?.throwIfAborted()
-  const key = `${ids?.join(',') ?? ''}|${marks}`
-  let draft = drawn?.doc === doc && drawn.key === key ? drawn.draft : null
-  if (!draft) {
-    draft = pdfDraft(doc, registry, ids, { fonts, marks })
-    drawn = { doc, key, draft }
-  }
+  const draft = pdfDraft(doc, registry, ids, { fonts, marks, colours })
   const measured = new Map<string, number>()
-  const bytes = pdfFromDraft(draft, { pictures: copies, measured })
+  // Each sheet is a bookmark, by its name as the editor shows it.
+  const outline = draft.pages.map((page) => labelOf(doc, doc.nodes[page.paper]))
+  const bytes = pdfFromDraft(draft, { pictures: copies, measured, outline })
   return { bytes, pictures, copies, measured }
 }
 
@@ -270,6 +260,72 @@ export async function savePdf(bytes: Uint8Array, count: number): Promise<boolean
   const stored = await platform.save(bytes, `${baseName()}.pdf`)
   if (stored) toast(tn(count, 'Exported {n} sheet as PDF, to scale', 'Exported {n} sheets as PDF, to scale'))
   return stored !== null
+}
+
+/** Saves sheets as a PDF each, named after the drawing and the sheet, together in a .zip, and says so. Whether they were saved. */
+export async function savePdfSheets(sheets: { title: string; bytes: Uint8Array }[]): Promise<boolean> {
+  const stored = await saveSheetFiles(sheets, 'pdf')
+  if (stored) toast(tn(sheets.length, 'Exported {n} sheet as a PDF of its own, to scale', 'Exported {n} sheets as a PDF each, to scale, in a .zip'))
+  return stored
+}
+
+/** Saves a file for each sheet, named after the drawing and the sheet: one alone as it is, several together in a .zip. Whether they were saved. */
+async function saveSheetFiles(sheets: { title: string; bytes: Uint8Array }[], extension: string): Promise<boolean> {
+  const names = fileNames(sheets.map((sheet) => `${baseName()} - ${sheet.title}.${extension}`))
+  const stored = sheets.length === 1 ? await platform.save(sheets[0].bytes, names[0]) : await platform.save(zip(sheets.map((sheet, i) => ({ name: names[i], bytes: sheet.bytes }))), `${baseName()}.zip`)
+  return stored !== null
+}
+
+/** The resolutions, in dots per inch of paper, a sheet can be exported as a picture at. */
+export const SHEET_DPI = [150, 300]
+
+/**
+ * Exports sheets as pictures, each at its true size (`sheetSVG`): an SVG of the size of its paper,
+ * or a PNG of it at `dpi`, which says so, for a layout program to place it at that size. One file
+ * a sheet; several in a .zip.
+ */
+export const exportSheets = (format: 'svg' | 'png', ids: string[], dpi: number) =>
+  guarded(async () => {
+    await keepViewPictures()
+    const { doc } = get()
+    const marks = usePrefs.getState().exportMarks
+    const sheets: { title: string; bytes: Uint8Array }[] = []
+    for (const id of ids) {
+      const paper = doc.nodes[id]
+      if (paper?.type !== 'paper') continue
+      const svg = sheetSVG(doc, id, registry, { marks })
+      if (format === 'svg') {
+        sheets.push({ title: labelOf(doc, paper), bytes: new TextEncoder().encode(svg) })
+        continue
+      }
+      // The pixels its longer side needs at that resolution; fewer past what a canvas can hold, and the file says how many an inch it has.
+      const inches = Math.max(paper.width, paper.height) / (paper.scale ?? 100) / 25.4
+      const canvas = await svgToCanvas(svg, Math.round(inches * dpi))
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+      if (!blob) throw new Error(t('The picture is too large to be made: choose a smaller size.'))
+      sheets.push({ title: labelOf(doc, paper), bytes: pngDensity(new Uint8Array(await blob.arrayBuffer()), Math.max(canvas.width, canvas.height) / inches) })
+    }
+    await saveSheetFiles(sheets, format)
+  })
+
+/** A PNG that says how many pixels it has an inch (its `pHYs` chunk, put after its header): a layout program places it at its size on paper. */
+export function pngDensity(png: Uint8Array, dpi: number): Uint8Array {
+  const perMetre = Math.round(dpi / 0.0254)
+  const chunk = new Uint8Array(21)
+  const view = new DataView(chunk.buffer)
+  view.setUint32(0, 9)
+  chunk.set([0x70, 0x48, 0x59, 0x73], 4)
+  view.setUint32(8, perMetre)
+  view.setUint32(12, perMetre)
+  chunk[16] = 1
+  view.setUint32(17, crc32(chunk.subarray(4, 17)))
+  // The signature (8 bytes), then the header chunk (25): the density goes right after.
+  const at = 8 + 25
+  const out = new Uint8Array(png.length + chunk.length)
+  out.set(png.subarray(0, at))
+  out.set(chunk, at)
+  out.set(png.subarray(at), at + chunk.length)
+  return out
 }
 
 /**
@@ -287,7 +343,7 @@ export const exportPdf = async (only?: string[], onProgress?: (stage: PdfExportS
       if (papers.length === 0) return toast(t('Add a paper first (F): it sets the size and the scale of the printed sheet.'))
       const chosen = only ?? papers.filter((paper) => selection.includes(paper.id)).map((paper) => paper.id)
       const ids = chosen.length > 0 ? chosen : undefined
-      const { bytes } = await makePdf(ids, qualityOf(usePrefs.getState().pdfQuality), onProgress, signal).finally(forgetDrawnPdf)
+      const { bytes } = await makePdf(ids, qualityOf(usePrefs.getState().pdfQuality), onProgress, signal)
       await onProgress?.('saving')
       signal?.throwIfAborted()
       const stored = await platform.save(bytes, `${baseName()}.pdf`)
@@ -354,7 +410,10 @@ export const exportSvg = (container?: string, only?: string[]) =>
   guarded(async () => {
     await keepViewPictures()
     const { doc, scope } = get()
-    await platform.save(toSVG(doc, container ?? scope, registry, { marks: usePrefs.getState().exportMarks, only }), `${baseName()}.svg`)
+    // At the scale of the page's sheets, so that a layout program opens it at a size on paper.
+    const of = container ?? scope
+    const page = rootOf(doc, of)?.id ?? of
+    await platform.save(toSVG(doc, of, registry, { marks: usePrefs.getState().exportMarks, only, scale: svgScale(doc, page) }), `${baseName()}.svg`)
   })
 
 /** The sizes, in pixels along its longer side, a page can be exported as a picture at; browsers draw no canvas much larger. */
@@ -369,7 +428,8 @@ export async function svgToCanvas(svg: string, pixels: number): Promise<HTMLCanv
   const [width, height] = [box.maxX - box.minX, box.maxY - box.minY]
   const scale = Math.min(pixels, 8000) / Math.max(width, height)
   const [w, h] = [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))]
-  const sized = svg.replace('<svg ', `<svg width="${w}" height="${h}" `)
+  // Drawn at that size in pixels, rather than at the size on paper a sheet states.
+  const sized = svg.replace(/(<svg[^>]*?) width="[^"]*mm" height="[^"]*mm"/, '$1').replace('<svg ', `<svg width="${w}" height="${h}" `)
   const url = URL.createObjectURL(new Blob([sized], { type: 'image/svg+xml' }))
   try {
     const image = new Image()

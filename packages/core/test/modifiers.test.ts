@@ -1,3 +1,4 @@
+import { dxfLines } from './dxf-read'
 import { describe, expect, it } from 'vitest'
 import {
   LEVEL_ALONE,
@@ -117,10 +118,9 @@ describe('modifiers', () => {
     const svg = toSVG(base, 'page_1', registry)
     expect(svg).toContain('<clipPath id="clip1">')
     expect(svg).toContain('clip-path="url(#clip1)"')
-    const dxf = toDXF(base, 'page_1', registry).split('\n')
-    const at = dxf.indexOf('LINE')
     // The one line runs from x 1000 to x 2000.
-    expect(dxf.slice(at, at + 11).filter((_, i) => i === 4 || i === 8)).toEqual(['1000', '2000'])
+    const [[x1, , x2]] = dxfLines(toDXF(base, 'page_1', registry))
+    expect([x1, x2]).toEqual([1000, 2000])
   })
 
   it('cuts a segment to the part inside a convex outline, whichever way round it is listed', () => {

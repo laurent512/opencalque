@@ -1,11 +1,10 @@
 import { Modal } from './Modal'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FileText, Image as Picture, LoaderCircle, PenTool, Ruler, Table2, type LucideIcon } from 'lucide-react'
-import { levelsOn, pageOf, pagesOf, pdfFontCharacters, toSVG, type NodeOf } from '@opencalque/core'
-import { exportDxf, exportPng, exportQuantities, exportSvg, forgetDrawnPdf, PNG_SIZES, savePdf } from './actions'
-import { pdfSummary, PROGRESS, QualityStep, SheetPicker, usePdfBuild } from './exportSteps'
-import { language, msg, t, tn } from './i18n'
-import { preparePdfFonts } from './pdfFonts'
+import { Check, FileText, Image as Picture, LoaderCircle, PenTool, Ruler, Table2, type LucideIcon } from 'lucide-react'
+import { levelsOn, pageOf, pagesOf, pdfFromDraft, rootOf, svgScale, toSVG, type NodeOf, type PdfColours } from '@opencalque/core'
+import { exportDxf, exportPng, exportQuantities, exportSheets, exportSvg, PNG_SIZES, savePdf, savePdfSheets, SHEET_DPI } from './actions'
+import { pdfSummary, PROGRESS, QualityStep, SheetPicker, usePdfBuild, useSheetsDrawn } from './exportSteps'
+import { msg, t, tn } from './i18n'
 import { forgetSmallerPictures, qualityOf } from './pdfQuality'
 import { setPrefs, usePrefs } from './prefs'
 import { registry } from './extensions'
@@ -29,6 +28,13 @@ const FORMATS: [Format, string, string, LucideIcon][] = [
   ['csv', 'CSV', msg('Quantities for a spreadsheet: room areas, walls, doors and windows'), Table2],
 ]
 
+/** How a PDF prints its colours: as they are, in greys, or its lines black (`tone` in the core). */
+const COLOURS: [PdfColours, string][] = [
+  ['colour', msg('Colour')],
+  ['grey', msg('Greys')],
+  ['black', msg('Black lines')],
+]
+
 /**
  * The one place a drawing is exported from, a step at a time: the format; then what goes in it, the
  * sheets of a PDF (each drawn small, to tick) or a page or what was selected, drawn as it comes out;
@@ -44,22 +50,34 @@ export function ExportDialog() {
   const [step, setStep] = useState<Step>('format')
   const [format, setFormat] = useState<Format>('pdf')
   const [pixels, setPixels] = useState(PNG_SIZES[1])
+  const [dpi, setDpi] = useState(SHEET_DPI[0])
   const [chosen, setChosen] = useState<string[]>([])
   const [from, setFrom] = useState(page)
-  // What was selected when it opened, and where: exported alone when asked.
-  const [what, setWhat] = useState<'page' | 'selection'>('page')
+  // A page, its sheets (a picture each), or what was selected when it opened, and where: exported alone when asked.
+  const [what, setWhat] = useState<'page' | 'sheet' | 'selection'>('page')
   const [only, setOnly] = useState<string[]>([])
   const [within, setWithin] = useState(page)
   const [saving, setSaving] = useState(false)
   const marks = usePrefs((s) => s.exportMarks)
   const quality = qualityOf(usePrefs((s) => s.pdfQuality))
+  const colours = usePrefs((s) => s.pdfColours)
+  const files = usePrefs((s) => s.pdfFiles)
   const box = useRef<HTMLDivElement>(null)
 
   const pages = pagesOf(doc)
   // Each page's papers, those in groups too, page by page.
   const papers = pages.flatMap((p) => Object.values(doc.nodes).filter((node): node is NodeOf<'paper'> => node.type === 'paper' && pageOf(doc, node.parent)?.id === p.id))
   const ids = papers.filter((paper) => chosen.includes(paper.id)).map((paper) => paper.id)
-  const build = usePdfBuild(open && format === 'pdf' && step === 'quality', ids, quality, marks)
+  // The sheets of a PDF are drawn from the moment it is the format, a few at a time, once for both
+  // steps: small to tick them, then the file, written while they are ticked so that the last step
+  // opens on it ready.
+  // The sheets of a PDF, or of pictures a sheet each (drawn as they print, small, in their colours).
+  const pictured = (format === 'svg' || format === 'png') && what === 'sheet'
+  const drawn = useSheetsDrawn(open && (format === 'pdf' || (pictured && step === 'content')), doc, papers.map((paper) => paper.id), marks, format === 'pdf' ? colours : 'colour')
+  // Each sheet is a bookmark of the PDF, and names its own file when there is one a sheet.
+  const titles = ids.map((id) => labelOf(doc, doc.nodes[id]))
+  const build = usePdfBuild(open && format === 'pdf' && step !== 'format', drawn, ids, quality, titles)
+  const apart = files === 'each' && ids.length > 1
 
   // Opened afresh each time: the papers that are selected, or all of them, and the page in view;
   // for the selection, on what goes in it. Set as it opens, before it is drawn: drawn once with
@@ -91,20 +109,21 @@ export function ExportDialog() {
     }
   }
   useEffect(() => {
-    if (open) box.current?.focus()
-    else {
-      forgetSmallerPictures()
-      forgetDrawnPdf()
-    }
+    if (!open) forgetSmallerPictures()
   }, [open])
-  // A PDF that needs a font gets it loading now, while the papers are chosen: the Chinese one is large.
+  // The focus stays in the window as it goes from step to step: the button clicked (a format, a
+  // step done) goes, or is disabled, and the focus would fall out of the window with it, taking
+  // Escape and the other keys to the drawing behind (a button disabled loses it only later).
   useEffect(() => {
-    if (open && format === 'pdf' && papers.length > 0) preparePdfFonts(pdfFontCharacters(doc, registry), language())
-  }, [open, format])
+    const at = document.activeElement
+    if (open && (!box.current?.contains(at) || (at instanceof HTMLButtonElement && at.disabled))) box.current?.focus()
+  }, [open, step])
 
-  // The selection is offered for a picture or a DXF; a PDF is of sheets, a table of a page.
+  // The selection is offered for a picture or a DXF, a sheet for a picture; a PDF is of sheets, a table of a page.
   const offersSelection = only.length > 0 && format !== 'pdf' && format !== 'csv'
+  const offersSheet = papers.length > 0 && (format === 'svg' || format === 'png')
   const selected = offersSelection && what === 'selection'
+  const sheets = offersSheet && what === 'sheet'
   // What can be exported: each page, or each level of a page that has levels; a table, of the whole building too.
   const plansOffered = pages.flatMap((p) => {
     const levels = levelsOn(doc, p.id)
@@ -117,13 +136,16 @@ export function ExportDialog() {
   const height = heightOn?.type === 'page' ? heightOn.wallHeight : undefined
   // A picture of what is exported, as an SVG is drawn: for the formats that are one picture.
   const preview = useMemo(() => {
-    if (!open || step !== 'content' || format === 'pdf' || format === 'csv') return null
+    if (!open || step !== 'content' || format === 'pdf' || format === 'csv' || sheets) return null
     try {
-      return toSVG(doc, selected ? within : from, registry, { marks, only: selected ? only : undefined })
+      // An SVG as it is saved, its lines as wide as they print at the scale of the page's sheets.
+      const of = selected ? within : from
+      const scale = format === 'svg' ? svgScale(doc, rootOf(doc, of)?.id ?? of) : undefined
+      return toSVG(doc, of, registry, { marks, only: selected ? only : undefined, scale })
     } catch {
       return null
     }
-  }, [open, step, format, selected, within, from, only, marks, doc])
+  }, [open, step, format, selected, sheets, within, from, only, marks, doc])
 
   if (!open) return null
   const steps: [Step, string][] = format === 'pdf' ? [['format', t('Format')], ['content', t('Sheets')], ['quality', t('Quality')]] : [['format', t('Format')], ['content', t('Content')]]
@@ -134,7 +156,8 @@ export function ExportDialog() {
   }
   const choose = (id: Format) => {
     setFormat(id)
-    if (id === 'csv' || id === 'pdf') setWhat('page')
+    // Sheets are offered as pictures only, the selection for neither a PDF nor a table.
+    if (id === 'csv' || id === 'pdf' || (what === 'sheet' && id !== 'svg' && id !== 'png')) setWhat('page')
     setStep('content')
   }
   const run = async () => {
@@ -143,10 +166,20 @@ export function ExportDialog() {
       if (build.stage !== 'ready' || !build.made) return
       setSaving(true)
       try {
-        if (await savePdf(build.made.bytes, ids.length)) close()
+        // One file a sheet, written from what is drawn already, with the same pictures.
+        const { draft } = drawn
+        const { copies } = build.made
+        const saved = apart && draft ? await savePdfSheets(ids.map((id, i) => ({ title: titles[i], bytes: pdfFromDraft(draft, { pages: [drawn.papers.indexOf(id)], pictures: copies, outline: [titles[i]] }) }))) : await savePdf(build.made.bytes, ids.length)
+        if (saved) close()
       } finally {
         setSaving(false)
       }
+      return
+    }
+    if (sheets) {
+      if (ids.length === 0) return
+      close()
+      await exportSheets(format as 'svg' | 'png', ids, dpi)
       return
     }
     close()
@@ -186,135 +219,183 @@ export function ExportDialog() {
         </button>
       </header>
 
-      {step === 'format' && (
-        <div className="export-formats">
-          {FORMATS.map(([id, name, note, Icon]) => (
-            <button key={id} type="button" className={`welcome-choice${id === format ? ' active' : ''}`} onClick={() => choose(id)}>
-              <Icon size={20} />
-              <strong>{name}</strong>
-              <span>{t(note)}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      {/* Only what is between the steps and the buttons scrolls; the window keeps one size at every step. */}
+      <div className="export-body">
+        {step === 'format' && (
+          <div className="export-formats">
+            {FORMATS.map(([id, name, note, Icon]) => (
+              // The format chosen (the last one used, on opening) is marked as chosen, as a ticked sheet is; a click on any goes on.
+              <button key={id} type="button" className={`welcome-choice${id === format ? ' active' : ''}`} onClick={() => choose(id)}>
+                {id === format && (
+                  <span className="export-chosen" aria-hidden="true">
+                    <Check size={12} strokeWidth={3} />
+                  </span>
+                )}
+                <Icon size={20} />
+                <strong>{name}</strong>
+                <span>{t(note)}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
-      {step === 'content' && format === 'pdf' && (
-        <div className="export-options">
-          {papers.length === 0 ? (
-            <p className="hint">{t('Add a paper first (F): it sets the size and the scale of the printed sheet.')}</p>
-          ) : (
-            <SheetPicker doc={doc} papers={papers} chosen={ids} onChange={setChosen} open={open} />
-          )}
-        </div>
-      )}
+        {step === 'content' && format === 'pdf' && (
+          <div className="export-options">
+            {papers.length === 0 ? (
+              <p className="hint">{t('Add a paper first (F): it sets the size and the scale of the printed sheet.')}</p>
+            ) : (
+              <SheetPicker doc={doc} papers={papers} chosen={ids} onChange={setChosen} drawn={drawn} />
+            )}
+          </div>
+        )}
 
-      {step === 'content' && format !== 'pdf' && (
-        <div className={format === 'csv' ? 'export-options' : 'export-split'}>
-          {preview !== null && (
-            <div className="export-preview">
-              <div className="export-preview-box">
-                <SvgPicture svg={preview} />
+        {step === 'content' && format !== 'pdf' && (
+          <div className={format === 'csv' ? 'export-options' : 'export-split'}>
+            {sheets && (
+              <div className="export-preview export-pick">
+                <SheetPicker doc={doc} papers={papers} chosen={ids} onChange={setChosen} drawn={drawn} />
               </div>
-              {format === 'dxf' && <p className="hint">{t('Fills, line weights and pictures are not carried over to a DXF.')}</p>}
+            )}
+            {preview !== null && (
+              <div className="export-preview">
+                <div className="export-preview-box">
+                  <SvgPicture svg={preview} />
+                </div>
+                {format === 'dxf' && <p className="hint">{t("Colours and line weights are carried over to the DXF, by layer where they are the layer's; fills and pictures are not.")}</p>}
+              </div>
+            )}
+            <div className="export-settings">
+              <section className="export-section">
+                <h3>{t('What is exported')}</h3>
+                {(offersSelection || offersSheet) && (
+                  <Tabs
+                    label={t('What is exported')}
+                    value={what}
+                    options={[
+                      { value: 'page' as const, label: t('A page') },
+                      ...(offersSheet ? [{ value: 'sheet' as const, label: t('Sheets') }] : []),
+                      ...(offersSelection ? [{ value: 'selection' as const, label: tn(only.length, 'The selection ({n} object)', 'The selection ({n} objects)') }] : []),
+                    ]}
+                    onChange={setWhat}
+                  />
+                )}
+                {sheets && <p className="hint">{format === 'svg' ? t('Each sheet at the size of its paper, its lines as wide as they print: one file a sheet, several in a .zip.') : t('Each sheet at the size of its paper, at the resolution chosen: one file a sheet, several in a .zip.')}</p>}
+                {!selected && !sheets && (
+                  <label className="pref-field">
+                    <span>{t('Page')}</span>
+                    <Select value={from} onChange={setFrom} options={plansOffered} />
+                  </label>
+                )}
+              </section>
+              <section className="export-section">
+                <h3>{t('Options')}</h3>
+                {format === 'png' && sheets && (
+                  <label className="pref-field">
+                    <span>{t('Resolution')}</span>
+                    <Select value={String(dpi)} onChange={(value) => setDpi(Number(value))} options={SHEET_DPI.map((each) => ({ value: String(each), label: t('{n} dpi', { n: each }) }))} />
+                  </label>
+                )}
+                {format === 'png' && !sheets && (
+                  <label className="pref-field">
+                    <span>{t('Size')}</span>
+                    <Select value={String(pixels)} onChange={(size) => setPixels(Number(size))} options={PNG_SIZES.map((size) => ({ value: String(size), label: t('{n} pixels on its longer side', { n: size }) }))} />
+                  </label>
+                )}
+                {format !== 'csv' && marksRow}
+                {format === 'csv' && (
+                  // Kept on the page: it is asked once, and a wall that stands higher or lower says so itself.
+                  <Field
+                    label={t('Wall height')}
+                    numeric
+                    length
+                    optional
+                    min={1}
+                    value={height ?? ''}
+                    placeholder={t('not given')}
+                    note={
+                      height
+                        ? t('Each wall is measured along its middle line. The area of its face is its length by this height, less its doors and windows.')
+                        : t('Without a height, walls are given by their length and the ground they stand on. Give one to get the area of their faces, less doors and windows.')
+                    }
+                    onCommit={(value: number | undefined) => heightOn && apply([{ op: 'update_node', id: heightOn.id, patch: { wallHeight: value && value > 0 ? value : null } }])}
+                  />
+                )}
+              </section>
             </div>
-          )}
-          <div className="export-settings">
-            <section className="export-section">
-              <h3>{t('What is exported')}</h3>
-              {offersSelection && (
-                <Tabs
-                  label={t('What is exported')}
-                  value={what}
-                  options={[
-                    { value: 'page', label: t('A page') },
-                    { value: 'selection', label: tn(only.length, 'The selection ({n} object)', 'The selection ({n} objects)') },
-                  ]}
-                  onChange={setWhat}
-                />
-              )}
-              {!selected && (
-                <label className="pref-field">
-                  <span>{t('Page')}</span>
-                  <Select value={from} onChange={setFrom} options={plansOffered} />
-                </label>
-              )}
-            </section>
+          </div>
+        )}
+
+        {step === 'quality' && (
+          <QualityStep build={build} count={ids.length} quality={quality} onQuality={(pdfQuality) => setPrefs({ pdfQuality })}>
             <section className="export-section">
               <h3>{t('Options')}</h3>
-              {format === 'png' && (
-                <label className="pref-field">
-                  <span>{t('Size')}</span>
-                  <Select value={String(pixels)} onChange={(size) => setPixels(Number(size))} options={PNG_SIZES.map((size) => ({ value: String(size), label: t('{n} pixels on its longer side', { n: size }) }))} />
-                </label>
+              <div className="pref-field">
+                <span>{t('Colours')}</span>
+                <Tabs label={t('Colours')} value={colours} options={COLOURS.map(([value, label]) => ({ value, label: t(label) }))} onChange={(pdfColours) => setPrefs({ pdfColours })} />
+              </div>
+              {ids.length > 1 && (
+                <div className="pref-field">
+                  <span>{t('Files')}</span>
+                  <Tabs
+                    label={t('Files')}
+                    value={files}
+                    options={[
+                      { value: 'one', label: t('One PDF') },
+                      { value: 'each', label: t('One PDF a sheet') },
+                    ]}
+                    onChange={(pdfFiles) => setPrefs({ pdfFiles })}
+                  />
+                </div>
               )}
-              {format !== 'csv' && marksRow}
-              {format === 'csv' && (
-                // Kept on the page: it is asked once, and a wall that stands higher or lower says so itself.
-                <Field
-                  label={t('Wall height')}
-                  numeric
-                  length
-                  optional
-                  min={1}
-                  value={height ?? ''}
-                  placeholder={t('not given')}
-                  note={
-                    height
-                      ? t('Each wall is measured along its middle line. The area of its face is its length by this height, less its doors and windows.')
-                      : t('Without a height, walls are given by their length and the ground they stand on. Give one to get the area of their faces, less doors and windows.')
-                  }
-                  onCommit={(value: number | undefined) => heightOn && apply([{ op: 'update_node', id: heightOn.id, patch: { wallHeight: value && value > 0 ? value : null } }])}
-                />
-              )}
+              {apart && <p className="hint">{t('Each sheet is a PDF of its own, named after it; they are saved together in a .zip.')}</p>}
+              {marksRow}
             </section>
+          </QualityStep>
+        )}
+
+        {saving && (
+          <div className="export-progress" role="status" aria-live="polite" aria-atomic="true">
+            <span className="export-spinner" aria-hidden="true"><LoaderCircle size={20} /></span>
+            <strong>{t(PROGRESS.saving)}</strong>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
-      {step === 'quality' && (
-        <QualityStep build={build} count={ids.length} quality={quality} onQuality={(pdfQuality) => setPrefs({ pdfQuality })}>
-          <section className="export-section">
-            <h3>{t('Options')}</h3>
-            {marksRow}
-          </section>
-        </QualityStep>
-      )}
-
-      {saving && (
-        <div className="export-progress" role="status" aria-live="polite" aria-atomic="true">
-          <span className="export-spinner" aria-hidden="true"><LoaderCircle size={20} /></span>
-          <strong>{t(PROGRESS.saving)}</strong>
-        </div>
-      )}
-
-      {step !== 'format' && (
-        <footer>
+      <footer>
+        {step === 'format' ? (
+          <button className="pill active" onClick={() => choose(format)}>
+            {t('Next')}
+          </button>
+        ) : (
           <button className="text-button" disabled={saving} onClick={() => setStep(steps[at - 1][0])}>
             {t('Back')}
           </button>
-          {format === 'pdf' && step === 'content' && (
-            <>
-              <span className="export-summary">{papers.length > 0 && tn(ids.length, '{n} sheet chosen', '{n} sheets chosen')}</span>
-              <button className="pill active" disabled={ids.length === 0} onClick={() => setStep('quality')}>
-                {t('Next')}
-              </button>
-            </>
-          )}
-          {format === 'pdf' && step === 'quality' && (
-            <>
-              <span className="export-summary">{pdfSummary(build, ids.length)}</span>
-              <button className="pill active" disabled={build.stage !== 'ready' || saving} onClick={run}>
-                {saving ? t('Exporting…') : t('Export…')}
-              </button>
-            </>
-          )}
-          {format !== 'pdf' && (
-            <button className="pill active" onClick={run}>
+        )}
+        {format === 'pdf' && step === 'content' && (
+          <>
+            <span className="export-summary">{papers.length > 0 && tn(ids.length, '{n} sheet chosen', '{n} sheets chosen')}</span>
+            <button className="pill active" disabled={ids.length === 0} onClick={() => setStep('quality')}>
+              {t('Next')}
+            </button>
+          </>
+        )}
+        {format === 'pdf' && step === 'quality' && (
+          <>
+            <span className="export-summary">{pdfSummary(build, ids.length)}</span>
+            <button className="pill active" disabled={build.stage !== 'ready' || saving} onClick={run}>
+              {saving ? t('Exporting…') : t('Export…')}
+            </button>
+          </>
+        )}
+        {step !== 'format' && format !== 'pdf' && (
+          <>
+            {sheets && <span className="export-summary">{tn(ids.length, '{n} sheet chosen', '{n} sheets chosen')}</span>}
+            <button className="pill active" disabled={sheets && ids.length === 0} onClick={run}>
               {t('Export…')}
             </button>
-          )}
-        </footer>
-      )}
+          </>
+        )}
+      </footer>
     </Modal>
   )
 }

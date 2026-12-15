@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react'
-import { paperSheet, rootOf, type Document, type NodeOf } from '@opencalque/core'
-import { makePdf, type MadePdf, type PdfExportStage } from './actions'
-import { msg, t, tn } from './i18n'
+import { draftPictures, paperSheet, pdfDrawing, pdfFontCharacters, pdfFromDraft, rootOf, span, type Document, type NodeOf, type PdfColours, type PdfDraft } from '@opencalque/core'
+import { abortable } from './abortable'
+import type { MadePdf, PdfExportStage } from './actions'
+import { registry } from './extensions'
+import { language, msg, t, tn } from './i18n'
+import { pdfFonts } from './pdfFonts'
 import { closePdf, drawPdfPage, openPdf, type PdfReader } from './pdfjs'
 import { formatBytes, pdfSizeWith, PDF_QUALITIES, smallerPictures, type PdfQuality } from './pdfQuality'
+import { keepViewPictures } from './perspective/keep'
+import { useStore } from './store'
 import { labelOf } from './ui'
 
 /* The steps of the export window that show what is exported: the sheets of a PDF, each drawn small, and the PDF itself, large, at the quality chosen. */
@@ -21,13 +26,136 @@ export const PROGRESS: Record<PdfExportStage, string> = {
 /** Lets what was just set paint, and queued clicks (Cancel) through, before work that holds the page. */
 const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
+/** Waits for what was just set to be painted: the next frame, or a moment when none comes (a window not shown). */
+const painted = () =>
+  new Promise<void>((resolve) => {
+    requestAnimationFrame(() => setTimeout(resolve, 0))
+    setTimeout(resolve, 50)
+  })
+
+/** How long the sheets are drawn for before the window is let paint and answer: about a frame and a half. */
+const SLICE_MS = 24
+
+/** The sheets of a PDF drawn for the export window, as far as they are: drawn once, a few at a time, for their small pictures and then the file. */
+export interface SheetsDrawn {
+  /** The papers, in the order they are drawn: the pages of the draft. */
+  papers: string[]
+  /** What is drawn so far; null until the fonts are in. */
+  draft: PdfDraft | null
+  /** Whether every sheet is drawn. */
+  done: boolean
+  /** Each sheet drawn, small: the PDF it was written in as it came, and its page there. */
+  thumbs: ReadonlyMap<string, { pdf: PdfReader; number: number }>
+  error?: string
+}
+
+const NOTHING_DRAWN: SheetsDrawn = { papers: [], draft: null, done: false, thumbs: new Map() }
+
+/**
+ * Draws these papers for a PDF while `active`, a few at a time from the next frame on, so that the
+ * window shows at once, each sheet's small picture comes as soon as it is drawn, and the window
+ * answers meanwhile. What is drawn is kept, to write the file from (`usePdfBuild`): the sheets are
+ * drawn once, whichever are ticked. Drawn again when the drawing, the papers, the marks or the
+ * colours change.
+ */
+export function useSheetsDrawn(active: boolean, doc: Document, ids: string[], marks: boolean, colours: PdfColours): SheetsDrawn {
+  const [drawn, setDrawn] = useState<SheetsDrawn>(NOTHING_DRAWN)
+  const key = ids.join(',')
+  useEffect(() => {
+    if (!active || ids.length === 0) return
+    const job = new AbortController()
+    const { signal } = job
+    const readers: PdfReader[] = []
+    setDrawn({ ...NOTHING_DRAWN, papers: ids })
+    ;(async () => {
+      await painted()
+      // A 3D view's picture is made again first, when the drawing changed since: what is printed.
+      await keepViewPictures()
+      signal.throwIfAborted()
+      const now = useStore.getState().doc
+      // The letters the standard fonts lack, looked for a few sheets at a time too: a font is given before the sheets are drawn.
+      const characters = new Set<string>()
+      let start = performance.now()
+      for (const id of ids) {
+        for (const char of pdfFontCharacters(now, registry, [id])) characters.add(char)
+        if (performance.now() - start > SLICE_MS) {
+          await breathe()
+          signal.throwIfAborted()
+          start = performance.now()
+        }
+      }
+      const fonts = await abortable(pdfFonts([...characters], language()), signal)
+      signal.throwIfAborted()
+      const drawing = pdfDrawing(now, registry, ids, { fonts, marks, colours })
+      const { draft } = drawing
+      setDrawn({ ...NOTHING_DRAWN, papers: drawing.papers, draft })
+      let more = true
+      while (more) {
+        const from = draft.pages.length
+        const start = performance.now()
+        do more = drawing.next()
+        while (more && performance.now() - start < SLICE_MS)
+        // Written (compressed, kept for the file) in a task of its own: as long as the drawing.
+        await breathe()
+        signal.throwIfAborted()
+        // The sheets just drawn, written as a PDF of their own to draw them small: their pictures at their lightest, quicker to write.
+        const pages = Array.from({ length: draft.pages.length - from }, (_, i) => from + i)
+        const light = await abortable(smallerPictures(draftPictures(draft, pages), 'low', colours !== 'colour'), signal)
+        signal.throwIfAborted()
+        const bytes = span('export: sheets drawn small', () => pdfFromDraft(draft, { pages, pictures: light }))
+        const pdf = await openPdf(bytes)
+        if (signal.aborted) return closePdf(pdf)
+        readers.push(pdf)
+        setDrawn((was) => {
+          const thumbs = new Map(was.thumbs)
+          pages.forEach((page, i) => thumbs.set(drawing.papers[page], { pdf, number: i + 1 }))
+          return { ...was, thumbs, done: !more }
+        })
+        await breathe()
+        signal.throwIfAborted()
+      }
+    })().catch((error) => {
+      if (!signal.aborted) setDrawn((was) => ({ ...was, error: error instanceof Error ? error.message : String(error) }))
+    })
+    return () => {
+      job.abort()
+      for (const reader of readers) closePdf(reader)
+      setDrawn(NOTHING_DRAWN)
+    }
+  }, [active, doc, key, marks, colours])
+  return drawn
+}
+
+/** Pages being drawn, one after another, and when the window was last let paint. */
+let drawing: Promise<void> = Promise.resolve()
+let sliceStart = -Infinity
+
+/**
+ * Draws pages one after another, a frame's worth at a time, the window painted in between: a step
+ * of many sheets shows at once and answers while they come, the first first.
+ */
+function inTurn(work: () => Promise<void>): Promise<void> {
+  const run = drawing.then(async () => {
+    if (performance.now() - sliceStart > SLICE_MS) {
+      await painted()
+      sliceStart = performance.now()
+    }
+    await work()
+  })
+  drawing = run.catch(() => {})
+  return run
+}
+
 /** A page of a PDF drawn to fit a box; nothing until the PDF is there. */
 export function PdfPage({ pdf, number, width, height }: { pdf: PdfReader | null; number: number; width: number; height: number }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     if (!pdf || !canvas.current) return
     const job = new AbortController()
-    drawPdfPage(pdf, number, canvas.current, width, height, job.signal).catch(() => {})
+    const into = canvas.current
+    inTurn(async () => {
+      if (!job.signal.aborted) await drawPdfPage(pdf, number, into, width, height, job.signal)
+    }).catch(() => {})
     return () => job.abort()
   }, [pdf, number, width, height])
   return pdf ? <canvas ref={canvas} /> : <span className="export-spinner" aria-hidden="true"><LoaderCircle size={18} /></span>
@@ -35,32 +163,10 @@ export function PdfPage({ pdf, number, width, height }: { pdf: PdfReader | null;
 
 /**
  * The papers of the drawing as cards to tick, each with its sheet drawn small, page by page. The
- * sheets are drawn from a PDF of them all, made once the step shows: what is drawn is what prints.
+ * sheets are drawn as a PDF (`useSheetsDrawn`), each shown as it comes: what is drawn is what prints.
  */
-export function SheetPicker({ doc, papers, chosen, onChange, open }: { doc: Document; papers: Paper[]; chosen: string[]; onChange: (ids: string[]) => void; open: boolean }) {
-  const [pdf, setPdf] = useState<PdfReader | null>(null)
+export function SheetPicker({ doc, papers, chosen, onChange, drawn }: { doc: Document; papers: Paper[]; chosen: string[]; onChange: (ids: string[]) => void; drawn: SheetsDrawn }) {
   const ids = papers.map((paper) => paper.id)
-  const key = ids.join(',')
-  useEffect(() => {
-    if (!open || ids.length === 0) return
-    const job = new AbortController()
-    let reader: PdfReader | null = null
-    // The pictures at their lightest, quicker to make, drawn small. Drawn once, it is written
-    // again at the quality chosen next, all the sheets being ticked, without drawing it again.
-    makePdf(ids, 'low', undefined, job.signal)
-      .then((made) => (job.signal.aborted ? null : openPdf(made.bytes)))
-      .then((opened) => {
-        reader = opened
-        if (opened && !job.signal.aborted) setPdf(opened)
-      })
-      .catch(() => {})
-    return () => {
-      job.abort()
-      setPdf(null)
-      if (reader) closePdf(reader)
-    }
-  }, [open, key])
-
   // Grouped by page when there are several, each paper under the page it is on.
   const pages = new Map<string, Paper[]>()
   for (const paper of papers) {
@@ -87,7 +193,7 @@ export function SheetPicker({ doc, papers, chosen, onChange, open }: { doc: Docu
                 <label key={paper.id} className={`export-sheet${ticked ? ' chosen' : ''}`}>
                   <input type="checkbox" checked={ticked} onChange={(e) => onChange(e.target.checked ? ids.filter((id) => id === paper.id || chosen.includes(id)) : chosen.filter((id) => id !== paper.id))} />
                   <span className="export-thumb">
-                    <PdfPage pdf={pdf} number={ids.indexOf(paper.id) + 1} width={150} height={104} />
+                    <PdfPage pdf={drawn.thumbs.get(paper.id)?.pdf ?? null} number={drawn.thumbs.get(paper.id)?.number ?? 1} width={150} height={104} />
                   </span>
                   <strong>{labelOf(doc, paper)}</strong>
                   <span className="faint">
@@ -109,65 +215,90 @@ export interface PdfBuild {
   made?: MadePdf
   pdf?: PdfReader
   error?: string
+  /** How many pictures the sheets ticked hold, known once they are all drawn, before the file is written: what the qualities are offered for. */
+  pictures?: number
   /** The size of the file at each quality: that of the file made at the one chosen, about it at the others. */
   sizes: Partial<Record<PdfQuality, number>>
 }
 
 /**
- * Makes the PDF of these papers at this quality while the step shows, again a moment after either
- * changes, then works out how large it would be at the other qualities from the same file: the
- * drawing is the same at all of them, only its pictures change.
+ * Writes the PDF of these papers at this quality from the sheets drawn (`useSheetsDrawn`), as soon
+ * as they are all drawn and again a moment after the papers or the quality change, while `active`:
+ * from the sheets step on, so that the last step opens on it ready. Then works out how large it
+ * would be at the other qualities from the same file: the drawing is the same at all of them, only
+ * its pictures change. Its bookmarks are `outline`, the names of the sheets, one for each paper.
  */
-export function usePdfBuild(active: boolean, ids: string[], quality: PdfQuality, marks: boolean): PdfBuild {
+export function usePdfBuild(active: boolean, drawn: SheetsDrawn, ids: string[], quality: PdfQuality, outline: string[]): PdfBuild {
   const [build, setBuild] = useState<PdfBuild>({ stage: 'fonts', sizes: {} })
   // How many bytes each picture takes embedded as it is, measured once a PDF had it so.
   const whole = useRef(new Map<string, number>())
+  const wholeGrey = useRef(false)
   const shown = useRef<PdfReader | null>(null)
   const key = ids.join(',')
-  const sized = useRef('')
+  const titles = outline.join('\n')
+  // What the sizes said were worked out for: the sheets drawn and those ticked.
+  const sized = useRef<{ draft: PdfDraft; key: string } | null>(null)
+  const { draft, done, error } = drawn
   useEffect(() => {
     if (!active || ids.length === 0) return
+    if (error) return setBuild((was) => ({ ...was, stage: 'failed', error }))
+    if (!draft || !done) return setBuild((was) => ({ ...was, stage: draft ? 'rendering' : 'fonts', made: undefined, pictures: undefined }))
     const job = new AbortController()
-    const of = `${key}|${marks}`
+    const pages = ids.map((id) => drawn.papers.indexOf(id)).filter((page) => page >= 0)
+    const pictures = draftPictures(draft, pages)
+    // In greys, a JPEG needs a grey copy at every quality: the PDF greys other pixels itself.
+    const grey = draft.colours !== 'colour'
+    // What a picture weighs written whole is not the same in greys.
+    if (wholeGrey.current !== grey) whole.current.clear()
+    wholeGrey.current = grey
     // What it was made of changed: the sizes said before no longer hold.
-    if (sized.current !== of) setBuild((was) => ({ ...was, sizes: {} }))
-    setBuild((was) => ({ ...was, stage: 'fonts', made: undefined, error: undefined }))
-    const timer = setTimeout(async () => {
-      try {
-        const made = await makePdf(ids, quality, async (stage) => {
-          if (!job.signal.aborted) setBuild((was) => ({ ...was, stage }))
-          await breathe()
-        }, job.signal)
-        for (const picture of made.pictures) if (!made.copies.has(picture.href) && made.measured.has(picture.href)) whole.current.set(picture.href, made.measured.get(picture.href)!)
-        const pdf = await openPdf(made.bytes)
-        if (job.signal.aborted) return closePdf(pdf)
-        if (shown.current) closePdf(shown.current)
-        shown.current = pdf
-        sized.current = of
-        setBuild((was) => ({ stage: 'ready', made, pdf, sizes: { ...was.sizes, [quality]: made.bytes.length } }))
-        // Everything but its pictures, then each other quality's copies of them.
-        const base = made.bytes.length - [...made.measured.values()].reduce((sum, bytes) => sum + bytes, 0)
-        for (const level of PDF_QUALITIES) {
-          if (level.id === quality) continue
-          const copies = await smallerPictures(made.pictures, level.id)
-          if (job.signal.aborted) return
-          setBuild((was) => ({ ...was, sizes: { ...was.sizes, [level.id]: pdfSizeWith(base, made.pictures, whole.current, copies) } }))
+    if (sized.current?.draft !== draft || sized.current.key !== key) setBuild((was) => ({ ...was, sizes: {} }))
+    setBuild((was) => ({ ...was, stage: 'rendering', made: undefined, error: undefined, pictures: pictures.length }))
+    // Written at once the first time; again a moment after a change, so that ticking several sheets writes it once.
+    const timer = setTimeout(
+      async () => {
+        try {
+          let copies = new Map<string, string>()
+          if (pictures.length > 0 && (quality !== 'best' || grey)) {
+            setBuild((was) => ({ ...was, stage: 'pictures' }))
+            copies = await abortable(smallerPictures(pictures, quality, grey), job.signal)
+          }
+          job.signal.throwIfAborted()
+          const measured = new Map<string, number>()
+          const bytes = span('export: pdf written', () => pdfFromDraft(draft, { pages, pictures: copies, measured, outline }))
+          const made: MadePdf = { bytes, pictures, copies, measured }
+          for (const picture of made.pictures) if (!made.copies.has(picture.href) && made.measured.has(picture.href)) whole.current.set(picture.href, made.measured.get(picture.href)!)
+          const pdf = await openPdf(made.bytes)
+          if (job.signal.aborted) return closePdf(pdf)
+          if (shown.current) closePdf(shown.current)
+          shown.current = pdf
+          sized.current = { draft, key }
+          setBuild((was) => ({ stage: 'ready', made, pdf, pictures: pictures.length, sizes: { ...was.sizes, [quality]: made.bytes.length } }))
+          // Everything but its pictures, then each other quality's copies of them.
+          const base = made.bytes.length - [...made.measured.values()].reduce((sum, bytes) => sum + bytes, 0)
+          for (const level of PDF_QUALITIES) {
+            if (level.id === quality) continue
+            const others = await smallerPictures(made.pictures, level.id, grey)
+            if (job.signal.aborted) return
+            setBuild((was) => ({ ...was, sizes: { ...was.sizes, [level.id]: pdfSizeWith(base, made.pictures, whole.current, others) } }))
+          }
+        } catch (error) {
+          if (!job.signal.aborted) setBuild((was) => ({ ...was, stage: 'failed', error: error instanceof Error ? error.message : String(error) }))
         }
-      } catch (error) {
-        if (!job.signal.aborted) setBuild((was) => ({ ...was, stage: 'failed', error: error instanceof Error ? error.message : String(error) }))
-      }
-    }, 150)
+      },
+      shown.current ? 150 : 0,
+    )
     return () => {
       clearTimeout(timer)
       job.abort()
     }
-  }, [active, key, quality, marks])
+  }, [active, draft, done, error, key, quality, titles])
   // Closed: the PDF shown is let go of.
   useEffect(() => {
     if (active) return
     if (shown.current) closePdf(shown.current)
     shown.current = null
-    sized.current = ''
+    sized.current = null
     setBuild({ stage: 'fonts', sizes: {} })
   }, [active])
   return build
@@ -180,7 +311,7 @@ export function usePdfBuild(active: boolean, ids: string[], quality: PdfQuality,
 export function QualityStep({ build, count, quality, onQuality, children }: { build: PdfBuild; count: number; quality: PdfQuality; onQuality: (quality: PdfQuality) => void; children?: ReactNode }) {
   const [shown, setShown] = useState(1)
   useEffect(() => setShown((was) => Math.min(was, count)), [count])
-  const pictures = build.made?.pictures.length
+  const pictures = build.pictures
   const working = build.stage !== 'ready' && build.stage !== 'failed'
   // Said only when fonts take long to come, the first time: not at each quick remake.
   const slowFonts = useLater(build.stage === 'fonts', 800)
@@ -212,7 +343,7 @@ export function QualityStep({ build, count, quality, onQuality, children }: { bu
       <div className="export-settings">
         <section className="export-section">
           <h3>{t('Quality')}</h3>
-          {pictures === 0 ? (
+          {pictures === undefined ? null : pictures === 0 ? (
             <p className="hint">{t('These sheets hold no pictures: their lines and texts stay sharp at any size, and the file is as light as it can be.')}</p>
           ) : (
             <>

@@ -33,30 +33,35 @@ export const qualityOf = (value: unknown): PdfQuality => PDF_QUALITIES.find((lev
 /** The bytes a data URL in base64 holds. */
 export const dataBytes = (href: string) => Math.floor(((href.length - href.indexOf(',') - 1) * 3) / 4)
 
-/** Smaller copies already made, by quality then by the data URL of the picture: none where it would not be smaller. */
-const made = new Map<PdfQuality, Map<string, Promise<string | null>>>()
+/** Copies already made, by quality (and whether in greys) then by the data URL of the picture: none where it would not be smaller. */
+const made = new Map<string, Map<string, Promise<string | null>>>()
 
 /** Lets go of the smaller copies made, once the export window is closed: they can be large. */
 export function forgetSmallerPictures(): void {
   made.clear()
 }
 
+const isJpeg = (href: string) => href.startsWith('data:image/jpeg')
+
 /**
  * The pictures of a PDF made lighter for a quality: for each, by its data URL, a JPEG of as many
  * pixels as the quality needs where it prints largest, laid on white as a PDF lays it. A picture
  * this would not make lighter (a JPEG already that small, a drawing that a JPEG makes heavier) is
- * left out, and goes in as it is.
+ * left out, and goes in as it is. In `grey`, the copies are in greys, and a JPEG always has one, at
+ * its best too: the PDF writes other pixels in greys itself, but cannot undo a JPEG's compression.
  */
-export async function smallerPictures(pictures: PdfPicture[], quality: PdfQuality): Promise<Map<string, string>> {
+export async function smallerPictures(pictures: PdfPicture[], quality: PdfQuality, grey = false): Promise<Map<string, string>> {
   const level = PDF_QUALITIES.find((each) => each.id === quality)
   const out = new Map<string, string>()
-  if (!level?.dpi) return out
-  let copies = made.get(quality)
-  if (!copies) made.set(quality, (copies = new Map()))
+  if (!level || (!level.dpi && !grey)) return out
+  const key = grey ? `${quality} grey` : quality
+  let copies = made.get(key)
+  if (!copies) made.set(key, (copies = new Map()))
   for (const picture of pictures) {
+    if (!level.dpi && !isJpeg(picture.href)) continue
     let copy = copies.get(picture.href)
     if (!copy) {
-      copy = smaller(picture, level).catch(() => null)
+      copy = smaller(picture, level, grey).catch(() => null)
       copies.set(picture.href, copy)
     }
     const href = await copy
@@ -68,12 +73,14 @@ export async function smallerPictures(pictures: PdfPicture[], quality: PdfQualit
 /** The most pixels a side of a copy is given: past it, browsers may refuse to draw the canvas. */
 const MOST_PIXELS = 8000
 
-async function smaller(picture: PdfPicture, level: QualityLevel): Promise<string | null> {
+async function smaller(picture: PdfPicture, level: QualityLevel, grey: boolean): Promise<string | null> {
   const inch = 25.4
-  const needed = Math.max((picture.printed.width / inch) * level.dpi!, (picture.printed.height / inch) * level.dpi!)
+  const needed = level.dpi ? Math.max((picture.printed.width / inch) * level.dpi, (picture.printed.height / inch) * level.dpi) : Infinity
   const factor = Math.min(1, needed / Math.max(picture.width, picture.height), MOST_PIXELS / Math.max(picture.width, picture.height))
+  // A grey copy of a JPEG is needed whatever it weighs: the PDF cannot make one of it.
+  const needs = grey && isJpeg(picture.href)
   // A JPEG already about that small is taken as it is: made again, it would only lose some more.
-  if (picture.href.startsWith('data:image/jpeg') && factor > 0.9) return null
+  if (!needs && isJpeg(picture.href) && factor > 0.9) return null
   const [width, height] = [Math.max(1, Math.round(picture.width * factor)), Math.max(1, Math.round(picture.height * factor))]
   const image = new Image()
   image.src = picture.href
@@ -81,15 +88,23 @@ async function smaller(picture: PdfPicture, level: QualityLevel): Promise<string
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  const context = canvas.getContext('2d')
+  const context = canvas.getContext('2d', { willReadFrequently: grey })
   if (!context) return null
   context.fillStyle = '#ffffff'
   context.fillRect(0, 0, width, height)
   context.imageSmoothingQuality = 'high'
   context.drawImage(image, 0, 0, width, height)
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', level.jpeg))
+  if (grey) {
+    // By how light each colour looks, as the PDF greys its colours (`tone` in the core).
+    const pixels = context.getImageData(0, 0, width, height)
+    const data = pixels.data
+    for (let i = 0; i < data.length; i += 4) data[i] = data[i + 1] = data[i + 2] = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2])
+    context.putImageData(pixels, 0, 0)
+  }
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', level.jpeg ?? 0.95))
+  if (!blob) return null
   // Not worth it unless clearly lighter than the picture it stands for.
-  if (!blob || blob.size > dataBytes(picture.href) * 0.9) return null
+  if (!needs && blob.size > dataBytes(picture.href) * 0.9) return null
   return await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result as string)

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { SecretStore } from './platform'
-import type { DeclarativeExtension, PaperSeries, SnapKind } from '@opencalque/core'
+import type { DeclarativeExtension, PaperSeries, PdfColours, SnapKind } from '@opencalque/core'
 import { msg } from './i18n'
 import type { PdfQuality } from './pdfQuality'
 import type { Surroundings } from './surroundings'
@@ -75,6 +75,10 @@ export interface Prefs {
   exportMarks: boolean
   /** How sharp the pictures of an exported PDF are (`PDF_QUALITIES`): its lines and texts are drawn the same at every one. */
   pdfQuality: PdfQuality
+  /** How an exported PDF prints its colours: as they are, in greys, or its lines and texts black and its fills grey. */
+  pdfColours: PdfColours
+  /** Whether several sheets exported as PDF go in one file, or in one file each (handed over together, in a .zip). */
+  pdfFiles: 'one' | 'each'
   /**
    * Viewpoints (`panels/properties/viewpoint.tsx`): how their views are drawn (lines on white,
    * shaded, or a depth map), and what the description given with a picture asks of the photograph
@@ -168,6 +172,8 @@ const DEFAULTS: Prefs = {
   dividerShape: 'straight',
   exportMarks: false,
   pdfQuality: 'high',
+  pdfColours: 'colour',
+  pdfFiles: 'one',
   perspective: { look: 'clay', preset: '', style: '', light: '' },
   scroll: 'auto',
   wheelSpeed: 1,

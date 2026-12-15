@@ -5368,6 +5368,24 @@ svg.lucide.icon-bold {
   box-shadow: 0 0 0 1px var(--accent);
 }
 
+/* The format chosen, ticked as a sheet is: not to be taken for the one under the pointer. */
+.export-formats .welcome-choice {
+  position: relative;
+}
+
+.welcome-choice .export-chosen {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+}
+
 .export-options {
   border: 0;
   margin: 0;
@@ -5377,6 +5395,7 @@ svg.lucide.icon-bold {
 }
 
 .export-options h3,
+.export-pick h3,
 .export-settings h3 {
   display: flex;
   align-items: center;
@@ -5459,18 +5478,36 @@ svg.lucide.icon-bold {
   grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
 }
 
+/* One size at every step: the steps and the buttons stay in place, only what is between them scrolls. */
 .dialog.export {
+  display: flex;
+  flex-direction: column;
   width: min(840px, calc(100vw - 32px));
+  height: min(640px, calc(100vh - 48px));
+  max-height: none;
+  overflow: hidden;
+}
+
+.dialog.export > header,
+.dialog.export > footer {
+  flex: none;
+}
+
+.export-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* On the formats, the Next that goes on with the one chosen stands where the others' buttons do. */
+.dialog.export footer > .pill:only-child {
+  margin-left: auto;
 }
 
 .export-options .field {
   padding-left: 0;
 }
 
-/* The formats, the first step: a click goes on to the next, so nothing is under them. */
-.dialog.export.step-format .export-formats {
-  padding-bottom: 20px;
-}
 
 /* The steps of an export, in the header: those done can be gone back to. */
 .export-steps {
@@ -5675,6 +5712,11 @@ svg.lucide.icon-bold {
 
 .export-preview .hint {
   margin: 0;
+}
+
+/* The sheets to export as pictures, where a page's picture would be: as wide as the column. */
+.export-preview.export-pick {
+  align-items: stretch;
 }
 
 .export-preview-box {

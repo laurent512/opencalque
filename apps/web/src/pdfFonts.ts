@@ -50,8 +50,3 @@ export async function pdfFonts(characters: string[], language?: string): Promise
   }
   return fonts
 }
-
-/** Starts loading the fonts a PDF of these characters needs, so that they are there when it is exported. */
-export function preparePdfFonts(characters: string[], language?: string): void {
-  if (characters.length > 0) pdfFonts(characters, language).catch(() => {})
-}

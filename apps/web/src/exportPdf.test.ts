@@ -9,7 +9,7 @@ vi.mock('@opencalque/core', async (original) => ({
   ...await original<typeof import('@opencalque/core')>(),
   pdfFontCharacters: vi.fn(() => ['中']),
   pdfPictures: vi.fn(() => []),
-  pdfDraft: vi.fn(() => ({})),
+  pdfDraft: vi.fn(() => ({ pages: [] })),
   pdfFromDraft: vi.fn(() => new Uint8Array([37, 80, 68, 70])),
 }))
 vi.mock('./prefs', () => ({ usePrefs: { getState: () => ({}) } }))

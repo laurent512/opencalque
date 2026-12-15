@@ -1,3 +1,4 @@
+import { dxfLines } from './dxf-read'
 import { deflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { applyOps, buildScene, createDocument, decodePng, dxfOps, Registry, sceneBounds, smoothPoints, toDXF, toPDF, transformOps, type NodeInput, type Op } from '../src'
@@ -92,16 +93,7 @@ describe('arcs, curves and repeats', () => {
 })
 
 describe('DXF', () => {
-  const lines = (dxf: string) => {
-    const rows = dxf.split('\n')
-    const out: number[][] = []
-    rows.forEach((row, i) => {
-      if (row !== 'LINE') return
-      const value = (code: string) => parseFloat(rows[rows.indexOf(code, i) + 1])
-      out.push([value('10'), value('20'), value('11'), value('21')])
-    })
-    return out
-  }
+  const lines = dxfLines
 
   it('leaves out the end of a wall that stops against the side of another, and opens that side', () => {
     const doc = applyOps(createDocument(), [wall('long', 0, 0, 4000, 0), wall('stem', 2000, 0, 2000, 2000)])
