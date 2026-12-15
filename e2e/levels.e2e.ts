@@ -66,8 +66,8 @@ const saved = async (page: Page) => {
 }
 
 test('a level is added on a page, its plan shown with the one below faint, and gone up and down', async ({ page }) => {
-  // A long walk through levels, the 3D made, turned, walked and kept: some 20 s alone, past 30 with the other tests running.
-  test.setTimeout(60_000)
+  // A long walk through levels, the 3D made, turned, walked and kept: some 20 s alone, past 30 with the other tests running, past 60 on CI, whose 3D is drawn without a graphics card.
+  test.setTimeout(150_000)
   await recordSaves(page)
   await startWith(page)
   await openEditor(page)
@@ -500,7 +500,8 @@ test('a 3D view shows the level it stands on alone, and the others it names, sol
 })
 
 test('each level says what it shows of what it holds, on the plan and in 3D, set beside the window and kept with the page', async ({ page }) => {
-  test.setTimeout(45_000)
+  // The 3D drawn again at each choice: some 20 s alone, 50 on CI, whose 3D is drawn without a graphics card.
+  test.setTimeout(120_000)
   // Level 0 with a table and a text besides its walls; Level 1 shown, Level 0 under it faint.
   const furnished = JSON.parse(house)
   Object.assign(furnished.nodes, {
@@ -701,6 +702,8 @@ test('the 3D of a drawing opened with its eye saved on its page is shown, standi
 })
 
 test('the stickman of the 3D walks through the building, the keys W, A, S and D its own while it does', async ({ page }) => {
+  // Walked step by step in the 3D: past 30 s on CI, whose 3D is drawn without a graphics card.
+  test.setTimeout(90_000)
   await recordSaves(page)
   await startWith(page)
   await openEditor(page)
