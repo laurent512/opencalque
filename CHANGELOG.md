@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.22.0 — 2026-12-16
 
 ### New
 - Openings and slots through walls, ceilings and floors, as DIN 1356-1 draws them: the Opening tool, in the list of the Wall button, places a ceiling or floor opening, a ceiling or floor slot, a floor pit or channel, a foundation opening, a wall opening or a wall slot, each with its code, its number and its size written beside it; openings cut the ceiling, the floor or the wall in 3D.
