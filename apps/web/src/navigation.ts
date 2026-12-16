@@ -1,8 +1,9 @@
-import { applyTransform, buildScene, elevationItemAt, hitTest, isLocked, planLookedAt, planViewTransform, rootOf, sceneBounds, viewInside, viewPlacement, type Document, type NodeOf, type Transform, type Vec2 } from '@opencalque/core'
+import { applyTransform, buildScene, elevationItemAt, hitTest, isLocked, pageOf, planLookedAt, planViewTransform, rootOf, sceneBounds, viewInside, viewPlacement, type Document, type NodeOf, type Transform, type Vec2 } from '@opencalque/core'
 import { registry } from './extensions'
 import { ahead, scopePath, type ScopePath, type ScopeStep } from './scopePath'
 import { selectInView, useStore, type View } from './store'
 import { planFor, showable } from './plans'
+import { zoomToFit } from './actions/view'
 
 /*
  * Where in the drawing the user is: the page shown, the group or component gone into (`scope`), the
@@ -15,13 +16,31 @@ type Place = Pick<ReturnType<typeof useStore.getState>, 'doc' | 'page' | 'scope'
 const get = useStore.getState
 const set = useStore.setState
 
-/** Shows a page or a level of one (a page with levels, the level last shown on it); showing the page already shown, from inside something, is leaving it for the page. */
-export function showPage(to: string): void {
-  const { doc, scope, page, through, trail } = get()
+/**
+ * Shows a page or a level of one (a page with levels, the level last shown on it); showing the page
+ * already shown, from inside something, is leaving it for the page. Another page comes back where it
+ * was looked at when it was left (`views`), or, never seen yet, with all it holds in view; the levels
+ * of one page share where they are looked at, being drawn over one another. With `keepView`, the
+ * screen stays on the same place of the drawing: for what was just sent or copied there at the same place.
+ */
+export function showPage(to: string, { keepView = false }: { keepView?: boolean } = {}): void {
+  const { doc, scope, page, through, trail, openPlan, view, views } = get()
   // A page that has levels is a folder of them: its lowest is shown.
   const id = planFor(doc, to)
   const left = id === page && scope !== page ? (trailFrom(doc, page, scope, through, trail) ?? { scope, through }) : null
   set({ page: id, scope: id, through: [], trail: left, selection: [], openView: null, openPlan: null })
+  const from = pageOf(doc, page)?.id ?? page
+  const into = pageOf(doc, id)?.id ?? id
+  if (from === into) return
+  // Where the page left was looked at, in its own coordinates: not from inside a component reached
+  // through a placement, an elevation, or a plan view gone into, whose coordinates are their own,
+  // unless leaving a component opened from a list has just brought back the view of the page.
+  const restored = get().view !== view
+  const inPlan = rootOf(doc, scope)?.id === page && doc.nodes[scope]?.type !== 'elevation' && !openPlan
+  const kept = inPlan || restored ? { ...views, [from]: get().view } : views
+  const back = keepView ? null : views[into]
+  set(back ? { views: kept, view: back } : { views: kept })
+  if (!back && !keepView) zoomToFit()
 }
 
 /** The way to the scope, and the places ahead of it on the trail (`ahead`): none when that way does not lead into it. */

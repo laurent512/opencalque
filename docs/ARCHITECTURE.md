@@ -114,7 +114,7 @@ apps/web
   src/platform.ts     Platform interface + browser implementation.
   src/store.ts        The editor's store: the session (drawing, history, where the user is), the interaction in
                       progress, the tool settings; apply, preview/commit/cancel, undo, loadDocument.
-  src/navigation.ts   Going into groups and components and back out: scope, through, trail (the breadcrumb's).
+  src/navigation.ts   Going into groups and components and back out: scope, through, trail (the breadcrumb's); going to another page, back where it was looked at when left (`views`, one per page, shared by its levels; session only).
   src/extensions.ts   The registry of extensions in use, loadExtensions, and useExtensions (its version).
   src/windows.ts      The windows over the editor (welcome, preferences, export, about, library) and the toast.
   src/tools.ts        The tools, the toolbar buttons they share, and the hints at each step of using one.

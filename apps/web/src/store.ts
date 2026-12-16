@@ -161,6 +161,12 @@ interface Session {
   corner: Vec2 | null
   activeLayer: string
   view: View
+  /**
+   * Where each page was looked at when it was left, by page (the levels of a page share its view,
+   * being drawn over one another): coming back to a page shows it as it was left (`showPage`).
+   * Navigation, as `view` is: neither a step of undo nor a change to save, and not kept in the file.
+   */
+  views: Readonly<Record<string, View>>
 }
 
 /** What is being done right now: the tool, the shape in progress, what the pointer is on. Opening a drawing starts it afresh. */
@@ -299,6 +305,7 @@ function session(doc: Document, file: StoredFile | null): Session {
     corner: null,
     activeLayer: layerToOpen(doc),
     view: { x: 320, y: 220, zoom: 0.1 },
+    views: {},
   }
 }
 

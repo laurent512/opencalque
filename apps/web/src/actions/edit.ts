@@ -224,7 +224,7 @@ export function duplicatePage(id: string): void {
   const page = doc.nodes[id]
   if (!page) return
   const copy = duplicatePageOps(doc, id, t('{name} (copy)', { name: page.name ?? '' }))
-  if (apply(copy.ops)) showPage(copy.id)
+  if (apply(copy.ops)) showPage(copy.id, { keepView: true })
 }
 
 /** The scene items of the selection, each with the box it takes up. */
@@ -555,7 +555,7 @@ export const sendToPage = (to: string | null, move: boolean) =>
     const plan = there.nodes[target].type === 'page' ? planOfPage(there, target) : target
     const pasted = pasteNodes(there, clipForPage(ids), plan, { x: 0, y: 0 }, layerIn(there, plan, activeLayer))
     if (!apply([...page, ...pasted.ops, ...(move ? removeOps(pasted.doc, ids) : [])])) return
-    showPage(plan)
+    showPage(plan, { keepView: true })
     select(pasted.ids)
   })
 
