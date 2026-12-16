@@ -1,5 +1,6 @@
-import { type Bounds, type NodeOf, applyOps, lookedAt, pagesOf, controlSide, linksAt, boundsOf, dist, unionBounds, mountedOn, mountOf, stretchOps, wallAxesBounds, childrenOf, nodePrimitives, rootOf, type Node, type Op, roomAt, enclosedMeasure, wallEndsAt, TEXT_FIELDS, madeLikeWall } from '@opencalque/core'
+import { type Bounds, type NodeOf, applyOps, lookedAt, pagesOf, controlSide, linksAt, boundsOf, dist, unionBounds, mountedOn, mountOf, stretchOps, wallAxesBounds, childrenOf, leavesOf, nodePrimitives, rootOf, type Node, type Op, roomAt, enclosedMeasure, wallEndsAt, TEXT_FIELDS, madeLikeWall } from '@opencalque/core'
 import { executeById } from '../../commands'
+import { moveSelectionBy } from '../../actions/edit'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, EyeOff, Lock, LockOpen } from 'lucide-react'
 import { applyCalibration } from '../../floorplan'
@@ -136,17 +137,29 @@ function SelectionSize({ nodes }: { nodes: Node[] }) {
   if (!bounds) return null
   const size = (box: Bounds, axis: 'x' | 'y') => (axis === 'x' ? box.maxX - box.minX : box.maxY - box.minY)
   // The difference typed is what the far side moves by, whichever of the two sizes it was typed in.
+  // A group is stretched by what it holds, which has the geometry: it has none of its own.
+  const parts = (d: typeof doc) => nodes.flatMap((node) => (node.type === 'group' ? leavesOf(d, node.id) : [d.nodes[node.id]])).filter(Boolean)
   const stretch = (box: Bounds, axis: 'x' | 'y') => (typed: number) => {
     if (!(typed > 0)) return
-    const ops = stretchOps(doc, nodes, axis, typed - size(box, axis), registry)
+    const ops = stretchOps(doc, parts(doc), axis, typed - size(box, axis), registry)
     const across = axis === 'x' ? 'y' : 'x'
     if (!kept || !(size(box, axis) > 0)) return apply(ops)
     // Keeping the proportions: the other side goes as far in proportion, from where the first left them.
     const after = applyOps(doc, ops)
-    apply([...ops, ...stretchOps(after, nodes.map((node) => after.nodes[node.id]), across, (size(box, across) * (typed - size(box, axis))) / size(box, axis), registry)])
+    apply([...ops, ...stretchOps(after, parts(after), across, (size(box, across) * (typed - size(box, axis))) / size(box, axis), registry)])
+  }
+  // Where the box is, by its top left corner as a rectangle's: typed, all of it moves there, as dragged.
+  const place = (axis: 'x' | 'y') => (typed: number) => {
+    if (!Number.isFinite(typed)) return
+    const by = typed - (axis === 'x' ? bounds.minX : bounds.minY)
+    moveSelectionBy(axis === 'x' ? { x: by, y: 0 } : { x: 0, y: by })
   }
   return (
     <>
+      <FieldPair label={t('X, Y')}>
+        <Field label={t('X')} numeric length value={bounds.minX} onCommit={place('x')} />
+        <Field label={t('Y')} numeric length value={bounds.minY} onCommit={place('y')} />
+      </FieldPair>
       <FieldPair label={t('W, H')} lock={<ProportionLock />}>
         <Field label={t('Width')} numeric length value={size(bounds, 'x')} onCommit={stretch(bounds, 'x')} />
         <Field label={t('Height')} numeric length value={size(bounds, 'y')} onCommit={stretch(bounds, 'y')} />
@@ -243,6 +256,8 @@ function Selection({ nodes }: { nodes: Node[] }) {
   const kinds = new Set(placed?.map((n) => (n.type === 'parametric' ? n.kind : '')))
   const placedTitle = (kinds.size === 1 && node.type === 'parametric' && registry.parametric.get(node.kind)?.label) || msg('Component')
   const geometry = [
+    // A group has no geometry of its own: where its contents are together and how large, as for several objects.
+    single && node.type === 'group' && <SelectionSize key="box" nodes={nodes} />,
     walls && <WallLine key="line" walls={walls} />,
     single && node.type === 'wall' && <WallCurve key="curve" wall={node} />,
     single && OUTLINES.has(node.type) && <EnclosedArea key="area" nodes={nodes} />,

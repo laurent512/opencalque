@@ -8,6 +8,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ### Improved
 - Each page is shown where you left it: going back to a page brings back the place and zoom it was looked at, and a page not seen yet opens with all it holds in view. The levels of a building share one view, so going up or down a floor stays over the same spot.
+- A group selected shows where it is and how large in Properties: X and Y of its top left corner, W and H. Type an X or a Y to move everything in it there, or a W or an H to stretch it. Several objects selected together show their X and Y too.
 
 ### Fixed
 - Send to page is offered again on a page that has levels: its entry was missing from the right-click menu, the Edit menu and Ctrl+Shift+M while a level was shown.

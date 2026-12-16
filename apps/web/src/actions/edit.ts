@@ -355,10 +355,16 @@ export function selectAlike(by: Likeness): void {
  * in an elevation, or in one gone into, it moves as it is seen there (`nudgeInViewOps`).
  */
 export function nudgeSelection(dx: number, dy: number): void {
-  const { doc, selection, view } = get()
+  const { doc, view } = get()
   const step = gridStep(view.zoom, doc.settings?.grid)
-  const d = { x: dx * step, y: dy * step }
-  const nodes = selection.map((id) => doc.nodes[id])
+  moveSelectionBy({ x: dx * step, y: dy * step })
+}
+
+/** Moves the selection by `d`, as a drag would, joined walls following: from the arrow keys, or its X and Y typed in Properties. */
+export function moveSelectionBy(d: { x: number; y: number }): void {
+  const { doc, selection } = get()
+  if (d.x === 0 && d.y === 0) return
+  const nodes = selection.map((id) => doc.nodes[id]).filter(Boolean)
   apply(nudgeInViewOps(doc, nodes, d) ?? [...nodes.flatMap((node) => moveOps(doc, node, d)), ...wallFollowOps(doc, nodes, d, registry)])
 }
 
