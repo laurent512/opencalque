@@ -9,6 +9,8 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 ### New
 - Openings and slots through walls, ceilings and floors, as DIN 1356-1 draws them: the Opening tool, in the list of the Wall button, places a ceiling or floor opening, a ceiling or floor slot, a floor pit or channel, a foundation opening, a wall opening or a wall slot, each with its code, its number and its size written beside it; openings cut the ceiling, the floor or the wall in 3D.
 - A table of quantities, Openings, lists them by number with their type, sizes, underside height and level.
+- File › Check the drawing opens the Problems panel: what looks wrong in the drawing, plan by plan (a room whose walls do not close, two walls drawn over each other, a door in no wall or past the end of its wall, a socket beside a wall but not on it…), checked again as you draw. A click on one goes to it and selects it; the eye at its end ignores it when it is meant, kept in the drawing so that the assistant does not bring it up either, and the problems ignored wait folded at the end of the list to be heeded again. The assistant has always been told the same.
+- A height that looks typed in the wrong unit is caught: a wall many storeys high (280 m for 2.80 m), an object far above its floor (a socket at 160 m for 1.60 m). The menu bar says so whatever is open, and a click there opens the Problems panel. Such a height made the 3D's "See it all" frame the building from very far off.
 
 ### Improved
 - Each page is shown where you left it: going back to a page brings back the place and zoom it was looked at, and a page not seen yet opens with all it holds in view. The levels of a building share one view, so going up or down a floor stays over the same spot.

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { applyEdit, applyOps, checkDrawing, createDocument, problemsMadeBy, wallContains, type Document, type NodeOf, type Op } from '../src'
+import { applyEdit, applyOps, checkDrawing, checkScale, createDocument, isAccepted, problemsMadeBy, wallContains, type Document, type NodeOf, type Op } from '../src'
 import { houseDoc, registry, wall } from './support/house'
 import { planDocument, randomPlan } from './support/plans'
 
@@ -114,6 +114,62 @@ describe('what a drawing can tell is wrong with it', () => {
     const before = houseDoc([...box(), room('r')])
     const after = applyOps(before, [{ op: 'remove_node', id: 'e' }])
     expect(problemsMadeBy(before, after, registry).map((p) => p.kind)).toEqual(['room-not-enclosed'])
+  })
+})
+
+describe('heights typed in the wrong unit', () => {
+  const lamp = (id: string, z?: number) => ({ type: 'parametric', id, kind: 'test.lamp', props: {}, x: 2000, y: 1500, ...(z === undefined ? {} : { z }) })
+  /** A storey of 2.75 m, the room of `box` on it, and `nodes` beside it. */
+  const storey = (nodes: Record<string, unknown>[]) =>
+    applyOps(createDocument('House'), [
+      { op: 'add_node', node: { type: 'level', id: 'ground', parent: 'page_1', name: 'Ground', height: 2750 } as never },
+      ...[...box(), ...nodes].map((node): Op => ({ op: 'add_node', node: { parent: 'ground', ...node } as never })),
+    ])
+
+  it('says an object is far over its floor, as a socket at 160 m typed for 1.60 m', () => {
+    const problems = checkScale(storey([lamp('socket', 160000)]))
+    expect(problems.map((p) => p.kind)).toEqual(['object-too-high'])
+    expect(problems[0].nodes).toEqual(['socket'])
+    expect(problems[0].lengths).toEqual({ height: 160000, storey: 2750 })
+    expect(problems[0].message).toContain('160000 mm above its floor')
+    // The whole check says it too, once.
+    expect(checkDrawing(storey([lamp('socket', 160000)]), registry).filter((p) => p.kind === 'object-too-high')).toHaveLength(1)
+  })
+
+  it('says a wall is many storeys high, as one of 280 m typed for 2.80 m', () => {
+    const doc = applyOps(storey([]), [{ op: 'update_node', id: 'n', patch: { height: 280000 } }])
+    const problems = checkScale(doc)
+    expect(problems.map((p) => p.kind)).toEqual(['wall-too-tall'])
+    expect(problems[0].lengths).toEqual({ height: 280000, storey: 2750 })
+  })
+
+  it('leaves alone a lamp hung under the ceiling, a shelf high in a room of double height, a gable and a facade of several storeys', () => {
+    const doc = storey([lamp('hung', 2400), lamp('shelf', 5000), wall('gable', [0, 0], [0, -3000], 200, undefined, { height: 6000 }), wall('facade', [0, 4000], [4000, 4000], 200, undefined, { height: 18000 })])
+    expect(checkScale(doc)).toEqual([])
+    // On a page without levels, as high as its walls stand by default.
+    expect(checkScale(houseDoc([...box(), lamp('lamp', 2400), lamp('high', 4500)]))).toEqual([])
+  })
+
+  it('says nothing of what the person said is meant, unless all is asked for, and only where every node named accepts it', () => {
+    const doc = storey([lamp('socket', 160000)])
+    const accepted = applyOps(doc, [{ op: 'update_node', id: 'socket', patch: { accepted: ['object-too-high'] } }])
+    expect(checkScale(accepted)).toEqual([])
+    expect(checkDrawing(accepted, registry).filter((p) => p.kind === 'object-too-high')).toEqual([])
+    expect(checkScale(accepted, undefined, true).map((p) => p.kind)).toEqual(['object-too-high'])
+    expect(isAccepted(accepted, checkScale(accepted, undefined, true)[0])).toBe(true)
+    // Another kind accepted is not this one.
+    expect(checkScale(applyOps(doc, [{ op: 'update_node', id: 'socket', patch: { accepted: ['fixed-off-wall'] } }])).map((p) => p.kind)).toEqual(['object-too-high'])
+    // Two walls drawn over each other: accepted on one of them only, still told.
+    const twice = houseDoc([wall('a', [0, 0], [4000, 0], 200), wall('b', [1000, 0], [3000, 0], 200)])
+    expect(kinds(applyOps(twice, [{ op: 'update_node', id: 'a', patch: { accepted: ['walls-overlap'] } }]))).toEqual(['walls-overlap'])
+    expect(kinds(applyOps(twice, ['a', 'b'].map((id): Op => ({ op: 'update_node', id, patch: { accepted: ['walls-overlap'] } }))))).toEqual([])
+  })
+
+  it('measures each object against its own storey, the tallest of its walls included, not one gone wrong', () => {
+    const doc = storey([wall('high', [0, 4000], [4000, 4000], 200, undefined, { height: 7000 }), lamp('mezzanine', 6000)])
+    expect(checkScale(doc)).toEqual([])
+    const wrong = storey([wall('wrong', [0, 4000], [4000, 4000], 200, undefined, { height: 300000 }), lamp('socket', 160000)])
+    expect(checkScale(wrong).map((p) => p.kind).sort()).toEqual(['object-too-high', 'wall-too-tall'])
   })
 })
 

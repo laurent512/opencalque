@@ -650,6 +650,14 @@
                 },
                 "additionalProperties": {}
               },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "type": {
                 "type": "string",
                 "const": "page"
@@ -1046,6 +1054,14 @@
                 },
                 "additionalProperties": {}
               },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "type": {
                 "type": "string",
                 "const": "component"
@@ -1270,6 +1286,14 @@
                 },
                 "additionalProperties": {}
               },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "type": {
                 "type": "string",
                 "const": "group"
@@ -1472,6 +1496,14 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "type": {
                 "type": "string",
@@ -1681,6 +1713,14 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "type": {
                 "type": "string",
@@ -1939,6 +1979,14 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "type": {
                 "type": "string",
@@ -2200,6 +2248,14 @@
                 },
                 "additionalProperties": {}
               },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "type": {
                 "type": "string",
                 "const": "rect"
@@ -2418,6 +2474,14 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "type": {
                 "type": "string",
@@ -2665,6 +2729,14 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "type": {
                 "type": "string",
@@ -2942,6 +3014,14 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "type": {
                 "type": "string",
@@ -3281,6 +3361,14 @@
                 },
                 "additionalProperties": {}
               },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "type": {
                 "type": "string",
                 "const": "sun"
@@ -3525,6 +3613,14 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "type": {
                 "type": "string",
@@ -3830,6 +3926,14 @@
                 },
                 "additionalProperties": {}
               },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "type": {
                 "type": "string",
                 "const": "planview"
@@ -4113,6 +4217,14 @@
                 },
                 "additionalProperties": {}
               },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "type": {
                 "type": "string",
                 "const": "autodimensions"
@@ -4344,6 +4456,14 @@
                 },
                 "additionalProperties": {}
               },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "type": {
                 "type": "string",
                 "const": "link"
@@ -4572,6 +4692,14 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "type": {
                 "type": "string",
@@ -4824,6 +4952,14 @@
                 },
                 "additionalProperties": {}
               },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "type": {
                 "type": "string",
                 "const": "mosaic"
@@ -5060,6 +5196,14 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "type": {
                 "type": "string",
@@ -5317,6 +5461,14 @@
                 },
                 "additionalProperties": {}
               },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "type": {
                 "type": "string",
                 "const": "ellipse"
@@ -5542,6 +5694,14 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "type": {
                 "type": "string",
@@ -5821,6 +5981,14 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "type": {
                 "type": "string",
@@ -6109,6 +6277,14 @@
                 },
                 "additionalProperties": {}
               },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "type": {
                 "type": "string",
                 "const": "gridline"
@@ -6363,6 +6539,14 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "type": {
                 "type": "string",
@@ -6764,6 +6948,14 @@
                 },
                 "additionalProperties": {}
               },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "type": {
                 "type": "string",
                 "const": "dimension"
@@ -7143,6 +7335,14 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "type": {
                 "type": "string",
@@ -7524,6 +7724,14 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "type": {
                 "type": "string",
@@ -7926,6 +8134,14 @@
                 },
                 "additionalProperties": {}
               },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "type": {
                 "type": "string",
                 "const": "construction"
@@ -8156,6 +8372,14 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "type": {
                 "type": "string",
@@ -8461,6 +8685,14 @@
                 },
                 "additionalProperties": {}
               },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "type": {
                 "type": "string",
                 "const": "instance"
@@ -8762,6 +8994,14 @@
                   "type": "string"
                 },
                 "additionalProperties": {}
+              },
+              "accepted": {
+                "description": "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "type": {
                 "type": "string",

@@ -82,7 +82,7 @@ import { unit } from './units'
 import { type Tool } from './tools'
 import { toast, useWindows } from './windows'
 import { letThrough } from './Modal'
-import { PANELS, resetLayout, togglePanel, useDock, type PanelId } from './dock'
+import { PANELS, resetLayout, showPanel, togglePanel, useDock, type PanelId } from './dock'
 import { drawing } from './canvas/drawing'
 import { importFile } from './drop'
 import { importFloorPlan } from './floorplan'
@@ -214,6 +214,8 @@ const STATIC: Command[] = [
   { id: 'file.saveAs', title: msg('Save as…'), category: 'File', keys: ['Mod+Shift+S'], global: true, interrupts: true, run: () => saveDocument(true) },
   { id: 'file.autosave', title: msg('Save automatically'), category: 'File', checked: () => prefs().autosave, run: () => setPrefs({ autosave: !prefs().autosave }) },
   { id: 'file.import', title: msg('Import…'), category: 'File', keys: ['Mod+I'], global: true, interrupts: true, keywords: 'pdf picture image dxf library components extension plan', run: importFile },
+  // What the drawing can tell is wrong with it, in the Problems panel, which checks it again as it changes.
+  { id: 'file.check', title: msg('Check the drawing'), category: 'File', global: true, keywords: 'problems errors mistakes inconsistencies verify heights walls rooms', run: () => showPanel('problems') },
   { id: 'file.drawingSettings', title: msg('Drawing settings'), category: 'File', global: true, interrupts: true, keywords: 'units decimal comma square feet metres project client address author', run: () => useWindows.setState({ drawingSettingsOpen: true }) },
   { id: 'file.export', title: msg('Export…'), category: 'File', keys: ['Mod+P', 'Mod+E'], global: true, interrupts: true, keywords: 'pdf svg dxf print', run: () => useWindows.setState({ exportOpen: true, exportSelection: false }) },
   // From the right-click menu: what is selected, papers as their sheets in a PDF, anything else alone in a picture.
@@ -408,6 +410,7 @@ const STATIC: Command[] = [
   panel('dimensionStyles'),
   panel('properties'),
   panel('assistant', ['Mod+J']),
+  panel('problems'),
   { id: 'view.resetLayout', title: msg('Reset the panel layout'), category: 'View', run: resetLayout },
   { id: 'view.performance', title: msg('Performance monitor'), category: 'View', keywords: 'profiler slow speed debug frames', checked: () => prefs().perfMonitor, run: () => setPrefs({ perfMonitor: !prefs().perfMonitor }) },
   { id: 'help.welcome', title: msg('Welcome window'), category: 'General', global: true, run: () => useWindows.setState({ welcomeOpen: true }) },

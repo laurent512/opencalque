@@ -4,7 +4,7 @@ import type { Registry } from './registry'
 import { GAP, roomAt } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
 import { courseOf, cross, distToBody, dot, middleAcross, wallContains, wallSides, type Wall } from './walls/course'
-import { mountedOn, mountOf } from './walls/mount'
+import { mountedOn, mountOf, planWallHeight } from './walls/mount'
 import { hostWall, openingSpan, wallOpenings } from './walls/openings'
 import { wallIndex, wallsOver } from './walls/spatial'
 
@@ -15,7 +15,18 @@ import { wallIndex, wallsOver } from './walls/spatial'
  * says what to do about it. A drawing with problems is still a valid drawing.
  */
 
-export type ProblemKind = 'room-not-enclosed' | 'rooms-in-one-space' | 'wall-gap' | 'walls-overlap' | 'opening-not-in-wall' | 'opening-past-wall-end' | 'openings-overlap' | 'fixed-off-wall' | 'beside-levels'
+export type ProblemKind =
+  | 'room-not-enclosed'
+  | 'rooms-in-one-space'
+  | 'wall-gap'
+  | 'walls-overlap'
+  | 'opening-not-in-wall'
+  | 'opening-past-wall-end'
+  | 'openings-overlap'
+  | 'fixed-off-wall'
+  | 'beside-levels'
+  | 'wall-too-tall'
+  | 'object-too-high'
 
 export interface DrawingProblem {
   kind: ProblemKind
@@ -25,6 +36,11 @@ export interface DrawingProblem {
   nodes: string[]
   /** Where it is. */
   at: Vec2
+  /**
+   * The lengths the message speaks of, in mm, by name, for whoever says it in other words (the
+   * editor, in the user's language and unit): a gap, an overlap, a height and the storey's.
+   */
+  lengths?: Record<string, number>
 }
 
 /**
@@ -43,6 +59,17 @@ const SLACK = 1
  * off, it was put there on purpose (a symbol in a legend, a detail beside the plan).
  */
 export const FIXED_NEAR = 150
+/**
+ * A wall more than this many times as high as its storey was given its height in the wrong unit:
+ * 280 m for 2.80 m, or 28 m. A facade of several storeys drawn on one plan stays under it.
+ */
+export const TALL_WALL = 8
+/**
+ * An object whose underside, or centre for one fixed on a wall, is more than this many times the
+ * height of its storey over its floor was given its height in the wrong unit: a socket at 160 m for
+ * 1.60 m. Its storey is as high as its tallest wall, for a room of double height.
+ */
+export const HIGH_OBJECT = 2
 /** The sine of the angle under which two walls run the same way. */
 const PARALLEL = 0.01
 
@@ -98,6 +125,7 @@ function gapAt(doc: Document, wall: Wall, end: 'a' | 'b'): DrawingProblem | null
     message: `Wall ${named(wall)} stops ${mm(distToBody(from, other))} mm short of wall ${named(other)} at ${point(wall[end])}, which may be why a room is not closed off. Make its end ${end} reach the other wall, or set "joins": {"${end}": "free"} if the gap is meant.`,
     nodes: [wall.id, other.id].sort(),
     at: wall[end],
+    lengths: { gap: distToBody(from, other) },
   }
 }
 
@@ -116,6 +144,7 @@ function overlapOf(wall: Wall, other: Wall): DrawingProblem | null {
     message: `Walls ${named(wall)} and ${named(other)} are drawn over each other for ${mm(to - from)} mm from ${point(course.at(from))}. Draw a wall between two rooms once: remove one, or shorten it.`,
     nodes: [wall.id, other.id].sort(),
     at: course.at(from),
+    lengths: { length: to - from },
   }
 }
 
@@ -165,6 +194,7 @@ function fixedOffWall(doc: Document, node: Node, registry: Registry): DrawingPro
     message: `The ${node.kind} ${named(node)} at ${point(node)} is ${where} ${named(near)} and not on it, so it does not follow the wall nor show in its elevations. Put its back on the face, turned to stand out of the wall (drag it onto the wall in the editor).`,
     nodes: [near.id, node.id].sort(),
     at: { x: node.x, y: node.y },
+    lengths: { off },
   }
 }
 
@@ -191,6 +221,7 @@ function openingProblems(doc: Document, openings: NodeOf<'parametric'>[], walls:
         message: `The ${node.kind} ${named(node)} runs ${mm(past)} mm past the end of wall ${named(host)}. Move it along the wall, or make it narrower.`,
         nodes: [host.id, node.id].sort(),
         at: { x: node.x, y: node.y },
+        lengths: { length: past },
       })
   }
   for (const wall of walls) {
@@ -202,6 +233,7 @@ function openingProblems(doc: Document, openings: NodeOf<'parametric'>[], walls:
           message: `${named(last.node)} and ${named(node)} overlap by ${mm(last.to - from)} mm in wall ${named(wall)}. Move one along the wall.`,
           nodes: [last.node.id, node.id].sort(),
           at: courseOf(wall).at(from),
+          lengths: { length: last.to - from },
         })
       if (!last || to > last.to) last = { node, to }
     }
@@ -209,15 +241,92 @@ function openingProblems(doc: Document, openings: NodeOf<'parametric'>[], walls:
   return problems
 }
 
+/**
+ * Walls and objects given a height in the wrong unit, among `leaves`: a wall many storeys high, an
+ * object far over its floor. Nearly always a slip of the unit (a length in centimetres typed where
+ * metres are read), which nothing else shows on the plan: the 3D is framed round it, the elevations
+ * drawn to its height. Each node is measured against the storey it stands on (`planWallHeight`).
+ */
+function outOfScale(doc: Document, leaves: Node[]): DrawingProblem[] {
+  const problems: DrawingProblem[] = []
+  // How high each storey stands where it has walls of its own height, those out of scale left out.
+  const tallest = new Map<string, number>()
+  const storeyOf = (node: Node) => planWallHeight(doc, node.parent)
+  const rootKey = (node: Node) => rootOf(doc, node.parent)?.id ?? ''
+  for (const node of leaves) {
+    if (node.type !== 'wall' || node.height === undefined) continue
+    const storey = storeyOf(node)
+    if (node.height > TALL_WALL * storey) {
+      problems.push({
+        kind: 'wall-too-tall',
+        message: `Wall ${named(node)} is ${mm(node.height)} mm high, over ${TALL_WALL} times the height of its storey (${mm(storey)} mm), which is nearly always a height typed in the wrong unit. Set its "height" in mm, or leave it out for the storey's.`,
+        nodes: [node.id],
+        at: node.a,
+        lengths: { height: node.height, storey },
+      })
+      continue
+    }
+    const key = rootKey(node)
+    tallest.set(key, Math.max(tallest.get(key) ?? 0, node.height))
+  }
+  for (const node of leaves) {
+    if ((node.type !== 'parametric' && node.type !== 'instance') || node.z === undefined) continue
+    const storey = Math.max(storeyOf(node), tallest.get(rootKey(node)) ?? 0)
+    if (node.z <= HIGH_OBJECT * storey) continue
+    const what = node.type === 'parametric' ? `The ${node.kind}` : 'The instance'
+    problems.push({
+      kind: 'object-too-high',
+      message: `${what} ${named(node)} at ${point(node)} is ${mm(node.z)} mm above its floor, over ${HIGH_OBJECT} times the height of its storey (${mm(storey)} mm), which is nearly always a height typed in the wrong unit. Set its "z" to its height above the floor, in mm.`,
+      nodes: [node.id],
+      at: { x: node.x, y: node.y },
+      lengths: { height: node.z, storey },
+    })
+  }
+  return problems
+}
+
+/** The pages, levels and components `roots` names, by default all of them. */
+const rootsOf = (doc: Document, roots?: Iterable<string>): string[] =>
+  roots ? [...roots] : [...pagesOf(doc).flatMap((page) => [page, ...levelsOn(doc, page.id)]), ...componentsOf(doc)].map((node) => node.id)
+
+/**
+ * What is out of scale in the pages and components `roots` (by default all of them): walls and
+ * objects given a height in the wrong unit (`outOfScale`), each told once. The part of `checkDrawing`
+ * that reads each node once, cheap enough to run after every edit, and that a plan half drawn never
+ * trips, unlike a room whose walls do not close yet: the editor runs it on its own and says so.
+ */
+export function checkScale(doc: Document, roots?: Iterable<string>, all = false): DrawingProblem[] {
+  const found = new Map<string, DrawingProblem>()
+  for (const id of rootsOf(doc, roots)) {
+    if (!doc.nodes[id]) continue
+    for (const problem of outOfScale(doc, leavesOf(doc, id))) if (!found.has(keyOf(problem))) found.set(keyOf(problem), problem)
+  }
+  return unlessAccepted(doc, [...found.values()], all)
+}
+
+/**
+ * Whether the person said a problem is meant: every node it names accepts its kind (`accepted`,
+ * Ignore in the Problems panel). A socket ignored beside one wall is still told of beside another,
+ * which does not accept it.
+ */
+export function isAccepted(doc: Document, problem: DrawingProblem): boolean {
+  return problem.nodes.length > 0 && problem.nodes.every((id) => doc.nodes[id]?.accepted?.includes(problem.kind) ?? false)
+}
+
+/** `problems` but for those the person said are meant, unless `all` of them are asked for. */
+const unlessAccepted = (doc: Document, problems: DrawingProblem[], all: boolean) => (all ? problems : problems.filter((problem) => !isAccepted(doc, problem)))
+
 const keyOf = (problem: DrawingProblem) => `${problem.kind}:${problem.nodes.join(',')}`
 
 /**
  * What is wrong with the pages and components `roots` (by default all of them): rooms that have no
  * floor, with the wall ends that may be why, or that share one, walls drawn over each other, doors
- * and windows outside a wall, past its end or over one another. Each problem is told once.
+ * and windows outside a wall, past its end or over one another, walls and objects given a height in
+ * the wrong unit (`checkScale`). Each problem is told once, and none the person said is meant
+ * (`isAccepted`) unless `all` are asked for.
  */
-export function checkDrawing(doc: Document, registry: Registry, roots?: Iterable<string>): DrawingProblem[] {
-  const ids = roots ? [...roots] : [...pagesOf(doc).flatMap((page) => [page, ...levelsOn(doc, page.id)]), ...componentsOf(doc)].map((node) => node.id)
+export function checkDrawing(doc: Document, registry: Registry, roots?: Iterable<string>, all = false): DrawingProblem[] {
+  const ids = rootsOf(doc, roots)
   const found = new Map<string, DrawingProblem>()
   const keep = (problem: DrawingProblem | null) => {
     if (problem && !found.has(keyOf(problem))) found.set(keyOf(problem), problem)
@@ -241,8 +350,9 @@ export function checkDrawing(doc: Document, registry: Registry, roots?: Iterable
     const openings = leaves.filter((node): node is NodeOf<'parametric'> => openingSpan(node, registry) !== null)
     openingProblems(doc, openings, index.walls, registry).forEach(keep)
     for (const node of leaves) keep(fixedOffWall(doc, node, registry))
+    outOfScale(doc, leaves).forEach(keep)
   }
-  return [...found.values()]
+  return unlessAccepted(doc, [...found.values()], all)
 }
 
 /**

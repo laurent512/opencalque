@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState, useEffect, type FunctionComponent, type ReactNode } from 'react'
-import { BrickWall, Component, Files, Layers as LayersIcon, ListTree, Palette, RulerDimensionLine, SlidersHorizontal, Sparkles, X, type LucideIcon } from 'lucide-react'
+import { BrickWall, Component, Files, Layers as LayersIcon, ListTree, Palette, RulerDimensionLine, SlidersHorizontal, Sparkles, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { DockviewReact, getPanelData, themeLight, type DockviewApi, type DockviewGroupPanel, type DockviewPanelApi, type DockviewReadyEvent, type DockviewTheme, type DockviewWillShowOverlayLocationEvent, type IDockviewHeaderActionsProps, type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
-import { PANELS, registerDock, useDock, type PanelId } from './dock'
+import { ON_DEMAND, PANELS, registerDock, useDock, type PanelId } from './dock'
 import { Guard } from './Guard'
 import { t } from './i18n'
 import { PanelHeadSlot, useHeadSlots } from './panelHead'
@@ -13,6 +13,7 @@ import { AssistantPanel } from './panels/AssistantPanel'
 import { Colors, Components, Layers, Objects, Pages } from './panels/LeftPanel'
 import { Materials } from './panels/MaterialsPanel'
 import { DimensionStyles } from './panels/DimensionStylesPanel'
+import { ProblemsPanel } from './panels/ProblemsPanel'
 import { Properties } from './panels/properties/Properties'
 import { Stage } from './Stage'
 
@@ -60,6 +61,7 @@ const ICONS: Record<PanelId, LucideIcon> = {
   dimensionStyles: RulerDimensionLine,
   properties: SlidersHorizontal,
   assistant: Sparkles,
+  problems: TriangleAlert,
 }
 
 /**
@@ -171,12 +173,13 @@ const COMPONENTS: Record<PanelId | typeof CANVAS, FunctionComponent<IDockviewPan
   dimensionStyles: framed('dimensionStyles', DimensionStyles),
   properties: framed('properties', Properties),
   assistant: framed('assistant', AssistantPanel, false),
+  problems: framed('problems', ProblemsPanel),
 }
 
 /** Where a panel goes when it is opened and its usual neighbours are closed too. */
-const SIDE: Record<PanelId, 'left' | 'right'> = { pages: 'left', layers: 'left', components: 'left', objects: 'left', colors: 'left', materials: 'left', dimensionStyles: 'left', properties: 'right', assistant: 'right' }
+const SIDE: Record<PanelId, 'left' | 'right'> = { pages: 'left', layers: 'left', components: 'left', objects: 'left', colors: 'left', materials: 'left', dimensionStyles: 'left', properties: 'right', assistant: 'right', problems: 'right' }
 /** The panel each one shares a rail with by default. */
-const PARTNER: Partial<Record<PanelId, PanelId>> = { pages: 'layers', layers: 'pages', components: 'layers', colors: 'layers', materials: 'layers', dimensionStyles: 'layers', properties: 'assistant', assistant: 'properties' }
+const PARTNER: Partial<Record<PanelId, PanelId>> = { pages: 'layers', layers: 'pages', components: 'layers', colors: 'layers', materials: 'layers', dimensionStyles: 'layers', properties: 'assistant', assistant: 'properties', problems: 'properties' }
 /** The panel each one stands under, alone, by default. */
 const BELOW: Partial<Record<PanelId, PanelId>> = { objects: 'layers' }
 
@@ -818,7 +821,7 @@ export function Layout() {
     try {
       const known: string[] = JSON.parse(localStorage.getItem(KNOWN_KEY) ?? 'null') ?? (localStorage.getItem(STORAGE_KEY) ? ['pages', 'layers', 'objects', 'properties', 'assistant'] : Object.keys(PANELS))
       for (const id of Object.keys(PANELS) as PanelId[]) {
-        if (known.includes(id) || api.getPanel(id)) continue
+        if (known.includes(id) || ON_DEMAND.has(id) || api.getPanel(id)) continue
         const front = PARTNER[id] && api.getPanel(PARTNER[id])
         show(id)
         front?.api.setActive()

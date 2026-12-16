@@ -18,9 +18,16 @@ export const PANELS = {
   dimensionStyles: msg('Dimension styles'),
   properties: msg('Properties'),
   assistant: msg('Assistant'),
+  problems: msg('Problems'),
 } as const
 
 export type PanelId = keyof typeof PANELS
+
+/**
+ * The panels opened only when asked for (Problems, by File › Check the drawing or the note in the
+ * menu bar): neither in the first arrangement nor opened by themselves once added to the app.
+ */
+export const ON_DEMAND: ReadonlySet<PanelId> = new Set(['problems'])
 
 /**
  * Which panels are currently open, for menus and buttons that reflect it, and which of them are

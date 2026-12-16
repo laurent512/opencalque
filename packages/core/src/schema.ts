@@ -118,6 +118,9 @@ export const ModifierSchema = z
   )
 export type Modifier = z.infer<typeof ModifierSchema>
 
+/** How many kinds of problem a node may accept (`accepted`): there are about a dozen. */
+export const MOST_ACCEPTED = 32
+
 const base = {
   id: Id,
   name: z.string().optional(),
@@ -134,6 +137,13 @@ const base = {
     .optional()
     .describe('Modifiers applied to what this node draws, one after the other in this order. On a group or an instance they apply to everything it holds.'),
   meta: z.record(z.string(), z.unknown()).optional().describe('Free-form data for extensions and tools.'),
+  accepted: z
+    .array(z.string())
+    .max(MOST_ACCEPTED)
+    .optional()
+    .describe(
+      "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
+    ),
 }
 
 const rotation = z.number().optional().describe('Degrees, clockwise on screen.')

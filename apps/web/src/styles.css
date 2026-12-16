@@ -8724,3 +8724,77 @@ body.carrying * {
 :is(button, a, summary, select, canvas, [role], [tabindex], .select, input:is([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='button'], [type='submit'])):focus-visible {
   outline: none !important;
 }
+
+/* A height typed in the wrong unit, at the end of the menu bar (`ProblemsNote`): opens the Problems panel. */
+.menubar-problems {
+  flex: none;
+  color: var(--danger-text);
+}
+
+/* Problems: what the drawing can tell is wrong with it, plan by plan (`ProblemsPanel`). */
+.problems-place {
+  margin: 10px 16px 2px var(--inset);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.problem-row {
+  display: flex;
+  align-items: flex-start;
+  padding-right: 8px;
+}
+
+.problem-row:hover {
+  background: var(--hover);
+}
+
+.problem-row .icon-button {
+  flex: none;
+}
+
+.problem-go {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+  padding: 5px 8px 5px var(--inset);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.problem-go svg {
+  flex: none;
+  position: relative;
+  top: 2px;
+  color: var(--danger-text);
+}
+
+/* What the person said is meant, folded at the end: faint, its mark grey. */
+.problems-ignored .problem-go {
+  color: var(--muted);
+}
+
+.problems-ignored .problem-go svg {
+  color: var(--faint);
+}
+
+.problems-fold {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin: 12px 16px 2px var(--inset);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}

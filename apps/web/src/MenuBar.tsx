@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronRight, Download, RotateCw } from 'lucide-react'
+import { Check, ChevronRight, Download, RotateCw, TriangleAlert } from 'lucide-react'
 import { allCommands, execute, executeById, formatKey, keysOf, useCommands, type Command } from './commands'
-import { msg, t } from './i18n'
+import { msg, t, tn } from './i18n'
 import { autosaves } from './autosave'
 import { usePrefs } from './prefs'
 import { apply, isDirty, useStore } from './store'
@@ -11,6 +11,8 @@ import { Logo } from './Welcome'
 import { useWindows } from './windows'
 import { SNAP_COMMANDS, SnapList } from './SnapMenu'
 import { platform } from './platform'
+import { showPanel } from './dock'
+import { useProblems } from './problems'
 
 /**
  * A menu inside a menu: its title, and what lists what it holds (its lines switch things on and
@@ -27,7 +29,7 @@ export interface Submenu {
  * category (used for the lists that depend on the drawing and on extensions), or a submenu.
  */
 export const MENUS: [string, (string | null | Submenu)[]][] = [
-  [msg('File'), ['file.new', 'file.open', 'file.save', 'file.saveAs', 'file.autosave', 'file.backups', null, 'file.import', 'file.export', null, 'file.drawingSettings', 'tool.calibrate']],
+  [msg('File'), ['file.new', 'file.open', 'file.save', 'file.saveAs', 'file.autosave', 'file.backups', null, 'file.import', 'file.export', null, 'file.drawingSettings', 'file.check', 'tool.calibrate']],
   [msg('Edit'), ['edit.undo', 'edit.redo', null, 'edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.sendToPage', 'edit.delete', null, 'edit.selectAll', 'edit.selectSimilar', 'edit.selectSameType', 'edit.selectSameLayer', 'edit.selectSameMaterial', 'edit.deselect']],
   // What is done to the selection as an object, as against editing in general: arranging, transforming, modifying.
   // Not the stacking order, in the toolbar's Arrange list (and the right-click menu, and [ ]), nor
@@ -66,6 +68,23 @@ function UpdateNote() {
     )
   }
   return null
+}
+
+/**
+ * Heights that look typed in the wrong unit (`checkScale`), said at the end of the menu bar whatever
+ * is open, as a note to open when one wants, never a window or a toast (the owner's choice): the
+ * Problems panel, where each is shown. Only those: what a plan half drawn has (a room not closed
+ * yet) waits for File › Check the drawing.
+ */
+function ProblemsNote() {
+  const problems = useProblems(false)
+  if (!problems || problems.length === 0) return null
+  return (
+    <button className="menubar-item menubar-problems" title={t('Show what looks wrong in the drawing')} onClick={() => showPanel('problems')}>
+      <TriangleAlert size={13} />
+      {tn(problems.length, 'A height looks wrong', '{n} heights look wrong')}
+    </button>
+  )
 }
 
 export type Item = Command | Submenu | null
@@ -179,6 +198,7 @@ export function MenuBar() {
         {dirty && <span className="faint" title={autosaves(file) ? t('Saving…') : t('Unsaved changes')}>●</span>}
         {!dirty && autosaves(file) && <span className="faint menubar-saved">{t('Saved')}</span>}
       </div>
+      <ProblemsNote />
       <UpdateNote />
     </header>
   )
