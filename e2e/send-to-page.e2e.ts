@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { canvas, choose, drawing, failOnErrors, openEditor, pickIn, recordSaves, startWith } from './support'
+import { canvas, choose, drawing, failOnErrors, objectRows, openEditor, pickIn, recordSaves, startWith } from './support'
 
 /*
  * Send to page: the selection moved or copied to another page, or to a new one, at the same place,
@@ -77,4 +77,33 @@ test('the selection is moved to another page, then copied to a new one, at the s
   await page.keyboard.press('Control+z')
   doc = await saved(page)
   expect(Object.values(doc.nodes as Record<string, any>).filter((node) => node.type === 'page')).toHaveLength(2)
+})
+
+test('on a page with levels, the right-click menu offers it, and the selection goes to another level', async ({ page }) => {
+  const onLevel = (id: string, order: string, parent: string, a: [number, number], b: [number, number]) => ({ ...wall(id, order, a, b), parent })
+  const house = drawing(
+    {
+      l0: { id: 'l0', type: 'level', parent: 'page_1', order: 'a0', name: 'Level 0', height: 2700 },
+      l1: { id: 'l1', type: 'level', parent: 'page_1', order: 'a1', name: 'Level 1', height: 2700 },
+      g1: onLevel('g1', 'a0', 'l0', [0, 0], [4000, 0]),
+      g2: onLevel('g2', 'a1', 'l0', [4000, 0], [4000, 3000]),
+    },
+    { version: 17 },
+  )
+  await recordSaves(page)
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house)
+  await page.keyboard.press('Shift+1')
+  await canvas(page).click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press('Control+a')
+  await objectRows(page).first().click({ button: 'right' })
+  await page.locator('.context-menu').getByText('Send to page…').click()
+  const window = page.getByRole('dialog', { name: 'Send to page' })
+  await expect(window.getByLabel('To page')).toHaveText('Page 1 › Level 1')
+  await window.getByRole('radio', { name: 'Take it off this page' }).click()
+  await window.getByRole('button', { name: 'Move', exact: true }).click()
+  const doc = await saved(page)
+  expect(wallsOn(doc, 'l0')).toHaveLength(0)
+  expect(wallsOn(doc, 'l1').length).toBeGreaterThan(0)
 })

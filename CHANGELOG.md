@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Fixed
+- Send to page is offered again on a page that has levels: its entry was missing from the right-click menu, the Edit menu and Ctrl+Shift+M while a level was shown.
+
 ## 2.21.0 — 2026-12-15
 
 ### New

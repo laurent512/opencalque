@@ -528,10 +528,11 @@ export const moveViewToPage = (pageId: string) =>
     zoomToFit()
   })
 
-/** Whether the selection can be sent to another page: something selected on a page, not inside a component or a view. */
+/** Whether the selection can be sent to another page: something selected on a page or a level of one, not inside a component or a view. */
 export function canSendToPage(): boolean {
   const { doc, scope, selection } = get()
-  return selection.length > 0 && rootOf(doc, scope)?.type === 'page' && doc.nodes[scope]?.type !== 'elevation' && selection.every((id) => doc.nodes[id]?.parent === scope)
+  const root = rootOf(doc, scope)?.type
+  return selection.length > 0 && (root === 'page' || root === 'level') && doc.nodes[scope]?.type !== 'elevation' && selection.every((id) => doc.nodes[id]?.parent === scope)
 }
 
 /**
