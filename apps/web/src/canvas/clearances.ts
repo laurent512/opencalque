@@ -9,7 +9,7 @@ import type { View } from '../view'
 /*
  * Temporary dimensions: how far the one object selected stands from the walls around it (the core's
  * `clearances`), drawn while it is selected and nothing is being dragged, each with its length in a
- * box that a click opens to type another (`ClearanceEditor`). Only those that say something are
+ * box that a click opens, where it is, to type another (`ClearanceEditor`). Only those that say something are
  * shown, where they can be read (`shownClearances`).
  */
 
@@ -67,11 +67,13 @@ export function clearanceLabel(clearance: Clearance, view: View, at?: Vec2): Scr
  * fit in the middle of its line goes past the wall it reaches, then beside its line; one that fits
  * nowhere is left out, line and all.
  */
-export function shownClearances(node: Node, list: Clearance[], view: View, avoid: ScreenBox[], kinds: Registry = registry): { from: Vec2; to: Vec2; label: ScreenBox & { text: string } }[] {
+export function shownClearances(node: Node, list: Clearance[], view: View, avoid: ScreenBox[], kinds: Registry = registry): { from: Vec2; to: Vec2; index: number; at: Vec2; label: ScreenBox & { text: string } }[] {
   const opening = node.type === 'parametric' && !!kinds.parametric.get(node.kind)?.opening
-  const near = node.type === 'wall' || opening ? list : list.filter((clearance) => clearance.length <= FAR)
+  const near = node.type === 'wall' || opening ? () => true : (clearance: Clearance) => clearance.length <= FAR
   const taken = [...avoid]
-  return near.flatMap((clearance) => {
+  // Each keeps its place in `list` (`index`), which is how the one clicked is opened: those left out would shift it.
+  return list.flatMap((clearance, index) => {
+    if (!near(clearance)) return []
     const { from, to } = clearance
     const length = Math.hypot(to.x - from.x, to.y - from.y) || 1
     const along = { x: (to.x - from.x) / length, y: (to.y - from.y) / length }
@@ -82,9 +84,10 @@ export function shownClearances(node: Node, list: Clearance[], view: View, avoid
     const past = { x: to.x + (along.x * reach) / view.zoom, y: to.y + (along.y * reach) / view.zoom }
     const side = (Math.abs(along.y) * box.width + Math.abs(along.x) * box.height) / 2 + GAP * 2
     const beside = [1, -1].map((sign) => ({ x: middle.x - (along.y * side * sign) / view.zoom, y: middle.y + (along.x * side * sign) / view.zoom }))
-    const label = [middle, past, ...beside].map((at) => clearanceLabel(clearance, view, at)).find((place) => !taken.some((other) => overlaps(place, other)))
-    if (!label) return []
+    const at = [middle, past, ...beside].find((spot) => !taken.some((other) => overlaps(clearanceLabel(clearance, view, spot), other)))
+    if (!at) return []
+    const label = clearanceLabel(clearance, view, at)
     taken.push(label)
-    return [{ from, to, label }]
+    return [{ from, to, index, at, label }]
   })
 }

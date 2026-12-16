@@ -26,6 +26,12 @@ describe('temporary dimensions shown', () => {
     expect(shownClearances(placed('test.door'), list, view, [], kinds)).toHaveLength(2)
   })
 
+  it('keep the place of each in the whole list, so that a click opens the one clicked when some are left out', () => {
+    // The far one comes first, as the left side of a box does: the one shown is the second of the list.
+    const list = [across(0, FAR + 900), across(0, 600)]
+    expect(shownClearances(placed('test.socket'), list, view, [], kinds).map(({ index, label }) => [index, label.text])).toEqual([[1, '0.6 m']])
+  })
+
   it('write a length where it covers neither the object nor its sizes, or not at all', () => {
     // 60 mm is 6 pixels: written in its middle, it would cover the object it starts from.
     const object: ScreenBox = { x: -50, y: 80, width: 50, height: 40 }

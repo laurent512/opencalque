@@ -73,8 +73,8 @@ export interface Canvas {
   frame: BoxFrame | null
   /** The box around one selected object that turns but has no frame (a text, a picture, a compass). */
   ownBox: ResizeFrame | null
-  /** Where the lengths of the temporary dimensions are written on screen, in their order, for a click to open one. */
-  clearanceLabels: { x: number; y: number; width: number; height: number }[]
+  /** Where the lengths of the temporary dimensions shown are written on screen, each with its place in the whole list (`index`) and its middle in the drawing (`at`), for a click to open one. */
+  clearanceLabels: { x: number; y: number; width: number; height: number; index: number; at: Vec2 }[]
   /** The pointer shown over a grip, so it says what dragging there does. */
   gripCursor: string | null
   /**

@@ -774,6 +774,26 @@ test('moves a wall by typing its distance to the wall it faces into a temporary 
   expect((await saved(page)).find((n) => n.type === 'wall' && n.a.y === 0 && n.a.x < 3000)).toMatchObject({ a: { x: 800, y: 0 }, b: { x: 800, y: 4000 } })
 })
 
+test('opens the temporary dimension clicked, where it is written, when one across the room is left out', async ({ page }) => {
+  const at = await blank(page)
+  // Walls 4.2 m apart, a table between them: 2.2 m from the left one (too far to be shown), 1.4 m from the right one.
+  await drawWall(page, [320, 220], [320, 620])
+  await drawWall(page, [740, 220], [740, 620])
+  await page.keyboard.press('r')
+  await click(page, at(2300, 1500))
+  await click(page, at(2700, 2100))
+  await page.keyboard.press('v')
+  await click(page, at(2300, 1800))
+  await click(page, at(3400, 1800))
+  const field = page.locator('.clearance-editor')
+  await expect(field).toHaveValue('1400')
+  // Over the length clicked, on the right of the table, not halfway to the left wall.
+  expect((await field.boundingBox())!.x).toBeGreaterThan(at(2700, 0).x)
+  await field.fill('1200')
+  await field.press('Enter')
+  expect((await saved(page)).find((n) => n.type === 'rect')).toMatchObject({ x: 2500, y: 1500, width: 400, height: 600 })
+})
+
 test('turns the selection a quarter about a point with the rotate tool', async ({ page }) => {
   const at = await blank(page)
   await page.keyboard.press('r')

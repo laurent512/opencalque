@@ -16,6 +16,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ### Fixed
 - Send to page is offered again on a page that has levels: its entry was missing from the right-click menu, the Edit menu and Ctrl+Shift+M while a level was shown.
+- A click on the distance from a selected object to a wall opens that distance, over where it is written, and typing a length moves the object from that wall; it could open another one, across the room.
 
 ## 2.21.0 — 2026-12-15
 

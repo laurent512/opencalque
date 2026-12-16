@@ -357,7 +357,7 @@ export function CanvasView() {
     setGripCursor,
   }
   const c = runtime.current
-  Object.assign(c, { scene, snappable, titles, frames, handles, frame, ownBox, gripCursor, inViewGrips, clearanceLabels: clearanceLines?.map((line) => line.label) ?? [] })
+  Object.assign(c, { scene, snappable, titles, frames, handles, frame, ownBox, gripCursor, inViewGrips, clearanceLabels: clearanceLines?.map(({ label, index, at }) => ({ ...label, index, at })) ?? [] })
 
   // Switching tool or container abandons whatever was in progress.
   useEffect(() => {

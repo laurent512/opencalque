@@ -118,9 +118,11 @@ export const selectDown: Press = (c, e, at, world) => {
   const s = get()
   const { frame, ownBox } = c
   // A click on the length of a temporary dimension opens it, to type another (`ClearanceEditor`).
+  // Opened where it is written, and by its place in the whole list: some are not shown.
   const measuring = clearanceAt(c, at)
   if (measuring !== null) {
-    useStore.setState({ measuring })
+    const { index, at: written } = c.clearanceLabels[measuring]
+    useStore.setState({ measuring: { index, at: written } })
     return
   }
   // A click on a flip control of the selected door or window turns it over (`flipArrows`).

@@ -216,8 +216,12 @@ interface Interaction {
    */
   /** The node whose words are being typed in place; for a grid line, which of its bubbles (`gridlineBubbles`). */
   editingText: { id: string; create?: NodeInput; bubble?: number } | null
-  /** Which of the temporary dimensions of the one selected object (`clearances`) is being typed, by its place in their list. */
-  measuring: number | null
+  /**
+   * Which of the temporary dimensions of the one selected object (`clearances`) is being typed, by
+   * its place in their whole list (some are not shown), and where its length was written, in the
+   * drawing's coordinates, for the field to open there.
+   */
+  measuring: { index: number; at: Vec2 } | null
   /**
    * Which part of the view selected was picked: its line or eye on the plan (`line`), or its
    * picture (`view`). Properties opens on that part's settings. Any other selecting forgets it.

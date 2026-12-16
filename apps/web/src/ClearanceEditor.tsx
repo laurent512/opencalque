@@ -16,7 +16,7 @@ export function ClearanceEditor() {
   const view = useStore((s) => s.view)
   const measured = useClearances()
   const field = useRef<HTMLInputElement>(null)
-  const clearance = measuring === null ? undefined : measured?.list[measuring]
+  const clearance = measuring === null ? undefined : measured?.list[measuring.index]
   // Focused once the click that opened it has finished: focusing during it is undone when the
   // browser moves focus to what was clicked, which would close it at once.
   useEffect(() => {
@@ -26,8 +26,9 @@ export function ClearanceEditor() {
     })
     return () => clearTimeout(timer)
   }, [clearance !== undefined, measuring])
-  if (!measured || !clearance) return null
-  const label = clearanceLabel(clearance, view)
+  if (!measured || !clearance || !measuring) return null
+  // Over the length clicked, where it was written: beside its line or past its wall when its middle had no room.
+  const label = clearanceLabel(clearance, view, measuring.at)
   const close = () => useStore.setState({ measuring: null })
   const commit = (text: string) => {
     const length = parseLength(text)
@@ -42,7 +43,7 @@ export function ClearanceEditor() {
       aria-label={t('Distance to the wall')}
       style={{ left: label.x - 8, top: label.y - 2, width: label.width + 16 }}
       defaultValue={formatNumber(clearance.length)}
-      key={`${measuring}:${clearance.length}`}
+      key={`${measuring.index}:${clearance.length}`}
       onKeyDown={(e) => {
         // Its keys are its own: Delete or an arrow must not act on the drawing meanwhile.
         e.stopPropagation()

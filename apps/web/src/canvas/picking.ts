@@ -103,7 +103,7 @@ export function inViewSplitAt(c: Canvas, at: Vec2): { view: NodeOf<'elevation'>;
   return best && { view: best.view, item: best.item, index: best.index, y: best.y }
 }
 
-/** Which temporary dimension's length is written under a point of the canvas, by its place in their list. */
+/** Which temporary dimension's length is written under a point of the canvas, by its place among those shown (`clearanceLabels`). */
 export function clearanceAt(c: Canvas, at: Vec2): number | null {
   const index = c.clearanceLabels.findIndex((box) => at.x >= box.x && at.x <= box.x + box.width && at.y >= box.y && at.y <= box.y + box.height)
   return index < 0 ? null : index
