@@ -46,7 +46,7 @@ export function PresetChoice(props: { current: PresetValues; pick: (preset: Pres
   return (
     <>
       <div className="field">
-        <span>{t('Saved')}</span>
+        <span>{t('Presets')}</span>
         <div className="preset-row">
           {list}
           {held && (
@@ -63,7 +63,7 @@ export function PresetChoice(props: { current: PresetValues; pick: (preset: Pres
           save()
         }}
       >
-        <span>{t('Save as')}</span>
+        <span>{t('New preset')}</span>
         <div className="preset-row">
           <input aria-label={t('Name of the settings to save')} value={name} placeholder={props.suggested} onChange={(e) => setName(e.target.value)} />
           <button className="text-button" type="submit">
@@ -71,7 +71,7 @@ export function PresetChoice(props: { current: PresetValues; pick: (preset: Pres
           </button>
         </div>
       </form>
-      <p className="hint">{t('Saved with the drawing, to pick before drawing. What is drawn with them does not stay linked to them: changing it changes nothing else.')}</p>
+      <p className="hint">{t('Tool settings kept in this drawing, to pick again later.')}</p>
     </>
   )
 }
@@ -124,7 +124,7 @@ export function PlacingOpening({ kind }: { kind: ParametricKind }) {
         update={update}
         extras={[
           {
-            title: msg('Saved settings'),
+            title: msg('Presets'),
             before: <PresetChoice current={{ of: kind.kind, props }} suggested={typeof width === 'number' ? `${t(kind.label)} ${formatLength(width)}` : t(kind.label)} pick={(preset) => setPlacingProps({ ...preset.props })} />,
           },
         ]}

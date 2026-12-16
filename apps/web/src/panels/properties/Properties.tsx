@@ -493,8 +493,7 @@ export function Properties() {
               <WallToolMaterial />
             </div>
             <WallToolPresets />
-            <p className="hint">{t('Type a length in the bar above the tools to draw a wall of that exact length.')}</p>
-            <p className="hint">{t('Click each corner in turn. Double-click the last corner to close the walls back to the first one, or press Esc to stop.')}</p>
+            <p className="hint">{t('Click each corner. Double-click to close the walls, Esc to stop. Type a length for an exact wall.')}</p>
           </Section>
         ) : tool === 'measure' ? (
           <Section title={t('Measure tool')}>
