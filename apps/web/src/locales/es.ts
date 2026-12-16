@@ -1839,7 +1839,6 @@ export const es: Record<string, string> = {
   "Visibility": "Visibilidad",
   "What this view shows of the level it stands on: which elements, its ceilings and roofs, its plan laid on its floor.": "Lo que esta vista muestra de la planta en la que está: qué elementos, sus techos y cubiertas, su plano sobre el suelo.",
   "Which other levels of the building this view shows, solid or seen through, what they show of what they hold, and how far apart.": "Qué otras plantas del edificio muestra esta vista, opacas o transparentes, qué muestran de lo que contienen y a qué distancia.",
-  "Visibility of levels": "Visibilidad de las plantas",
   "This view is not of a level of a building.": "Esta vista no es de una planta de un edificio.",
   "Colour": "Color",
   "Greys": "Grises",

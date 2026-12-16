@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
 import {
+  applyEdit,
   applyOps,
   createDocument,
+  moveOps,
+  transformPrimitive,
   elevationPrimitives,
   FORMAT_VERSION,
   heightOf,
@@ -193,16 +196,40 @@ describe('levels raised', () => {
     expect(storeysOf(doc, 'page_1')).toEqual([{ id: 'page_1', base: 0 }])
   })
 
-  it('draws the faces of the level above in an elevation of the one below, higher up, as it draws its own', () => {
+  it('draws in an elevation the level it is on alone, and the level above, higher up, once its Visibility of other levels names it', () => {
     const doc = applyOps(house(), [
       // Looking north at the north wall, from inside the ground floor.
       { op: 'add_node', node: { type: 'elevation', id: 'v', parent: 'l0', a: { x: 0, y: 1000 }, b: { x: 5000, y: 1000 }, depth: 1500, x: 0, y: 10000 } as never },
     ])
     const view = doc.nodes.v as NodeOf<'elevation'>
     const highest = (d: Document) => Math.min(...elevationPrimitives(d.nodes.v as NodeOf<'elevation'>, d, registry).map((p) => primitiveBounds(p)?.minY ?? Infinity))
-    expect(highest(doc)).toBeCloseTo(view.y - 5000, 0)
-    const hiding = applyOps(doc, [{ op: 'update_node', id: 'v', patch: { modifiers: [{ type: 'levels', params: { levels: { l1: false } } }] } }])
-    expect(highest(hiding)).toBeCloseTo(view.y - 2500, 0)
+    expect(highest(doc)).toBeCloseTo(view.y - 2500, 0)
+    const levels = (set: Record<string, unknown>, enabled = true) => applyOps(doc, [{ op: 'update_node', id: 'v', patch: { modifiers: [{ type: 'levels', enabled, params: { levels: set } }] } }])
+    expect(highest(levels({ l1: true }))).toBeCloseTo(view.y - 5000, 0)
+    // Seen through in a 3D view, shown in an elevation; not named, false or the modifier off, not.
+    expect(highest(levels({ l1: 0.5 }))).toBeCloseTo(view.y - 5000, 0)
+    expect(highest(levels({ l1: false }))).toBeCloseTo(view.y - 2500, 0)
+    expect(highest(levels({ l1: true }, false))).toBeCloseTo(view.y - 2500, 0)
+  })
+
+  it('draws the line of the floor under the lowest level an elevation shows, not under the ground', () => {
+    // Looking north from inside the floor above, alone: nothing drawn under its own floor.
+    const doc = applyOps(house(), [{ op: 'add_node', node: { type: 'elevation', id: 'v', parent: 'l1', a: { x: 0, y: 1000 }, b: { x: 5000, y: 1000 }, depth: 1500, x: 0, y: 10000 } as never }])
+    const lowest = (d: Document) => Math.max(...elevationPrimitives(d.nodes.v as NodeOf<'elevation'>, d, registry).map((p) => primitiveBounds(p)?.maxY ?? -Infinity))
+    expect(lowest(doc)).toBeLessThanOrEqual(10000 + 50)
+    // The level under it shown: down to the ground, 2.5 m lower.
+    const both = applyOps(doc, [{ op: 'update_node', id: 'v', patch: { modifiers: [{ type: 'levels', params: { levels: { l0: true } } }] } }])
+    expect(lowest(both)).toBeGreaterThan(12500 - 50)
+  })
+
+  it('leaves an elevation as it was when its level is moved with it, the other levels staying where they are', () => {
+    // The owner's report: the plan of the lower floor and its elevation moved together, on a sheet, and the elevation changed as they went.
+    const doc = applyOps(house(), [{ op: 'add_node', node: { type: 'elevation', id: 'v', parent: 'l0', a: { x: 0, y: 1000 }, b: { x: 5000, y: 1000 }, depth: 1500, x: 0, y: 10000 } as never }])
+    const d = { x: 1000, y: 500 }
+    const ops = childrenOf(doc, 'l0').flatMap((node) => moveOps(doc, node, d))
+    const moved = applyEdit(doc, ops, registry).doc
+    const drawn = (x: Document) => JSON.stringify(elevationPrimitives(x.nodes.v as NodeOf<'elevation'>, x, registry).map((p) => transformPrimitive(p, { x: -(x.nodes.v as NodeOf<'elevation'>).x, y: -(x.nodes.v as NodeOf<'elevation'>).y })), (_, v) => (typeof v === 'number' ? Math.round(v) : v))
+    expect(drawn(moved)).toBe(drawn(doc))
   })
 })
 

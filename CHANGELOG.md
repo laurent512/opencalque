@@ -13,10 +13,12 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 ### Improved
 - Each page is shown where you left it: going back to a page brings back the place and zoom it was looked at, and a page not seen yet opens with all it holds in view. The levels of a building share one view, so going up or down a floor stays over the same spot.
 - A group selected shows where it is and how large in Properties: X and Y of its top left corner, W and H. Type an X or a Y to move everything in it there, or a W or an H to stretch it. Several objects selected together show their X and Y too.
+- An elevation or a section of a building shows the level it is on alone, as a 3D view does, so that a floor's plan moved with its elevations leaves them as they were. Its Visibility of other levels shows the others: added, it shows the whole building, and each level's eye in it hides that level or shows it again. Elevations already drawn on a building show their own level only until it is added.
 
 ### Fixed
 - Send to page is offered again on a page that has levels: its entry was missing from the right-click menu, the Edit menu and Ctrl+Shift+M while a level was shown.
 - A click on the distance from a selected object to a wall opens that distance, over where it is written, and typing a length moves the object from that wall; it could open another one, across the room.
+- An elevation no longer swaps which of two things as far away is drawn over the other when the plan is moved.
 
 ## 2.21.0 — 2026-12-15
 

@@ -1839,7 +1839,6 @@ export const ko: Record<string, string> = {
   "Visibility": "표시",
   "What this view shows of the level it stands on: which elements, its ceilings and roofs, its plan laid on its floor.": "이 뷰가 서 있는 층에서 보여 주는 것: 어떤 요소, 천장과 지붕, 바닥에 놓인 평면도.",
   "Which other levels of the building this view shows, solid or seen through, what they show of what they hold, and how far apart.": "이 뷰가 건물의 다른 어느 층을 불투명하게 또는 비쳐 보이게 보여 주는지, 각 층의 무엇을 보여 주는지, 얼마나 떨어뜨리는지.",
-  "Visibility of levels": "층 표시",
   "This view is not of a level of a building.": "이 뷰는 건물의 한 층의 뷰가 아닙니다.",
   "Colour": "컬러",
   "Greys": "회색조",

@@ -1,5 +1,5 @@
 import { count, span } from './perf'
-import { isPlan, isVisible, leavesOf, onlyHowSeen, rootOf, storeysOf } from './document'
+import { isPlan, isVisible, leavesOf, levelsOn, onlyHowSeen, pageOf, rootOf, storeysOf } from './document'
 import { add, applyTransform, boundsOfPoints, convexHull, dist, norm, perp, pointInPolygon, scale, sub, unionBounds, type Bounds, type Vec2 } from './geometry'
 import type { Op } from './ops'
 import { primitiveBounds, transformPrimitive, type PathPrim, type Primitive } from './primitives'
@@ -978,10 +978,13 @@ function paintOrder(layers: Layer[]): Layer[] {
   }
   const order: Layer[] = []
   const done = new Array<boolean>(n).fill(false)
+  // Two as far away keep the order they came in: compared exactly, the rounding of where the plan is
+  // decided it, and the plan moved with its view drew it otherwise.
+  const further = (i: number, than: number) => than < 0 || middle[i] > middle[than] + 1e-6
   for (let k = 0; k < n; k++) {
     let next = -1
-    for (let i = 0; i < n; i++) if (!done[i] && waiting[i] === 0 && (next < 0 || middle[i] > middle[next])) next = i
-    if (next < 0) for (let i = 0; i < n; i++) if (!done[i] && (next < 0 || middle[i] > middle[next])) next = i
+    for (let i = 0; i < n; i++) if (!done[i] && waiting[i] === 0 && further(i, next)) next = i
+    if (next < 0) for (let i = 0; i < n; i++) if (!done[i] && further(i, next)) next = i
     done[next] = true
     order.push(layers[next])
     for (const near of behind[next]) waiting[near]--
@@ -1101,6 +1104,19 @@ function drawnBox(node: Node, doc: Document, registry: Registry): Bounds | null 
   return box
 }
 
+/**
+ * The plans a view draws, each at its floor over the floor of `plan` (`storeysOf`): `plan`, the one
+ * its line is on, and of the other levels of its building only those its Visibility of other levels
+ * names (`viewLevels`).
+ */
+function storeysSeen(doc: Document, view: Elevation, plan: string): { id: string; base: number }[] {
+  const page = pageOf(doc, plan)
+  const levels = page?.type === 'page' ? levelsOn(doc, page.id) : []
+  if (levels.length === 0) return storeysOf(doc, plan)
+  const shown = viewLevels(view)
+  return storeysOf(doc, plan, Object.fromEntries(levels.filter((level) => level.id !== plan && !shown.has(level.id)).map((level) => [level.id, false])))
+}
+
 function unchangedFor(before: Document, after: Document, view: Elevation, registry: Registry): boolean {
   if (before === after) return true
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
@@ -1108,7 +1124,7 @@ function unchangedFor(before: Document, after: Document, view: Elevation, regist
   }
   const looked = lookedAt(after, view)
   // The plans it draws: its own, and on a page that has levels the others it shows.
-  const plans = new Set(looked ? [...storeysOf(before, looked, viewLevels(view)), ...storeysOf(after, looked, viewLevels(view))].map(({ id }) => id) : [])
+  const plans = new Set(looked ? [...storeysSeen(before, view, looked), ...storeysSeen(after, view, looked)].map(({ id }) => id) : [])
   const seen = boundsOfPoints(seenArea(view))
   if (!seen) return false
   const near = (box: Bounds) => box.minX <= seen.maxX && box.maxX >= seen.minX && box.minY <= seen.maxY && box.maxY >= seen.minY
@@ -1207,11 +1223,13 @@ export function elevationWallSideOps(view: Elevation, doc: Document, seen: Eleva
 function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): Laid {
   const line = lineOf(doc, view)
   if (!line) return { prims: [], items: [], faces: [], length: 0 }
-  // On a page that has levels, every level the view shows, each at its floor over the view's own;
+  // On a page that has levels, the level it is on and the others it names (`storeysSeen`), each at its floor over its own;
   // what is on the others is drawn, but only what is on its own level is picked and dragged in it.
-  const storeys = line.parent ? storeysOf(doc, line.parent, viewLevels(view)) : []
+  const storeys = line.parent ? storeysSeen(doc, view, line.parent) : []
   if (storeys.length <= 1) return layoutOfPlan(view, doc, registry, storeys[0]?.id ?? line.parent, 0, true)
-  const laid = storeys.map(({ id, base }, i) => ({ id, laid: layoutOfPlan(view, doc, registry, id, base, i === 0) }))
+  // The line of the floor under the lowest level drawn, not under the building's ground when the levels below are left out.
+  const lowest = storeys[doc.nodes[storeys[0].id]?.type === 'page' ? 1 : 0].id
+  const laid = storeys.map(({ id, base }) => ({ id, laid: layoutOfPlan(view, doc, registry, id, base, id === lowest) }))
   const own = laid.find(({ id }) => id === line.parent)?.laid
   return {
     prims: laid.flatMap(({ laid }) => laid.prims),

@@ -203,11 +203,13 @@ describe('a view’s Visibility modifiers', () => {
     expect(levelsShown({ modifiers: [{ type: 'level', params: { plans: true } }] })).toEqual({ ...LEVEL_ALONE, own: { shows: null, ceilings: true, plans: true } })
   })
 
-  it('keeps what a file gives within bounds; an elevation hides a level seen through at 0 as one left out', () => {
+  it('keeps what a file gives within bounds; an elevation shows a level named, seen through or solid, and no other', () => {
     const shown = levelsShown(both({ shows: 'all', ceilings: 'no' }, { levels: { a: -2, b: Number.NaN, c: 7 }, spread: 1e9 }))
     expect(shown.fades).toEqual({ c: 1 })
     expect([shown.own.shows, shown.own.ceilings, shown.spread]).toEqual([null, true, 1e5])
-    expect(viewLevels(view({ levels: { a: 0, b: 0.5, c: false } }))).toEqual({ a: false, c: false })
+    expect([...viewLevels(view({ levels: { a: 0, b: 0.5, c: false, d: true, e: 'x' } }))]).toEqual(['b', 'd'])
+    expect(viewLevels(view({ levels: { d: true } }, false)).size).toBe(0)
+    expect(viewLevels({}).size).toBe(0)
   })
 })
 

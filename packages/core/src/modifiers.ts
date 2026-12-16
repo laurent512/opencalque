@@ -170,9 +170,9 @@ export const layersModifier: ModifierKind = {
 
 /**
  * Which levels a view shows (the owner's choice, December 2026: in the list of modifiers, as layers
- * are, rather than as properties of the view): on a page that has levels, each level unless hidden
- * in the view (`params.levels`, by level id, false for one hidden), so that a 3D view can be looked
- * into with the roof or the floor above taken off. A 3D view, the other levels than the one it
+ * are, rather than as properties of the view): on a page that has levels, the other levels than
+ * the one the view is on, each named (`params.levels`, by level id, true for one shown), the others
+ * left out, in an elevation or a section (`viewLevels`) as in a 3D view. A 3D view, the other levels than the one it
  * stands on (`levelModifier`): each also seen through (a number, how opaque), what they show of what
  * they hold, their ceilings and roofs, their plans laid on their floors, and how far apart the levels
  * are spread (`levelsShown`). Like `layersModifier`, it changes nothing drawn: the view reads it.
@@ -220,14 +220,16 @@ export function viewLayers(view: Pick<Node, 'modifiers'>): Readonly<Record<strin
   return Object.keys(out).length > 0 ? out : undefined
 }
 
-/** The levels an elevation or a section hides (`levelsModifier`: false, or seen through at 0), each false by its id; undefined when it hides none. A 3D view shows only those it names (`levelsShown`). */
-export function viewLevels(view: Pick<Node, 'modifiers'>): Readonly<Record<string, boolean>> | undefined {
-  const modifier = view.modifiers?.find((m) => m.type === levelsModifier.type && m.enabled !== false)
-  const set = modifier?.params?.levels
-  if (!set || typeof set !== 'object') return undefined
-  const out: Record<string, boolean> = {}
-  for (const [id, shown] of Object.entries(set as Record<string, unknown>)) if (shown === false || shown === 0) out[id] = false
-  return Object.keys(out).length > 0 ? out : undefined
+/**
+ * The other levels an elevation or a section shows, by id: those its `levelsModifier`, switched on,
+ * names (true, or a number over 0, as a 3D view's are; it draws none seen through). None when it has
+ * none (the owner's choice, December 2026, as for a 3D view): a view shows the level it is on alone,
+ * so that a level's plan moved with its views leaves them as they were, and a level added later
+ * changes no view already drawn.
+ */
+export function viewLevels(view: Pick<Node, 'modifiers'>): ReadonlySet<string> {
+  const modifier = onOf(view, levelsModifier)
+  return new Set(modifier ? Object.keys(levelsShown({ modifiers: [modifier] }).fades) : [])
 }
 
 /** What a level of a 3D view shows (`levelsShown`): what it holds, by category (null: all), its ceilings and roofs, its plan laid on its floor. */

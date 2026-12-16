@@ -3,6 +3,8 @@ import { entryName, entryTarget, isModel, placementsOf } from '../entries'
 import {
   layersModifier,
   levelsModifier,
+  levelsOn,
+  pageOf,
   alikeTo,
   floorMaterialOf,
   wallMaterialOf,
@@ -139,16 +141,26 @@ export function addModifier(type: string): void {
   const { doc, scope, selection } = get()
   const kind = modifierKind(registry, type)
   // A view's layers or levels: one of each to a view, at the head of its list, every layer as on the plan
-  // and every level shown, whole, until set otherwise.
+  // until set otherwise. An elevation's or a section's levels, every other level of its building shown,
+  // which is what it is added for (it shows the level it is on alone without it); a 3D view's, none yet.
   if (kind?.views) {
     const views = selection.filter((id) => !doc.nodes[id]?.modifiers?.some((m) => m.type === type))
-    const params = type === levelsModifier.type ? { levels: {} } : type === layersModifier.type ? { layers: {} } : {}
-    // After those of a view already there, so that they read in the order they were added.
-    const placed = (list: Modifier[]) => {
-      const at = list.findIndex((m) => !modifierKind(registry, m.type)?.views)
-      return at < 0 ? [...list, { type, params }] : [...list.slice(0, at), { type, params }, ...list.slice(at)]
+    const paramsOf = (node: Node) => {
+      if (type === layersModifier.type) return { layers: {} }
+      if (type !== levelsModifier.type) return {}
+      const own = node.type === 'elevation' ? lookedAt(doc, node) : undefined
+      const page = own ? pageOf(doc, own) : undefined
+      const others = page?.type === 'page' ? levelsOn(doc, page.id).filter((level) => level.id !== own) : []
+      return { levels: Object.fromEntries(others.map((level) => [level.id, true])) }
     }
-    apply(views.map((id): Op => ({ op: 'update_node', id, patch: { modifiers: placed(doc.nodes[id].modifiers ?? []) } })))
+    // After those of a view already there, so that they read in the order they were added.
+    const placed = (node: Node) => {
+      const list = node.modifiers ?? []
+      const added = { type, params: paramsOf(node) }
+      const at = list.findIndex((m) => !modifierKind(registry, m.type)?.views)
+      return at < 0 ? [...list, added] : [...list.slice(0, at), added, ...list.slice(at)]
+    }
+    apply(views.map((id): Op => ({ op: 'update_node', id, patch: { modifiers: placed(doc.nodes[id]) } })))
     return
   }
   const box = sceneBounds(buildScene(doc, scope, registry).filter((item) => selection.includes(item.id)))

@@ -1839,7 +1839,6 @@ export const tr: Record<string, string> = {
   "Visibility": "Görünürlük",
   "What this view shows of the level it stands on: which elements, its ceilings and roofs, its plan laid on its floor.": "Bu görünümün durduğu kattan gösterdikleri: hangi öğeler, tavanları ve çatıları, zemine serilmiş planı.",
   "Which other levels of the building this view shows, solid or seen through, what they show of what they hold, and how far apart.": "Bu görünümün binanın diğer hangi katlarını dolu ya da saydam gösterdiği, içlerindekilerden neyi gösterdikleri ve ne kadar aralıklı.",
-  "Visibility of levels": "Katların görünürlüğü",
   "This view is not of a level of a building.": "Bu görünüm bir binanın bir katına ait değil.",
   "Colour": "Renkli",
   "Greys": "Gri tonlar",

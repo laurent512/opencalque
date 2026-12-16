@@ -1,4 +1,4 @@
-import { type Document, type Node, type NodeOf, layersOf, levelModifier, levelsModifier, levelsOn, lookedAt, modifierKind, modifierKinds, modifierParams, pageOf, resolveColor, type Modifier } from '@opencalque/core'
+import { type Document, type Node, type NodeOf, layersOf, levelModifier, levelsModifier, levelsOn, lookedAt, modifierKind, modifierKinds, modifierParams, pageOf, resolveColor, viewLevels, type Modifier } from '@opencalque/core'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, Eye, EyeOff, GripVertical, Trash2 } from 'lucide-react'
 import { addModifier } from '../../actions'
@@ -36,14 +36,12 @@ export const MODIFIER_TEXTS = [
   msg('Which other levels of the building this view shows, solid or seen through, what they show of what they hold, and how far apart.'),
 ]
 
-/** What a view on a page without levels calls what it shows of its plan; an elevation, of the levels it shows. */
+/** What a view on a page without levels calls what it shows of its plan. */
 const VISIBILITY = msg('Visibility')
-const LEVELS_SHOWN = msg('Visibility of levels')
 
-/** What a modifier is called on `node`: the Visibility of a 3D view of a plan with no levels has no other level to tell it from, an elevation no level it stands on. */
+/** What a modifier is called on `node`: the Visibility of a 3D view of a plan with no levels has no other level to tell it from. */
 function modifierLabel(doc: Document, node: Node, type: string, label: string): string {
   if (type === levelModifier.type && levelsSeen(doc, node).length === 0) return t(VISIBILITY)
-  if (type === levelsModifier.type && node.type === 'elevation') return t(LEVELS_SHOWN)
   return t(label)
 }
 
@@ -63,17 +61,23 @@ function levelsSeen(doc: Document, view: Node): NodeOf<'level'>[] {
   return page?.type === 'page' ? [...levelsOn(doc, page.id)].reverse() : []
 }
 
-/** The levels of a view (a Levels modifier), each with the eye of whether the view shows it; only those hidden are stored. */
+/**
+ * The other levels of an elevation or a section (its Visibility of other levels), each with the eye
+ * of whether the view shows it; only those shown are stored, true, as a 3D view names them
+ * (`viewLevels`): one not named, a level added later among them, is not shown.
+ */
 function ViewLevels({ node, modifier, change }: { node: Node; modifier: Modifier; change: (patch: Partial<Modifier>) => void }) {
   const doc = useStore((s) => s.doc)
   const set = (modifier.params?.levels ?? {}) as Record<string, unknown>
+  const shownOf = viewLevels({ modifiers: [{ ...modifier, enabled: true }] })
+  const own = lookedAt(doc, node)
   return (
     <div className="view-layers">
-      {levelsSeen(doc, node).map((level) => {
-        const shown = set[level.id] !== false
+      {levelsSeen(doc, node).filter((level) => level.id !== own).map((level) => {
+        const shown = shownOf.has(level.id)
         const toggle = () => {
           const { [level.id]: _, ...rest } = set
-          change({ params: { ...modifier.params, levels: shown ? { ...rest, [level.id]: false } : rest } })
+          change({ params: { ...modifier.params, levels: shown ? rest : { ...rest, [level.id]: true } } })
         }
         return (
           <div key={level.id} className={`field view-layer${shown ? '' : ' off'}`}>

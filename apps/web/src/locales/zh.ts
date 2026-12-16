@@ -1839,7 +1839,6 @@ export const zh: Record<string, string> = {
   "Visibility": "可见性",
   "What this view shows of the level it stands on: which elements, its ceilings and roofs, its plan laid on its floor.": "此视图显示其所在楼层的哪些内容：哪些元素、天花板和屋顶、铺在地面上的平面图。",
   "Which other levels of the building this view shows, solid or seen through, what they show of what they hold, and how far apart.": "此视图显示建筑的其他哪些楼层，实体还是透明，它们显示其中的哪些内容，以及分开多远。",
-  "Visibility of levels": "楼层的可见性",
   "This view is not of a level of a building.": "此视图不是建筑中某一楼层的视图。",
   "Colour": "彩色",
   "Greys": "灰度",

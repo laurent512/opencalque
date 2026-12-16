@@ -1839,7 +1839,6 @@ export const ja: Record<string, string> = {
   "Visibility": "表示",
   "What this view shows of the level it stands on: which elements, its ceilings and roofs, its plan laid on its floor.": "このビューが立つ階について表示するもの：どの要素か、天井と屋根、床に置いた平面図。",
   "Which other levels of the building this view shows, solid or seen through, what they show of what they hold, and how far apart.": "このビューが建物のほかのどの階を、不透明または透けて表示するか、各階の中の何を表示するか、そしてどれだけ離すか。",
-  "Visibility of levels": "階の表示",
   "This view is not of a level of a building.": "このビューは建物の階のビューではありません。",
   "Colour": "カラー",
   "Greys": "グレー",
