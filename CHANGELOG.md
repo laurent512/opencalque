@@ -6,7 +6,12 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ## Unreleased
 
+### New
+- Slabs: the Slab tool, beside Column, draws a floor by its corners, or under a room double-clicked, out to its walls, as thick as you like and at any height; it shows on the plan as a thin outline filled with its material where no room covers it, cut in its material in sections, as a band in elevations and as a solid in 3D, so that floors read between levels. A drawing with a slab opens only in this version or later.
+
 ### Improved
+- While a slab or a polyline is drawn, its next corner lines up with its first corner (and its latest ones) as soon as the pointer comes upright or level with it, so a rectangle closes square without Shift.
+- The length of a temporary dimension can be dragged with Alt, as any number field can: the object moves a millimetre per pixel (ten with Shift) as you drag, in one step to undo.
 - A problem put right no longer vanishes from the Problems panel: it turns green, then folds away and those under it slide up. One ignored folds away too.
 - The 2D / 3D switch shows the level you are on alone in 3D: the levels above and below are hidden until Display options › Visibility of other levels shows them. A building whose 3D was left showing the levels under the one shown opens this way too.
 

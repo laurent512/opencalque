@@ -453,7 +453,7 @@ export function CanvasView() {
         g.points.push(polyPoint(c, g, world, keys).p)
         g.since = performance.now()
         useStore.setState({ drawLocks: {}, axisLock: null })
-        preview([{ op: 'add_node', node: polyline(g.id, g.points, false) }])
+        preview([{ op: 'add_node', node: polyline(g.id, g.points, false, !!g.slab) }])
       }
       syncStep(c)
     }

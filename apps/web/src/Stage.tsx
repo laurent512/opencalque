@@ -287,6 +287,7 @@ function Hints() {
   const flips = useStore((s) => (s.tool === 'wall' ? s.wallJustify !== 'center' : canFlipSide()))
   // With the select tool, a preview in progress is an object being moved, reshaped, scaled or turned.
   const dragging = useStore((s) => s.tool === 'select' && s.base !== null && !s.editingText)
+  const clearanceDrag = useStore((s) => s.clearanceDrag)
   const walls = useStore((s) => s.selection.some((id) => s.doc.nodes[id]?.type === 'wall'))
   const face = useStore((s) => s.wallFace)
   const inside = useStore((s) => {
@@ -326,6 +327,8 @@ function Hints() {
         ? [['', t('Click the first of two points whose real distance you know')]]
         : [['', t('Click the second point')], ['Shift', t('keeps it level, upright or at 45°')]]
   }
+  // The length of a temporary dimension dragged with Alt, as a number field's is.
+  else if (clearanceDrag) hints = [['', t('A millimetre a pixel')], ['Shift', t('ten at a time')]]
   // Ctrl grows a wall both ways, as it resizes from the middle in office programs; Alt keeps its meaning.
   else if (face === 'drag') hints = [['', t('The other face stays where it is; joined walls stay joined')], [formatKey('Mod'), t('grows both sides, the middle staying put')], ['Alt', t('ignores the grid and snapping')]]
   else if (face === 'hover' && !dragging) hints = [['', t('Drag the face to make the wall thicker or thinner on this side')], [formatKey('Mod'), t('both sides at once')]]

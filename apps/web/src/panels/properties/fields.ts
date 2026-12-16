@@ -448,6 +448,8 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
     { path: 'open', label: msg('Open to the sky'), type: 'boolean', fallback: false, section: FLOOR, note: msg('A courtyard or a terrace: no ceiling over it, in 3D views and for the sun, which lights its floor. Every other space the walls close has one.') },
   ],
   divider: AB,
+  // Its outline is dragged by its corners; its material is chosen as a wall's is, under Appearance.
+  slab: [len('thickness', msg('Thickness')), { ...len('height', msg('Height'), 0), note: msg('How high its top is over the floor; 0 lays it under the floor, negative lowers it') }, stroke(LOOK)],
   // What it counts, and its columns, are set above (`TableSettings`); here, how it is written.
   // A view, in its two parts, each a section named as its row under the view in Structure (the
   // owner's choice): its representation, where it is drawn, at what scale (as dragged by its label

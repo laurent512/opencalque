@@ -774,6 +774,30 @@ test('moves a wall by typing its distance to the wall it faces into a temporary 
   expect((await saved(page)).find((n) => n.type === 'wall' && n.a.y === 0 && n.a.x < 3000)).toMatchObject({ a: { x: 800, y: 0 }, b: { x: 800, y: 4000 } })
 })
 
+test('moves a wall by dragging the length of a temporary dimension with Alt, as a number field is, in one step to undo', async ({ page }) => {
+  const at = await blank(page)
+  await drawWall(page, [320, 220], [320, 620])
+  await drawWall(page, [620, 220], [620, 620])
+  await click(page, at(0, 2000))
+  const label = at(1500, 2000)
+  await page.mouse.move(label.x, label.y, { steps: 2 })
+  await expect(status(page)).toHaveText('Click to type another distance, or drag it with Alt')
+  // 2.8 m, dragged 80 pixels to the left with Shift: 10 mm a pixel, so 2 m.
+  await page.keyboard.down('Alt')
+  await page.mouse.down()
+  await page.keyboard.down('Shift')
+  await page.mouse.move(label.x - 80, label.y, { steps: 8 })
+  await expect(page.locator('.hint-bar')).toContainText('A millimetre a pixel')
+  await page.mouse.up()
+  await page.keyboard.up('Shift')
+  await page.keyboard.up('Alt')
+  await expect(page.locator('.clearance-editor')).toHaveCount(0)
+  const moved = (doc: any[]) => doc.find((n) => n.type === 'wall' && n.a.y === 0 && n.a.x < 3000)
+  expect(moved(await saved(page))).toMatchObject({ a: { x: 800, y: 0 }, b: { x: 800, y: 4000 } })
+  await page.keyboard.press('Control+z')
+  expect(moved(await saved(page))).toMatchObject({ a: { x: 0, y: 0 }, b: { x: 0, y: 4000 } })
+})
+
 test('opens the temporary dimension clicked, where it is written, when one across the room is left out', async ({ page }) => {
   const at = await blank(page)
   // Walls 4.2 m apart, a table between them: 2.2 m from the left one (too far to be shown), 1.4 m from the right one.

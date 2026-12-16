@@ -54,6 +54,20 @@ export function trackedPoints(c: Canvas): Vec2[] {
   return c.tracked.points
 }
 
+/** How many corners of the outline being drawn, besides its first, its next corner lines up with. */
+const OWN_CORNERS = 3
+
+/**
+ * The corners of the outline being drawn (a slab, a polyline) to line up with, rested on or not:
+ * its first, which closing it comes back to (the fourth corner of a rectangle is upright from it),
+ * and the latest before the last, which is `from` already. A few only, for the same reason as `TRACKED`.
+ */
+function ownCorners(c: Canvas): Vec2[] {
+  if (c.gesture.kind !== 'poly') return []
+  const placed = c.gesture.points.slice(0, -1)
+  return placed.length === 0 ? [] : [placed[0], ...placed.slice(1).slice(-OWN_CORNERS)]
+}
+
 /** The straight lines the pointer rested on lately, the latest first: a line drawn may go parallel to them. Another tool forgets them. */
 export function trackedLines(c: Canvas): [Vec2, Vec2][] {
   trackedPoints(c)
@@ -136,7 +150,7 @@ export function snap(c: Canvas, world: Vec2, e: Keys, exclude: string[], from?: 
     return measuring ? heldMeasure(c, world, start, angle, exclude) : heldLine(c, world, start, angle, exclude)
   }
   const gridded = { x: Math.round(world.x / step) * step, y: Math.round(world.y / step) * step }
-  const hit = snapToObjects ? snapTo(c.snappable, world, SNAP_REACH / zoom, { exclude, from, gridded: onGrid ? gridded : undefined, aligners: trackedPoints(c), extensions: [...carried, ...carriedLines(c)], parallels: start ? parallelsFrom(c, start) : undefined, off: snapsOff }) : null
+  const hit = snapToObjects ? snapTo(c.snappable, world, SNAP_REACH / zoom, { exclude, from, gridded: onGrid ? gridded : undefined, aligners: [...trackedPoints(c), ...ownCorners(c)], extensions: [...carried, ...carriedLines(c)], parallels: start ? parallelsFrom(c, start) : undefined, off: snapsOff }) : null
   rest(c, hit)
   if (hit) {
     // A point of an object (or its centre) is taken exactly as it is, and so is what a place lined up with points

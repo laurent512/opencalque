@@ -47,6 +47,7 @@ const BY_TYPE: Partial<Record<Node['type'], Category>> = {
   wall: 'structure',
   divider: 'structure',
   room: 'floors',
+  slab: 'floors',
   instance: 'objects',
   link: 'objects',
   line: 'lines',

@@ -8,7 +8,7 @@ import { offsetDown, parallelMove } from './offset'
 import { extendDown, filletDown, filletMove } from './fit'
 import { byCorners, elevationDown, eyedropperDown, placeDown, sectionMove, splitDown, sunDown, toolHover, trimDown } from './place'
 import { wallEdgeMove } from './select'
-import { cornerMove, cropMove, framingMove, dimensionEndMove, dragUp, elevatedMove, gripMove, splitMove, endMove, faceMove, handleMove, hover, marqueeMove, marqueeUp, moveMove, pressMove, pressUp, resizeMove, rotateMove, scaleMove, selectDown, viewTurnMove } from './select'
+import { clearanceMove, clearanceUp, cornerMove, cropMove, framingMove, dimensionEndMove, dragUp, elevatedMove, gripMove, splitMove, endMove, faceMove, handleMove, hover, marqueeMove, marqueeUp, moveMove, pressMove, pressUp, resizeMove, rotateMove, scaleMove, selectDown, viewTurnMove } from './select'
 import { displaceMove, moveToolDown } from './move'
 import { connectDown, connectMove } from './connect'
 import { tagDown, tagMove } from './tag'
@@ -52,6 +52,8 @@ export const PRESSES: Partial<Record<Tool, Press>> = {
   measure: measureDown,
   calibrate: measureDown,
   line: lineDown,
+  // A slab's outline is drawn as a polygon is; a double-click in a room gives the slab under it.
+  slab: lineDown,
   curve: lineDown,
   spline: lineDown,
   // Straight, dividers chain as walls do; curved, one goes through every point clicked, as a curve does.
@@ -83,6 +85,7 @@ export const MOVES: { [K in Gesture['kind']]: Move<K> } = {
   rotate: rotateMove,
   viewTurn: viewTurnMove,
   marquee: marqueeMove,
+  clearance: clearanceMove,
   draw: drawMove,
   offset: offsetMove,
   chain: chainMove,
@@ -123,6 +126,7 @@ export const RELEASES: { [K in Gesture['kind']]?: Release<K> } = {
   dimensionEnd: dragUp,
   edge: dragUp,
   wallEdge: dragUp,
+  clearance: clearanceUp,
   marquee: marqueeUp,
   poly: polyUp,
   draw: drawUp,

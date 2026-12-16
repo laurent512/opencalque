@@ -43,6 +43,7 @@ const COLOURS: Record<Solid['role'] | 'ground', number> = {
   glass: 0xb9cfe0,
   ceiling: 0xfafafa,
   shaft: 0xf4f4f2,
+  slab: 0xebe9e5,
   ground: 0xe4e2de,
 }
 

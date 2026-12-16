@@ -14,7 +14,7 @@ import { openingSpan, wallOpenings } from './walls/openings'
 import { wallOutline } from './walls/outline'
 import { wallsIn } from './walls/spatial'
 import { moveCornerOps } from './walls/joints'
-import { viewLayers, viewLevels } from './modifiers'
+import { HATCH_INK, HATCH_WEIGHT, patternStrokes, viewLayers, viewLevels } from './modifiers'
 
 /*
  * Views of the plan (ARCHITECTURE §4, "Elevations and sections"), worked out from the plan each time
@@ -1079,7 +1079,7 @@ function laid(view: Elevation, doc: Document, registry: Registry): Laid {
 }
 
 /** What an elevation can show: walls, what is set in them or fixed on them, what stands in front; groups and components, which hold them. */
-const SHOWN_IN_VIEWS = new Set(['wall', 'parametric', 'instance', 'group', 'component'])
+const SHOWN_IN_VIEWS = new Set(['wall', 'slab', 'parametric', 'instance', 'group', 'component'])
 /** How far from where it is placed an object may reach, in mm, for a view to be told it changed: a run of kitchen units, a wide sofa. */
 const OBJECT_REACH = 8000
 
@@ -1136,6 +1136,10 @@ function unchangedFor(before: Document, after: Document, view: Elevation, regist
     if (node.type === 'wall') {
       const reach = node.thickness + Math.abs(node.bulge ?? 0) + ON_FACE
       return near({ minX: Math.min(node.a.x, node.b.x) - reach, maxX: Math.max(node.a.x, node.b.x) + reach, minY: Math.min(node.a.y, node.b.y) - reach, maxY: Math.max(node.a.y, node.b.y) + reach })
+    }
+    if (node.type === 'slab') {
+      const box = boundsOfPoints(node.points)
+      return !!box && near(box)
     }
     // An object counts by what it draws on its plan (a lintel across one room is not near the view of
     // another), grown by `DRAWN_MARGIN` for what a view takes past what it sees (a door in the middle of its
@@ -1458,6 +1462,30 @@ function layoutOfPlan(view: Elevation, doc: Document, registry: Registry, plan: 
     layers.push({ from: run.from, to: run.to, depth: run.depth, prims: [{ kind: 'path', points: box(run.from, run.to, 0, run.height), closed: true, fill: WALL_GREY, own: true }] })
   }
 
+  // The slabs, each a band from its top (`height` over the floor) down its thickness, over the
+  // stretch of the view its outline takes in what it sees: seen beyond the line as a face is, and
+  // where the line cuts it in its material (its colour and pattern), else as a wall cut is.
+  for (const slab of plan ? leavesOf(doc, plan) : []) {
+    if (slab.type !== 'slab' || !shownHere(slab) || slab.points.length > MOST_SLAB_POINTS || !(slab.thickness > 0)) continue
+    const top = slab.height ?? 0
+    const bottom = top - slab.thickness
+    const inside = clipConvex(slab.points, area)
+    if (inside.length >= 3) {
+      const ss = inside.map(along)
+      const [from, to] = [Math.max(0, Math.min(...ss)), Math.min(length, Math.max(...ss))]
+      // A hair nearer than its outline: its edge in line with the face of a wall over it is drawn over that face.
+      const depth = depthOn(inside)
+      if (to - from >= 1) layers.push({ from, to, depth: (s: number) => depth(s) - ON_FACE, prims: [{ kind: 'path', points: box(from, to, bottom, top), closed: true, fill: WALL_SEEN, own: true }] })
+    }
+    const made = slab.material ? doc.materials?.[slab.material] : undefined
+    for (const [s0, s1] of crossings(slab.points, node.a, d, front, length)) {
+      const band = box(s0, s1, bottom, top)
+      const hatch = made?.pattern ? patternStrokes(band, made.pattern).map((points): Primitive => ({ kind: 'path', points, stroke: made.pattern!.stroke ?? HATCH_INK, strokeWidth: made.pattern!.strokeWidth ?? HATCH_WEIGHT, own: true, texture: true, clip: [band] })) : []
+      // Nearer still than what of it is seen beyond the line, which it hides where it is cut.
+      layers.push({ from: s0, to: s1, depth: () => -2 * ON_FACE, prims: [{ kind: 'path', points: band, closed: true, fill: made?.fill ?? WALL_GREY, own: true }, ...hatch] })
+    }
+  }
+
   // What stands on the floor in view, beyond its line (or across it) up to its depth: furniture,
   // appliances, as boxes of the width they take along the view and as tall as they say. Only
   // outlined, so that nothing fixed on a face behind is hidden; a wall in front of one hides it.
@@ -1539,6 +1567,33 @@ function layoutOfPlan(view: Elevation, doc: Document, registry: Registry, plan: 
   // it is a text of its own, written where and as the person wants.
   // The worktops of units side by side are one length of worktop, with no line where they meet.
   return { prims: [...joinRuns(ordered.flatMap((layer) => layer.prims.map(clipped))), ...(floorLine ? [floor] : [])], items, faces, length, walls: seenWalls }
+}
+
+/** The most points of a slab's outline a view looks at: past them, it is left out. */
+const MOST_SLAB_POINTS = 5000
+
+/**
+ * Where a line from `a` the way `d` (`front` square to it) is inside an outline, between 0 and
+ * `length` along it: the stretches between where it crosses the outline's edges, in order.
+ */
+function crossings(outline: Vec2[], a: Vec2, d: Vec2, front: Vec2, length: number): [number, number][] {
+  const off = (p: Vec2) => dot(sub(p, a), front)
+  const at: number[] = []
+  for (let i = 0; i < outline.length; i++) {
+    const [p, q] = [outline[i], outline[(i + 1) % outline.length]]
+    const [op, oq] = [off(p), off(q)]
+    // Each edge counted from the side it starts on, so that a corner on the line counts once.
+    if ((op > 0) === (oq > 0)) continue
+    const k = op / (op - oq)
+    at.push(dot(sub({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k }, a), d))
+  }
+  at.sort((x, y) => x - y)
+  const out: [number, number][] = []
+  for (let i = 0; i + 1 < at.length; i += 2) {
+    const [s0, s1] = [Math.max(0, at[i]), Math.min(length, at[i + 1])]
+    if (s1 - s0 >= 1) out.push([s0, s1])
+  }
+  return out
 }
 
 /** Which rows a view's automatic dimensions draw (`autodimensions`): each unless it says false. */

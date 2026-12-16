@@ -1,6 +1,7 @@
 import { goIntoViewAt } from '../../navigation'
 import {
   add,
+  clearanceOps,
   elevationEdges,
   elevationItemAt,
   elevationItemIn,
@@ -81,7 +82,8 @@ import { formatLength, formatNumber } from '../../units'
 import { heldAxis, heldBySteps, heldNearest, lineEnd, snap, squareFrom, type Target } from '../aim'
 import { edgeGripAt } from './edge'
 import { ALIGN_REACH, MOUNT_REACH, SNAP_REACH, TOUCH_REACH, type ElevationEdges, type GestureOf } from '../gesture'
-import { clearanceAt, cornerAt, dimensionEndAt, dimensionEndLine, endAt, faceAt, flipAt, looseEndAt, frameCornerAt, frameCursor, frameGripAt, framingAt, gripAt, gripBox, handleAt, inViewGripAt, inViewSplitAt, lineUp, pointedAt, throughMosaic, titleAt, viewEdgeAt, viewKnobAt, viewLineHandleAt } from '../picking'
+import { clearanceAt, cornerAt, dimensionEndAt, dimensionEndLine, endAt, faceAt, flipAt, looseEndAt, frameCornerAt, frameCursor, frameGripAt, framingAt, gripAt, gripBox, handleAt, inViewGripAt, inViewSplitAt, lineUp, pointedAt, slabUnder, throughMosaic, titleAt, viewEdgeAt, viewKnobAt, viewLineHandleAt } from '../picking'
+import { clearancesOf } from '../clearances'
 import { drawing } from '../drawing'
 import { AXES, candidateKey, lineKey, refusalsOf, SETTLE, STILL, wallKey } from '../refusals'
 import { get, type Canvas, type Move, type Press, type Release } from '../runtime'
@@ -122,6 +124,13 @@ export const selectDown: Press = (c, e, at, world) => {
   const measuring = clearanceAt(c, at)
   if (measuring !== null) {
     const { index, at: written } = c.clearanceLabels[measuring]
+    // With Alt, a drag on it changes it, as Alt does on a number field (`scrub`).
+    const measured = e.altKey ? clearancesOf(s) : null
+    if (measured?.list[index]) {
+      c.gesture = { kind: 'clearance', node: measured.node, measured: measured.list[index], index, from: e.clientX }
+      useStore.setState({ clearanceDrag: true })
+      return
+    }
     useStore.setState({ measuring: { index, at: written } })
     return
   }
@@ -286,8 +295,16 @@ export const selectDown: Press = (c, e, at, world) => {
       c.gesture = { kind: 'press', at, start: world, nodes: s.selection.map((id) => s.doc.nodes[id]), beside: true }
       return
     }
+    // Inside a slab with nothing else there: a click picks it, a drag still draws a box (rooms lie
+    // on slabs, and a box drawn from inside one would otherwise take the slab), and once it is
+    // selected, a drag moves it.
+    const slab = slabUnder(c, world)
+    if (slab && !adding && s.selection.includes(slab.id)) {
+      c.gesture = { kind: 'press', at, start: world, nodes: s.selection.map((id) => s.doc.nodes[id]) }
+      return
+    }
     if (!adding) select([])
-    c.gesture = { kind: 'marquee', start: world, keep: adding ? s.selection : [] }
+    c.gesture = { kind: 'marquee', start: world, keep: adding ? s.selection : [], ...(slab ? { slab: slab.id } : {}) }
     return
   }
   // Inside the box around several things selected, a drag moves them all, even when it starts on
@@ -683,6 +700,9 @@ export const viewTurnMove: Move<'viewTurn'> = (_c, g, e, _at, world, out) => {
 /** As in CAD, a box dragged leftwards picks up what it touches, and one dragged rightwards what lies wholly inside it. */
 const crossing = (g: GestureOf<'marquee'>, world: Vec2) => world.x < g.start.x
 
+/** How far, in pixels, the pointer may go between press and release for a box not drawn to be a click. */
+const CLICK_SLACK = 4
+
 /** What the box from where the drag started to `world` selects, with what was kept. */
 function boxed(c: Canvas, g: GestureOf<'marquee'>, world: Vec2): string[] {
   const box = boundsOfPoints([g.start, world])!
@@ -908,7 +928,7 @@ const GRIP_HINTS = {
   bottom: msg('Drag the bottom up or down: its top stays where it is'),
 }
 
-export const hover: Move<'idle'> = (c, _g, _e, at, world, out) => {
+export const hover: Move<'idle'> = (c, _g, e, at, world, out) => {
   const s = get()
   // On a side of what is selected, where a view shows it, a press drags that side.
   const side = s.tool === 'select' ? inViewGripAt(c, at) : null
@@ -980,11 +1000,20 @@ export const hover: Move<'idle'> = (c, _g, _e, at, world, out) => {
   if (ending) out.face = wallEdgeLines(ending.wall, s.doc, registry, ending.end)
   // On the length of a temporary dimension, a press opens it to type another (`clearanceAt` is asked first).
   const measuring = s.tool === 'select' ? clearanceAt(c, at) : null
-  if (measuring !== null) out.clearanceHover = measuring
+  if (measuring !== null) {
+    out.clearanceHover = measuring
+    out.status = t('Click to type another distance, or drag it with Alt')
+  }
   // On a flip control of the selected door or window, a click turns it over: the status bar says how.
   const flipping = s.tool === 'select' && measuring === null ? flipAt(at) : null
   if (flipping) out.status = flipping === 'side' ? t('Click to open it to the other side of its wall') : t('Click to hang it on its other hinge')
-  const shown = measuring !== null || flipping ? 'pointer' : (pointer ?? (faced ? resizeCursor(wallNormal(faced.wall, world)) : null))
+  // Inside a slab selected, with nothing else there, a press moves it (`selectDown`): the pointer says so.
+  const slabHeld = () => {
+    if (s.tool !== 'select' || s.selection.length === 0 || pointedAt(c, at, world)) return false
+    const slab = slabUnder(c, world)
+    return !!slab && s.selection.includes(slab.id)
+  }
+  const shown = measuring !== null && e.altKey ? 'ew-resize' : measuring !== null || flipping ? 'pointer' : (pointer ?? (faced ? resizeCursor(wallNormal(faced.wall, world)) : slabHeld() ? 'move' : null))
   if (shown !== c.gripCursor) c.setGripCursor(shown)
   const over = ending ? 'end hover' : faced ? 'hover' : null
   if (s.wallFace !== over) useStore.setState({ wallFace: over })
@@ -992,7 +1021,10 @@ export const hover: Move<'idle'> = (c, _g, _e, at, world, out) => {
   // faintly, to know what it covers without selecting it. Not over a grip or a face, where a press
   // does something else, nor while words are typed in place.
   if (s.tool === 'select' && shown === null && !s.editingText) {
-    const pointed = pointedAt(c, at, world)
+    // Inside a slab, with nothing else there, the slab is what a click picks.
+    const direct = pointedAt(c, at, world)
+    const slab = direct ? null : slabUnder(c, world)
+    const pointed = direct ?? (slab && { item: slab, thing: slab })
     const hit = pointed?.item
     if (pointed) {
       const turned = turnedCorners(s.doc, pointed.thing.node)
@@ -1035,8 +1067,32 @@ export function dragUp(c: Canvas): void {
   c.setOverlay({})
 }
 
+/**
+ * The length of a temporary dimension dragged with Alt: a millimetre a pixel across the screen, ten
+ * with Shift, as in a number field; the object moves so that it stands that far (`clearanceOps`).
+ */
+export const clearanceMove: Move<'clearance'> = (c, g, e, _at, _world, out) => {
+  const length = Math.max(0, Math.round(g.measured.length + Math.round(e.clientX - g.from) * (e.shiftKey ? 10 : 1)))
+  const s = get()
+  const ops = clearanceOps(s.base ?? s.doc, g.node, g.measured, length, registry)
+  if (ops.length > 0) preview(ops)
+  // Its length stays marked as the one being changed.
+  const shown = c.clearanceLabels.findIndex((label) => label.index === g.index)
+  if (shown >= 0) out.clearanceHover = shown
+}
+
+export const clearanceUp: Release<'clearance'> = (c) => {
+  useStore.setState({ clearanceDrag: false })
+  commit()
+  c.gesture = { kind: 'idle' }
+  c.setOverlay({})
+}
+
 export const marqueeUp: Release<'marquee'> = (c, g, _e, _at, world) => {
-  select(boxed(c, g, world))
+  // A click, not a drag, inside a slab picks it (`selectDown`); with Shift or Ctrl, adds or takes it.
+  const clicked = g.slab && dist(g.start, world) * get().view.zoom < CLICK_SLACK
+  if (clicked) select(g.keep.includes(g.slab!) ? g.keep.filter((id) => id !== g.slab) : [...g.keep, g.slab!])
+  else select(boxed(c, g, world))
   c.gesture = { kind: 'idle' }
   c.setOverlay({})
 }

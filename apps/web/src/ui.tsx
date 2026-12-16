@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { BrickWall, Rows3, Cable, Camera, ChevronDown, Link2, Link2Off, ScanEye, Circle, Hexagon, Component, File, Frame, Group, Image, LayoutDashboard, Lock, LockOpen, MessageSquare, Minus, RulerDimensionLine, Shapes, SeparatorVertical, Spline, Square, SquareDashed, StickyNote, Sun, Table, Tag, Type, type LucideIcon } from 'lucide-react'
 import type { Document, Node } from '@opencalque/core'
-import { AngleDimension, ConstructionLine, GridLine, RadiusDimension } from './icons'
+import { AngleDimension, ConstructionLine, GridLine, RadiusDimension, Slab } from './icons'
 import { msg, t } from './i18n'
 import { registry } from './extensions'
 import { setPrefs, usePrefs } from './prefs'
@@ -24,6 +24,7 @@ const TYPE_LABELS: Record<Node['type'], string> = {
   gridline: msg('Grid line'),
   room: msg('Room'),
   divider: msg('Room divider'),
+  slab: msg('Slab'),
   elevation: msg('Elevation'),
   planview: msg('Plan view'),
   autodimensions: msg('Automatic dimensions'),
@@ -57,6 +58,7 @@ const TYPE_ICONS: Record<Node['type'], LucideIcon> = {
   gridline: GridLine,
   room: SquareDashed,
   divider: SeparatorVertical,
+  slab: Slab,
   elevation: ScanEye,
   planview: Frame,
   autodimensions: RulerDimensionLine,

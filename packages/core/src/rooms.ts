@@ -235,6 +235,69 @@ export function roomAt(doc: Document, parentId: string | null, p: Vec2): Region 
   return found
 }
 
+/** At most so many edges of a room looked at for the slab under it: past them, the walls of the rest are not taken in. */
+const MOST_SLAB_EDGES = 2000
+
+/**
+ * The outline of a slab under the room at `p` on the plan of `parentId` (the Slab tool, a
+ * double-click in a room): its floor, out to the outer faces of the walls round it, each edge of
+ * the floor taken out across the thickness of the wall along it (the thickest within `GAP`), the
+ * corners between two walls filled, and nothing past the walls. Null outside every room. What stands in the room (a column)
+ * is not cut out: the slab runs under it.
+ */
+export function slabUnderRoom(doc: Document, parentId: string, p: Vec2): Vec2[] | null {
+  const region = roomAt(doc, parentId, p)
+  if (!region) return null
+  const ring = region.outline.slice(0, MOST_SLAB_EDGES)
+  const index = wallIndex(doc, parentId)
+  // Which way is out: the floor's outline runs either way round.
+  const turning = ring.reduce((sum, q, i) => sum + (q.x * ring[(i + 1) % ring.length].y - ring[(i + 1) % ring.length].x * q.y), 0) > 0 ? 1 : -1
+  // The wall along each edge of the floor, the thickest within `GAP` of its middle; none along a divider.
+  const along = ring.map((a, i) => {
+    const b = ring[(i + 1) % ring.length]
+    const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+    return wallsOver(index, middle, GAP)
+      .filter((wall) => distToBody(middle, wall) < GAP)
+      .reduce<NodeOf<'wall'> | null>((best, wall) => (!best || wall.thickness > best.thickness ? wall : best), null)
+  })
+  const pieces: Path[] = [toPath(ring)]
+  const walls = new Set<NodeOf<'wall'>>()
+  for (let i = 0; i < ring.length; i++) {
+    const [a, b] = [ring[i], ring[(i + 1) % ring.length]]
+    const length = Math.hypot(b.x - a.x, b.y - a.y)
+    const wall = along[i]
+    if (length < 1 || !wall) continue
+    walls.add(wall)
+    const thickness = wall.thickness
+    const dir = { x: (b.x - a.x) / length, y: (b.y - a.y) / length }
+    // Square to the edge, away from the floor.
+    const out = { x: dir.y * turning, y: -dir.x * turning }
+    // Its band across the wall, carried on past each end by the thickness of the wall along the
+    // next edge, which fills the corner the two walls make round the outside of the room; what
+    // that takes past the walls is cut off below.
+    const [before, after] = [along[(i - 1 + ring.length) % ring.length]?.thickness ?? 0, along[(i + 1) % ring.length]?.thickness ?? 0]
+    const from = { x: a.x - dir.x * before, y: a.y - dir.y * before }
+    const to = { x: b.x + dir.x * after, y: b.y + dir.y * after }
+    const far = (q: Vec2) => ({ x: q.x + out.x * thickness, y: q.y + out.y * thickness })
+    pieces.push(toPath([from, to, far(to), far(from)]))
+  }
+  // Only on the floor and in the walls round it, those bands as one.
+  const clipper = new ClipperLib.Clipper()
+  const oriented = (path: Path) => (ClipperLib.Clipper.Orientation(path) ? path : path.reverse())
+  clipper.AddPaths(pieces.map(oriented), ClipperLib.PolyType.ptSubject, true)
+  clipper.AddPaths([toPath(ring), ...[...walls].map((wall) => toPath(wallOutline(wall, doc)))].filter((path) => path.length > 2).map(oriented), ClipperLib.PolyType.ptClip, true)
+  const kept: Path[] = []
+  clipper.Execute(ClipperLib.ClipType.ctIntersection, kept, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero)
+  const union = new ClipperLib.Clipper()
+  union.AddPaths(kept, ClipperLib.PolyType.ptSubject, true)
+  const whole: Path[] = []
+  union.Execute(ClipperLib.ClipType.ctUnion, whole, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero)
+  const outer = whole.filter((path) => ClipperLib.Clipper.Orientation(path)).sort((x, y) => Math.abs(ClipperLib.Clipper.Area(y)) - Math.abs(ClipperLib.Clipper.Area(x)))[0]
+  if (!outer) return null
+  const clean = ClipperLib.Clipper.CleanPolygon(outer, 0.5 * SCALE)
+  return clean.length >= 3 ? fromPath(clean) : null
+}
+
 /** The space found at each point asked of, by the spaces it was found among (`roomAt`). */
 const spacesAt = new WeakMap<Region[], Map<string, Region | null>>()
 /** At most so many points kept for one list of spaces: a pointer moved over a plan asks of a new one each time. */

@@ -1,4 +1,4 @@
-import { arcMiddleOfRadius, boundsOfPoints, dist, groupNodes, len, newId, nextGridLabel, norm, paperSize, perp, sub, type Document, type Node, type NodeInput, type Op, type Primitive, type SceneItem, type Vec2 } from '@opencalque/core'
+import { arcMiddleOfRadius, boundsOfPoints, slabUnderRoom, dist, groupNodes, len, newId, nextGridLabel, norm, paperSize, perp, sub, type Document, type Node, type NodeInput, type Op, type Primitive, type SceneItem, type Vec2 } from '@opencalque/core'
 import { t } from '../../i18n'
 import { apply, cancel, commit, layerHere, preview, select, setTool, useStore } from '../../store'
 import { showPanel } from '../../dock'
@@ -9,7 +9,7 @@ import { BOXES, CHAINED, DRAG_DISTANCE, DRAG_TIME, SAME_POINT, SNAP_REACH, type 
 import { get, reset, syncStep, type Canvas, type Move, type Press, type Release } from '../runtime'
 import { usePrefs } from '../../prefs'
 import { newFrame } from '../../perspective/seen'
-import { arcNode, axisOf, constrain, currentStyle, paperFormats, polyline, shape, sizes, wallOps } from '../shapes'
+import { arcNode, axisOf, constrain, currentStyle, paperFormats, polyline, shape, sizes, slabNode, wallOps } from '../shapes'
 
 /*
  * The tools that add to the drawing point by point: the line and curve tools, whose points make a
@@ -156,13 +156,23 @@ export function polyPoint(c: Canvas, g: GestureOf<'poly'>, world: Vec2, e: Keys)
  */
 export function finishPoly(c: Canvas, g: GestureOf<'poly'>, closed: boolean): void {
   const divider = get().tool === 'divider'
-  const node = g.points.length === 2 && !closed && !divider ? shape('line', g.id, g.points[0], g.points[1]) : polyline(g.id, g.points, closed && g.points.length >= 3 && !divider)
-  if (g.points.length >= 2 && preview([{ op: 'add_node', node }])) commit()
+  // A slab is always closed, kept once it has three corners.
+  const node = g.slab ? slabNode(g.id, g.points) : g.points.length === 2 && !closed && !divider ? shape('line', g.id, g.points[0], g.points[1]) : polyline(g.id, g.points, closed && g.points.length >= 3 && !divider)
+  if (g.points.length >= (g.slab ? 3 : 2) && preview([{ op: 'add_node', node }])) commit()
   else cancel()
   c.gesture = { kind: 'idle' }
   c.setOverlay({})
   useStore.setState({ drawLocks: {}, axisLock: null, drawLive: null })
   syncStep(c)
+}
+
+/** The slab under the room at `world`, out to its walls (`slabUnderRoom`); nothing outside every room, but a word in the status bar. */
+function roomSlab(c: Canvas, g: GestureOf<'poly'>, world: Vec2): void {
+  const s = get()
+  const outline = slabUnderRoom(s.doc, s.scope, world)
+  g.points = outline ?? []
+  finishPoly(c, g, true)
+  if (!outline) useStore.setState({ status: t('Double-click inside a room closed by walls for a slab under it') })
 }
 
 /** The text starts empty and is typed in place; see TextEditor. */
@@ -181,7 +191,7 @@ export const lineDown: Press = (c, e, at, world) => {
   if (g.kind !== 'poly') {
     c.endedLine = null
     c.lastClick = at
-    c.gesture = { kind: 'poly', id: newId(), points: [snap(c, world, e, []).p], since: performance.now(), press: { ...at, time: performance.now() } }
+    c.gesture = { kind: 'poly', id: newId(), points: [snap(c, world, e, []).p], since: performance.now(), press: { ...at, time: performance.now() }, ...(s.tool === 'slab' ? { slab: true } : {}) }
     return
   }
   const { p } = polyPoint(c, g, world, e)
@@ -191,6 +201,8 @@ export const lineDown: Press = (c, e, at, world) => {
   const typed = s.drawLocks.a !== undefined || s.drawLocks.b !== undefined
   const near = !typed && (dist(world, last) * s.view.zoom < SAME_POINT || (c.lastClick !== null && dist(at, c.lastClick) < SAME_POINT))
   c.lastClick = at
+  // A slab's first corner clicked again, a double-click: the slab under the room there, if it is in one.
+  if (g.slab && g.points.length === 1 && (near || dist(p, last) < 1e-6)) return roomSlab(c, g, world)
   if (near || dist(p, last) < 1e-6) {
     // A divider runs from wall to wall: it is never closed.
     const closable = g.points.length >= 3 && s.tool !== 'divider'
@@ -309,7 +321,7 @@ export const polyMove: Move<'poly'> = (c, g, e, _at, world, out) => {
   out.link = target.link
   const lock = heldAxis(last, world)
   if (lock) out.guide = { at: last, angle: lock === 'x' ? 0 : Math.PI / 2 }
-  out.previewed = preview([{ op: 'add_node', node: polyline(g.id, [...g.points, end], false) }])
+  out.previewed = preview([{ op: 'add_node', node: polyline(g.id, [...g.points, end], false, !!g.slab) }])
   out.status = t('Length {value}', { value: formatLength(dist(last, end)) })
   out.axis = axisOf(last, end)
   Object.assign(out, sizes(s.tool, last, end))

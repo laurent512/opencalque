@@ -57,6 +57,8 @@ export function shapeMeasure(node: Node): Measure | null {
       const ring = ringOf(node)
       return ring && { area: ringArea(ring), perimeter: loop(ring) }
     }
+    case 'slab':
+      return { area: ringArea(node.points), perimeter: loop(node.points) }
     default:
       return null
   }

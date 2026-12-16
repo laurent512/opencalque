@@ -52,6 +52,7 @@ const SIZES: Partial<Record<Tool, Size[]>> = {
   offset: [{ which: 'a', label: msg('Distance'), kind: 'length' }],
   arc: span,
   wall: run,
+  slab: run,
   divider: run,
   gridline: run,
   rotate: [{ which: 'b', label: msg('Angle'), kind: 'angle' }],
@@ -191,6 +192,29 @@ function DrawStroke({ color, width, dash, layerInk, doc }: { color: string | nul
   )
 }
 
+/** A size the slab tool draws the next slabs with, in the unit of the drawing: their thickness (`least` 1 mm), or the height of their top (any). */
+function SlabSize({ which, label, title, least }: { which: 'slabThickness' | 'slabHeight'; label: string; title?: string; least?: number }) {
+  const value = useStore((s) => s[which])
+  const set = (text: string) => {
+    const mm = parseLength(text)
+    if (mm !== null && Number.isFinite(mm) && (least === undefined || mm >= least)) useStore.setState({ [which]: mm })
+  }
+  return (
+    <label className="quick-field locked" title={title}>
+      <span>{label}</span>
+      <input
+        inputMode="decimal"
+        defaultValue={formatNumber(value)}
+        key={value}
+        {...scrub(() => value, (mm) => useStore.setState({ [which]: mm }), 10, least ?? -Infinity)}
+        onBlur={(e) => set(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      />
+      <em>{unitSuffix()}</em>
+    </label>
+  )
+}
+
 /**
  * Floats above the toolbar while a drawing tool is in use: the sizes of the shape being drawn,
  * which can be typed instead of dragged, and the colour of the lines and the fill the next shapes get.
@@ -270,6 +294,8 @@ export function QuickBar() {
             <em>{unitSuffix()}</em>
           </label>
         )}
+        {tool === 'slab' && <SlabSize which="slabThickness" label={t('Thickness')} least={1} />}
+        {tool === 'slab' && <SlabSize which="slabHeight" label={t('Height')} title={t('How high the top of the next slabs is over the floor; 0 lays them under it')} />}
         {tool === 'wall' && (
           <JustifyPicker
             value={wallJustify}
@@ -309,7 +335,7 @@ export function QuickBar() {
           />
         )}
       </div>
-      <div className="quick-group" hidden={!INKED.includes(tool) && !FILLED.includes(tool)}>
+      <div className="quick-group" hidden={!INKED.includes(tool) && !FILLED.includes(tool) && tool !== 'slab'}>
         {/* With no colour of their own, lines take the layer's: the swatch shows it, marked as the layer's. A fill area has no lines of its own. */}
         {INKED.includes(tool) && <DrawStroke color={color} width={width} dash={dash} layerInk={layerInk} doc={doc} />}
         {tool === 'wall' && (
@@ -319,6 +345,12 @@ export function QuickBar() {
           </span>
         )}
         {tool === 'wall' && <WallToolPresets compact />}
+        {tool === 'slab' && (
+          <span className="quick-field locked">
+            <span>{t('Material')}</span>
+            <WallToolMaterial of="slabMaterial" />
+          </span>
+        )}
         {FILLED.includes(tool) && (
           <FillChoice
             compact

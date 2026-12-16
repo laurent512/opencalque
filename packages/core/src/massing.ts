@@ -24,11 +24,11 @@ import { derivedFor, query } from './derive'
  */
 
 /**
- * What a solid is of: a stretch of wall, an object, the glass of a window, a ceiling; or the walls
- * of a stairwell going down through the floor ('shaft'), whose hole a renderer cuts out of the
- * ground it lays under everything.
+ * What a solid is of: a stretch of wall, an object, the glass of a window, a ceiling, a slab drawn
+ * on the plan; or the walls of a stairwell going down through the floor ('shaft'), whose hole a
+ * renderer cuts out of the ground it lays under everything.
  */
-export type SolidRole = 'wall' | 'object' | 'glass' | 'ceiling' | 'shaft'
+export type SolidRole = 'wall' | 'object' | 'glass' | 'ceiling' | 'shaft' | 'slab'
 
 export interface Solid {
   /** The node it comes from: the wall, the object, the window, the room. */
@@ -173,6 +173,14 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
   }
   // What goes through the floor of the level over this one comes through its ceilings.
   throughCeiling.push(...floorCuts(doc, pageId, registry, seen))
+  // The slabs drawn on the plan, each its top `height` over the floor, cut where a stair or an
+  // opening goes through the floor: one of this plan, or one going up from the level under it.
+  const cuts = slabCuts(doc, pageId, registry, seen)
+  for (const leaf of leavesOf(doc, pageId)) {
+    if (leaf.type !== 'slab' || !seen(leaf) || !near(leaf.points)) continue
+    const solid = slabSolid(leaf, cuts)
+    if (solid) solids.push(solid)
+  }
   const wallParts = solids.filter((solid) => solid.role === 'wall' && solid.bottom >= 0)
   for (const [region, node] of regions) {
     // Each a little larger than its room, into the walls around it, so that two rooms with no wall
@@ -287,6 +295,40 @@ function floorCuts(doc: Document, pageId: string, registry: Registry, seen: (nod
     if (leaf.type !== 'parametric' || !registry.parametric.get(leaf.kind)?.stairwell || !seen(leaf)) continue
     const well = stairwellOf(leaf, registry)
     if (well?.way === 'floor') cuts.push(well.outline)
+  }
+  return cuts
+}
+
+/** The most points of a slab's outline raised, and the most holes cut in it: past them, it is left out or uncut. */
+const MOST_SLAB_POINTS = 5000
+const MOST_SLAB_HOLES = 200
+
+/** A slab in 3D (`massing`): its outline from its top, `height` over the floor, down its thickness, cut by the `cuts` whose middle is inside it. */
+export function slabSolid(slab: NodeOf<'slab'>, cuts: Vec2[][] = []): Solid | null {
+  if (slab.points.length < 3 || slab.points.length > MOST_SLAB_POINTS || !(slab.thickness > 0)) return null
+  const top = slab.height ?? 0
+  const holes = cuts.filter((cut) => pointInPolygon(centreOf(cut), slab.points)).slice(0, MOST_SLAB_HOLES)
+  return { node: slab.id, role: 'slab', outline: slab.points, ...(holes.length > 0 ? { holes } : {}), bottom: top - slab.thickness, top }
+}
+
+/**
+ * What goes through the slabs of `pageId`, placed on the plan, as shown (`seen`): its own stairs and
+ * openings going through the floor or down from it, and on a level, those of the level under it
+ * going up (a stair, a ceiling opening), which come up through its floor.
+ */
+function slabCuts(doc: Document, pageId: string, registry: Registry, seen: (node: Node) => boolean): Vec2[][] {
+  const wells = (plan: string, ways: string[]) =>
+    leavesOf(doc, plan).flatMap((leaf) => {
+      if (leaf.type !== 'parametric' || !registry.parametric.get(leaf.kind)?.stairwell || !seen(leaf)) return []
+      const well = stairwellOf(leaf, registry)
+      return well && ways.includes(well.way) ? [well.outline] : []
+    })
+  const cuts = wells(pageId, ['floor', 'down'])
+  const level = doc.nodes[pageId]
+  if (level?.type === 'level' && level.parent) {
+    const levels = levelsOn(doc, level.parent)
+    const under = levels[levels.findIndex((one) => one.id === pageId) - 1]
+    if (under) cuts.push(...wells(under.id, ['up']))
   }
   return cuts
 }

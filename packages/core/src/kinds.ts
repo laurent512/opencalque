@@ -35,6 +35,8 @@ export const WALL_FILL = '#ffffff'
 /** The floor of a room, light enough to draw on, and the line of a divider between two rooms. */
 export const ROOM_FILL = 'rgba(96, 125, 170, 0.13)'
 export const DIVIDER_INK = '#8b9099'
+/** The weight of a slab's outline on the plan, in screen pixels: thinner than the lines drawn over it. */
+const SLAB_WEIGHT = 0.75
 /** How long the arrows at the ends of a view line are, the way it looks, in mm; and their heads. */
 const VIEW_LINE_ARROW = 500
 const VIEW_LINE_HEAD = 180
@@ -1302,6 +1304,31 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
     // Which side it bows to is a matter of handedness, which a mirror reverses; left to itself, it bows into the plan wherever that is.
     transform: (node, t) => (t.mirror && node.bend !== undefined ? { bend: -node.bend } : {}),
   },
+  slab: {
+    // Its outline, thin (the owner's choice), and inside it, when it is of a material, that material's
+    // colour and pattern (`nodePrimitives`), laid as a floor is (the owner's choice, as Archicad draws
+    // a slab's cover): painted under the floors of the rooms over it, which show as they are, and
+    // passed through by `hitTest`, so that what lies on it is picked; the editor picks the slab
+    // there only where nothing else is (`slabUnder`). Stacked under the walls by the tool.
+    primitives: (node, ctx) => {
+      // The outline is no fill, whatever the material gives: its own weight unless the style sets one.
+      const outline: Primitive = { kind: 'path', points: node.points, closed: true, fill: 'none', over: true, strokeWidth: node.style?.strokeWidth ?? SLAB_WEIGHT }
+      const made = wallMaterialOf(ctx.doc, node)
+      if (!made) return [outline]
+      const fill = ctx.doc.materials?.[made]?.fill ?? 'none'
+      return [{ kind: 'path', points: node.points, closed: true, fill, stroke: 'none', over: true, backdrop: 'floor' }, outline]
+    },
+    move: (node, d) => ({ points: node.points.map((p) => add(p, d)) }),
+    handles: (node) => node.points,
+    moveHandle: (node, index, p) => ({ points: node.points.map((q, i) => (i === index ? p : q)) }),
+    transform: (node, t) => ({ points: node.points.map((p) => t.point(p)), ...(t.scale === 1 ? {} : { thickness: t.length(node.thickness) }) }),
+    parallel: (node, distance) => {
+      const points = parallelPath(node.points, true, distance)
+      return points && { points }
+    },
+    beside: (node, p) => besidePath(node.points, true, p),
+    centre: (node) => centroid(node.points),
+  },
   divider: {
     // Straight, or a curve flowing through its points.
     primitives: (node) => [{ kind: 'path', points: dividerLine(node), stroke: DIVIDER_INK, dash: [8, 6], own: true }],
@@ -1747,7 +1774,8 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
   const floored = material && { ...(material.fill === undefined ? {} : { fill: material.fill }), ...(material.pattern === undefined ? {} : { pattern: material.pattern }) }
   // A wall takes the look of its material, or of the default material, unless it gives its own.
   // A wall of no material is not specified: drawn as walls are (white), on the screen as on paper.
-  const wallOf = node.type === 'wall' || (node.type === 'parametric' && ctx.registry.parametric.get(node.kind)?.material) ? wallMaterialOf(ctx.doc, node) : undefined
+  // A slab takes it likewise, inside its outline (its kind draws where).
+  const wallOf = node.type === 'wall' || node.type === 'slab' || (node.type === 'parametric' && ctx.registry.parametric.get(node.kind)?.material) ? wallMaterialOf(ctx.doc, node) : undefined
   const made = wallOf ? ctx.doc.materials?.[wallOf] : undefined
   const walled = made && { ...(made.fill === undefined ? {} : { fill: made.fill }), ...(made.pattern === undefined ? {} : { pattern: made.pattern }) }
   // A dimension takes from its style what the style defines, and keeps what it says for itself.
@@ -1790,6 +1818,8 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
     ? styled.flatMap((p): Primitive[] => {
         // A merged shape that is only an outline (a wall whose layers fill it) is not a fill to lay a pattern on.
         if (p.own || (p.kind === 'path' && p.union !== undefined && p.fill === 'none')) return []
+        // Nor is a line drawn over the shape that says it has no fill (a slab's outline, over its floor).
+        if (p.over && p.fill === 'none' && !p.backdrop) return []
         const shape = p.kind === 'path' && p.closed ? p.points : p.kind === 'ellipse' ? ellipseArc({ ...p, from: 0, to: 360 }).slice(0, -1) : []
         // One list of outlines for all the strokes of a shape: thousands of copies of it were garbage to collect.
         const clip = [...(p.clip ?? []), shape]

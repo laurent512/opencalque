@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { clearances, type Clearance, type Node, type Registry, type Vec2 } from '@opencalque/core'
+import { clearances, type Clearance, type Document, type Node, type Registry, type Vec2 } from '@opencalque/core'
 import { registry, useExtensions } from '../extensions'
 import { usePrefs } from '../prefs'
 import { selectionHere, useStore } from '../store'
@@ -13,22 +13,26 @@ import type { View } from '../view'
  * shown, where they can be read (`shownClearances`).
  */
 
+/** The temporary dimensions of the one object selected here, with it, whether they are shown or not; null when there are none. */
+export function clearancesOf(state: { doc: Document; scope: string; selection: string[] }): { node: Node; list: Clearance[] } | null {
+  const here = selectionHere(state)
+  const node = here.length === 1 ? state.doc.nodes[here[0]] : undefined
+  const list = node ? clearances(state.doc, node, registry) : []
+  return node && list.length > 0 ? { node, list } : null
+}
+
 /** The temporary dimensions shown now, with the object they measure; null when none are. */
 export function useClearances(): { node: Node; list: Clearance[] } | null {
   const doc = useStore((s) => s.doc)
   // Inside a view, what it shows of the plan is not measured there: the plan's lengths are not in its coordinates.
   const selection = useStore((s) => s.selection)
   const scope = useStore((s) => s.scope)
-  // Not while something is dragged, drawn or typed: they would jump about, and take the place of what is measured then.
-  const shown = useStore((s) => s.tool === 'select' && s.base === null && s.editingText === null && s.selection.length === 1)
+  // Not while something is dragged, drawn or typed: they would jump about, and take the place of what is measured then;
+  // but while one of their lengths is dragged with Alt, they are what is changed.
+  const shown = useStore((s) => s.tool === 'select' && (s.base === null || s.clearanceDrag) && s.editingText === null && s.selection.length === 1)
   const on = usePrefs((s) => s.showClearances)
   const extensions = useExtensions((s) => s.version)
-  return useMemo(() => {
-    const here = selectionHere({ doc, scope, selection })
-    const node = shown && on && here.length === 1 ? doc.nodes[here[0]] : undefined
-    const list = node ? clearances(doc, node, registry) : []
-    return node && list.length > 0 ? { node, list } : null
-  }, [doc, scope, selection, shown, on, extensions])
+  return useMemo(() => (shown && on ? clearancesOf({ doc, scope, selection }) : null), [doc, scope, selection, shown, on, extensions])
 }
 
 /** A box on screen, in pixels. */

@@ -63,7 +63,7 @@ export function WallLine({ walls }: { walls: NodeOf<'wall'>[] }) {
  * with its swatch, or a new one made from the list. A wall of several materials is drawn as
  * several walls side by side, each of one. Columns are made of one as walls are, and chosen here too.
  */
-export function WallMaterial({ walls }: { walls: (NodeOf<'wall'> | NodeOf<'parametric'>)[] }) {
+export function WallMaterial({ walls }: { walls: (NodeOf<'wall'> | NodeOf<'parametric'> | NodeOf<'slab'>)[] }) {
   const doc = useStore((s) => s.doc)
   const options = wallMaterials(doc)
   const materials = options.slice(1)
@@ -99,19 +99,19 @@ const wallMaterials = (doc: Document): MaterialOption[] => materialChoices(doc, 
  * them (the owner's choice: there is no default material). The choice belongs to the session; in a
  * drawing without that material, walls are not specified.
  */
-export function WallToolMaterial() {
+export function WallToolMaterial({ of = 'wallMaterial' }: { of?: 'wallMaterial' | 'slabMaterial' }) {
   const doc = useStore((s) => s.doc)
-  const chosen = useStore((s) => s.wallMaterial)
+  const chosen = useStore((s) => s[of])
   const options = wallMaterials(doc)
   const create = (name: string) => {
     const id = newId('material')
     apply([{ op: 'add_material', material: { id, name: name || t('Material {n}', { n: options.length }), fill: '#e7e5e4' } }])
-    useStore.setState({ wallMaterial: id })
+    useStore.setState({ [of]: id })
     showPanel('materials')
   }
   return (
     <MaterialChoice
-      label={t('Material of the next walls')}
+      label={of === 'slabMaterial' ? t('Material of the next slabs') : t('Material of the next walls')}
       value={chosen && doc.materials?.[chosen] ? chosen : ''}
       mixed={false}
       options={options}
@@ -119,7 +119,7 @@ export function WallToolMaterial() {
         // One that ships comes into the drawing now: the walls drawn next are of it.
         const bring = id ? materialInOps(doc, id) : []
         if (bring.length > 0) apply(bring)
-        useStore.setState({ wallMaterial: id || null })
+        useStore.setState({ [of]: id || null })
       }}
       create={create}
     />

@@ -152,6 +152,7 @@ export function reset(c: Canvas): void {
   c.tracked = { tool: get().tool, points: [], lines: [], resting: null }
   if (get().axisLock) useStore.setState({ axisLock: null })
   if (get().wallFace) useStore.setState({ wallFace: null })
+  if (get().clearanceDrag) useStore.setState({ clearanceDrag: false })
   c.gesture = { kind: 'idle' }
   c.setOverlay({})
   syncStep(c)

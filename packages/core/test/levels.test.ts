@@ -244,10 +244,10 @@ describe('levels counted', () => {
 
 describe('levels in a file', () => {
   it('come in format 17: a drawing of 16 opens unchanged', () => {
-    expect(FORMAT_VERSION).toBe(17)
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(17)
     const flat = applyOps(createDocument('Flat'), square('w', 'page_1'))
     const older = parseDocument(JSON.parse(JSON.stringify({ ...flat, version: 16 })))
-    expect(older.version).toBe(17)
+    expect(older.version).toBe(FORMAT_VERSION)
     expect(Object.keys(older.nodes).sort()).toEqual(Object.keys(flat.nodes).sort())
   })
 

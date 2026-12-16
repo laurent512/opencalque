@@ -6,7 +6,7 @@ z.config({ jitless: true })
 export const FORMAT = 'opencalque'
 /** What `format` was before the project was renamed. Such drawings are still read. */
 export const FORMER_FORMAT = 'opencad'
-export const FORMAT_VERSION = 17
+export const FORMAT_VERSION = 18
 
 const Id = z.string().min(1)
 
@@ -563,6 +563,23 @@ export const NodeSchema = z
           .describe('Makes the divider a curve: the points, in order from a to b, that it flows through between its ends, as a curved line does. Absent or empty is a straight divider.'),
       })
       .describe('A line that separates two rooms where there is no wall, for example between a kitchen and a living room in one open space. It bounds rooms as a wall does and takes no space.'),
+    z
+      .object({
+        ...base,
+        type: z.literal('slab'),
+        points: z.array(Vec2Schema).min(3).max(5000).describe('Its outline on the plan, closed (the last point is not repeated).'),
+        thickness: z.number().positive().max(1e5).describe('How thick it is, in mm (200 for 20 cm).'),
+        height: z
+          .number()
+          .min(-1e5)
+          .max(1e5)
+          .optional()
+          .describe("How high its top is over the floor of its plan (its level's floor), in mm; 0 when left out, the slab then lying under the floor, as thick as it is. Negative lowers it, positive raises it (a platform, a mezzanine)."),
+        material: Id.optional().describe("The id of the material it is made of, among the drawing's \"materials\", as for a wall. Left out, it is not specified."),
+      })
+      .describe(
+        "A slab: a floor or a roof plate of the building, an outline on the plan as thick as it says, its top \"height\" over the floor of its plan. Drawn on the plan as its outline alone, thin, so that the floors of rooms and the walls over it show as they are; cut in sections and seen in elevations as a band at its height, and raised in 3D. A level's floor is a slab on it at height 0, under the rooms and out to the outer faces of the walls.",
+      ),
     z
       .object({
         ...base,

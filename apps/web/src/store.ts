@@ -222,6 +222,8 @@ interface Interaction {
    * drawing's coordinates, for the field to open there.
    */
   measuring: { index: number; at: Vec2 } | null
+  /** Whether the length of a temporary dimension is being dragged with Alt, as a number field's is: they stay shown meanwhile. */
+  clearanceDrag: boolean
   /**
    * Which part of the view selected was picked: its line or eye on the plan (`line`), or its
    * picture (`view`). Properties opens on that part's settings. Any other selecting forgets it.
@@ -241,6 +243,10 @@ interface ToolSettings {
   wallJustify: 'left' | 'center' | 'right'
   /** The material last chosen for the wall tool (in its bar, or by saved settings), by its id; null for none, walls not specified. Left out of a drawing that does not have it. */
   wallMaterial: string | null
+  /** How thick the slab tool draws slabs, in mm, and how high their top is over the floor; and of what material, as for walls (null for none). */
+  slabThickness: number
+  slabHeight: number
+  slabMaterial: string | null
   /** The eyedropper takes only a material (started beside a Material choice), not a whole look. Any change of tool ends it. */
   eyedropMaterial: boolean
   /**
@@ -327,6 +333,7 @@ const IDLE: Interaction = {
   wallFace: null,
   editingText: null,
   measuring: null,
+  clearanceDrag: false,
   viewPart: null,
   contextMenu: null,
   menuPoint: null,
@@ -337,6 +344,9 @@ const SETTINGS: ToolSettings = {
   wallThickness: 200,
   wallJustify: 'center',
   wallMaterial: null,
+  slabThickness: 200,
+  slabHeight: 0,
+  slabMaterial: null,
   eyedropMaterial: false,
   brush: null,
   paperScale: 100,

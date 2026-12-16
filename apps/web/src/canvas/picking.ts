@@ -1,4 +1,4 @@
-import { framedInCell, laidOutAmong, pictureExtent, type ElevationItem, type ElevationSide, add, alignables, boundsContain, boundsFrame, dist, distToSegment, norm, perp, scale, endLineShown, heldItems, hitTest, isLocked, wallEndsAt, sceneBounds, sub, wallEdgeLines, wallEndsOf, type Alignable, type Bounds, type Document, type Node, type NodeOf, type ResizeFrame, type SceneItem, type Vec2 } from '@opencalque/core'
+import { boundsContainPoint, pointInPolygon, framedInCell, laidOutAmong, pictureExtent, type ElevationItem, type ElevationSide, add, alignables, boundsContain, boundsFrame, dist, distToSegment, norm, perp, scale, endLineShown, heldItems, hitTest, isLocked, wallEndsAt, sceneBounds, sub, wallEdgeLines, wallEndsOf, type Alignable, type Bounds, type Document, type Node, type NodeOf, type ResizeFrame, type SceneItem, type Vec2 } from '@opencalque/core'
 import { registry } from '../extensions'
 import { usePrefs } from '../prefs'
 import { toWorld, visibleArea } from '../view'
@@ -64,6 +64,22 @@ export function pointedAt(c: Canvas, at: Vec2, world: Vec2): { item: SceneItem; 
   const item = throughMosaic(c, titleAt(c, at) ?? hitTest(c.scene, world, 5 / view.zoom))
   if (item?.node.type !== 'group') return item && { item, thing: item }
   return { item, thing: hitTest(heldIn(doc, item.id), world, 5 / view.zoom) ?? item }
+}
+
+/**
+ * The slab a point of the drawing is inside, or the group holding it, the topmost: a slab's inside is
+ * a floor (`backdrop`), which `hitTest` passes through so that what lies on it is picked; where
+ * nothing is, a click there is on the slab (`selectDown`), and the pointer shows it.
+ */
+export function slabUnder(c: Canvas, world: Vec2): SceneItem | null {
+  const { doc } = get()
+  const inside = (item: SceneItem) => item.node.type === 'slab' && pointInPolygon(world, item.node.points)
+  for (let i = c.scene.length - 1; i >= 0; i--) {
+    const item = c.scene[i]
+    if (item.locked || (item.bounds && !boundsContainPoint(item.bounds, world, 0))) continue
+    if (inside(item) || (item.node.type === 'group' && heldIn(doc, item.id).some(inside))) return item
+  }
+  return null
 }
 
 /**

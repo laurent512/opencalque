@@ -32,6 +32,8 @@ export function footprintOf(node: Node): Bounds | null {
     case 'polyline':
       // A curve through its points (`smooth: true`) may swing out past them; a spline stays within them.
       return node.smooth === true ? null : grown(boundsOfPoints(node.points as Vec2[]), 1)
+    case 'slab':
+      return grown(boundsOfPoints(node.points as Vec2[]), 1)
     case 'rect': {
       // Turned about a corner or its middle, it stays within its diagonal of either.
       const reach = Math.hypot(node.width, node.height) + 1

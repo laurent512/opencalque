@@ -11,7 +11,7 @@ import { toWorld } from './view'
 
 /*
  * A material dragged from the Materials panel onto the plan. While it is dragged, what is under the
- * pointer is shown made of it: a wall or the floor of a room takes it as its material, any other
+ * pointer is shown made of it: a wall, a slab or the floor of a room takes it as its material, any other
  * closed shape its look (its fill and its pattern), inside groups as well as out; dropped on
  * something selected, the whole selection takes it, what its groups hold included. Let go there, it is done in one step to undo; let go anywhere else, or
  * Escape, and nothing has changed. A press that does not move is a click, which shows the
@@ -40,10 +40,10 @@ export const endOfDrag = (): boolean => {
   return was
 }
 
-/** What can take a material: walls, columns and floors as their material, closed shapes as their look. */
+/** What can take a material: walls, columns, slabs and floors as their material, closed shapes as their look. */
 function takes(node: Node | undefined): boolean {
   if (!node) return false
-  if (madeLikeWall(node, registry) || node.type === 'room' || node.type === 'rect') return true
+  if (madeLikeWall(node, registry) || node.type === 'room' || node.type === 'slab' || node.type === 'rect') return true
   if (node.type === 'ellipse') return !arcOf(node)
   if (node.type === 'polyline') return !!node.closed
   return false
@@ -59,6 +59,10 @@ export function materialDropOps(doc: Document, material: string, ids: string[]):
     if (!takes(node)) continue
     if (madeLikeWall(node, registry) || node.type === 'room') {
       ops.push({ op: 'update_node', id, patch: { material, ...unfilledPatch(node) } })
+      continue
+    }
+    if (node.type === 'slab') {
+      ops.push({ op: 'update_node', id, patch: { material } })
       continue
     }
     const { pattern: _, ...style } = node.style ?? {}
@@ -83,6 +87,26 @@ export function floorAt(scene: SceneItem[], p: Vec2, doc: Document, groupScenes:
       if (found) return found
     }
     if (node.type === 'room' && item.prims.some((prim) => prim.kind === 'path' && prim.backdrop === 'floor' && prim.closed && pointInPolygon(p, prim.points))) return item
+  }
+  return null
+}
+
+/**
+ * The slab the point is inside, the topmost of those, inside groups too: a slab is drawn as its
+ * outline alone, so the pointer finds it (`hitTest`) only on that line, not over its inside.
+ */
+export function slabAt(scene: SceneItem[], p: Vec2, doc: Document, groupScenes: Map<string, SceneItem[]>): SceneItem | null {
+  for (let i = scene.length - 1; i >= 0; i--) {
+    const item = scene[i]
+    const node = doc.nodes[item.id]
+    if (item.locked || !node) continue
+    if (node.type === 'group') {
+      let inner = groupScenes.get(item.id)
+      if (!inner) groupScenes.set(item.id, (inner = buildScene(doc, item.id, registry)))
+      const found = slabAt(inner, p, doc, groupScenes)
+      if (found) return found
+    }
+    if (node.type === 'slab' && pointInPolygon(p, node.points)) return item
   }
   return null
 }
@@ -136,8 +160,9 @@ export function pressMaterial(e: ReactPointerEvent, material: string, name: stri
         if (!inner) groupScenes.set(hit.id, (inner = buildScene(doc, hit.id, registry)))
         hit = hitTest(inner, world, tolerance)
       }
-      // A floor is passed through by the pointer, to pick what lies on it: here it is what is wanted, under whatever takes nothing.
-      if (!hit || !takes(doc.nodes[hit.id])) hit = floorAt(scene, world, doc, groupScenes) ?? hit
+      // A floor is passed through by the pointer, to pick what lies on it: here it is what is wanted, under whatever takes nothing;
+      // and under a floor, the slab it lies on, which is drawn by its outline alone.
+      if (!hit || !takes(doc.nodes[hit.id])) hit = floorAt(scene, world, doc, groupScenes) ?? slabAt(scene, world, doc, groupScenes) ?? hit
       // On something selected, a group selected or what is in one, the whole selection takes it, what its groups hold included.
       const selected = top && (s.selection.includes(top.id) || (hit && s.selection.includes(hit.id)))
       if (selected) ids = s.selection.flatMap((id) => (doc.nodes[id]?.type === 'group' ? leavesOf(doc, id).map((leaf) => leaf.id) : [id])).filter((id) => takes(doc.nodes[id]))

@@ -5,7 +5,7 @@ import { t } from './i18n'
  * each step of using one (`hintsFor`). What a tool does on the drawing is in `canvas/gestures/`
  * (`PRESSES`, and the gestures it starts); its command and shortcut are in `commands.ts` (`tool(…)`).
  */
-export type Tool = 'select' | 'hand' | 'lintel' | 'construction' | 'radial' | 'angular' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'fill' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'mosaic' | 'room' | 'divider' | 'elevation' | 'planview' | 'camera' | 'sun' | 'connect' | 'column' | 'breakthrough' | 'place'
+export type Tool = 'select' | 'hand' | 'lintel' | 'construction' | 'radial' | 'angular' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'fill' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'mosaic' | 'room' | 'divider' | 'elevation' | 'planview' | 'camera' | 'sun' | 'connect' | 'column' | 'breakthrough' | 'slab' | 'place'
 
 /** The plain shapes, which share one toolbar button. */
 // A paper is drawn as a rectangle is, by its corners: it is offered with the shapes; so is a mosaic.
@@ -150,6 +150,10 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
       // What is fixed on walls goes on a face, turned to stand out of it: R would be undone at once.
       if (mounted) return [['', t('Click beside a wall to fix it on that face')], ['', t('far from walls, it is placed as it is')], ['Alt', t('places it freely, off walls and grid')]]
       return [['', t('Click to place it')], ['R', t('rotates')], free]
+    // Its outline point by point, as a polygon is drawn; or at once, the floor of the room double-clicked.
+    case 'slab':
+      if (step === 0) return [['', t('Click a corner of the slab')], ['', t('Double-click inside a room for a slab under it, out to its walls')], rested]
+      return [['', t('Click the next corner')], typed, angles, held, free, ...(step >= 3 ? ([['', t('Click the first corner to close it')], ['Enter', t('closes it')]] as Hint[]) : []), ['Esc', t('cancels')]]
     case 'column':
       return [['', t('Click where the column goes')], ['R', t('rotates')], free, ['Esc', t('finishes')]]
     // An opening or a slot: in a wall where a door goes, on a face where a socket goes, or in a ceiling or a floor drawn by two corners.

@@ -43,6 +43,12 @@ export const Column = createLucideIcon('column', [
   ['path', { d: 'M3 19h18v2H3z', key: 'base' }],
 ])
 
+/** A slab: a plate seen at a slant, its top and its thickness. */
+export const Slab = createLucideIcon('slab', [
+  ['path', { d: 'M2 12 8 7h14l-6 5z', key: 'top' }],
+  ['path', { d: 'M2 12v4h14l6-5V7M16 12v4', key: 'edge' }],
+])
+
 /** An opening through a ceiling or a wall, as DIN 1356-1 draws one: a rectangle, crossed. */
 export const Breakthrough = createLucideIcon('breakthrough', [
   ['path', { d: 'M4 4h16v16H4z', key: 'outline' }],

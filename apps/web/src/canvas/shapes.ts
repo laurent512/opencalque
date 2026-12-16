@@ -1,4 +1,4 @@
-import { add, arcThrough, DEFAULT_PAPER_SCALE, dist, len, levelModifier, levelsModifier, levelsOn, nextCaptionNumber, norm, pageOf, PAPER_FORMATS, paperSize, perp, rootOf, scale, sub, viewPlacement, wallArc, wallEdgeLines, wallMiddle, wallSides, type Document, type NodeInput, type NodeOf, type Op, type SnapKind, type Style, type Vec2 } from '@opencalque/core'
+import { add, arcThrough, childrenOf, ordersAt, DEFAULT_PAPER_SCALE, dist, len, levelModifier, levelsModifier, levelsOn, nextCaptionNumber, norm, pageOf, PAPER_FORMATS, paperSize, perp, rootOf, scale, sub, viewPlacement, wallArc, wallEdgeLines, wallMiddle, wallSides, type Document, type NodeInput, type NodeOf, type Op, type SnapKind, type Style, type Vec2 } from '@opencalque/core'
 import { dimensionToolLook } from '../actions'
 import { registry } from '../extensions'
 import { t } from '../i18n'
@@ -280,9 +280,21 @@ export const axisOf = (from: Vec2, to: Vec2): Overlay['axis'] => {
   return flat === upright ? undefined : { at: from, vertical: upright }
 }
 
-/** The polyline the line tool makes from the points clicked, or the curve through them that the curve tool makes. */
-export const polyline = (id: string, points: Vec2[], closed: boolean): NodeInput => {
+/**
+ * The slab the slab tool makes of an outline: as thick, as high and of the material its bar says,
+ * under everything else on the plan (its outline is drawn under the walls and what stands on it).
+ */
+export function slabNode(id: string, points: Vec2[]): NodeInput {
+  const { scope, doc, base, slabThickness, slabHeight, slabMaterial } = get()
+  const [order] = ordersAt(childrenOf(base ?? doc, scope), 0, 1)
+  return { id, type: 'slab', parent: scope, ...layerHere(), order, points, thickness: slabThickness, ...(slabHeight !== 0 ? { height: slabHeight } : {}), ...(slabMaterial && doc.materials?.[slabMaterial] ? { material: slabMaterial } : {}) } as NodeInput
+}
+
+/** The polyline the line tool makes from the points clicked, or the curve through them that the curve tool makes; the slab tool, its slab once it has three. */
+export const polyline = (id: string, points: Vec2[], closed: boolean, slab = get().tool === 'slab'): NodeInput => {
   const { scope, tool } = get()
+  if (slab && points.length >= 3) return slabNode(id, points)
+  if (slab) return { id, type: 'polyline', parent: scope, ...layerHere(), points, closed: false }
   // A curved divider: its two ends, and the points it flows through between them.
   if (tool === 'divider') return { ...shape('divider', id, points[0], points[points.length - 1]), ...(points.length > 2 ? { through: points.slice(1, -1) } : {}) } as NodeInput
   return { id, type: 'polyline', parent: scope, ...layerHere(), points, closed, ...(tool === 'curve' ? { smooth: true } : tool === 'spline' ? { smooth: 'spline' as const } : {}), ...currentStyle(closed) }

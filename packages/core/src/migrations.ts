@@ -535,4 +535,6 @@ export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   (doc) => doc,
   // Version 17 brings levels (the `level` node type), the storeys of a building on one page. Nothing else changes.
   (doc) => doc,
+  // Version 18 brings slabs (the `slab` node type), floors and plates of the building drawn by their outline. Nothing else changes.
+  (doc) => doc,
 ]

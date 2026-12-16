@@ -1,4 +1,4 @@
-import type { Alignable, Bounds, ElevationItem, ElevationSide, ElevationWall, ElevationWallEdge, Filleted, Node, NodeOf, Op, ResizeFrame, Vec2 } from '@opencalque/core'
+import type { Alignable, Bounds, Clearance, ElevationItem, ElevationSide, ElevationWall, ElevationWallEdge, Filleted, Node, NodeOf, Op, ResizeFrame, Vec2 } from '@opencalque/core'
 
 /** What something dragged in an elevation lines up with (`elevationEdges`). */
 export type ElevationEdges = { xs: number[]; ys: number[]; middles: number[] }
@@ -51,7 +51,14 @@ export type Gesture =
   | { kind: 'rotate'; nodes: Node[]; pivot: Vec2; from: number; start: number; box?: ResizeFrame }
   /** The knob of a selected view's line being dragged: the line turns about its middle (`pivot`), from the way it ran (`start`, in degrees) as the pointer goes round from the angle it started at (`from`, in radians). */
   | { kind: 'viewTurn'; node: NodeOf<'elevation'>; pivot: Vec2; from: number; start: number }
-  | { kind: 'marquee'; start: Vec2; keep: string[] }
+  /**
+   * The length of a temporary dimension dragged with Alt, as a number field's is (`scrub`): the
+   * object measured (`node`, as it was) moves so that it is that far, a millimetre a pixel, ten with
+   * Shift. `index` is its place in their whole list, `measured` it as it was, `from` where the press was across the screen.
+   */
+  | { kind: 'clearance'; node: Node; measured: Clearance; index: number; from: number }
+  /** `slab`: the slab the press was inside, with nothing else there, which a click (no drag) selects. */
+  | { kind: 'marquee'; start: Vec2; keep: string[]; slab?: string }
   /**
    * A two-point shape whose first point is set. `press` is where and when the button went down,
    * until it is released. `origin`, `segments` and `since` describe the run of chained shapes this
@@ -82,7 +89,7 @@ export type Gesture =
   | { kind: 'measure'; start: Vec2 }
   | { kind: 'angle'; vertex: Vec2; a?: Vec2 }
   /** A polyline with the points clicked so far; `since` is when the last one was added. */
-  | { kind: 'poly'; id: string; points: Vec2[]; since: number; press?: Vec2 & { time: number } }
+  | { kind: 'poly'; id: string; points: Vec2[]; since: number; press?: Vec2 & { time: number }; slab?: boolean }
   // The rotate tool: its pivot, then a point of the line the turn starts from.
   | { kind: 'turn'; nodes: Node[]; pivot: Vec2; from?: Vec2 }
   /**
