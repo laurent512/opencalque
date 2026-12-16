@@ -9,7 +9,7 @@ import { middleOf, roomAt, roomRegions, type Region } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
 import { courseOf, cross, distToBody, dot, middleAcross, tidy, wallContains, wallSides, type Wall } from './walls/course'
 import { followAlong } from './walls/follow'
-import { DEFAULT_WALL_HEIGHT, faceAcross, faceStretch, heightAboveFloor, heightInPlace, heightOf, mountAt, mountedOn, mountOf, propsInPlace, wallMounted } from './walls/mount'
+import { DEFAULT_WALL_HEIGHT, faceAcross, faceFrame, faceStretch, heightAboveFloor, heightInPlace, heightOf, mountAt, mountedOn, mountOf, propsInPlace, wallMounted } from './walls/mount'
 import { openingSpan, wallOpenings } from './walls/openings'
 import { wallOutline } from './walls/outline'
 import { wallsIn } from './walls/spatial'
@@ -1702,7 +1702,7 @@ export function elevationMovePatch(view: Elevation, doc: Document, registry: Reg
     // On no wall: across the view, and up or down.
     if (!on) return { x: tidy(object.x + d.x * ds), y: tidy(object.y + d.y * ds), z: Math.max(0, tidy((heightAboveFloor(object, registry) ?? 0) + dh)) }
     const course = courseOf(on.wall)
-    const way = dot(course.dir(on.along), d) >= 0 ? 1 : -1
+    const way = dot(faceFrame(on.wall, on.face, on.along).dir, d) >= 0 ? 1 : -1
     const [from, to] = on.wall.bulge ? [0, course.length] : faceStretch(doc, on.wall, on.face)
     const along = Math.max(from, Math.min(to, on.along + way * ds))
     const z = Math.max(0, tidy((heightAboveFloor(object, registry) ?? 0) + dh))

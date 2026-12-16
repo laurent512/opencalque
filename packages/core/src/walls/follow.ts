@@ -2,8 +2,8 @@ import { applyTransform, dist, type Vec2 } from '../geometry'
 import type { Op } from '../ops'
 import type { Registry } from '../registry'
 import type { Document, NodeOf } from '../schema'
-import { courseOf, middleAcross, tidy, type Wall } from './course'
-import { mountAt, mountedOn, mountOf, wallMounted } from './mount'
+import { courseOf, middleAcross, tidy, wallSides, type Wall } from './course'
+import { isEndFace, mountAt, mountedOn, mountOf, wallMounted } from './mount'
 import { hostWall, wallOpenings } from './openings'
 
 /*
@@ -104,7 +104,8 @@ function changedPatch(node: NodeOf<'parametric'>, patch: { x: number; y: number;
  * The operations that put back on their wall the objects fixed on it that an edit left behind
  * (`mount.ts`): those on a face of a straight wall `changed` before the edit, where the edit changed
  * the wall and not them. Each keeps its place along the wall as a door does (`followAlong`), on
- * the same face and as far out of it (`off`), wherever that face now is: a wall made thicker pushes out what is on it. Left as
+ * the same face and as far out of it (`off`), wherever that face now is: a wall made thicker pushes out what is on it. What
+ * is on an end goes with that end, as far across the wall as it was, within it. Left as
  * the edit left them: what the edit moved itself, what is still on a face of a wall after it (a wall
  * made longer at its other end, turned round, or the other half of a wall split in two), and what
  * is on a curved wall or one taken away.
@@ -122,7 +123,9 @@ export function mountFollowOps(before: Document, after: Document, changed: Itera
       const mount = mountOf(node, registry)
       if (!was || was.wall.id !== old.id || !mount) continue
       placed.add(node.id)
-      const at = mountAt(node, mount, now, was.face, followAlong(old, now, Math.max(0, Math.min(courseOf(old).length, was.along)), 0), was.off)
+      const sides = wallSides(now)
+      const along = isEndFace(was.face) ? Math.max(-sides.left, Math.min(sides.right, was.along)) : followAlong(old, now, Math.max(0, Math.min(courseOf(old).length, was.along)), 0)
+      const at = mountAt(node, mount, now, was.face, along, was.off)
       const patch = changedPatch(node, at)
       if (patch) ops.push({ op: 'update_node', id: node.id, patch })
     }

@@ -1,10 +1,11 @@
 import { leavesOf, pageOf, rootOf } from '../document'
-import { applyTransform, inverseTransform, perp, sub, unionBounds, type Bounds, type Vec2 } from '../geometry'
+import { add, applyTransform, inverseTransform, perp, scale, sub, unionBounds, type Bounds, type Vec2 } from '../geometry'
 import { primitiveBounds } from '../primitives'
 import { alignCandidates, alignMove, type AlignCandidate, type Alignable, type SkipCandidate } from '../snap'
 import type { Mount, Registry } from '../registry'
 import type { Document, Node, NodeOf } from '../schema'
-import { courseOf, cross, distToBody, middleAcross, tidy, wallSides, type Wall } from './course'
+import { courseOf, cross, distToBody, dot, middleAcross, tidy, wallContains, wallSides, type Wall } from './course'
+import { wallEndsOf } from './joints'
 import { wallOutline } from './outline'
 import { wallIndex, wallsIn, wallsOver } from './spatial'
 
@@ -12,7 +13,9 @@ import { wallIndex, wallsIn, wallsOver } from './spatial'
  * Objects fixed on the face of a wall: sockets, switches, wall lights (ARCHITECTURE §4, "Fixed on
  * walls"). As with doors, nothing ties one to its wall but where it is. An object whose kind says
  * it mounts on walls (`mount`) is on a wall when its back lies along one of the wall's faces, and it
- * stands out of the wall: found again each time, never stored.
+ * stands out of the wall: found again each time, never stored. A wall's faces are its two sides and,
+ * where a straight wall ends free (`endIsFace`), that end: a pier drawn the short way has a socket
+ * on its end.
  */
 
 /** How far, in mm, the back of an object may be off a face, along it or across it, and still be on it. */
@@ -20,10 +23,20 @@ const ON_FACE = 1
 /** How far its back may turn from the face and still lie along it: the sine of the angle. */
 const ALONG_FACE = 1e-3
 
-/** Where an object fixed on a wall is: the wall, which face, how far along the wall's line from `a`, and how far its back stands out of the face. */
+/** A face of a wall: one of its sides, left or right of its line as it runs from `a` to `b`, or one of its ends. */
+export type MountFace = 'left' | 'right' | 'a' | 'b'
+
+/** Whether a face is an end of its wall rather than one of its sides. */
+export const isEndFace = (face: MountFace): face is 'a' | 'b' => face === 'a' || face === 'b'
+
+/**
+ * Where an object fixed on a wall is: the wall, which face, how far along the face, and how far its
+ * back stands out of the face. Along a side, from `a` along the wall's line; across an end, from the
+ * wall's line, to its right when positive (as `across` is everywhere).
+ */
 export interface Mounting {
   wall: Wall
-  face: 'left' | 'right'
+  face: MountFace
   along: number
   /** How far its back stands out of the face, in mm: 0 on it, up to its kind's `standOff` (a unit set off the wall for the pipes behind it). */
   off: number
@@ -114,16 +127,63 @@ function backOf(node: { x: number; y: number; rotation?: number; flipX?: boolean
   }
 }
 
-/** The across of a face of a wall, from its line: positive to the right. */
-export const faceAcross = (wall: Wall, face: Mounting['face']) => (face === 'right' ? wallSides(wall).right : -wallSides(wall).left)
+/** The across of a side of a wall, from its line: positive to the right. */
+export const faceAcross = (wall: Wall, face: 'left' | 'right') => (face === 'right' ? wallSides(wall).right : -wallSides(wall).left)
+
+/**
+ * A face of a wall as a line: the point `along` it (`Mounting`), the way `along` grows there, and
+ * the way out of the wall.
+ */
+export function faceFrame(wall: Wall, face: MountFace, along: number): { at: Vec2; dir: Vec2; out: Vec2 } {
+  const course = courseOf(wall)
+  if (isEndFace(face)) {
+    const s = face === 'a' ? 0 : course.length
+    const d = course.dir(s)
+    return { at: course.offset(s, along), dir: perp(d), out: face === 'a' ? scale(d, -1) : d }
+  }
+  const d = course.dir(along)
+  // Out of the wall: the right of its line is the way `perp` turns its direction.
+  return { at: course.offset(along, faceAcross(wall, face)), dir: d, out: face === 'right' ? perp(d) : scale(perp(d), -1) }
+}
+
+/**
+ * Whether an end of a wall is a face things can be fixed on: the end of a straight wall that ends
+ * free, no other wall ending there nor covering it, so that it is drawn square across the wall (a
+ * pier drawn the short way, the end of a partition).
+ */
+export function endIsFace(doc: Document, wall: Wall, end: 'a' | 'b'): boolean {
+  if (wall.bulge || wallEndsOf(doc, wall, end).length > 1) return false
+  const course = courseOf(wall)
+  if (course.length < 1e-6) return false
+  // Just past the middle of the end: in another wall, it is covered.
+  const past = course.offset(end === 'a' ? -2 * ON_FACE : course.length + 2 * ON_FACE, middleAcross(wall))
+  return !wallsOver(wallIndex(doc, wall.parent), past).some((other) => other.id !== wall.id && wallContains(other, past))
+}
+
+/**
+ * The face of `wall` a point is in front of: an end that is a face (`endIsFace`) when the point is
+ * past it and between the wall's sides, else the side on the point's side of the wall's middle.
+ */
+function faceToward(doc: Document, wall: Wall, p: Vec2): MountFace {
+  const course = courseOf(wall)
+  const { along, across } = course.project(p)
+  const { left, right } = wallSides(wall)
+  if (!wall.bulge && across >= -left && across <= right) {
+    if (along < 0 && endIsFace(doc, wall, 'a')) return 'a'
+    if (along > course.length && endIsFace(doc, wall, 'b')) return 'b'
+  }
+  return across >= middleAcross(wall) ? 'right' : 'left'
+}
 
 /**
  * Where a face of a straight wall is as it is drawn, as distances along the wall's line from `a`:
  * not the wall's line from end to end, but from corner to corner of its outline, mitred into the
  * walls it meets. An inside face stops where the wall it meets begins, an outside face runs on to
- * the outer corner. The wall's line from end to end when its outline says nothing of that face.
+ * the outer corner. The wall's line from end to end when its outline says nothing of that face. An
+ * end runs across the wall from its left side to its right (`Mounting`).
  */
-export function faceStretch(doc: Document, wall: Wall, face: Mounting['face']): [number, number] {
+export function faceStretch(doc: Document, wall: Wall, face: MountFace): [number, number] {
+  if (isEndFace(face)) return [-wallSides(wall).left, wallSides(wall).right]
   const course = courseOf(wall)
   const across = faceAcross(wall, face)
   const on = wallOutline(wall, doc)
@@ -147,6 +207,22 @@ function onFace(wall: Wall, back: { at: Vec2; along: Vec2; out: Vec2 }, standOff
   return { wall, face, along, off: out <= ON_FACE ? 0 : tidy(out) }
 }
 
+/** Whether `node`, fixed on walls, is laid on an end of `wall` that is a face (`endIsFace`), or stands out of it by `standOff` at most, and which end. */
+function onEnd(doc: Document, wall: Wall, back: { at: Vec2; along: Vec2; out: Vec2 }, standOff: number): Mounting | null {
+  if (wall.bulge) return null
+  const course = courseOf(wall)
+  const { along, across } = course.project(back.at)
+  const { left, right } = wallSides(wall)
+  if (across < -left - ON_FACE || across > right + ON_FACE) return null
+  const d = course.dir(0)
+  // Its back across the wall, standing out of the end it is past.
+  if (Math.abs(dot(d, back.along)) > ALONG_FACE) return null
+  const end = dot(d, back.out) > 0 ? 'b' : 'a'
+  const out = end === 'a' ? -along : along - course.length
+  if (out < -ON_FACE || out > standOff + ON_FACE || !endIsFace(doc, wall, end)) return null
+  return { wall, face: end, along: across, off: out <= ON_FACE ? 0 : tidy(out) }
+}
+
 /** How far out of a face the back of what `mount` says may stand and still be against it, in mm. */
 const standOffOf = (mount: Mount) => Math.max(0, Math.min(MOST_STAND_OFF, mount.standOff ?? 0))
 
@@ -166,7 +242,7 @@ export function mountedOn(doc: Document, node: Node, registry: Registry): Mounti
   const walls = wallsOver(wallIndex(doc, node.parent), back.at, ON_FACE + standOff)
   let best: Mounting | null = null
   for (const wall of walls) {
-    const found = onFace(wall, back, standOff)
+    const found = onFace(wall, back, standOff) ?? onEnd(doc, wall, back, standOff)
     if (found?.off === 0) return found
     if (found && (!best || found.off < best.off)) best = found
   }
@@ -204,13 +280,10 @@ export function wallMounted(doc: Document, wall: Wall, registry: Registry): Node
   return mountIndex(doc, wall.parent, registry).get(wall.id) ?? []
 }
 
-/** Where an object fixed on walls goes so that its back lies on `face` of `wall`, `along` mm from its `a`, or stands `off` mm out of it. */
-export function mountAt(node: { kind: string; props: Record<string, unknown>; flipX?: boolean }, mount: Mount, wall: Wall, face: Mounting['face'], along: number, off = 0): { x: number; y: number; rotation: number } {
-  const course = courseOf(wall)
-  const d = course.dir(along)
-  const on = course.offset(along, faceAcross(wall, face) + (face === 'right' ? off : -off))
-  // Out of the wall: the right of its line is the way `perp` turns its direction.
-  const outward = face === 'right' ? { x: -d.y, y: d.x } : { x: d.y, y: -d.x }
+/** Where an object fixed on walls goes so that its back lies on `face` of `wall`, `along` mm along it (`Mounting`), or stands `off` mm out of it. */
+export function mountAt(node: { kind: string; props: Record<string, unknown>; flipX?: boolean }, mount: Mount, wall: Wall, face: MountFace, along: number, off = 0): { x: number; y: number; rotation: number } {
+  const { at, out: outward } = faceFrame(wall, face, along)
+  const on = add(at, scale(outward, off))
   // Its own +Y, or -Y when it stands out upwards, turned to point out of the wall.
   const own = mount.out === 'up' ? { x: -outward.x, y: -outward.y } : outward
   const rotation = ((((Math.atan2(-own.x, own.y) * 180) / Math.PI) % 360) + 360) % 360
@@ -266,12 +339,12 @@ function toWall(
     let distance = distToBody(p, w)
     if (extent && distance < Infinity) {
       const course = courseOf(w)
-      const { along, across } = course.project(p)
+      const { along } = course.project(p)
       const dir = course.dir(Math.max(0, Math.min(course.length, along)))
       // How far the box reaches across the wall from its middle.
       distance = Math.max(0, distance - (Math.abs(dir.y) * extent.x + Math.abs(dir.x) * extent.y))
       // Turning to stand against this wall costs a millimetre: against two, it keeps to the one it faces from.
-      const turn = mountAt(node, mount, w, across >= middleAcross(w) ? 'right' : 'left', 0).rotation
+      const turn = mountAt(node, mount, w, faceToward(doc, w, p), 0).rotation
       if (Math.abs((((turn - (node.rotation ?? 0)) % 360) + 360) % 360) > 1e-6) distance += 1
     }
     if (distance <= reach && distance < nearest) {
@@ -281,8 +354,10 @@ function toWall(
   }
   if (!wall || refused?.has(wall.id)) return null
   const course = courseOf(wall)
-  const { along, across } = course.project(p)
-  const face = across >= middleAcross(wall) ? 'right' : 'left'
+  const face = faceToward(doc, wall, p)
+  const projected = course.project(p)
+  // How far along the face the pointer is: along a side, along the wall; across an end, across it.
+  const along = isEndFace(face) ? projected.across : projected.along
   // Its middle under the pointer, by the grid: what is as wide as a kitchen unit is put by its middle.
   // What has no box is put by the middle of what it draws (a television, resized by its ends), but
   // kept on the face only by that middle: a socket's symbol is drawn larger than the socket, which
@@ -291,15 +366,17 @@ function toWall(
   const middle = box ? (box.minX + box.maxX) / 2 : 0
   const half = box && kind!.box ? Math.abs(box.maxX - box.minX) / 2 : 0
   const first = mountAt(node, mount, wall, face, 0)
-  // Which way its own X runs along the wall, once turned to stand out of it.
+  // Which way its own X runs along the face, once turned to stand out of it.
   const ownX = sub(applyTransform({ x: 1, y: 0 }, { ...first, flipX: node.flipX }), applyTransform({ x: 0, y: 0 }, { ...first, flipX: node.flipX }))
-  const way = cross(perp(course.dir(0)), ownX) < 0 ? 1 : -1
+  const way = dot(faceFrame(wall, face, 0).dir, ownX) > 0 ? 1 : -1
   // On the face as it is drawn, not inside a wall it meets at a corner, and all of it on the face
   // when the face is long enough: pushed towards a corner, it stops in it.
   const [from, to] = wall.bulge ? [0, course.length] : faceStretch(doc, wall, face)
   const centre = Math.max(from + half, Math.min(to - half, step > 0 ? Math.round(along / step) * step : along))
   const s = to - from >= 2 * half ? centre : (from + to) / 2
-  return { at: mountAt(node, mount, wall, face, s - way * middle), wall }
+  // On an end, its own point stays on it too, or it would be on no face: the end is short.
+  const own = isEndFace(face) ? Math.max(from, Math.min(to, s - way * middle)) : s - way * middle
+  return { at: mountAt(node, mount, wall, face, own), wall }
 }
 
 /**

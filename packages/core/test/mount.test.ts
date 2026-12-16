@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
-import { alignables, applyEdit, applyOps, buildScene, createDocument, declarativeExtension, heightAboveFloor, mountAt, mountedOn, moveAgainstWall, Registry, snapMountToWall, splitWallOps, wallMounted, type Document, type NodeOf, type Op, type Refused } from '../src'
+import { alignables, applyEdit, applyOps, buildScene, checkDrawing, createDocument, declarativeExtension, elevationItemsOf, elevationMovePatch, endIsFace, heightAboveFloor, mountAt, mountedOn, moveAgainstWall, Registry, snapMountToWall, splitWallOps, wallMounted, type Document, type NodeOf, type Op, type Refused } from '../src'
 
 /*
  * Objects fixed on the face of a wall (walls/mount.ts): a socket, whose flat back is its own X axis
@@ -14,6 +14,8 @@ const registry = new Registry().use({
   activate(api) {
     api.registerParametric({ kind: 'test.socket', label: 'Socket', params: [], mount: { on: 'wall', height: 300 }, build: () => [{ kind: 'path', points: [{ x: -100, y: 0 }, { x: 100, y: 0 }] }] })
     api.registerParametric({ kind: 'test.switch', label: 'Switch', params: [], mount: { on: 'wall', back: 60, out: 'up', height: 1100 }, build: () => [{ kind: 'ellipse', cx: 0, cy: 0, rx: 60, ry: 60 }] })
+    // A socket whose symbol is drawn further to its right than to its left: its middle 20 right of its point.
+    api.registerParametric({ kind: 'test.offset', label: 'Offset socket', params: [], mount: { on: 'wall', height: 300 }, build: () => [{ kind: 'path', points: [{ x: -60, y: 0 }, { x: 100, y: 0 }] }] })
     api.registerParametric({ kind: 'test.lamp', label: 'Lamp', params: [], build: () => [{ kind: 'ellipse', cx: 0, cy: 0, rx: 150, ry: 150 }] })
   },
 })
@@ -228,6 +230,64 @@ describe('objects fixed on walls follow every edit of their wall', () => {
       { op: 'update_node', id: 's', patch: { y: 1100 } },
     ])
     expect(where(both)).toEqual({ x: 1500, y: 1100, rotation: 0 })
+  })
+})
+
+describe('objects fixed on the end of a wall', () => {
+  // A pier drawn the short way: its line runs down from y = 0 to y = 400, 370 thick, its sides at x = 2815 and 3185.
+  const PIER = wallAt('p', [3000, 0], [3000, 400], 370)
+  const pier = (...nodes: Record<string, unknown>[]) => drawing(PIER, ...nodes)
+  const onEnd = (doc: Document, p: { x: number; y: number }, step = 0) => rounded(snapped(doc, p, 'test.socket', step))
+
+  it('go on a free end, standing out of it, where the pointer is across it', () => {
+    expect(onEnd(pier(), { x: 3000, y: 600 })).toEqual({ x: 3000, y: 400, rotation: 0 })
+    expect(onEnd(pier(), { x: 2900, y: 700 })).toEqual({ x: 2900, y: 400, rotation: 0 })
+    // Before its start, turned to stand out upwards.
+    expect(onEnd(pier(), { x: 3100, y: -300 })).toEqual({ x: 3100, y: 0, rotation: 180 })
+    // Past a corner rather than in front of the end: on the side, as before.
+    expect(onEnd(pier(), { x: 3300, y: 500 })).toMatchObject({ x: 3185 })
+    // Its point kept on the end as well as the middle of what it draws, the end being short.
+    expect(rounded(snapped(pier(), { x: 2830, y: 600 }, 'test.offset', 0))).toEqual({ x: 2815, y: 400, rotation: 0 })
+  })
+
+  it('are found on the end, so the check says nothing of them', () => {
+    const doc = pier(socket(snapped(pier(), { x: 2950, y: 600 }, 'test.socket', 0)!))
+    expect(mountedOn(doc, doc.nodes.s, registry)).toMatchObject({ face: 'b', along: 50, off: 0 })
+    expect(wallMounted(doc, doc.nodes.p as never, registry).map((n) => n.id)).toEqual(['s'])
+    expect(checkDrawing(doc, registry).filter((p) => p.kind === 'fixed-off-wall')).toEqual([])
+    // 5 mm off the end, as the socket that was reported was: on no wall.
+    const off = pier(socket({ x: 3000, y: 405 }))
+    expect(mountedOn(off, off.nodes.s, registry)).toBeNull()
+    expect(checkDrawing(off, registry).map((p) => p.kind)).toContain('fixed-off-wall')
+  })
+
+  it('are no end when a wall ends there or covers it', () => {
+    expect(endIsFace(pier(), PIER as never, 'b')).toBe(true)
+    // Joined at its end to a wall going on to the right: a corner, no end.
+    const joined = pier(wallAt('w', [3000, 400], [5000, 400]))
+    expect(endIsFace(joined, joined.nodes.p as never, 'b')).toBe(false)
+    expect(onEnd(joined, { x: 3000, y: 600 })).not.toEqual({ x: 3000, y: 400, rotation: 0 })
+    // Standing against the face of a wall it does not reach the line of: covered.
+    const against = pier(wallAt('w', [0, 500], [6000, 500]))
+    expect(endIsFace(against, against.nodes.p as never, 'b')).toBe(false)
+  })
+
+  it('follow the end: made longer, thinner, or moved', () => {
+    const doc = pier(socket({ x: 2850, y: 400 }))
+    expect(where(edited(doc, [{ op: 'update_node', id: 'p', patch: { b: { x: 3000, y: 700 } } }]))).toEqual({ x: 2850, y: 700, rotation: 0 })
+    // Thinner than where it was across: kept within the end.
+    expect(where(edited(doc, [{ op: 'update_node', id: 'p', patch: { thickness: 200 } }]))).toEqual({ x: 2900, y: 400, rotation: 0 })
+    expect(where(edited(doc, [{ op: 'update_node', id: 'p', patch: { a: { x: 4000, y: 0 }, b: { x: 4000, y: 400 } } }]))).toEqual({ x: 3850, y: 400, rotation: 0 })
+  })
+
+  it('show in an elevation looking at the end, and are dragged there across it', () => {
+    // Looking up at the end from y = 1500, the view running to the right.
+    const view = { type: 'elevation', id: 'e', a: { x: 2000, y: 1500 }, b: { x: 4000, y: 1500 }, depth: 3000, x: 0, y: 10000 }
+    const doc = pier(socket({ x: 3000, y: 400 }), view)
+    expect(elevationItemsOf(doc, registry, 's').map(({ view }) => view.id)).toEqual(['e'])
+    expect(elevationMovePatch(doc.nodes.e as never, doc, registry, doc.nodes.s as never, 50, 100)).toMatchObject({ x: 3050, y: 400, rotation: 0, z: 400 })
+    // Not past its side.
+    expect(elevationMovePatch(doc.nodes.e as never, doc, registry, doc.nodes.s as never, 500, 0)).toMatchObject({ x: 3185, y: 400 })
   })
 })
 
