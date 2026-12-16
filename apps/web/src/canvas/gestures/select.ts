@@ -72,7 +72,8 @@ import {
   planViewHandles,
 } from '@opencalque/core'
 import { flipOpening } from '../../actions/walls'
-import { dropOnMosaics, mosaicDragOps } from '../../actions/mosaic'
+import { dropOnMosaics, letDropGo, mosaicDragOps } from '../../actions/mosaic'
+import { carried, carriedBase, carriedTo, carryOver, dropOnRow, endCarry, overRow, startCarry } from '../../pageCarry'
 import { registry } from '../../extensions'
 import { msg, t } from '../../i18n'
 import { usePrefs } from '../../prefs'
@@ -359,21 +360,37 @@ export const pressMove: Move<'press'> = (c, g, _e, at) => {
   if (dist(at, g.at) <= 3) return
   const lined = lineUp(c, g.nodes)
   c.gesture = { kind: 'move', start: g.start, nodes: g.nodes, ...lined }
+  // Over a row of the Pages panel, it can go to that page (`pageCarry.ts`).
+  startCarry(
+    g.nodes.map((n) => n.id),
+    () => drawing.refresh?.(),
+  )
   const { view, base, doc } = get()
   logMoveStart(base ?? doc, g.nodes, lined.moving, lined.others, view.zoom, ALIGN_REACH / view.zoom, TOUCH_REACH / view.zoom)
 }
 
 export const moveMove: Move<'move'> = (c, g, e, _at, world, out) => {
   const s = get()
+  // Over a page's row, what is dragged waits there, to go to that page; carried to it, it is worked
+  // out on that page, and lines up with what is there once it is drawn.
+  carryOver(e.clientX, e.clientY)
+  if (overRow()) return
+  const to = carriedTo()
+  if ((to ?? null) !== (g.carriedTo ?? null)) {
+    g.carriedTo = to
+    Object.assign(g, { moving: null, others: [] })
+    setTimeout(() => c.gesture === g && Object.assign(g, lineUp(c, g.nodes)), 0)
+  }
+  const base = carriedBase(s.base ?? s.doc)
   // A room's name is a label: put where it reads well, by neither the grid nor what is around it.
   const label = g.nodes.every((node) => node.type === 'room')
   const step = e.altKey || label || !usePrefs.getState().snapToGrid ? 0.001 : gridStep(s.view.zoom, s.doc.settings?.grid)
   let d = { x: Math.round((world.x - g.start.x) / step) * step, y: Math.round((world.y - g.start.y) / step) * step }
   // Pictures and views over a mosaic, or off the one they were in, go in it or leave it once let go:
   // till then the cells they would take are shown, and nothing of the mosaic moves (`mosaicDragOps`).
-  const placed = mosaicDragOps(s.base ?? s.doc, g.nodes, world, d)
+  const placed = mosaicDragOps(base, g.nodes, world, d)
   if (placed) {
-    out.previewed = preview(placed)
+    out.previewed = preview(carried(placed))
     return
   }
   // A single door or window slides along walls instead of moving freely.
@@ -381,10 +398,10 @@ export const moveMove: Move<'move'> = (c, g, e, _at, world, out) => {
   const span = only && !e.altKey ? openingSpan(only, registry) : null
   if (only?.type === 'parametric' && span) {
     const target = { x: (span[0].x + span[1].x) / 2 + world.x - g.start.x, y: (span[0].y + span[1].y) / 2 + world.y - g.start.y }
-    const onWall = snapOpeningToWall(s.base ?? s.doc, s.scope, registry, only, target, 10 / s.view.zoom, step, only.rotation ?? 0)
+    const onWall = snapOpeningToWall(base, s.scope, registry, only, target, 10 / s.view.zoom, step, only.rotation ?? 0)
     if (onWall) {
-      logMoveStep(s.base ?? s.doc, g.others, sub(world, g.start), { x: (onWall.x ?? only.x) - only.x, y: (onWall.y ?? only.y) - only.y }, 'a door or window, put on the nearest wall')
-      out.previewed = preview([{ op: 'update_node', id: only.id, patch: onWall }])
+      logMoveStep(base, g.others, sub(world, g.start), { x: (onWall.x ?? only.x) - only.x, y: (onWall.y ?? only.y) - only.y }, 'a door or window, put on the nearest wall')
+      out.previewed = preview(carried([{ op: 'update_node', id: only.id, patch: onWall }]))
       return
     }
   }
@@ -402,7 +419,7 @@ export const moveMove: Move<'move'> = (c, g, e, _at, world, out) => {
   // walls beside it, nothing else (`moveAgainstWall`).
   if (only?.type === 'parametric' && !e.altKey && g.moving) {
     const lining = usePrefs.getState().snapToObjects
-    const before = s.base ?? s.doc
+    const before = base
     const against = moveAgainstWall(before, s.scope, registry, only, g.moving, lining ? g.others : [], sub(world, g.start), MOUNT_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom, step, refusals.againstWall(0))
     // Its back on the line of the units over or under it holds it rather than the face: refused, it goes on the face.
     const place = against && (against.off > 0 ? lineKey(against.wall, against.off) : wallKey(against.wall))
@@ -415,7 +432,7 @@ export const moveMove: Move<'move'> = (c, g, e, _at, world, out) => {
       const moved = { x: patch.x - only.x, y: patch.y - only.y }
       const how = `against the face of the nearest wall${off > 0 ? `, ${off} mm out in line with the units over or under it` : ''}${lining ? `, along it against what is beside it (${row.length} things in sight: units and walls)` : ', snapping to objects is off'}${refusedNote}`
       logMoveStep(before, row, sub(world, g.start), moved, how, { d: moved, x: false, y: false, why: { x: why?.axis === 'x' ? why : null, y: why?.axis === 'y' ? why : null } })
-      out.previewed = preview([{ op: 'update_node', id: only.id, patch }])
+      out.previewed = preview(carried([{ op: 'update_node', id: only.id, patch }]))
       return
     }
   }
@@ -437,11 +454,11 @@ export const moveMove: Move<'move'> = (c, g, e, _at, world, out) => {
   }
   // Only what it was lined up with is shown, along each axis: everything else that shares a side would draw a line too.
   if (g.moving && !e.altKey && usePrefs.getState().snapToObjects) out.smart = moveGuides(g.moving, g.others, d, fit?.why ?? { x: null, y: null })
-  const before = s.base ?? s.doc
+  const before = base
   const how = e.altKey ? 'Alt held: no lining up' : !usePrefs.getState().snapToObjects ? 'snapping to objects is off' : !g.moving ? 'nothing to line up by' : `lined up${step >= 1 ? `, else by grid steps of ${step} mm` : ', else free'}`
   logMoveStep(before, g.others, sub(world, g.start), d, (lock ? `${how}; held along ${lock} by ${s.axisLock ? 'an arrow key' : 'Ortho'}` : how) + refusedNote, fit)
   // Walls joined to the ones being moved stretch to stay joined, and openings follow their wall. Alt moves only what was picked.
-  out.previewed = preview([...g.nodes.flatMap((n) => moveOps(before, n, d)), ...(e.altKey ? [] : wallFollowOps(before, g.nodes, d, registry))])
+  out.previewed = preview(carried([...g.nodes.flatMap((n) => moveOps(before, n, d)), ...(e.altKey ? [] : wallFollowOps(before, g.nodes, d, registry))]))
 }
 
 export const handleMove: Move<'handle'> = (c, g, e, _at, world, out) => {
@@ -1060,9 +1077,12 @@ export function dragUp(c: Canvas): void {
   if (s.wallFace) useStore.setState({ wallFace: null })
   // The points rested on were for this drag; the next starts afresh.
   c.tracked = { tool: s.tool, points: [], lines: [], resting: null }
-  // Let go over a mosaic or off one, they go in it or leave it only now.
-  dropOnMosaics()
+  // Let go on a page's row, it goes to that page, at the same place; else over a mosaic or off one,
+  // they go in it or leave it only now.
+  if (c.gesture.kind === 'move' && dropOnRow(preview)) letDropGo()
+  else dropOnMosaics()
   commit()
+  endCarry()
   c.gesture = { kind: 'idle' }
   c.setOverlay({})
 }

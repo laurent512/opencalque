@@ -632,7 +632,7 @@ test('exports a PDF a step at a time: its sheets drawn small to tick, then how l
   await expect(dialog.locator('.export-summary')).toHaveText(/^2 sheets · \d+ KB$/)
 })
 
-test('moves a view to another page from its right-click menu, keeps its eye on the plan, and comes back by cut and paste', async ({ page }) => {
+test('sends a view to another page from its right-click menu, keeps its eye on the plan, and comes back by cut and paste', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)
   await openEditor(page)
@@ -652,18 +652,16 @@ test('moves a view to another page from its right-click menu, keeps its eye on t
   await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
   const camera = () => saved(page).then((all) => all.find((n) => n.type === 'camera')!)
 
-  // Right-clicked, the view opens the menu of the viewpoint: one entry, Move to page, whose pages
-  // open beside it when the pointer comes onto it, however many there are.
+  // Right-clicked, the view opens the menu of the viewpoint, whose Send to page… opens the window
+  // every selection is sent from, Move chosen, the first other page offered.
   await page.locator('.view-frame canvas').click({ button: 'right' })
-  const menu = page.locator('.context-menu:not(.submenu)')
+  const menu = page.locator('.context-menu')
   await expect(menu).toBeVisible()
-  await expect(menu.getByRole('menuitem', { name: /Sheet|Upstairs|Garden|Details/ })).toHaveCount(0)
-  await menu.getByRole('menuitem', { name: 'Move to page' }).hover()
-  const pages = page.locator('.context-menu.submenu')
-  await expect(pages.getByRole('menuitem')).toHaveText(['Sheet', 'Upstairs', 'Garden', 'Details'])
-  // Beside the menu, not over it.
-  expect((await pages.boundingBox())!.x).toBeGreaterThanOrEqual((await menu.boundingBox())!.x + (await menu.boundingBox())!.width - 1)
-  await pages.getByRole('menuitem', { name: 'Sheet' }).click()
+  await menu.getByRole('menuitem', { name: 'Send to page…' }).click()
+  const window = page.getByRole('dialog', { name: 'Send to page' })
+  await expect(window.getByLabel('Send to', { exact: true })).toHaveText('Sheet')
+  await expect(window.getByRole('checkbox', { name: 'Keep the original' })).not.toBeChecked()
+  await window.getByRole('button', { name: 'Send', exact: true }).click()
   // On the sheet now, with it in sight; still looking at the plan, from where it stood.
   await expect(page.locator('.view-frame canvas')).toBeVisible()
   expect(await camera()).toMatchObject({ parent: 'sheet', page: 'page_1', a: { x: 2000, y: 2500 } })

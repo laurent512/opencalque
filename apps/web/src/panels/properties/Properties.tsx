@@ -16,7 +16,7 @@ import { Field, FieldPair, FocusedSections, FoldingSections, labelOf, Proportion
 import { formatArea, formatLength, parseLength, unit, unitSuffix } from '../../units'
 import { Sections, type SectionExtra, type Update } from './FieldRow'
 import { AnnotationTool, DimensionTool, GridlineTool, SelectedDimensionStyle } from './dimensions'
-import { CAMERA, commonFields, FIELD_NAMES, fieldsOf, FLOOR, GEOMETRY, LOOK, MOSAIC, REPRESENTATION, SHEET_FIELDS, TAG, TAG_ONLY, VIEW_SEES } from './fields'
+import { CAMERA, commonFields, FIELD_NAMES, fieldsOf, FLOOR, GEOMETRY, LOOK, MOSAIC, REPRESENTATION, PLAN_SHOWN, SHEET_FIELDS, TAG, TAG_ONLY, VIEW_SEES } from './fields'
 import { ModifierStack } from './modifiers'
 import { EverySheet, PaperFormat, PaperTitleBlock } from './paper'
 import { CornerPanel, WallCurve, WallEnds, WallLine, WallMaterial, WallToolMaterial } from './walls'
@@ -97,10 +97,10 @@ function Controls({ node }: { node: Node }) {
 }
 
 /**
- * The page whose plan a view looks at (a 3D view, an elevation, a section), which may be another
- * than the one it is shown on: picked among the drawing's pages. Its own page leaves `page` out.
+ * The page whose plan a view looks at (a 3D view, an elevation, a section, a plan view), which may
+ * be another than the one it is shown on: picked among the drawing's pages. Its own page leaves `page` out.
  */
-function LooksAt({ node }: { node: NodeOf<'camera'> | NodeOf<'elevation'> }) {
+function LooksAt({ node }: { node: NodeOf<'camera'> | NodeOf<'elevation'> | NodeOf<'planview'> }) {
   const doc = useStore((s) => s.doc)
   const own = rootOf(doc, node.parent)?.id
   return (
@@ -291,6 +291,7 @@ function Selection({ nodes }: { nodes: Node[] }) {
     single && node.type === 'instance' && node.of !== undefined && { title: TAG, before: <TagOf tag={node} />, after: <TagLook tag={node} /> },
     // A view's page is part of what it looks at.
     single && node.type === 'elevation' && pagesOf(doc).length > 1 && { title: VIEW_SEES, before: <LooksAt node={node} /> },
+    single && node.type === 'planview' && pagesOf(doc).length > 1 && { title: PLAN_SHOWN, before: <LooksAt node={node} /> },
     // A viewpoint is its view: its representation (its frame, how it is drawn), its camera, and what to say of it to an image model.
     single && node.type === 'camera' && { title: REPRESENTATION, after: <ViewPicture camera={node} /> },
     single && node.type === 'camera' && { title: CAMERA, ...(pagesOf(doc).length > 1 ? { before: <LooksAt node={node} /> } : {}), after: <ViewCamera camera={node} /> },

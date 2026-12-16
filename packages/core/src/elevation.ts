@@ -78,6 +78,10 @@ export function lookedAt(doc: Document, view: Pick<Elevation, 'page' | 'parent'>
   return rootOf(doc, view.parent)?.id ?? view.parent
 }
 
+/** Whether a node is a view that looks at a plan, which it keeps looking at from another page (`page`): an elevation or a section, a 3D view, a plan view. */
+export const looksAtPlan = <T extends Pick<Node, 'type'>>(node: T | undefined): node is Extract<T, { type: 'elevation' | 'camera' | 'planview' }> =>
+  node?.type === 'elevation' || node?.type === 'camera' || node?.type === 'planview'
+
 /** What a view sees, and from where: its own line, on the plan it looks at. */
 export function lineOf(doc: Document, view: Pick<Elevation, 'a' | 'b' | 'depth' | 'page' | 'parent'>): ViewLine {
   return { a: view.a, b: view.b, depth: view.depth, parent: lookedAt(doc, view) }

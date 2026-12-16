@@ -38,6 +38,7 @@ import { touchHandling, type TouchHandling } from './touch'
 import { get, local, reset, syncStep, type Canvas, type Move, type Release, type Shown } from './runtime'
 import { wheelMove, type WheelStream } from './wheel'
 import { connectStart } from './gestures/connect'
+import { carryingTo } from '../pageCarry'
 import { boxLabels, paperLabel, polyline, roomsOnly, sizes, snapName, wallOps } from './shapes'
 
 /**
@@ -359,8 +360,9 @@ export function CanvasView() {
   const c = runtime.current
   Object.assign(c, { scene, snappable, titles, frames, handles, frame, ownBox, gripCursor, inViewGrips, clearanceLabels: clearanceLines?.map(({ label, index, at }) => ({ ...label, index, at })) ?? [] })
 
-  // Switching tool or container abandons whatever was in progress.
+  // Switching tool or container abandons whatever was in progress; not the page a drag carries what it drags to (`pageCarry.ts`).
   useEffect(() => {
+    if (carryingTo(scope)) return
     // A polyline in progress is kept as far as it got; anything else half-done is dropped.
     if (c.gesture.kind === 'poly') finishPoly(c, c.gesture, false)
     else reset(c)

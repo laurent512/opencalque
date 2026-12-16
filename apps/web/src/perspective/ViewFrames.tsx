@@ -19,7 +19,8 @@ import { duskOf } from './wishes'
 import { viewPainted, viewPictures } from '../canvas/draw'
 import { nameBox } from '../canvas/ElevationLabels'
 import { registry } from '../extensions'
-import { draggedOps, dropOnMosaics, holderSelected, mosaicOf, pressTakes, worldAtClient } from '../actions/mosaic'
+import { draggedOps, dropOnMosaics, holderSelected, letDropGo, mosaicOf, pressTakes, worldAtClient } from '../actions/mosaic'
+import { carried, carriedBase, carryOver, dropOnRow, endCarry, overRow, startCarry } from '../pageCarry'
 
 /*
  * The views of the viewpoints, each in a frame of its own on the plan (ARCHITECTURE, "Viewpoints"):
@@ -500,18 +501,17 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     if (!from.moved && Math.hypot(dx, dy) < CLICK) return
     // A drag, not a click: the hand (or the arrows of moving) shows only now, as it takes the view along.
     if (!from.moved && from.looking) e.currentTarget.classList.add(from.moving ? 'moving' : 'dragging')
-    if (!from.moved && (from.framing || from.carrying)) e.currentTarget.classList.add('carried')
-    from.moved = true
-    if (from.carrying) {
-      carry(dx, dy)
-      return
+    if (!from.moved && (from.framing || from.carrying)) {
+      e.currentTarget.classList.add('carried')
+      // Over a row of the Pages panel, it can go to that page with what it takes along (`pageCarry.ts`).
+      const at = { x: e.clientX, y: e.clientY }
+      lastAt.current = at
+      startCarry(from.carrying ? useStore.getState().selection : [from.camera.id], () => carryFrame(from, lastAt.current.x, lastAt.current.y))
     }
-    if (from.framing) {
-      // Over a mosaic, it goes in it; out of the one it is in, it leaves it (`draggedOps`).
-      const { base, doc } = useStore.getState()
-      const before = base ?? doc
-      const node = before.nodes[from.camera.id]
-      if (node) preview(draggedOps(before, [node], worldAtClient(e.clientX, e.clientY), { x: Math.round(dx / zoom), y: Math.round(dy / zoom) }))
+    from.moved = true
+    if (from.framing || from.carrying) {
+      lastAt.current = { x: e.clientX, y: e.clientY }
+      carryFrame(from, e.clientX, e.clientY)
       return
     }
     if (!from.looking) return
@@ -530,9 +530,11 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     grab.current = null
     if (from.moved) {
       if (!from.looking && !from.carrying && !active) select([camera.id])
-      // Let go over a mosaic or off one, it goes in it or leaves it only now (`dropOnMosaics`).
-      if (from.framing) dropOnMosaics()
+      // Let go on a page's row, it goes to that page; over a mosaic or off one, it goes in it or leaves it only now (`dropOnMosaics`).
+      if ((from.framing || from.carrying) && dropOnRow(preview)) letDropGo()
+      else if (from.framing) dropOnMosaics()
       if (from.looking || from.framing || from.carrying) commit()
+      endCarry()
       return
     }
     if (e.type !== 'pointerup' || from.moving) return
@@ -618,11 +620,29 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
    */
   const carry = (dx: number, dy: number) => {
     const { base, doc, selection } = useStore.getState()
-    const before = base ?? doc
+    const before = carriedBase(base ?? doc)
     const nodes = selection.flatMap((id) => (before.nodes[id] ? [before.nodes[id]] : []))
     if (nodes.some((node) => isLocked(before, node))) return
     const d = { x: Math.round(dx / zoom), y: Math.round(dy / zoom) }
-    preview([...nodes.flatMap((node) => moveOps(before, node, d)), ...wallFollowOps(before, nodes, d, registry)])
+    preview(carried([...nodes.flatMap((node) => moveOps(before, node, d)), ...wallFollowOps(before, nodes, d, registry)]))
+  }
+
+  /** Where the pointer last was in a drag of the frame, to work it out again once carried to another page. */
+  const lastAt = useRef({ x: 0, y: 0 })
+  /**
+   * The frame dragged by its picture to (`x`, `y`) in the window: alone, over a mosaic it goes in it,
+   * out of the one it is in it leaves it (`draggedOps`); with others, they all move (`carry`). Over a
+   * page's row it waits there, and is worked out on the page it is carried to (`pageCarry.ts`).
+   */
+  const carryFrame = (from: { x: number; y: number; camera: Camera; carrying: boolean }, x: number, y: number) => {
+    carryOver(x, y)
+    if (overRow()) return
+    const [dx, dy] = [x - from.x, y - from.y]
+    if (from.carrying) return carry(dx, dy)
+    const { base, doc } = useStore.getState()
+    const before = carriedBase(base ?? doc)
+    const node = before.nodes[from.camera.id]
+    if (node) preview(carried(draggedOps(before, [node], worldAtClient(x, y), { x: Math.round(dx / zoom), y: Math.round(dy / zoom) })))
   }
 
   /*
@@ -643,40 +663,42 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     if (!active && !inHolder) select([taken])
     if (locked) return
     const start = { x: e.clientX, y: e.clientY, frame }
-    const target = e.currentTarget
-    target.setPointerCapture(e.pointerId)
-    const { base, doc } = useStore.getState()
-    const before = base ?? doc
+    e.currentTarget.setPointerCapture(e.pointerId)
     // By its name, selected with other things, or with its mosaic, it takes them all along.
     const all = grip === null && (together || inHolder || taken !== camera.id)
+    // By its name, it can be carried to another page over its row in the Pages panel (`pageCarry.ts`).
+    const from = { x: start.x, y: start.y, camera, carrying: all }
     let moved = false
     const move = (event: PointerEvent) => {
       if (!moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < CLICK) return
+      if (!moved && !grip) startCarry(all ? useStore.getState().selection : [camera.id], () => carryFrame(from, lastAt.current.x, lastAt.current.y))
       moved = true
-      if (all) return carry(event.clientX - start.x, event.clientY - start.y)
+      lastAt.current = { x: event.clientX, y: event.clientY }
+      if (!grip) return carryFrame(from, event.clientX, event.clientY)
       const [dx, dy] = [(event.clientX - start.x) / zoom, (event.clientY - start.y) / zoom]
-      // By its name, over a mosaic, it goes in it; out of the one it is in, it leaves it (`draggedOps`).
-      if (!grip) return preview(draggedOps(before, [before.nodes[camera.id] ?? camera], worldAtClient(event.clientX, event.clientY), { x: Math.round(dx), y: Math.round(dy) }))
       // Its proportions kept, by a corner, as the Properties panel keeps them (`keepProportions`), Shift doing the other, as for a shape on the plan.
       const keep = event.shiftKey !== usePrefs.getState().keepProportions
       preview([{ op: 'update_node', id: camera.id, patch: { frame: sized(start.frame, grip, dx, dy, keep) } }])
     }
+    // Heard on the window: carried to another page, its name is drawn anew there.
     const up = () => {
-      target.removeEventListener('pointermove', move)
-      target.removeEventListener('pointerup', up)
-      target.removeEventListener('pointercancel', up)
-      if (!grip) dropOnMosaics()
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      if (!grip && dropOnRow(preview)) letDropGo()
+      else if (!grip) dropOnMosaics()
       commit()
+      endCarry()
       if (!moved && inHolder) select([camera.id])
     }
-    target.addEventListener('pointermove', move)
-    target.addEventListener('pointerup', up)
-    target.addEventListener('pointercancel', up)
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
   }
 
   /*
    * A right-click on it opens the menu of what it is, as on the plan: the viewpoint, or what was
-   * picked in it while that is selected (Move to page, Cut, Copy…).
+   * picked in it while that is selected (Send to page, Cut, Copy…).
    */
   const openMenu = (e: ReactMouseEvent) => {
     e.preventDefault()

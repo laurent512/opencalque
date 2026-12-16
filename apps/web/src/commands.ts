@@ -16,7 +16,6 @@ import {
   exportSvg,
   importLibrary,
   makeComponent,
-  moveViewToPage,
   canSendToPage,
   vectorizeSelection,
   newDocument,
@@ -585,19 +584,6 @@ export function allCommands(): Command[] {
       keywords: 'Place component',
       category: 'Insert',
       run: () => setTool('place', { type: 'instance', component: component.id }),
-    })),
-    // A view (3D, elevation, section) moved to another page, still looking at its plan.
-    ...pagesOf(doc).map((page): Command => ({
-      id: `view.moveTo.${page.id}`,
-      title: t('Move to page: {name}', { name: labelOf(doc, page) }),
-      keywords: 'Move to page sheet view',
-      category: 'Pages',
-      when: () => {
-        const { doc: now, selection } = get()
-        const node = selection.length === 1 ? now.nodes[selection[0]] : undefined
-        return (node?.type === 'camera' || node?.type === 'elevation') && rootOf(now, node.parent)?.id !== page.id
-      },
-      run: () => moveViewToPage(page.id),
     })),
     ...pagesOf(doc).map((page): Command => ({
       id: `page.show.${page.id}`,

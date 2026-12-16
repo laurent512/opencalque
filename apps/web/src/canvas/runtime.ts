@@ -1,6 +1,7 @@
 import type { ElevationItem, ElevationSide, Node, NodeOf, ResizeFrame, SceneItem, Snap, Vec2 } from '@opencalque/core'
 import { cancel, useStore, type View } from '../store'
 import { letDropGo } from '../actions/mosaic'
+import { endCarry } from '../pageCarry'
 import type { AngleMark, Overlay, SizeLabel } from './draw'
 import type { Gesture, GestureOf, Keys, PointerAt } from './gesture'
 
@@ -149,6 +150,8 @@ export function syncStep(c: Canvas): void {
 export function reset(c: Canvas): void {
   cancel()
   letDropGo()
+  // A drag given up that had carried things to another page: back to the page they are on.
+  endCarry(true)
   c.tracked = { tool: get().tool, points: [], lines: [], resting: null }
   if (get().axisLock) useStore.setState({ axisLock: null })
   if (get().wallFace) useStore.setState({ wallFace: null })

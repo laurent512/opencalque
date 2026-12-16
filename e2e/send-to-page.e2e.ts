@@ -3,7 +3,8 @@ import { canvas, choose, drawing, failOnErrors, objectRows, openEditor, pickIn, 
 
 /*
  * Send to page: the selection moved or copied to another page, or to a new one, at the same place,
- * from a window that asks which (Ctrl+Shift+M, the Edit menu, the right-click menu). One undo step.
+ * from a window that asks which (Ctrl+Shift+M, the Edit menu, the right-click menu), for every
+ * selection, views included. The same objects moved, new ones copied. One undo step.
  */
 failOnErrors()
 
@@ -35,7 +36,7 @@ test('the selection is moved to another page, then copied to a new one, at the s
   const window = page.getByRole('dialog', { name: 'Send to page' })
   // Escape closes it wherever the focus is: a list opened from it first, then the window; and with the focus nowhere.
   await page.keyboard.press('Control+Shift+M')
-  await window.getByLabel('To page').click()
+  await window.getByLabel('Send to', { exact: true }).click()
   await expect(page.getByRole('listbox')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('listbox')).toHaveCount(0)
@@ -49,14 +50,16 @@ test('the selection is moved to another page, then copied to a new one, at the s
   await expect(window).toHaveCount(0)
   await page.keyboard.press('Control+Shift+M')
   await expect(window).toBeVisible()
-  await expect(window.getByRole('radio', { name: 'Take it off this page' })).toHaveAttribute('aria-checked', 'true')
-  await expect(window.getByLabel('To page')).toHaveText('Page 2')
-  await window.getByRole('button', { name: 'Move', exact: true }).hover()
+  await expect(window.getByRole('checkbox', { name: 'Keep the original' })).not.toBeChecked()
+  await expect(window.getByLabel('Send to', { exact: true })).toHaveText('Page 2')
+  await window.getByRole('button', { name: 'Send', exact: true }).hover()
   await window.screenshot({ path: test.info().outputPath('send-to-page.png') })
-  await window.getByRole('button', { name: 'Move', exact: true }).click()
+  await window.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(window).toHaveCount(0)
   let doc = await saved(page)
   expect(wallsOn(doc, 'page_1')).toHaveLength(0)
+  // Moved, they are the same walls.
+  expect(wallsOn(doc, 'page_2').map((w) => w.id)).toEqual(['w1', 'w2'])
   expect(wallsOn(doc, 'page_2').map((w) => [w.a, w.b])).toEqual([
     [{ x: 0, y: 0 }, { x: 4000, y: 0 }],
     [{ x: 4000, y: 0 }, { x: 4000, y: 3000 }],
@@ -64,9 +67,9 @@ test('the selection is moved to another page, then copied to a new one, at the s
 
   // Copied from there to a new page: Page 2 keeps them, Page 3 has the copies.
   await page.keyboard.press('Control+Shift+M')
-  await window.getByRole('radio', { name: 'Leave it on this page too' }).click()
-  await pickIn(page, window.getByLabel('To page'), 'New page')
-  await window.getByRole('button', { name: 'Copy', exact: true }).click()
+  await window.getByRole('checkbox', { name: 'Keep the original' }).check()
+  await pickIn(page, window.getByLabel('Send to', { exact: true }), 'New page')
+  await window.getByRole('button', { name: 'Send', exact: true }).click()
   doc = await saved(page)
   const added = Object.values(doc.nodes as Record<string, any>).find((node) => node.type === 'page' && node.name === 'Page 3')
   expect(added).toBeTruthy()
@@ -100,9 +103,9 @@ test('on a page with levels, the right-click menu offers it, and the selection g
   await objectRows(page).first().click({ button: 'right' })
   await page.locator('.context-menu').getByText('Send to page…').click()
   const window = page.getByRole('dialog', { name: 'Send to page' })
-  await expect(window.getByLabel('To page')).toHaveText('Page 1 › Level 1')
-  await window.getByRole('radio', { name: 'Take it off this page' }).click()
-  await window.getByRole('button', { name: 'Move', exact: true }).click()
+  await expect(window.getByLabel('Send to', { exact: true })).toHaveText('Page 1 › Level 1')
+  await expect(window.getByRole('checkbox', { name: 'Keep the original' })).not.toBeChecked()
+  await window.getByRole('button', { name: 'Send', exact: true }).click()
   const doc = await saved(page)
   expect(wallsOn(doc, 'l0')).toHaveLength(0)
   expect(wallsOn(doc, 'l1').length).toBeGreaterThan(0)

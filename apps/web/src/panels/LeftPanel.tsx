@@ -9,6 +9,7 @@ import { LevelPlus, PageIcon } from '../PageIcon'
 import { entryName, entryOf, modelEntry, modelsOf } from '../entries'
 import { parametricPicture } from '../pictures'
 import { carry, svgUrl } from '../carry'
+import { useCarry } from '../pageCarry'
 import { ColorChoice } from '../ColorChoice'
 import { registry, useExtensions } from '../extensions'
 import { msg, t, tn } from '../i18n'
@@ -94,9 +95,11 @@ function PageRow({ id, count }: { id: string; count: number }) {
   })
   // Folded, the page stands for the level shown on it.
   const lit = id === scope || (folded && levels.some((level) => level.id === scope))
+  // Something dragged on the plan goes to it there, onto its ground floor if it has levels (`pageCarry.ts`).
+  const carried = useCarry((s) => s.over === id)
   return (
     <>
-      <div className={`row clickable page-row${lit ? ' selected' : ''}${drop ? ` drop-${drop}` : ''}`} onClick={() => showPage(id)} {...handlers}>
+      <div className={`row clickable page-row${lit ? ' selected' : ''}${drop ? ` drop-${drop}` : ''}${carried ? ' drop-into' : ''}`} data-carry-row={id} onClick={() => showPage(id)} {...handlers}>
         {levels.length > 0 ? (
           <button
             type="button"
@@ -171,8 +174,9 @@ function LevelRow({ level }: { level: NodeOf<'level'> }) {
     // Not its own building among its levels.
     within: (ids) => ids.includes(level.parent!),
   })
+  const carried = useCarry((s) => s.over === level.id)
   return (
-    <div className={`row clickable page-level${shown ? ' selected' : ''}${drop ? ` drop-${drop}` : ''}`} onClick={() => showPage(level.id)} {...handlers}>
+    <div className={`row clickable page-level${shown ? ' selected' : ''}${drop ? ` drop-${drop}` : ''}${carried ? ' drop-into' : ''}`} data-carry-row={level.id} onClick={() => showPage(level.id)} {...handlers}>
       <PageIcon doc={doc} node={level} />
       <EditableText value={labelOf(doc, level)} onChange={rename(level.id)} />
       <span className="page-more" onClick={(e) => e.stopPropagation()}>

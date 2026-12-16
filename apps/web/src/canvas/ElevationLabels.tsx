@@ -7,7 +7,8 @@ import { commit, preview, select, useStore } from '../store'
 import { labelOf } from '../ui'
 import { sceneOf } from '../scenes'
 import { comeOutOfView, editComponent, goIntoView, intoView } from '../navigation'
-import { draggedOps, dropOnMosaics, holderSelected, mosaicOf, mosaicOpen, worldAtClient } from '../actions/mosaic'
+import { draggedOps, dropOnMosaics, holderSelected, letDropGo, mosaicOf, mosaicOpen, worldAtClient } from '../actions/mosaic'
+import { carried, carriedBase, carryOver, dropOnRow, endCarry, overRow, startCarry } from '../pageCarry'
 
 /*
  * The elevations and sections of the page, each with a label as a 3D view has (ARCHITECTURE §10,
@@ -126,29 +127,38 @@ function Label(props: { node: Labelled; taken: string; box: Bounds; at: { left: 
   /** Follows a drag from a press, in millimetres of the drawing, as one step of undo. */
   const drag = (e: ReactPointerEvent<HTMLElement>, patch: (dx: number, dy: number, shift: boolean) => Record<string, unknown>) =>
     dragOps(e, (dx, dy, shift) => [{ op: 'update_node', id: node.id, patch: patch(dx, dy, shift) }])
-  /** The same, with where the pointer is on the drawing (`at`), and what a click does that moves nothing (`clicked`). */
-  const dragOps = (e: ReactPointerEvent<HTMLElement>, ops: (dx: number, dy: number, shift: boolean, at: Vec2) => Op[], clicked?: () => void) => {
+  /**
+   * The same, with where the pointer is on the drawing (`at`), and what a click does that moves
+   * nothing (`clicked`). With `carrying`, what is moved can be taken to another page over its row
+   * in the Pages panel (`pageCarry.ts`): `ops` then works from `carriedBase`. Heard on the window,
+   * since the name may be drawn anew on the page it is carried to.
+   */
+  const dragOps = (e: ReactPointerEvent<HTMLElement>, ops: (dx: number, dy: number, shift: boolean, at: Vec2) => Op[], clicked?: () => void, carrying?: string[]) => {
     const start = { x: e.clientX, y: e.clientY }
-    const target = e.currentTarget
-    target.setPointerCapture(e.pointerId)
-    let moved = false
+    e.currentTarget.setPointerCapture(e.pointerId)
+    let moved: PointerEvent | null = null
     const move = (event: PointerEvent) => {
       if (!moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 3) return
-      moved = true
-      preview(ops((event.clientX - start.x) / zoom, (event.clientY - start.y) / zoom, event.shiftKey, worldAtClient(event.clientX, event.clientY)))
+      if (!moved && carrying) startCarry(carrying, () => moved && move(moved))
+      moved = event
+      carryOver(event.clientX, event.clientY)
+      if (overRow()) return
+      preview(carried(ops((event.clientX - start.x) / zoom, (event.clientY - start.y) / zoom, event.shiftKey, worldAtClient(event.clientX, event.clientY))))
     }
     const up = () => {
-      target.removeEventListener('pointermove', move)
-      target.removeEventListener('pointerup', up)
-      target.removeEventListener('pointercancel', up)
-      // Let go over a mosaic or off one, it goes in it or leaves it only now (`dropOnMosaics`).
-      dropOnMosaics()
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      // Let go on a page's row, it goes to that page; over a mosaic or off one, it goes in it or leaves it only now (`dropOnMosaics`).
+      if (carrying && dropOnRow(preview)) letDropGo()
+      else dropOnMosaics()
       commit()
+      endCarry()
       if (!moved) clicked?.()
     }
-    target.addEventListener('pointermove', move)
-    target.addEventListener('pointerup', up)
-    target.addEventListener('pointercancel', up)
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
   }
 
   // Its name: a press selects it; dragged, it moves where it is drawn (its line stays on the plan).
@@ -168,7 +178,12 @@ function Label(props: { node: Labelled; taken: string; box: Bounds; at: { left: 
     const moving = inHolder ? selection : active ? selection : [taken]
     const nodes = moving.flatMap((id) => (doc.nodes[id] && !isLocked(doc, doc.nodes[id]) ? [doc.nodes[id]] : []))
     // Over a mosaic, it goes in it; out of the one it is in, it leaves it (`draggedOps`).
-    dragOps(e, (dx, dy, _shift, at) => draggedOps(doc, nodes, at, { x: Math.round(dx), y: Math.round(dy) }), inHolder ? () => select([node.id]) : undefined)
+    dragOps(
+      e,
+      (dx, dy, _shift, at) => draggedOps(carriedBase(doc), nodes, at, { x: Math.round(dx), y: Math.round(dy) }),
+      inHolder ? () => select([node.id]) : undefined,
+      nodes.map((n) => n.id),
+    )
   }
 
   // Double-clicked, as on the drawing: into the group it is in (the views of a room), the view

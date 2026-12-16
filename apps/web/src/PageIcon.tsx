@@ -90,6 +90,12 @@ export const iconOf = (doc: Document, node: Node): string => {
   return own && own in ICONS ? own : defaultIcon(doc, node)
 }
 
+/** The picture of a page or a level alone, as the Pages panel shows it: where it is named elsewhere (Send to page). */
+export function PageGlyph({ doc, node, size = 14 }: { doc: Document; node: Node; size?: number }) {
+  const Icon = ICONS[iconOf(doc, node)].icon
+  return <Icon size={size} />
+}
+
 /**
  * The picture of a page or a level in the Pages panel, a button that opens the pictures to choose
  * from: changing it is an edit of the drawing, undone as one. The one of what it is (`defaultIcon`)

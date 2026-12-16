@@ -240,3 +240,30 @@ test('shows another part of the plan when the outline of its area is dragged on 
   expect(view.area).toEqual({ x: -500, y: 0, width: 4000, height: 2000 })
   expect([view.x, view.y]).toEqual([5000, 0])
 })
+
+test('goes on a sheet by Send to page, still showing its plan, which outlines its area', async ({ page }) => {
+  await recordSaves(page)
+  await startWith(page)
+  await openEditor(page)
+  const plan = drawing(
+    {
+      ...room,
+      pv: { id: 'pv', type: 'planview', parent: 'page_1', layer: 'layer_1', order: 'a5', name: 'Kitchen', area: { x: -500, y: -500, width: 3000, height: 1500 }, x: 6000, y: 0, scale: 2 },
+      sheet: { id: 'sheet', type: 'page', parent: null, order: 'a1', name: 'Sheet' },
+    },
+    { version: 16 },
+  )
+  await choose(page, () => page.keyboard.press('Control+o'), 'v.opencalque', plan)
+  await page.keyboard.press('Shift+1')
+  await page.waitForTimeout(300)
+  await page.locator('.view-label .view-frame-name', { hasText: 'Kitchen' }).click({ button: 'right' })
+  await page.locator('.context-menu').getByRole('menuitem', { name: 'Send to page…' }).click()
+  const window = page.getByRole('dialog', { name: 'Send to page' })
+  await expect(window.getByLabel('Send to', { exact: true })).toHaveText('Sheet')
+  await expect(window.getByRole('checkbox', { name: 'Keep the original' })).not.toBeChecked()
+  await window.getByRole('button', { name: 'Send', exact: true }).click()
+  // On the sheet, with it selected: it still shows the plan of Page 1, its area and place kept.
+  await expect(page.locator('.view-label.active', { hasText: 'Kitchen' })).toHaveCount(1)
+  await expect(properties(page).locator('.field', { has: page.locator('span:text-is("Plan on page")') })).toContainText('Page 1')
+  expect((await saved(page)).nodes.pv).toMatchObject({ parent: 'sheet', page: 'page_1', x: 6000, y: 0, area: { x: -500, y: -500, width: 3000, height: 1500 } })
+})

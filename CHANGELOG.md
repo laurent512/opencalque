@@ -8,6 +8,8 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ### New
 - Slabs: the Slab tool, beside Column, draws a floor by its corners, or under a room double-clicked, out to its walls, as thick as you like and at any height; it shows on the plan as a thin outline filled with its material where no room covers it, cut in its material in sections, as a band in elevations and as a solid in 3D, so that floors read between levels. A drawing with a slab opens only in this version or later.
+- Drag anything on the plan onto a page in the Pages panel: let go on the page and it goes there at the same place; hold a moment and that page opens with it under the pointer, to put it down where you want.
+- A plan view can be put on a sheet of its own, still showing its plan, and Plan on page in its Properties changes which plan it shows.
 
 ### Improved
 - While a slab or a polyline is drawn, its next corner lines up with its first corner (and its latest ones) as soon as the pointer comes upright or level with it, so a rectangle closes square without Shift.
@@ -15,9 +17,12 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - A problem put right no longer vanishes from the Problems panel: it turns green, then folds away and those under it slide up. One ignored folds away too.
 - The 2D / 3D switch shows the level you are on alone in 3D: the levels above and below are hidden until Display options › Visibility of other levels shows them. A building whose 3D was left showing the levels under the one shown opens this way too.
 - The wall tool's help in Properties is one short line, and its saved settings are called Presets, with a plain explanation, instead of "Saved".
+- Send to page is one window for everything, views included (right-click, Edit menu, Ctrl+Shift+M): choose the page, each shown with its picture, and tick Keep the original to copy rather than move. The views' Move to page is gone.
 
 ### Fixed
 - A socket, a switch or a wall light goes on the free end of a wall, as on a pier drawn the short way, where it jumped to one side or the other; it follows that end when the wall is changed.
+- Objects moved to another page are the same objects: their tags, the links between them and the tables listing them still find them.
+- A plan view copied keeps the notes and dimensions written in it.
 
 ## 2.22.0 — 2026-12-16
 

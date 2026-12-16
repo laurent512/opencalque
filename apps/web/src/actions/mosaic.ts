@@ -4,6 +4,7 @@ import { registry } from '../extensions'
 import { t } from '../i18n'
 import { apply, preview, select, useStore } from '../store'
 import { guarded } from './common'
+import { carried } from '../pageCarry'
 
 /*
  * Mosaics, as the editor makes and arranges them: boards that lay out pictures and views in cells
@@ -133,7 +134,8 @@ export function draggedOps(before: Document, nodes: Node[], p: Vec2, d: Vec2): O
 
 /** A drag let go: what it does to mosaics is done now, as what it previews, before the step is committed. */
 export function dropOnMosaics(): void {
-  if (dropping) preview(dropping)
+  // Carried to another page, after what carries it there.
+  if (dropping) preview(carried(dropping))
   letDropGo()
 }
 

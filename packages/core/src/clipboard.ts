@@ -1,7 +1,7 @@
 import { importComponents, transplantOps } from './components'
 import { colorsOf } from './colors'
 import { childrenOf, createDocument, isGroupLike, layersOf, leavesOf, isPlan, pagesOf, rootOf } from './document'
-import { lookedAt } from './elevation'
+import { lookedAt, looksAtPlan } from './elevation'
 import { unionBounds, type Bounds, type Transform, type Vec2 } from './geometry'
 import { frameHeight } from './camera'
 import { moveOps } from './kinds'
@@ -42,7 +42,7 @@ export function copyNodes(doc: Document, nodeIds: string[]): Document {
   for (const tag of tags) picked.add(tag.id)
   nodes.push(...tags)
   // What a view holds (its dimensions, its notes) is copied with it, and needs its layers too.
-  held.push(...held.flatMap((n) => (n.type === 'elevation' ? childrenOf(doc, n.id) : [])))
+  held.push(...held.flatMap((n) => (n.type === 'elevation' || n.type === 'planview' ? childrenOf(doc, n.id) : [])))
   const all = [...held, ...joining, ...tags]
   const components = [...new Set(all.flatMap((n) => (n.type === 'instance' ? [n.component] : [])))]
   const layers = new Set(all.flatMap((n) => (n.layer ? [n.layer] : [])))
@@ -63,7 +63,7 @@ export function copyNodes(doc: Document, nodeIds: string[]): Document {
   // The views look at the clipboard's own page there; which page of the drawing each looked at is said beside.
   const looking: Record<string, string> = {}
   for (const n of held) {
-    const view = n.type === 'elevation' || n.type === 'camera'
+    const view = looksAtPlan(n)
     const copy = view ? main.ids.get(n.id) : undefined
     const page = view ? lookedAt(doc, n) : null
     if (copy && page) looking[copy] = page
@@ -74,7 +74,7 @@ export function copyNodes(doc: Document, nodeIds: string[]): Document {
 
 /** A view added looking at the page it is added on: the page it looked at is said apart (`meta.looking`). */
 function withoutPage(op: Op): Op {
-  if (op.op !== 'add_node' || (op.node.type !== 'elevation' && op.node.type !== 'camera') || !('page' in op.node)) return op
+  if (op.op !== 'add_node' || !looksAtPlan(op.node) || !('page' in op.node)) return op
   const { page: _, ...node } = op.node
   return { ...op, node } as Op
 }
@@ -110,8 +110,15 @@ export function pasteNodes(doc: Document, clip: Document, parent: string, offset
   const here = rootOf(pasted, parent)?.id
   const pages = (clip.meta?.looking ?? {}) as Record<string, unknown>
   const looking = copied.flatMap((view): Op[] => {
-    const id = view.type === 'elevation' || view.type === 'camera' ? ids.get(view.id) : undefined
-    if (!id || (view.type !== 'elevation' && view.type !== 'camera')) return []
+    const id = looksAtPlan(view) ? ids.get(view.id) : undefined
+    if (!id || !looksAtPlan(view)) return []
+    // A plan view shows its area of the plan: pasted with the walls, the area and its notes (in the
+    // plan's coordinates) go with them; pasted alone, it shows what it showed.
+    if (view.type === 'planview') {
+      if (withWalls) return [{ op: 'update_node', id, patch: { area: { ...view.area, x: view.area.x + offset.x, y: view.area.y + offset.y } } }, ...childrenOf(pasted, id).flatMap((child) => moveOps(pasted, child, offset))]
+      const page = pages[view.id]
+      return typeof page === 'string' && page !== here && isPlan(pasted.nodes[page]) ? [{ op: 'update_node', id, patch: { page } }] : []
+    }
     // A viewpoint's view is its frame, which lands where the paste does; its eye goes only with the walls.
     const frame = view.type === 'camera' && view.frame ? { frame: { ...view.frame, x: view.frame.x + offset.x, y: view.frame.y + offset.y } } : {}
     if (withWalls) return [{ op: 'update_node', id, patch: { a: { x: view.a.x + offset.x, y: view.a.y + offset.y }, b: { x: view.b.x + offset.x, y: view.b.y + offset.y }, ...frame } }]

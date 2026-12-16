@@ -4021,24 +4021,6 @@ button.feedback-thumb:focus-visible {
   width: 240px;
 }
 
-/* An entry that opens a list beside it, lit while that list is open. */
-.context-menu button[aria-haspopup] {
-  align-items: center;
-}
-
-.context-menu button[aria-haspopup].open {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-/* The list opened beside an entry: as wide as its names need, within reason. */
-.context-menu.submenu {
-  z-index: 31;
-  width: auto;
-  min-width: 140px;
-  max-width: 280px;
-}
-
 /* Warehouse */
 
 .dialog.warehouse {
@@ -7717,9 +7699,28 @@ input[type='search']::-webkit-search-cancel-button:hover {
   flex: 1;
 }
 
-.dialog.send-to-page > p {
-  margin-top: 10px;
-  color: var(--muted);
+/* Send to page: where it goes, its name beside the list, each page with its picture; then whether the original stays here as well. */
+.send-to {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 20px 0;
+}
+
+.send-to > span {
+  white-space: nowrap;
+}
+
+.send-to > .select {
+  flex: 1;
+  min-width: 0;
+}
+
+.send-keep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 20px 0;
 }
 
 .drill-actions .pill {

@@ -64,7 +64,7 @@ test('a door is set up before it is placed, and its settings are saved and picke
   await page.keyboard.press('Control+k')
   await page.keyboard.type('Place: Door')
   await page.keyboard.press('Enter')
-  await expect(properties(page)).toContainText('Saved settings')
+  await expect(properties(page)).toContainText('Presets')
   await field(page, 'Width').fill('1000')
   await field(page, 'Width').press('Enter')
   await saveAs(page, 'Wide door')

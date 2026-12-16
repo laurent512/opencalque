@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
-import { applyEdit, applyOps, buildScene, kindOf, pieceCell, planViewNotes, SMALLEST_PLAN_AREA, createDocument, FORMAT_VERSION, nodePrimitives, parseDocument, planViewFrame, primitiveBounds, Registry, serializeDocument, type Document, type NodeOf, type Op, type Primitive } from '../src'
+import { applyEdit, applyOps, buildScene, copyNodes, pasteNodes, kindOf, pieceCell, planViewNotes, SMALLEST_PLAN_AREA, createDocument, FORMAT_VERSION, nodePrimitives, parseDocument, planViewFrame, primitiveBounds, Registry, serializeDocument, type Document, type NodeOf, type Op, type Primitive } from '../src'
 
 /*
  * A plan view (ARCHITECTURE §10, "Views: one way to work in them", step 3): part of a plan drawn
@@ -153,5 +153,40 @@ describe('a plan view', () => {
     expect(squeezed.y + squeezed.height).toBe(1000)
     // The whole area, by its corner: another part of the plan, in the same frame.
     expect(moveHandle(8, { x: 0, y: 0 })).toEqual({ area: { x: 0, y: 0, width: 2000, height: 1500 } })
+  })
+
+  it('shown on another page, draws the plan it looks at, which outlines its area', () => {
+    const doc = plan([
+      { op: 'add_node', node: { type: 'page', id: 'sheet', name: 'Sheet' } as never },
+      { op: 'update_node', id: 'pv', patch: { parent: 'sheet', page: 'page_1' } },
+    ])
+    expect(inFrame(doc).length).toBeGreaterThan(0)
+    // The plan draws its area, there to find it, and the sheet draws the view.
+    const mark = buildScene(doc, 'page_1', registry).find((item) => item.id === 'pv')
+    expect(mark?.foreign).toBe(true)
+    expect(buildScene(doc, 'sheet', registry).some((item) => item.id === 'pv' && !item.foreign)).toBe(true)
+  })
+
+  it('copied alone, still shows its plan where it is pasted; copied with the walls, shows them where they land', () => {
+    const doc = plan([
+      { op: 'add_node', node: { type: 'page', id: 'sheet', name: 'Sheet' } as never },
+      { op: 'add_node', node: { type: 'text', id: 'note', parent: 'pv', layer: 'layer_1', x: 500, y: 300, text: 'Sink', size: 100 } as never },
+    ])
+    const alone = pasteNodes(doc, copyNodes(doc, ['pv']), 'sheet', { x: 100, y: 100 }, 'layer_1')
+    const copy = alone.doc.nodes[alone.ids[0]] as NodeOf<'planview'>
+    expect(copy.page).toBe('page_1')
+    expect(copy.area).toEqual({ x: -500, y: -500, width: 2000, height: 1500 })
+    // Its notes come with it, on what they pointed at.
+    expect(Object.values(alone.doc.nodes).filter((n) => n.parent === copy.id).map((n) => (n as NodeOf<'text'>).x)).toEqual([500])
+    // Pasted on the page it looks at, it says no other.
+    const here = pasteNodes(doc, copyNodes(doc, ['pv']), 'page_1', { x: 100, y: 100 }, 'layer_1')
+    expect((here.doc.nodes[here.ids[0]] as NodeOf<'planview'>).page).toBeUndefined()
+    // With the walls, its area and its notes go as they do.
+    const all = pasteNodes(doc, copyNodes(doc, ['n', 'e', 's', 'w', 'pv']), 'page_1', { x: 10000, y: 0 }, 'layer_1')
+    const moved = Object.values(all.doc.nodes).find((n): n is NodeOf<'planview'> => n.type === 'planview' && n.id !== 'pv')!
+    expect(moved.area.x).toBe(9500)
+    expect(moved.page).toBeUndefined()
+    const note = Object.values(all.doc.nodes).find((n) => n.parent === moved.id) as NodeOf<'text'>
+    expect(note.x).toBe(10500)
   })
 })

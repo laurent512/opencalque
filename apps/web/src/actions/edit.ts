@@ -42,7 +42,7 @@ import {
   type Node,
   type Op,
   replaceWithOps,
-  lookedAt, madeLikeWall,
+  lookedAt, looksAtPlan, madeLikeWall,
   elevationItemIn,
   elevationMovePatch,
   lineOf,
@@ -52,6 +52,7 @@ import {
   viewScale,
   planOfPage,
   pasteNodes,
+  sendToPlanOps,
   layerIn,
   rootOf,
   type Document,
@@ -66,6 +67,7 @@ import { materialInOps, unfilledPatch, withoutFill } from '../materials'
 import { gridStep } from '../view'
 import { ask, toast } from '../windows'
 import { clipForPage, withPaperContents } from './clipboard'
+import { labelOf } from '../ui'
 import { guarded } from './common'
 
 /* What is done to the selection and to pages: delete, duplicate, transform, group, components, stacking order, alignment, styles. */
@@ -528,53 +530,54 @@ export const makeComponent = () =>
   })
 
 /**
- * Moves the view selected (a 3D view, an elevation, a section) to another page, still looking at
- * the plan it looked at (`page`), and goes there with it selected and in sight: a sheet of views
- * kept apart from the plan.
+ * Whether the selection can be sent to another page: something selected on a page or a level of
+ * one, not inside a component or a view; or a view alone, selected where it is or by its mark on
+ * the plan it looks at.
  */
-export const moveViewToPage = (pageId: string) =>
-  guarded(() => {
-    const { doc, selection } = get()
-    const node = selection.length === 1 ? doc.nodes[selection[0]] : undefined
-    if (!node || (node.type !== 'elevation' && node.type !== 'camera') || doc.nodes[pageId]?.type !== 'page') return
-    // On a page that has levels, onto its ground floor: the page holds only its levels.
-    const to = planOfPage(doc, pageId)
-    const looked = lookedAt(doc, node)
-    if (!apply([{ op: 'update_node', id: node.id, patch: { parent: to, page: looked === to ? null : looked } }])) return
-    showPage(to)
-    select([node.id])
-    zoomToFit()
-  })
-
-/** Whether the selection can be sent to another page: something selected on a page or a level of one, not inside a component or a view. */
 export function canSendToPage(): boolean {
   const { doc, scope, selection } = get()
-  const root = rootOf(doc, scope)?.type
-  return selection.length > 0 && (root === 'page' || root === 'level') && doc.nodes[scope]?.type !== 'elevation' && selection.every((id) => doc.nodes[id]?.parent === scope)
+  const first = doc.nodes[selection[0]]
+  if (!first) return false
+  const root = rootOf(doc, first.parent)?.type
+  if (root !== 'page' && root !== 'level') return false
+  if (selection.length === 1 && looksAtPlan(first)) return true
+  return doc.nodes[scope]?.type !== 'elevation' && selection.every((id) => doc.nodes[id]?.parent === scope)
+}
+
+/** The plans the selection can be sent to: every page but the one it is on, or each level of a page that has levels, with their names. */
+export function sendTargets(): { id: string; name: string }[] {
+  const { doc, selection } = get()
+  const here = rootOf(doc, doc.nodes[selection[0]]?.parent ?? null)?.id
+  return pagesOf(doc).flatMap((page) => {
+    const levels = levelsOn(doc, page.id)
+    const plans = levels.length > 0 ? levels.map((level) => ({ id: level.id, name: `${labelOf(doc, page)} › ${labelOf(doc, level)}` })) : [{ id: page.id, name: labelOf(doc, page) }]
+    return plans.filter((plan) => plan.id !== here)
+  })
 }
 
 /**
- * Copies or moves the selection to another page (`to`, a page or a level of one), or to a new page
+ * Moves or copies the selection to another page (`to`, a page or a level of one), or to a new page
  * when `to` is null, at the same place: one undo step. Then goes there with what was sent selected.
- * A view moved alone goes as Move to page takes it, still looking at its plan.
+ * Moved, it is the same objects (`sendToPlanOps`), a view still looking at its plan; copied, new ones.
+ * A view moved alone is put in sight there: on a sheet it is what is looked at next.
  */
 export const sendToPage = (to: string | null, move: boolean) =>
   guarded(() => {
     if (!canSendToPage()) return
     const { doc, selection, activeLayer } = get()
     const ids = withPaperContents(selection)
-    const one = doc.nodes[ids[0]]
-    if (move && to && ids.length === 1 && (one?.type === 'camera' || one?.type === 'elevation')) return moveViewToPage(to)
     const target = to ?? newId('page')
     const page: Op[] = to ? [] : [{ op: 'add_node', node: { id: target, type: 'page', name: t('Page {n}', { n: pagesOf(doc).length + 1 }) } }]
     const there = page.length > 0 ? applyOps(doc, page) : doc
     if (!there.nodes[target]) return
     // A page that has levels takes it on its lowest.
     const plan = there.nodes[target].type === 'page' ? planOfPage(there, target) : target
-    const pasted = pasteNodes(there, clipForPage(ids), plan, { x: 0, y: 0 }, layerIn(there, plan, activeLayer))
-    if (!apply([...page, ...pasted.ops, ...(move ? removeOps(pasted.doc, ids) : [])])) return
-    showPage(plan, { keepView: true })
-    select(pasted.ids)
+    const sent = move ? sendToPlanOps(there, ids, plan) : pasteNodes(there, clipForPage(ids), plan, { x: 0, y: 0 }, layerIn(there, plan, activeLayer))
+    if (sent.ids.length === 0 || !apply([...page, ...sent.ops])) return
+    const view = move && sent.ids.length === 1 && looksAtPlan(sent.doc.nodes[sent.ids[0]])
+    showPage(plan, view ? undefined : { keepView: true })
+    select(sent.ids)
+    if (view) zoomToFit()
   })
 
 /** Deletes a component of the drawing and every placement of it, once the user has said yes. */

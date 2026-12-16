@@ -31,8 +31,8 @@ export type Gesture =
   | { kind: 'grip'; view: NodeOf<'elevation'>; item: ElevationItem; side: ElevationSide; start: Vec2; edges: ElevationEdges }
   /** A line across an object an elevation draws, dragged up and down (`elevationSplitOps`): the `index`-th, which was at `y` in the drawing. */
   | { kind: 'split'; view: NodeOf<'elevation'>; item: ElevationItem; index: number; y: number; start: Vec2; edges: ElevationEdges }
-  /** `moving` and `others` are what is moved and what it can line up with, as they stood when the move began. */
-  | { kind: 'move'; start: Vec2; nodes: Node[]; moving: Alignable | null; others: Alignable[] }
+  /** `moving` and `others` are what is moved and what it can line up with, as they stood when the move began, or on the page it was carried to (`carriedTo`, `pageCarry.ts`). */
+  | { kind: 'move'; start: Vec2; nodes: Node[]; moving: Alignable | null; others: Alignable[]; carriedTo?: string | null }
   /** With `grab`, the handle was taken that far from its point (the arrow at an end of a view, anywhere along it), which it keeps as it is dragged. */
   | { kind: 'handle'; node: Node; index: number; grab?: Vec2 }
   /** A wall corner being dragged: every wall end at `from` follows, or with `only` just that wall's. */
