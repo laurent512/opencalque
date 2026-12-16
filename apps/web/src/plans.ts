@@ -19,15 +19,11 @@ export const planFor = (doc: Document, id: string): string => (doc.nodes[id]?.ty
 export const FAINT = 0.3
 
 /**
- * How a page's levels are shown when nothing says otherwise: in 3D, the level shown and those under
- * it, solid, open above (`below3d` is then every level under it: `solidBelow`); the level under it faint.
+ * How a page's levels are shown when nothing says otherwise: in 3D, the level shown alone, open
+ * above, every other level left out (the owner's choice, after the level shown and those under it,
+ * solid); on the plan, the level under it faint.
  */
 export const LOOK: Look = { closed: false, spread: 0, plans: false, below: [FAINT], above: [], below3d: [], above3d: [], faintShows: null, shows3d: null, others3d: { shows: null, closed: false, plans: false } }
-
-/** The levels under the one shown that the 3D of the page `pageId` shows when nothing says otherwise: all of them, solid, as many as can be under one. */
-export function solidBelow(doc: Document, pageId: string): number[] {
-  return doc.nodes[pageId]?.type === 'page' ? Array<number>(Math.max(0, levelsOn(doc, pageId).length - 1)).fill(1) : []
-}
 
 /** How opaque each level on one side is drawn, as read from a file or set: numbers from 0 to 1, no more than a building has. */
 const fades = (value: unknown, byDefault: readonly number[]): readonly number[] =>
@@ -52,7 +48,7 @@ export function lookOf(doc: Document, looks: Readonly<Record<string, Partial<Loo
     plans: own.plans ?? saved.plans ?? LOOK.plans,
     below: fades(own.below ?? faint.below, LOOK.below),
     above: fades(own.above ?? faint.above, LOOK.above),
-    below3d: fades(own.below3d ?? saved.below, solidBelow(doc, page.id)),
+    below3d: fades(own.below3d ?? saved.below, LOOK.below3d),
     above3d: fades(own.above3d ?? saved.above, LOOK.above3d),
     faintShows: own.faintShows !== undefined ? own.faintShows : categoriesFrom(faint.shows),
     shows3d: own.shows3d !== undefined ? own.shows3d : savedShows,

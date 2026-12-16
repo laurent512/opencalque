@@ -679,7 +679,7 @@
                 "maximum": 360
               },
               "view3d": {
-                "description": "The page seen in 3D in the editor, in place of its plan, as it was when the drawing was saved: where the eye was, one for the page whatever level is shown, and what it showed. Left out, it looks at all the page holds, from above at an angle, the level shown and those under it. Not printed: a viewpoint (\"camera\") is what puts a 3D view on a sheet.",
+                "description": "The page seen in 3D in the editor, in place of its plan, as it was when the drawing was saved: where the eye was, one for the page whatever level is shown, and what it showed. Left out, it looks at all the page holds, from above at an angle, the level shown alone. Not printed: a viewpoint (\"camera\") is what puts a 3D view on a sheet.",
                 "type": "object",
                 "properties": {
                   "a": {
@@ -739,7 +739,7 @@
                     "type": "boolean"
                   },
                   "below": {
-                    "description": "How opaque it shows each level under the one shown, the nearest first, from 0 (not shown) to 1 (solid); between, seen through. A level past the end of the list is not shown. Left out, every level under it, solid.",
+                    "description": "How opaque it shows each level under the one shown, the nearest first, from 0 (not shown) to 1 (solid); between, seen through. A level past the end of the list is not shown. Left out, none: the level shown alone.",
                     "maxItems": 200,
                     "type": "array",
                     "items": {

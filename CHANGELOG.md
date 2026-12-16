@@ -8,6 +8,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ### Improved
 - A problem put right no longer vanishes from the Problems panel: it turns green, then folds away and those under it slide up. One ignored folds away too.
+- The 2D / 3D switch shows the level you are on alone in 3D: the levels above and below are hidden until Display options › Visibility of other levels shows them. A building whose 3D was left showing the levels under the one shown opens this way too.
 
 ### Fixed
 - A socket, a switch or a wall light goes on the free end of a wall, as on a pier drawn the short way, where it jumped to one side or the other; it follows that end when the wall is changed.

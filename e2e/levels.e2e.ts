@@ -249,7 +249,7 @@ test('a level is added on a page, its plan shown with the one below faint, and g
   await page.screenshot({ path: test.info().outputPath('3d-stacked.png') })
   // Properties, nothing selected, has the level alone. The 3D settings, from the button beside the
   // switch: what it shows of the level shown, its ceilings and roofs and its plan among the rest; the
-  // other levels beside, as on the plan: by default those under it, solid, open above; each not
+  // other levels beside, as on the plan: by default none, the level shown alone, open above; each not
   // shown, seen through or opaque, with what they show; then the levels spread apart.
   await expect(properties.locator('.section h3')).toHaveText(['Level'])
   const settings3d = page.getByRole('dialog', { name: '3D settings' })
@@ -288,14 +288,14 @@ test('a level is added on a page, its plan shown with the one below faint, and g
   // The other levels written only where they are otherwise than the level shown: open above.
   expect([view3d().closed, view3d().below, view3d().above, view3d().plans, view3d().spread, view3d().others]).toEqual([true, undefined, [0.5], true, 3000, { closed: false }])
   expect(view3d().a).toBeDefined()
-  // On Level 1, the same rule, counted from it: the level under it solid, and taken away alone.
+  // On Level 1, the same rule, counted from it: the level under it not shown, and brought in alone.
   await page.keyboard.press('PageUp')
   others = await otherLevels(settings3d)
-  await expect(how3d(others, 'Level 0', 'Opaque')).toHaveAttribute('aria-checked', 'true')
-  await how3d(others, 'Level 0', 'No').click()
   await expect(how3d(others, 'Level 0', 'No')).toHaveAttribute('aria-checked', 'true')
   await how3d(others, 'Level 0', 'Opaque').click()
   await expect(how3d(others, 'Level 0', 'Opaque')).toHaveAttribute('aria-checked', 'true')
+  await how3d(others, 'Level 0', 'No').click()
+  await expect(how3d(others, 'Level 0', 'No')).toHaveAttribute('aria-checked', 'true')
   // Back on Level 0, the level over it still seen through; made solid.
   await page.keyboard.press('PageDown')
   await expect(how3d(others, 'Level 1', 'See-through')).toHaveAttribute('aria-checked', 'true')
@@ -568,7 +568,10 @@ test('each level says what it shows of what it holds, on the plan and in 3D, set
   await expect(levelIn(others, 'Level 1')).toContainText('Shown')
   const list3d = others.getByRole('group', { name: 'Elements shown' })
   await expect(list3d.getByRole('menuitemcheckbox')).toHaveText(['Walls and structure', 'Doors and windows', 'Floors and stairs', 'Furniture and objects', 'Ceilings and roofs', 'Plans on the floors'])
-  // Level 0, solid, its furniture taken away: theirs, the level shown keeping its own.
+  // None other shown by default: Level 0 brought in, solid, then its furniture taken away: theirs,
+  // the level shown keeping its own.
+  await expect(how3d(others, 'Level 0', 'No')).toHaveAttribute('aria-checked', 'true')
+  await how3d(others, 'Level 0', 'Opaque').click()
   await page.waitForTimeout(800)
   const all = await stage.locator('canvas').screenshot()
   await list3d.getByRole('menuitemcheckbox', { name: 'Furniture and objects' }).click()

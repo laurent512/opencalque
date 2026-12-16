@@ -70,12 +70,12 @@ describe('the levels drawn faint', () => {
 describe('the levels the 3D shows', () => {
   const page = (view3d: unknown) => ({ ...building, nodes: { ...building.nodes, page_1: { ...building.nodes.page_1, view3d } as never } })
 
-  it('are by default the level shown and every level under it, solid, open above', () => {
+  it('are by default the level shown alone, open above', () => {
     const look = lookOf(building, {}, 'page_1')
-    expect(look).toMatchObject({ closed: false, below3d: [1, 1, 1], above3d: [] })
+    expect(look).toMatchObject({ closed: false, below3d: [], above3d: [] })
     expect(levelsIn3d(building, 'l2', look)).toEqual([
-      { id: 'l0', fade: 1, shows: SHOWN_3D },
-      { id: 'l1', fade: 1, shows: SHOWN_3D },
+      { id: 'l0', fade: 0, shows: SHOWN_3D },
+      { id: 'l1', fade: 0, shows: SHOWN_3D },
       { id: 'l2', fade: 1, shows: SHOWN_3D },
       { id: 'l3', fade: 0, shows: SHOWN_3D },
     ])

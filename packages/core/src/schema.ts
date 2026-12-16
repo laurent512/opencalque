@@ -263,7 +263,7 @@ const view3dShows = {
     .array(z.number().min(0).max(1))
     .max(200)
     .optional()
-    .describe('How opaque it shows each level under the one shown, the nearest first, from 0 (not shown) to 1 (solid); between, seen through. A level past the end of the list is not shown. Left out, every level under it, solid.'),
+    .describe('How opaque it shows each level under the one shown, the nearest first, from 0 (not shown) to 1 (solid); between, seen through. A level past the end of the list is not shown. Left out, none: the level shown alone.'),
   above: z.array(z.number().min(0).max(1)).max(200).optional().describe('How opaque it shows each level over the one shown, the nearest first, as "below". Left out, none.'),
   spread: z.number().min(0).max(1e5).optional().describe('How far apart it spreads the levels, in mm, as a viewpoint does ("spread" in its "levels" modifier).'),
   plans: z.boolean().optional().describe('true lays the plan of the level shown flat on its floor. The other levels as "others" says.'),
@@ -312,7 +312,7 @@ export const NodeSchema = z
           })
           .optional()
           .describe(
-            "The page seen in 3D in the editor, in place of its plan, as it was when the drawing was saved: where the eye was, one for the page whatever level is shown, and what it showed. Left out, it looks at all the page holds, from above at an angle, the level shown and those under it. Not printed: a viewpoint (\"camera\") is what puts a 3D view on a sheet.",
+            "The page seen in 3D in the editor, in place of its plan, as it was when the drawing was saved: where the eye was, one for the page whatever level is shown, and what it showed. Left out, it looks at all the page holds, from above at an angle, the level shown alone. Not printed: a viewpoint (\"camera\") is what puts a 3D view on a sheet.",
           ),
         faint: z
           .object({

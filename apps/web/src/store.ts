@@ -6,7 +6,7 @@ import { usePrefs } from './prefs'
 import type { StoredFile } from './platform'
 import type { Tool } from './tools'
 import { readNumbers } from './units'
-import { LOOK, planFor, showable, solidBelow } from './plans'
+import { LOOK, planFor, showable } from './plans'
 import type { Category } from './categories'
 import type { View } from './view'
 import { closeWindows, toast } from './windows'
@@ -768,7 +768,7 @@ function withLooks<D extends Pick<Document, 'nodes'>>(doc: D, looks: State['look
       else into[key] = value
     }
     put(view3d, 'closed', look.closed, false)
-    put(view3d, 'below', look.below3d, solidBelow(doc as unknown as Document, id))
+    put(view3d, 'below', look.below3d, LOOK.below3d)
     put(view3d, 'above', look.above3d, LOOK.above3d)
     put(view3d, 'spread', look.spread, 0)
     put(view3d, 'plans', look.plans, false)
