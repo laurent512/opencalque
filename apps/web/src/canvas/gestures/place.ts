@@ -1,4 +1,4 @@
-import { alignables, applyOps, boundsOf, canSplit, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, nodePrimitives, rootOf, outerFaces, outerSide, placeAgainstWall, placeBeside, roomAt, roomFaces, roomViews, snapOpeningToWall, type Alignable, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
+import { alignables, applyOps, boundsOf, nextCaptionNumber, canSplit, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, nodePrimitives, rootOf, outerFaces, outerSide, placeAgainstWall, placeBeside, roomAt, roomFaces, roomViews, snapOpeningToWall, type Alignable, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
 import { libraryOps, paintLook, pickMaterial, pickStyle } from '../../actions'
 import { floorAt, showEyedropped } from '../../materialDrag'
 import { toast } from '../../windows'
@@ -65,6 +65,13 @@ function heldBy(doc: Document, placing: Placing, node: NodeInput, ops: Op[], rot
   const at = drawn ? { x: (drawn.minX + drawn.maxX) / 2, y: (drawn.minY + drawn.maxY) / 2 } : { x: 0, y: 0 }
   held = { placing, rotation, doc, at }
   return at
+}
+
+/** Whether the tool in use draws what it places by two corners: an opening or a slot of a ceiling or a floor, neither in a wall nor on its face. */
+export function byCorners(): boolean {
+  const { tool, placing } = get()
+  const kind = tool === 'breakthrough' && placing?.type === 'parametric' ? registry.parametric.get(placing.kind) : undefined
+  return !!kind && !kind.opening && !kind.mount
 }
 
 export const eyedropperDown: Press = (c, _e, _at, world) => {
@@ -305,7 +312,7 @@ export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
         { op: 'add_node', node: { id: `${c.placed}_${i}_dimensions`, type: 'autodimensions', parent: `${c.placed}_${i}`, unit: unit(), ...layerHere(s) } as NodeInput },
       ]),
     ])
-  } else if (placesObject(s.tool) && s.placing && s.placing.type !== 'views') {
+  } else if (placesObject(s.tool) && s.placing && s.placing.type !== 'views' && !byCorners()) {
     // A library's component comes in with its first placement, in the same step.
     const library = s.placing.type === 'library' ? fromLibrary(s.base ?? s.doc, s.placing) : null
     // An object or a component is held by its middle, a table of quantities or a view by its corner.
@@ -347,9 +354,11 @@ export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
     const { rotation: _, ...upright } = common
     // What is made of a material as a wall is (a column) is of the one the wall tool draws walls of, as they would be.
     const made = s.placing.type === 'parametric' && registry.parametric.get(s.placing.kind)?.material && s.wallMaterial && (s.base ?? s.doc).materials?.[s.wallMaterial] ? { material: s.wallMaterial } : {}
+    // An opening or a slot is numbered after the others, its number its name.
+    const numbered = s.placing.type === 'parametric' && registry.parametric.get(s.placing.kind)?.caption ? { name: nextCaptionNumber(s.base ?? s.doc, registry) } : {}
     const node: NodeInput =
       s.placing.type === 'parametric'
-        ? { ...common, ...onWall, ...made, type: 'parametric', kind: s.placing.kind, props: s.placing.props ?? {} }
+        ? { ...common, ...onWall, ...made, ...numbered, type: 'parametric', kind: s.placing.kind, props: s.placing.props ?? {} }
         : s.placing.type === 'table'
           ? { ...upright, ...s.placing.table }
           : s.placing.type === 'elevation'
@@ -358,7 +367,7 @@ export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
     // A view comes with its automatic dimensions, what it holds: one may remove them. They read in the unit the user works in, as new dimensions do.
     const held: Op[] = s.placing.type === 'elevation' ? [{ op: 'add_node', node: { type: 'autodimensions', id: `${c.placed}_dimensions`, parent: c.placed, unit: unit(), ...layerHere(s) } as NodeInput }] : []
     out.previewed = preview([...(library?.ops ?? []), { op: 'add_node', node }, ...held])
-  } else if (TWO_POINT.includes(s.tool) || s.tool === 'measure' || s.tool === 'angle' || ((s.tool === 'rotate' || s.tool === 'move' || s.tool === 'copy') && s.selection.length > 0)) {
+  } else if (TWO_POINT.includes(s.tool) || byCorners() || s.tool === 'measure' || s.tool === 'angle' || ((s.tool === 'rotate' || s.tool === 'move' || s.tool === 'copy') && s.selection.length > 0)) {
     out.marker = snap(c, world, e, []).marker
   } else if (s.tool === 'connect') {
     connectHover(c, e, _at, world, out)

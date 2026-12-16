@@ -43,6 +43,12 @@ export const Column = createLucideIcon('column', [
   ['path', { d: 'M3 19h18v2H3z', key: 'base' }],
 ])
 
+/** An opening through a ceiling or a wall, as DIN 1356-1 draws one: a rectangle, crossed. */
+export const Breakthrough = createLucideIcon('breakthrough', [
+  ['path', { d: 'M4 4h16v16H4z', key: 'outline' }],
+  ['path', { d: 'M4 4l16 16M20 4 4 20', key: 'cross' }],
+])
+
 /** A lintel: the section of a steel beam, an I (an H on its side), as an IPN is drawn. */
 export const Lintel = createLucideIcon('lintel', [['path', { d: 'M4 3h16v4h-6v10h6v4H4v-4h6V7H4z', key: 'section' }]])
 

@@ -13,7 +13,7 @@ import { standardRegistry } from '../src'
 /** The kinds that are not put against a wall, by why. Everything else that ships must say `mount`. */
 const NOT_AGAINST_WALLS: Record<string, string[]> = {
   // In a wall, by their own snap (`snapOpeningToWall`), not against its face.
-  'in a wall': ['arch.door', 'arch.window'],
+  'in a wall': ['arch.door', 'arch.window', 'arch.wallopening'],
   'standing in the room': ['arch.stair', 'arch.stair.l', 'arch.stair.u', 'arch.stair.spiral', 'arch.chair', 'arch.chair.high', 'arch.officechair', 'furn.table'],
   // Its two backs go against two walls, which a snap to one cannot put it against.
   'in a corner': ['arch.sofa.corner'],
@@ -26,7 +26,12 @@ const NOT_AGAINST_WALLS: Record<string, string[]> = {
   // Under the ceiling, its ends resting on walls: put where it spans, not against a face. A column
   // stands where the structure needs it, free or in a wall, which it merges with: not against a face.
   'the structure': ['arch.lintel', 'arch.column'],
+  // An opening or a slot in a ceiling or a floor: where the pipes go through, not against a face.
+  'in a ceiling or a floor': ['arch.slabopening'],
 }
+
+/** What is fixed on a face and goes into the wall rather than out of it: drawn inside the wall, its back on the face. */
+const INTO_THE_WALL = ['arch.wallslot']
 
 const registry = standardRegistry()
 const free = new Set(Object.values(NOT_AGAINST_WALLS).flat())
@@ -54,8 +59,14 @@ describe('every object that ships', () => {
       expect(at, `${kind} at ${rotation}°`).not.toBeNull()
       const doc = plan({ type: 'parametric', id: 'o', kind, props: {}, ...at })
       expect(mountedOn(doc, doc.nodes.o, registry)?.face, `${kind} at ${rotation}°`).toBe('right')
-      // What it draws touches the face and stays out of the wall, on the room's side.
-      const drawn = boundsOf(buildScene(doc, 'page_1', registry).find((item) => item.id === 'o')!.prims)!
+      // What it draws touches the face and stays out of the wall, on the room's side; a slot, in the wall, on the face's side. Its words left out.
+      const drawn = boundsOf(buildScene(doc, 'page_1', registry).find((item) => item.id === 'o')!.prims.filter((p) => p.kind !== 'text'))!
+      if (INTO_THE_WALL.includes(kind)) {
+        expect(drawn.maxY, `${kind} at ${rotation}°: the side on the face`).toBeCloseTo(FACE, 0)
+        expect(drawn.minY).toBeLessThan(FACE)
+        expect(drawn.minY).toBeGreaterThanOrEqual(-FACE)
+        continue
+      }
       expect(drawn.minY, `${kind} at ${rotation}°: the side nearest the wall`).toBeCloseTo(FACE, 0)
       expect(drawn.maxY).toBeGreaterThan(FACE)
     }

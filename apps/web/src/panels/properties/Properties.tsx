@@ -22,6 +22,7 @@ import { EverySheet, PaperFormat, PaperTitleBlock } from './paper'
 import { CornerPanel, WallCurve, WallEnds, WallLine, WallMaterial, WallToolMaterial } from './walls'
 import { TableSettings } from './tables'
 import { PlacingOpening, WallToolPresets } from './presets'
+import { PlacingBreakthrough } from './breakthrough'
 import { ViewCamera, ViewDescription, ViewPicture } from './viewpoint'
 import { SiteFields, SunMoment } from './sun'
 import { LevelSettings } from './building'
@@ -466,6 +467,8 @@ export function Properties() {
           <CalibrateTool />
         ) : opening?.opening ? (
           <PlacingOpening kind={opening} />
+        ) : tool === 'breakthrough' && nodes.length === 0 ? (
+          <PlacingBreakthrough />
         ) : onCorner ? (
           <CornerPanel at={corner} />
         ) : nodes.length > 0 ? (

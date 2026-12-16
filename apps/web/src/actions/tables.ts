@@ -1,4 +1,4 @@
-import { SCHEDULE_COLUMNS, SCHEDULE_FIELDS, TABLE_WORDS, type NodeOf, type Schedule } from '@opencalque/core'
+import { SCHEDULE_COLUMNS, SCHEDULE_FIELDS, TABLE_WORDS, tableColumnsOf, type Document, type NodeOf, type Schedule } from '@opencalque/core'
 import { language, msg, t } from '../i18n'
 import { registry } from '../extensions'
 import { useStore } from '../store'
@@ -17,6 +17,7 @@ export const SCHEDULE_NAMES: Record<Schedule, string> = {
   rooms: msg('Rooms'),
   walls: msg('Walls by material'),
   openings: msg('Doors and windows'),
+  breakthroughs: msg('Openings'),
   controls: msg('What controls what'),
 }
 
@@ -27,6 +28,7 @@ export const SCHEDULE_ABOUT: Record<Schedule, string> = {
   rooms: msg('Each room and its floor area'),
   walls: msg('Length, faces and volume of the walls of each material and thickness'),
   openings: msg('Doors and windows by kind and size'),
+  breakthroughs: msg('Each opening through a wall, a ceiling or a floor, and each slot, by number'),
   controls: msg('Each switch, with the lights and sockets it controls'),
 }
 
@@ -47,6 +49,12 @@ const WORDS: Record<keyof typeof TABLE_WORDS, string> = {
   width: msg('Width ({unit})'),
   height: msg('Height ({unit})'),
   'walls.area': msg('Face area ({unit})'),
+  'breakthroughs.mark': msg('No.'),
+  type: msg('Type'),
+  'breakthroughs.height': msg('Length or height ({unit})'),
+  depth: msg('Depth ({unit})'),
+  underside: msg('Underside ({unit})'),
+  level: msg('Level'),
   controls: msg('Controls'),
   total: msg('Total'),
   none: '—',
@@ -76,4 +84,4 @@ export function newTable(schedule: Schedule): Omit<NodeOf<'table'>, 'id' | 'pare
 export const scheduleFields = (schedule: string): string[] => Object.keys(SCHEDULE_FIELDS[schedule as Schedule] ?? {})
 
 /** The fields a table shows. */
-export const tableColumns = (node: NodeOf<'table'>): string[] => node.columns ?? SCHEDULE_COLUMNS[node.schedule as Schedule] ?? []
+export const tableColumns = (doc: Document, node: NodeOf<'table'>): string[] => tableColumnsOf(doc, node)

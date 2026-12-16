@@ -288,6 +288,52 @@ function heightLabel(node: NodeOf<'parametric'>, own: Primitive[], ctx: KindCont
   return [{ kind: 'text', x: at.x, y: at.y + HEIGHT_LABEL * 0.35, text: heightText(z, ctx.doc.settings), size: HEIGHT_LABEL, align: 'center' }]
 }
 
+/** How tall what an object writes beside itself is (`caption`), in mm. */
+export const CAPTION_SIZE = 120
+
+/** Where what an object writes beside itself is, on the plan, or null when its kind writes nothing. */
+function captionAt(node: NodeOf<'parametric'>, registry: Registry | undefined): Vec2 | null {
+  const kind = registry?.parametric.get(node.kind)
+  if (!kind?.caption) return null
+  try {
+    return applyTransform(kind.caption.at(registry!.resolveProps(kind, node.props)), node)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The number the next object of a kind that writes beside itself (`caption`) is given as its name:
+ * one more than the highest such number in the drawing, the objects of all those kinds counted
+ * together (DD 1, WD 2, BS 3…), so that each is found by its number in their table.
+ */
+export function nextCaptionNumber(doc: Document, registry: Registry): string {
+  let highest = 0
+  for (const node of Object.values(doc.nodes)) {
+    if (node.type !== 'parametric' || !registry.parametric.get(node.kind)?.caption) continue
+    const n = /^\d+$/.test(node.name?.trim() ?? '') ? Number(node.name!.trim()) : 0
+    if (n > highest && n < 1e9) highest = n
+  }
+  return String(highest + 1)
+}
+
+/**
+ * What an object writes beside itself (`caption`): its lines one under the other, centred on the
+ * place its kind gives, upright however the object is turned, at a size that reads at 1:50 and 1:100.
+ */
+function captionOf(node: NodeOf<'parametric'>, ctx: KindContext): Primitive[] {
+  const kind = ctx.registry.parametric.get(node.kind)
+  const at = captionAt(node, ctx.registry)
+  if (!kind?.caption || !at) return []
+  let lines: string[]
+  try {
+    lines = kind.caption.text(ctx.registry.resolveProps(kind, node.props), node.name?.trim() ?? '', ctx.doc.settings ?? {}).filter((line) => line.length > 0)
+  } catch {
+    return []
+  }
+  return lines.map((text, i): Primitive => ({ kind: 'text', x: at.x, y: at.y + i * CAPTION_SIZE * 1.25, text, size: CAPTION_SIZE, align: 'center' }))
+}
+
 export function roomPerimeter(node: Pick<NodeOf<'room'>, 'system' | 'decimal'>, perimeter: number, drawing: DrawingSettings = {}): string {
   const [value, unit] = (node.system ?? drawing.system) === 'imperial' ? [perimeter / 304.8, 'ft'] : [perimeter / 1000, 'm']
   return `${value.toFixed(2).replace('.', node.decimal ?? drawing.decimal ?? '.')} ${unit}`
@@ -1567,18 +1613,28 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
       // One made of a material as a wall is: what it draws closed, unfilled, is its mass, painted with the walls of that material.
       const union = ctx.registry.parametric.get(node.kind)?.material ? `wall:${wallMaterialOf(ctx.doc, node) ?? ''}` : undefined
       const massed = (p: Primitive): Primitive => (union && p.kind === 'path' && p.closed && p.fill === undefined ? { ...p, union, fill: WALL_FILL } : p)
-      return [...own.map((p) => massed(transformPrimitive(p, node))), ...heightLabel(node, own, ctx)]
+      return [...own.map((p) => massed(transformPrimitive(p, node))), ...heightLabel(node, own, ctx), ...captionOf(node, ctx)]
     },
     move: moveXY,
     // One whose kind says which of its lengths is its size along its X axis (a door's or a window's
     // width) has the two ends of that size to drag, on that axis: each moves alone, the other
     // staying where it is, so the object is stretched along a wall rather than scaled.
+    // One that writes beside itself (`caption`) has a grip on what it writes, after those.
     handles: (node, registry) => {
       const size = stretchOf(node, registry)
-      return size ? [applyTransform({ x: 0, y: 0 }, node), applyTransform({ x: size.value, y: 0 }, node)] : []
+      const ends = size ? [applyTransform({ x: 0, y: 0 }, node), applyTransform({ x: size.value, y: 0 }, node)] : []
+      const caption = captionAt(node, registry)
+      return caption ? [...ends, caption] : ends
     },
     moveHandle: (node, index, p, registry) => {
       const size = stretchOf(node, registry)
+      if (index === (size ? 2 : 0)) {
+        const kind = registry?.parametric.get(node.kind)
+        if (!kind?.caption) return {}
+        const local = inverseTransform(p, node)
+        const tidy = (n: number) => Math.round(n)
+        return { props: { ...node.props, ...kind.caption.move(registry!.resolveProps(kind, node.props), { x: tidy(local.x), y: tidy(local.y) }) } }
+      }
       if (!size) return {}
       const tidy = (n: number) => Math.round(n * 1000) / 1000
       if (size.free) {

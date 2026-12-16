@@ -160,7 +160,8 @@ export function openOtherSide(): void {
 }
 
 /** Whether a node is a door or a window: what cuts a wall. */
-const isOpening = (node: Node | undefined): node is NodeOf<'parametric'> => node?.type === 'parametric' && registry.parametric.get(node.kind)?.opening !== undefined
+/** A door or a window: not an opening made through a wall (`caption`), which is numbered with the other openings and slots as it is placed. */
+const isOpening = (node: Node | undefined): node is NodeOf<'parametric'> => node?.type === 'parametric' && registry.parametric.get(node.kind)?.opening !== undefined && !registry.parametric.get(node.kind)?.caption
 
 /** The doors and windows of the plan being edited, wherever they are among its groups. */
 function openingsHere(): NodeOf<'parametric'>[] {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { pagesOf, SCHEDULES, settingsOf, tableItems, tableWord, unitless, withUnit, type NodeOf, type Schedule } from '@opencalque/core'
+import { pagesOf, SCHEDULES, settingsOf, TABLE_WORDS, tableItems, tableWord, unitless, withUnit, type NodeOf, type Schedule } from '@opencalque/core'
 import { SCHEDULE_NAMES, scheduleFields, tableColumns } from '../../actions'
 import { registry } from '../../extensions'
 import { t } from '../../i18n'
@@ -16,11 +16,11 @@ export function TableSettings({ node }: { node: NodeOf<'table'> }) {
   const doc = useStore((s) => s.doc)
   const set = (patch: Record<string, unknown>) => apply([{ op: 'update_node', id: node.id, patch }])
   const fields = scheduleFields(node.schedule)
-  const shown = tableColumns(node)
+  const shown = tableColumns(doc, node)
   // The words the table is drawn with: its own, or else the English ones the core gives it, with the
   // unit it writes in. Changed, they say "{unit}" again where that unit was, to keep following the drawing.
   const system = node.system ?? settingsOf(doc).system
-  const labels: Record<string, string> = Object.fromEntries(fields.map((field) => [field, node.labels?.[field] !== undefined ? withUnit(node.labels[field], field, system) : tableWord(field, system)]))
+  const labels: Record<string, string> = Object.fromEntries(fields.map((field) => [field, node.labels?.[field] !== undefined ? withUnit(node.labels[field], field, system) : tableWord(field, system, TABLE_WORDS, node.schedule)]))
   const pages = pagesOf(doc)
   /** Another kind of table: its usual columns, all its rows, and its usual title when the table had the usual one of its kind. */
   const schedule = (next: Schedule) => {

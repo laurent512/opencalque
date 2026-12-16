@@ -1,4 +1,5 @@
-import { isPlan, rootOf, settingsOf } from './document'
+import { isPlan, isVisible, leavesAcross, levelsOn, pageOf, rootOf, settingsOf } from './document'
+import { fixedOnWall, heightAboveFloor } from './walls/mount'
 import { unionBounds, type Bounds } from './geometry'
 import { primitiveBounds, transformPrimitive, type Primitive } from './primitives'
 import { objectLabel, quantities, quantitiesIn, type Quantities } from './quantities'
@@ -15,7 +16,7 @@ import type { Document, NodeOf } from './schema'
  */
 
 /** What a table can count. */
-export const SCHEDULES = ['objects', 'floors', 'rooms', 'walls', 'openings', 'controls'] as const
+export const SCHEDULES = ['objects', 'floors', 'rooms', 'walls', 'openings', 'breakthroughs', 'controls'] as const
 export type Schedule = (typeof SCHEDULES)[number]
 
 /**
@@ -31,9 +32,15 @@ export function tableItems(node: NodeOf<'table'>, doc: Document, registry: Regis
   const none = node.labels?.none ?? tableWord('none', system)
   const metric = measured(doc, source, registry)
   const name = (label: string) => translations?.[label] ?? label
-  const rows = node.schedule === 'controls' ? controlRows(doc, registry, source, name, none) : rowsOf(node.schedule, metric, quantitiesIn(metric, system), name, none)
+  const rows = node.schedule === 'controls' ? controlRows(doc, registry, source, name, none) : node.schedule === 'breakthroughs' ? breakthroughRows(doc, registry, source, system, name, none) : rowsOf(node.schedule, metric, quantitiesIn(metric, system), name, none)
   const label = (row: Row) =>
-    node.schedule === 'walls' ? `${row.material} ${row.thickness}` : node.schedule === 'openings' ? `${row.mark === none ? '' : `${row.mark} `}${row.kind} ${row.width} × ${row.height ?? '—'}` : String(row.name ?? row.material ?? row.kind ?? row.key)
+    node.schedule === 'walls'
+      ? `${row.material} ${row.thickness}`
+      : node.schedule === 'openings'
+        ? `${row.mark === none ? '' : `${row.mark} `}${row.kind} ${row.width} × ${row.height ?? '—'}`
+        : node.schedule === 'breakthroughs'
+          ? `${row.mark === none ? '' : `${row.mark} `}${row.type} ${row.width} × ${row.height}`
+          : String(row.name ?? row.material ?? row.kind ?? row.key)
   // A room placed several times is one row to choose; two rooms of one name are told apart by their area.
   const items = new Map<string, { key: string; label: string; area?: unknown }>()
   for (const row of rows) if (!items.has(row.key)) items.set(row.key, { key: row.key, label: label(row), area: row.area })
@@ -57,6 +64,7 @@ export const SCHEDULE_FIELDS: Record<Schedule, Record<string, { unit: Unit; tota
   rooms: { name: { unit: 'text' }, material: { unit: 'text' }, area: { unit: 'area', total: true }, perimeter: { unit: 'length', total: true } },
   walls: { material: { unit: 'text' }, thickness: { unit: 'thickness' }, count: { unit: 'count', total: true }, length: { unit: 'length', total: true }, area: { unit: 'area', total: true }, volume: { unit: 'volume', total: true } },
   openings: { mark: { unit: 'text' }, kind: { unit: 'text' }, width: { unit: 'length' }, height: { unit: 'length' }, count: { unit: 'count', total: true } },
+  breakthroughs: { mark: { unit: 'text' }, type: { unit: 'text' }, width: { unit: 'length' }, height: { unit: 'length' }, depth: { unit: 'length' }, underside: { unit: 'length' }, level: { unit: 'text' } },
   controls: { symbol: { unit: 'symbol' }, name: { unit: 'text' }, controls: { unit: 'text' } },
 }
 
@@ -67,6 +75,7 @@ export const SCHEDULE_COLUMNS: Record<Schedule, string[]> = {
   rooms: ['name', 'area'],
   walls: ['material', 'thickness', 'length', 'area'],
   openings: ['kind', 'width', 'height', 'count'],
+  breakthroughs: ['mark', 'type', 'width', 'height', 'depth', 'underside', 'level'],
   controls: ['symbol', 'name', 'controls'],
 }
 
@@ -104,6 +113,12 @@ export const TABLE_WORDS: Record<string, string> = {
   width: 'Width ({unit})',
   height: 'Height ({unit})',
   'walls.area': 'Face area ({unit})',
+  'breakthroughs.mark': 'No.',
+  type: 'Type',
+  'breakthroughs.height': 'Length or height ({unit})',
+  depth: 'Depth ({unit})',
+  underside: 'Underside ({unit})',
+  level: 'Level',
   controls: 'Controls',
   total: 'Total',
   none: '—',
@@ -160,6 +175,7 @@ function rowsOf(schedule: Schedule, metric: Quantities, q: Quantities, name: (la
   switch (schedule) {
     // What controls what is read from the links, not from the quantities (`controlRows`).
     case 'controls':
+    case 'breakthroughs':
       return []
     case 'objects':
       return q.objects.map((o) => ({ key: `${o.kind}:${o.id}`, symbol: '', name: o.kind === 'parametric' ? objectLabel(o, name) : o.name || none, count: o.count }))
@@ -214,6 +230,50 @@ function controlRows(doc: Document, registry: Registry, page: string, name: (lab
   })
 }
 
+/** How many mm a length is written in, in a table, by system: metres, or feet. */
+const PER_LENGTH = { metric: 1000, imperial: 304.8 }
+
+/**
+ * The rows of a table of openings and slots (`breakthroughs`): each opening or slot of the page
+ * through a wall, a ceiling or a floor (the objects whose kind writes beside itself, `caption`),
+ * one by one, by their numbers (2 before 10), those of none last. Each with its type (its code and
+ * name), its sizes, how high its underside is above the floor when it is in a wall, and the level it is on.
+ */
+function breakthroughRows(doc: Document, registry: Registry, page: string, system: 'metric' | 'imperial', name: (label: string) => string, none: string): Row[] {
+  const length = (mm: number | null | undefined) => (typeof mm === 'number' && Number.isFinite(mm) ? Math.round((mm / PER_LENGTH[system]) * 1000) / 1000 : null)
+  const rows: (Row & { number: string })[] = []
+  for (const node of leavesAcross(doc, page)) {
+    if (node.type !== 'parametric' || !isVisible(doc, node)) continue
+    const kind = registry.parametric.get(node.kind)
+    if (!kind?.caption) continue
+    let listed: ReturnType<typeof kind.caption.listed>
+    let props: Record<string, any>
+    try {
+      props = registry.resolveProps(kind, node.props)
+      listed = kind.caption.listed(props)
+    } catch {
+      continue
+    }
+    // In a wall, how high its underside is: a window's sill, or the height of what is fixed on its face.
+    const underside = kind.sill ? Number(props[kind.sill]) : fixedOnWall(node, registry) ? heightAboveFloor(node, registry) : null
+    const level = rootOf(doc, node.parent)
+    const number = node.name?.trim() ?? ''
+    rows.push({
+      key: `breakthrough:${node.id}`,
+      number,
+      mark: number || none,
+      type: `${listed.code} ${name(listed.type)}`,
+      width: length(listed.width),
+      height: length(listed.height),
+      depth: length(listed.depth),
+      underside: length(underside),
+      level: level?.type === 'level' ? (level.name ?? '') : '',
+    })
+  }
+  rows.sort((a, b) => Number(a.number === '') - Number(b.number === '') || a.number.localeCompare(b.number, 'en', { numeric: true }))
+  return rows.map(({ number: _, ...row }) => row)
+}
+
 /** What the symbol column of a table draws in each of its rows: a component, or a kind of object with its parameters. */
 function symbolsOf(schedule: Schedule, rows: Row[], doc: Document, q: Quantities): TableSymbol[] {
   if (schedule === 'controls') {
@@ -261,6 +321,20 @@ function measured(doc: Document, pageId: string, registry: Registry): Quantities
   return q
 }
 
+/**
+ * The fields a table shows: those it says, or else the usual ones of what it counts; a table of
+ * openings and slots of a building of one floor says no level unless asked.
+ */
+export function tableColumnsOf(doc: Document, node: NodeOf<'table'>): string[] {
+  if (!isSchedule(node.schedule)) return []
+  const fields = SCHEDULE_FIELDS[node.schedule]
+  if (node.columns) return node.columns.filter((field) => fields[field])
+  const source = tableSource(doc, node)
+  const page = source ? pageOf(doc, source) : null
+  const single = node.schedule === 'breakthroughs' && !(page?.type === 'page' && levelsOn(doc, page.id).length > 0)
+  return SCHEDULE_COLUMNS[node.schedule].filter((field) => !(single && field === 'level'))
+}
+
 /** The page a table counts: the one it names, or the page (or component) it is on. */
 export function tableSource(doc: Document, node: NodeOf<'table'>): string | null {
   if (node.source && isPlan(doc.nodes[node.source])) return node.source
@@ -275,13 +349,13 @@ export function tableContent(node: NodeOf<'table'>, doc: Document, registry: Reg
   const title = node.title ?? ''
   if (!isSchedule(node.schedule)) return { title, headings: [], rows: [], numeric: [], total: false }
   const fields = SCHEDULE_FIELDS[node.schedule]
-  const columns = (node.columns ?? SCHEDULE_COLUMNS[node.schedule]).filter((field) => fields[field])
   const source = tableSource(doc, node)
+  const columns = tableColumnsOf(doc, node)
   const metric = source ? measured(doc, source, registry) : null
   const q = metric ? quantitiesIn(metric, system) : null
   const translations = node.language ? registry.translations[node.language] : undefined
   const name = (label: string) => translations?.[label] ?? label
-  const listed = !metric || !q ? [] : node.schedule === 'controls' ? controlRows(doc, registry, source!, name, words('none')) : rowsOf(node.schedule, metric, q, name, words('none'))
+  const listed = !metric || !q ? [] : node.schedule === 'controls' ? controlRows(doc, registry, source!, name, words('none')) : node.schedule === 'breakthroughs' ? breakthroughRows(doc, registry, source!, system, name, words('none')) : rowsOf(node.schedule, metric, q, name, words('none'))
   const rows = (node.only ? listed.filter((row) => node.only!.includes(row.key)) : listed).slice(0, MAX_ROWS)
   const decimal = node.decimal ?? settingsOf(doc).decimal
   const cells = rows.map((row) => columns.map((field) => written(row[field] ?? null, fields[field].unit, system, decimal)))

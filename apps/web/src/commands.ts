@@ -464,6 +464,7 @@ const STATIC: Command[] = [
   tool('lintel', msg('Lintel'), 'B', 'beam steel ipn upn lintel'),
   // No key of its own yet: one can be given under Keyboard shortcuts.
   { id: 'tool.column', title: msg('Column'), category: 'Tools', keywords: 'pillar post pier column structure', run: () => setTool('column') },
+  { id: 'tool.breakthrough', title: msg('Opening'), category: 'Tools', keywords: 'breakthrough penetration opening slot chase recess shaft pit channel duct pipe ceiling floor wall durchbruch schlitz aussparung réservation saignée din', run: () => setTool('breakthrough') },
   tool('dimension', msg('Dimension'), 'D'),
   tool('radial', msg('Radius dimension'), 'U', 'radius arc circle'),
   tool('angular', msg('Angle dimension'), 'Shift+U', 'angle degrees'),

@@ -124,7 +124,8 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
     const well = leaf.type === 'parametric' ? stairwellOf(leaf, registry) : null
     if (well && near(well.outline)) {
       if (well.way === 'up') throughCeiling.push(well.outline)
-      else {
+      // Through the floor, it is cut out of the ceilings of the level under it (`floorCuts`), not here.
+      else if (well.way === 'down') {
         // Its top just under the ground, which covers it round the opening.
         solids.push({ node: leaf.id, role: 'shaft', outline: grown(well.outline, SHAFT_WALL), holes: [well.outline], bottom: -well.depth - SLAB, top: -2 })
         solids.push({ node: leaf.id, role: 'wall', outline: well.outline, bottom: -well.depth - SLAB, top: -well.depth })
@@ -170,6 +171,8 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
     const region = roomAt(doc, pageId, p)
     if (region && !open.has(region) && !regions.has(region)) regions.set(region, '')
   }
+  // What goes through the floor of the level over this one comes through its ceilings.
+  throughCeiling.push(...floorCuts(doc, pageId, registry, seen))
   const wallParts = solids.filter((solid) => solid.role === 'wall' && solid.bottom >= 0)
   for (const [region, node] of regions) {
     // Each a little larger than its room, into the walls around it, so that two rooms with no wall
@@ -253,7 +256,7 @@ const centreOf = (points: Vec2[]): Vec2 => ({ x: points.reduce((sum, p) => sum +
 const SHAFT_WALL = 100
 
 /** The opening an object goes through to another floor (`ParametricKind.stairwell`), placed on the plan; null when none. */
-function stairwellOf(node: NodeOf<'parametric'>, registry: Registry): { outline: Vec2[]; way: 'up' | 'down'; depth: number } | null {
+function stairwellOf(node: NodeOf<'parametric'>, registry: Registry): { outline: Vec2[]; way: 'up' | 'down' | 'floor'; depth: number } | null {
   const kind = registry.parametric.get(node.kind)
   if (!kind?.stairwell) return null
   try {
@@ -261,10 +264,31 @@ function stairwellOf(node: NodeOf<'parametric'>, registry: Registry): { outline:
     if (!well || well.outline.length < 3) return null
     const depth = Number(well.depth)
     if (well.way === 'down' && !(depth > 0)) return null
-    return { outline: well.outline.map((p) => applyTransform(p, node)), way: well.way === 'down' ? 'down' : 'up', depth: well.way === 'down' ? depth : 0 }
+    const way = well.way === 'down' || well.way === 'floor' ? well.way : 'up'
+    return { outline: well.outline.map((p) => applyTransform(p, node)), way, depth: way === 'down' ? depth : 0 }
   } catch {
     return null
   }
+}
+
+/**
+ * What the level over `pageId` has going through its floor (`Stairwell` 'floor': an opening
+ * through a floor), placed on the plan, as shown (`seen`): cut out of the ceilings of `pageId`. None
+ * for a plan that is not a level, or the highest.
+ */
+function floorCuts(doc: Document, pageId: string, registry: Registry, seen: (node: Node) => boolean): Vec2[][] {
+  const level = doc.nodes[pageId]
+  if (level?.type !== 'level' || !level.parent) return []
+  const levels = levelsOn(doc, level.parent)
+  const over = levels[levels.findIndex((one) => one.id === pageId) + 1]
+  if (!over) return []
+  const cuts: Vec2[][] = []
+  for (const leaf of leavesOf(doc, over.id)) {
+    if (leaf.type !== 'parametric' || !registry.parametric.get(leaf.kind)?.stairwell || !seen(leaf)) continue
+    const well = stairwellOf(leaf, registry)
+    if (well?.way === 'floor') cuts.push(well.outline)
+  }
+  return cuts
 }
 
 /** How far apart two walls may be and still be of one building, in mm: past a gap left by mistake, short of the space between two plans. */

@@ -6,6 +6,10 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ## Unreleased
 
+### New
+- Openings and slots through walls, ceilings and floors, as DIN 1356-1 draws them: the Opening tool, in the list of the Wall button, places a ceiling or floor opening, a ceiling or floor slot, a floor pit or channel, a foundation opening, a wall opening or a wall slot, each with its code, its number and its size written beside it; openings cut the ceiling, the floor or the wall in 3D.
+- A table of quantities, Openings, lists them by number with their type, sizes, underside height and level.
+
 ### Improved
 - Each page is shown where you left it: going back to a page brings back the place and zoom it was looked at, and a page not seen yet opens with all it holds in view. The levels of a building share one view, so going up or down a floor stays over the same spot.
 - A group selected shows where it is and how large in Properties: X and Y of its top left corner, W and H. Type an X or a Y to move everything in it there, or a W or an H to stretch it. Several objects selected together show their X and Y too.

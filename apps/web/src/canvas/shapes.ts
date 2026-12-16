@@ -1,4 +1,4 @@
-import { add, arcThrough, DEFAULT_PAPER_SCALE, dist, len, levelModifier, levelsModifier, levelsOn, norm, pageOf, PAPER_FORMATS, paperSize, perp, rootOf, scale, sub, viewPlacement, wallArc, wallEdgeLines, wallMiddle, wallSides, type Document, type NodeInput, type NodeOf, type Op, type SnapKind, type Style, type Vec2 } from '@opencalque/core'
+import { add, arcThrough, DEFAULT_PAPER_SCALE, dist, len, levelModifier, levelsModifier, levelsOn, nextCaptionNumber, norm, pageOf, PAPER_FORMATS, paperSize, perp, rootOf, scale, sub, viewPlacement, wallArc, wallEdgeLines, wallMiddle, wallSides, type Document, type NodeInput, type NodeOf, type Op, type SnapKind, type Style, type Vec2 } from '@opencalque/core'
 import { dimensionToolLook } from '../actions'
 import { registry } from '../extensions'
 import { t } from '../i18n'
@@ -216,6 +216,13 @@ export function shape(tool: Tool, id: string, a: Vec2, b: Vec2, offset = 0): Nod
       // The lintel of the architecture extension, lying from the first point to the second.
       const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
       return { id, parent: scope, ...layerHere(), type: 'parametric', kind: 'arch.lintel', props: { length: Math.max(1, round(dist(a, b))) }, x: a.x, y: a.y, rotation: round(((angle % 360) + 360) % 360) } as NodeInput
+    }
+    case 'breakthrough': {
+      // An opening or a slot in a ceiling or a floor, filling the rectangle between the two corners, numbered after the others.
+      const placing = get().placing
+      const kind = placing?.type === 'parametric' ? placing.kind : 'arch.slabopening'
+      const props = { ...(placing?.type === 'parametric' ? placing.props : undefined), width: Math.max(1, Math.round(Math.abs(b.x - a.x))), length: Math.max(1, Math.round(Math.abs(b.y - a.y))) }
+      return { id, parent: scope, ...layerHere(), type: 'parametric', kind, name: nextCaptionNumber(base ?? doc, registry), props, x: round((a.x + b.x) / 2), y: round((a.y + b.y) / 2), rotation: 0 } as NodeInput
     }
     case 'construction':
       // Dashed in the colour of its layer, unless given a look of its own afterwards.

@@ -6,7 +6,7 @@ import { arcMove, chainMove, drawDown, drawMove, drawUp, lineDown, offsetMove, p
 import { angleDown, angleMove, measureDown, measureMove } from './measure'
 import { offsetDown, parallelMove } from './offset'
 import { extendDown, filletDown, filletMove } from './fit'
-import { elevationDown, eyedropperDown, placeDown, sectionMove, splitDown, sunDown, toolHover, trimDown } from './place'
+import { byCorners, elevationDown, eyedropperDown, placeDown, sectionMove, splitDown, sunDown, toolHover, trimDown } from './place'
 import { wallEdgeMove } from './select'
 import { cornerMove, cropMove, framingMove, dimensionEndMove, dragUp, elevatedMove, gripMove, splitMove, endMove, faceMove, handleMove, hover, marqueeMove, marqueeUp, moveMove, pressMove, pressUp, resizeMove, rotateMove, scaleMove, selectDown, viewTurnMove } from './select'
 import { displaceMove, moveToolDown } from './move'
@@ -30,6 +30,8 @@ export const PRESSES: Partial<Record<Tool, Press>> = {
   text: textDown,
   place: placeDown,
   column: placeDown,
+  // An opening or a slot in a ceiling or a floor is drawn by two corners; one in a wall or on its face is placed as a door or a socket is.
+  breakthrough: (c, e, at, world) => (byCorners() || c.gesture.kind !== 'idle' ? drawDown : placeDown)(c, e, at, world),
   room: placeDown,
   sun: sunDown,
   elevation: elevationDown,

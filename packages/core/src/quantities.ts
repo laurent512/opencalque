@@ -179,6 +179,8 @@ export function quantities(doc: Document, pageId: string, registry: Registry): Q
         const width = ((to - from) * stretch) / 1000
         // An opening taller than its wall takes no more than the wall has.
         if (height !== null) cut += width * Math.min(own ?? height / 1000, height / 1000)
+        // An opening made through the wall (DIN's WD) is in the table of openings and slots, not among the doors and windows.
+        if (kind?.caption) continue
         // Doors of one mark (their name: D01) are one row; doors of one kind and size named apart are rows apart.
         const mark = node.name?.trim() || undefined
         const key = `${node.kind} ${round(width)} ${own ?? ''}${mark === undefined ? '' : ` ${mark}`}`

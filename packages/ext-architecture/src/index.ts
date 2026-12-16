@@ -1,6 +1,7 @@
 import type { Extension, Op, ParametricKind } from '@opencalque/core'
 import { bathtub, showerHead, showerTray, toilet, wallHungToilet, washbasin } from './bathroom'
 import { column } from './column'
+import { slabOpening, wallOpening, wallSlot } from './breakthroughs'
 import { compass } from './compass'
 import { banquette, chair, cornerSofa, desk, highChair, officeChair, sofa } from './furniture'
 import { airConditioner, fireplace, gasBoiler, heatPump, radiator, towelRadiator, waterHeater } from './heating'
@@ -18,7 +19,7 @@ import { KEYWORDS } from './keywords'
  * Bundled extension, and the reference for writing one: it depends only on @opencalque/core and
  * contributes doors, windows, stairs, washbasins, a bathtub, toilets, a shower tray and its
  * fittings, the kitchen (units with a sink, a hob or a dishwasher, worktop, appliances, hood, splashback), bedroom
- * furniture, a corner sofa, a banquette, columns and lintels, heating (a radiator, a towel radiator, an air conditioner's indoor unit, a heat pump's outdoor unit, a gas boiler, a water heater, a fireplace), roofs, and one command.
+ * furniture, a corner sofa, a banquette, columns and lintels, openings and slots through walls, ceilings and floors, heating (a radiator, a towel radiator, an air conditioner's indoor unit, a heat pump's outdoor unit, a gas boiler, a water heater, a fireplace), roofs, and one command.
  * Furniture and appliances draw themselves in elevations, from in front and from the side
  * (`front`, `side`, in fronts.ts).
  *
@@ -36,6 +37,8 @@ export const architecture: Extension = {
     const register = (kind: ParametricKind) =>
       api.registerParametric({ ...kind, ...said(KEYWORDS[kind.kind]), ...(kind.models ? { models: kind.models.map((model) => ({ ...model, ...said(KEYWORDS[model.id]) })) } : {}) })
     for (const kind of [door, windowKind, straightStair, lStair, uStair, spiralStair, lintel, column]) register(kind)
+    // Openings and slots through walls, ceilings and floors, as DIN 1356-1 draws them.
+    for (const kind of [slabOpening, wallOpening, wallSlot]) register(kind)
     // How tall each stands on the floor, which an elevation draws them as, and, for those whose back
     // goes against a wall (their own Y = 0), standing against it: they snap to walls and follow them.
     const tall = (kind: ParametricKind, mm: number, against = true): ParametricKind => ({ ...kind, height: () => mm, ...(against ? { mount: { on: 'floor' } } : {}) })

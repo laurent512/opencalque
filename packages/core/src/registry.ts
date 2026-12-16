@@ -1,7 +1,7 @@
 import type { ModifierKind } from './modifiers'
 import type { Op } from './ops'
 import type { Primitive } from './primitives'
-import type { Document } from './schema'
+import type { Document, DrawingSettings } from './schema'
 import type { Vec2 } from './geometry'
 
 /** One row of a list parameter (`ParamDef` of type 'list'): its fields by key. */
@@ -348,6 +348,13 @@ export interface ParametricKind {
    */
   stairwell?(props: Record<string, any>): Stairwell | null
   /**
+   * What it writes beside itself on the plan, upright however it is turned: an opening through a
+   * ceiling its code, its number and its sizes ("DD 3", "30 × 40"). Objects of kinds that say it
+   * are numbered as they are placed, in one count, their number being their name. Its place is
+   * dragged by a grip of its own.
+   */
+  caption?: Caption
+  /**
    * Its connections, which links join to those of other objects: a switch's control, given out, one
    * more for a double switch; a light's, taken in. Left out, it has none and nothing links to it.
    */
@@ -358,13 +365,31 @@ export interface ParametricKind {
  * The opening a stair goes through, in 3D (`ParametricKind.stairwell`): an outline in its own
  * coordinates, cut out of the ceiling over it when it goes 'up' to the floor above, or out of the
  * floor when it goes 'down' to the floor below, with walls round it `depth` deep and that floor at
- * their foot, so that what is seen through it is a stairwell.
+ * their foot, so that what is seen through it is a stairwell. 'floor' cuts it out of the floor into
+ * the level under it, out of that level's ceilings, with no walls round it (an opening through a
+ * floor); on the lowest level, where nothing is under it, it opens nothing.
  */
 export interface Stairwell {
   outline: Vec2[]
-  way: 'up' | 'down'
+  way: 'up' | 'down' | 'floor'
   /** How far below the floor the floor under it is, in mm: for one going down. */
   depth?: number
+}
+
+/** What an object writes beside itself on the plan (`ParametricKind.caption`). */
+export interface Caption {
+  /** Its lines, from the top, given the object's name (its number) and how the drawing writes lengths. */
+  text(props: Record<string, any>, name: string, drawing: DrawingSettings): string[]
+  /** Where the middle of its first line's foot is, in the object's own coordinates. */
+  at(props: Record<string, any>): Vec2
+  /** The parameters that put it at `p`, in the object's own coordinates, when its grip is dragged there. */
+  move(props: Record<string, any>, p: Vec2): Record<string, unknown>
+  /**
+   * What a table of openings and slots says of it (`breakthroughs`): its code and the name of its
+   * type, in English ("DD", "Ceiling opening"), and its sizes in mm: its width, its length on the
+   * plan or its height in a wall, and how deep it goes when it does not go through.
+   */
+  listed(props: Record<string, any>): { code: string; type: string; width: number; height: number; depth?: number }
 }
 
 /** A slab of an object in 3D (`ParametricKind.solids`), in the object's own coordinates. */
