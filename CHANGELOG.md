@@ -6,6 +6,9 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ## Unreleased
 
+### Improved
+- A problem put right no longer vanishes from the Problems panel: it turns green, then folds away and those under it slide up. One ignored folds away too.
+
 ### Fixed
 - A socket, a switch or a wall light goes on the free end of a wall, as on a pier drawn the short way, where it jumped to one side or the other; it follows that end when the wall is changed.
 

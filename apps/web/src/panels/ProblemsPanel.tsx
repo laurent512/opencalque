@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, Eye, EyeOff, TriangleAlert } from 'lucide-react'
+import { ChevronDown, ChevronRight, CircleCheck, Eye, EyeOff, TriangleAlert } from 'lucide-react'
 import { isAccepted, rootOf, type Document, type DrawingProblem, type Node } from '@opencalque/core'
 import { t } from '../i18n'
 import { ignoreProblem, showProblem, useProblems } from '../problems'
@@ -18,29 +18,56 @@ export function ProblemsPanel() {
   const problems = useProblems(true)
   const doc = useStore((s) => s.doc)
   const [ignoredOpen, setIgnoredOpen] = useState(false)
-  if (problems === null) return <p className="hint">{t('Checking the drawing…')}</p>
   // Those of what is gone since it was checked wait for the next check; those ignored or heeded since, go where they now belong.
-  const shown = problems.filter((problem) => problem.nodes.some((id) => doc.nodes[id]))
+  const shown = (problems ?? []).filter((problem) => problem.nodes.some((id) => doc.nodes[id]))
   const ignored = shown.filter((problem) => isAccepted(doc, problem))
   const open = shown.filter((problem) => !isAccepted(doc, problem))
+  const [rows, done] = useLeaving(doc, open, ignored)
+  if (problems === null) return <p className="hint">{t('Checking the drawing…')}</p>
   return (
     <div className="problems">
-      {open.length === 0 && <p className="hint">{t('Nothing looks wrong in the drawing')}</p>}
-      {[...byPlace(doc, open)].map(([root, list]) => (
-        <section key={root}>
-          <h3 className="problems-place">{placeOf(doc, root)}</h3>
-          {list.map((problem) => (
-            <Row key={keyOf(problem)} doc={doc} problem={problem} action={t('Ignore: it is meant')} icon={<EyeOff size={14} />} act={() => ignoreProblem(problem, true)} />
-          ))}
-        </section>
-      ))}
+      {rows.length === 0 && <p className="hint">{t('Nothing looks wrong in the drawing')}</p>}
+      {[...byRoot(rows)].map(([root, list]) => {
+        const place = list.find((row) => !row.gone)?.place ?? list[0].place
+        return (
+          <section key={root}>
+            {list.every((row) => row.gone) ? (
+              <h3 className="problems-place problem-leave fixed">
+                <span>{place}</span>
+              </h3>
+            ) : (
+              <h3 className="problems-place">{place}</h3>
+            )}
+            {list.map((row) =>
+              row.gone ? (
+                <div key={row.key} className={`problem-leave ${row.gone}`} onAnimationEnd={(event) => event.target === event.currentTarget && done(row.key)}>
+                  <div>
+                    <div className="problem-row">
+                      <span className="problem-go">
+                        {row.gone === 'fixed' ? <CircleCheck size={13} /> : <TriangleAlert size={13} />}
+                        <span>{row.text}</span>
+                      </span>
+                      {/* The room its button took, kept, so that what it says does not reflow as it leaves. */}
+                      <span className="icon-button problem-leave-room" aria-hidden>
+                        <EyeOff size={14} />
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <Row key={row.key} text={row.text} problem={row.problem} action={t('Ignore: it is meant')} icon={<EyeOff size={14} />} act={() => ignoreProblem(row.problem, true)} />
+              ),
+            )}
+          </section>
+        )
+      })}
       {ignored.length > 0 && (
         <section className="problems-ignored">
           <button className="problems-fold" aria-expanded={ignoredOpen} onClick={() => setIgnoredOpen(!ignoredOpen)}>
             {ignoredOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
             {t('Ignored ({n})', { n: ignored.length })}
           </button>
-          {ignoredOpen && ignored.map((problem) => <Row key={keyOf(problem)} doc={doc} problem={problem} action={t('Do not ignore')} icon={<Eye size={14} />} act={() => ignoreProblem(problem, false, ignored)} />)}
+          {ignoredOpen && ignored.map((problem) => <Row key={keyOf(problem)} text={describe(doc, problem)} problem={problem} action={t('Do not ignore')} icon={<Eye size={14} />} act={() => ignoreProblem(problem, false, ignored)} />)}
         </section>
       )}
     </div>
@@ -49,13 +76,59 @@ export function ProblemsPanel() {
 
 const keyOf = (problem: DrawingProblem) => `${problem.kind}:${problem.nodes.join(',')}`
 
+/** A problem as the panel lists it: what it says and where, as last shown, and why it went if it did. */
+interface Listed {
+  key: string
+  problem: DrawingProblem
+  root: string
+  place: string
+  text: string
+  /** Put right (or what it named deleted), or said to be meant: it is leaving the list. */
+  gone?: 'fixed' | 'ignored'
+}
+
+/**
+ * The open problems to list, with those that just went still there a moment, where they were, as
+ * they leave (`gone`), so that a problem put right is seen to go and those under it slide up rather
+ * than jump. `done` takes one out once it has left. One that comes back (an undo) is simply listed
+ * again.
+ */
+function useLeaving(doc: Document, open: DrawingProblem[], ignored: DrawingProblem[]): [Listed[], (key: string) => void] {
+  const current: Listed[] = [...byPlace(doc, open)].flatMap(([root, list]) =>
+    list.map((problem) => ({ key: keyOf(problem), problem, root, place: placeOf(doc, root), text: describe(doc, problem) })),
+  )
+  const signature = current.map((row) => `${row.key}\u0001${row.place}\u0001${row.text}`).join('\u0000')
+  const [state, setState] = useState({ signature, rows: current })
+  let rows = state.rows
+  if (state.signature !== signature) {
+    // Worked out while rendering, so that a problem that went is never missing for a frame.
+    const meant = new Set(ignored.map(keyOf))
+    rows = [...current]
+    let at = -1
+    for (const row of state.rows) {
+      const index = rows.findIndex((other) => other.key === row.key)
+      if (index >= 0) at = index
+      else rows.splice(++at, 0, row.gone ? row : { ...row, gone: meant.has(row.key) ? 'ignored' : 'fixed' })
+    }
+    setState({ signature, rows })
+  }
+  return [rows, (key: string) => setState((s) => ({ ...s, rows: s.rows.filter((row) => row.key !== key || !row.gone) }))]
+}
+
+/** Rows by the plan they are on, in the order listed. */
+function byRoot(rows: Listed[]): Map<string, Listed[]> {
+  const roots = new Map<string, Listed[]>()
+  for (const row of rows) roots.set(row.root, [...(roots.get(row.root) ?? []), row])
+  return roots
+}
+
 /** One problem: a click on what it says goes to it; the button at its end ignores it, or heeds it again. */
-function Row(props: { doc: Document; problem: DrawingProblem; action: string; icon: ReactNode; act: () => void }) {
+function Row(props: { text: string; problem: DrawingProblem; action: string; icon: ReactNode; act: () => void }) {
   return (
     <div className="problem-row">
       <button className="problem-go" onClick={() => showProblem(props.problem)}>
         <TriangleAlert size={13} />
-        <span>{describe(props.doc, props.problem)}</span>
+        <span>{props.text}</span>
       </button>
       <IconButton title={props.action} onClick={props.act}>
         {props.icon}

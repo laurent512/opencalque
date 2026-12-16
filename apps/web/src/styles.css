@@ -18,6 +18,9 @@
   --special: #7b61ff;
   --danger: #e5484d;
   --danger-text: #c2272d;
+  /* What was put right (a problem fixed, as it leaves the Problems panel). */
+  --success-text: #1f8a4c;
+  --success-soft: #e3f5ea;
   /* Dark notes over the drawing: toasts, badges. */
   --note: #1e1e1e;
   /* The edge of a colour swatch, so white shows on white and black on black. */
@@ -57,6 +60,8 @@
   --special: #9d8bff;
   --danger: #ff6369;
   --danger-text: #ff8a8f;
+  --success-text: #5fd38d;
+  --success-soft: #1f3d2b;
   --note: #454545;
   --swatch-edge: rgb(255 255 255 / 22%);
   --veil: rgb(0 0 0 / 45%);
@@ -8782,6 +8787,79 @@ body.carrying * {
 
 .problems-ignored .problem-go svg {
   color: var(--faint);
+}
+
+/* A problem that went away (`Leaving` in `ProblemsPanel`): fixed, it turns green, waits a moment,
+   then fades as it folds shut, those under it sliding up; ignored, it only folds, sooner. Its
+   place's name folds with it when it was the last there. */
+.problem-leave {
+  display: grid;
+  grid-template-rows: 1fr;
+  pointer-events: none;
+  animation: problem-leave 0.35s ease forwards;
+}
+
+.problem-leave.fixed {
+  animation: problem-fixed 1.2s ease forwards;
+}
+
+.problem-leave > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.problem-leave.fixed .problem-row {
+  animation: problem-green 0.25s ease forwards;
+}
+
+.problem-leave-room {
+  visibility: hidden;
+}
+
+.problem-leave.fixed .problem-go svg {
+  color: var(--success-text);
+}
+
+.problems-place.problem-leave {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.problems-place.problem-leave > span {
+  display: block;
+  padding: 10px 0 2px;
+}
+
+@keyframes problem-leave {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@keyframes problem-fixed {
+  55% {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@keyframes problem-green {
+  to {
+    background: var(--success-soft);
+    color: var(--success-text);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .problem-leave,
+  .problem-leave.fixed {
+    animation-duration: 0.01s;
+  }
 }
 
 .problems-fold {

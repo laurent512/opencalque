@@ -69,3 +69,19 @@ test('finds nothing wrong with a plan that is right, from File › Check the dra
   await expect(page.locator('[data-panel="problems"]')).toContainText('Nothing looks wrong in the drawing')
   await expect(page.locator('.menubar-problems')).toHaveCount(0)
 })
+
+test('lets a problem put right leave the list slowly, turned green, rather than vanish', async ({ page }) => {
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
+  await page.locator('.menubar-problems').click()
+  const panel = page.locator('[data-panel="problems"]')
+  // Selected from the list, then deleted: what the problem spoke of is gone.
+  await panel.locator('.problem-row', { hasText: 'Socket by the door is 160000 mm' }).click()
+  await page.locator('.stage canvas.canvas').hover({ position: { x: 5, y: 5 } })
+  await page.keyboard.press('Delete')
+  const leaving = panel.locator('.problem-leave.fixed', { hasText: 'Socket by the door is 160000 mm' })
+  await expect(leaving).toBeVisible()
+  await expect(leaving).toHaveCount(0)
+  await expect(panel.locator('.problem-row', { hasText: 'Hall has no floor' })).toBeVisible()
+})
