@@ -558,6 +558,24 @@ test('draws a circle by its centre and a point it goes through, or by a radius t
   expect(circles).toEqual([expect.objectContaining({ cx: 1000, cy: 1000, rx: 500, ry: 500 }), expect.objectContaining({ cx: 3000, cy: 1000, rx: 300, ry: 300 })])
 })
 
+test('trims a line back to a circle it crosses, and the circle between two lines, leaving an arc', async ({ page }) => {
+  const at = await blank(page)
+  await page.keyboard.press('c')
+  await click(page, at(0, 0))
+  await click(page, at(1000, 0))
+  await page.keyboard.press('Escape')
+  await line(page, at(0, 0), at(0, 2000))
+  await line(page, at(0, -2000), at(0, -500))
+  await page.keyboard.press('x')
+  await page.mouse.move(at(0, 1500).x, at(0, 1500).y)
+  await click(page, at(0, 1500))
+  expect((await saved(page)).find((n) => n.type === 'line' && n.a.y === 0)).toMatchObject({ a: { x: 0, y: 0 }, b: { x: 0, y: 1000 } })
+  // Crossed at its bottom (90°) and its top (270°): what lies round its right side goes.
+  await page.mouse.move(at(1000, 0).x, at(1000, 0).y)
+  await click(page, at(1000, 0))
+  expect((await saved(page)).find((n) => n.type === 'ellipse')).toMatchObject({ rx: 1000, from: 90, to: 270 })
+})
+
 test('extends a line from the end clicked to what is in its way, then on to the next', async ({ page }) => {
   const at = await blank(page)
   await line(page, at(0, 0), at(1000, 0))

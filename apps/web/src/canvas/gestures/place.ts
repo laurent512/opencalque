@@ -1,4 +1,4 @@
-import { alignables, applyOps, boundsOf, nextCaptionNumber, canSplit, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, nodePrimitives, rootOf, outerFaces, outerSide, placeAgainstWall, placeBeside, roomAt, roomFaces, roomViews, snapOpeningToWall, type Alignable, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
+import { alignables, applyOps, boundsOf, nextCaptionNumber, canSplit, canTrim, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, nodePrimitives, rootOf, outerFaces, outerSide, placeAgainstWall, placeBeside, roomAt, roomFaces, roomViews, snapOpeningToWall, type Alignable, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
 import { libraryOps, paintLook, pickMaterial, pickStyle } from '../../actions'
 import { floorAt, showEyedropped } from '../../materialDrag'
 import { toast } from '../../windows'
@@ -227,10 +227,10 @@ export const splitDown: Press = (c, e, _at, world) => {
   c.setOverlay({})
 }
 
-/** What the trim tool would take away for a pointer at `world`: the stretch of the wall, line or polyline under it between the nearest things crossing it. */
+/** What the trim tool would take away for a pointer at `world`: the stretch of the wall, line, curve or arc under it between the nearest things crossing it. */
 function trimAim(c: Canvas, world: Vec2) {
   const { view, doc } = get()
-  const hit = hitTest(c.scene.filter((item) => canSplit(item.node)), world, 6 / view.zoom)
+  const hit = hitTest(c.scene.filter((item) => canTrim(item.node)), world, 6 / view.zoom)
   const place = hit && trimPlace(doc, hit.node, world)
   return place && { node: hit.node, place }
 }

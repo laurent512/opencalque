@@ -29,6 +29,8 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Every tooltip is now the app's own, one look for all of them, in place of the browser's.
 - A room's Floor section is now Finishes: its floor's material, then what is over it, Under the slab, a False ceiling with its height (its level's unless given one), or Open to the sky.
 - A slab's height over the floor is called Z, as a placed object's is, in Properties and in the slab tool's bar, so it is not taken for its thickness.
+- Trim works on curves, splines, circles, ellipses and arcs, and cuts lines and other shapes where a curve, circle or arc crosses them (Trim, X); a circle crossed twice keeps the part not clicked, as an arc.
+- Extend carries a line on up to a curve, a circle or an arc in its way.
 
 ### Fixed
 - A new level is named by the storey it stands on: one added over Level 0 under Levels 1 and 2 is Level 1, and those over it become Levels 2 and 3, instead of taking the first free number wherever it went. Levels you named yourself keep their names.
@@ -37,6 +39,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - A plan view copied keeps the notes and dimensions written in it.
 - Going up or down a level in 3D no longer shows the building jump for a moment before it settles.
 - The arrow of the lists for a wall's ends, in Properties, was drawn much larger than the others.
+- Split cuts a curve at the point clicked on it, not on the line between its points.
 
 ## 2.22.0 — 2026-12-16
 
