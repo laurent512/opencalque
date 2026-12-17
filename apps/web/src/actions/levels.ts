@@ -25,13 +25,12 @@ export function addLevel(on?: string, walls = true): void {
   const page = pageFor(on)
   if (!page || doc.nodes[page]?.type !== 'page') return
   const from = on && doc.nodes[on]?.type === 'level' ? on : (levelsOn(doc, page).at(-1)?.id ?? page)
-  // The first number not taken from 1 up: Level 2 over Level 1, whatever basements are under them.
-  const names = new Set(levelsOn(doc, page).map((level) => level.name))
-  let n = 1
-  while (names.has(t('Level {n}', { n })) && n < 1000) n++
-  const { ops, id } = newLevelOps(doc, from, { name: t('Level {n}', { n }), first: t('Level {n}', { n: 0 }) }, walls)
+  const { ops, id } = newLevelOps(doc, from, levelLabel, walls)
   if (apply(ops)) showPage(id)
 }
+
+/** A level's name by its storey: Level 2 over Level 1, Level -1 under Level 0 (`newLevelOps` numbers it from those around it). */
+const levelLabel = (n: number): string => t('Level {n}', { n })
 
 /** Sets how high a level stands, floor to floor, in mm: the levels over it move with its top. */
 export function setLevelHeight(id: string, height: number): void {
@@ -41,17 +40,14 @@ export function setLevelHeight(id: string, height: number): void {
 /**
  * Adds a level under the lowest of the page shown (or of `on`), as high as it and with its walls, and
  * goes to it: a basement, or the crawl space under a raised floor. There is no ground apart from the
- * levels (the owner's choice), so this is how a building goes down. Named Level -1, or the next free
- * below it.
+ * levels (the owner's choice), so this is how a building goes down. Named one under the lowest: Level
+ * -1 under Level 0.
  */
 export function addLevelUnder(on?: string): void {
   const { doc } = get()
   const page = pageFor(on)
   if (!page || doc.nodes[page]?.type !== 'page') return
-  const names = new Set(levelsOn(doc, page).map((level) => level.name))
-  let n = -1
-  while (names.has(t('Level {n}', { n })) && n > -1000) n--
-  const { ops, id } = newLevelOps(doc, page, { name: t('Level {n}', { n }), first: t('Level {n}', { n: 0 }) }, true, true)
+  const { ops, id } = newLevelOps(doc, page, levelLabel, true, true)
   if (apply(ops)) showPage(id)
 }
 

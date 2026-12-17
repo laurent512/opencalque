@@ -312,11 +312,11 @@ describe('the building of a page', () => {
 })
 
 describe('levels made', () => {
-  const names = { name: 'Level 1', first: 'Level 0' }
+  const label = (n: number) => `Level ${n}`
 
   it('the first on a page takes what the page holds into a level at the ground, and stands on it', () => {
     const flat = applyOps(createDocument('Flat'), [...square('w', 'page_1', { height: 2700 }), { op: 'add_node', node: { type: 'room', id: 'r', parent: 'page_1', x: 2500, y: 2000 } as never }])
-    const { ops, id } = newLevelOps(flat, 'page_1', names)
+    const { ops, id } = newLevelOps(flat, 'page_1', label)
     const doc = applyOps(flat, ops)
     const [ground, upper] = levelsOn(doc, 'page_1')
     expect(ground).toMatchObject({ name: 'Level 0', height: 2700 })
@@ -330,24 +330,45 @@ describe('levels made', () => {
 
   it('stands the next on the level it is made over, copying its walls when asked', () => {
     const doc = house()
-    const { ops, id } = newLevelOps(doc, 'l1', { name: 'Level 2', first: '' }, true)
+    const { ops, id } = newLevelOps(doc, 'l1', label, true)
     const after = applyOps(doc, ops)
     expect(after.nodes[id]).toMatchObject({ type: 'level', height: 2500 })
     expect(floorOf(after, id)).toBe(5000)
     const walls = childrenOf(after, id).filter((n): n is NodeOf<'wall'> => n.type === 'wall')
     expect(walls.map((w) => [w.a, w.b])).toEqual(childrenOf(doc, 'l1').map((w) => [(w as NodeOf<'wall'>).a, (w as NodeOf<'wall'>).b]))
-    expect(childrenOf(applyOps(doc, newLevelOps(doc, 'page_1', { name: 'Top', first: '' }).ops), 'page_1').filter((n) => n.type === 'level')).toHaveLength(3)
+    expect(childrenOf(applyOps(doc, newLevelOps(doc, 'page_1', label).ops), 'page_1').filter((n) => n.type === 'level')).toHaveLength(3)
     // Made over a level with others above it, it goes between them, and they move up.
-    const between = newLevelOps(doc, 'l0', { name: 'Mezzanine', first: '' })
+    const between = newLevelOps(doc, 'l0', label)
     const raised = applyOps(doc, between.ops)
     expect(levelsOn(raised, 'page_1').map((level) => level.id)).toEqual(['l0', between.id, 'l1'])
     expect(floorOf(raised, 'l1')).toBe(5000)
     // Made under the lowest, a basement: as high as it, with its walls, and every level over it goes up.
-    const dug = newLevelOps(doc, 'page_1', { name: 'Level -1', first: '' }, true, true)
+    const dug = newLevelOps(doc, 'page_1', label, true, true)
     const under = applyOps(doc, dug.ops)
     expect(levelsOn(under, 'page_1').map((level) => level.id)).toEqual([dug.id, 'l0', 'l1'])
     expect([...levelFloors(under, 'page_1')]).toEqual([[dug.id, 0], ['l0', 2500], ['l1', 5000]])
     expect(childrenOf(under, dug.id).filter((n) => n.type === 'wall')).toHaveLength(childrenOf(doc, 'l0').filter((n) => n.type === 'wall').length)
+  })
+
+  it('is numbered from the levels around it, those over it going up one when it is put in between', () => {
+    const named = (doc: Document) => levelsOn(doc, 'page_1').map((level) => level.name)
+    const doc = house()
+    const made = (d: Document, on: string, under = false) => applyOps(d, newLevelOps(d, on, label, false, under).ops)
+    const three = made(doc, 'page_1')
+    expect(named(three)).toEqual(['Level 0', 'Level 1', 'Level 2'])
+    // Over Level 0, with Levels 1 and 2 above it: Level 1, and they become 2 and 3.
+    expect(named(made(three, 'l0'))).toEqual(['Level 0', 'Level 1', 'Level 2', 'Level 3'])
+    expect(named(made(made(three, 'page_1', true), 'page_1', true))).toEqual(['Level -2', 'Level -1', 'Level 0', 'Level 1', 'Level 2'])
+    // A name of the user's own is kept and skipped: the next numbered level is what goes up.
+    const roofed = applyOps(three, [{ op: 'update_node', id: 'l1', patch: { name: 'Attic' } }])
+    expect(named(made(roofed, 'l0'))).toEqual(['Level 0', 'Level 1', 'Attic', 'Level 3'])
+    expect(named(made(roofed, 'page_1'))).toEqual(['Level 0', 'Attic', 'Level 2', 'Level 3'])
+    // A gap in the numbers is not closed: only what the new number reaches moves.
+    const gap = applyOps(doc, [{ op: 'update_node', id: 'l1', patch: { name: 'Level 5' } }])
+    expect(named(made(gap, 'l0'))).toEqual(['Level 0', 'Level 1', 'Level 5'])
+    // None numbered: by its place, the lowest 0.
+    const own = applyOps(doc, [{ op: 'update_node', id: 'l0', patch: { name: 'Ground' } }, { op: 'update_node', id: 'l1', patch: { name: 'First' } }])
+    expect(named(made(own, 'page_1'))).toEqual(['Ground', 'First', 'Level 2'])
   })
 
   it('a level copied goes just over it, with its plan, and the levels above go up', () => {

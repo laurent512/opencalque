@@ -20,6 +20,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Send to page is one window for everything, views included (right-click, Edit menu, Ctrl+Shift+M): choose the page, each shown with its picture, and tick Keep the original to copy rather than move. The views' Move to page is gone.
 
 ### Fixed
+- A new level is named by the storey it stands on: one added over Level 0 under Levels 1 and 2 is Level 1, and those over it become Levels 2 and 3, instead of taking the first free number wherever it went. Levels you named yourself keep their names.
 - A socket, a switch or a wall light goes on the free end of a wall, as on a pier drawn the short way, where it jumped to one side or the other; it follows that end when the wall is changed.
 - Objects moved to another page are the same objects: their tags, the links between them and the tables listing them still find them.
 - A plan view copied keeps the notes and dimensions written in it.

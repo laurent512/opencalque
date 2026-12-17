@@ -24,16 +24,57 @@ export function storeyHeight(doc: Document, rootId: string): number {
   return walls.length > 0 ? Math.max(...walls.map((wall) => heightOf(doc, wall))) : planWallHeight(doc, rootId)
 }
 
+/** The number `label` gives a level named `name`, or undefined for a name of the user's own. */
+function numberIn(name: string | undefined, label: (n: number) => string): number | undefined {
+  for (const digits of name?.match(/-?\d+/g) ?? []) {
+    const n = Number(digits)
+    if (Number.isSafeInteger(n) && label(n) === name) return n
+  }
+  return undefined
+}
+
+/**
+ * The name of a level put `at` among `levels` (0 under the lowest), and the operations that rename
+ * the levels over it to make room. It is numbered from the nearest level under it named by `label`
+ * (one more per storey between them, named or not), else from the nearest over it, else by its place;
+ * the levels named by `label` over it that now stand above their number go up to their storey, so one
+ * put in between keeps the numbers in order. A gap the user left above stops that. Names of the
+ * user's own are kept.
+ */
+function levelNumbering(levels: NodeOf<'level'>[], at: number, label: (n: number) => string): { name: string; ops: Op[] } {
+  const numbers = levels.map((level) => numberIn(level.name, label))
+  let below = -1
+  for (let i = 0; i < at; i++) if (numbers[i] !== undefined) below = i
+  let above = -1
+  for (let i = levels.length - 1; i >= at; i--) if (numbers[i] !== undefined) above = i
+  let n = below >= 0 ? numbers[below]! + (at - below) : above >= 0 ? numbers[above]! - (above - at + 1) : at
+  const ops: Op[] = []
+  const names = new Map(levels.map((level) => [level.id, level.name]))
+  // Each level over it is now one storey higher: those named below their storey go up to it.
+  for (let i = at, storey = n + 1; i < levels.length; i++, storey++) {
+    const k = numbers[i]
+    if (k === undefined) continue
+    if (k >= storey) break
+    names.set(levels[i].id, label(storey))
+    ops.push({ op: 'update_node', id: levels[i].id, patch: { name: label(storey) } })
+  }
+  // Levels numbered out of order: the first number free from there.
+  const taken = new Set(names.values())
+  for (let tries = 0; taken.has(label(n)) && tries < 1000; tries++) n += at === 0 ? -1 : 1
+  return { name: label(n), ops }
+}
+
 /**
  * The operations that add a level over the plan `on` (a page: over its highest level, or a level of
  * one: just over it, the levels above moving up), as high as the plan under it (`storeyHeight`),
- * named `name`. On a page with no levels yet, what the page holds goes first into a level of its own
- * at floor 0, named `first`, which the new one stands on. With `walls`, the walls of the plan it
- * stands on are copied onto it, where they are, to draw the floor above from. `under` adds it under
- * the lowest level instead (a basement, a crawl space), as high as that one and with its walls, every
- * level over it going up by as much. `id` is the new level's.
+ * named `label(n)`, n its storey from the levels around it (`levelNumbering`: those over it that
+ * `label` named are renumbered). On a page with no levels yet, what the page holds goes first into a
+ * level of its own at floor 0, named `label(0)`, which the new one stands on. With `walls`, the walls
+ * of the plan it stands on are copied onto it, where they are, to draw the floor above from. `under`
+ * adds it under the lowest level instead (a basement, a crawl space), as high as that one and with
+ * its walls, every level over it going up by as much. `id` is the new level's.
  */
-export function newLevelOps(doc: Document, on: string, names: { name: string; first: string }, walls = false, under = false): { ops: Op[]; id: string } {
+export function newLevelOps(doc: Document, on: string, label: (n: number) => string, walls = false, under = false): { ops: Op[]; id: string } {
   const page = pageOf(doc, on)
   if (page?.type !== 'page') throw new Error(`"${on}" is not a page or a level of one`)
   const ops: Op[] = []
@@ -43,7 +84,7 @@ export function newLevelOps(doc: Document, on: string, names: { name: string; fi
     // What the page holds becomes its ground floor.
     const ground = newId('level')
     const held = childrenOf(doc, page.id).map((node) => node.id)
-    const add: Op = { op: 'add_node', node: { type: 'level', id: ground, parent: page.id, name: names.first, height: storeyHeight(doc, page.id), order: ordersAt([], 0, 1)[0] } as never }
+    const add: Op = { op: 'add_node', node: { type: 'level', id: ground, parent: page.id, name: label(0), height: storeyHeight(doc, page.id), order: ordersAt([], 0, 1)[0] } as never }
     now = applyOps(doc, [add])
     const moved = held.length > 0 ? placeInOps(now, held, ground) : []
     now = applyOps(now, moved)
@@ -54,7 +95,10 @@ export function newLevelOps(doc: Document, on: string, names: { name: string; fi
   const levels = childrenOf(now, page.id)
   if (under) below = levelsOn(now, page.id)[0].id
   const at = under ? 0 : levels.findIndex((node) => node.id === below) + 1
-  ops.push({ op: 'add_node', node: { type: 'level', id, parent: page.id, name: names.name, height: storeyHeight(now, below), order: ordersAt(levels, at, 1)[0] } as never })
+  const stack = levelsOn(now, page.id)
+  const numbered = levelNumbering(stack, under ? 0 : stack.findIndex((level) => level.id === below) + 1, label)
+  ops.push({ op: 'add_node', node: { type: 'level', id, parent: page.id, name: numbered.name, height: storeyHeight(now, below), order: ordersAt(levels, at, 1)[0] } as never })
+  ops.push(...numbered.ops)
   if (walls) for (const wall of wallsIn(now, below)) ops.push(...cloneOps(now, wall.id, { x: 0, y: 0 }, id).ops)
   return { ops, id }
 }
