@@ -4,10 +4,10 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.23.0 — 2026-12-17
 
 ### New
-- Slabs: the Slab tool, beside Column, draws a floor by its corners, or under a room double-clicked, out to its walls, as thick as you like and at any height; it shows on the plan as a thin outline filled with its material where no room covers it, cut in its material in sections, as a band in elevations and as a solid in 3D, so that floors read between levels. A drawing with a slab opens only in this version or later.
+- Slabs: the Slab tool, beside Column, draws a floor by its corners, or under a room double-clicked, out to its walls, as thick as you like and at any height; it shows on the plan as a thin outline filled with its material where no room covers it, cut in its material in sections, as a band in elevations and as a solid in 3D, so that floors read between levels. A drawing with a slab opens only in this version or later, as does one with a level's slab or ceiling, or a room's own ceiling height.
 - Drag anything on the plan onto a page in the Pages panel: let go on the page and it goes there at the same place; hold a moment and that page opens with it under the pointer, to put it down where you want.
 - A plan view can be put on a sheet of its own, still showing its plan, and Plan on page in its Properties changes which plan it shows.
 - A level has a slab under its floor, a ceiling height and a void over the ceiling, set in Properties, with their sum, its total height: its walls go up to the slab above, and its slabs and rooms' ceilings follow it unless they say otherwise.
