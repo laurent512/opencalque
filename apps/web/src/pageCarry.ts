@@ -65,6 +65,9 @@ export function startCarry(ids: string[], refresh: () => void): void {
   carry = { ids, from: from.id, plan: from.id, timer: null, refresh, sent: null }
 }
 
+/** Whether something is being dragged that can be carried to another page. */
+export const carrying = (): boolean => carry !== null
+
 /** Whether a drag is carrying things to `plan`, shown for it: the change of page that does not abandon the drag. */
 export const carryingTo = (plan: string): boolean => carry?.plan === plan
 

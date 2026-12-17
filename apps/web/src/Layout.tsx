@@ -155,6 +155,23 @@ const framed =
     </PanelFrame>
   )
 
+/**
+ * A panel drawn only while it is in front: behind others in a rail it is not there at all. For
+ * Problems, which checks the whole drawing each time it settles while it is there, and is in the
+ * default rail.
+ */
+const framedWhenShown =
+  (id: PanelId, Panel: FunctionComponent) =>
+  ({ api }: IDockviewPanelProps) => {
+    const [shown, setShown] = useState(api.isVisible)
+    useEffect(() => {
+      setShown(api.isVisible)
+      const listening = api.onDidVisibilityChange((event) => setShown(event.isVisible))
+      return () => listening.dispose()
+    }, [api])
+    return <PanelFrame id={id} api={api} scrolls>{shown ? <Panel /> : null}</PanelFrame>
+  }
+
 /** A panel that fails shows a note in its place; the others, and the drawing, carry on. */
 const guarded = (area: () => string, Panel: FunctionComponent) => () => (
   <Guard area={area()}>
@@ -173,15 +190,17 @@ const COMPONENTS: Record<PanelId | typeof CANVAS, FunctionComponent<IDockviewPan
   dimensionStyles: framed('dimensionStyles', DimensionStyles),
   properties: framed('properties', Properties),
   assistant: framed('assistant', AssistantPanel, false),
-  problems: framed('problems', ProblemsPanel),
+  problems: framedWhenShown('problems', ProblemsPanel),
 }
 
 /** Where a panel goes when it is opened and its usual neighbours are closed too. */
-const SIDE: Record<PanelId, 'left' | 'right'> = { pages: 'left', layers: 'left', components: 'left', objects: 'left', colors: 'left', materials: 'left', dimensionStyles: 'left', properties: 'right', assistant: 'right', problems: 'right' }
+const SIDE: Record<PanelId, 'left' | 'right'> = { pages: 'left', layers: 'left', objects: 'left', properties: 'right', assistant: 'right', components: 'right', materials: 'right', colors: 'right', dimensionStyles: 'right', problems: 'right' }
 /** The panel each one shares a rail with by default. */
-const PARTNER: Partial<Record<PanelId, PanelId>> = { pages: 'layers', layers: 'pages', components: 'layers', colors: 'layers', materials: 'layers', dimensionStyles: 'layers', properties: 'assistant', assistant: 'properties', problems: 'properties' }
-/** The panel each one stands under, alone, by default. */
-const BELOW: Partial<Record<PanelId, PanelId>> = { objects: 'layers' }
+const PARTNER: Partial<Record<PanelId, PanelId>> = { assistant: 'components', components: 'assistant', materials: 'assistant', colors: 'assistant', dimensionStyles: 'assistant', problems: 'assistant' }
+/** The panel each one stands under, alone, by default; the first of a rail stands under the panel named for it. */
+const BELOW: Partial<Record<PanelId, PanelId>> = { layers: 'pages', objects: 'layers', assistant: 'properties', components: 'properties' }
+/** The panel each one stands over, alone, by default, when the one it stands under is closed. */
+const ABOVE: Partial<Record<PanelId, PanelId>> = { pages: 'layers', layers: 'objects', properties: 'assistant' }
 
 const title = (id: PanelId) => t(PANELS[id])
 
@@ -628,20 +647,20 @@ function markDrags(): () => void {
 function arrange(api: DockviewApi): void {
   api.clear()
   api.addPanel({ id: CANVAS, component: CANVAS, title: '' })
-  const add = (id: PanelId, position: { referencePanel: string; direction: 'left' | 'right' | 'below' | 'within' }, initialWidth?: number) =>
-    api.addPanel({ id, component: id, title: title(id), position, initialWidth })
-  // Wide enough for Layers, Pages and Components side by side in every language (Japanese is the
-  // widest), with room for fonts drawn wider than on Windows, as on Linux.
-  add('layers', { referencePanel: CANVAS, direction: 'left' }, 300)
-  add('pages', { referencePanel: 'layers', direction: 'within' })
-  add('components', { referencePanel: 'layers', direction: 'within' })
-  add('colors', { referencePanel: 'layers', direction: 'within' })
-  add('materials', { referencePanel: 'layers', direction: 'within' })
-  add('dimensionStyles', { referencePanel: 'layers', direction: 'within' })
+  const add = (id: PanelId, position: { referencePanel: string; direction: 'left' | 'right' | 'below' | 'within' }, size?: { initialWidth?: number; initialHeight?: number }) =>
+    api.addPanel({ id, component: id, title: title(id), position, ...size })
+  // By the owner's choice: on the left, Pages, Layers and Structure, each alone, one under the other;
+  // on the right, Properties alone, over a rail of the Assistant and the panels of what the drawing
+  // holds (Components, Materials, Colours, Dimension styles) and Problems.
+  // Wide enough for every panel's buttons in every language (Japanese is the widest), with room
+  // for fonts drawn wider than on Windows, as on Linux.
+  add('pages', { referencePanel: CANVAS, direction: 'left' }, { initialWidth: 300 })
+  add('layers', { referencePanel: 'pages', direction: 'below' })
   add('objects', { referencePanel: 'layers', direction: 'below' })
-  add('properties', { referencePanel: CANVAS, direction: 'right' }, 290)
-  add('assistant', { referencePanel: 'properties', direction: 'within' })
-  for (const front of ['layers', 'objects', 'properties']) api.getPanel(front)?.api.setActive()
+  add('properties', { referencePanel: CANVAS, direction: 'right' }, { initialWidth: 290 })
+  add('assistant', { referencePanel: 'properties', direction: 'below' })
+  for (const id of ['components', 'materials', 'colors', 'dimensionStyles', 'problems'] as const) add(id, { referencePanel: 'assistant', direction: 'within' })
+  for (const front of ['assistant']) api.getPanel(front)?.api.setActive()
   pinCanvas(api)
   fitHeaders(api)
 }
@@ -813,8 +832,9 @@ export function Layout() {
       if (existing) return existing.api.setActive()
       const partner = PARTNER[id] && api.getPanel(PARTNER[id])
       const above = BELOW[id] && api.getPanel(BELOW[id])
-      const position = partner ? { referencePanel: partner.id, direction: 'within' as const } : above ? { referencePanel: above.id, direction: 'below' as const } : { referencePanel: CANVAS, direction: SIDE[id] }
-      api.addPanel({ id, component: id, title: title(id), position, initialWidth: partner || above ? undefined : 270 })
+      const under = !above && ABOVE[id] ? api.getPanel(ABOVE[id]) : undefined
+      const position = partner ? { referencePanel: partner.id, direction: 'within' as const } : above ? { referencePanel: above.id, direction: 'below' as const } : under ? { referencePanel: under.id, direction: 'above' as const } : { referencePanel: CANVAS, direction: SIDE[id] }
+      api.addPanel({ id, component: id, title: title(id), position, initialWidth: partner || above || under ? undefined : 270 })
     }
     // A panel added to the app since the layout was saved is not in it: it is opened beside its
     // usual neighbour, behind it, so that it is found without disturbing what was arranged.

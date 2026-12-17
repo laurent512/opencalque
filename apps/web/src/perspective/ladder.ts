@@ -11,7 +11,10 @@ import { projected, type BuildingBox } from './eye'
  * building, from the underside of the lowest slab to the slab over the highest
  * level, the levels spread apart as the 3D spreads them; each level in three stretches, the slab it
  * stands on, its ceiling height and the void over it, each with its number beside it, the numbers
- * pushed apart where their stretches are too short to hold them, a leader to each.
+ * pushed apart where their stretches are too short to hold them, a leader to each. Only the level
+ * shown, and those opened by pointing at them, have their numbers written: the others, their name and
+ * total (the owner's choice: with many levels, the whole of it was a column too tall to read). The
+ * levels the 3D leaves out are not on it.
  */
 
 /** How far out from the corner of the building it stands, in mm: a tenth of the building's reach, between these. */
@@ -74,12 +77,18 @@ export interface Ladder {
   opacity: number
 }
 
+/** Which levels the ladder leaves out (those the 3D does not draw), and which it writes the numbers of besides the level shown. */
+export interface LadderLevels {
+  hidden?: ReadonlySet<string>
+  open?: ReadonlySet<string>
+}
+
 /**
  * The ladder of the levels of `page`, the level `current` shown, seen by `camera` in a picture of
  * `width` by `height` pixels beside `box`, the building it shows; null where there is nothing to
  * measure or it cannot be seen.
  */
-export function ladderOf(doc: Document, page: string, current: string, spread: number, box: BuildingBox, camera: Camera, width: number, height: number): Ladder | null {
+export function ladderOf(doc: Document, page: string, current: string, spread: number, box: BuildingBox, camera: Camera, width: number, height: number, { hidden, open }: LadderLevels = {}): Ladder | null {
   const levels = levelsOn(doc, page)
   if (levels.length === 0 || width < 1 || height < 1 || box.corners.length === 0) return null
   const aspect = width / height
@@ -126,6 +135,9 @@ export function ladderOf(doc: Document, page: string, current: string, spread: n
   const PARTS = ['name', 'void', 'ceiling', 'slab'] as const
   const rank = (i: number, part: (typeof PARTS)[number]) => (levels.length - 1 - i) * PARTS.length + PARTS.indexOf(part)
   for (const [i, level] of levels.entries()) {
+    if (level.id !== current && hidden?.has(level.id)) continue
+    // Its numbers written only when it is the level shown or opened; else its ends ticked, its name and total beside it.
+    const written = level.id === current || open?.has(level.id) === true
     const base = bases[i]
     const slab = level.slab ?? 0
     const ceiling = levelCeiling(level)
@@ -140,8 +152,11 @@ export function ladderOf(doc: Document, page: string, current: string, spread: n
       if (!a || !b) return null
       const key = `${level.id} ${part}`
       bands.push({ key, level, part, mm: top - bottom, from: a, to: b })
-      labels.push({ key, level, part, rank: rank(i, part), mm: top - bottom, at: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, x: 0, y: 0 })
-      ticks.push(a, b)
+      if (written) {
+        labels.push({ key, level, part, rank: rank(i, part), mm: top - bottom, at: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, x: 0, y: 0 })
+        ticks.push(a, b)
+      } else if (part === 'slab') ticks.push(a)
+      else if (part === 'void') ticks.push(b)
       const seen = zone(bottom, top)
       if (seen) zones.set(key, seen)
     }

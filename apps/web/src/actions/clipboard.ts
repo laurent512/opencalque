@@ -1,4 +1,4 @@
-import { buildScene, lookedAt, viewInside, viewPlacement, clipPlacement, copyNodes, elevationPasteOps, isClipboard, paperContents, parseDocument, pasteNodes, pasteOffset, relocateClip, removeOps, rootOf, sceneBounds, toSVG, withPlacement, type Document, type Node, type Op, type Transform } from '@opencalque/core'
+import { buildScene, lookedAt, viewInside, viewPlacement, clipPlacement, copyNodes, elevationPasteOps, isClipboard, paperContents, parseDocument, pasteNodes, pasteOffset, relocateClip, removeOps, rootOf, sceneBounds, toSVG, withPlacement, type Document, type Modifier, type Node, type Op, type Transform, type Vec2 } from '@opencalque/core'
 import { registry } from '../extensions'
 import { placePicture } from '../floorplan'
 import { t } from '../i18n'
@@ -6,6 +6,7 @@ import { apply, pickedInView, select, selectInView, useStore } from '../store'
 import { gridStep, visibleArea } from '../view'
 import { toast } from '../windows'
 import { guarded } from './common'
+import { cornerOf, giveModifier } from './modifiers'
 import { svgToCanvas } from './file'
 import { drawing } from '../canvas/drawing'
 import { usePrefs } from '../prefs'
@@ -159,6 +160,46 @@ async function readClipboard(): Promise<{ text: string; picture: Blob | null }> 
 }
 
 /** The clipboard document a text holds, or null when it is not one. */
+/** What a modifier copied alone is on the clipboard as (`copyModifier`). */
+const MODIFIER_CLIP = 'opencalque-modifier'
+
+/**
+ * Copies the `index`-th modifier of `node` alone, to be pasted on other objects (`paste`): on the
+ * system clipboard as text, with the corner of the object it is on, which where it applies is
+ * measured from.
+ */
+export const copyModifier = (node: string, index: number) =>
+  guarded(async () => {
+    const { doc } = get()
+    const modifier = doc.nodes[node]?.modifiers?.[index]
+    if (!modifier) return
+    lastCopy = JSON.stringify({ format: MODIFIER_CLIP, modifier, from: cornerOf(doc, node) })
+    lastCopyView = null
+    pending = false
+    await navigator.clipboard?.writeText(lastCopy).catch(() => {})
+    toast(t('Modifier copied: select objects and paste to give it to them.'))
+  })
+
+/** A modifier copied alone, read from the clipboard's text (which anything may have put there); null for anything else. */
+function modifierClipOf(text: string): { modifier: Modifier; from: Vec2 | null } | null {
+  try {
+    const clip = JSON.parse(text)
+    if (clip?.format !== MODIFIER_CLIP) return null
+    const m = clip.modifier
+    if (!m || typeof m.type !== 'string') return null
+    const point = (p: unknown): p is Vec2 => !!p && typeof p === 'object' && Number.isFinite((p as Vec2).x) && Number.isFinite((p as Vec2).y)
+    const modifier: Modifier = {
+      type: m.type,
+      ...(m.params && typeof m.params === 'object' && !Array.isArray(m.params) ? { params: m.params } : {}),
+      ...(point(m.frame) ? { frame: { x: m.frame.x, y: m.frame.y } } : {}),
+      ...(m.enabled === false ? { enabled: false } : {}),
+    }
+    return { modifier, from: point(clip.from) ? clip.from : null }
+  } catch {
+    return null
+  }
+}
+
 function clipOf(text: string): Document | null {
   try {
     const clip = parseDocument(JSON.parse(text))
@@ -182,6 +223,12 @@ export const paste = (inPlace = false) => {
     // A copy made just before is on the clipboard only once its picture is, which on a slow
     // computer takes seconds: meanwhile what is going there is pasted, without waiting for it.
     const { text, picture } = pending ? { text: lastCopy, picture: null } : await readClipboard()
+    // A modifier copied alone goes to the objects selected.
+    const given = modifierClipOf(text || lastCopy)
+    if (given) {
+      const { selection } = get()
+      return selection.length > 0 ? giveModifier(given.modifier, given.from, selection) : toast(t('Select the objects to give the modifier to, then paste.'))
+    }
     if (!clipOf(text) && picture) return placePicture(new Uint8Array(await picture.arrayBuffer()), at)
     // What was copied here from where a view draws it goes into that view, beside what it was copied from.
     const fromView = !inPlace && (text || lastCopy) === lastCopy ? lastCopyView : null

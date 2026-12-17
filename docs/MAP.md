@@ -1,0 +1,85 @@
+# Where things are, by what you see
+
+A report names what it sees ("the Layers panel", "the levels down the side of the 3D"); this page
+says which file holds it, so that the search starts in the right place. What each file of the core
+does is in ARCHITECTURE §3, "Repository map", and how a part works in its own section there. Paths
+are under `apps/web/src/` unless they say otherwise. Keep this page short: one line for what a
+person can point at, none for internals.
+
+## Around the drawing
+
+| What you see | Where it is |
+| --- | --- |
+| The menu bar (File, Edit, Object…) and its items | `MenuBar.tsx`; every item is a command of `commands.ts` |
+| A shortcut, a menu item, anything a key does | `commands.ts` (`keys`); the list in Preferences reads it. Shown in `docs/GUIDE.md` |
+| The right-click menu on the canvas | `ContextMenu.tsx` (command ids) |
+| The toolbar at the bottom, its tools and their hints | `toolbar.ts`, `tools.ts` (hints by `drawStep`), icons in `icons.ts` |
+| The bar over the toolbar while drawing (sizes to type, colours, a wall's justify) | `QuickBar.tsx` |
+| The area of the drawing, the status bar (pointer position, zoom), align / stack / space | `Stage.tsx` |
+| The bar over the canvas while going through placements | `InstanceBar.tsx` |
+| Every window over the editor | `Modal.tsx`, opened through `windows.ts`; each window in its own `*.tsx` (`Preferences`, `ExportDialog`, `WarehouseDialog` (the object library), `SendToPageWindow`, `DrawingSettingsWindow`, `QuestionWindow` (`ask` in `windows.ts`)…) |
+| A toast | `windows.ts` (`toast`) |
+| A tooltip | `Tip.tsx` (`startTips` shows every `title`) |
+| A dropdown | `Select.tsx`; a "···" menu: `MoreMenu.tsx` |
+| Fields: a number, a length, a colour, a fill, a line | `ui.tsx` (`Field`, `scrub`, `EditableText`), `ColorChoice`, `FillChoice`, `StrokeChoice`, `WeightChoice`, `MaterialChoice`, `HatchFamily` |
+| The command palette | `CommandPalette.tsx`, `commandSearch.ts` |
+
+## Panels
+
+Each panel's frame is `[data-panel="<id>"]`, the ids of `PANELS` in `dock.ts`: `pages`, `layers`,
+`components`, `objects` (Structure), `colors`, `materials`, `dimensionStyles`, `properties`,
+`assistant`, `problems`. Their place, rails and dragging are `Layout.tsx`; showing one is `dock.ts`.
+
+| Panel | Where it is |
+| --- | --- |
+| Pages (and the levels under a page) | `panels/LeftPanel.tsx`: `Pages`, `PageRow`, `LevelRow`, `PageMenu` |
+| Layers | `panels/LeftPanel.tsx`: `Layers` |
+| Components | `panels/LeftPanel.tsx`: `Components`; entries in `entries.ts`, `variants.ts` |
+| Structure (the tree of the page) | `panels/LeftPanel.tsx`: `Objects`, `ObjectRow`; filters in `panels/drill.ts` |
+| Colours | `panels/LeftPanel.tsx`: `Colors` |
+| Materials | `panels/MaterialsPanel.tsx`; dragging one onto the plan: `materialDrag.tsx` |
+| Dimension styles | `panels/DimensionStylesPanel.tsx` |
+| Properties | `panels/properties/Properties.tsx`, one file per kind of section (`walls.tsx`, `paper.tsx`, `modifiers.tsx`, `building.tsx` (levels), `viewpoint.tsx`, `sun.tsx`, `tables.tsx`…); the rows `FieldRow.tsx` |
+| Assistant | `panels/AssistantPanel.tsx`; the loop `ai/agent.ts` |
+| Problems | `panels/ProblemsPanel.tsx`; what is checked `packages/core/src/check.ts` |
+| A panel's head: search, buttons, its menu | `panelHead.tsx` (`SearchToggle`, `PanelSearch`), `panelMenu.tsx` |
+| Rows dragged to reorder (pages, layers, levels) | `rowDrag.ts` |
+
+## The canvas
+
+| What you see | Where it is |
+| --- | --- |
+| A press, a drag, a release of each tool | `canvas/gestures/` (`index.ts` lists them); `canvas/CanvasView.tsx` only dispatches |
+| How things are drawn on screen | `canvas/draw.ts`, from primitives of `packages/core/src/kinds.ts` |
+| What is under the pointer: grips, wall corners and faces, names of papers | `canvas/picking.ts`; objects: `scene.ts` (`hitTest`) in the core |
+| A box's grips and knob, outlines shown while editing | `canvas/runtime.ts` |
+| What a drawing tool makes, and the sizes shown while it does | `canvas/shapes.ts` |
+| The wheel, a trackpad, a pinch | `canvas/wheel.ts`; held while dragging: `CanvasView.tsx` |
+| Snapping and its menu | `snaps.ts`, `SnapMenu.tsx`; the core's `snap.ts` |
+| The dimensions shown while moving one thing | `canvas/clearances.ts` |
+| A name over an elevation or section, its grips | `canvas/ElevationLabels.tsx` |
+| Something dragged onto another page through the Pages panel | `pageCarry.ts` |
+| Something dragged from the library or a panel onto the plan | `carry.ts`, `drop.ts` (files dropped), `modifierDrop.ts` |
+| A page, a group, a component gone into, and back | `navigation.ts` |
+
+## The 3D
+
+| What you see | Where it is |
+| --- | --- |
+| The 3D view of the page | `perspective/Stage3D.tsx`, drawn by `perspective/render.ts` from `massing.ts` in the core |
+| A viewpoint's frame on the plan | `perspective/ViewFrames.tsx` |
+| The buttons over a 3D view (orbit, pan, zoom, see it all, walk) | `perspective/NavBar.tsx`, `perspective/walking.tsx` |
+| The levels down the side of a 3D view (heights, open, hidden) | `perspective/LevelLadder.tsx`, its figures `perspective/ladder.ts` |
+| Which levels a 3D view shows | `perspective/seen.ts`, `perspective/storeys.ts` |
+
+## What is not on the screen
+
+| What | Where it is |
+| --- | --- |
+| The drawing, the selection, the page shown, undo | `store.ts` (`apply`, `preview`/`commit`, `select`) |
+| Preferences | `prefs.ts` |
+| Every text in every language | `i18n.ts`, `locales/*.ts` |
+| Saving, opening, exporting | `actions/file.ts`, `platform.ts`, `autosave.ts`, `recovery.ts` |
+| Copy, paste, duplicate | `actions/clipboard.ts`, the core's `clipboard.ts` |
+| A handle on the running editor, for scripts | `debug.ts` (`window.opencalque`; docs/RECIPES.md) |
+| Drawings to open in tests and probes | `e2e/build.ts` |

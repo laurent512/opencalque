@@ -9,12 +9,13 @@ import { failOnErrors, openEditor, startWith } from './support'
  *
  * Panels are written by a letter, groups by their panels in order, the drawing by "*", and the
  * whole arrangement column by column from the left (" | "), each column's groups from the top
- * ("/"). The default arrangement is "LPCKMD/S | * | RA".
+ * ("/"). The cases start from "LPCKMD/S | * | RA", the arrangement every test starts from
+ * (`ARRANGED` in support.ts); the default one, for a profile with none saved, is "P/L/S | * | R/ACMKDQ".
  */
 
 failOnErrors()
 
-const NAMES: Record<string, string> = { L: 'Layers', P: 'Pages', C: 'Components', K: 'Colours', M: 'Materials', D: 'Dimension styles', S: 'Structure', R: 'Properties', A: 'Assistant' }
+const NAMES: Record<string, string> = { L: 'Layers', P: 'Pages', C: 'Components', K: 'Colours', M: 'Materials', D: 'Dimension styles', S: 'Structure', R: 'Properties', A: 'Assistant', Q: 'Problems' }
 const LETTERS = Object.fromEntries(Object.entries(NAMES).map(([letter, name]) => [name, letter]))
 const DEFAULT = 'LPCKMD/S | * | RA'
 
@@ -264,6 +265,24 @@ async function goTo(page: Page, target: Target) {
 }
 
 const describe = (target: Target) => ('outside' in target ? 'outside' : 'edge' in target ? `the ${target.edge} edge of the window` : 'head' in target ? `the row of ${target.head}` : 'zone' in target ? `the ${target.side} of ${target.zone}` : `gap ${target.at} of ${target.gap}, from ${target.from}`)
+
+test('the panels are first laid out with Pages, Layers and Structure on the left, Properties over a rail of the others on the right', async ({ page }) => {
+  // Properties shown and hidden with S, to close it and open it again.
+  await page.addInitScript(() => localStorage.setItem('opencalque.shortcuts', JSON.stringify({ 'view.panel.properties': ['S'] })))
+  await startWith(page, {}, { firstArrangement: true })
+  await openEditor(page)
+  await expect.poll(() => arrangement(page)).toBe('P/L/S | * | R/ACMKDQ')
+  // Closed and opened again, Properties goes back over the rail.
+  await page.keyboard.press('s')
+  await expect.poll(() => arrangement(page)).toBe('P/L/S | * | ACMKDQ')
+  await page.keyboard.press('s')
+  await expect.poll(() => arrangement(page)).toBe('P/L/S | * | R/ACMKDQ')
+  // The Assistant in front of its rail; Problems behind it, not checking the drawing.
+  await expect(page.locator('[data-panel="assistant"]')).toBeVisible()
+  await expect(page.locator('[data-panel="problems"] .problems')).toHaveCount(0)
+  await page.locator('.rail-tab[title="Problems"]').click()
+  await expect(page.locator('[data-panel="problems"]')).toContainText('Nothing looks wrong in the drawing')
+})
 
 test.describe('dragging panels', () => {
   for (const one of CASES) {

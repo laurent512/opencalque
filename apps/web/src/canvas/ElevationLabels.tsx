@@ -7,7 +7,7 @@ import { commit, preview, select, useStore } from '../store'
 import { labelOf } from '../ui'
 import { sceneOf } from '../scenes'
 import { comeOutOfView, editComponent, goIntoView, intoView } from '../navigation'
-import { draggedOps, dropOnMosaics, holderSelected, letDropGo, mosaicOf, mosaicOpen, worldAtClient } from '../actions/mosaic'
+import { draggedOps, dragDistance, dropOnMosaics, holderSelected, letDropGo, mosaicOf, mosaicOpen, worldAtClient } from '../actions/mosaic'
 import { carried, carriedBase, carryOver, dropOnRow, endCarry, overRow, startCarry } from '../pageCarry'
 
 /*
@@ -89,7 +89,7 @@ export function ElevationLabels() {
         const at = { left: box.minX * view.zoom + view.x, top: box.minY * view.zoom + view.y, width: (box.maxX - box.minX) * view.zoom, height: (box.maxY - box.minY) * view.zoom }
         if (at.left > viewport.width || at.top > viewport.height || at.left + at.width < 0 || at.top + at.height < 0) return null
         const taken = takenWith(doc, scope, node.id, selection)
-        return <Label key={node.id} node={node} taken={taken} box={box} at={at} active={selection.includes(taken)} covered={covered.has(node.id)} passive={drawing} faded={faded} zoom={view.zoom} />
+        return <Label key={node.id} node={node} taken={taken} box={box} at={at} active={selection.includes(taken)} covered={covered.has(node.id)} passive={drawing} faded={faded} />
       })}
     </>
   )
@@ -118,8 +118,8 @@ export function nameBox(box: Bounds, zoom: number): Bounds {
   return { minX: box.minX, maxX: Math.min(box.maxX, box.minX + NAME_ROOM.width / zoom), minY: box.minY - NAME_ROOM.height / zoom, maxY: box.minY + NAME_ROOM.height / zoom }
 }
 
-function Label(props: { node: Labelled; taken: string; box: Bounds; at: { left: number; top: number; width: number; height: number }; active: boolean; covered: boolean; passive: boolean; faded: boolean; zoom: number }) {
-  const { node, taken, box, at, active, zoom } = props
+function Label(props: { node: Labelled; taken: string; box: Bounds; at: { left: number; top: number; width: number; height: number }; active: boolean; covered: boolean; passive: boolean; faded: boolean }) {
+  const { node, taken, box, at, active } = props
   const locked = useStore((s) => isLocked(s.doc, s.doc.nodes[node.id] ?? node))
   // In a mosaic, its cell sets how large it is drawn: no corners to size it.
   const laidOut = useStore((s) => mosaicOf(s.doc, node.id) !== null)
@@ -135,6 +135,7 @@ function Label(props: { node: Labelled; taken: string; box: Bounds; at: { left: 
    */
   const dragOps = (e: ReactPointerEvent<HTMLElement>, ops: (dx: number, dy: number, shift: boolean, at: Vec2) => Op[], clicked?: () => void, carrying?: string[]) => {
     const start = { x: e.clientX, y: e.clientY }
+    const gone = dragDistance(e.clientX, e.clientY)
     e.currentTarget.setPointerCapture(e.pointerId)
     let moved: PointerEvent | null = null
     const move = (event: PointerEvent) => {
@@ -143,7 +144,8 @@ function Label(props: { node: Labelled; taken: string; box: Bounds; at: { left: 
       moved = event
       carryOver(event.clientX, event.clientY)
       if (overRow()) return
-      preview(carried(ops((event.clientX - start.x) / zoom, (event.clientY - start.y) / zoom, event.shiftKey, worldAtClient(event.clientX, event.clientY))))
+      const d = gone(event.clientX, event.clientY)
+      preview(carried(ops(d.x, d.y, event.shiftKey, worldAtClient(event.clientX, event.clientY))))
     }
     const up = () => {
       window.removeEventListener('pointermove', move)
@@ -287,18 +289,18 @@ function Inside(props: { node: NodeOf<'elevation'> }) {
     if (e.button !== 0) return
     e.preventDefault()
     e.stopPropagation()
-    const { doc: before, view: { zoom } } = useStore.getState()
+    const before = useStore.getState().doc
     const start = before.nodes[node.id]
     const length = start?.type === 'elevation' ? dist(start.a, start.b) : 0
     if (start?.type !== 'elevation' || length < 1e-6) return
     const d = { x: (start.b.x - start.a.x) / length, y: (start.b.y - start.a.y) / length }
     const end = side === 'e' ? start.b : start.a
-    const from = e.clientX
+    const gone = dragDistance(e.clientX, e.clientY)
     const target = e.currentTarget
     target.setPointerCapture(e.pointerId)
     const move = (event: PointerEvent) => {
       // In the view's coordinates a pixel is as many millimetres of the plan at any scale of the view.
-      const along = (event.clientX - from) / zoom
+      const along = gone(event.clientX, event.clientY).x
       preview(viewEndOps(before, start, side === 'e' ? 'b' : 'a', { x: end.x + d.x * along, y: end.y + d.y * along }))
     }
     const up = () => {
@@ -341,16 +343,17 @@ function PlanInside(props: { node: NodeOf<'planview'> }) {
     if (e.button !== 0) return
     e.preventDefault()
     e.stopPropagation()
-    const { doc: before, view: { zoom } } = useStore.getState()
+    const before = useStore.getState().doc
     const start = before.nodes[node.id]
     if (start?.type !== 'planview') return
     const index = { n: 4, e: 5, s: 6, w: 7 }[side]
     const handle = planViewHandles(start)[index]
-    const from = { x: e.clientX, y: e.clientY }
+    const gone = dragDistance(e.clientX, e.clientY)
     const target = e.currentTarget
     target.setPointerCapture(e.pointerId)
     const move = (event: PointerEvent) => {
-      const to = { x: handle.x + Math.round((event.clientX - from.x) / zoom), y: handle.y + Math.round((event.clientY - from.y) / zoom) }
+      const d = gone(event.clientX, event.clientY)
+      const to = { x: handle.x + Math.round(d.x), y: handle.y + Math.round(d.y) }
       preview([{ op: 'update_node', id: start.id, patch: movePlanViewHandle(start, index, to) }])
     }
     const up = () => {

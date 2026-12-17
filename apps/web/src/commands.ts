@@ -7,6 +7,8 @@ import {
   stepLevel,
   addPage,
   deleteSelection,
+  copyModifier,
+  focusedModifier,
   deleteUnusedComponents,
   copySelection,
   cutSelection,
@@ -230,7 +232,11 @@ const STATIC: Command[] = [
   { id: 'edit.redo', title: msg('Redo'), category: 'Edit', keys: ['Mod+Shift+Z', 'Mod+Y'], interrupts: true, run: redo },
   { id: 'edit.delete', title: msg('Delete selection'), short: msg('Delete'), category: 'Edit', keys: ['Delete', 'Backspace'], interrupts: true, run: deleteSelection },
   { id: 'edit.cut', title: msg('Cut'), category: 'Edit', keys: ['Mod+X'], interrupts: true, when: selected, run: cutSelection },
-  { id: 'edit.copy', title: msg('Copy'), category: 'Edit', keys: ['Mod+C'], when: selected, run: copySelection },
+  // A modifier whose name was clicked in Properties is copied alone, to be pasted on other objects.
+  { id: 'edit.copy', title: msg('Copy'), category: 'Edit', keys: ['Mod+C'], when: selected, run: () => {
+    const modifier = focusedModifier()
+    return modifier ? copyModifier(modifier.node, modifier.index) : copySelection()
+  } },
   { id: 'edit.paste', title: msg('Paste'), category: 'Edit', keys: ['Mod+V'], interrupts: true, run: () => paste() },
   { id: 'edit.pasteInPlace', title: msg('Paste in place'), category: 'Edit', keys: ['Mod+Shift+V'], interrupts: true, keywords: 'same position page floor', run: () => paste(true) },
   // Moved or copied to another page, or a new one, at the same place: the window asks which.
@@ -486,7 +492,7 @@ const STATIC: Command[] = [
   tool('split', msg('Split'), 'K'),
   tool('trim', msg('Trim'), 'X'),
   tool('extend', msg('Extend'), 'J'),
-  tool('fillet', msg('Fillet'), 'Shift+F'),
+  tool('fillet', msg('Fillet'), 'Shift+J'),
   tool('offset', msg('Offset a wall, a line or a shape'), 'Shift+X'),
   tool('rotate', msg('Rotate'), 'E'),
   tool('move', msg('Move'), 'Shift+E'),
@@ -504,8 +510,8 @@ const STATIC: Command[] = [
   tool('divider', msg('Room divider'), 'Shift+A'),
   // It makes sections too: found by that word, in the user's language as well (`matchesCommand`).
   tool('elevation', msg('Elevation'), 'Shift+W', msg('section cut')),
-  // No key of its own yet: one can be given under Keyboard shortcuts.
-  { id: 'tool.planview', title: msg('Plan view'), category: 'Tools', keywords: msg('detail enlarged viewport part of the plan'), run: () => setTool('planview') },
+  // Beside the paper's F: a plan put on a sheet.
+  tool('planview', msg('Plan view'), 'Shift+F', msg('detail enlarged viewport part of the plan')),
   tool('camera', msg('Viewpoint'), 'Shift+P'),
   // Found by the words of a shadow study too, in the user's language as well.
   tool('sun', msg('Sun'), 'Shift+S', msg('shade shadow sunlight')),

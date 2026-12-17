@@ -4,6 +4,23 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- A modifier can be given to other objects: drag it by its name onto them, on the plan or in Structure, or click its name, copy it (Ctrl+C) and paste it on the objects selected (Ctrl+V). A crop or a hatch lands on each where it was on the first.
+- The Layers panel can be searched (the magnifier), and its "···" menu shows or hides every layer at once.
+
+### Improved
+- A new layout of the panels: Pages, Layers and Structure on the left, each in full; Properties on the right, over the Assistant, Components, Materials, Colours, Dimension styles and Problems. A layout already arranged is kept: View › Reset the panel layout gives the new one.
+- Adding a page or a level opens its name, ready to type.
+- The height ladder in 3D leaves out the levels the 3D does not show, and gives only the name and total height of the levels other than the one shown; point at one to see and change its slab, ceiling and void.
+- The mouse wheel zooms the plan while something is being dragged, also when the pointer is over a view's name or over the Pages panel, to see where to put it down on another page.
+- The Plan view tool has a shortcut, Shift+F; Fillet moves to Shift+J.
+- A view's Layers modifier lists its layers closer together; those hidden in the view are faint rather than struck and bold, and a click on a layer's name shows or hides it, as its eye does.
+
+### Fixed
+- A view, a plan view or a 3D view dragged by its name or its frame keeps up with the pointer after zooming out during the drag, instead of moving more slowly.
+
 ## 2.23.0 — 2026-12-17
 
 ### New

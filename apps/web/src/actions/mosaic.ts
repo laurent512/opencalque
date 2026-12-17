@@ -81,6 +81,20 @@ export function worldAtClient(clientX: number, clientY: number): Vec2 {
 }
 
 /**
+ * How far a drag pressed at (`clientX`, `clientY`) has gone, in millimetres of the drawing: what the
+ * pointer is over now less what it was over then, read at the zoom of each moment, so that what is
+ * dragged stays under the pointer when the wheel zooms during the drag. A distance in pixels divided
+ * by the zoom of the press left it behind, slower, once zoomed out.
+ */
+export function dragDistance(clientX: number, clientY: number): (x: number, y: number) => Vec2 {
+  const from = worldAtClient(clientX, clientY)
+  return (x, y) => {
+    const to = worldAtClient(x, y)
+    return { x: to.x - from.x, y: to.y - from.y }
+  }
+}
+
+/**
  * What a drag of pictures and views over a mosaic, or out of one, shows while it lasts (`mosaicDropOf`):
  * the cells of the mosaic they would go in, as it would be laid out, theirs among them; and the
  * boxes of those already in a mosaic, which stay in their cells until they are let go, moved where

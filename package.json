@@ -20,6 +20,7 @@
     "smoke": "pnpm --filter @opencalque/desktop smoke",
     "e2e": "pnpm build:web && playwright test",
     "evals": "tsx packages/evals/src/cli.ts",
+    "probe": "tsx scripts/probe.ts",
     "bench": "tsx packages/bench/src/cli.ts",
     "warehouse": "tsx packages/cli/src/build-warehouse.ts",
     "warehouse:gallery": "tsx packages/cli/src/warehouse-gallery.ts",

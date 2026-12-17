@@ -407,6 +407,39 @@ test('pastes where one is looking: a cut thing back in place, a copy beside it, 
   expect(pasted).toBeLessThan(-4000)
 })
 
+// A modifier copied alone (Ctrl+C on its name in Properties), with the others that use the system clipboard, which every browser of the run shares.
+test('a modifier whose name was clicked is copied alone, and pasted on the objects selected', { tag: '@clipboard' }, async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await recordSaves(page)
+  await startWith(page)
+  await openEditor(page)
+  const crop = { type: 'crop', frame: { x: 0, y: 0 }, params: { width: 500, height: 500 } }
+  const repeat = { type: 'array', frame: { x: 0, y: 0 }, params: { dx: 1200, dy: 1200 } }
+  const three = drawing({
+    box: { id: 'box', type: 'rect', parent: 'page_1', layer: 'layer_1', order: 'a0', name: 'Box', x: 0, y: 0, width: 1000, height: 1000, modifiers: [crop, repeat] },
+    other: { id: 'other', type: 'rect', parent: 'page_1', layer: 'layer_1', order: 'a1', name: 'Other', x: 3000, y: 0, width: 1000, height: 1000 },
+    third: { id: 'third', type: 'rect', parent: 'page_1', layer: 'layer_1', order: 'a2', name: 'Third', x: 0, y: 3000, width: 1000, height: 1000 },
+  })
+  await choose(page, () => page.keyboard.press('Control+o'), 'box.opencalque', three)
+  const rows = page.locator('[data-panel="objects"] .row')
+  await rows.filter({ hasText: 'Box' }).click()
+  const properties = page.locator('[data-panel="properties"]')
+  await properties.getByRole('button', { name: 'Repeat', exact: true }).click()
+  await page.keyboard.press('Control+c')
+  await expect(page.locator('.toast')).toHaveText('Modifier copied: select objects and paste to give it to them.')
+  await rows.filter({ hasText: 'Other' }).click()
+  await rows.filter({ hasText: 'Third' }).click({ modifiers: ['Control'] })
+  await page.keyboard.press('Control+v')
+  await expect(page.locator('.toast')).toHaveText('The modifier was added to 2 objects.')
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
+  const doc = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
+  for (const id of ['other', 'third']) expect(doc.nodes[id].modifiers.map((m: { type: string }) => m.type)).toEqual(['array'])
+  expect(doc.nodes.other.modifiers[0].frame.x).toBeCloseTo(3000, 0)
+  // Nothing else pasted: the boxes are three still.
+  expect(Object.values(doc.nodes).filter((n: any) => n.type === 'rect')).toHaveLength(3)
+})
+
 test('pastes a picture copied in another program as it is, rather than what was copied here before', { tag: '@clipboard' }, async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await startWith(page)
@@ -3119,7 +3152,7 @@ test('offers the table of what controls what among the tables of the object libr
   await startWith(page)
   await openEditor(page)
   await page.getByTitle('Object library: stairs, furniture and every other object').click()
-  await page.getByPlaceholder(/Search/).fill('controls')
+  await page.getByPlaceholder('Search every object and component…').fill('controls')
   await expect(page.locator('.warehouse-card strong', { hasText: /^What controls what$/ })).toHaveCount(1)
 })
 
@@ -3178,7 +3211,9 @@ test('types a key given to a panel into a field, which still takes Ctrl with a k
   await page.keyboard.type('shelves')
   await expect(search).toHaveValue('shelves')
   await expect(properties).toBeVisible()
-  // Ctrl with a key still reaches a command that works in a field.
-  await page.keyboard.press('ControlOrMeta+J')
+  // Ctrl with a key still reaches a command that works in a field: the Assistant, in front since
+  // Properties came back over it, is hidden.
   await expect(page.locator('[data-panel="assistant"]')).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+J')
+  await expect(page.locator('[data-panel="assistant"]')).toHaveCount(0)
 })

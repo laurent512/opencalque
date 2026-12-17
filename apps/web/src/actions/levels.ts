@@ -1,6 +1,7 @@
 import { duplicateLevelOps, intoLevelsOps, levelCeiling, levelsOn, levelToPageOps, newLevelOps, pageOf, pagesOf } from '@opencalque/core'
 import { t } from '../i18n'
 import { showPage } from '../navigation'
+import { renameNext } from '../renaming'
 import { apply, select, useStore } from '../store'
 
 const get = useStore.getState
@@ -26,7 +27,10 @@ export function addLevel(on?: string, walls = true): void {
   if (!page || doc.nodes[page]?.type !== 'page') return
   const from = on && doc.nodes[on]?.type === 'level' ? on : (levelsOn(doc, page).at(-1)?.id ?? page)
   const { ops, id } = newLevelOps(doc, from, levelLabel, walls)
-  if (apply(ops)) showPage(id)
+  if (!apply(ops)) return
+  showPage(id)
+  // Its name ready to type in the Pages panel, as a page's is.
+  renameNext(id)
 }
 
 /** A level's name by its storey: Level 2 over Level 1, Level -1 under Level 0 (`newLevelOps` numbers it from those around it). */
@@ -86,7 +90,10 @@ export function addLevelUnder(on?: string): void {
   const page = pageFor(on)
   if (!page || doc.nodes[page]?.type !== 'page') return
   const { ops, id } = newLevelOps(doc, page, levelLabel, true, true)
-  if (apply(ops)) showPage(id)
+  if (!apply(ops)) return
+  showPage(id)
+  // Its name ready to type in the Pages panel, as a page's is.
+  renameNext(id)
 }
 
 /**

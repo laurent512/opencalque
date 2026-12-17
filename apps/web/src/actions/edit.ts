@@ -67,6 +67,7 @@ import { materialInOps, unfilledPatch, withoutFill } from '../materials'
 import { gridStep } from '../view'
 import { ask, toast } from '../windows'
 import { clipForPage, withPaperContents } from './clipboard'
+import { renameNext } from '../renaming'
 import { labelOf } from '../ui'
 import { guarded } from './common'
 
@@ -229,7 +230,10 @@ export function explodeSelection(): void {
 export function addPage(): void {
   const id = newId('page')
   const name = t('Page {n}', { n: pagesOf(get().doc).length + 1 })
-  if (apply([{ op: 'add_node', node: { id, type: 'page', name } }])) showPage(id)
+  if (!apply([{ op: 'add_node', node: { id, type: 'page', name } }])) return
+  showPage(id)
+  // Its name ready to type in the Pages panel.
+  renameNext(id)
 }
 
 /** Makes a copy of a page, with what is on it, and shows the copy. */

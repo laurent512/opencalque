@@ -5,14 +5,55 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
  * canvas and the Structure list, and the check that no test leaves a script error behind.
  */
 
-/** Settings stored before the app starts, as Preferences would store them. */
-export async function startWith(page: Page, prefs: Record<string, unknown> = {}) {
-  await page.addInitScript((stored) => {
-    if (!sessionStorage.getItem('started')) {
-      localStorage.setItem('opencalque.prefs', JSON.stringify({ showWelcome: false, unit: 'mm', language: 'en', ...stored }))
-      sessionStorage.setItem('started', '1')
-    }
-  }, prefs)
+/**
+ * The arrangement of the panels the tests start from, saved as the app saves one, for a window of
+ * 1400 × 900: "LPCKMD/S | * | RA" as `e2e/docking.e2e.ts` writes it (Layers, Pages, Components,
+ * Colours, Materials and Dimension styles in a rail on the left, Structure under them; Properties
+ * and the Assistant in a rail on the right), the default until 2.24. Fixed here so that what a test
+ * checks does not hang on the default arrangement, which the owner may change; that one has a test
+ * of its own (`firstArrangement`).
+ */
+const leaf = (id: string, views: string[], rail: boolean, extra: Record<string, unknown> = {}) => ({ type: 'leaf', data: { views, activeView: views[0], id, ...(rail ? { headerPosition: 'left' } : {}), ...extra } })
+const TITLES: Record<string, string> = { layers: 'Layers', pages: 'Pages', components: 'Components', colors: 'Colours', materials: 'Materials', dimensionStyles: 'Dimension styles', objects: 'Structure', canvas: '', properties: 'Properties', assistant: 'Assistant' }
+export const ARRANGED = {
+  grid: {
+    root: {
+      type: 'branch',
+      data: [
+        { type: 'branch', data: [{ ...leaf('2', ['layers', 'pages', 'components', 'colors', 'materials', 'dimensionStyles'], true), size: 432 }, { ...leaf('3', ['objects'], false), size: 432 }], size: 300 },
+        { ...leaf('1', ['canvas'], false, { hideHeader: true }), size: 810 },
+        { ...leaf('4', ['properties', 'assistant'], true), size: 290 },
+      ],
+      size: 864,
+    },
+    width: 1400,
+    height: 864,
+    orientation: 'HORIZONTAL',
+  },
+  panels: Object.fromEntries(Object.entries(TITLES).map(([id, title]) => [id, { id, contentComponent: id, tabComponent: 'props.defaultTabComponent', title }])),
+  activeGroup: '4',
+}
+/** Every panel of the app, known to the arrangement saved: none is added to it on opening. */
+const PANEL_IDS = ['pages', 'layers', 'components', 'objects', 'colors', 'materials', 'dimensionStyles', 'properties', 'assistant', 'problems']
+
+/**
+ * Settings stored before the app starts, as Preferences would store them, and the panels arranged
+ * as `ARRANGED`; with `firstArrangement`, none saved, as a new profile has them.
+ */
+export async function startWith(page: Page, prefs: Record<string, unknown> = {}, { firstArrangement = false } = {}) {
+  await page.addInitScript(
+    ({ stored, layout, known }) => {
+      if (!sessionStorage.getItem('started')) {
+        localStorage.setItem('opencalque.prefs', JSON.stringify({ showWelcome: false, unit: 'mm', language: 'en', ...stored }))
+        if (layout) {
+          localStorage.setItem('opencalque.layout', layout)
+          localStorage.setItem('opencalque.layout.panels', JSON.stringify(known))
+        }
+        sessionStorage.setItem('started', '1')
+      }
+    },
+    { stored: prefs, layout: firstArrangement ? null : JSON.stringify(ARRANGED), known: PANEL_IDS },
+  )
 }
 
 /**

@@ -134,7 +134,7 @@ pnpm dist         # the installer for the system you are on, in apps/desktop/dis
 
 ## Contributing
 
-Issues and pull requests are welcome. Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the design, the rules that keep the model open (documents change only through operations, the core has no UI), and how a version is released. [`CLAUDE.md`](CLAUDE.md) holds the same rules in short for AI coding agents.
+Issues and pull requests are welcome. Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the design, the rules that keep the model open (documents change only through operations, the core has no UI), and how a version is released. [`AGENTS.md`](AGENTS.md) holds the same rules in short for AI coding agents (Claude Code reads it through `CLAUDE.md`).
 
 Good first contributions: a component library for your trade, a translation, an extension written as data ([how](docs/FORMAT.md#the-warehouse)), or one of the things [not there yet](docs/GUIDE.md#what-is-not-there-yet).
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { type Camera, type Document } from '@opencalque/core'
 import { setLevelHeights } from '../actions'
 import { msg, t } from '../i18n'
@@ -16,7 +16,10 @@ import { ladderOf, type LadderPart } from './ladder'
  * Properties, through the same action (`setLevelHeights`). Drawn over the picture, never hidden by
  * the building, and faded out as the view looks down on it from above, where heights shrink to nothing.
  * Pointed at, it lays what it measures over the building (asked for by the owner): every stretch
- * faintly, and the one pointed at, or the whole level whose name is, plainly.
+ * faintly, and the one pointed at, or the whole level whose name is, plainly. The levels other than
+ * the one shown say only their name and total until they are pointed at, which opens them; they close
+ * again a moment after the pointer has left them, so that one opening under it, its numbers pushing
+ * the others aside, does not close at once.
  */
 
 const PARTS: Record<LadderPart, { name: string; note: string }> = {
@@ -27,15 +30,55 @@ const PARTS: Record<LadderPart, { name: string; note: string }> = {
 
 /** How long its ticks are, in pixels. */
 const TICK = 6
+/** How long a level opened by pointing at it stays open once the pointer has left it, in ms. */
+const CLOSING = 400
 
-export function LevelLadder({ doc, page, current, spread, box, camera, width, height }: { doc: Document; page: string; current: string; spread: number; box: BuildingBox; camera: Camera; width: number; height: number }) {
-  const ladder = ladderOf(doc, page, current, spread, box, camera, width, height)
+export function LevelLadder({ doc, page, current, spread, box, camera, width, height, hidden }: { doc: Document; page: string; current: string; spread: number; box: BuildingBox; camera: Camera; width: number; height: number; hidden: ReadonlySet<string> }) {
   // What is pointed at: a stretch or a level's name, by its key, or the line ('' for none of them).
   const [pointed, setPointed] = useState<string | null>(null)
+  // The level opened by pointing at it, its numbers written as the level shown's are.
+  const [opened, setOpened] = useState<string | null>(null)
+  // The level one of whose numbers is being typed, open whatever the pointer does.
+  const [typing, setTyping] = useState<string | null>(null)
+  const closing = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Whether the pointer is on it, and whether one of its numbers is held (dragged with Alt): a level
+  // stays open while either is, the numbers moving under the pointer as they change.
+  const on = useRef(false)
+  const held = useRef(false)
+  useEffect(() => () => void (closing.current && clearTimeout(closing.current)), [])
+  const close = () => {
+    if (closing.current) clearTimeout(closing.current)
+    closing.current = setTimeout(() => {
+      closing.current = null
+      if (!on.current && !held.current) setOpened(null)
+    }, CLOSING)
+  }
+  const open = useMemo(() => new Set([opened, typing].filter((id): id is string => id !== null)), [opened, typing])
+  const ladder = ladderOf(doc, page, current, spread, box, camera, width, height, { hidden, open })
   if (!ladder) return null
   const { bands, ticks, labels, zones, side, opacity } = ladder
-  const lit = (key: string) => () => setPointed(key)
-  const unlit = () => setPointed(null)
+  const levelOf = (key: string) => key.split(' ')[0]
+  const lit = (key: string) => () => {
+    on.current = true
+    setPointed(key)
+    setOpened(levelOf(key))
+  }
+  const unlit = () => {
+    on.current = false
+    setPointed(null)
+    close()
+  }
+  const hold = () => {
+    held.current = true
+    window.addEventListener(
+      'pointerup',
+      () => {
+        held.current = false
+        close()
+      },
+      { once: true, capture: true },
+    )
+  }
   const partOf = (key: string) => key.split(' ').pop() as LadderPart | 'name'
   const toward = side === 'left' ? -1 : 1
   return (
@@ -74,7 +117,11 @@ export function LevelLadder({ doc, page, current, spread, box, camera, width, he
           className={`level-ladder-label ${label.part}${label.level.id === current ? ' current' : ''}${pointed === label.key ? ' pointed' : ''}`}
           style={{ left: label.x, top: label.y }}
           onPointerEnter={lit(label.key)}
-          onPointerLeave={unlit} title={label.part === 'name' ? t(TOTAL_NOTE) : t(PARTS[label.part].note)}>
+          onPointerLeave={unlit}
+          onPointerDown={hold}
+          onFocus={() => setTyping(label.level.id)}
+          onBlur={() => setTyping(null)}
+          title={label.part === 'name' ? t(TOTAL_NOTE) : t(PARTS[label.part].note)}>
           {label.part === 'name' ? (
             <>
               <span className="level-ladder-name">{label.level.name}</span>

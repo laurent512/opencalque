@@ -1773,8 +1773,11 @@ i.page-fold {
   opacity: 0.9;
 }
 
-.modifier-head > .modifier-grip.alone {
-  visibility: hidden;
+/* Clicked, a modifier is the one Ctrl+C copies alone: its head lit while it has the focus. */
+.modifier-head:focus-within {
+  outline: none;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-radius: 6px;
 }
 
 .modifier-fold {
@@ -1868,20 +1871,36 @@ i.page-fold {
   opacity: 0.45;
 }
 
-/* A view's layers: as on the plan in grey, set in the view in full, hidden there struck. */
+/* A view's layers, close together: those it shows in full, those it hides faint (their mark too), and
+   the eye of one set in the view otherwise than on the plan in the accent colour. */
 .view-layer {
   gap: 6px;
+  min-height: 22px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.view-layer {
+  cursor: pointer;
+  border-radius: 4px;
+}
+.view-layer:hover {
+  background: var(--hover);
 }
 .view-layer > span {
   flex: 1;
-  color: var(--muted);
-}
-.view-layer.own > span {
   color: var(--text);
-  font-weight: 500;
+  user-select: none;
 }
-.view-layer.off > span {
-  text-decoration: line-through;
+.view-layer > .icon-button {
+  width: 20px;
+  height: 20px;
+}
+.view-layer.off > span,
+.view-layer.off > i.layer-mark {
+  opacity: 0.4;
+}
+.view-layer.own > .icon-button {
+  color: var(--accent);
 }
 /* A switch named in words (the 3D's plan on the floor, its ceilings and roofs): its name takes the row, the switch at its end. */
 .field.switch-row > span:first-child {

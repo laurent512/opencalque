@@ -1,7 +1,7 @@
-import { type Document, type Node, type NodeOf, layersOf, levelModifier, levelsModifier, levelsOn, lookedAt, modifierKind, modifierKinds, modifierParams, pageOf, resolveColor, viewLevels, type Modifier } from '@opencalque/core'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { type Document, type Node, layersOf, levelModifier, levelsModifier, lookedAt, modifierKind, modifierKinds, modifierParams, resolveColor, viewLevels, type Modifier } from '@opencalque/core'
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { ChevronDown, Eye, EyeOff, GripVertical, Trash2 } from 'lucide-react'
-import { addModifier } from '../../actions'
+import { addModifier, endModifierDrag, levelsSeen, MODIFIER_DRAG, offered, startModifierDrag } from '../../actions'
 import { msg, t } from '../../i18n'
 import { registry, useExtensions } from '../../extensions'
 import { apply, useStore } from '../../store'
@@ -45,20 +45,9 @@ function modifierLabel(doc: Document, node: Node, type: string, label: string): 
   return t(label)
 }
 
-/** Which view modifiers `node` can be given: Visibility of the current level to a 3D view, of the levels to a view of a building that has some; Layers to any view. */
-function offered(doc: Document, node: Node, type: string): boolean {
-  if (!isView(node)) return false
-  if (type === levelModifier.type) return node.type === 'camera'
-  if (type === levelsModifier.type) return node.type !== 'planview' && levelsSeen(doc, node).length > 0
-  return true
-}
-
-/** The levels of the building a view looks at, the highest first: none when its page has none. */
-function levelsSeen(doc: Document, view: Node): NodeOf<'level'>[] {
-  if (view.type !== 'elevation' && view.type !== 'camera') return []
-  const looked = lookedAt(doc, view)
-  const page = looked ? pageOf(doc, looked) : undefined
-  return page?.type === 'page' ? [...levelsOn(doc, page.id)].reverse() : []
+/** A click on a row of a view's layers or levels, its name or its mark, does what its eye does; the eye does it itself. */
+const besideEye = (toggle: () => void) => (e: ReactMouseEvent) => {
+  if (!(e.target as Element).closest('button')) toggle()
 }
 
 /**
@@ -80,7 +69,7 @@ function ViewLevels({ node, modifier, change }: { node: Node; modifier: Modifier
           change({ params: { ...modifier.params, levels: shown ? rest : { ...rest, [level.id]: true } } })
         }
         return (
-          <div key={level.id} className={`field view-layer${shown ? '' : ' off'}`}>
+          <div key={level.id} className={`field view-layer${shown ? '' : ' off'}`} onClick={besideEye(toggle)}>
             <span>{labelOf(doc, level)}</span>
             <IconButton title={shown ? t('Hide in this view') : t('Show in this view')} onClick={toggle}>
               {shown ? <Eye size={13} /> : <EyeOff size={13} />}
@@ -91,9 +80,6 @@ function ViewLevels({ node, modifier, change }: { node: Node; modifier: Modifier
     </div>
   )
 }
-
-/** What is a view of the plan, which a Layers modifier can be given. */
-export const isView = (node: Node): boolean => node.type === 'elevation' || node.type === 'camera' || node.type === 'planview'
 
 /**
  * The layers of a view (a Layers modifier): each with the eye of how the view shows it, as on the
@@ -115,7 +101,7 @@ function ViewLayers({ modifier, change }: { modifier: Modifier; change: (patch: 
           change({ params: { ...modifier.params, layers } })
         }
         return (
-          <div key={layer.id} className={`field view-layer${own === undefined ? '' : ' own'}${shown ? '' : ' off'}`}>
+          <div key={layer.id} className={`field view-layer${own === undefined ? '' : ' own'}${shown ? '' : ' off'}`} onClick={besideEye(toggle)}>
             <LayerMark color={resolveColor(doc, layer.color)} />
             <span title={own === undefined ? t('As on the plan') : t('Set in this view')}>{layer.name}</span>
             <IconButton title={shown ? t('Hide in this view') : t('Show in this view')} onClick={toggle}>
@@ -194,10 +180,11 @@ export function ModifierStack({ node }: { node: Node }) {
         const unfolded = open === index
         const label = kind ? modifierLabel(doc, node, kind.type, kind.label) : modifier.type
         return (
-          <ModifierRow key={index} list={`modifiers:${node.id}`} index={index} count={list.length} move={move} className={`modifier${on ? '' : ' off'}${unfolded ? ' open' : ''}`}>
-            <div className="field modifier-head">
-              {/* Where it is taken to drag it, on the left as in Structure; its name drags it as well. Kept in its place with one modifier alone, so names line up. */}
-              <div className={`modifier-grip${list.length > 1 ? '' : ' alone'}`} title={t('Drag to move it')} aria-hidden>
+          <ModifierRow key={index} node={node.id} index={index} count={list.length} move={move} className={`modifier${on ? '' : ' off'}${unfolded ? ' open' : ''}`}>
+            {/* Clicked, it has the focus: Ctrl+C then copies it alone (`focusedModifier`), to paste on other objects. */}
+            <div className="field modifier-head" tabIndex={-1} data-modifier={`${node.id}:${index}`}>
+              {/* Where it is taken to drag it, on the left as in Structure; its name drags it as well: among the others, or onto another object to give it to it too. */}
+              <div className="modifier-grip" title={t('Drag to move it, or onto another object to give it to it too')} aria-hidden>
                 <GripVertical size={13} />
               </div>
               {/* On one line, cut short with "…" when the panel is narrow (the owner's choice): its whole name in its tip. */}
@@ -260,6 +247,7 @@ export function ModifierStack({ node }: { node: Node }) {
         )
       })}
       {list.length > 1 && <p className="hint">{t('Applied from the top down: each works on the result of the one above it. Drag one by its name to change the order.')}</p>}
+      {list.length > 0 && <p className="hint">{t('To give one to other objects too, drag it by its name onto them, or click its name, copy it and paste it on them.')}</p>}
     </Section>
   )
 }
@@ -271,7 +259,8 @@ export function ModifierStack({ node }: { node: Node }) {
  * view's own (layers, levels) too (the owner's choice), though those are read before anything is
  * drawn wherever they are.
  */
-function ModifierRow({ list, index, count, move, className, children }: { list: string; index: number; count: number; move: (from: number, place: number) => void; className: string; children: ReactNode }) {
+function ModifierRow({ node, index, count, move, className, children }: { node: string; index: number; count: number; move: (from: number, place: number) => void; className: string; children: ReactNode }) {
+  const list = `modifiers:${node}`
   const [held, setHeld] = useState(false)
   const placeOf = (where: Drop) => (where === 'above' ? index : index + 1)
   const { drop, lifted, handlers } = useRowDrag({
@@ -290,10 +279,18 @@ function ModifierRow({ list, index, count, move, className, children }: { list: 
     <div
       className={`${className}${lifted ? ' dragged' : ''}${drop ? ` drop-${drop}` : ''}`}
       {...handlers}
-      onPointerDown={(e) => setHeld(count > 1 && !!(e.target as Element).closest('.modifier-head'))}
+      onPointerDown={(e) => setHeld(!!(e.target as Element).closest('.modifier-head'))}
       onPointerUp={() => setHeld(false)}
+      // Carried as a modifier too, to be dropped on another object (`dropModifier`), where it is copied.
+      onDragStart={(e) => {
+        handlers.onDragStart(e)
+        startModifierDrag(node, index)
+        e.dataTransfer.setData(MODIFIER_DRAG, `${node}:${index}`)
+        e.dataTransfer.effectAllowed = 'copyMove'
+      }}
       onDragEnd={() => {
         handlers.onDragEnd()
+        endModifierDrag()
         setHeld(false)
       }}
     >

@@ -1,7 +1,7 @@
 import { sceneOf } from '../scenes'
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Box, Lock } from 'lucide-react'
-import { buildScene, cameraSun, coveredInScene, fovOf, groundOf, hitTest, isLocked, isVisible, leavesOf, levelsShown, lookedAt, moveOps, rootOf, solidAt, span, wallFollowOps, type Asset, type Camera, type Document, type Op } from '@opencalque/core'
+import { buildScene, cameraSun, coveredInScene, fovOf, groundOf, hitTest, isLocked, isVisible, leavesOf, levelsShown, lookedAt, moveOps, rootOf, solidAt, span, wallFollowOps, type Asset, type Camera, type Document, type Op, type Vec2 } from '@opencalque/core'
 import { t } from '../i18n'
 import { usePrefs } from '../prefs'
 import { apply, commit, preview, select, useStore } from '../store'
@@ -19,7 +19,7 @@ import { duskOf } from './wishes'
 import { viewPainted, viewPictures } from '../canvas/draw'
 import { nameBox } from '../canvas/ElevationLabels'
 import { registry } from '../extensions'
-import { draggedOps, dropOnMosaics, holderSelected, letDropGo, mosaicOf, pressTakes, worldAtClient } from '../actions/mosaic'
+import { draggedOps, dragDistance, dropOnMosaics, holderSelected, letDropGo, mosaicOf, pressTakes, worldAtClient } from '../actions/mosaic'
 import { carried, carriedBase, carryOver, dropOnRow, endCarry, overRow, startCarry } from '../pageCarry'
 
 /*
@@ -215,14 +215,14 @@ export function ViewFrames() {
         const active = selection.includes(camera.id)
         // Selected with other things, it is one of them: a drag in it or by its name moves them all.
         const together = active && selection.length > 1
-        return <ViewFrame key={camera.id} camera={camera} frame={frame} box={box} off={off} settled={settled} active={active} together={together} covered={active ? undefined : covered.get(camera.id)} inHand={open === camera.id} faded={open !== null && open !== camera.id} passive={drawing} zoom={view.zoom} />
+        return <ViewFrame key={camera.id} camera={camera} frame={frame} box={box} off={off} settled={settled} active={active} together={together} covered={active ? undefined : covered.get(camera.id)} inHand={open === camera.id} faded={open !== null && open !== camera.id} passive={drawing} />
       })}
     </>
   )
 }
 
-function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; top: number; width: number; height: number }; off: boolean; settled: boolean; active: boolean; together: boolean; covered?: { frame: boolean; name: boolean }; inHand: boolean; faded: boolean; passive: boolean; zoom: number }) {
-  const { camera, frame, box, active, together, zoom } = props
+function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; top: number; width: number; height: number }; off: boolean; settled: boolean; active: boolean; together: boolean; covered?: { frame: boolean; name: boolean }; inHand: boolean; faded: boolean; passive: boolean }) {
+  const { camera, frame, box, active, together } = props
   // Locked (its own status or its layer's), the view stays where it is on the plan and as large: its frame is neither moved nor sized.
   const locked = useStore((s) => isLocked(s.doc, s.doc.nodes[camera.id] ?? camera))
   // Its camera fixed (`fixed`, apart from that lock), it keeps where it stands and the way it looks: no drag or wheel moves it, and the wheel over it is the plan's.
@@ -433,7 +433,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
    * anything else pressed and dragged there, unless it is locked (`framing`); selected with other
    * things, it moves them all with it (`carrying`), as a drag of the selection on the plan does.
    */
-  const grab = useRef<{ x: number; y: number; camera: Camera; frame: Frame; moving: boolean; looking: boolean; framing: boolean; carrying: boolean; moved: boolean; clickTakes: string; enters: boolean; pivot: Point3; held: Point3 } | null>(null)
+  const grab = useRef<{ x: number; y: number; gone: (x: number, y: number) => Vec2; camera: Camera; frame: Frame; moving: boolean; looking: boolean; framing: boolean; carrying: boolean; moved: boolean; clickTakes: string; enters: boolean; pivot: Point3; held: Point3 } | null>(null)
   /**
    * Whether the plan has something stacked over the view where the pointer is: then the press is
    * the plan's (handed to it), as what is over the view is drawn over it.
@@ -489,7 +489,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     const under = inHand ? pointAt(camera, hits, (e.clientX - rect.left) / Math.max(1, rect.width), (e.clientY - rect.top) / Math.max(1, rect.height), aspect, shows) : null
     const pivot = under ?? (inHand ? pivotOf(camera, shows, hits, aspect) : { x: 0, y: 0, z: 0 })
     const held = pivot
-    grab.current = { x: e.clientX, y: e.clientY, camera, frame, moving: moving || (inHand && drag === 'pan'), looking: inHand && !withMosaic, framing: !inHand && !together && !moving && !locked && !withMosaic, carrying: (together && !moving) || withMosaic, moved: false, clickTakes: inHolder ? camera.id : taken, enters, pivot, held }
+    grab.current = { x: e.clientX, y: e.clientY, gone: dragDistance(e.clientX, e.clientY), camera, frame, moving: moving || (inHand && drag === 'pan'), looking: inHand && !withMosaic, framing: !inHand && !together && !moving && !locked && !withMosaic, carrying: (together && !moving) || withMosaic, moved: false, clickTakes: inHolder ? camera.id : taken, enters, pivot, held }
     if (inHand && moving) setHeld('pan')
   }
   const dragTo = (e: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -614,7 +614,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
   }, [])
 
   /**
-   * What is selected with it, moved as far as the pointer went (`dx`, `dy`, in pixels), as a drag of
+   * What is selected with it, moved as far as the pointer went (`dx`, `dy`, in mm of the drawing, `dragDistance`), as a drag of
    * the selection on the plan moves it: its view goes along, the walls joined to those moved stretch
    * to stay joined. Nothing moves while any of it is locked.
    */
@@ -623,7 +623,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     const before = carriedBase(base ?? doc)
     const nodes = selection.flatMap((id) => (before.nodes[id] ? [before.nodes[id]] : []))
     if (nodes.some((node) => isLocked(before, node))) return
-    const d = { x: Math.round(dx / zoom), y: Math.round(dy / zoom) }
+    const d = { x: Math.round(dx), y: Math.round(dy) }
     preview(carried([...nodes.flatMap((node) => moveOps(before, node, d)), ...wallFollowOps(before, nodes, d, registry)]))
   }
 
@@ -634,15 +634,15 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
    * out of the one it is in it leaves it (`draggedOps`); with others, they all move (`carry`). Over a
    * page's row it waits there, and is worked out on the page it is carried to (`pageCarry.ts`).
    */
-  const carryFrame = (from: { x: number; y: number; camera: Camera; carrying: boolean }, x: number, y: number) => {
+  const carryFrame = (from: { gone: (x: number, y: number) => Vec2; camera: Camera; carrying: boolean }, x: number, y: number) => {
     carryOver(x, y)
     if (overRow()) return
-    const [dx, dy] = [x - from.x, y - from.y]
+    const { x: dx, y: dy } = from.gone(x, y)
     if (from.carrying) return carry(dx, dy)
     const { base, doc } = useStore.getState()
     const before = carriedBase(base ?? doc)
     const node = before.nodes[from.camera.id]
-    if (node) preview(carried(draggedOps(before, [node], worldAtClient(x, y), { x: Math.round(dx / zoom), y: Math.round(dy / zoom) })))
+    if (node) preview(carried(draggedOps(before, [node], worldAtClient(x, y), { x: Math.round(dx), y: Math.round(dy) })))
   }
 
   /*
@@ -667,7 +667,8 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
     // By its name, selected with other things, or with its mosaic, it takes them all along.
     const all = grip === null && (together || inHolder || taken !== camera.id)
     // By its name, it can be carried to another page over its row in the Pages panel (`pageCarry.ts`).
-    const from = { x: start.x, y: start.y, camera, carrying: all }
+    const gone = dragDistance(start.x, start.y)
+    const from = { gone, camera, carrying: all }
     let moved = false
     const move = (event: PointerEvent) => {
       if (!moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < CLICK) return
@@ -675,7 +676,7 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
       moved = true
       lastAt.current = { x: event.clientX, y: event.clientY }
       if (!grip) return carryFrame(from, event.clientX, event.clientY)
-      const [dx, dy] = [(event.clientX - start.x) / zoom, (event.clientY - start.y) / zoom]
+      const { x: dx, y: dy } = gone(event.clientX, event.clientY)
       // Its proportions kept, by a corner, as the Properties panel keeps them (`keepProportions`), Shift doing the other, as for a shape on the plan.
       const keep = event.shiftKey !== usePrefs.getState().keepProportions
       preview([{ op: 'update_node', id: camera.id, patch: { frame: sized(start.frame, grip, dx, dy, keep) } }])

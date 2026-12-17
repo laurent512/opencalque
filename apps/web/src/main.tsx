@@ -30,6 +30,8 @@ keepForOffline()
 startAgentBridge()
 if (platform.secrets) void keepKeysIn(platform.secrets)
 loadDocument(blankDocument(), null)
+// A handle on the editor for scripts and agents (`debug.ts`): in the dev server, or when asked for.
+if (import.meta.env.DEV || localStorage.getItem('opencalque.debug') === '1') void import('./debug').then((debug) => debug.installDebugHandle())
 // The drawing open writes its numbers as the user reads them, the unit chosen in the welcome window or later (`followNumbers`).
 usePrefs.subscribe((now, before) => {
   if (now.unit !== before.unit || now.decimal !== before.decimal || now.language !== before.language) followNumbers()

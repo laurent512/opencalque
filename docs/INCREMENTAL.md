@@ -37,7 +37,7 @@ The sun is the latest of a series. The core keeps 26 caches of its own (`WeakMap
 
 **Measured.** `pnpm bench` replays gestures on drawings made for it and on any drawing given, and prints the time of a step and the work done in it (items drawn again, shades worked out, queries worked out again). Work is counted, not timed, for what the tests check (`packages/bench/test/budgets.test.ts`): a count is the same on every computer. Each stage lowers the budgets it was meant to lower.
 
-## Rules this brings (to CLAUDE.md as each stage lands)
+## Rules this brings (to AGENTS.md as each stage lands)
 
 - What is worked out from the drawing is a query of `derive/`, never a new `WeakMap` keyed on `doc.nodes`.
 - A kind reads the drawing through its reader.

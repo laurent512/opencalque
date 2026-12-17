@@ -1,6 +1,6 @@
 import { useMosaicDrop } from '../actions/mosaic'
 import { keepScene, keptScene } from '../scenes'
-import { span } from '@opencalque/core'
+import { span, type Vec2 } from '@opencalque/core'
 import { useWindows } from '../windows'
 import { stopBrowsing } from '../actions/instances'
 import { zoomToViewPicture } from '../actions/view'
@@ -38,7 +38,9 @@ import { touchHandling, type TouchHandling } from './touch'
 import { get, local, reset, syncStep, type Canvas, type Move, type Release, type Shown } from './runtime'
 import { wheelMove, type WheelStream } from './wheel'
 import { connectStart } from './gestures/connect'
-import { carryingTo } from '../pageCarry'
+import { carrying, carryingTo } from '../pageCarry'
+import { carriesModifier } from '../modifierDrop'
+import { canDropModifier, dropModifier } from '../actions/modifiers'
 import { boxLabels, paperLabel, polyline, roomsOnly, sizes, snapName, wallOps } from './shapes'
 
 /**
@@ -634,20 +636,48 @@ export function CanvasView() {
     const canvas = canvasRef.current!
     // A pinch or Ctrl zooms; a trackpad's two fingers move the view, a mouse wheel zooms (wheel.ts, and the `scroll` preference).
     let stream: WheelStream | null = null
-    const onWheel = (e: WheelEvent) => {
+    // About the pointer; about the middle of the plan when the pointer is off it (`around`).
+    const onWheel = (e: WheelEvent, around?: Vec2) => {
       e.preventDefault()
       const { view, viewport } = get()
       const { scroll, wheelSpeed } = usePrefs.getState()
       const step = wheelMove(e, scroll, stream, performance.now(), viewport.height, wheelSpeed)
       stream = step.stream
       if ('pan' in step.move) return useStore.setState({ view: { ...view, x: view.x + step.move.pan.x, y: view.y + step.move.pan.y } })
-      const at = local(c, e)
+      const at = around ?? local(c, e)
       const zoom = Math.min(20, Math.max(0.002, view.zoom * step.move.zoom))
       const world = toWorld(at, view)
       useStore.setState({ view: { zoom, x: at.x - world.x * zoom, y: at.y - world.y * zoom } })
     }
-    canvas.addEventListener('wheel', onWheel, { passive: false })
-    return () => canvas.removeEventListener('wheel', onWheel)
+    // While something is dragged on the plan, the wheel zooms the plan wherever the pointer is, to see
+    // where to put it down: over what is dragged (a view by its name, a 3D view by its picture), which
+    // took the wheel for itself, about the pointer; over the Pages panel, to be carried to another
+    // page, about the middle of the plan.
+    // Whether a button is held: what the wheel event says of the buttons is not to be relied on.
+    let held = false
+    const press = () => void (held = true)
+    const release = () => void (held = false)
+    const offPlan = (e: WheelEvent) => {
+      if (!held || (c.gesture.kind === 'idle' && !carrying()) || e.target === canvas) return
+      e.stopPropagation()
+      const { viewport } = get()
+      const at = local(c, e)
+      const over = at.x >= 0 && at.y >= 0 && at.x <= viewport.width && at.y <= viewport.height
+      onWheel(e, over ? at : { x: viewport.width / 2, y: viewport.height / 2 })
+    }
+    const onPlan = (e: WheelEvent) => onWheel(e)
+    canvas.addEventListener('wheel', onPlan, { passive: false })
+    window.addEventListener('wheel', offPlan, { passive: false, capture: true })
+    window.addEventListener('pointerdown', press, true)
+    window.addEventListener('pointerup', release, true)
+    window.addEventListener('pointercancel', release, true)
+    return () => {
+      canvas.removeEventListener('wheel', onPlan)
+      window.removeEventListener('wheel', offPlan, { capture: true })
+      window.removeEventListener('pointerdown', press, true)
+      window.removeEventListener('pointerup', release, true)
+      window.removeEventListener('pointercancel', release, true)
+    }
   }, [])
 
   // Commands such as undo replace the document, so a half-finished gesture no longer applies.
@@ -748,6 +778,25 @@ export function CanvasView() {
         setOverlay((o) => ({ ...o, face: undefined }))
       }}
       onDoubleClick={(e) => (onDoubleClick(e), syncStep(c))}
+      // A modifier dragged by its name in Properties, let go on an object: given to it, or to the
+      // selection it is in; the object outlined while it would take it.
+      onDragOver={(e) => {
+        if (!carriesModifier(e)) return
+        const item = pointedAt(c, local(c, e), toWorld(local(c, e), get().view))?.item
+        const takes = canDropModifier(item?.id)
+        if (takes) e.preventDefault()
+        e.dataTransfer.dropEffect = takes ? 'copy' : 'none'
+        setOverlay((o) => (o.hovered?.thing === item || (!takes && !o.hovered) ? o : { ...o, hovered: takes && item ? { thing: item } : undefined }))
+      }}
+      onDragLeave={() => setOverlay((o) => (o.hovered ? { ...o, hovered: undefined } : o))}
+      onDrop={(e) => {
+        if (!carriesModifier(e)) return
+        e.preventDefault()
+        setOverlay((o) => (o.hovered ? { ...o, hovered: undefined } : o))
+        const id = pointedAt(c, local(c, e), toWorld(local(c, e), get().view))?.item.id
+        const { selection } = get()
+        if (id) dropModifier(selection.includes(id) ? selection : [id])
+      }}
       onContextMenu={(e) => e.preventDefault()}
     />
   )

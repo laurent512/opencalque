@@ -22,6 +22,11 @@ const plan = drawing({
 
 const pages = (page: Page) => page.locator('[data-panel="pages"]')
 const levelRows = (page: Page) => pages(page).locator('.row.page-level')
+/** A level just added has its name open to type (as a page has): kept as it is. */
+const keepName = async (page: Page) => {
+  await expect(pages(page).locator('.inline-input')).toBeFocused()
+  await page.keyboard.press('Enter')
+}
 /** Picks `item` in the "···" menu of the row of the Pages panel named `name`. */
 const rowMenu = async (page: Page, name: string, item: string) => {
   const exactly = new RegExp(`^${name.replace(/[()]/g, '\\$&')}$`)
@@ -80,6 +85,7 @@ test('a level is added on a page, its plan shown with the one below faint, and g
   // The first level: what the page held is Level 0, and Level 1 stands on it, as high as its walls, shown.
   await expect(pages(page).locator('.row', { hasText: 'Page 1' }).getByRole('button', { name: 'Change its picture' }).locator('svg')).toHaveClass(/lucide-file/)
   await rowMenu(page, 'Page 1', 'Add levels')
+  await keepName(page)
   await expect(levelRows(page)).toHaveText([/Level 1/, /Level 0/])
   // The page is now a building: its picture says so, and an arrow folds its levels under it.
   const pageRow1 = pages(page).locator('.row.page-row', { hasText: 'Page 1' })
@@ -416,6 +422,7 @@ test('a level is added on a page, its plan shown with the one below faint, and g
   await properties.getByLabel('Ceiling height').fill('3000')
   await properties.getByLabel('Ceiling height').press('Enter')
   await rowMenu(page, 'Page 1', 'Add a level on top')
+  await keepName(page)
   await expect(levelRows(page)).toHaveText([/Level 2/, /Level 1/, /Level 0/])
   doc = await saved(page)
   const top = Object.values(doc.nodes as Record<string, any>).find((node) => node.type === 'level' && node.name === 'Level 2')
@@ -425,6 +432,7 @@ test('a level is added on a page, its plan shown with the one below faint, and g
   // No ground apart from the levels: a basement is a level added under the lowest, from the page's menu.
   await pages(page).locator('.row').filter({ hasText: 'Page 1' }).first().click()
   await rowMenu(page, 'Page 1', 'Add a level under')
+  await keepName(page)
   await expect(levelRows(page)).toHaveText([/Level 2/, /Level 1/, /Level 0/, /Level -1/])
   await expect(level('Level -1')).toHaveClass(/selected/)
   await expect(properties.getByLabel('Total height')).toHaveText(/^3000\D/)
@@ -885,6 +893,7 @@ test('a page and its levels are changed from their menu, and listed with a pictu
   await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', plan)
   await page.locator('.rail-tab[title="Pages"]').click()
   await rowMenu(page, 'Page 1', 'Add levels')
+  await keepName(page)
   await expect(levelRows(page)).toHaveText([/Level 1/, /Level 0/])
 
   // A level copied goes just over it with its walls, and is shown; one added under a level goes between.
@@ -892,6 +901,7 @@ test('a page and its levels are changed from their menu, and listed with a pictu
   await expect(levelRows(page)).toHaveText([/Level 1/, /Level 0 \(copy\)/, /Level 0/])
   await expect(levelRows(page).filter({ hasText: 'Level 0 (copy)' })).toHaveClass(/selected/)
   await rowMenu(page, 'Level 0', 'Add a level below')
+  await keepName(page)
   await expect(levelRows(page)).toHaveText([/Level 1/, /Level 0 \(copy\)/, /Level 0/, /Level -1/])
   await rowMenu(page, 'Level 1', 'Delete')
   await expect(levelRows(page)).toHaveCount(3)
@@ -944,11 +954,13 @@ test('the button beside Add page adds a level on top of the page shown, which it
   await page.locator('.rail-tab[title="Pages"]').click()
   // A page with no levels: the first click makes it a building, what it held Level 0.
   await pages(page).getByRole('button', { name: 'Add levels to Page 1' }).click()
+  await keepName(page)
   await expect(levelRows(page)).toHaveText([/Level 1/, /Level 0/])
   await expect(levelRows(page).first()).toHaveClass(/selected/)
   // From a level shown, on top of the highest, whichever level is shown.
   await levelRows(page).last().click()
   await pages(page).getByRole('button', { name: 'Add a level on top of Page 1' }).click()
+  await keepName(page)
   await expect(levelRows(page)).toHaveText([/Level 2/, /Level 1/, /Level 0/])
   await expect(levelRows(page).first()).toHaveClass(/selected/)
   await page.screenshot({ path: test.info().outputPath('pages-buttons.png'), clip: { x: 0, y: 0, width: 520, height: 300 } })
@@ -961,6 +973,8 @@ test('a gap between two rows of the Pages panel is one place, with one line, whe
   await page.locator('.rail-tab[title="Pages"]').click()
   await rowMenu(page, 'Page 1', 'Add levels')
   await pages(page).getByRole('button', { name: 'Add page' }).click()
+  // Its name ready to type; kept as it is.
+  await page.keyboard.press('Enter')
   const row = (name: string) => pages(page).locator('.row').filter({ has: page.locator('.editable', { hasText: new RegExp(`^${name}$`) }) })
   const lines = pages(page).locator('.row.drop-above, .row.drop-below')
   // The browser's drag events, held over a share `y` of a row's height before being let go (`dragTo` only lets go).
@@ -1014,6 +1028,8 @@ test('pages and levels are dragged in the Pages panel:a page among the levels of
   await page.locator('.rail-tab[title="Pages"]').click()
   await rowMenu(page, 'Page 1', 'Add levels')
   await pages(page).getByRole('button', { name: 'Add page' }).click()
+  // Its name ready to type; kept as it is.
+  await page.keyboard.press('Enter')
   const pageRows = pages(page).locator('.row.page-row')
   await expect(pageRows).toHaveText([/Page 1/, /Page 2/])
   const row = (name: string) => pages(page).locator('.row').filter({ has: page.locator('.editable', { hasText: new RegExp(`^${name}$`) }) })
@@ -1110,13 +1126,25 @@ test('the heights of a level, its ceiling, the void over it and the slab it stan
   await ladderRow.click()
   await expect(view.locator('.level-ladder')).toHaveCount(0)
   await ladderRow.click()
-  await page.keyboard.press('Escape')
-  // A dimension line beside the building, each level's name and total over it, the highest first.
+  // A dimension line beside the building, each level's name and total over it, the highest first;
+  // a level the 3D leaves out is not on it.
   const gauge = view.locator('.level-ladder')
   await expect(gauge.locator('svg line').first()).toBeAttached()
+  await expect(gauge.locator('.level-ladder-name')).toHaveText(['Level 0'])
+  await (await otherLevels(page.getByRole('dialog', { name: '3D settings' }))).getByRole('button', { name: 'Show all' }).click()
+  await page.keyboard.press('Escape')
+  // Framed again, Level 1 now drawn over it.
+  await view.getByRole('button', { name: 'See it all' }).click()
   await expect(gauge.locator('.level-ladder-name')).toHaveText(['Level 1', 'Level 0'])
   await expect(gauge.getByLabel('Void – Level 0')).toHaveValue('200')
   await expect(gauge.getByLabel('Ceiling – Level 0')).toHaveValue('2500')
+  // The level shown has its numbers written; another, its name and total until it is pointed at.
+  await expect(gauge.getByLabel('Slab – Level 1')).toHaveCount(0)
+  await gauge.locator('.level-ladder-label.name', { hasText: 'Level 1' }).hover()
+  await gauge.getByLabel('Slab – Level 1').click()
+  // Being typed in, it stays open wherever the pointer goes.
+  await page.mouse.move(5, 5)
+  await page.waitForTimeout(600)
   await gauge.getByLabel('Slab – Level 1').fill('250')
   await gauge.getByLabel('Slab – Level 1').press('Enter')
   await expect(properties.getByLabel('Total height')).toHaveText(/^2700\D/)
@@ -1130,6 +1158,7 @@ test('the heights of a level, its ceiling, the void over it and the slab it stan
   await page.mouse.move(5, 5)
   await expect(gauge.locator('.level-ladder-zone')).toHaveCount(0)
   // Its ceiling dragged with Alt: one step of undo.
+  await gauge.locator('.level-ladder-label.name', { hasText: 'Level 1' }).hover()
   const ceiling = gauge.getByLabel('Ceiling – Level 1')
   const box = (await ceiling.boundingBox())!
   await page.keyboard.down('Alt')
@@ -1138,8 +1167,10 @@ test('the heights of a level, its ceiling, the void over it and the slab it stan
   await page.mouse.move(box.x + 50, box.y + box.height / 2, { steps: 6 })
   await page.mouse.up()
   await page.keyboard.up('Alt')
+  await gauge.locator('.level-ladder-label.name', { hasText: 'Level 1' }).hover()
   await expect(ceiling).toHaveValue('3000')
   await page.keyboard.press('Control+z')
+  await gauge.locator('.level-ladder-label.name', { hasText: 'Level 1' }).hover()
   await expect(ceiling).toHaveValue('2700')
 
   await page.keyboard.press('Control+s')

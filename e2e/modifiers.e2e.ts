@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
-import { choose, drawing, failOnErrors, openEditor, recordSaves, startWith } from './support'
+import { expect, test, type Page } from '@playwright/test'
+import { choose, drawing, drawingOnScreen, failOnErrors, openEditor, recordSaves, startWith } from './support'
 
 /*
  * The modifiers of an object in Properties (ARCHITECTURE, "The building", and `ModifierStack`): each
@@ -96,4 +96,51 @@ test('dragging a modifier shows no scrollbar of another panel', async ({ page })
   expect(await page.evaluate(() => (window as any).woke)).toBe(false)
   await page.mouse.up()
   await expect(properties.locator('.modifier-name')).toHaveText(['Repeat', 'Crop'])
+})
+
+/** A box with a crop and a repeat, and two plain boxes beside it, to give them to. */
+const three = drawing({
+  box: { id: 'box', type: 'rect', parent: 'page_1', layer: 'layer_1', order: 'a0', name: 'Box', x: 0, y: 0, width: 1000, height: 1000, modifiers: [crop, repeat] },
+  other: { id: 'other', type: 'rect', parent: 'page_1', layer: 'layer_1', order: 'a1', name: 'Other', x: 3000, y: 0, width: 1000, height: 1000 },
+  third: { id: 'third', type: 'rect', parent: 'page_1', layer: 'layer_1', order: 'a2', name: 'Third', x: 0, y: 3000, width: 1000, height: 1000 },
+})
+const saved = async (page: Page) => {
+  const count: number = await page.evaluate(() => (window as any).saves.length)
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(count + 1)
+  return JSON.parse(await page.evaluate(() => (window as any).saves.at(-1)))
+}
+
+test('a modifier dragged by its name onto another object, in Structure or on the plan, is given to it where it was on the first', async ({ page }) => {
+  await recordSaves(page)
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'box.opencalque', three)
+  await page.keyboard.press('Shift+1')
+  const rows = page.locator('[data-panel="objects"] .row')
+  await rows.filter({ hasText: 'Box' }).click()
+  const properties = page.locator('[data-panel="properties"]')
+  // Onto a row of Structure.
+  await properties.getByRole('button', { name: 'Crop', exact: true }).dragTo(rows.filter({ hasText: 'Other' }))
+  let doc = await saved(page)
+  expect(doc.nodes.other.modifiers).toHaveLength(1)
+  expect(doc.nodes.other.modifiers[0]).toMatchObject({ type: 'crop', params: { width: 500, height: 500 } })
+  expect(doc.nodes.other.modifiers[0].frame.x).toBeCloseTo(3000, 0)
+  expect(doc.nodes.other.modifiers[0].frame.y).toBeCloseTo(0, 0)
+  // The first keeps its own, in its order.
+  expect(doc.nodes.box.modifiers.map((m: { type: string }) => m.type)).toEqual(['crop', 'array'])
+  // Onto the plan, on the outline of the third box (its inside is empty: as a click, it would not be on it).
+  const at = await drawingOnScreen(page)
+  await rows.filter({ hasText: 'Box' }).click()
+  const [x, y] = at(1000, 3500)
+  const canvasBox = (await page.locator('.stage canvas.canvas').boundingBox())!
+  await properties.getByRole('button', { name: 'Repeat', exact: true }).dragTo(page.locator('.stage canvas.canvas'), { targetPosition: { x: x - canvasBox.x, y: y - canvasBox.y } })
+  doc = await saved(page)
+  expect(doc.nodes.third.modifiers).toHaveLength(1)
+  expect(doc.nodes.third.modifiers[0]).toMatchObject({ type: 'array', params: { dx: 1200, dy: 1200 } })
+  expect(doc.nodes.third.modifiers[0].frame.y).toBeCloseTo(3000, 0)
+  // One step of undo.
+  await page.keyboard.press('Control+z')
+  doc = await saved(page)
+  expect(doc.nodes.third.modifiers).toBeUndefined()
 })

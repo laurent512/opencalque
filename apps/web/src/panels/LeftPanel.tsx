@@ -10,6 +10,7 @@ import { entryName, entryOf, modelEntry, modelsOf } from '../entries'
 import { parametricPicture } from '../pictures'
 import { carry, svgUrl } from '../carry'
 import { useCarry } from '../pageCarry'
+import { renamed, useRenaming } from '../renaming'
 import { ColorChoice } from '../ColorChoice'
 import { registry, useExtensions } from '../extensions'
 import { msg, t, tn } from '../i18n'
@@ -21,6 +22,7 @@ import { EditableText, Field, IconButton, labelOf, TypeIcon } from '../ui'
 import { useWindows } from '../windows'
 import { PanelActions, PanelSearch, SearchToggle } from '../panelHead'
 import { useRowDrag } from '../rowDrag'
+import { useModifierDrop } from '../modifierDrop'
 
 const rename = (id: string) => (name: string) => apply([{ op: 'update_node', id, patch: { name } }])
 /**
@@ -97,6 +99,8 @@ function PageRow({ id, count }: { id: string; count: number }) {
   const lit = id === scope || (folded && levels.some((level) => level.id === scope))
   // Something dragged on the plan goes to it there, onto its ground floor if it has levels (`pageCarry.ts`).
   const carried = useCarry((s) => s.over === id)
+  // Just added, its name is ready to type.
+  const naming = useRenaming((s) => s.id === id)
   return (
     <>
       <div className={`row clickable page-row${lit ? ' selected' : ''}${drop ? ` drop-${drop}` : ''}${carried ? ' drop-into' : ''}`} data-carry-row={id} onClick={() => showPage(id)} {...handlers}>
@@ -118,7 +122,7 @@ function PageRow({ id, count }: { id: string; count: number }) {
           <i className="page-fold" />
         )}
         <PageIcon doc={doc} node={page} />
-        <EditableText value={labelOf(doc, page)} onChange={rename(id)} />
+        <EditableText value={labelOf(doc, page)} onChange={rename(id)} start={naming} onStart={() => renamed(id)} />
         {folded && <span className="page-levels faint">{tn(levels.length, '{n} level', '{n} levels')}</span>}
         <PageMenu id={id} count={count} levels={levels.length} />
       </div>
@@ -175,10 +179,11 @@ function LevelRow({ level }: { level: NodeOf<'level'> }) {
     within: (ids) => ids.includes(level.parent!),
   })
   const carried = useCarry((s) => s.over === level.id)
+  const naming = useRenaming((s) => s.id === level.id)
   return (
     <div className={`row clickable page-level${shown ? ' selected' : ''}${drop ? ` drop-${drop}` : ''}${carried ? ' drop-into' : ''}`} data-carry-row={level.id} onClick={() => showPage(level.id)} {...handlers}>
       <PageIcon doc={doc} node={level} />
-      <EditableText value={labelOf(doc, level)} onChange={rename(level.id)} />
+      <EditableText value={labelOf(doc, level)} onChange={rename(level.id)} start={naming} onStart={() => renamed(level.id)} />
       <span className="page-more" onClick={(e) => e.stopPropagation()}>
         <MoreMenu
           title={t('Level actions')}
@@ -229,20 +234,47 @@ export function Pages() {
   )
 }
 
+/**
+ * The layers of the drawing, each with its colour, its name, and buttons to delete, lock and hide
+ * it; a click makes one the layer new objects go on. Searched by name from the magnifier among the
+ * panel's buttons; its "···" menu shows or hides them all at once.
+ */
 export function Layers() {
   const doc = useSettledDoc()
   const active = useStore((s) => s.activeLayer)
   const layers = layersOf(doc)
+  const [search, setSearch] = useState('')
+  const [searching, setSearchingState] = useState(false)
+  const setSearching = (open: boolean) => {
+    setSearchingState(open)
+    if (!open) setSearch('')
+  }
+  const words = searchable(search).split(/\s+/).filter(Boolean)
+  const listed = layers.filter((layer) => words.every((word) => searchable(layer.name).includes(word)))
   const update = (id: string, patch: Record<string, unknown>) => apply([{ op: 'update_layer', id, patch }])
   const add = () => apply([{ op: 'add_layer', layer: { name: t('Layer {n}', { n: layers.length + 1 }) } }])
+  // Every layer shown or hidden, in one step of undo; those already so left alone.
+  const showAll = (visible: boolean) => apply(layers.filter((layer) => (layer.visible !== false) !== visible).map((layer) => ({ op: 'update_layer', id: layer.id, patch: { visible } })))
   return (
     <section className="section untitled">
       <PanelActions>
-        <IconButton title={t('Add layer')} onClick={add}>
-          <Plus size={14} />
-        </IconButton>
+        <span className="section-actions">
+          <SearchToggle open={searching} onToggle={setSearching} label={t('Search the layers…')} />
+          <IconButton title={t('Add layer')} onClick={add}>
+            <Plus size={14} />
+          </IconButton>
+          <MoreMenu
+            title={t('Layer actions')}
+            actions={[
+              { label: t('Show all layers'), icon: <Eye size={14} />, disabled: layers.every((layer) => layer.visible !== false), run: () => showAll(true) },
+              { label: t('Hide all layers'), icon: <EyeOff size={14} />, disabled: layers.every((layer) => layer.visible === false), run: () => showAll(false) },
+            ]}
+          />
+        </span>
       </PanelActions>
-      {layers.map((layer) => (
+      <PanelSearch open={searching} value={search} onChange={setSearch} onClose={() => setSearching(false)} placeholder={t('Search the layers…')} />
+      {listed.length === 0 && <p className="hint">{t('Nothing matches.')}</p>}
+      {listed.map((layer) => (
         <div
           key={layer.id}
           className={`row clickable${layer.id === active ? ' current' : ''}`}
@@ -594,10 +626,12 @@ function ObjectRow({ node, depth, open, toggle, show, twists }: { node: Node; de
       return false
     },
   })
+  // A modifier dragged by its name in Properties, dropped here: given to this object, or to the selection it is in.
+  const given = useModifierDrop(node.id, () => (selected ? selection : [node.id]), handlers)
 
   return (
     <div
-      className={`row clickable${selected ? ' selected' : ''}${drop ? ` drop-${drop}` : ''}`}
+      className={`row clickable${selected ? ' selected' : ''}${drop ? ` drop-${drop}` : ''}${given.over ? ' drop-into' : ''}`}
       // The line saying where what is dragged goes starts at the row's own depth, inside a group or not.
       style={{ paddingLeft: `calc(var(--inset) + ${(twists ? -10 : 2) + depth * 14}px)`, '--drop-indent': depth > 0 ? `calc(var(--inset) + ${depth * 14 - 4}px)` : '0px' } as CSSProperties}
       onClick={(e) => pick(e)}
@@ -607,6 +641,7 @@ function ObjectRow({ node, depth, open, toggle, show, twists }: { node: Node; de
         useStore.setState({ contextMenu: { x: e.clientX, y: e.clientY } })
       }}
       {...handlers}
+      {...given.handlers}
     >
       {twists && opens(doc, node) ? (
         <IconButton title={open ? t('Hide what is inside') : t('Show what is inside')} onClick={toggle}>

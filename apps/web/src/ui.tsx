@@ -143,8 +143,14 @@ export function IconButton(props: { title: string; onClick: () => void; active?:
 }
 
 /** Text that turns into an input on double-click. */
-export function EditableText({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+export function EditableText({ value, onChange, start, onStart }: { value: string; onChange: (value: string) => void; start?: boolean; onStart?: () => void }) {
   const [editing, setEditing] = useState(false)
+  // Opened for typing by what made it (a page just added), as a double-click opens it.
+  useEffect(() => {
+    if (!start) return
+    setEditing(true)
+    onStart?.()
+  }, [start])
   if (!editing) {
     return (
       <span className="editable" title={t('Double-click to rename')} onDoubleClick={() => setEditing(true)}>

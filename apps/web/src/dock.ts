@@ -24,8 +24,9 @@ export const PANELS = {
 export type PanelId = keyof typeof PANELS
 
 /**
- * The panels opened only when asked for (Problems, by File › Check the drawing or the note in the
- * menu bar): neither in the first arrangement nor opened by themselves once added to the app.
+ * The panels not opened by themselves in an arrangement saved before they were added to the app
+ * (Problems: it is in the first arrangement, behind the Assistant, and otherwise opened from File ›
+ * Check the drawing or the note in the menu bar).
  */
 export const ON_DEMAND: ReadonlySet<PanelId> = new Set(['problems'])
 

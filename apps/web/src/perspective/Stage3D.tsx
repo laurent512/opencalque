@@ -103,6 +103,8 @@ export function Stage3D({ active }: { active: boolean }) {
   // not drawn, or drawn otherwise, the building not raised again. The same text while what is drawn is.
   const storeys = useMemo(() => storeysIn3d(doc, camera), [doc, camera])
   const drawnKey = storeysKey(storeys)
+  // The levels it leaves out, which the ladder of their heights leaves out too.
+  const leftOut = useMemo(() => new Set(storeys.flatMap((one) => (one.fade > 0 || one.current ? [] : [one.id]))), [drawnKey])
   const drawn = useMemo(() => (seen ? drawnOf(seen.doc, seen.storeys, storeys) : null), [seen?.storeys, drawnKey])
   const hidden = useMemo(() => drawn?.hidden ?? new Set<Solid>(), [drawn])
   const fades = useMemo(() => drawn?.fades ?? new Map<Solid, number>(), [drawn])
@@ -432,7 +434,7 @@ export function Stage3D({ active }: { active: boolean }) {
           className="stage-nav"
         />
       )}
-      {active && gauge && !loading && !walk.walking && page && hits.length > 0 && <LevelLadder doc={doc} page={page.id} current={drawnLevel} spread={spread} box={shows} camera={camera} width={size.width} height={size.height} />}
+      {active && gauge && !loading && !walk.walking && page && hits.length > 0 && <LevelLadder doc={doc} page={page.id} current={drawnLevel} spread={spread} box={shows} camera={camera} width={size.width} height={size.height} hidden={leftOut} />}
       <WalkEdge edge={walk.edge} />
       {walk.carried && <Carried carried={walk.carried} width={size.width} height={size.height} />}
     </div>

@@ -1,0 +1,88 @@
+# Recipes, and what trips tests up
+
+How the usual changes are made here, and the traps the browser tests hold, learnt by falling into
+them. The rules themselves are in AGENTS.md and ARCHITECTURE; where a thing lives, in docs/MAP.md.
+Add a recipe when a change took a while to find out how to make, and a trap when one cost a run.
+
+## Looking at the app
+
+Before changing what the editor does, look at it doing it; after, look again.
+
+- **`pnpm probe`** opens the editor in a headless Chromium (no window comes up), runs an expression
+  or a script against it and keeps screenshots in a folder it prints (`scripts/probe.ts`):
+  - `pnpm probe -e "opencalque.summary()"`: the page shown, the selection, how many of each type.
+  - `pnpm probe --open plan.opencalque -e "opencalque.ids('Kitchen')"`: a drawing of the reporter's.
+  - `pnpm probe scripts/probes/example.ts`: a script, `export default async ({ page, app, open, shot, onScreen, building }) => …`,
+    with Playwright's `page` for clicks and keys. Copy the example to start.
+  - With no `--url` it serves the editor itself and stops it after; `--url http://localhost:<port>/`
+    uses a dev server already up (an issue's, in its Orca worktree).
+- **`window.opencalque`** (`apps/web/src/debug.ts`) is there in the dev server, and in any build
+  once `localStorage['opencalque.debug']` is `'1'`: `state()`, `run('edit.copy')` (a command by its
+  id), `open(json)`, `ids(name)`, `select(...names)`, `show(page)`, `summary()`, `onScreen(x, y)`
+  (where a point of the drawing is in the window), `drawing()` (without its assets), and the
+  `store`, `actions`, `core`, `navigation`, `windows`, `prefs`, `registry` the app itself uses.
+  Never import `/src/store.ts` from a page instead: after the dev server reloads a module, that is
+  a second store, which the app does not see.
+- **A drawing to look at**: `building()` from `e2e/build.ts` (levels, walls, rooms, doors, pages,
+  sheets, plan views, any node with `node(type, fields)`); the same in a test and in a probe.
+- **Timing**: View › Performance monitor, and `pnpm bench` for a drag (AGENTS.md).
+
+## Changes
+
+**A command** (anything a user can trigger): an entry in `apps/web/src/commands.ts`, `{ id, title: msg('…'), category, keys: ['Mod+Shift+X'], when, run }`;
+a tool goes through `tool(id, msg(name), key, msg(search words))`. Menus, the palette, tooltips and
+Preferences › Shortcuts read it from there. A key already taken goes to the first command only
+(`shortcuts.test.ts`): search the file for the key before taking it, and say in `docs/GUIDE.md`
+(and ARCHITECTURE, where it lists the key) what moved.
+
+**A text the user sees**: `t('English text')` in a component, `msg('…')` in a table built at import,
+`t('… {name}', { name })` for a value. Then the same English key with its translation in each of
+the seven files of `apps/web/src/locales/` (de, es, fr, ja, ko, tr, zh); `pnpm test` fails on a
+missing one. Write the translation, never the English again.
+
+**A panel's search, its "···" menu**: `SearchToggle` and `PanelSearch` from `panelHead.tsx`, put in
+its head with `PanelActions`; the menu is a `MoreMenu` of `{ label, icon, disabled, run }`. The
+Materials and Layers panels show both (`MaterialsPanel.tsx`, `Layers` in `LeftPanel.tsx`), and
+what they show when nothing matches.
+
+**A name ready to type** after something is added: `renameNext(id)` (`renaming.ts`); the row reads
+`useRenaming` and gives its `EditableText` `start={naming}` and `onStart={() => renamed(id)}` (`PageRow` in `LeftPanel.tsx`).
+
+**Something dragged from a panel onto the plan or another row**: the browser's drag and drop, with
+a type of its own on `dataTransfer` (`rowDrag.ts` for reordering rows, `MODIFIER_DRAG` in
+`actions/modifiers.ts`, `materialDrag.tsx`); the canvas answers in `CanvasView.tsx`
+(`onDragOver`/`onDrop`). A drag that starts on the canvas and goes to another page is `pageCarry.ts`.
+
+**A change of the drawing**: operations through `apply` / `preview` + `commit` (`store.ts`); a core
+helper returns `{ doc, ops }` and the ops are what is applied. Never write to `doc.nodes`.
+
+**Before saying it is done**: `pnpm typecheck` (plain, then read the exit code), `pnpm test`,
+`pnpm e2e` when the editor changed, `pnpm test -u` only for a drawing change that is meant
+(AGENTS.md). A line in `CHANGELOG.md` (or the commit message's `Changelog:` in an Orca worktree).
+
+## Traps of the browser tests
+
+- **Run one file, or one test, first**: `pnpm build:web` once, then `pnpm exec playwright test e2e/levels.e2e.ts -g "ladder"`.
+  The whole run takes minutes; a test that fails under the load of all of them (an animation, a
+  timeout) and passes alone is a flaky one, not the change: run it alone before blaming the change.
+- **Tests run against the built app** (`vite preview` on port 4173), not the dev server: build again
+  after a change, or the test sees the old code. `reuseExistingServer` reuses a preview already up.
+- **Drawings opened in a test need `order` keys** on every node (`a0`, `a1`…; `orderKey(n)` in
+  `e2e/build.ts`): `readDocument` refuses a node without one rather than guessing. `building()`
+  fills them in.
+- **The clipboard is shared** by every browser of the run: a test that pastes from it is tagged
+  `@clipboard`, and runs in `e2e/editor.e2e.ts` with the others so tagged, one after the other.
+  A paste is asynchronous: wait for what it shows (the toast, the row) before checking.
+- **A placeholder or a label may be found twice**: a panel's search field is in the page, inert,
+  while closed, and `getByPlaceholder(/Search/)` finds every panel's. Use `exact: true`, or look
+  inside the panel: `page.locator('[data-panel="layers"]').getByPlaceholder('Search the layers…')`.
+- **Clicks on the plan go where the drawing is**: positions from `drawingOnScreen(page)` (support.ts),
+  after the drawing came into view. A shape with no fill is hit only on its outline: aim at an edge.
+- **`page.mouse.wheel` while a button is held** sends events with `buttons` 0: code that needs to
+  know a drag is in progress tracks the press itself (`pointerdown`/`pointerup`), as the canvas does.
+- **Nothing to wait for but time**: prefer `expect(...).toHaveText/toHaveCount` and
+  `expect.poll`; a `waitForTimeout` is only for an animation with nothing to see at its end.
+- **Every file calls `failOnErrors()`**: a script error or a CSP violation anywhere fails the test,
+  even one the test did not look at.
+- **No window may come in front of the owner** (AGENTS.md): tests and probes run headless; the
+  desktop app only with `OPENCALQUE_BACKGROUND=1`.

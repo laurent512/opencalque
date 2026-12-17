@@ -7,7 +7,7 @@ description: Draw or change an object that ships with OpenCalque (furniture, fix
 
 An object is drawn three times, by three lists that nothing ties together: `draw` (the plan), `front` / `side` / `back` (the elevations) and `solids` (3D). Only one of them is in front of you while you write the object. The trees of #76 looked right on the plan and wrong in 3D, and had no `back`, so an elevation from behind drew them as a rectangle. This skill is the standard each view is held to, and the steps that make you look at all of them before anything ships.
 
-Read the format first: `DeclarativeExtensionSchema` in `packages/core/src/declarative.ts` (for data), or `ParametricKind` in `packages/core/src/registry.ts` (for code). The rules in CLAUDE.md still apply: a parametric object, written as data when expressions can describe it, `mount` or a line in `walls.test.ts`, translations in every language.
+Read the format first: `DeclarativeExtensionSchema` in `packages/core/src/declarative.ts` (for data), or `ParametricKind` in `packages/core/src/registry.ts` (for code). The rules in AGENTS.md still apply: a parametric object, written as data when expressions can describe it, `mount` or a line in `walls.test.ts`, translations in every language.
 
 ## The standard
 
@@ -48,7 +48,7 @@ Read the format first: `DeclarativeExtensionSchema` in `packages/core/src/declar
 
 ### Keep it light
 
-The format comes before new code. Add no new primitive or format field for a single object, no per-object case in a renderer (CLAUDE.md), no pictures or meshes, no colours. If something can't be done in the format and several objects would need it, ask the owner before adding it.
+The format comes before new code. Add no new primitive or format field for a single object, no per-object case in a renderer (AGENTS.md), no pictures or meshes, no colours. If something can't be done in the format and several objects would need it, ask the owner before adding it.
 
 ## The process
 
