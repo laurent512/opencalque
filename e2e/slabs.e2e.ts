@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { canvas, choose, drawing, drawingOnScreen, failOnErrors, openEditor, recordSaves, startWith } from './support'
+import { canvas, choose, drawing, drawingOnScreen, failOnErrors, openEditor, pickIn, recordSaves, startWith } from './support'
 
 /*
  * Slabs (#107): the tool beside Wall, Lintel and Column draws one by its corners, or under a room
@@ -37,7 +37,7 @@ test('a slab is drawn by its corners, and under a room double-clicked, out to it
   const thickness = page.locator('.quickbar .quick-field', { hasText: 'Thickness' }).locator('input')
   await thickness.fill('150')
   await thickness.press('Enter')
-  const height = page.locator('.quickbar .quick-field', { hasText: 'Height' }).locator('input').last()
+  const height = page.locator('.quickbar .quick-field', { hasText: /^Z/ }).locator('input').last()
   await height.fill('600')
   await height.press('Enter')
   await click(4000, 2500)
@@ -54,7 +54,8 @@ test('a slab is drawn by its corners, and under a room double-clicked, out to it
   const slabs = nodes.filter((n) => n.type === 'slab')
   expect(slabs).toHaveLength(2)
   const under = slabs.find((n) => n.points.length === 4 && n.points.some((p: any) => p.x === -100))
-  expect(under).toMatchObject({ thickness: 200 })
+  // Drawn with no thickness typed: as thick as the slab of its level, which it follows.
+  expect(under.thickness).toBeUndefined()
   expect(under.height).toBeUndefined()
   const xs = under.points.map((p: any) => p.x)
   expect([Math.min(...xs), Math.max(...xs)]).toEqual([-100, 6100])
@@ -180,4 +181,118 @@ test('the last corner of a slab lines up with its first, without Shift and witho
   const [first, , third, fourth] = slab.points
   expect(slab.points).toHaveLength(4)
   expect(fourth).toEqual({ x: first.x, y: third.y })
+})
+
+test('a slab of no thickness of its own follows its level, says so when the pointer rests on it, and goes there to change it', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const level = { id: 'l0', type: 'level', parent: 'page_1', order: 'a0', name: 'Level 0', height: 2700, slab: 300 }
+  const tied = { id: 's', type: 'slab', parent: 'l0', layer: 'layer_1', order: 'a1', points: corners }
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', drawing({ l0: level, s: tied }, { version: 18 }))
+  await page.locator('[data-panel="objects"] .row').filter({ hasText: 'Slab' }).first().click()
+  const properties = page.locator('[data-panel="properties"]')
+  const thickness = properties.getByLabel(/^Thickness/)
+  const again = properties.locator('.field', { hasText: 'Thickness' }).getByRole('button', { name: 'Follow it again' })
+  // Its level's, written plainly, nothing after it; its area, worked out, written as text.
+  await expect(thickness).toHaveValue('')
+  await expect(thickness).toHaveAttribute('placeholder', '300')
+  await expect(properties.locator('.field.follows', { hasText: 'Thickness' }).locator('.field-follows')).toHaveText('300 (auto)')
+  await expect(again).toHaveCount(0)
+  await expect(properties.locator('.field.computed', { hasText: 'Area' }).locator('output')).toHaveText(/m²/)
+  // Worked out, not set: under Measurements, the last section.
+  await expect(properties.locator('section.section h3').last()).toHaveText('Measurements')
+  await expect(properties.locator('section.section').last().locator('.field.computed')).toHaveCount(2)
+  // A thickness of its own: a button after it; clicked, the slab follows its level again.
+  await thickness.fill('150')
+  await expect(properties.locator('.field-follows')).toHaveCount(0)
+  await thickness.press('Enter')
+  await expect(again).toHaveCount(1)
+  await again.click()
+  await expect(again).toHaveCount(0)
+  await expect(thickness).toHaveValue('')
+  // Resting on it says what it follows, and takes to the level's slab, in Properties with nothing selected.
+  await thickness.hover()
+  const tip = page.locator('.tip-card:not(.tip-plain)')
+  await expect(tip).toContainText('As thick as the slab of its level, Level 0: 300 mm now.')
+  await page.screenshot({ path: test.info().outputPath('auto-tip.png') })
+  await tip.getByRole('button', { name: 'Set the slab of Level 0' }).click()
+  await expect(tip).toHaveCount(0)
+  await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveCount(0)
+  const slab = properties.locator('input[name="level-slab"]')
+  await expect(slab).toBeFocused()
+  await expect(slab).toHaveValue('300')
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
+  const saved = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
+  expect(saved.nodes.s.thickness).toBeUndefined()
+})
+
+test('a room says what is over it, the slab, a false ceiling or the sky, under Finishes with its floor', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const onLevel = (level: string) => Object.fromEntries(Object.values(walls).map((wall) => [`${level}${wall.id}`, { ...wall, id: `${level}${wall.id}`, parent: level }]))
+  const nodes = {
+    l0: { id: 'l0', type: 'level', parent: 'page_1', order: 'a0', name: 'Level 0', height: 2700, slab: 250 },
+    l1: { id: 'l1', type: 'level', parent: 'page_1', order: 'a1', name: 'Level 1', height: 2700, slab: 250 },
+    ...onLevel('l0'),
+    ...onLevel('l1'),
+    r0: { id: 'r0', type: 'room', parent: 'l0', layer: 'layer_1', order: 'a9', x: 3000, y: 2000, name: 'Patio' },
+  }
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', drawing(nodes, { version: 18 }))
+  await page.locator('[data-panel="objects"] .row').filter({ hasText: 'Patio' }).first().click()
+  const properties = page.locator('[data-panel="properties"]')
+  const finishes = properties.locator('section.section', { has: page.locator('h3', { hasText: /^Finishes$/ }) })
+  const row = (name: string) => finishes.locator('.field').filter({ has: page.locator(':scope > span', { hasText: new RegExp(`^${name}$`) }) })
+  // Its floor and what is over it, together: on a level of no false ceiling, the slab above.
+  await expect(row('Floor')).toBeVisible()
+  await expect(row('Ceiling').locator('.select')).toHaveText(/Under the slab/)
+  await expect(finishes.getByLabel(/^Ceiling height/)).toHaveCount(0)
+  // A false ceiling: its height under it, a little under the slab.
+  await pickIn(page, row('Ceiling').locator('.select'), 'False ceiling')
+  await expect(finishes.getByLabel(/^Ceiling height/)).toHaveValue('2400')
+  // Open to the sky: no height, and no slab over it.
+  await pickIn(page, row('Ceiling').locator('.select'), 'Open to the sky')
+  await expect(row('Ceiling').locator('.select')).toHaveText(/Open to the sky/)
+  await expect(finishes.getByLabel(/^Ceiling height/)).toHaveCount(0)
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
+  const saved = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
+  expect(saved.nodes.r0).toMatchObject({ open: true, ceiling: 2400 })
+})
+
+test('a wall of no height of its own goes up to the slab above, says so when the pointer rests on it, and goes there to change it', async ({ page }) => {
+  await startWith(page)
+  await openEditor(page)
+  const onLevel = (level: string) => Object.fromEntries(Object.values(walls).map((wall) => [`${level}${wall.id}`, { ...wall, id: `${level}${wall.id}`, parent: level }]))
+  const nodes = {
+    l0: { id: 'l0', type: 'level', parent: 'page_1', order: 'a0', name: 'Level 0', height: 2700, slab: 250 },
+    l1: { id: 'l1', type: 'level', parent: 'page_1', order: 'a1', name: 'Level 1', height: 2700, slab: 300 },
+    ...onLevel('l0'),
+    ...onLevel('l1'),
+  }
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', drawing(nodes, { version: 18 }))
+  await page.locator('[data-panel="objects"] .row').filter({ hasText: 'Wall' }).first().click()
+  const properties = page.locator('[data-panel="properties"]')
+  const height = properties.getByLabel(/^Height/)
+  const again = properties.locator('.field', { hasText: 'Height' }).getByRole('button', { name: 'Follow it again' })
+  // Its level's height, up to the underside of the slab above.
+  await expect(height).toHaveValue('')
+  await expect(height).toHaveAttribute('placeholder', '2700')
+  await expect(again).toHaveCount(0)
+  await height.fill('2400')
+  await height.press('Enter')
+  // Its own: the button after it says what it would follow.
+  await again.hover()
+  await expect(page.locator('.tip-card:not(.tip-plain)')).toContainText('Your own value')
+  await again.click()
+  await expect(again).toHaveCount(0)
+  await expect(height).toHaveValue('')
+  await page.mouse.move(0, 0)
+  await height.hover()
+  const tip = page.locator('.tip-card:not(.tip-plain)')
+  await expect(tip).toContainText('As high as its level, Level 0, from its floor to the underside of the slab above: 2700 mm now.')
+  await tip.getByRole('button', { name: 'Set the heights of Level 0' }).click()
+  await expect(properties.locator('input[name="level-ceiling"]')).toBeFocused()
 })

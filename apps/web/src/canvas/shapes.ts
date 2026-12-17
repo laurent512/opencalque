@@ -287,7 +287,7 @@ export const axisOf = (from: Vec2, to: Vec2): Overlay['axis'] => {
 export function slabNode(id: string, points: Vec2[]): NodeInput {
   const { scope, doc, base, slabThickness, slabHeight, slabMaterial } = get()
   const [order] = ordersAt(childrenOf(base ?? doc, scope), 0, 1)
-  return { id, type: 'slab', parent: scope, ...layerHere(), order, points, thickness: slabThickness, ...(slabHeight !== 0 ? { height: slabHeight } : {}), ...(slabMaterial && doc.materials?.[slabMaterial] ? { material: slabMaterial } : {}) } as NodeInput
+  return { id, type: 'slab', parent: scope, ...layerHere(), order, points, ...(slabThickness !== null ? { thickness: slabThickness } : {}), ...(slabHeight !== 0 ? { height: slabHeight } : {}), ...(slabMaterial && doc.materials?.[slabMaterial] ? { material: slabMaterial } : {}) } as NodeInput
 }
 
 /** The polyline the line tool makes from the points clicked, or the curve through them that the curve tool makes; the slab tool, its slab once it has three. */

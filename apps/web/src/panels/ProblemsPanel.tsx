@@ -186,6 +186,8 @@ export function describe(doc: Document, problem: DrawingProblem): string {
       return t('A wall is {height} high, on a storey of {storey}: was its height typed in another unit?', { height: length('height'), storey: length('storey') })
     case 'object-too-high':
       return t('{object} is {height} above its floor, on a storey of {storey}: was its height typed in another unit?', { object: name(object), height: length('height'), storey: length('storey') })
+    case 'ceiling-above-slab':
+      return t('The ceiling of {room} is {ceiling} high, above the slab over it at {slab}', { room: name(object), ceiling: length('ceiling'), slab: length('slab') })
   }
   return problem.message
 }

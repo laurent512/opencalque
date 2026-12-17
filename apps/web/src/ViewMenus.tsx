@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
-import { Check, ChevronDown, ChevronLeft, Eye, Grid3x3, House, Magnet, Map as FloorPlan, RulerDimensionLine, SlidersHorizontal, type LucideIcon } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, Eye, Grid3x3, House, Magnet, Map as FloorPlan, MoveVertical, RulerDimensionLine, SlidersHorizontal, type LucideIcon } from 'lucide-react'
 import { levelsOn, type Document, type NodeOf } from '@opencalque/core'
 import { pageWith, setLook, storeysShown } from './actions'
 import { useShortcutLabel } from './commands'
@@ -215,7 +215,9 @@ function OtherLevelsRow({ in3d }: { in3d: boolean }) {
  * question for each, what of them is not). On the plan the level shown is whole, being the one worked
  * on; in 3D its own list is in the window (`Settings3D`). A slider on every row, then a list of elements for each level
  * opened under its row, were tried first, and presets (All below, All above, None) over the rows,
- * which a Yes / No on each made one click more at most (the owner's choice).
+ * which a Yes / No on each made one click more at most (the owner's choice). Over the rows, under
+ * the title Levels shown as the elements have theirs, Show all and Hide all (asked for by the owner
+ * later, December 2026): all drawn faint on the plan, all solid in 3D; or none.
  *
  * `below` and `above` are each level's opacity, counted from the level shown (`at`), as kept in the
  * file; the opacity they share is that of the first (`sharedFade`, `sharedSeenThrough`), and the
@@ -246,8 +248,25 @@ export function LevelVisibility({
   const through = sharedSeenThrough(below, above, at, levels.length - 1 - at)
   const setAt = (i: number, fade: number) => (i < at ? set({ below: fadesWith(below, at - 1 - i, fade) }) : set({ above: fadesWith(above, i - at - 1, fade) }))
   const anyShown = [...levels.keys()].some((i) => i !== at && fadeOf(i) > 0)
+  // Every other level shown: on the plan drawn faint, in 3D solid.
+  const all = in3d ? 1 : faint
+  const allShown = [...levels.keys()].every((i) => i === at || fadeOf(i) === all)
+  // None shown is no level named, as the file keeps it (`fadesWith`).
+  const setAll = (fade: number) => set({ below: fade > 0 ? Array<number>(at).fill(fade) : [], above: fade > 0 ? Array<number>(levels.length - 1 - at).fill(fade) : [] })
   return (
     <div className="level-opacities">
+      <div className="level-common-head level-shown-head">
+        <span className="faint-part">{t('Levels shown')}</span>
+        <span className="level-all">
+          {/* Always alike, whether there is anything to do or not (the owner's choice: their look changing was a distraction). */}
+          <button type="button" className="text-button" onClick={() => !allShown && setAll(all)}>
+            {t('Show all')}
+          </button>
+          <button type="button" className="text-button" onClick={() => anyShown && setAll(0)}>
+            {t('Hide all')}
+          </button>
+        </span>
+      </div>
       <div className="faint-list">
         {[...levels.keys()].reverse().map((i) => {
           const level = levels[i]
@@ -441,16 +460,18 @@ function CurrentLevelRow({ onLevels }: { onLevels: boolean }) {
  * same for the level shown and for the others (the owner's choice, December 2026: a list of elements
  * in the window, beside a panel of the other levels, still read as the building's): what it shows of
  * the level shown, its ceilings and roofs and its plan on its floor among the rest
- * (`CurrentLevelRow`); on a page with levels, the other levels (`OtherLevelsRow`); how far apart the
- * levels are.
+ * (`CurrentLevelRow`); on a page with levels, the other levels (`OtherLevelsRow`) and the heights
+ * of the levels, a dimension line beside the building (`LevelLadder`); how far apart the levels are.
  */
 function Settings3D() {
   const { levels: count, look } = usePageLook()
+  const heights = usePrefs((p) => p.showLevelHeights)
   return (
     <>
       <div className="menu-list view-menu-list" role="menu" aria-label={t('3D settings')}>
         <CurrentLevelRow onLevels={count > 0} />
         {count > 0 && <OtherLevelsRow in3d />}
+        {count > 0 && <ToggleRow command="view.toggleLevelHeights" title={t('Show height ladder')} icon={MoveVertical} on={heights} flip={() => setPrefs({ showLevelHeights: !heights })} />}
       </div>
       {count > 1 && (
         <div className="view-menu-options">

@@ -144,7 +144,7 @@ test('gives a floor a material, and places a table of quantities that counts the
   await expect(objectRows(page)).toHaveCount(5)
   await objectRows(page).filter({ hasText: 'Living room' }).click()
   await expect(page.locator('[data-panel="properties"] .fill-field')).toHaveCount(1)
-  await page.locator('.field', { has: page.locator('span:text-is("Material")') }).locator('.material-choice > button').click()
+  await page.locator('.field', { has: page.locator('span:text-is("Floor")') }).locator('.material-choice > button').click()
   // Every material there is, the library's too, in a list no taller than a long list of choices, which scrolls.
   expect((await page.locator('.material-menu').boundingBox())!.height).toBeLessThanOrEqual(362)
   await page.locator('.material-menu .color-option').filter({ hasText: /^Oak$/ }).click()
@@ -172,9 +172,9 @@ test('gives a floor a material, and places a table of quantities that counts the
   expect(doc.nodes.r.style).toEqual({ stroke: '#333333' })
   // Not specified again: a floor has no hatch of its own to set either.
   await objectRows(page).filter({ hasText: 'Living room' }).click()
-  await page.locator('.field', { has: page.locator('span:text-is("Material")') }).locator('.material-choice > button').click()
+  await page.locator('.field', { has: page.locator('span:text-is("Floor")') }).locator('.material-choice > button').click()
   await page.locator('.material-menu .color-option').filter({ hasText: /^Not specified$/ }).click()
-  await expect(page.locator('[data-panel="properties"] .field', { has: page.locator('span:text-is("Material")') })).toContainText('Not specified')
+  await expect(page.locator('[data-panel="properties"] .field', { has: page.locator('span:text-is("Floor")') })).toContainText('Not specified')
   await expect(page.locator('[data-panel="properties"] .fill-field')).toHaveCount(0)
 
   const after = await saved(page)
@@ -352,7 +352,7 @@ test('takes a material for a floor from a wall with the eyedropper beside its ch
   )
   await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
   await objectRows(page).filter({ hasText: 'Living room' }).click()
-  const choice = page.locator('[data-panel="properties"] .field', { has: page.locator('span:text-is("Material")') })
+  const choice = page.locator('[data-panel="properties"] .field', { has: page.locator('span:text-is("Floor")') })
   // Its list hangs against its field, not at the top of the window.
   await choice.locator('.material-choice > button').click()
   const field = (await choice.locator('.material-choice > button').boundingBox())!

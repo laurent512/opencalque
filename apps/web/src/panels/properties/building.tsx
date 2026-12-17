@@ -1,6 +1,6 @@
 import { House, Map as FloorPlan } from 'lucide-react'
-import { levelsOn, levelsShown, lookedAt, pageOf, type Camera, type Document, type Modifier, type NodeOf } from '@opencalque/core'
-import { setLevelHeight } from '../../actions'
+import { levelCeiling, levelTotal, levelsOn, levelsShown, lookedAt, pageOf, type Camera, type Document, type Modifier, type NodeOf } from '@opencalque/core'
+import { setLevelHeights } from '../../actions'
 import { msg, t } from '../../i18n'
 import { apply, commit, preview, useStore } from '../../store'
 import { Field, Section } from '../../ui'
@@ -10,25 +10,38 @@ import { formatLength } from '../../units'
 
 /*
  * A level of a page (#99), in Properties while it is shown and nothing is selected (the owner's
- * choice: its height was beside its name in the Pages panel before): how high it stands, and what
- * that means. That alone: which other levels are seen with it, on the plan or in 3D, is how the page
+ * choice: its height was beside its name in the Pages panel before): how high it stands, floor to
+ * floor, the void over its ceiling, its ceiling height, the slab it stands on and their sum, and what that means. That alone: which other levels are seen with it, on the plan or in 3D, is how the page
  * is looked at, set in the 2D and 3D settings at the top right (`ViewMenus.tsx`; the owner's choice, after
  * rows here, kept with each level, which read as something of the level). What a 3D view shows is
  * its own, printed with it, in its two Visibility modifiers (`CurrentLevelVisibility`,
  * `OtherLevelsVisibility`).
  */
 
-const HEIGHT_NOTE = msg('How high it stands, floor to floor: the levels over it move with it, and its walls stand as high')
-/** What a level's height is, said under it: the owner took it for something the walls should say. */
-const HEIGHTS = msg('From each floor to the floor above. Walls with no height of their own stand as high.')
+export const TOTAL_NOTE = msg('Its void, its ceiling height and its slab added up: from the underside of its slab to the underside of the slab above')
+const CEILING_NOTE = msg('From its floor to the ceiling of its rooms, unless a room has its own')
+const VOID_NOTE = msg('Between the ceiling and the slab of the level above')
+const SLAB_NOTE = msg('The slab it stands on, under its floor; under the lowest level, it is under the ground. Slabs with no thickness of their own are as thick.')
+/** What a level's heights are, said under them: the owner took its height for something the walls should say. */
+const HEIGHTS = msg('Walls with no height of their own go up to the slab above.')
 
-/** The level shown: how high it stands. */
+/**
+ * The level shown: the void over its ceiling, its ceiling height and the slab under it, in the order
+ * the 3D's ladder stacks them (`LevelLadder`), each set alone (one step of undo; the levels over it
+ * move with it), then their sum, worked out and never typed (the owner's choice: three numbers and a
+ * fourth that could be typed did not add up, its floor to floor counting the slab above).
+ */
 export function LevelSettings({ id }: { id: string }) {
-  const level = useStore((s) => s.doc.nodes[id])
+  const doc = useStore((s) => s.doc)
+  const level = doc.nodes[id]
   if (level?.type !== 'level') return null
+  const ceiling = levelCeiling(level)
   return (
     <Section title={t('Level')}>
-      <Field label={t('Level height')} note={t(HEIGHT_NOTE)} numeric length value={level.height} onCommit={(height: number) => setLevelHeight(level.id, height)} />
+      <Field label={t('Ceiling void')} note={t(VOID_NOTE)} numeric length min={0} value={level.height - ceiling} onCommit={(gap: number) => setLevelHeights(level.id, { void: gap })} />
+      <Field label={t('Ceiling height')} name="level-ceiling" note={t(CEILING_NOTE)} numeric length min={1} value={ceiling} onCommit={(ceiling: number) => setLevelHeights(level.id, { ceiling })} />
+      <Field label={t('Slab')} name="level-slab" note={t(SLAB_NOTE)} numeric length min={0} value={level.slab ?? 0} onCommit={(slab: number) => setLevelHeights(level.id, { slab })} />
+      <Field label={t('Total height')} note={t(TOTAL_NOTE)} numeric length readOnly value={levelTotal(level)} onCommit={() => undefined} />
       <p className="hint">{t(HEIGHTS)}</p>
     </Section>
   )

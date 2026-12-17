@@ -25,6 +25,7 @@ import { PanelMenu } from './panelMenu'
 import { CarriedMaterial, EyedroppedMaterial } from './materialDrag'
 import { isDirty, useStore } from './store'
 import { watchScrubKey } from './ui'
+import { startTips } from './Tip'
 import { Welcome } from './Welcome'
 import { Warehouse } from './WarehouseDialog'
 
@@ -105,6 +106,7 @@ export function App() {
   useEffect(startRecovery, [])
   useEffect(watchAnswers, [])
   useEffect(watchScrubKey, [])
+  useEffect(startTips, [])
   useEffect(startNativeMenu, [])
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown)

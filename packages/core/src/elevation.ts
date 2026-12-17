@@ -1,11 +1,11 @@
 import { count, span } from './perf'
-import { isPlan, isVisible, leavesOf, levelsOn, onlyHowSeen, pageOf, rootOf, storeysOf } from './document'
+import { isPlan, isVisible, leavesOf, levelsOn, onlyHowSeen, pageOf, rootOf, slabThickness, storeysOf } from './document'
 import { add, applyTransform, boundsOfPoints, convexHull, dist, norm, perp, pointInPolygon, scale, sub, unionBounds, type Bounds, type Vec2 } from './geometry'
 import type { Op } from './ops'
 import { primitiveBounds, transformPrimitive, type PathPrim, type Primitive } from './primitives'
 import type { ParametricKind, Registry, ViewCut } from './registry'
 import { leavesOf as everythingIn } from './document'
-import { middleOf, roomAt, roomRegions, type Region } from './rooms'
+import { levelFloor, middleOf, openBelow, roomAt, roomRegions, type Region } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
 import { courseOf, cross, distToBody, dot, middleAcross, tidy, wallContains, wallSides, type Wall } from './walls/course'
 import { followAlong } from './walls/follow'
@@ -1158,6 +1158,8 @@ function unchangedFor(before: Document, after: Document, view: Elevation, regist
     // A level added, taken away, raised or hidden on the page moves what it draws; how the editor shows it, nothing.
     if (was !== now && (was?.type === 'level' || now?.type === 'level') && !onlyHowSeen(was, now)) return false
     if (was !== now && (shows(was, before) || shows(now, after))) return false
+    // A room opened to the sky, or closed again, takes the slabs over it away or puts them back.
+    if (was !== now && (was?.type === 'room' || now?.type === 'room') && !!(was?.type === 'room' && was.open) !== !!(now?.type === 'room' && now.open)) return false
   }
   return true
 }
@@ -1469,10 +1471,16 @@ function layoutOfPlan(view: Elevation, doc: Document, registry: Registry, plan: 
   // The slabs, each a band from its top (`height` over the floor) down its thickness, over the
   // stretch of the view its outline takes in what it sees: seen beyond the line as a face is, and
   // where the line cuts it in its material (its colour and pattern), else as a wall cut is.
-  for (const slab of plan ? leavesOf(doc, plan) : []) {
-    if (slab.type !== 'slab' || !shownHere(slab) || slab.points.length > MOST_SLAB_POINTS || !(slab.thickness > 0)) continue
-    const top = slab.height ?? 0
-    const bottom = top - slab.thickness
+  // The level's own floor (`levelFloor`) among them, of no material; none is over a room open to the sky under it.
+  const planLevel = plan ? doc.nodes[plan] : undefined
+  const sky = planLevel?.type === 'level' ? openBelow(doc, planLevel.id) : []
+  const ownFloor = planLevel?.type === 'level' && (planLevel.slab ?? 0) > 0 ? levelFloor(doc, planLevel.id).map((piece) => ({ points: piece.outline, holes: piece.holes, thick: planLevel.slab!, top: 0, material: undefined as string | undefined })) : []
+  const drawnSlabs = (plan ? leavesOf(doc, plan) : []).flatMap((slab) => (slab.type === 'slab' && shownHere(slab) ? [{ points: slab.points, holes: sky.filter((hole) => pointInPolygon(hole[0], slab.points)), thick: slabThickness(doc, slab), top: slab.height ?? 0, material: slab.material }] : []))
+  for (const slab of [...drawnSlabs, ...ownFloor]) {
+    const thick = slab.thick
+    if (slab.points.length > MOST_SLAB_POINTS || !(thick > 0)) continue
+    const top = slab.top
+    const bottom = top - thick
     const inside = clipConvex(slab.points, area)
     if (inside.length >= 3) {
       const ss = inside.map(along)
@@ -1482,7 +1490,7 @@ function layoutOfPlan(view: Elevation, doc: Document, registry: Registry, plan: 
       if (to - from >= 1) layers.push({ from, to, depth: (s: number) => depth(s) - ON_FACE, prims: [{ kind: 'path', points: box(from, to, bottom, top), closed: true, fill: WALL_SEEN, own: true }] })
     }
     const made = slab.material ? doc.materials?.[slab.material] : undefined
-    for (const [s0, s1] of crossings(slab.points, node.a, d, front, length)) {
+    for (const [s0, s1] of crossings(slab.points, node.a, d, front, length, slab.holes)) {
       const band = box(s0, s1, bottom, top)
       const hatch = made?.pattern ? patternStrokes(band, made.pattern).map((points): Primitive => ({ kind: 'path', points, stroke: made.pattern!.stroke ?? HATCH_INK, strokeWidth: made.pattern!.strokeWidth ?? HATCH_WEIGHT, own: true, texture: true, clip: [band] })) : []
       // Nearer still than what of it is seen beyond the line, which it hides where it is cut.
@@ -1580,11 +1588,13 @@ const MOST_SLAB_POINTS = 5000
  * Where a line from `a` the way `d` (`front` square to it) is inside an outline, between 0 and
  * `length` along it: the stretches between where it crosses the outline's edges, in order.
  */
-function crossings(outline: Vec2[], a: Vec2, d: Vec2, front: Vec2, length: number): [number, number][] {
+function crossings(outline: Vec2[], a: Vec2, d: Vec2, front: Vec2, length: number, holes: Vec2[][] = []): [number, number][] {
   const off = (p: Vec2) => dot(sub(p, a), front)
   const at: number[] = []
-  for (let i = 0; i < outline.length; i++) {
-    const [p, q] = [outline[i], outline[(i + 1) % outline.length]]
+  // Its holes' edges counted with its own: in and out of the outline, out and in again of a hole.
+  for (const ring of [outline, ...holes])
+  for (let i = 0; i < ring.length; i++) {
+    const [p, q] = [ring[i], ring[(i + 1) % ring.length]]
     const [op, oq] = [off(p), off(q)]
     // Each edge counted from the side it starts on, so that a corner on the line counts once.
     if ((op > 0) === (oq > 0)) continue

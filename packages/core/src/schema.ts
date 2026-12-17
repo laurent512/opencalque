@@ -357,7 +357,25 @@ export const NodeSchema = z
         ...base,
         type: z.literal('level'),
         icon: pageIcon,
-        height: z.number().min(1).max(1e5).describe('How high it stands from its floor to the floor of the level above, in mm (2700 for 2.70 m). The floor of each level is the top of the one under it, so making a level taller raises every level over it. Also how high its walls stand when they give no height of their own.'),
+        height: z
+          .number()
+          .min(1)
+          .max(1e5)
+          .describe(
+            "How high it stands from its floor to the underside of the slab of the level above, in mm (2700 for 2.70 m): with no \"slab\" on the level above, to its floor. The floor of each level is this over the floor of the one under it, plus its own \"slab\", so making a level taller raises every level over it. Walls with no height of their own stand from its floor to the underside of the slab above: this height.",
+          ),
+        slab: z
+          .number()
+          .min(0)
+          .max(1e5)
+          .optional()
+          .describe('How thick the slab it stands on is, in mm (200 for 20 cm), under its floor: its floor is that much over the top of the level under it. On the lowest level it is under the ground and raises nothing. The level makes this slab by itself, under its walls and every space they close, out to their outer faces (not where a slab is drawn on it, nor over a room of the level under it open to the sky); slabs drawn on it with no thickness of their own are this thick. 0 when left out: no slab.'),
+        ceiling: z
+          .number()
+          .min(1)
+          .max(1e5)
+          .optional()
+          .describe('How high the ceilings of its rooms are over its floor, in mm, at most its "height": lower leaves a void up to the slab above (a suspended ceiling). A room may give its own. Left out, as high as "height".'),
       })
       .describe(
         'A storey of the building drawn on a page, whose parent is always that page. Levels go from the lowest up, in their order, the lowest at 0 (a basement or a crawl space is a level under the others). It holds the plan of that floor (walls, rooms, doors, furniture), drawn in the coordinates of the page: its walls join only walls of the same level and close only its own rooms. Views and the 3D raise each level to its floor, from whichever level they are on. A page that has levels holds only levels.',
@@ -399,7 +417,11 @@ export const NodeSchema = z
         y: z.number(),
         size: z.number().positive().optional().describe('Size of the name and area written at (x, y), in mm. Defaults to 250.'),
         showArea: z.boolean().optional().describe('Whether the floor area is written under the name. Defaults to true.'),
-        open: z.boolean().optional().describe('true: open to the sky (a courtyard, a terrace between walls): it has no ceiling, in 3D views and for the sun, which lights its floor. Every other space walls close has one, a room named there or not. Defaults to false.'),
+        open: z.boolean().optional().describe('true: open to the sky (a courtyard, a terrace between walls): it has no ceiling, in 3D views and for the sun, which lights its floor, and no slab of the level over it covers it, its own floor or one drawn. Every other space walls close has one, a room named there or not. Defaults to false.'),
+        ceiling: z
+          .union([z.number().min(1).max(1e5), z.literal('slab')])
+          .optional()
+          .describe("What is over it, unless it is \"open\": a number is a false ceiling that high over its floor, in mm (2200 for a bathroom at 2.20 m); 'slab', no false ceiling, the slab of the level over it (on a plan of no level, the tops of its walls). Left out, as its level's \"ceiling\" says: a false ceiling at that height when it is under the level's \"height\", else the slab."),
         showPerimeter: z.boolean().optional().describe('Whether how far it is round the floor (along the faces of its walls, doors included) is written under the name and area, in m or ft as the drawing settings say. Defaults to false.'),
         showSize: z.boolean().optional().describe('Whether how long and how wide the floor is (the sides of the smallest rectangle round it, the one nearer level on the page first) is written under the name, area and perimeter, as "3.60 × 4.20 m", in m or ft as the drawing settings say. Defaults to false.'),
         system: z.enum(['metric', 'imperial']).optional().describe("'imperial' writes the floor area in square feet, 'metric' in square metres, in place of the drawing's \"settings\". Left out (as it should be), the drawing's."),
@@ -568,7 +590,7 @@ export const NodeSchema = z
         ...base,
         type: z.literal('slab'),
         points: z.array(Vec2Schema).min(3).max(5000).describe('Its outline on the plan, closed (the last point is not repeated).'),
-        thickness: z.number().positive().max(1e5).describe('How thick it is, in mm (200 for 20 cm).'),
+        thickness: z.number().positive().max(1e5).optional().describe('How thick it is, in mm (200 for 20 cm). Left out, the "slab" of its level when it has one, else 200.'),
         height: z
           .number()
           .min(-1e5)
@@ -578,7 +600,7 @@ export const NodeSchema = z
         material: Id.optional().describe("The id of the material it is made of, among the drawing's \"materials\", as for a wall. Left out, it is not specified."),
       })
       .describe(
-        "A slab: a floor or a roof plate of the building, an outline on the plan as thick as it says, its top \"height\" over the floor of its plan. Drawn on the plan as its outline alone, thin, so that the floors of rooms and the walls over it show as they are; cut in sections and seen in elevations as a band at its height, and raised in 3D. A level's floor is a slab on it at height 0, under the rooms and out to the outer faces of the walls.",
+        "A slab: a floor or a roof plate of the building, an outline on the plan as thick as it says, its top \"height\" over the floor of its plan. Drawn on the plan as its outline alone, thin, so that the floors of rooms and the walls over it show as they are; cut in sections and seen in elevations as a band at its height, and raised in 3D. A level with a \"slab\" makes its floor by itself, under its walls and the spaces they close: draw a slab only for what differs (a terrace or a balcony past the walls, a floor of another thickness or material, a platform), which takes the place of the level's own floor where it lies.",
       ),
     z
       .object({
@@ -719,7 +741,7 @@ export const NodeSchema = z
           .describe(
             'Makes the wall curved: how far, in mm, the middle of its line (see "justify") stands off the straight line from a to b, the wall then following the arc of a circle through a, that point and b. Positive bows to the right of the direction a to b as seen on screen, negative to the left. At most half the distance from a to b, which is a half circle. Absent or 0 is a straight wall.',
           ),
-        height: z.number().positive().optional().describe('How high it stands, in mm, when that differs from its page. Used to measure its face; nothing is drawn with it.'),
+        height: z.number().positive().optional().describe('How high it stands, in mm, when that differs from its page (on a level, its "height", up to the underside of the slab above). Used to measure its face; nothing is drawn with it.'),
         edges: z
           .object({ left: WallEdgeSchema.optional(), right: WallEdgeSchema.optional(), a: WallEdgeSchema.optional(), b: WallEdgeSchema.optional() })
           .optional()

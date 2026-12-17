@@ -16,7 +16,7 @@ import { Field, FieldPair, FocusedSections, FoldingSections, labelOf, Proportion
 import { formatArea, formatLength, parseLength, unit, unitSuffix } from '../../units'
 import { Sections, type SectionExtra, type Update } from './FieldRow'
 import { AnnotationTool, DimensionTool, GridlineTool, SelectedDimensionStyle } from './dimensions'
-import { CAMERA, commonFields, FIELD_NAMES, fieldsOf, FLOOR, GEOMETRY, LOOK, MOSAIC, REPRESENTATION, PLAN_SHOWN, SHEET_FIELDS, TAG, TAG_ONLY, VIEW_SEES } from './fields'
+import { CAMERA, commonFields, FIELD_NAMES, fieldsOf, FINISHES, GEOMETRY, LOOK, MEASUREMENTS, MOSAIC, REPRESENTATION, PLAN_SHOWN, SHEET_FIELDS, TAG, TAG_ONLY, VIEW_SEES } from './fields'
 import { ModifierStack } from './modifiers'
 import { EverySheet, PaperFormat, PaperTitleBlock } from './paper'
 import { CornerPanel, WallCurve, WallEnds, WallLine, WallMaterial, WallToolMaterial } from './walls'
@@ -186,13 +186,15 @@ const OUTLINES = new Set<Node['type']>(['line', 'polyline', 'rect', 'ellipse', '
  * meeting end to end counted as the shape they close: in m², or ft² for a unit of feet or inches,
  * the perimeter in the user's unit. Nothing when what is selected is not only shapes, or none closes.
  */
-function EnclosedArea({ nodes }: { nodes: Node[] }) {
+function useEnclosed(nodes: Node[]) {
   const doc = useStore((s) => s.doc)
   usePrefs((prefs) => prefs.unit)
   const ids = nodes.map((node) => node.id).join()
-  const measure = useMemo(() => (nodes.every((node) => OUTLINES.has(node.type)) ? enclosedMeasure(doc, nodes.map((node) => node.id)) : null), [doc, ids])
-  if (!measure) return null
-  const several = nodes.length > 1
+  return useMemo(() => (nodes.every((node) => OUTLINES.has(node.type)) ? enclosedMeasure(doc, nodes.map((node) => node.id)) : null), [doc, ids])
+}
+
+/** Under Measurements, the area and perimeter `useEnclosed` found. */
+function EnclosedArea({ measure, several }: { measure: NonNullable<ReturnType<typeof useEnclosed>>; several: boolean }) {
   return (
     <>
       <Field label={t('Area')} readOnly value={formatArea(measure.area)} onCommit={() => {}} />
@@ -261,7 +263,6 @@ function Selection({ nodes }: { nodes: Node[] }) {
     single && node.type === 'group' && <SelectionSize key="box" nodes={nodes} />,
     walls && <WallLine key="line" walls={walls} />,
     single && node.type === 'wall' && <WallCurve key="curve" wall={node} />,
-    single && OUTLINES.has(node.type) && <EnclosedArea key="area" nodes={nodes} />,
     single && node.type === 'image' && (
       <Fragment key="scale">
         <button className="text-button" onClick={() => executeById('tool.calibrate')}>
@@ -274,6 +275,7 @@ function Selection({ nodes }: { nodes: Node[] }) {
     single && node.type === 'paper' && <PaperFormat key="format" node={node} update={update} />,
     single && mountOf(node, registry)?.on === 'wall' && !mountedOn(doc, node, registry) && <p key="mount" className="hint">{t('It is on no wall, so it does not follow one nor show in its elevations. Drag it onto a wall to fix it there.')}</p>,
   ].filter(Boolean)
+  const measure = useEnclosed(nodes)
   const extras: (SectionExtra | false | null)[] = [
     geometry.length > 0 && { title: GEOMETRY, after: geometry },
     // A column's material is one of its own fields, under its name after its shape: a section holding
@@ -286,7 +288,7 @@ function Selection({ nodes }: { nodes: Node[] }) {
     single && node.type === 'table' && { title: msg('Table of quantities'), before: <TableSettings node={node} /> },
     single && node.type === 'paper' && { title: msg('Title block'), before: <PaperTitleBlock node={node} update={update} /> },
     single && node.type === 'paper' && { title: msg('On every sheet'), before: <EverySheet node={node} update={update} /> },
-    single && node.type === 'room' && { title: FLOOR, before: <RoomFacts node={node} /> },
+    single && node.type === 'room' && { title: FINISHES, before: <RoomFacts node={node} /> },
     // A tag: what it is the tag of.
     single && node.type === 'instance' && node.of !== undefined && { title: TAG, before: <TagOf tag={node} />, after: <TagLook tag={node} /> },
     // A view's page is part of what it looks at.
@@ -389,11 +391,16 @@ function Selection({ nodes }: { nodes: Node[] }) {
         <SelectionStatus nodes={nodes} />
         {/* The box round several objects: what they are together, which no field of theirs says. */}
         {!single && <SelectionSize nodes={nodes} />}
-        {!single && <EnclosedArea nodes={nodes} />}
         {/* Stacking, aligning and spacing are in the toolbar's Arrange menu, not here. */}
       </Section>
       <Sections node={node} nodes={nodes} fields={single ? fieldsOf(node, doc) : commonFields(nodes, doc)} update={update} pick extras={extras.filter((extra): extra is SectionExtra => !!extra)} />
       {single && <ModifierStack node={node} />}
+      {/* What is worked out of the rest, apart and last, after all that can be set. */}
+      {measure && (
+        <Section title={t(MEASUREMENTS)}>
+          <EnclosedArea measure={measure} several={!single} />
+        </Section>
+      )}
     </FocusedSections.Provider>
   )
 }

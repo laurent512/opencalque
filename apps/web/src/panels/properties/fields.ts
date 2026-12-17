@@ -1,4 +1,4 @@
-import { add, CONTROL, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, frameGrips, heightInPlace, heightOf, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern } from '@opencalque/core'
+import { add, ceilingKind, CONTROL, DEFAULT_WALL_HEIGHT, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, frameGrips, heightInPlace, heightOf, levelCeiling, planWallHeight, rootOf, slabThickness, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern } from '@opencalque/core'
 import { msg, t } from '../../i18n'
 import { registry } from '../../extensions'
 import { frameShown } from '../../perspective/seen'
@@ -41,10 +41,17 @@ export interface FieldSpec {
   empty?: string
   /** For an optional number: what it is when it has none of its own (a wall's height, its level's or its page's), written faint in the empty field and dragged from with Alt. */
   implied?: (node: Node, doc: Document) => number | undefined
+  /**
+   * For an optional number taken from its level when it has none of its own (`implied`): an Auto
+   * button beside it, lit while it is so, which a click puts back, and whose tooltip says what it
+   * follows (`tied`, the level's `field` set; `untied`, the level's not set; `alone`, on no level)
+   * and goes to the level to change it there (`go`). The texts may say {level} and {value}.
+   */
+  auto?: { field: 'slab' | 'ceiling'; tied: string; untied?: string; alone: string; go: string }
   /** For a color: what an unset value means, e.g. "from layer". */
   unset?: string
   /** Shown only for objects this is true of: a polygon has no ends, a line no fill. */
-  when?: (node: Node) => boolean
+  when?: (node: Node, doc: Document) => boolean
   /** For a fill: the colour and pattern it takes from elsewhere (a room's floor, from its material) when it has none of its own. */
   inherited?: { fill?: string; pattern?: Pattern }
   /** For a fill: no fill at all may not be chosen. */
@@ -83,6 +90,8 @@ export interface FieldSpec {
 }
 
 export const GEOMETRY = msg('Geometry')
+/** What is worked out of the rest, never typed (an area, a perimeter): a section of its own, last, apart from what is set (the owner's choice). */
+export const MEASUREMENTS = msg('Measurements')
 /** A sun's shade on the plan: whether it is drawn, and its colours. */
 const SHADE = msg('Shade')
 const shaded = (node: Node) => node.type === 'sun' && node.shadows !== false
@@ -233,7 +242,24 @@ const ROOM_LABEL = msg('Label')
 /** What a room writes under its name: its area, its perimeter, its length and width. */
 const UNDER_NAME = msg('Shown under the name')
 
-export const FLOOR = msg('Floor')
+/** A room's finishes: what its floor is covered with, and what is over it. */
+export const FINISHES = msg('Finishes')
+
+/** How far under the slab a false ceiling chosen on a level with none comes, in mm. */
+const FALSE_CEILING_GAP = 300
+
+/** What a room's Ceiling choice writes (`ceilingKind`): the sky, the slab over it, or a false ceiling, its level's when it has one. */
+function ceilingOps(doc: Document, room: Node, value: unknown): Op[] {
+  if (room.type !== 'room' || value === ceilingKind(doc, room)) return []
+  const set = (patch: Record<string, unknown>): Op[] => [{ op: 'update_node', id: room.id, patch }]
+  if (value === 'open') return set({ open: true })
+  if (value === 'slab') return set({ open: null, ceiling: 'slab' })
+  const level = rootOf(doc, room.parent)
+  const kept = typeof room.ceiling === 'number' ? room.ceiling : null
+  // The level's own false ceiling when it has one, followed (Auto); else one a little under the slab.
+  if (kept !== null || (level?.type === 'level' && levelCeiling(level) < level.height)) return set({ open: null, ceiling: kept })
+  return set({ open: null, ceiling: Math.max(1, (level?.type === 'level' ? level.height : DEFAULT_WALL_HEIGHT) - FALSE_CEILING_GAP) })
+}
 
 /** Where the look of a selection is changed, and so where it can be taken from another object. */
 export const LOOK_SECTIONS = [LOOK, 'Style']
@@ -422,7 +448,18 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
   mosaic: MOSAIC_FIELDS,
   line: [...AB, ...LINE_ENDS, stroke(LOOK)],
   // A wall's fill is its material's: it has none of its own to set.
-  wall: [...AB, len('bulge', msg('Curve'), 0), len('thickness', msg('Thickness')), { ...len('height', msg('Height')), optional: true, implied: (n, doc) => (n.type === 'wall' ? heightOf(doc, n) : undefined) }, stroke(LOOK)],
+  wall: [...AB, len('bulge', msg('Curve'), 0), len('thickness', msg('Thickness')), {
+      ...len('height', msg('Height')),
+      optional: true,
+      // Left out, up to the slab above on a level (its height), else as its page says.
+      implied: (n, doc) => (n.type === 'wall' ? planWallHeight(doc, n.parent) : undefined),
+      auto: {
+        field: 'ceiling',
+        tied: msg('As high as its level, {level}, from its floor to the underside of the slab above: {value} now. It follows it as that changes.'),
+        alone: msg('As high as the walls of its page: {value} now.'),
+        go: msg('Set the heights of {level}'),
+      },
+    }, stroke(LOOK)],
   dimension: DIMENSION,
   radialDimension: RADIAL_DIMENSION,
   angleDimension: ANGLE_DIMENSION,
@@ -435,7 +472,7 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
   // Where the name is written is where the room is: its X and Y are the name's.
   // A room in three parts, each a section whose name says what its fields are of, so that their
   // labels stay short enough to be read whole: its label (where its name is written, how large,
-  // in what colour), what is written under its name, and its floor.
+  // in what colour), what is written under its name, and its finishes (its floor, what is over it).
   room: [
     { ...len('x', msg('X'), undefined, ROOM_LABEL), row: { id: 'at', name: 'X', label: msg('Position') } },
     { ...len('y', msg('Y'), undefined, ROOM_LABEL), row: { id: 'at', name: 'Y', label: msg('Position') } },
@@ -444,12 +481,56 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
     { path: 'showArea', label: msg('Area'), type: 'boolean', section: UNDER_NAME, fallback: true },
     { path: 'showPerimeter', label: msg('Perimeter'), type: 'boolean', section: UNDER_NAME, fallback: false },
     { path: 'showSize', label: msg('Length × width'), type: 'boolean', section: UNDER_NAME, fallback: false },
-    fill('#dfe6f0', msg('default'), { section: FLOOR }),
-    { path: 'open', label: msg('Open to the sky'), type: 'boolean', fallback: false, section: FLOOR, note: msg('A courtyard or a terrace: no ceiling over it, in 3D views and for the sun, which lights its floor. Every other space the walls close has one.') },
+    fill('#dfe6f0', msg('default'), { section: FINISHES }),
+    {
+      path: 'ceilingKind',
+      label: msg('Ceiling'),
+      type: 'string',
+      section: FINISHES,
+      options: [
+        { value: 'slab', label: msg('Under the slab') },
+        { value: 'lowered', label: msg('False ceiling') },
+        { value: 'open', label: msg('Open to the sky') },
+      ],
+      note: msg('What is over the room: the slab of the level above, a false ceiling under it, or nothing, a courtyard or a terrace, which no slab above covers'),
+      get: (n, doc) => (n.type === 'room' ? ceilingKind(doc, n) : undefined),
+      set: (n, value, doc) => ceilingOps(doc, n, value),
+    },
+    {
+      ...len('ceiling', msg('Ceiling height')),
+      section: FINISHES,
+      nested: true,
+      when: (n, doc) => n.type === 'room' && ceilingKind(doc, n) === 'lowered',
+      optional: true,
+      note: msg('From its floor to its ceiling. Left out, the ceiling height of its level; never over the slab above'),
+      auto: {
+        field: 'ceiling',
+        tied: msg('At the ceiling height of its level, {level}: {value} now. It follows it as that changes.'),
+        alone: msg('On the walls round it, as high as the highest.'),
+        go: msg('Set the ceiling height of {level}'),
+      },
+      implied: (n, doc) => {
+        const level = n.type === 'room' ? rootOf(doc, n.parent) : undefined
+        return level?.type === 'level' ? levelCeiling(level) : undefined
+      },
+    },
   ],
   divider: AB,
   // Its outline is dragged by its corners; its material is chosen as a wall's is, under Appearance.
-  slab: [len('thickness', msg('Thickness')), { ...len('height', msg('Height'), 0), note: msg('How high its top is over the floor; 0 lays it under the floor, negative lowers it') }, stroke(LOOK)],
+  slab: [
+    {
+      ...len('thickness', msg('Thickness')),
+      optional: true,
+      implied: (n, doc) => (n.type === 'slab' ? slabThickness(doc, n) : undefined),
+      auto: {
+        field: 'slab',
+        tied: msg('As thick as the slab of its level, {level}: {value} now. It follows it as that changes.'),
+        untied: msg('{value}, until {level} is given a slab: it then follows it.'),
+        alone: msg('{value}: a page without levels has no slab to follow.'),
+        go: msg('Set the slab of {level}'),
+      },
+    }, // Its top over the floor as Z, as a placed object's (the owner's choice: "Height" was taken for its thickness).
+    { ...len('height', msg('Z'), 0), note: msg('How high its top is over the floor; 0 lays it under the floor, negative lowers it') }, stroke(LOOK)],
   // What it counts, and its columns, are set above (`TableSettings`); here, how it is written.
   // A view, in its two parts, each a section named as its row under the view in Structure (the
   // owner's choice): its representation, where it is drawn, at what scale (as dragged by its label
@@ -633,7 +714,7 @@ export const FIELD_NAMES: Record<(typeof TEXT_FIELDS)[number], string> = {
 function roomFields(node: Extract<Node, { type: 'room' }>, doc: Document): FieldSpec[] {
   const material = node.material ? doc.materials?.[node.material] : undefined
   // Every material is offered (`materialChoices`), and a floor of none shows the default it is made of.
-  const choice: FieldSpec = { path: 'material', label: msg('Material'), type: 'string', section: FLOOR, material: true }
+  const choice: FieldSpec = { path: 'material', label: msg('Floor'), type: 'string', section: FINISHES, material: true }
   // A floor is given a material, never a fill and a hatch of its own (the owner's choice: both at once
   // confused). One a file or a script gave it is shown, to be taken off: it says what it overrides.
   const own = !!node.style && ('fill' in node.style || 'pattern' in node.style)

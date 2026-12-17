@@ -1,10 +1,10 @@
-import { childrenOf, leavesOf, levelsOn, storeysOf } from './document'
+import { childrenOf, DEFAULT_SLAB_THICKNESS, leavesOf, levelCeiling, levelsOn, rootOf, slabThickness, storeysOf } from './document'
 import { applyTransform, inverseTransform, boundsOfPoints, boundsTouch, convexHull, dist, distToSegment, mid, norm, pointInPolygon, scale, sub, add, type Bounds, type Vec2 } from './geometry'
 import { DEFAULT_WALL_HEIGHT, heightOf, heightsOf, outlineOf, shownOnPlan } from './elevation'
 import { nodePrimitives } from './kinds'
 import type { Primitive } from './primitives'
 import type { Finish, KindSolid, ParametricKind, Registry } from './registry'
-import { roomAt, roomRegions, type Region } from './rooms'
+import { levelFloor, openBelow, roomAt, roomRegions, type Region } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
 import { ROOF_KIND } from './roofs'
 import { heightAboveFloor, heightInPlace, mountOf, propsInPlace } from './walls/mount'
@@ -112,8 +112,11 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
     const here = boundsApart(box, building.bounds)
     return building.others.every((other) => here <= boundsApart(box, other))
   }
-  // A ceiling over each room, as high as the highest wall, so that what is seen from inside is closed.
-  const ceiling = walls.length > 0 ? Math.max(...walls.map((wall) => heightOf(doc, wall))) : DEFAULT_WALL_HEIGHT
+  // A ceiling over each room, so that what is seen from inside is closed: on a level, as high as its
+  // ceilings are (`levelCeiling`; its walls go on up to the slab above); else as high as the highest wall.
+  const root = rootOf(doc, pageId)
+  const level = root?.type === 'level' ? root : undefined
+  const ceiling = level ? levelCeiling(level) : walls.length > 0 ? Math.max(...walls.map((wall) => heightOf(doc, wall))) : DEFAULT_WALL_HEIGHT
   // A view that sets layers otherwise may show other doors and windows than the plan: raised for it alone.
   for (const wall of walls) solids.push(...(!layers && current(doc, wall) ? derivedFor(doc, registry).get(solidsOfWall, wall.id) : wallSolids(doc, wall, registry, seen)))
   // What a stair cuts out of the ceiling it goes up through, on the plan; one going down through the
@@ -175,11 +178,21 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
   throughCeiling.push(...floorCuts(doc, pageId, registry, seen))
   // The slabs drawn on the plan, each its top `height` over the floor, cut where a stair or an
   // opening goes through the floor: one of this plan, or one going up from the level under it.
+  // Where a room of the level under it is open to the sky, no slab is over it, drawn or the level's own.
   const cuts = slabCuts(doc, pageId, registry, seen)
+  const sky = level ? openBelow(doc, level.id) : []
   for (const leaf of leavesOf(doc, pageId)) {
     if (leaf.type !== 'slab' || !seen(leaf) || !near(leaf.points)) continue
-    const solid = slabSolid(leaf, cuts)
+    const solid = slabSolid(leaf, [...cuts, ...sky], slabThickness(doc, leaf))
     if (solid) solids.push(solid)
+  }
+  // The level's own floor, under its walls and the spaces they close, as thick as its slab (`levelFloor`).
+  if (level && (level.slab ?? 0) > 0) {
+    for (const piece of levelFloor(doc, level.id)) {
+      if (piece.outline.length > MOST_SLAB_POINTS || !near(piece.outline)) continue
+      const holes = [...piece.holes, ...cuts.filter((cut) => pointInPolygon(centreOf(cut), piece.outline))].slice(0, MOST_SLAB_HOLES)
+      solids.push({ node: '', role: 'slab', outline: piece.outline, ...(holes.length > 0 ? { holes } : {}), bottom: -level.slab!, top: 0 })
+    }
   }
   const wallParts = solids.filter((solid) => solid.role === 'wall' && solid.bottom >= 0)
   for (const [region, node] of regions) {
@@ -191,7 +204,14 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
     // garden wall, elsewhere on the page leaves no gap over the walls of this room for light to come through.
     const box = boundsOfPoints(outline)
     const round = wallParts.filter((part) => box && boundsTouch(boundsOfPoints(part.outline)!, box) && part.outline.some((p) => pointInPolygon(p, outline)))
-    const height = round.length > 0 ? Math.max(...round.map((part) => part.top)) : ceiling
+    // A room's own ceiling (a lowered one), else its level's when it says one; else on the walls round
+    // it, as high as the highest. On a level, never over the slab above, which its walls go up through.
+    const room = node ? doc.nodes[node] : undefined
+    // Under the slab ('slab') is as high as the level, up to the slab over it; on a plan of no level, on its walls.
+    const mine = room?.type === 'room' ? room.ceiling : undefined
+    const own = typeof mine === 'number' ? mine : mine === 'slab' ? level?.height : level?.ceiling !== undefined ? ceiling : undefined
+    const walled = round.length > 0 ? Math.max(...round.map((part) => part.top)) : ceiling
+    const height = Math.min(own ?? walled, level ? level.height : Infinity)
     solids.push({ node, role: 'ceiling', outline, ...(holes.length > 0 ? { holes } : {}), bottom: height, top: height + SLAB })
   }
   return solids
@@ -303,12 +323,15 @@ function floorCuts(doc: Document, pageId: string, registry: Registry, seen: (nod
 const MOST_SLAB_POINTS = 5000
 const MOST_SLAB_HOLES = 200
 
-/** A slab in 3D (`massing`): its outline from its top, `height` over the floor, down its thickness, cut by the `cuts` whose middle is inside it. */
-export function slabSolid(slab: NodeOf<'slab'>, cuts: Vec2[][] = []): Solid | null {
-  if (slab.points.length < 3 || slab.points.length > MOST_SLAB_POINTS || !(slab.thickness > 0)) return null
+/**
+ * A slab in 3D (`massing`): its outline from its top, `height` over the floor, down its `thickness`
+ * (`slabThickness`: its own, else its level's), cut by the `cuts` whose middle is inside it.
+ */
+export function slabSolid(slab: NodeOf<'slab'>, cuts: Vec2[][] = [], thickness = slab.thickness ?? DEFAULT_SLAB_THICKNESS): Solid | null {
+  if (slab.points.length < 3 || slab.points.length > MOST_SLAB_POINTS || !(thickness > 0)) return null
   const top = slab.height ?? 0
   const holes = cuts.filter((cut) => pointInPolygon(centreOf(cut), slab.points)).slice(0, MOST_SLAB_HOLES)
-  return { node: slab.id, role: 'slab', outline: slab.points, ...(holes.length > 0 ? { holes } : {}), bottom: top - slab.thickness, top }
+  return { node: slab.id, role: 'slab', outline: slab.points, ...(holes.length > 0 ? { holes } : {}), bottom: top - thickness, top }
 }
 
 /**
@@ -421,7 +444,11 @@ function segmentsApart(a: Vec2, b: Vec2, c: Vec2, d: Vec2): number {
  * windows in it, which stand where it does. Raising the plan at each step of a drag worked out the
  * joints of every wall again, which was most of raising it.
  */
-const solidsOfWall = query<string, Solid[], Registry>('solids of a wall', (r, id) => wallSolids(r.untracked(), readWallAndNear(r, id), r.env))
+const solidsOfWall = query<string, Solid[], Registry>('solids of a wall', (r, id) => {
+  // Its level, read on the way up to its plan, says how high a wall of no height of its own is.
+  const wall = readWallAndNear(r, id)
+  return wallSolids(r.untracked(), wall, r.env)
+})
 
 function wallSolids(doc: Document, wall: NodeOf<'wall'>, registry: Registry, seen = (node: Node) => shownOnPlan(doc, node)): Solid[] {
   const height = heightOf(doc, wall)

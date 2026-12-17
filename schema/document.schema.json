@@ -1518,7 +1518,19 @@
                 "type": "number",
                 "minimum": 1,
                 "maximum": 100000,
-                "description": "How high it stands from its floor to the floor of the level above, in mm (2700 for 2.70 m). The floor of each level is the top of the one under it, so making a level taller raises every level over it. Also how high its walls stand when they give no height of their own."
+                "description": "How high it stands from its floor to the underside of the slab of the level above, in mm (2700 for 2.70 m): with no \"slab\" on the level above, to its floor. The floor of each level is this over the floor of the one under it, plus its own \"slab\", so making a level taller raises every level over it. Walls with no height of their own stand from its floor to the floor of the level above (this and the slab above)."
+              },
+              "slab": {
+                "description": "How thick the slab it stands on is, in mm (200 for 20 cm), under its floor: its floor is that much over the top of the level under it. On the lowest level it is under the ground and raises nothing. The level makes this slab by itself, under its walls and every space they close, out to their outer faces (not where a slab is drawn on it, nor over a room of the level under it open to the sky); slabs drawn on it with no thickness of their own are this thick. 0 when left out: no slab.",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "ceiling": {
+                "description": "How high the ceilings of its rooms are over its floor, in mm, at most its \"height\": lower leaves a void up to the slab above (a suspended ceiling). A room may give its own. Left out, as high as \"height\".",
+                "type": "number",
+                "minimum": 1,
+                "maximum": 100000
               }
             },
             "required": [
@@ -2503,8 +2515,22 @@
                 "type": "boolean"
               },
               "open": {
-                "description": "true: open to the sky (a courtyard, a terrace between walls): it has no ceiling, in 3D views and for the sun, which lights its floor. Every other space walls close has one, a room named there or not. Defaults to false.",
+                "description": "true: open to the sky (a courtyard, a terrace between walls): it has no ceiling, in 3D views and for the sun, which lights its floor, and no slab of the level over it covers it, its own floor or one drawn. Every other space walls close has one, a room named there or not. Defaults to false.",
                 "type": "boolean"
+              },
+              "ceiling": {
+                "description": "What is over it, unless it is \"open\": a number is a false ceiling that high over its floor, in mm (2200 for a bathroom at 2.20 m); 'slab', no false ceiling, the slab of the level over it (on a plan of no level, the tops of its walls). Left out, as its level's \"ceiling\" says: a false ceiling at that height when it is under the level's \"height\", else the slab.",
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 100000
+                  },
+                  {
+                    "type": "string",
+                    "const": "slab"
+                  }
+                ]
               },
               "showPerimeter": {
                 "description": "Whether how far it is round the floor (along the faces of its walls, doors included) is written under the name and area, in m or ft as the drawing settings say. Defaults to false.",
@@ -4987,10 +5013,10 @@
                 "description": "Its outline on the plan, closed (the last point is not repeated)."
               },
               "thickness": {
+                "description": "How thick it is, in mm (200 for 20 cm). Left out, the \"slab\" of its level when it has one, else 200.",
                 "type": "number",
                 "exclusiveMinimum": 0,
-                "maximum": 100000,
-                "description": "How thick it is, in mm (200 for 20 cm)."
+                "maximum": 100000
               },
               "height": {
                 "description": "How high its top is over the floor of its plan (its level's floor), in mm; 0 when left out, the slab then lying under the floor, as thick as it is. Negative lowers it, positive raises it (a platform, a mezzanine).",
@@ -5009,11 +5035,10 @@
               "parent",
               "order",
               "type",
-              "points",
-              "thickness"
+              "points"
             ],
             "additionalProperties": false,
-            "description": "A slab: a floor or a roof plate of the building, an outline on the plan as thick as it says, its top \"height\" over the floor of its plan. Drawn on the plan as its outline alone, thin, so that the floors of rooms and the walls over it show as they are; cut in sections and seen in elevations as a band at its height, and raised in 3D. A level's floor is a slab on it at height 0, under the rooms and out to the outer faces of the walls."
+            "description": "A slab: a floor or a roof plate of the building, an outline on the plan as thick as it says, its top \"height\" over the floor of its plan. Drawn on the plan as its outline alone, thin, so that the floors of rooms and the walls over it show as they are; cut in sections and seen in elevations as a band at its height, and raised in 3D. A level with a \"slab\" makes its floor by itself, under its walls and the spaces they close: draw a slab only for what differs (a terrace or a balcony past the walls, a floor of another thickness or material, a platform), which takes the place of the level's own floor where it lies."
           },
           {
             "type": "object",

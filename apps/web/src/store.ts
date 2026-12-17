@@ -243,8 +243,8 @@ interface ToolSettings {
   wallJustify: 'left' | 'center' | 'right'
   /** The material last chosen for the wall tool (in its bar, or by saved settings), by its id; null for none, walls not specified. Left out of a drawing that does not have it. */
   wallMaterial: string | null
-  /** How thick the slab tool draws slabs, in mm, and how high their top is over the floor; and of what material, as for walls (null for none). */
-  slabThickness: number
+  /** How thick the slab tool draws slabs, in mm (null: as thick as the slab of their level, which they follow), and how high their top is over the floor; and of what material, as for walls (null for none). */
+  slabThickness: number | null
   slabHeight: number
   slabMaterial: string | null
   /** The eyedropper takes only a material (started beside a Material choice), not a whole look. Any change of tool ends it. */
@@ -344,7 +344,7 @@ const SETTINGS: ToolSettings = {
   wallThickness: 200,
   wallJustify: 'center',
   wallMaterial: null,
-  slabThickness: 200,
+  slabThickness: null,
   slabHeight: 0,
   slabMaterial: null,
   eyedropMaterial: false,

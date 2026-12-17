@@ -112,9 +112,10 @@ test('a tall unit’s sections are a picture in Properties, as they stand: its C
   await expect(blocks).toHaveCount(6)
   await expect(blocks.nth(0)).toContainText('Filler')
   await expect(blocks.nth(0)).toContainText('auto · 100 mm')
-  await expect(height).toHaveValue('2500')
-  // Up to the ceiling, its height is shown, not typed.
-  await expect(height).toHaveAttribute('readonly', '')
+  // Up to the ceiling, its height is shown, not typed: written as text, with no box.
+  const sizes = page.locator('.field-pair', { has: page.locator('.field-pair-name:text-is("W, D, H")') })
+  await expect(sizes.locator('output')).toHaveText(/^2500\D/)
+  await expect(sizes.locator('input')).toHaveCount(2)
   expect(await savedSections(page)).toMatchObject([
     { type: 'Drawer', height: 720 },
     { type: 'Oven', height: 595 },

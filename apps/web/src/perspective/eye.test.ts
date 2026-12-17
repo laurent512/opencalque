@@ -1,6 +1,6 @@
 import { eyeHeightOf, lookOf, pitchOf, type Camera, type Solid } from '@opencalque/core'
 import { describe, expect, it } from 'vitest'
-import { blocked, boxOf, lookAcross, cameraFor, depthOf, looked, meetsLevel, obstaclesOf, orbited, panned, pivotOf, pointAt, rayAt, seesAny, standing, stepped, walked, zoomedAt, type Point3, type WayBack } from './eye'
+import { blocked, boxOf, lookAcross, cameraFor, depthOf, looked, meetsLevel, obstaclesOf, orbited, panned, pivotOf, pointAt, projected, rayAt, seesAny, standing, stepped, walked, zoomedAt, type Point3, type WayBack } from './eye'
 
 /** A house of 10 by 8 m, two storeys high. */
 const box = boxOf([], [{ base: 0, height: 5400 }])
@@ -272,5 +272,24 @@ describe('looking round while walking, back from a side', () => {
     expect(turned([...steps(0.97, 0.7), ...steps(0.7, 0.8), ...steps(0.8, 0.6)])).toBeCloseTo(0.1 - 0.2)
     // A jolt out of a pixel or two on the way back: the rest of the way still turns nothing.
     expect(turned([...steps(0.97, 0.7), 0.705, ...steps(0.7, 0.5)])).toBeCloseTo(0.005)
+  })
+})
+
+describe('a point of the building in the picture', () => {
+  it('is where the line from the eye through that point of the picture goes, and nowhere behind the eye', () => {
+    const camera = cameraFor(house, 1.5)
+    for (const [u, v] of [
+      [0.5, 0.5],
+      [0.1, 0.8],
+      [0.9, 0.2],
+    ]) {
+      const ray = rayAt(camera, u, v, 1.5)
+      const at = { x: ray.from.x + ray.way.x * 4, y: ray.from.y + ray.way.y * 4, z: ray.from.z + ray.way.z * 4 }
+      const seen = projected(camera, at, 1.5)!
+      expect(seen.u).toBeCloseTo(u, 6)
+      expect(seen.v).toBeCloseTo(v, 6)
+    }
+    const ray = rayAt(camera, 0.5, 0.5, 1.5)
+    expect(projected(camera, { x: ray.from.x - ray.way.x * 1000, y: ray.from.y - ray.way.y * 1000, z: ray.from.z - ray.way.z * 1000 }, 1.5)).toBeNull()
   })
 })

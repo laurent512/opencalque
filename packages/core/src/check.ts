@@ -27,6 +27,7 @@ export type ProblemKind =
   | 'beside-levels'
   | 'wall-too-tall'
   | 'object-too-high'
+  | 'ceiling-above-slab'
 
 export interface DrawingProblem {
   kind: ProblemKind
@@ -351,8 +352,27 @@ export function checkDrawing(doc: Document, registry: Registry, roots?: Iterable
     openingProblems(doc, openings, index.walls, registry).forEach(keep)
     for (const node of leaves) keep(fixedOffWall(doc, node, registry))
     outOfScale(doc, leaves).forEach(keep)
+    ceilingsAboveSlab(doc, id, leaves).forEach(keep)
   }
   return unlessAccepted(doc, [...found.values()], all)
+}
+
+/**
+ * Rooms of a level whose own ceiling is higher than the underside of the slab over them (the level's
+ * `height`): it cannot be, and the 3D lowers it to the slab. Either the ceiling or the level is wrong.
+ */
+function ceilingsAboveSlab(doc: Document, rootId: string, leaves: Node[]): DrawingProblem[] {
+  const level = doc.nodes[rootId]
+  if (level?.type !== 'level') return []
+  return leaves
+    .filter((node): node is NodeOf<'room'> => node.type === 'room' && typeof node.ceiling === 'number' && node.ceiling > level.height + SLACK)
+    .map((room) => ({
+      kind: 'ceiling-above-slab' as const,
+      message: `Room ${named(room)} has its ceiling ${mm(room.ceiling as number)} mm over its floor, higher than the underside of the slab over level "${level.id}" (${mm(level.height)} mm): lower the room's "ceiling", or raise the level's "height".`,
+      nodes: [room.id],
+      at: { x: room.x, y: room.y },
+      lengths: { ceiling: room.ceiling as number, slab: level.height },
+    }))
 }
 
 /**

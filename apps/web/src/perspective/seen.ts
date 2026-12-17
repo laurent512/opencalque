@@ -82,6 +82,8 @@ function onlyViewpointsMoved(before: Document['nodes'], after: Document['nodes']
 /** The plan as a view sees it: the drawing it was raised from, its solids, and the same, plan by plan (`raisedStoreys`). */
 export interface Seen {
   doc: Document
+  /** The plan it was raised from, the heights of its solids counted from its floor: a level, on a page of several. */
+  root: string
   solids: Solid[]
   storeys: { id: string; solids: Solid[] }[]
 }
@@ -133,14 +135,14 @@ export function useSeen(camera: Camera | null, active: boolean, whole = false, r
       // A raising of a plan since undone is not done.
       next.current = null
       told.current?.(false)
-      setSeen({ doc, solids: last.solids, storeys: last.storeys })
+      setSeen({ doc, root: page.id, solids: last.solids, storeys: last.storeys })
       return
     }
     next.current = () => {
       const storeys = span('views: the plan raised', () => (whole ? raisedStoreys(doc, page.id, registry, [], undefined, layers, levels, gap) : raisedStoreys(doc, page.id, registry, [camera.a], camera.a, layers, levels, gap)))
       const solids = storeys.length === 1 ? storeys[0].solids : storeys.flatMap((storey) => storey.solids)
       raised.current = { nodes: doc.nodes, key, storeys, solids }
-      setSeen({ doc, solids, storeys })
+      setSeen({ doc, root: page.id, solids, storeys })
       told.current?.(false)
     }
     // The page's 3D: once the browser has drawn its loader. While something is dragged or scrubbed

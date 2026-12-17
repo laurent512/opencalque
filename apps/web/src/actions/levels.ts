@@ -1,7 +1,7 @@
-import { duplicateLevelOps, intoLevelsOps, levelsOn, levelToPageOps, newLevelOps, pageOf, pagesOf } from '@opencalque/core'
+import { duplicateLevelOps, intoLevelsOps, levelCeiling, levelsOn, levelToPageOps, newLevelOps, pageOf, pagesOf } from '@opencalque/core'
 import { t } from '../i18n'
 import { showPage } from '../navigation'
-import { apply, useStore } from '../store'
+import { apply, select, useStore } from '../store'
 
 const get = useStore.getState
 
@@ -32,9 +32,47 @@ export function addLevel(on?: string, walls = true): void {
 /** A level's name by its storey: Level 2 over Level 1, Level -1 under Level 0 (`newLevelOps` numbers it from those around it). */
 const levelLabel = (n: number): string => t('Level {n}', { n })
 
-/** Sets how high a level stands, floor to floor, in mm: the levels over it move with its top. */
-export function setLevelHeight(id: string, height: number): void {
-  if (Number.isFinite(height) && height >= 1) apply([{ op: 'update_node', id, patch: { height } }])
+/**
+ * Changes one of the three heights of a level, in mm, one step of undo, the other two kept: the slab
+ * it stands on (`slab`; 0 takes it out), the height of its ceiling, or the void between its ceiling
+ * and the slab of the level above. The levels over it move with it.
+ */
+export function setLevelHeights(id: string, change: { slab?: number; ceiling?: number; void?: number }): void {
+  const { doc } = get()
+  const level = doc.nodes[id]
+  if (level?.type !== 'level') return
+  const ok = (value: number | undefined, least: number) => value !== undefined && Number.isFinite(value) && value >= least
+  const ceiling = levelCeiling(level)
+  const gap = level.height - ceiling
+  const patch: Record<string, number | null> = {}
+  if (ok(change.slab, 0)) patch.slab = Math.round(change.slab!) > 0 ? change.slab! : null
+  // The height up to the slab and the ceiling under it: a ceiling as high as the level is not written.
+  const heights = (under: number, room: number) => {
+    patch.height = under
+    patch.ceiling = room < under ? room : null
+  }
+  if (ok(change.ceiling, 1)) heights(change.ceiling! + gap, change.ceiling!)
+  if (ok(change.void, 0)) heights(ceiling + change.void!, ceiling)
+  if (Object.keys(patch).length > 0) apply([{ op: 'update_node', id, patch }])
+}
+
+/**
+ * Goes to the heights of a level, to change one (from the Auto of what follows it): nothing
+ * selected, so that Properties has the level, which is shown, and its field `which` taken, its
+ * number chosen to type over.
+ */
+export function editLevelHeight(id: string, which: 'slab' | 'ceiling'): void {
+  if (get().doc.nodes[id]?.type !== 'level') return
+  select([])
+  if (get().page !== id) showPage(id)
+  // Once Properties has the level instead of what was selected.
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const input = document.querySelector<HTMLInputElement>(`input[name="level-${which}"]`)
+      input?.focus()
+      input?.select()
+    }),
+  )
 }
 
 /**

@@ -305,6 +305,25 @@ export function rayAt(camera: Camera, u: number, v: number, aspect: number): { f
   return { from: { x: camera.a.x, y: camera.a.y, z: eyeHeightOf(camera) }, way: { x: ahead.x + sx * right.x + sy * up.x, y: ahead.y + sx * right.y + sy * up.y, z: ahead.z + sx * right.z + sy * up.z } }
 }
 
+/**
+ * Where the point `at` (on the plan, `z` mm over the floor it stands on) is in the picture of
+ * `camera`, 0 to 1 from its top left as `rayAt` takes them (whose inverse it is), past 0 and 1 when
+ * outside it; null when it is behind the eye, or too near it to say.
+ */
+export function projected(camera: Camera, at: Point3, aspect: number): { u: number; v: number } | null {
+  const look = lookOf(camera) ?? { x: 0, y: -1 }
+  const tilt = (pitchOf(camera) * Math.PI) / 180
+  const ahead = { x: look.x * Math.cos(tilt), y: look.y * Math.cos(tilt), z: Math.sin(tilt) }
+  const right = { x: -look.y, y: look.x, z: 0 }
+  const up = { x: -look.x * Math.sin(tilt), y: -look.y * Math.sin(tilt), z: Math.cos(tilt) }
+  const d = { x: at.x - camera.a.x, y: at.y - camera.a.y, z: at.z - eyeHeightOf(camera) }
+  const dot = (v: Point3) => d.x * v.x + d.y * v.y + d.z * v.z
+  const depth = dot(ahead)
+  if (depth < 1) return null
+  const across = Math.tan((fovOf(camera) * Math.PI) / 360)
+  return { u: (dot(right) / depth / across + 1) / 2, v: (1 - (dot(up) / depth) * (Math.max(1e-6, aspect) / across)) / 2 }
+}
+
 /** Where `ray` meets the level plane `height` ahead of its start, on the plan; null when it does not. */
 export function meetsLevel(ray: { from: Point3; way: Point3 }, height: number): Vec2 | null {
   if (Math.abs(ray.way.z) < 1e-9) return null

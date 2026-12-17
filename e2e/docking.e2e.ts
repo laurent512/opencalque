@@ -111,7 +111,7 @@ const CASES: Case[] = [
 function arrangement(page: Page): Promise<string> {
   return page.evaluate((letters) => {
     const groups = [...document.querySelectorAll<HTMLElement>('.dock .dv-groupview')]
-      .map((element) => ({ box: element.getBoundingClientRect(), name: element.querySelector('.stage') ? '*' : [...element.querySelectorAll('.dv-tab .rail-tab')].map((tab) => letters[tab.getAttribute('title') ?? ''] ?? '?').join('') }))
+      .map((element) => ({ box: element.getBoundingClientRect(), name: element.querySelector('.stage') ? '*' : [...element.querySelectorAll('.dv-tab .rail-tab')].map((tab) => letters[(tab.getAttribute('title') ?? tab.getAttribute('data-tip')) ?? ''] ?? '?').join('') }))
       .filter((group) => group.box.width > 0 && group.name)
       .sort((a, b) => a.box.left - b.box.left || a.box.top - b.box.top)
     const columns: { left: number; groups: typeof groups }[] = []
@@ -132,7 +132,7 @@ async function where(page: Page, name: string): Promise<Group> {
   const found = await page.evaluate(
     ({ name, letters }) => {
       const plain = (r: DOMRect) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height })
-      const element = [...document.querySelectorAll<HTMLElement>('.dock .dv-groupview')].find((one) => (one.querySelector('.stage') ? '*' : [...one.querySelectorAll('.dv-tab .rail-tab')].map((tab) => letters[tab.getAttribute('title') ?? ''] ?? '?').join('')) === name)
+      const element = [...document.querySelectorAll<HTMLElement>('.dock .dv-groupview')].find((one) => (one.querySelector('.stage') ? '*' : [...one.querySelectorAll('.dv-tab .rail-tab')].map((tab) => letters[(tab.getAttribute('title') ?? tab.getAttribute('data-tip')) ?? ''] ?? '?').join('')) === name)
       if (!element) return null
       return {
         box: plain(element.getBoundingClientRect()),

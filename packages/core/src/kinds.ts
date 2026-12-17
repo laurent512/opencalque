@@ -1321,7 +1321,7 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
     move: (node, d) => ({ points: node.points.map((p) => add(p, d)) }),
     handles: (node) => node.points,
     moveHandle: (node, index, p) => ({ points: node.points.map((q, i) => (i === index ? p : q)) }),
-    transform: (node, t) => ({ points: node.points.map((p) => t.point(p)), ...(t.scale === 1 ? {} : { thickness: t.length(node.thickness) }) }),
+    transform: (node, t) => ({ points: node.points.map((p) => t.point(p)), ...(t.scale === 1 || node.thickness === undefined ? {} : { thickness: t.length(node.thickness) }) }),
     parallel: (node, distance) => {
       const points = parallelPath(node.points, true, distance)
       return points && { points }

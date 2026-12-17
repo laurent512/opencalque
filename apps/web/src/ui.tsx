@@ -9,6 +9,7 @@ import { collapseHistory, holdEdits, releaseEdits, useStore } from './store'
 import { dashIndex, DASHES } from './strokes'
 import { formatNumber, parseLength, parseNumber, unitSuffix } from './units'
 import { Select } from './Select'
+import { Tip } from './Tip'
 
 const TYPE_LABELS: Record<Node['type'], string> = {
   page: msg('Page'),
@@ -345,8 +346,13 @@ export function watchScrubKey(): () => void {
   }
 }
 
-/** `from`: where dragging the number with Alt starts while the field is empty; `note`: said when the pointer rests on it. */
-export function Field(props: { label: string; value: string | number; from?: number; note?: string; numeric?: boolean; length?: boolean; optional?: boolean; step?: number; min?: number; snap?: number; decimals?: number; placeholder?: string; multiline?: boolean; lead?: ReactNode; prefix?: string; suffix?: string; readOnly?: boolean; onCommit: (value: any) => void }) {
+/**
+ * `from`: where dragging the number with Alt starts while the field is empty; `note`: said when the
+ * pointer rests on it, or `tip`, a card of the app's own that may hold a button; `follows`: the
+ * empty field takes a number worked out elsewhere (with a `tip`), written in it as plainly as one
+ * typed, "(auto)" after it.
+ */
+export function Field(props: { label: string; value: string | number; from?: number; note?: string; tip?: (close: () => void) => ReactNode; follows?: boolean; numeric?: boolean; length?: boolean; optional?: boolean; step?: number; min?: number; snap?: number; decimals?: number; placeholder?: string; multiline?: boolean; lead?: ReactNode; prefix?: string; suffix?: string; readOnly?: boolean; name?: string; after?: ReactNode; onCommit: (value: any) => void }) {
   // What the number is counted in, written faint inside the box after it and not part of what is
   // typed: the user's unit for a length (none for feet and inches, which carry their marks), or `suffix`.
   usePrefs((prefs) => prefs.unit)
@@ -368,6 +374,19 @@ export function Field(props: { label: string; value: string | number; from?: num
     if (props.numeric && (value === null || !Number.isFinite(value))) return setText(shown)
     props.onCommit(value)
   }
+  if (props.readOnly) {
+    // Worked out, never typed (an area, a total): written as text after "=", with no box, so that
+    // it is not taken for a field to type in (the owner's choice).
+    return (
+      <label className="field computed" title={props.note}>
+        <span>{props.label}</span>
+        <output>
+          {shown}
+          {suffix && <em>{suffix}</em>}
+        </output>
+      </label>
+    )
+  }
   if (props.multiline) {
     // A text of several lines: Enter makes a new one, and leaving the box keeps what was typed.
     return (
@@ -377,8 +396,32 @@ export function Field(props: { label: string; value: string | number; from?: num
       </label>
     )
   }
+  const box = (
+    <input
+      value={text}
+      name={props.name}
+      placeholder={props.placeholder}
+      title={[props.note, props.numeric ? t('Hold Alt and drag sideways to change the value') : undefined].filter(Boolean).join('\n') || undefined}
+      {...(props.numeric ? scrub(() => (typeof props.value === 'number' ? props.value : (props.from ?? null)), props.onCommit, props.step ?? (props.length ? LENGTH_STEP : 1), props.min, props.snap) : {})}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+    />
+  )
+  // Following a number worked out elsewhere: "(auto)" just after it, faint, until one is typed (the
+  // owner's choice). Drawn over the box, after a copy of the number that is not seen.
+  const follows = props.follows && text === '' && props.placeholder && (
+    <span className="field-follows" aria-hidden="true">
+      <span>{props.placeholder}</span> {t('(auto)')}
+    </span>
+  )
+  const unit = suffix && (
+    <span className="field-unit" aria-hidden="true">
+      {suffix}
+    </span>
+  )
   return (
-    <label className={`field${props.numeric ? ' numeric' : ''}${props.lead ? ' with-lead' : ''}${props.prefix ? ' with-prefix' : ''}${suffix ? ' with-unit' : ''}`}>
+    <label className={`field${props.numeric ? ' numeric' : ''}${props.follows ? ' follows' : ''}${props.lead ? ' with-lead' : ''}${props.prefix ? ' with-prefix' : ''}${suffix ? ' with-unit' : ''}`}>
       <span>{props.label}</span>
       {props.lead}
       {props.prefix && (
@@ -386,21 +429,26 @@ export function Field(props: { label: string; value: string | number; from?: num
           {props.prefix}
         </span>
       )}
-      <input
-        value={text}
-        placeholder={props.placeholder}
-        title={[props.note, props.numeric ? t('Hold Alt and drag sideways to change the value') : undefined].filter(Boolean).join('\n') || undefined}
-        readOnly={props.readOnly}
-        {...(props.numeric && !props.readOnly ? scrub(() => (typeof props.value === 'number' ? props.value : (props.from ?? null)), props.onCommit, props.step ?? (props.length ? LENGTH_STEP : 1), props.min, props.snap) : {})}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-      />
-      {suffix && (
-        <span className="field-unit" aria-hidden="true">
-          {suffix}
+      {props.tip ? (
+        // Its card comes up over the box, the unit inside it, and not over what is after it.
+        <Tip className="field-box" tip={props.tip} typed>
+          {box}
+          {follows}
+          {unit}
+        </Tip>
+      ) : props.after ? (
+        // With something after it (going back to the number it follows), its box and its unit kept together, the unit inside the box.
+        <span className="field-box">
+          {box}
+          {unit}
         </span>
+      ) : (
+        <>
+          {box}
+          {unit}
+        </>
       )}
+      {props.after}
     </label>
   )
 }

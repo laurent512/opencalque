@@ -1219,9 +1219,33 @@ i.page-fold {
 }
 
 /* A number shown, not typed: a tall unit's height, which its sections make. */
-.field > input[readonly] {
+/*
+ * A value worked out, not typed (an area, a level's total, a tall unit's height): text after "=",
+ * with no box, so that it is never taken for a field (the owner's choice).
+ */
+.field.computed > output {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 7px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field.computed > output::before {
+  margin-right: 6px;
   color: var(--muted);
-  font-style: italic;
+  content: '=';
+}
+
+.field.computed > output em {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-style: normal;
 }
 
 /*
@@ -6228,7 +6252,7 @@ svg.lucide.icon-bold {
   align-self: stretch;
 }
 
-.joint-picker svg {
+.joint-picker svg:not(.select-chevron) {
   width: 100%;
   max-width: 28px;
   height: auto;
@@ -8876,4 +8900,354 @@ body.carrying * {
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
+}
+
+/*
+ * How the levels are stacked, a dimension line standing in the 3D beside the building (`LevelLadder`):
+ * over the picture, its lines letting the pointer through to the view, its numbers taking it.
+ */
+.level-ladder {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.level-ladder svg {
+  position: absolute;
+  inset: 0;
+}
+
+.level-ladder-band {
+  stroke-width: 4;
+  stroke-linecap: butt;
+}
+
+.level-ladder-band.slab {
+  stroke: #6f6f6f;
+}
+
+.level-ladder-band.ceiling {
+  stroke: var(--accent);
+}
+
+.level-ladder-band.void {
+  stroke: #9a9a9a;
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+}
+
+/* Where the line is pointed at: wider than it, unseen. */
+.level-ladder-hit {
+  stroke: transparent;
+  stroke-width: 14;
+  pointer-events: stroke;
+}
+
+/* What a stretch measures, laid over the building while the ladder is pointed at: faint, the one pointed at plainly. */
+.level-ladder-zone polygon {
+  fill-opacity: 0.07;
+  stroke: none;
+}
+
+.level-ladder-zone polygon.edge {
+  fill: none;
+  stroke-opacity: 0.35;
+  stroke-width: 1;
+}
+
+.level-ladder-zone.strong polygon {
+  fill-opacity: 0.22;
+}
+
+.level-ladder-zone.strong polygon.edge {
+  fill: none;
+  stroke-opacity: 0.9;
+  stroke-width: 1.5;
+}
+
+.level-ladder-zone.slab polygon {
+  fill: #4a4a4a;
+  stroke: #4a4a4a;
+}
+
+.level-ladder-zone.ceiling polygon {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.level-ladder-zone.void polygon {
+  fill: #9a9a9a;
+  stroke: #6a6a6a;
+}
+
+.level-ladder-zone.void polygon.edge {
+  stroke-dasharray: 4 3;
+}
+
+.level-ladder-zone.name polygon {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.level-ladder-label.pointed {
+  outline: 1px solid var(--accent);
+}
+
+.level-ladder-tick,
+.level-ladder-leader {
+  fill: none;
+  stroke: #4a4a4a;
+  stroke-width: 1;
+}
+
+.level-ladder-leader {
+  stroke: #8a8a8a;
+}
+
+/* A number, or a level's name and total, beside the line: on the side away from the building. */
+.level-ladder-label {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 4px 0 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: auto;
+  transform: translateY(-50%);
+}
+
+.level-ladder.left .level-ladder-label {
+  transform: translate(-100%, -50%);
+}
+
+.level-ladder-label.name {
+  padding: 0 6px;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font-weight: 600;
+  text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg);
+}
+
+.level-ladder-label.name.current .level-ladder-name {
+  color: var(--accent);
+}
+
+.level-ladder-total,
+.level-ladder-part {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.level-ladder-value {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.level-ladder-value input {
+  width: 48px;
+  padding: 1px 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  outline: 0;
+  background: var(--hover);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.level-ladder-value input:focus {
+  border-color: var(--accent);
+  background: var(--bg);
+}
+
+.level-ladder-value em {
+  color: var(--muted);
+  font-style: normal;
+}
+
+/* Over the levels, their title and Show all / Hide all, as small as the title. */
+.level-shown-head .faint-part {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.level-all {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.level-all .text-button {
+  margin: 0;
+  padding: 2px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.level-all .text-button:hover {
+  color: var(--text);
+}
+
+/*
+ * Auto, beside a number taken from its level when it has none of its own, as tall as the box: grey
+ * while the number is its own; while it is not, Auto and the number it follows written in the accent,
+ * with no fill (the owner found a blue fill loud, and grey alone did not say which it was).
+ */
+/* A number that follows its level is written as plainly as one typed, "(auto)" faint after it (the owner's choice); one of its own is marked by the button after it. */
+.field.follows input::placeholder {
+  color: var(--text);
+  opacity: 1;
+}
+
+.field-box > .field-follows {
+  position: absolute;
+  left: 7px;
+  right: 28px;
+  overflow: hidden;
+  color: var(--muted);
+  white-space: pre;
+  pointer-events: none;
+}
+
+.field-follows > span {
+  visibility: hidden;
+}
+
+.follow-again {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.follow-again:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* What a tooltip of the app's own is about: as wide as it, not as a field's name. */
+.field > span.tip-anchor {
+  width: auto;
+  min-width: 0;
+  color: inherit;
+}
+
+.tip-anchor {
+  display: inline-flex;
+  flex: none;
+}
+
+/* The app's own tooltip (`Tip`): a card that may hold what to do, over everything. */
+.tip-card {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 260px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 16%);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.tip-card p {
+  margin: 0;
+}
+
+.tip-card .tip-title {
+  font-weight: 600;
+}
+
+.tip-card .tip-faint {
+  color: var(--muted);
+}
+
+.tip-card .tip-action {
+  align-self: flex-start;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tip-card .tip-action:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* A field's box and its unit kept together, with something after them (Auto): the unit inside the box. */
+.field > span.field-box {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  width: auto;
+  min-width: 0;
+  color: inherit;
+}
+
+.field-box > input:not([type]) {
+  flex: 1;
+  width: 0;
+  min-width: 44px;
+  height: 24px;
+  padding: 0 28px 0 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--hover);
+  outline: 0;
+}
+
+.field-box > input:not([type]):focus {
+  border-color: var(--accent);
+}
+
+.field-box > span.field-unit {
+  position: absolute;
+  right: 6px;
+  color: var(--muted);
+  opacity: 0.75;
+  font-size: 11px;
+  pointer-events: none;
+}
+
+/* A title, in the same card (`startTips`): one line or a few, under what it is about. */
+.tip-card.tip-plain {
+  display: block;
+  max-width: 320px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  white-space: pre-line;
+  pointer-events: none;
+}
+
+.tip-card.tip-plain[hidden] {
+  display: none;
 }

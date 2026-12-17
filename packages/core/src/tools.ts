@@ -158,7 +158,7 @@ export function describeDrawing(doc: Document) {
     pages: pagesOf(doc).map((page) => {
       const levels = levelsOn(doc, page.id)
       const floors = levelFloors(doc, page.id)
-      return { id: page.id, name: page.name, objects: held(page.id), ...(levels.length > 0 ? { levels: levels.map((level) => ({ id: level.id, name: level.name, floor: floors.get(level.id), height: level.height, objects: held(level.id) })) } : {}) }
+      return { id: page.id, name: page.name, objects: held(page.id), ...(levels.length > 0 ? { levels: levels.map((level) => ({ id: level.id, name: level.name, floor: floors.get(level.id), height: level.height, ...(level.slab ? { slab: level.slab } : {}), ...(level.ceiling !== undefined ? { ceiling: level.ceiling } : {}), objects: held(level.id) })) } : {}) }
     }),
     components: componentsOf(doc).map((component) => ({ id: component.id, name: component.name, objects: held(component.id) })),
   }

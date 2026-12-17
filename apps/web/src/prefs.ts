@@ -45,6 +45,8 @@ export interface Prefs {
   snapToOtherLevels: boolean
   /** Show how far the one object selected stands from the walls around it, as dimensions to type into. */
   showClearances: boolean
+  /** Whether the 3D stands a dimension line beside the building, with the slabs, ceilings and voids of its levels, to change them there (`LevelLadder`): on by default (the owner's choice). */
+  showLevelHeights: boolean
   /** Put a room, with its name and area, in each space walls close as they are drawn (`roomsAfterEdit`). */
   autoRooms: boolean
   /** The performance monitor open (`PerfMonitor.tsx`), and what the app does measured meanwhile. */
@@ -159,6 +161,7 @@ const DEFAULTS: Prefs = {
   alignAcrossSheets: false,
   snapToOtherLevels: true,
   showClearances: true,
+  showLevelHeights: true,
   autoRooms: true,
   perfMonitor: false,
   editGroups: 'faded',

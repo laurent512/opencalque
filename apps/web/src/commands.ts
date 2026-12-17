@@ -348,6 +348,14 @@ const STATIC: Command[] = [
     checked: () => prefs().showClearances,
     run: () => setPrefs({ showClearances: !prefs().showClearances }),
   },
+  {
+    id: 'view.toggleLevelHeights',
+    title: msg('Show height ladder'),
+    category: 'View',
+    keywords: 'slab ceiling void floor to floor storey gauge 3d',
+    checked: () => prefs().showLevelHeights,
+    run: () => setPrefs({ showLevelHeights: !prefs().showLevelHeights }),
+  },
 
   { id: 'view.toggleSnapGrid', title: msg('Snap to grid'), category: 'View', checked: () => prefs().snapToGrid, run: () => setPrefs({ snapToGrid: !prefs().snapToGrid }) },
   {

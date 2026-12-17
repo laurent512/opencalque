@@ -1,7 +1,8 @@
-import { applyOps, depthPatch, dividerLength, floorMaterialOf, type Document, lengthOf, newId, type Node, type NodeOf, resolveColor, DEFAULT_INK, type Op, type Pattern, wallEndsOf, wallLength, turnToOps } from '@opencalque/core'
+import { applyOps, depthPatch, rootOf, dividerLength, floorMaterialOf, type Document, lengthOf, newId, type Node, type NodeOf, resolveColor, DEFAULT_INK, type Op, type Pattern, wallEndsOf, wallLength, turnToOps } from '@opencalque/core'
 import { Fragment, useState, type ReactNode } from 'react'
 import { Pipette, Link2, Undo2, SquareSplitHorizontal } from 'lucide-react'
-import { pickMaterialTool } from '../../actions'
+import { editLevelHeight, pickMaterialTool } from '../../actions'
+import { Tip } from '../../Tip'
 import { msg, t } from '../../i18n'
 import { registry } from '../../extensions'
 import { usePrefs } from '../../prefs'
@@ -16,7 +17,7 @@ import { showPanel } from '../../dock'
 import { WeightChoice } from '../../WeightChoice'
 import { DashPicker, Field, FieldPair, IconButton, OneOf, OpacitySlider, PercentField, PICTURE_LINE, PictureRow, ProportionLock, Section, YesNo } from '../../ui'
 import { formatAngle, formatLength, formatNumber } from '../../units'
-import { FLOOR, FONTS, GEOMETRY, LOOK, LOOK_SECTIONS, rowName, rowsOf, type FieldSpec, type Option } from './fields'
+import { FONTS, GEOMETRY, LOOK, LOOK_SECTIONS, rowName, rowsOf, type FieldSpec, type Option } from './fields'
 import { ListField } from './ListField'
 import { ObjectPicture } from './objectPicture'
 import { StackField } from './StackField'
@@ -119,11 +120,19 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
     const implied = field.implied && !mixed ? field.implied(node, doc) : undefined
     const same = implied !== undefined && nodes.every((n) => field.implied!(n, doc) === implied)
     const faint = same ? (field.length ? formatNumber(implied) : String(implied)) : undefined
+    // Following its level (Auto): the number it takes written as plainly as one typed, and said on
+    // hovering it; with a number of its own, a button after it to follow again (the owner's choice:
+    // nothing to read while it follows, the exception alone marked).
+    const automatic = !!field.auto && !mixed && nodes.every((n) => valueOf(field, n, doc) === undefined)
+    const auto = field.auto && !field.readOnly?.(node, doc) ? field.auto : undefined
+    const autoSaid = auto && <AutoSaid node={node} value={same ? implied : undefined} auto={auto} />
     return (
       <Field
         label={t(field.label)}
         placeholder={mixed || (implied !== undefined && !same) ? t('Mixed') : (faint ?? (field.empty && t(field.empty)))}
         note={field.note && t(field.note)}
+        tip={auto && automatic ? (close) => <AutoCard said={autoSaid} close={close} title={t('Auto')} more={t('Type a value, or hold Alt and drag sideways, to set one of its own.')} /> : undefined}
+        follows={!!auto && automatic && !!faint}
         from={same ? implied : field.empty && !mixed ? 0 : undefined}
         multiline={field.multiline}
         numeric={field.type === 'number'}
@@ -135,6 +144,7 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
         step={field.path === 'opacity' || field.path === 'bend' ? 0.01 : field.path.endsWith('strokeWidth') ? 0.1 : undefined}
         min={SIZES.test(field.path) || (field.length && field.path.startsWith('props.')) ? 0 : undefined}
         value={(value as string | number | undefined) ?? ''}
+        after={auto && !automatic && <FollowAgain said={autoSaid} put={() => commit(undefined)} />}
         onCommit={commit}
       />
     )
@@ -151,10 +161,10 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
     // A fill is a colour and a pattern: set together, and mixed when either differs.
     const both = (n: Node) => JSON.stringify([read(n, 'style.fill') ?? null, read(n, 'style.pattern') ?? null])
     const several = nodes.some((n) => both(n) !== both(node))
-    // Under a heading that says it is the fill (a room's Floor), the row has no name of its own, and the field takes its width.
+    // Under a heading that says it is the fill, the row has no name of its own, and the field takes its width.
     return (
       <div className="field fill-field">
-        {field.label !== field.section && field.section !== FLOOR && <span>{t(field.label)}</span>}
+        {field.label !== field.section && <span>{t(field.label)}</span>}
         <FillChoice
           key={node.id}
           fill={several ? undefined : (read(node, 'style.fill') as string | undefined)}
@@ -438,7 +448,8 @@ export interface SectionExtra {
  */
 export function Sections({ node, nodes = [node], fields, update, pick, extras = [] }: { node: Node; nodes?: Node[]; fields: FieldSpec[]; update: Update; pick?: boolean; extras?: SectionExtra[] }) {
   // A field that does not apply to every object selected is left out.
-  const shown = fields.filter((f) => !f.when || nodes.every(f.when))
+  const doc = useStore((s) => s.doc)
+  const shown = fields.filter((f) => !f.when || nodes.every((n) => f.when!(n, doc)))
   const titles = [...new Set(shown.map((f) => f.section ?? GEOMETRY))]
   let at = titles.includes(GEOMETRY) ? titles.indexOf(GEOMETRY) + 1 : 0
   // Each part that is not one of the fields' goes after the one before it in the list: after Geometry, or after a part of the fields it follows.
@@ -623,5 +634,50 @@ function AngleRow({ node }: { node: NodeOf<'wall'> | NodeOf<'line'> }) {
         </p>
       )}
     </>
+  )
+}
+
+/**
+ * What a number taken from its level when it has none of its own (`auto` of its field) follows,
+ * and a button to the level, to change it there (Properties with nothing selected, on that field).
+ */
+function AutoSaid({ node, value, auto }: { node: Node; value: number | undefined; auto: NonNullable<FieldSpec['auto']> }) {
+  const doc = useStore((s) => s.doc)
+  const level = rootOf(doc, node.parent)
+  const onLevel = level?.type === 'level' ? level : undefined
+  const words = { level: onLevel?.name ?? '', value: value === undefined ? '' : formatLength(value) }
+  const said = !onLevel ? auto.alone : auto.untied && !((onLevel[auto.field] ?? 0) > 0) ? auto.untied : auto.tied
+  return (
+    <>
+      <p>{t(said, words)}</p>
+      {onLevel && (
+        <button type="button" className="tip-action" data-go-level onClick={() => editLevelHeight(onLevel.id, auto.field)}>
+          {t(auto.go, words)}
+        </button>
+      )}
+    </>
+  )
+}
+
+/** The card of a number that follows its level, or of the button that makes it follow again. */
+function AutoCard({ title, said, more, close }: { title: string; said: ReactNode; more: string; close: () => void }) {
+  return (
+    // Going to the level closes it, once gone there (on the way back up: React runs the capture apart).
+    <div onClick={(e) => (e.target as HTMLElement).closest('[data-go-level]') && close()}>
+      <p className="tip-title">{title}</p>
+      {said}
+      <p className="tip-faint">{more}</p>
+    </div>
+  )
+}
+
+/** After a number of its own where it could follow its level: clicked, it follows it again. */
+function FollowAgain({ said, put }: { said: ReactNode; put: () => void }) {
+  return (
+    <Tip tip={(close) => <AutoCard title={t('Your own value')} said={said} more={t('Click to follow it again.')} close={close} />}>
+      <button type="button" className="follow-again" aria-label={t('Follow it again')} onClick={put}>
+        <Undo2 size={12} />
+      </button>
+    </Tip>
   )
 }

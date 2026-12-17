@@ -97,7 +97,10 @@ export function newLevelOps(doc: Document, on: string, label: (n: number) => str
   const at = under ? 0 : levels.findIndex((node) => node.id === below) + 1
   const stack = levelsOn(now, page.id)
   const numbered = levelNumbering(stack, under ? 0 : stack.findIndex((level) => level.id === below) + 1, label)
-  ops.push({ op: 'add_node', node: { type: 'level', id, parent: page.id, name: numbered.name, height: storeyHeight(now, below), order: ordersAt(levels, at, 1)[0] } as never })
+  // It stands on a slab as thick as the level it is built over, under rooms as high: a storey like it.
+  const like = now.nodes[below]?.type === 'level' ? (now.nodes[below] as NodeOf<'level'>) : undefined
+  const alike = { ...(like?.slab ? { slab: like.slab } : {}), ...(like?.ceiling !== undefined ? { ceiling: like.ceiling } : {}) }
+  ops.push({ op: 'add_node', node: { type: 'level', id, parent: page.id, name: numbered.name, height: storeyHeight(now, below), ...alike, order: ordersAt(levels, at, 1)[0] } as never })
   ops.push(...numbered.ops)
   if (walls) for (const wall of wallsIn(now, below)) ops.push(...cloneOps(now, wall.id, { x: 0, y: 0 }, id).ops)
   return { ops, id }

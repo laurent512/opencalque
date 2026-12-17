@@ -95,8 +95,11 @@ test('a level is added on a page, its plan shown with the one below faint, and g
   // How high it stands is in Properties, not in the Pages panel, and nothing else of how it is seen.
   const properties = page.locator('[data-panel="properties"]')
   await expect(properties.locator('.section h3')).toHaveText(['Level'])
-  await expect(properties.getByLabel('Level height')).toHaveValue('2700')
-  await expect(properties.getByText('From each floor to the floor above. Walls with no height of their own stand as high.')).toBeVisible()
+  await expect(properties.getByLabel('Total height')).toHaveText(/^2700\D/)
+  await expect(properties.getByLabel('Ceiling height')).toHaveValue('2700')
+  await expect(properties.getByLabel('Ceiling void')).toHaveValue('0')
+  await expect(properties.getByLabel(/^Slab/)).toHaveValue('0')
+  await expect(properties.getByText('Walls with no height of their own go up to the slab above.')).toBeVisible()
   await expect(level('Level 1').locator('input')).toHaveCount(0)
   await page.waitForTimeout(300)
   await pages(page).screenshot({ path: test.info().outputPath('pages-panel.png') })
@@ -256,6 +259,15 @@ test('a level is added on a page, its plan shown with the one below faint, and g
   await page.locator('.view-choice').click()
   let others = await otherLevels(settings3d)
   await expect(how3d(others, 'Level 1', 'No')).toHaveAttribute('aria-checked', 'true')
+  // Under Levels shown, all of them at once: solid, then none.
+  await expect(others.locator('.level-shown-head .faint-part')).toHaveText('Levels shown')
+  await others.getByRole('button', { name: 'Show all' }).click()
+  await expect(how3d(others, 'Level 1', 'Opaque')).toHaveAttribute('aria-checked', 'true')
+  // Clicked again, nothing to do: it stays so.
+  await others.getByRole('button', { name: 'Show all' }).click()
+  await expect(how3d(others, 'Level 1', 'Opaque')).toHaveAttribute('aria-checked', 'true')
+  await others.getByRole('button', { name: 'Hide all' }).click()
+  await expect(how3d(others, 'Level 1', 'No')).toHaveAttribute('aria-checked', 'true')
   await page.screenshot({ path: test.info().outputPath('3d-settings.png') })
   await how3d(others, 'Level 1', 'Opaque').click()
   await expect(how3d(others, 'Level 1', 'Opaque')).toHaveAttribute('aria-checked', 'true')
@@ -401,8 +413,8 @@ test('a level is added on a page, its plan shown with the one below faint, and g
   await canvas(page).click({ position: { x: 5, y: 5 } })
 
   // Level 0 made taller; a level over the highest, Level 1, with its walls, as high as it.
-  await properties.getByLabel('Level height').fill('3000')
-  await properties.getByLabel('Level height').press('Enter')
+  await properties.getByLabel('Ceiling height').fill('3000')
+  await properties.getByLabel('Ceiling height').press('Enter')
   await rowMenu(page, 'Page 1', 'Add a level on top')
   await expect(levelRows(page)).toHaveText([/Level 2/, /Level 1/, /Level 0/])
   doc = await saved(page)
@@ -415,7 +427,7 @@ test('a level is added on a page, its plan shown with the one below faint, and g
   await rowMenu(page, 'Page 1', 'Add a level under')
   await expect(levelRows(page)).toHaveText([/Level 2/, /Level 1/, /Level 0/, /Level -1/])
   await expect(level('Level -1')).toHaveClass(/selected/)
-  await expect(properties.getByLabel('Level height')).toHaveValue('3000')
+  await expect(properties.getByLabel('Total height')).toHaveText(/^3000\D/)
 })
 
 const upper = (id: string, order: string, a: [number, number], b: [number, number]) => ({ ...wall(id, order, a, b), parent: 'l1' })
@@ -1063,6 +1075,121 @@ test('the 3D follows a value of Properties as it is scrubbed, before it is let g
   await page.mouse.up()
   await page.keyboard.up('Alt')
   await expect(angle).not.toHaveValue('90')
+})
+
+test('the heights of a level, its ceiling, the void over it and the slab it stands on, are set in Properties and along the edge of the 3D', async ({ page }) => {
+  await recordSaves(page)
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house)
+  await page.locator('.rail-tab[title="Pages"]').click()
+  await expect(levelRows(page).filter({ hasText: 'Level 0' })).toHaveClass(/selected/)
+  const properties = page.locator('[data-panel="properties"]')
+  const set = async (label: string, value: string) => {
+    await properties.getByLabel(label).fill(value)
+    await properties.getByLabel(label).press('Enter')
+  }
+  // A lower ceiling, then a void over it: the total, worked out and never typed, the sum of the three.
+  // Written as text, never a box to type in.
+  await expect(properties.locator('.field.computed', { hasText: 'Total height' }).locator('input')).toHaveCount(0)
+  await set('Ceiling height', '2500')
+  await expect(properties.getByLabel('Total height')).toHaveText(/^2500\D/)
+  await set('Ceiling void', '200')
+  await expect(properties.getByLabel('Total height')).toHaveText(/^2700\D/)
+  await expect(properties.getByLabel('Ceiling height')).toHaveValue('2500')
+
+  // In 3D, beside the building, from the 3D settings: Level 1 on a slab of 25 cm, its own total, Level 0's as it was.
+  await page.keyboard.press('F3')
+  const view = page.locator('.stage-3d')
+  await expect(view.locator('.stage-loader')).toHaveCount(0, { timeout: 15000 })
+  // Shown by default; taken away and back from the 3D settings.
+  await expect(view.locator('.level-ladder')).toHaveCount(1)
+  const ladderRow = page.getByRole('dialog', { name: '3D settings' }).getByRole('menuitemcheckbox', { name: 'Show height ladder' })
+  await page.locator('.view-choice').click()
+  await expect(ladderRow).toHaveAttribute('aria-checked', 'true')
+  await ladderRow.click()
+  await expect(view.locator('.level-ladder')).toHaveCount(0)
+  await ladderRow.click()
+  await page.keyboard.press('Escape')
+  // A dimension line beside the building, each level's name and total over it, the highest first.
+  const gauge = view.locator('.level-ladder')
+  await expect(gauge.locator('svg line').first()).toBeAttached()
+  await expect(gauge.locator('.level-ladder-name')).toHaveText(['Level 1', 'Level 0'])
+  await expect(gauge.getByLabel('Void – Level 0')).toHaveValue('200')
+  await expect(gauge.getByLabel('Ceiling – Level 0')).toHaveValue('2500')
+  await gauge.getByLabel('Slab – Level 1').fill('250')
+  await gauge.getByLabel('Slab – Level 1').press('Enter')
+  await expect(properties.getByLabel('Total height')).toHaveText(/^2700\D/)
+  await expect(gauge.locator('.level-ladder-total').first()).toHaveText('2950 mm')
+  // Pointed at, it lays what it measures over the building: every stretch faintly, the one pointed at plainly.
+  await expect(gauge.locator('.level-ladder-zone')).toHaveCount(0)
+  await gauge.locator('.level-ladder-label', { has: page.getByLabel('Ceiling – Level 0') }).hover()
+  await expect(gauge.locator('.level-ladder-zone.strong.ceiling')).toHaveCount(1)
+  expect(await gauge.locator('.level-ladder-zone').count()).toBe(6)
+  await view.screenshot({ path: test.info().outputPath('level-heights.png') })
+  await page.mouse.move(5, 5)
+  await expect(gauge.locator('.level-ladder-zone')).toHaveCount(0)
+  // Its ceiling dragged with Alt: one step of undo.
+  const ceiling = gauge.getByLabel('Ceiling – Level 1')
+  const box = (await ceiling.boundingBox())!
+  await page.keyboard.down('Alt')
+  await page.mouse.move(box.x + 20, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 50, box.y + box.height / 2, { steps: 6 })
+  await page.mouse.up()
+  await page.keyboard.up('Alt')
+  await expect(ceiling).toHaveValue('3000')
+  await page.keyboard.press('Control+z')
+  await expect(ceiling).toHaveValue('2700')
+
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
+  const doc = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
+  expect(doc.version).toBe(18)
+  expect(doc.nodes.l0).toMatchObject({ height: 2700, ceiling: 2500 })
+  expect(doc.nodes.l1).toMatchObject({ height: 2700, slab: 250 })
+  expect(doc.nodes.l1.ceiling).toBeUndefined()
+})
+
+test('the 3D goes from one level to the next without drawing the building where it is not, while it is raised again', async ({ page }) => {
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house)
+  await page.keyboard.press('F3')
+  const view = page.locator('.stage-3d')
+  await expect(view.locator('.stage-loader')).toHaveCount(0, { timeout: 15000 })
+  await expect.poll(() => inked(page, '.stage-3d canvas'), { timeout: 15000 }).toBeGreaterThan(50)
+  await page.waitForTimeout(1000)
+  // Every picture drawn as it goes up a level and back, a small copy of each: none but the one it
+  // left and the one it came to (drawn from the new level before the building was raised for it,
+  // the building jumped by the height between the floors for as long as that took).
+  for (const key of ['PageUp', 'PageDown']) {
+    await page.evaluate(() => {
+      const w = window as any
+      w.shots = []
+      w.recording = true
+      const canvas = document.querySelector<HTMLCanvasElement>('.stage-3d > canvas')!
+      const step = () => {
+        if (!w.recording) return
+        const copy = document.createElement('canvas')
+        ;[copy.width, copy.height] = [160, Math.round((160 * canvas.height) / Math.max(1, canvas.width))]
+        copy.getContext('2d')!.drawImage(canvas, 0, 0, copy.width, copy.height)
+        const url = copy.toDataURL()
+        if (w.shots.at(-1) !== url) w.shots.push(url)
+        requestAnimationFrame(step)
+      }
+      requestAnimationFrame(step)
+    })
+    await page.keyboard.press(key)
+    await expect(view.locator('.stage-loader')).toHaveCount(0, { timeout: 15000 })
+    await page.waitForTimeout(1200)
+    const shots = await page.evaluate(() => {
+      const w = window as any
+      w.recording = false
+      return w.shots as string[]
+    })
+    expect(new Set(shots).size, key).toBeLessThanOrEqual(2)
+  }
 })
 
 test('the 3D of a plan with nothing that stands up says so in its middle, and its button goes back to draw walls', async ({ page }) => {

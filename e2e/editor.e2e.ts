@@ -171,6 +171,38 @@ test('keeps the icon of the tool in use white on its blue under the pointer', as
   await expect.poll(colour).toBe(resting)
 })
 
+test('shows a title in a card of the app, not of the browser, the button keeping its name, and gives it back once the pointer leaves', async ({ page }) => {
+  await startWith(page)
+  await openEditor(page)
+  const title = (await page.locator('.toolbar .icon-button[title]').first().getAttribute('title'))!
+  const tool = page.locator(`.toolbar .icon-button[aria-label="${title}"]`)
+  const card = page.locator('.tip-card.tip-plain')
+  await expect(card).toBeHidden()
+  await tool.hover()
+  // Taken off the button meanwhile, so the browser shows nothing of its own.
+  await expect(tool).not.toHaveAttribute('title', /./)
+  await expect(card).toBeVisible()
+  await expect(card).toHaveText(title)
+  await expect(tool).toHaveAccessibleName(title)
+  const box = (await tool.boundingBox())!
+  // Under it, or over it where there is no room under (the toolbar lies at the bottom), centred on it.
+  const at = (await card.boundingBox())!
+  expect(at.y >= box.y + box.height || at.y + at.height <= box.y).toBe(true)
+  expect(Math.abs(at.x + at.width / 2 - (box.x + box.width / 2))).toBeLessThan(2)
+  await page.mouse.move(box.x + box.width / 2, box.y + 400)
+  await expect(card).toBeHidden()
+  await expect(tool).toHaveAttribute('title', title)
+  // Pressed, it says nothing more until the pointer leaves it.
+  await tool.hover()
+  await expect(card).toBeVisible()
+  await page.mouse.down()
+  await expect(card).toBeHidden()
+  await page.mouse.up()
+  await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2)
+  await page.waitForTimeout(800)
+  await expect(card).toBeHidden()
+})
+
 test('exports what is selected from its right-click menu: papers as their sheets in a PDF, anything else alone in a picture', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)
@@ -2226,14 +2258,14 @@ test('keeps every row of a dimension style on one line in the narrow side panel,
   // What is left to each dimension is said in a few words, cut if need be and shown whole under the pointer.
   const left = text.locator('em').first()
   await left.hover()
-  if (await left.evaluate((element) => element.scrollWidth > element.clientWidth + 1)) await expect(left).toHaveAttribute('title', 'each dimension its own')
+  if (await left.evaluate((element) => element.scrollWidth > element.clientWidth + 1)) await expect(page.locator('.tip-card.tip-plain')).toHaveText('each dimension its own')
 })
 
 test('shows the panels of a group as icons in a rail, the name of the one in front above it once, one alone under its name, and reorders them by dragging', async ({ page }) => {
   await startWith(page)
   await openEditor(page)
   const rail = page.locator('.dv-tabs-container-vertical', { has: page.locator('.rail-tab[title="Colours"]') })
-  expect(await rail.locator('.rail-tab').evaluateAll((icons) => icons.map((icon) => icon.getAttribute('title')))).toEqual(['Layers', 'Pages', 'Components', 'Colours', 'Materials', 'Dimension styles'])
+  expect(await rail.locator('.rail-tab').evaluateAll((icons) => icons.map((icon) => (icon.getAttribute('title') ?? icon.getAttribute('data-tip'))))).toEqual(['Layers', 'Pages', 'Components', 'Colours', 'Materials', 'Dimension styles'])
   // Structure is alone in its group: no rail, its name in the row at the top; no cross on any panel, a right-click on its name closes it.
   const structure = page.locator('.dv-groupview', { has: page.locator('[data-panel="objects"]') })
   await expect(structure.locator('.dv-groupview-header-vertical')).toHaveCount(0)
@@ -2267,7 +2299,7 @@ test('shows the panels of a group as icons in a rail, the name of the one in fro
   await page.mouse.move(x, b.y + b.height - 3, { steps: 4 })
   await expect(marks).toHaveCount(1)
   await page.mouse.up()
-  expect(await icons.evaluateAll((all) => all.map((icon) => icon.getAttribute('title')))).toEqual(['Pages', 'Layers', 'Components', 'Colours', 'Materials', 'Dimension styles'])
+  expect(await icons.evaluateAll((all) => all.map((icon) => (icon.getAttribute('title') ?? icon.getAttribute('data-tip'))))).toEqual(['Pages', 'Layers', 'Components', 'Colours', 'Materials', 'Dimension styles'])
 
   // Dragged by its name into the rail, Structure joins it; the rail's last icon dragged out stands alone under its name.
   const name = (await structure.locator('.dv-tab').boundingBox())!

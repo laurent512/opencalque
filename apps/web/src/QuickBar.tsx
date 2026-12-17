@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Minus, Spline } from 'lucide-react'
-import { DEFAULT_INK, PAPER_SERIES, resolveColor, type PaperSeries } from '@opencalque/core'
+import { DEFAULT_INK, PAPER_SERIES, resolveColor, slabThickness, type PaperSeries } from '@opencalque/core'
 import { drawing } from './canvas/drawing'
 import { filletReach } from './canvas/gestures/fit'
 import { AREA_HATCH } from './canvas/shapes'
@@ -192,10 +192,15 @@ function DrawStroke({ color, width, dash, layerInk, doc }: { color: string | nul
   )
 }
 
-/** A size the slab tool draws the next slabs with, in the unit of the drawing: their thickness (`least` 1 mm), or the height of their top (any). */
-function SlabSize({ which, label, title, least }: { which: 'slabThickness' | 'slabHeight'; label: string; title?: string; least?: number }) {
+/**
+ * A size the slab tool draws the next slabs with, in the unit of the drawing: their thickness (`least`
+ * 1 mm), or the height of their top (any). A thickness left empty is the slab of their level, written
+ * faint (`implied`), which they follow as it changes.
+ */
+function SlabSize({ which, label, title, least, implied }: { which: 'slabThickness' | 'slabHeight'; label: string; title?: string; least?: number; implied?: number }) {
   const value = useStore((s) => s[which])
   const set = (text: string) => {
+    if (implied !== undefined && text.trim() === '') return useStore.setState({ [which]: null })
     const mm = parseLength(text)
     if (mm !== null && Number.isFinite(mm) && (least === undefined || mm >= least)) useStore.setState({ [which]: mm })
   }
@@ -204,9 +209,10 @@ function SlabSize({ which, label, title, least }: { which: 'slabThickness' | 'sl
       <span>{label}</span>
       <input
         inputMode="decimal"
-        defaultValue={formatNumber(value)}
-        key={value}
-        {...scrub(() => value, (mm) => useStore.setState({ [which]: mm }), 10, least ?? -Infinity)}
+        defaultValue={value === null ? '' : formatNumber(value)}
+        placeholder={implied !== undefined ? formatNumber(implied) : undefined}
+        key={String(value)}
+        {...scrub(() => value ?? implied ?? 0, (mm) => useStore.setState({ [which]: mm }), 10, least ?? -Infinity)}
         onBlur={(e) => set(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       />
@@ -230,6 +236,8 @@ export function QuickBar() {
   // The colour of the layer drawn on, which lines take unless given another: shown as it is, not as black.
   const layerInk = useStore((s) => resolveColor(s.doc, s.doc.layers[s.activeLayer]?.color) ?? DEFAULT_INK)
   const wallThickness = useStore((s) => s.wallThickness)
+  // How thick a slab of no thickness of its own is where it is drawn: its level's slab, else 20 cm.
+  const tiedSlab = useStore((s) => slabThickness(s.doc, { parent: s.scope }))
   const wallJustify = useStore((s) => s.wallJustify)
   const paperScale = useStore((s) => s.paperScale)
   const paperSeries = usePrefs((p) => p.paperSeries)
@@ -294,8 +302,8 @@ export function QuickBar() {
             <em>{unitSuffix()}</em>
           </label>
         )}
-        {tool === 'slab' && <SlabSize which="slabThickness" label={t('Thickness')} least={1} />}
-        {tool === 'slab' && <SlabSize which="slabHeight" label={t('Height')} title={t('How high the top of the next slabs is over the floor; 0 lays them under it')} />}
+        {tool === 'slab' && <SlabSize which="slabThickness" label={t('Thickness')} least={1} implied={tiedSlab} title={t('Left empty, as thick as the slab of the level')} />}
+        {tool === 'slab' && <SlabSize which="slabHeight" label={t('Z')} title={t('How high the top of the next slabs is over the floor; 0 lays them under it')} />}
         {tool === 'wall' && (
           <JustifyPicker
             value={wallJustify}

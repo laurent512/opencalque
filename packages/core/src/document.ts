@@ -109,19 +109,71 @@ export function levelsOn(doc: Document, pageId: string): NodeOf<'level'>[] {
 
 /**
  * How high the floor of each level of a page is, in mm, by level id: the lowest at 0, and each next
- * one at the top of the one under it (`height`). There is no ground apart from the levels (the owner's
- * choice, after a height above the ground on the lowest, which read as the height of an empty space):
- * a basement, or the crawl space under a raised floor, is a level of its own.
+ * one over the one under it by that one's `height` (to the underside of its slab) and its own `slab`
+ * (the owner's choice: a level is stacked from what is measured, its ceiling, the void over it and the
+ * slab above, so that a slab never eats into the rooms under it). There is no ground apart from the
+ * levels (the owner's choice, after a height above the ground on the lowest, which read as the height
+ * of an empty space): a basement, or the crawl space under a raised floor, is a level of its own, and
+ * the slab of the lowest is under the ground.
  */
 export function levelFloors(doc: Document, pageId: string): Map<string, number> {
   const floors = new Map<string, number>()
   const levels = levelsOn(doc, pageId)
   let at = 0
-  for (const level of levels) {
+  for (const [i, level] of levels.entries()) {
+    if (i > 0) at += levels[i - 1].height + (level.slab ?? 0)
     floors.set(level.id, at)
-    at += level.height
   }
   return floors
+}
+
+/** The level over `level` on its page, if any. */
+export function levelAbove(doc: Document, level: NodeOf<'level'>): NodeOf<'level'> | undefined {
+  if (level.parent === null) return undefined
+  const levels = levelsOn(doc, level.parent)
+  const i = levels.findIndex((one) => one.id === level.id)
+  return i >= 0 ? levels[i + 1] : undefined
+}
+
+/** From a level's floor to the floor of the level above, in mm: its `height` and the slab above; its `height` alone at the top. */
+export function floorToFloor(doc: Document, level: NodeOf<'level'>): number {
+  return level.height + (levelAbove(doc, level)?.slab ?? 0)
+}
+
+/** How high the ceilings of a level's rooms are, in mm: its `ceiling`, never over the slab above, else up to that slab. */
+/**
+ * A level's three heights added up, the void over its ceiling, its ceiling height and the slab it
+ * stands on: from the underside of its slab to the underside of the slab above, what Properties and
+ * the 3D's gauge show as its total (never typed). Floor to floor counts the slab above instead (`floorToFloor`).
+ */
+export const levelTotal = (level: { height: number; slab?: number }): number => (level.slab ?? 0) + level.height
+
+export const levelCeiling = (level: NodeOf<'level'>): number => Math.min(level.ceiling ?? level.height, level.height)
+
+/** What is over a room: the slab above it, a false ceiling under that slab, or the sky. */
+export type CeilingKind = 'slab' | 'lowered' | 'open'
+
+/**
+ * What is over `room` (`CeilingKind`): the sky when it is open; else its own choice, `ceiling`
+ * 'slab' or a height of its own; else its level's, a false ceiling when the level's ceilings are
+ * under its slab, else the slab (and on a plan of no level, the walls' tops).
+ */
+export function ceilingKind(doc: Document, room: NodeOf<'room'>): CeilingKind {
+  if (room.open) return 'open'
+  if (room.ceiling === 'slab') return 'slab'
+  if (typeof room.ceiling === 'number') return 'lowered'
+  const level = rootOf(doc, room.parent)
+  return level?.type === 'level' && levelCeiling(level) < level.height ? 'lowered' : 'slab'
+}
+
+/** How thick a slab is when neither it nor its level says: 20 cm. */
+export const DEFAULT_SLAB_THICKNESS = 200
+
+/** How thick a slab is, in mm: its own `thickness`, else its level's `slab`, else `DEFAULT_SLAB_THICKNESS`. */
+export function slabThickness(doc: Document, slab: { thickness?: number; parent: string | null }): number {
+  if (slab.thickness !== undefined) return slab.thickness
+  const root = rootOf(doc, slab.parent)
+  return root?.type === 'level' && root.slab ? root.slab : DEFAULT_SLAB_THICKNESS
 }
 
 /** How high the floor of a plan is over the floor of the lowest level of its page, in mm: its level's, or 0. */
@@ -346,6 +398,14 @@ export function withoutAssets(doc: Document): Document {
 export const deskDrewChair = (node: { type?: unknown; kind?: unknown; props?: unknown }): boolean =>
   node.type === 'parametric' && node.kind === 'arch.desk' && !(typeof node.props === 'object' && node.props !== null && (node.props as Record<string, unknown>).chair === false)
 
+/**
+ * What only format 18 (2.23) reads: a slab, or the heights a level is stacked by (a slab under it,
+ * which raises the levels over it, a ceiling) or a room's own ceiling. Read by 2.22, the levels
+ * would stand too low.
+ */
+const heightsOf18 = (n: Node): boolean =>
+  n.type === 'slab' || (n.type === 'level' && ((n.slab ?? 0) > 0 || n.ceiling !== undefined)) || (n.type === 'room' && n.ceiling !== undefined)
+
 /** Assets no image (nor the kept picture of a viewpoint) refers to any more are left out, so deleting a picture shrinks the file. */
 export function serializeDocument(doc: Document): string {
   // The pictures patterns are made of, in the style of what is drawn and in materials.
@@ -357,12 +417,12 @@ export function serializeDocument(doc: Document): string {
   const assets = Object.fromEntries(Object.entries(doc.assets ?? {}).filter(([id]) => used.has(id)))
   const { assets: _, ...rest } = doc
   // A drawing says the oldest version that knows all it holds, so that older versions of the app
-  // still open it: 18 with a slab (2.23), 17 with a level (2.21), 16 with a plan view (2.19), 15 with a mosaic or a cropped picture (2.18), 14 with a base unit holding a sink, a hob, a dishwasher or nothing under its worktop (2.13), 13 with a dimension written as DIN 1356-1 has it (2.12), 12 with a sun's shade shorter than a quarter of the real sun's (2.10), 11 with a tag (an instance of an object, 2.9), 10 with a material of id "default", which an older one would give the walls of none (2.5), 9 with a pattern of a picture (2.5), which an older one would drop on saving, 8 with a sun (2.4), 7 with a spline pulled by its points (2.3), 6 with a viewpoint or an elevation (2.2; from 1.9 to 2.1 an elevation was the
+  // still open it: 18 with a slab, or a level stacked by its slab or ceiling, or a room of its own ceiling (2.23), 17 with a level (2.21), 16 with a plan view (2.19), 15 with a mosaic or a cropped picture (2.18), 14 with a base unit holding a sink, a hob, a dishwasher or nothing under its worktop (2.13), 13 with a dimension written as DIN 1356-1 has it (2.12), 12 with a sun's shade shorter than a quarter of the real sun's (2.10), 11 with a tag (an instance of an object, 2.9), 10 with a material of id "default", which an older one would give the walls of none (2.5), 9 with a pattern of a picture (2.5), which an older one would drop on saving, 8 with a sun (2.4), 7 with a spline pulled by its points (2.3), 6 with a viewpoint or an elevation (2.2; from 1.9 to 2.1 an elevation was the
   // view of a line of its own, which they would misread), 5 with a desk that an older version would
   // draw with an office chair (1.12), 4 with a link (1.10), else 2 (1.2).
   const nodes = Object.values(doc.nodes)
   const din = nodes.some((n) => (n.type === 'dimension' || n.type === 'radialDimension' || n.type === 'angleDimension' || n.type === 'autodimensions') && n.unit === 'din') || Object.values(doc.dimensionStyles ?? {}).some((style) => style.unit === 'din')
-  const needed = nodes.some((n) => n.type === 'slab') ? 18 : nodes.some((n) => n.type === 'level') ? 17 : nodes.some((n) => n.type === 'planview') ? 16 : nodes.some((n) => n.type === 'mosaic' || (n.type === 'image' && n.crop !== undefined)) ? 15 : nodes.some(baseUnitOf14) ? 14 : din ? 13 : nodes.some((n) => n.type === 'sun' && n.reach !== undefined && n.reach < 0.25) ? 12 : nodes.some((n) => (n.type === 'instance' && n.of !== undefined) || n.type === 'radialDimension' || n.type === 'angleDimension' || n.type === 'construction') ? 11 : doc.materials?.default ? 10 : pictured.length > 0 ? 9 : nodes.some((n) => n.type === 'sun') ? 8 : nodes.some((n) => n.type === 'polyline' && n.smooth === 'spline') ? 7 : nodes.some((n) => n.type === 'camera' || n.type === 'elevation') ? 6 : nodes.some(deskDrewChair) ? 5 : nodes.some((n) => n.type === 'link') ? 4 : 2
+  const needed = nodes.some(heightsOf18) ? 18 : nodes.some((n) => n.type === 'level') ? 17 : nodes.some((n) => n.type === 'planview') ? 16 : nodes.some((n) => n.type === 'mosaic' || (n.type === 'image' && n.crop !== undefined)) ? 15 : nodes.some(baseUnitOf14) ? 14 : din ? 13 : nodes.some((n) => n.type === 'sun' && n.reach !== undefined && n.reach < 0.25) ? 12 : nodes.some((n) => (n.type === 'instance' && n.of !== undefined) || n.type === 'radialDimension' || n.type === 'angleDimension' || n.type === 'construction') ? 11 : doc.materials?.default ? 10 : pictured.length > 0 ? 9 : nodes.some((n) => n.type === 'sun') ? 8 : nodes.some((n) => n.type === 'polyline' && n.smooth === 'spline') ? 7 : nodes.some((n) => n.type === 'camera' || n.type === 'elevation') ? 6 : nodes.some(deskDrewChair) ? 5 : nodes.some((n) => n.type === 'link') ? 4 : 2
   const version = Math.min(doc.version, needed)
   return JSON.stringify(used.size > 0 ? { ...rest, version, assets } : { ...rest, version }, null, 2) + '\n'
 }

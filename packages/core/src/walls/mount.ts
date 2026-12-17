@@ -1,4 +1,4 @@
-import { leavesOf, pageOf, rootOf } from '../document'
+import { leavesOf, levelCeiling, pageOf, rootOf } from '../document'
 import { add, applyTransform, inverseTransform, perp, scale, sub, unionBounds, type Bounds, type Vec2 } from '../geometry'
 import { primitiveBounds } from '../primitives'
 import { alignCandidates, alignMove, type AlignCandidate, type Alignable, type SkipCandidate } from '../snap'
@@ -73,8 +73,11 @@ export function heightOf(doc: Document, wall: Wall): number {
 }
 
 /**
- * How high walls stand on the plan of `id` when they give no height of their own: as high as its
- * level, else its page's `wallHeight`, else `DEFAULT_WALL_HEIGHT`.
+ * How high walls stand on the plan of `id` when they give no height of their own: on a level, from
+ * its floor to the underside of the slab above, its `height` (the owner's choice, December 2026:
+ * through the slab, their height matched nothing the level showed, and they stood in the slab in
+ * 3D; the level's own floor now fills the facade between storeys); else its page's `wallHeight`,
+ * else `DEFAULT_WALL_HEIGHT`.
  */
 export function planWallHeight(doc: Document, id: string | null): number {
   const root = rootOf(doc, id)
@@ -86,14 +89,16 @@ export function planWallHeight(doc: Document, id: string | null): number {
 /**
  * How tall an object is where it stands when its kind works it out (`heightIn`: a wall cabinet up
  * to the ceiling, a tall unit of sections), given how high the top of the wall it is against is
- * over its underside, or of its page's walls when it is against none. Never less than 1 mm. Null
+ * over its underside, or of its page's walls when it is against none, and never over the ceiling of
+ * its level (`levelCeiling`): walls go on up to the slab above. Never less than 1 mm. Null
  * when its own `height` stands.
  */
 export function heightInPlace(doc: Document, node: Node, registry: Registry): number | null {
   const kind = node.type === 'parametric' ? registry.parametric.get(node.kind) : undefined
   if (!kind?.heightIn || node.type !== 'parametric') return null
   const on = mountedOn(doc, node, registry)
-  const top = on ? heightOf(doc, on.wall) : planWallHeight(doc, node.parent)
+  const level = rootOf(doc, node.parent)
+  const top = Math.min(on ? heightOf(doc, on.wall) : planWallHeight(doc, node.parent), level?.type === 'level' ? levelCeiling(level) : Infinity)
   let tall: number | null = null
   try {
     tall = kind.heightIn(registry.resolveProps(kind, node.props), Math.max(1, top - (heightAboveFloor(node, registry) ?? 0)))

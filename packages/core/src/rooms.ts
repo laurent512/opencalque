@@ -1,6 +1,6 @@
 import { count, span } from './perf'
 import ClipperLib from 'clipper-lib'
-import { holdersChanged, leavesOf, rootOf } from './document'
+import { holdersChanged, leavesOf, levelsOn, rootOf } from './document'
 import { boundsOfPoints, distToSegment, pointInPolygon, type Bounds, type Vec2 } from './geometry'
 import { footprintOf } from './derive/footprint'
 import { derivedChecked } from './derive/shared'
@@ -133,7 +133,7 @@ const FLOOR_REACH = 10
  * outline apiece, a little past their outer faces (`FLOOR_REACH`); none for a plan with no walls. A
  * 3D view lays a level's plan on it (#99): over a rectangle round the building, it was a board.
  */
-export function floorOutlines(doc: Document, rootId: string): Vec2[][] {
+export function floorOutlines(doc: Document, rootId: string, reach = FLOOR_REACH): Vec2[][] {
   const walls = leavesOf(doc, rootId).filter((n): n is NodeOf<'wall'> => n.type === 'wall' && n.thickness >= THIN)
   const outlines = walls
     .map((wall) => toPath(wallOutline(wall, doc)))
@@ -154,7 +154,70 @@ export function floorOutlines(doc: Document, rootId: string): Vec2[][] {
   // The outer outline of each piece alone (its rooms are its floor, not holes in it), shrunk back to
   // sharp corners, then out past the faces.
   const outer = tree.Childs().filter((child) => !child.IsHole()).map((child) => child.Contour())
-  return grown(grown(outer, -GAP / 2, ClipperLib.EndType.etClosedPolygon), FLOOR_REACH, ClipperLib.EndType.etClosedPolygon).map(fromPath)
+  const sharp = grown(outer, -GAP / 2, ClipperLib.EndType.etClosedPolygon)
+  return (reach > 0 ? grown(sharp, reach, ClipperLib.EndType.etClosedPolygon) : sharp).map(fromPath)
+}
+
+/** A level's floor, by the spaces of its plan, which stay the same objects while its walls do (`roomRegions`). */
+const keptFloors = new WeakMap<Region[], Vec2[][]>()
+
+/** The most slabs drawn and rooms open below taken out of a level's own floor: past them, the rest are not. */
+const MOST_FLOOR_CUTS = 500
+
+/**
+ * The floor slab a level makes by itself, as thick as its `slab` (none when it has none): under
+ * its walls and every space they close, out to their outer faces; but where a slab drawn on the
+ * level lies (it is the floor there, terraces, balconies, a floor of another thickness or
+ * material) and over each room of the level under it open to the sky (a courtyard is open all
+ * the way up). Each piece an outline and its holes. Worked out each time it is drawn, never stored.
+ */
+export function levelFloor(doc: Document, levelId: string): { outline: Vec2[]; holes: Vec2[][] }[] {
+  const level = doc.nodes[levelId]
+  if (level?.type !== 'level' || !((level.slab ?? 0) > 0)) return []
+  return span('rooms: the floor of a level', () => {
+    const regions = roomRegions(doc, levelId)
+    let floor = keptFloors.get(regions)
+    if (!floor) {
+      floor = floorOutlines(doc, levelId, 0)
+      if (regions.length > 0) keptFloors.set(regions, floor)
+    }
+    if (floor.length === 0) return []
+    const cuts = [...leavesOf(doc, levelId).flatMap((leaf) => (leaf.type === 'slab' && leaf.points.length >= 3 ? [leaf.points] : [])), ...openBelow(doc, levelId)].slice(0, MOST_FLOOR_CUTS)
+    const oriented = (path: Path) => (ClipperLib.Clipper.Orientation(path) ? path : path.reverse())
+    const clipper = new ClipperLib.Clipper()
+    clipper.AddPaths(floor.map(toPath).filter((path) => path.length > 2).map(oriented), ClipperLib.PolyType.ptSubject, true)
+    clipper.AddPaths(cuts.map(toPath).filter((path) => path.length > 2).map(oriented), ClipperLib.PolyType.ptClip, true)
+    const tree = new ClipperLib.PolyTree()
+    clipper.Execute(ClipperLib.ClipType.ctDifference, tree, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero)
+    const pieces: { outline: Vec2[]; holes: Vec2[][] }[] = []
+    const visit = (node: ClipperLib.PolyNode) => {
+      for (const child of node.Childs()) {
+        if (!child.IsHole()) pieces.push({ outline: fromPath(child.Contour()), holes: child.Childs().map((hole) => fromPath(hole.Contour())) })
+        visit(child)
+      }
+    }
+    visit(tree)
+    return pieces.filter((piece) => piece.outline.length >= 3)
+  })
+}
+
+/**
+ * The floors of the rooms of the level under `levelId` that are open to the sky (`open`): no slab
+ * is over them, neither the level's own floor nor one drawn there.
+ */
+export function openBelow(doc: Document, levelId: string): Vec2[][] {
+  const level = doc.nodes[levelId]
+  if (level?.type !== 'level' || !level.parent) return []
+  const levels = levelsOn(doc, level.parent)
+  const under = levels[levels.findIndex((one) => one.id === levelId) - 1]
+  if (!under) return []
+  const open: Vec2[][] = []
+  for (const leaf of leavesOf(doc, under.id)) {
+    if (leaf.type !== 'room' || !leaf.open) continue
+    const region = roomAt(doc, leaf.parent, leaf)
+    if (region && !open.includes(region.outline)) open.push(region.outline)
+  }
+  return open.slice(0, MOST_FLOOR_CUTS)
 }
 
 /** The spaces last found on each page or component, with what they were found from (`roomRegions`). */

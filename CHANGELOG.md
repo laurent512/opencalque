@@ -10,6 +10,11 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Slabs: the Slab tool, beside Column, draws a floor by its corners, or under a room double-clicked, out to its walls, as thick as you like and at any height; it shows on the plan as a thin outline filled with its material where no room covers it, cut in its material in sections, as a band in elevations and as a solid in 3D, so that floors read between levels. A drawing with a slab opens only in this version or later.
 - Drag anything on the plan onto a page in the Pages panel: let go on the page and it goes there at the same place; hold a moment and that page opens with it under the pointer, to put it down where you want.
 - A plan view can be put on a sheet of its own, still showing its plan, and Plan on page in its Properties changes which plan it shows.
+- A level has a slab under its floor, a ceiling height and a void over the ceiling, set in Properties, with their sum, its total height: its walls go up to the slab above, and its slabs and rooms' ceilings follow it unless they say otherwise.
+- A room may have a ceiling height of its own (a lowered ceiling), drawn in 3D, and the Problems panel says when it is over the slab above.
+- In 3D, a height ladder (Show height ladder in the 3D settings, on by default) stands a dimension line beside the building, each level's slab, ceiling and void with its number, typed or dragged with Alt there, and what each measures laid over the building as it is pointed at.
+- A level with a slab thickness makes its own floor slab, under its walls and the rooms they close, seen in 3D and cut in sections; a slab drawn on the level takes its place where it lies (a terrace, a balcony, another material).
+- A room open to the sky leaves no slab over it on the level above, the level's own or one drawn: a courtyard is open all the way up.
 
 ### Improved
 - While a slab or a polyline is drawn, its next corner lines up with its first corner (and its latest ones) as soon as the pointer comes upright or level with it, so a rectangle closes square without Shift.
@@ -18,12 +23,20 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - The 2D / 3D switch shows the level you are on alone in 3D: the levels above and below are hidden until Display options › Visibility of other levels shows them. A building whose 3D was left showing the levels under the one shown opens this way too.
 - The wall tool's help in Properties is one short line, and its saved settings are called Presets, with a plain explanation, instead of "Saved".
 - Send to page is one window for everything, views included (right-click, Edit menu, Ctrl+Shift+M): choose the page, each shown with its picture, and tick Keep the original to copy rather than move. The views' Move to page is gone.
+- Visibility of other levels has Show all and Hide all over its levels, in 2D and in 3D, under the title Levels shown.
+- Values worked out rather than typed (an area, a perimeter, a level's total height) are written as text after "=", no longer in a box like a field, and an area and a perimeter have a section of their own, Measurements, last in Properties.
+- A slab's thickness, a room's ceiling height and a wall's height follow their level until given a value of their own: the value they take is shown with "(auto)" after it, and resting on it says what they follow and goes to the level to change it. A value of their own is marked by ↺ after it, which makes them follow again.
+- Every tooltip is now the app's own, one look for all of them, in place of the browser's.
+- A room's Floor section is now Finishes: its floor's material, then what is over it, Under the slab, a False ceiling with its height (its level's unless given one), or Open to the sky.
+- A slab's height over the floor is called Z, as a placed object's is, in Properties and in the slab tool's bar, so it is not taken for its thickness.
 
 ### Fixed
 - A new level is named by the storey it stands on: one added over Level 0 under Levels 1 and 2 is Level 1, and those over it become Levels 2 and 3, instead of taking the first free number wherever it went. Levels you named yourself keep their names.
 - A socket, a switch or a wall light goes on the free end of a wall, as on a pier drawn the short way, where it jumped to one side or the other; it follows that end when the wall is changed.
 - Objects moved to another page are the same objects: their tags, the links between them and the tables listing them still find them.
 - A plan view copied keeps the notes and dimensions written in it.
+- Going up or down a level in 3D no longer shows the building jump for a moment before it settles.
+- The arrow of the lists for a wall's ends, in Properties, was drawn much larger than the others.
 
 ## 2.22.0 — 2026-12-16
 

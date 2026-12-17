@@ -15,6 +15,7 @@ import { Carried, useWalking, WalkEdge, WalkingBar } from './walking'
 import { useSeen, type Look } from './seen'
 import { duskOf } from './wishes'
 import { NavBar, useDrag } from './NavBar'
+import { LevelLadder } from './LevelLadder'
 
 /*
  * The plan shown seen in 3D, in place of the plan (#99; `actions/stage3d.ts`): the whole of the
@@ -80,14 +81,23 @@ export function Stage3D({ active }: { active: boolean }) {
   // How the page's levels are shown (the 3D settings): which, how far apart, their plans laid or not.
   const looks = useStore((s) => s.looks)
   const look = useMemo(() => lookOf(doc, looks, page?.id), [doc, looks, page?.id])
-  const camera = useMemo(() => stageCamera(doc, level, eye3, look), [doc, level, eye3, look])
+  // The eye on the level shown, which the building is raised for (`useSeen`).
+  const target = useMemo(() => stageCamera(doc, level, eye3, look), [doc, level, eye3, look])
   const drawnAs = usePrefs((s) => s.perspective.look) as Look
   // The hour it is drawn at, as the 3D views on the plan are: by day, or lit by its lamps in the evening or at night.
   const dusk = usePrefs((s) => duskOf(s.perspective.light))
+  // How the levels are stacked, as a dimension line beside the building, to change there (3D settings › Show height ladder).
+  const gauge = usePrefs((s) => s.showLevelHeights)
   // All the plan holds, as the plan shows it, raised once however it is turned, with every level:
   // those left out are not drawn, and are drawn again at once, the building not raised again.
   const [raising, setRaising] = useState(false)
-  const seen = useSeen(camera, active, true, setRaising)
+  const seen = useSeen(target, active, true, setRaising)
+  // The eye it is drawn from, on the level the building it has was raised for: until the building is
+  // raised again for another level shown, the same eye stood on that one's floor, so that what it
+  // draws meanwhile stays where it was (drawn from the new level, it jumped by the height between
+  // their floors for as long as the raising took: the owner saw it flicker going up a level).
+  const drawnLevel = seen && seen.root !== level && doc.nodes[seen.root]?.type === 'level' ? seen.root : level
+  const camera = useMemo(() => (drawnLevel === level ? target : stageCamera(doc, drawnLevel, eye3, look)), [target, drawnLevel, doc, eye3, look])
   // What it shows of each level, as the 3D views on the plan read it from their Visibility modifiers
   // (`storeysIn3d`): those left out, seen through, showing some of what they hold or open above are
   // not drawn, or drawn otherwise, the building not raised again. The same text while what is drawn is.
@@ -98,7 +108,7 @@ export function Stage3D({ active }: { active: boolean }) {
   const fades = useMemo(() => drawn?.fades ?? new Map<Solid, number>(), [drawn])
   const spread = levelsShown(camera).spread
   // The ground under the lowest level it shows, not under the level shown: a level shown under it stands on it.
-  const groundAt = useMemo(() => (seen ? groundOf(seen.doc, level, seen.storeys, spread, (solid) => !hidden.has(solid)) : 0), [seen, level, spread, hidden])
+  const groundAt = useMemo(() => (seen ? groundOf(seen.doc, drawnLevel, seen.storeys, spread, (solid) => !hidden.has(solid)) : 0), [seen, drawnLevel, spread, hidden])
   /** What it shows of what it raised. */
   const solids = useMemo(() => (seen ? (hidden.size === 0 ? seen.solids : seen.solids.filter((solid) => !hidden.has(solid))) : null), [seen?.solids, hidden])
   const holder = useRef<HTMLDivElement>(null)
@@ -422,6 +432,7 @@ export function Stage3D({ active }: { active: boolean }) {
           className="stage-nav"
         />
       )}
+      {active && gauge && !loading && !walk.walking && page && hits.length > 0 && <LevelLadder doc={doc} page={page.id} current={drawnLevel} spread={spread} box={shows} camera={camera} width={size.width} height={size.height} />}
       <WalkEdge edge={walk.edge} />
       {walk.carried && <Carried carried={walk.carried} width={size.width} height={size.height} />}
     </div>
