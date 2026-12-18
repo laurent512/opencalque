@@ -2817,6 +2817,47 @@ test('the AI preferences of the web app hold the assistant, and no door for agen
   await expect(page.getByLabel('Let agents on this computer work on the open drawing')).toHaveCount(0)
 })
 
+test('lists the models an OpenAI-compatible service has, and tests the connection to it', async ({ page }) => {
+  await startWith(page, { ai: { provider: 'compatible', compatible: { apiKey: 'good', model: '', baseUrl: 'https://models.test/v1' } } })
+  const sent: any[] = []
+  await page.route('https://models.test/**', async (route) => {
+    const request = route.request()
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' }
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    if (request.headers().authorization !== 'Bearer good') return route.fulfill({ status: 401, headers: cors, body: '{"error":"bad key"}' })
+    if (request.url().endsWith('/models')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ data: [{ id: 'zeta' }, { id: 'alpha' }] }) })
+    sent.push(JSON.parse(request.postData() ?? '{}'))
+    return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'OK' }, finish_reason: 'stop' }] }) })
+  })
+  await openEditor(page)
+  await page.keyboard.press('Control+,')
+  await page.locator('.prefs-nav button', { hasText: 'AI' }).click()
+
+  // The model is chosen among those the service lists, sorted.
+  const model = page.locator('.pref-field', { hasText: 'Model' }).locator('.select')
+  await model.click()
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['alpha', 'zeta'])
+  await page.getByRole('listbox').getByRole('option', { name: 'zeta', exact: true }).click()
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('opencalque.prefs')!).ai.compatible.model)).toBe('zeta')
+
+  // The test sends the chosen model one short message, with a tool, and says it answered.
+  await page.getByRole('button', { name: 'Test connection' }).click()
+  await expect(page.locator('.hint.success')).toHaveText('Connected: zeta answered.')
+  expect(sent).toHaveLength(1)
+  expect(sent[0]).toMatchObject({ model: 'zeta' })
+  expect(sent[0].tools).toHaveLength(1)
+
+  // A key the service refuses: no list, the field to type a name in, and the test says why it failed.
+  const key = page.locator('.pref-field', { hasText: 'API key' }).locator('input')
+  await key.fill('bad')
+  await key.blur()
+  await expect(page.locator('.pref-field', { hasText: 'Model' }).locator('input')).toHaveValue('zeta')
+  await page.getByRole('button', { name: 'Test connection' }).click()
+  await expect(page.locator('.hint.warning')).toHaveText('The API key was rejected.')
+  // The browser reports each refused request in the console; they were meant here.
+  ;(page as any).errors = (page as any).errors.filter((e: string) => !/401/.test(e))
+})
+
 test('the properties panel: a name, a layer by its colour, its status, and sizes that keep their proportions', async ({ page }) => {
   await startWith(page)
   await openEditor(page)

@@ -9,7 +9,8 @@ import { visibleArea } from '../view'
 import { drawingHost, runRequest, systemPrompt, toolsFor, type AgentHost, type RequestContext } from './agent'
 import { anthropicProvider } from './anthropic'
 import { claudeCliProvider } from './claudecli'
-import { compatibleProvider, type Http } from './compatible'
+import Anthropic from '@anthropic-ai/sdk'
+import { compatibleProvider, HttpError, type Http } from './compatible'
 import type { ChatSession, Picture, Provider } from './types'
 
 export interface ChatEntry {
@@ -276,15 +277,63 @@ export async function listModels(ai: Prefs['ai']): Promise<ModelChoice[]> {
       ['haiku', 'Claude Haiku'],
     ])
   }
-  const config = ai.provider === 'ollama' ? { ...ai.ollama, apiKey: '' } : ai.compatible
-  let ids: string[] = []
+  const ids = (await serviceModels(ai.provider === 'ollama' ? { ...ai.ollama, apiKey: '' } : ai.compatible)) ?? []
+  return current === '' && ids.length > 0 ? ids.map((id): ModelChoice => [id, id]) : withCurrent(ids.map((id): ModelChoice => [id, id]))
+}
+
+/**
+ * The models a service of the chat-completions protocol says it has (its `/models`), sorted, or
+ * null when it cannot be reached or does not list them.
+ */
+export async function serviceModels(config: { baseUrl: string; apiKey: string }): Promise<string[] | null> {
   try {
     const headers: Record<string, string> = config.apiKey ? { authorization: `Bearer ${config.apiKey}` } : {}
     const response = await http(`${config.baseUrl.replace(/\/+$/, '')}/models`, { method: 'GET', headers, body: '' }, new AbortController().signal)
-    const listed = response.status >= 200 && response.status < 300 ? JSON.parse(response.body).data : []
-    if (Array.isArray(listed)) ids = listed.map((m) => String(m.id)).sort()
+    if (response.status < 200 || response.status >= 300) return null
+    const listed = JSON.parse(response.body).data
+    // Capped: the list comes from the service.
+    return Array.isArray(listed) && listed.length > 0 ? listed.slice(0, 2000).map((m) => String(m?.id ?? m)).sort() : null
   } catch {
-    // The service is not running or does not list its models; the one in use is still offered.
+    return null
   }
-  return current === '' && ids.length > 0 ? ids.map((id): ModelChoice => [id, id]) : withCurrent(ids.map((id): ModelChoice => [id, id]))
+}
+
+/** How long a test of the connection waits for the model to answer. */
+const TEST_WAIT = 60_000
+
+/** A tool offered with the test, so that a model that cannot call tools, which the assistant needs, fails it. */
+const TEST_TOOL = { name: 'check', description: 'Does nothing. Not needed to answer.', schema: { type: 'object', properties: {} } }
+
+/**
+ * Sends one short message to the model of the chosen provider, with one tool, and says whether it
+ * answered: the address, the key, the model and its support of tools are all checked at once. It
+ * costs a few tokens. The answer is a sentence for the person, never thrown.
+ */
+export async function testConnection(ai: Prefs['ai']): Promise<{ ok: boolean; message: string }> {
+  if (!isConfigured(ai)) return { ok: false, message: t('Fill in the settings above first.') }
+  const provider = createProvider(ai)
+  const abort = new AbortController()
+  const late = new Error('late')
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const waited = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(late)
+      abort.abort()
+    }, TEST_WAIT)
+  })
+  const noAnswer = () => ({ ok: false, message: t('No answer after {seconds} seconds.', { seconds: String(TEST_WAIT / 1000) }) })
+  try {
+    const session = provider.createSession({ system: 'This is a test of the connection. Answer in one word.', tools: [TEST_TOOL] })
+    await Promise.race([session.send({ text: 'Say OK.' }, () => {}, abort.signal), waited])
+    const model = currentModel(ai)
+    return { ok: true, message: model ? t('Connected: {model} answered.', { model }) : t('Connected: the model answered.') }
+  } catch (error) {
+    if (error === late) return noAnswer()
+    // Said in Preferences, where sending the person to Preferences would make no sense.
+    if (error instanceof Anthropic.AuthenticationError || (error instanceof HttpError && (error.status === 401 || error.status === 403))) return { ok: false, message: t('The API key was rejected.') }
+    const message = provider.describeError(error)
+    return message ? { ok: false, message } : noAnswer()
+  } finally {
+    clearTimeout(timer)
+  }
 }

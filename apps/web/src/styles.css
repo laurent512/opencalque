@@ -1070,6 +1070,11 @@ i.page-fold {
   color: var(--danger-text);
 }
 
+/* What went as it should, said where it was checked (a connection tested). */
+.hint.success {
+  color: var(--success-text);
+}
+
 .hint.warning .text-button,
 .hint .text-button {
   margin: 0;

@@ -4,7 +4,8 @@ import { PICTURE_GONE, shorten, type Provider, type ToolCall, type TurnInput } f
 /** Makes an HTTP request and returns the status and the body as text. Supplied by the caller so the desktop app can route it. */
 export type Http = (url: string, init: { method: string; headers: Record<string, string>; body: string }, signal: AbortSignal) => Promise<{ status: number; body: string }>
 
-class HttpError extends Error {
+/** A service's answer that was not a success, with its status. */
+export class HttpError extends Error {
   constructor(
     readonly status: number,
     message: string,

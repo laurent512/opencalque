@@ -9,6 +9,7 @@ import { resetLayout } from './dock'
 import { LANGUAGES, msg, t } from './i18n'
 import { platform } from './platform'
 import { CLAUDE_MODELS, setAiPrefs, setPrefs, usePrefs } from './prefs'
+import { serviceModels, testConnection } from './ai/chat'
 import { REPOSITORY } from './release'
 import { Select } from './Select'
 import { useStore } from './store'
@@ -168,7 +169,7 @@ function AssistantSettings() {
 
       {ai.provider === 'ollama' && (
         <>
-          <TextSetting label={t('Model')} placeholder={t('A model you have pulled, as listed by “ollama list”')} value={ai.ollama.model} onCommit={(model) => setAiPrefs({ ollama: { ...ai.ollama, model } })} />
+          <ServiceModel service={{ ...ai.ollama, apiKey: '' }} placeholder={t('A model you have pulled, as listed by “ollama list”')} value={ai.ollama.model} onChange={(model) => setAiPrefs({ ollama: { ...ai.ollama, model } })} />
           <TextSetting
             label={t('Address')}
             value={ai.ollama.baseUrl}
@@ -186,7 +187,7 @@ function AssistantSettings() {
       {ai.provider === 'compatible' && (
         <>
           <TextSetting label={t('Address')} placeholder="https://api.openai.com/v1" value={ai.compatible.baseUrl} onCommit={(baseUrl) => setAiPrefs({ compatible: { ...ai.compatible, baseUrl } })} />
-          <TextSetting label={t('Model')} placeholder={t('The model name your service expects')} value={ai.compatible.model} onCommit={(model) => setAiPrefs({ compatible: { ...ai.compatible, model } })} />
+          <ServiceModel service={ai.compatible} placeholder={t('The model name your service expects')} value={ai.compatible.model} onChange={(model) => setAiPrefs({ compatible: { ...ai.compatible, model } })} />
           <TextSetting
             label={t('API key')}
             secret
@@ -201,7 +202,72 @@ function AssistantSettings() {
           />
         </>
       )}
+      <ConnectionTest />
     </>
+  )
+}
+
+/**
+ * The model of a service that lists its own (Ollama, one of the chat-completions protocol): chosen
+ * from what it reports, or typed when it cannot be reached or does not say.
+ */
+function ServiceModel(props: { service: { baseUrl: string; apiKey: string }; value: string; placeholder: string; onChange: (model: string) => void }) {
+  const { baseUrl, apiKey } = props.service
+  const [models, setModels] = useState<string[] | null>(null)
+  useEffect(() => {
+    let stale = false
+    setModels(null)
+    void serviceModels({ baseUrl, apiKey }).then((list) => !stale && setModels(list))
+    return () => {
+      stale = true
+    }
+  }, [baseUrl, apiKey])
+  if (!models) return <TextSetting label={t('Model')} placeholder={props.placeholder} value={props.value} onCommit={props.onChange} />
+  // One set before, or typed, that the service does not list is kept, and shown as it is.
+  const listed = props.value === '' || models.includes(props.value) ? models : [...models, props.value]
+  return (
+    <Setting label={t('Model')} hint={t('The models the service at this address says it has.')}>
+      <Select
+        value={props.value}
+        placeholder={t('Choose a model')}
+        search={listed.length > 12 ? t('Find a model') : undefined}
+        options={listed.map((id) => ({ value: id, label: id }))}
+        onChange={props.onChange}
+      />
+    </Setting>
+  )
+}
+
+/**
+ * Sends one short message to the chosen model and says whether it answered, so that settings can be
+ * checked before the assistant is used. What it said is cleared when the settings change.
+ */
+function ConnectionTest() {
+  const ai = usePrefs((p) => p.ai)
+  const [result, setResult] = useState<{ ok: boolean; message: string } | 'testing'>()
+  const settings = JSON.stringify(ai)
+  useEffect(() => setResult(undefined), [settings])
+  const test = () => {
+    setResult('testing')
+    // Read as they are now: leaving a field to press the button has just saved it.
+    const now = usePrefs.getState().ai
+    void testConnection(now).then((outcome) => JSON.stringify(usePrefs.getState().ai) === JSON.stringify(now) && setResult(outcome))
+  }
+  return (
+    <div className="pref-item">
+      <button className="text-button" disabled={result === 'testing'} onClick={test}>
+        {t('Test connection')}
+      </button>
+      {result === 'testing' ? (
+        <p className="hint">{t('Waiting for the model to answer…')}</p>
+      ) : result ? (
+        <p className={`hint ${result.ok ? 'success' : 'warning'}`} role="status">
+          {result.message}
+        </p>
+      ) : (
+        <p className="hint">{t('Sends one short message to the model, which costs a few tokens.')}</p>
+      )}
+    </div>
   )
 }
 

@@ -107,7 +107,7 @@ Last updated: 2026-11-11 (after 1.8.0).
 - A chat panel that changes the drawing from a description, through the same validated operations as the rest of the app; one undo per request.
 - **It knows what is selected**: the selected objects (or wall corner) go with each message, in full and with what they measure, so "this" means what you point at; a label above the message box says what will be sent, and can leave it out.
 - Conversations are kept and can be reopened from the selector at the top or with `/resume`; pictures can be pasted or attached; the model is chosen below the message; `/new`, `/model`, `/clear`, `/help`.
-- Providers: Claude with an API key, Claude through the Claude Code CLI on the computer (desktop), a local model through Ollama, or any OpenAI-compatible service.
+- Providers: Claude with an API key, Claude through the Claude Code CLI on the computer (desktop), a local model through Ollama, or any OpenAI-compatible service. Preferences › AI tests the connection (one short message to the chosen model, with a tool), and lists the models Ollama or the service reports to choose from.
 - **It checks its own work**: each edit comes back with what it left wrong (a room that does not close, a wall drawn twice, a door outside its wall), and it can look at the drawing and measure it.
 - The person sees the same list in the **Problems panel** (File › Check the drawing), checked again as the drawing changes, each problem a click away, and ignored when it is meant (kept in the drawing, `accepted` on the nodes it names, so agents are not told of it either); a height typed in the wrong unit (a wall many storeys high, an object far above its floor) is also said in the menu bar, whatever is open.
 
