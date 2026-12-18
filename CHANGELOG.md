@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.26.0 — 2026-12-18
 
 ### New
 - Preferences › AI › Assistant can test the connection to the model: one short message is sent, and it says whether the model answered or why not (a key refused, an address that does not answer, a model unknown or without tool calling).
