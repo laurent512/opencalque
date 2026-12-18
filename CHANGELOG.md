@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.24.0 — 2026-12-18
 
 ### New
 - A modifier can be given to other objects: drag it by its name onto them, on the plan or in Structure, or click its name, copy it (Ctrl+C) and paste it on the objects selected (Ctrl+V). A crop or a hatch lands on each where it was on the first.
