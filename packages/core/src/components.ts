@@ -1,6 +1,6 @@
 import { colorRefsIn } from './colors'
 import { childrenOf, componentUses, componentsOf, layerIn, layersOf, leavesOf, newId, ordersAt, rootOf } from './document'
-import { cloneOps } from './groups'
+import { cloneOps, rejoinOps } from './groups'
 import { moveOps, nodePrimitives } from './kinds'
 import { applyOps, OpError, type NodeInput, type Op } from './ops'
 import { pictureOfFill } from './pattern-families'
@@ -149,11 +149,17 @@ export function detachInstance(doc: Document, instanceId: string, registry: Regi
   const at = siblings.findIndex((n) => n.id === instanceId)
   const orders = kept ? [] : ordersAt(siblings.filter((n) => n.id !== instanceId), at, parts.length)
   const placement = { x: instance.x, y: instance.y }
-  const copies = parts.map((part, i) => {
+  const made: Op[] = []
+  const all = new Map<string, string>()
+  const copies = parts.map((part) => {
     const copy = cloneOps(doc, part.id, placement, into)
-    ops.push(...copy.ops.map(onLayer), ...(kept ? [] : [{ op: 'update_node', id: copy.id, patch: { order: orders[i] } } as Op]))
+    made.push(...copy.ops.map(onLayer))
+    for (const [from, to] of copy.copies) all.set(from, to)
     return copy.id
   })
+  // A link between parts joins their copies, after them.
+  ops.push(...rejoinOps(made, all))
+  if (!kept) ops.push(...copies.map((id, i): Op => ({ op: 'update_node', id, patch: { order: orders[i] } })))
   ops.push({ op: 'remove_node', id: instanceId })
   const moved = applyOps(doc, ops)
   // Moved by the insertion point, they are then turned, mirrored and sized about it, as the instance drew them.

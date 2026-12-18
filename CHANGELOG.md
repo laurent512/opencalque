@@ -10,6 +10,9 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Preferences › AI › Assistant can test the connection to the model: one short message is sent, and it says whether the model answered or why not (a key refused, an address that does not answer, a model unknown or without tool calling).
 - For Ollama and OpenAI-compatible services, the model is chosen in Preferences from the list the service reports; it can still be typed when the service does not give one.
 
+### Fixed
+- Duplicating a level, or a page, that has links on it (a switch to its lights) no longer fails with "a link joins objects of the one it is on": the copy's links join the copied objects. So do those of a group duplicated with what it links, and of a component's instance taken apart.
+
 ## 2.25.0 — 2026-12-18
 
 ### New

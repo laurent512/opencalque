@@ -44,19 +44,46 @@ export function ungroupNode(doc: Document, groupId: string): { doc: Document; op
 
 /**
  * The operations that copy a node, with everything inside it when it is a group, moved by
- * `offset`. The copy goes on top of its siblings. Returns the id the copy will have.
+ * `offset`. The copy goes on top of its siblings. Returns the id the copy will have, and `copies`,
+ * the id of the copy of each node copied, the node and all it holds.
+ * A link or a tag copied with what it joins joins the copy (`rejoinOps`).
  */
-export function cloneOps(doc: Document, id: string, offset: Vec2, into?: string): { ops: Op[]; id: string } {
+export function cloneOps(doc: Document, id: string, offset: Vec2, into?: string): { ops: Op[]; id: string; copies: Map<string, string> } {
+  const copies = new Map<string, string>()
+  const ops: Op[] = []
+  const copyId = cloneInto(doc, id, offset, into, ops, copies)
+  return { ops: rejoinOps(ops, copies), id: copyId, copies }
+}
+
+function cloneInto(doc: Document, id: string, offset: Vec2, into: string | undefined, ops: Op[], copies: Map<string, string>): string {
   const node = doc.nodes[id]
   if (!node) throw new OpError(`Unknown node "${id}"`)
   const copyId = newId(node.type === 'group' || node.type === 'level' ? node.type : 'n')
+  copies.set(id, copyId)
   const { order, ...rest } = node
   const copy = { ...rest, ...movePatch(node, offset), id: copyId, parent: into ?? node.parent }
   // Inside a copied group the members keep their order; the top-level copy goes on top.
-  const ops: Op[] = [{ op: 'add_node', node: (into ? { ...copy, order } : copy) as NodeInput }]
+  ops.push({ op: 'add_node', node: (into ? { ...copy, order } : copy) as NodeInput })
   // A level copied (with its page) takes its plan along.
-  if (isGroupLike(node) || node.type === 'level') for (const child of childrenOf(doc, id)) ops.push(...cloneOps(doc, child.id, offset, copyId).ops)
-  return { ops, id: copyId }
+  if (isGroupLike(node) || node.type === 'level') for (const child of childrenOf(doc, id)) cloneInto(doc, child.id, offset, copyId, ops, copies)
+  return copyId
+}
+
+/**
+ * Copies made in one go (`copies`, from each node copied to its copy) joined to one another: a link
+ * goes between the copies of its ends, a tag is of the copy of its object, where those were copied
+ * too, and they come after the rest, so that what they join is there. An end not copied stays the
+ * original: a copy of a level, or of a page, then never points at what is on the one copied.
+ */
+export function rejoinOps(ops: Op[], copies: Map<string, string>): Op[] {
+  const joining: Op[] = []
+  const rest: Op[] = []
+  for (const op of ops) {
+    if (op.op === 'add_node' && op.node.type === 'link') joining.push({ ...op, node: { ...op.node, from: copies.get(op.node.from) ?? op.node.from, to: copies.get(op.node.to) ?? op.node.to } })
+    else if (op.op === 'add_node' && op.node.type === 'instance' && op.node.of !== undefined) joining.push({ ...op, node: { ...op.node, of: copies.get(op.node.of) ?? op.node.of } })
+    else rest.push(op)
+  }
+  return [...rest, ...joining]
 }
 
 /**
@@ -70,20 +97,16 @@ export function clonesOps(doc: Document, ids: string[], offset: Vec2): { ops: Op
   const chosen = new Set(picked)
   const along = picked.flatMap((id) => tagsOf(doc, id)).filter((tag) => !chosen.has(tag.id))
   const copies = new Map<string, string>()
+  const all = new Map<string, string>()
   const ops: Op[] = []
   for (const id of [...picked, ...along.map((tag) => tag.id)]) {
     const copy = cloneOps(doc, id, offset)
     copies.set(id, copy.id)
+    for (const [from, to] of copy.copies) all.set(from, to)
     ops.push(...copy.ops)
   }
-  // Each tag, at the end, of the copy of its object when there is one.
-  const tags: Op[] = []
-  const rest: Op[] = []
-  for (const op of ops) {
-    if (op.op === 'add_node' && op.node.type === 'instance' && op.node.of !== undefined) tags.push({ ...op, node: { ...op.node, of: copies.get(op.node.of) ?? op.node.of } })
-    else rest.push(op)
-  }
-  return { ops: [...rest, ...tags], copies }
+  // Each tag and each link, at the end, of the copies of what it joins when there are some.
+  return { ops: rejoinOps(ops, all), copies }
 }
 
 /**
@@ -95,10 +118,9 @@ export function duplicatePageOps(doc: Document, pageId: string, name: string): {
   const pages = pagesOf(doc)
   const id = newId('page')
   const ops: Op[] = [{ op: 'add_node', node: { type: 'page', id, name, order: ordersAt(pages, pages.findIndex((p) => p.id === pageId) + 1, 1)[0] } }]
-  for (const child of childrenOf(doc, pageId)) {
-    ops.push(...cloneOps(doc, child.id, { x: 0, y: 0 }, id).ops)
-  }
-  return { ops, id }
+  const copies = new Map<string, string>()
+  for (const child of childrenOf(doc, pageId)) cloneInto(doc, child.id, { x: 0, y: 0 }, id, ops, copies)
+  return { ops: rejoinOps(ops, copies), id }
 }
 
 /**

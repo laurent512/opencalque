@@ -381,6 +381,21 @@ describe('levels made', () => {
     expect([...levelFloors(after, 'page_1').values()]).toEqual([0, 2500, 5000])
   })
 
+  it('a level copied with links, grouped or not, joins the copies of their ends, not the objects of the level copied', () => {
+    const doc = applyOps(house(), [
+      { op: 'add_node', node: { type: 'group', id: 'box', parent: 'l0' } as never },
+      { op: 'add_node', node: { type: 'rect', id: 'switch', parent: 'l0', x: 0, y: 0, width: 100, height: 100 } as never },
+      { op: 'add_node', node: { type: 'rect', id: 'light', parent: 'box', x: 500, y: 0, width: 100, height: 100 } as never },
+      { op: 'add_node', node: { type: 'link', id: 'wire', parent: 'l0', from: 'switch', to: 'light' } as never },
+    ])
+    const copy = duplicateLevelOps(doc, 'l0', 'Level 0 (copy)')
+    const after = applyOps(doc, copy.ops)
+    const wire = childrenOf(after, copy.id).find((node) => node.type === 'link') as NodeOf<'link'>
+    expect(after.nodes[wire.from].parent).toBe(copy.id)
+    expect(after.nodes[after.nodes[wire.to].parent!]).toMatchObject({ type: 'group', parent: copy.id })
+    expect(after.nodes.wire).toMatchObject({ from: 'switch', to: 'light' })
+  })
+
   it('a page dropped among the levels of a building becomes one of them, at that place, with what it held', () => {
     const doc = applyOps(house(), [{ op: 'add_node', node: { type: 'page', id: 'mezz', name: 'Mezzanine', icon: 'office' } as never }, ...square('m', 'mezz', { height: 2200 })])
     const { ops, ids } = intoLevelsOps(doc, 'mezz', 'page_1', 1)
