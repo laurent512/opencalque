@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.25.0 — 2026-12-18
 
 ### New
 - Layers are put in another order by dragging them in the Layers panel, and a right-click on one shows only that layer, or hides only that one.
