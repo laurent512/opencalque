@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.26.1 — 2026-12-18
 
 ### Improved
 - A level added to a building, or made of a page, stands on a slab of 20 cm, or as thick as that of the level it is added to, so that its floor is solid in 3D: with no slab, the rooms under it showed through it. The rooms keep their height, and the levels above go up by the slab. Levels already drawn stay as they are: their Slab, in Properties with nothing selected, gives them a floor. A drawing with a level added this way opens in 2.23 or later.
