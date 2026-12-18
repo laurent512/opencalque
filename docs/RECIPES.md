@@ -18,7 +18,7 @@ Before changing what the editor does, look at it doing it; after, look again.
     uses a dev server already up (an issue's, in its Orca worktree).
 - **`window.opencalque`** (`apps/web/src/debug.ts`) is there in the dev server, and in any build
   once `localStorage['opencalque.debug']` is `'1'`: `state()`, `run('edit.copy')` (a command by its
-  id), `open(json)`, `ids(name)`, `select(...names)`, `show(page)`, `summary()`, `onScreen(x, y)`
+  id), `open(json)`, `install(json)` (an extension written as data, as if imported), `ids(name)`, `select(...names)`, `show(page)`, `summary()`, `onScreen(x, y)`
   (where a point of the drawing is in the window), `drawing()` (without its assets), and the
   `store`, `actions`, `core`, `navigation`, `windows`, `prefs`, `registry` the app itself uses
   (`store` is the module: `oc.store.apply(ops)`, `oc.store.useStore.setState(…)`; `prefs` is the hook).

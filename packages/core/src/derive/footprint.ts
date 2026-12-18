@@ -120,11 +120,15 @@ export function placedFootprint(registry: Registry): (node: Node) => Bounds | nu
   }
 }
 
-const footprints = new WeakMap<Registry, (node: Node) => Bounds | null>()
+const footprints = new WeakMap<Registry, { version: number; footprint: (node: Node) => Bounds | null }>()
 
-/** The footprints of a registry (`placedFootprint`), made once for it, so that what its kinds build is worked out once for all who ask. */
+/**
+ * The footprints of a registry (`placedFootprint`), made once for each set of its kinds (its
+ * `version`), so that what its kinds build is worked out once for all who ask: an extension added
+ * to it brings kinds that had no footprint before.
+ */
 export function footprintsFor(registry: Registry): (node: Node) => Bounds | null {
   let found = footprints.get(registry)
-  if (!found) footprints.set(registry, (found = placedFootprint(registry)))
-  return found
+  if (!found || found.version !== registry.version) footprints.set(registry, (found = { version: registry.version, footprint: placedFootprint(registry) }))
+  return found.footprint
 }

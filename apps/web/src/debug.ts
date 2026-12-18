@@ -2,6 +2,7 @@ import * as core from '@opencalque/core'
 import { layersOf, readDocument, type Document, type Node } from '@opencalque/core'
 import * as actions from './actions'
 import { executeById } from './commands'
+import { installExtension } from './drop'
 import { registry } from './extensions'
 import * as navigation from './navigation'
 import { usePrefs } from './prefs'
@@ -55,6 +56,8 @@ const handle = {
     store.loadDocument(doc, null)
     return repairs
   },
+  /** Installs an extension written as data (its JSON, or the text of it), as one imported from a file is: the objects of a reporter's own library. */
+  install: (json: string | object) => installExtension(typeof json === 'string' ? JSON.parse(json) : json),
   ids,
   /** Selects nodes by id or name, on the page shown. */
   select: (...names: string[]) => store.select(names.map((name) => one(name).id)),

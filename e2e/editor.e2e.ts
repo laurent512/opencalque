@@ -2524,6 +2524,16 @@ test('tells the assistant what is selected, and applies what it answers', async 
   expect(newest).toContain('thanks')
   expect(newest).toContain('chose not to send what is selected')
   expect(newest).not.toContain('<selection>')
+
+  // A reply selected is what Ctrl+C copies, the wall still selected in the drawing (#110): the key is left to the browser.
+  await page.evaluate(() => window.addEventListener('keydown', (e) => e.key === 'c' && ((window as any).copyLeft = !e.defaultPrevented)))
+  await page.locator('.assistant-entry.assistant').first().click({ clickCount: 3 })
+  await page.keyboard.press('Control+c')
+  expect(await page.evaluate(() => (window as any).copyLeft)).toBe(true)
+  // The wall picked again since, it is what it copies.
+  await objectRows(page).first().click()
+  await page.keyboard.press('Control+c')
+  expect(await page.evaluate(() => (window as any).copyLeft)).toBe(false)
 })
 
 test('shows the version and its notes under About, and the licences of what the app includes', async ({ page }) => {

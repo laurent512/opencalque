@@ -256,6 +256,28 @@ describe('what an elevation shows is the plan', () => {
     expect(elevationMovePatch(elevation(doc), doc, units, doc.nodes.m as NodeOf<'instance'>, 100, -200)).toEqual({ x: 3600, y: 200, z: 1000 })
   })
 
+  it('draws an object whose kind an extension brings after the view was drawn, the drawing unchanged (#110)', () => {
+    // The editor's registry is one object, refilled when an extension is added (apps/web/src/extensions.ts).
+    const known = new Registry().use({ id: 'test.house', name: 'House', version: '1.0.0', activate: () => {} })
+    const doc = applyOps(plan(), [{ op: 'add_node', node: { type: 'parametric', id: 'fridge', parent: 'page_1', kind: 'test.fridge', props: {}, x: 2000, y: 100 } }])
+    expect(shownInElevations(doc, known, ['fridge'])).toEqual([])
+    known.use({
+      id: 'test.appliances',
+      name: 'Appliances',
+      version: '1.0.0',
+      activate(api) {
+        api.registerParametric({
+          kind: 'test.fridge',
+          label: 'Fridge',
+          params: [],
+          height: () => 1800,
+          build: () => [{ kind: 'path', points: [{ x: 0, y: 0 }, { x: 900, y: 0 }, { x: 900, y: 700 }, { x: 0, y: 700 }], closed: true }],
+        })
+      },
+    })
+    expect(shownInElevations(doc, known, ['fridge'])[0]?.box).toMatchObject({ minX: 2000, maxX: 2900, minY: 8200, maxY: 10000 })
+  })
+
   it('says where the elevations show what is selected, and nothing for what they do not show', () => {
     const doc = plan()
     expect(shownInElevations(doc, registry, ['socket'])).toEqual([{ view: elevation(doc), box: { minX: 2960, minY: 9510, maxX: 3040, maxY: 9590 } }])

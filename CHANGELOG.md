@@ -12,6 +12,9 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ### Fixed
 - Duplicating a level, or a page, that has links on it (a switch to its lights) no longer fails with "a link joins objects of the one it is on": the copy's links join the copied objects. So do those of a group duplicated with what it links, and of a component's instance taken apart.
+- An elevation shows the objects of a library imported while the drawing is open as soon as it is imported: views already drawn left them out until something near them was moved.
+- Text selected in the assistant's replies, or in a window, is what Copy copies (its key or Edit › Copy), even with something selected in the drawing; on macOS, Cmd+C copied nothing from there.
+- In the dark theme, what is typed in the assistant's prompt and in every box of several lines is light on the dark field; on macOS it could be black.
 
 ## 2.25.0 — 2026-12-18
 

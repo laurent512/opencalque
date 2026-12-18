@@ -1056,29 +1056,36 @@ interface Laid {
   length: number
 }
 
-/** Each view's layout in its own coordinates, kept with each state of the drawing: its drawing and its automatic dimensions both read it. */
-const laidOut = new WeakMap<Document['nodes'], WeakMap<Elevation, Laid>>()
+/**
+ * Each view's layout in its own coordinates, kept with each state of the drawing and of the objects
+ * known (the registry's `version`): its drawing and its automatic dimensions both read it. The
+ * editor's registry is one object, refilled when an extension is added: what was laid out before
+ * left out the objects it brought.
+ */
+const laidOut = new WeakMap<Registry, { version: number; byNodes: WeakMap<Document['nodes'], WeakMap<Elevation, Laid>> }>()
 /**
  * Each view's last layout, by its id, with the drawing it was made from: kept across edits that
  * change nothing it can show (`unchangedFor`), so that drawing a wall across the plan does not lay
  * out again, at every move of the pointer, every view of a face far from it.
  */
-const lastLaid = new Map<string, { doc: Document; registry: Registry; key: string; laid: Laid }>()
+const lastLaid = new Map<string, { doc: Document; registry: Registry; version: number; key: string; laid: Laid }>()
 
 function laid(view: Elevation, doc: Document, registry: Registry): Laid {
-  let views = laidOut.get(doc.nodes)
-  if (!views) laidOut.set(doc.nodes, (views = new WeakMap()))
+  let known = laidOut.get(registry)
+  if (!known || known.version !== registry.version) laidOut.set(registry, (known = { version: registry.version, byNodes: new WeakMap() }))
+  let views = known.byNodes.get(doc.nodes)
+  if (!views) known.byNodes.set(doc.nodes, (views = new WeakMap()))
   let found = views.get(view)
   if (found) return found
   // What of the view itself its layout depends on: all but where it is drawn, how large, and its name.
   const { x: _x, y: _y, scale: _scale, name: _name, order: _order, ...seeing } = view
   const key = JSON.stringify(seeing)
   const last = lastLaid.get(view.id)
-  const keep = last && last.registry === registry && last.key === key && span('view: unchanged?', () => unchangedFor(last.doc, doc, view, registry))
+  const keep = last && last.registry === registry && last.version === registry.version && last.key === key && span('view: unchanged?', () => unchangedFor(last.doc, doc, view, registry))
   count(keep ? 'view kept' : 'view laid out again')
   found = keep ? last.laid : span('view: lay out', () => layoutAtPlanScale({ ...view, x: 0, y: 0 }, doc, registry))
   views.set(view, found)
-  lastLaid.set(view.id, { doc, registry, key, laid: found })
+  lastLaid.set(view.id, { doc, registry, version: registry.version, key, laid: found })
   return found
 }
 
@@ -1096,15 +1103,20 @@ const OBJECT_REACH = 8000
 /** How far past what it draws on its plan an object may be shown by a view, in mm: a wall's thickness and more. */
 const DRAWN_MARGIN = 500
 
-/** Where each object is drawn on its plan, kept by its node (which every change of it replaces): what a view is told it may show. */
-const drawnBoxes = new WeakMap<Node, Bounds | null>()
+/**
+ * Where each object is drawn on its plan, kept by its node (which every change of it replaces) while
+ * the objects known stay the same: what a view is told it may show. One whose kind was not known yet draws nothing.
+ */
+const drawnBoxes = new WeakMap<Registry, { version: number; boxes: WeakMap<Node, Bounds | null> }>()
 
 /** The box an object draws on its plan, or null when it draws nothing (or nothing can say). */
 function drawnBox(node: Node, doc: Document, registry: Registry): Bounds | null {
-  if (drawnBoxes.has(node)) return drawnBoxes.get(node)!
+  let known = drawnBoxes.get(registry)
+  if (!known || known.version !== registry.version) drawnBoxes.set(registry, (known = { version: registry.version, boxes: new WeakMap() }))
+  if (known.boxes.has(node)) return known.boxes.get(node)!
   const prims = drawnBy ? drawnBy(node, doc, registry) : []
   const box = prims.reduce<Bounds | null>((all, p) => unionBounds(all, primitiveBounds(p)), null)
-  drawnBoxes.set(node, box)
+  known.boxes.set(node, box)
   return box
 }
 

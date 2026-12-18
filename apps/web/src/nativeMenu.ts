@@ -6,6 +6,7 @@ import { items, MENUS } from './MenuBar'
 import { platform, type FieldEdit, type NativeMenuBar, type NativeMenuItem } from './platform'
 import { usePrefs } from './prefs'
 import { useStore } from './store'
+import { textSelected } from './textSelection'
 import { useUpdate } from './updates'
 import { useWindows } from './windows'
 
@@ -17,7 +18,8 @@ import { useWindows } from './windows'
  *
  * The keys stay the page's (`handleKeyDown`): macOS hands a key to the page first and to the menus
  * only when the page left it alone. A line reached by its key therefore does nothing of the app's,
- * only, in a text field, the editing the system's Edit menu does there (Cmd+C copies the text).
+ * only, in a text field, the editing the system's Edit menu does there (Cmd+C copies the text), and
+ * Copy copies the text selected on the page (a reply of the assistant), which `handleKeyDown` leaves alone.
  */
 
 /** The menus of the window that are not in the system's bar as they are. */
@@ -57,7 +59,7 @@ function line(command: Command, overrides: Record<string, string[]>): NativeMenu
     id: command.id,
     label: t(command.title),
     ...(key ? { accelerator: key } : {}),
-    enabled: command.when ? command.when() : true,
+    enabled: (command.when ? command.when() : true) || systemEdit(command.id) !== null,
     ...(command.checked ? { checked: command.checked() } : {}),
   }
 }
@@ -103,6 +105,13 @@ export function nativeMenuBar(): NativeMenuBar {
   }
 }
 
+/** The system's editing a line does now instead of its command: in a text field, or Copy with text selected on the page. */
+function systemEdit(id: string): FieldEdit | null {
+  const edit = IN_FIELD[id]
+  if (!edit || typeof document === 'undefined') return null
+  return inTextField() || (edit === 'copy' && textSelected()) ? edit : null
+}
+
 /** Whether the focus is in a field that takes text, where the system's editing applies. */
 function inTextField(): boolean {
   const field = document.activeElement
@@ -119,8 +128,8 @@ export function startNativeMenu(): () => void {
   const menu = platform.nativeMenu
   if (!menu) return () => {}
   menu.onCommand((id, byKey) => {
-    const edit = IN_FIELD[id]
-    if (edit && inTextField()) return menu.edit(edit)
+    const edit = systemEdit(id)
+    if (edit) return menu.edit(edit)
     // A key comes to the menus only when the page did not want it: for a field, or for nothing.
     if (!byKey) executeById(id)
   })
@@ -141,8 +150,12 @@ export function startNativeMenu(): () => void {
   send()
   // Whatever can change a line: its title (the language), its key, whether it applies, whether it is ticked, and which there are.
   const stops = [useStore, usePrefs, useCommands, useDock, useWindows, useUpdate, useExtensions].map((store) => (store as { subscribe(listener: () => void): () => void }).subscribe(later))
+  // And where the focus is and what text is selected: the lines of the system's editing apply then (`systemEdit`).
+  const events = ['selectionchange', 'focusin', 'focusout'] as const
+  for (const event of events) document.addEventListener(event, later)
   return () => {
     for (const stop of stops) stop()
+    for (const event of events) document.removeEventListener(event, later)
     if (timer) clearTimeout(timer)
   }
 }

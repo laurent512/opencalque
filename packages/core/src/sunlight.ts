@@ -282,11 +282,11 @@ export function nearestPair(ring: Vec2[], inner: Vec2[]): [number, number] {
 }
 
 /** The plan of a page raised, kept while nothing but suns and viewpoints change: moving a sun does not raise the plan again. */
-let raised: { nodes: Document['nodes']; layers: Document['layers']; page: string; registry: Registry; solids: Solid[] } | null = null
+let raised: { nodes: Document['nodes']; layers: Document['layers']; page: string; registry: Registry; version: number; solids: Solid[] } | null = null
 
 function solidsOf(doc: Document, pageId: string, registry: Registry): Solid[] {
   const last = raised
-  const same = last && last.page === pageId && last.registry === registry && last.layers === doc.layers
+  const same = last && last.page === pageId && last.registry === registry && last.version === registry.version && last.layers === doc.layers
   if (same && (onlySunsMoved(last.nodes, doc.nodes) || nothingRaised(last.nodes, doc.nodes))) {
     last.nodes = doc.nodes
     return last.solids
@@ -295,7 +295,7 @@ function solidsOf(doc: Document, pageId: string, registry: Registry): Solid[] {
   // Raised again the same as before (a dimension or a text moved, something renamed): the solids
   // before are kept, and with them the shade worked out from them (`lights`).
   if (same && sameShading(last.solids, last.nodes, solids, doc.nodes, registry)) solids = last.solids
-  raised = { nodes: doc.nodes, layers: doc.layers, page: pageId, registry, solids }
+  raised = { nodes: doc.nodes, layers: doc.layers, page: pageId, registry, version: registry.version, solids }
   return solids
 }
 
@@ -369,8 +369,8 @@ export interface ShadeInput {
 /** The input of each list of solids raised, made once for it. */
 const inputs = new WeakMap<Solid[], ShadeInput>()
 
-/** Whether each object is a door or a window, by the object (`inputOf`). */
-const openings = new WeakMap<Node, boolean>()
+/** Whether each object is a door or a window, by the object (`inputOf`), while the objects known stay the same. */
+const openings = new WeakMap<Node, { registry: Registry; version: number; is: boolean }>()
 
 function inputOf(solids: Solid[], doc: Document, registry: Registry): ShadeInput {
   let input = inputs.get(solids)
@@ -378,9 +378,9 @@ function inputOf(solids: Solid[], doc: Document, registry: Registry): ShadeInput
     const opening = (id: string) => {
       const node = doc.nodes[id]
       if (!node) return false
-      let is = openings.get(node)
-      if (is === undefined) openings.set(node, (is = openingSpan(node, registry) !== null))
-      return is
+      let known = openings.get(node)
+      if (known?.registry !== registry || known.version !== registry.version) openings.set(node, (known = { registry, version: registry.version, is: openingSpan(node, registry) !== null }))
+      return known.is
     }
     input = {
       casting: stacked(solids.filter((solid) => solid.role !== 'glass' && solid.top > 0 && !opening(solid.node)).slice(0, MOST_SHADING)),

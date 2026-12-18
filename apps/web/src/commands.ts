@@ -97,6 +97,7 @@ import { labelOf } from './ui'
 import { checkForUpdate, useUpdate } from './updates'
 import { RESERVED_KEYS, readShortcutsFile, settleShortcuts, shortcutsFile } from './shortcuts'
 import { richEditor, SIZE_STEP } from './textFormat'
+import { textSelected } from './textSelection'
 import { materialFromSelection } from './panels/MaterialsPanel'
 
 /**
@@ -780,7 +781,9 @@ export function commandFor(e: KeyboardEvent): Command | null {
   if (!key) return null
   const typing = forTheField(e)
   if (typing && !reachesFromField(e)) return null
-  return allCommands().find((c) => keysOf(c, overrides).includes(key) && (!typing || c.global) && (c.when?.() ?? true)) ?? null
+  const command = allCommands().find((c) => keysOf(c, overrides).includes(key) && (!typing || c.global) && (c.when?.() ?? true)) ?? null
+  // Text selected on the page (a reply of the assistant) is what its key copies, as anywhere else.
+  return command?.id === 'edit.copy' && textSelected() ? null : command
 }
 
 // A window over the editor lets through only the keys of commands that work from a field.

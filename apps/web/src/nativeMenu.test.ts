@@ -51,4 +51,23 @@ describe('the menus of the system’s menu bar', () => {
     // The snapping list, its lines ticked or not.
     expect(typeof find('view.toggleSnapGrid')?.checked).toBe('boolean')
   })
+
+  it('copy the text selected on the page, a reply of the assistant, though nothing is selected in the drawing (#110)', () => {
+    let selected = ''
+    vi.stubGlobal('HTMLElement', class {})
+    vi.stubGlobal('HTMLInputElement', class {})
+    vi.stubGlobal('HTMLTextAreaElement', class {})
+    vi.stubGlobal('document', {
+      activeElement: null,
+      getSelection: () => ({ isCollapsed: selected === '', rangeCount: 1, toString: () => selected, getRangeAt: () => ({ commonAncestorContainer: { contains: () => true } }) }),
+    })
+    try {
+      const copy = () => nativeMenuBar().menus.flatMap((menu) => menu.items).find((item) => item.id === 'edit.copy')
+      expect(copy()).toMatchObject({ enabled: false })
+      selected = 'A reply to keep'
+      expect(copy()).toMatchObject({ enabled: true })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })

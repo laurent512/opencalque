@@ -14,7 +14,7 @@ const extensionOf = (name: string) => /\.([^.]+)$/.exec(name)?.[1].toLowerCase()
 const isExtension = (content: any) => Array.isArray(content?.objects) && !content.nodes
 
 /** Installs an extension given as data (never code), and says where its objects are found. */
-function installExtension(content: any): void {
+export function installExtension(content: any): void {
   declarativeExtension(content)
   const { installed, disabled } = usePrefs.getState().extensions
   setPrefs({ extensions: { disabled, installed: { ...installed, [content.id]: content } } })
