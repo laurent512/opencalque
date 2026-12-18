@@ -6,7 +6,7 @@ z.config({ jitless: true })
 export const FORMAT = 'opencalque'
 /** What `format` was before the project was renamed. Such drawings are still read. */
 export const FORMER_FORMAT = 'opencad'
-export const FORMAT_VERSION = 18
+export const FORMAT_VERSION = 19
 
 const Id = z.string().min(1)
 
@@ -598,6 +598,18 @@ export const NodeSchema = z
           .optional()
           .describe("How high its top is over the floor of its plan (its level's floor), in mm; 0 when left out, the slab then lying under the floor, as thick as it is. Negative lowers it, positive raises it (a platform, a mezzanine)."),
         material: Id.optional().describe("The id of the material it is made of, among the drawing's \"materials\", as for a wall. Left out, it is not specified."),
+        hole: z
+          .literal(true)
+          .optional()
+          .describe(
+            'Makes it a floor opening rather than a slab: its outline is a hole in the floor of its plan (a stairwell, a double-height space), cut out of its level\'s own floor, of every slab drawn on its plan and of the ceilings of the level under it, and left out of the floor area of the rooms it lies in. Drawn on the plan as its outline, with what "inside" says in it. "thickness", "height" and "material" mean nothing on one. A stair cuts its own opening: draw one only where the hole must be larger than the stair.',
+          ),
+        inside: z
+          .enum(['below', 'cross', 'both'])
+          .optional()
+          .describe(
+            "What a floor opening (\"hole\") shows inside its outline on the plan, printed too: 'below', what stands on the level under it seen through it, faded (its walls, stairs, doors, windows and objects; a stairwell); 'cross', its outline crossed corner to corner, as a void is drawn; 'both', the cross over what is below. Left out, 'below'.",
+          ),
       })
       .describe(
         "A slab: a floor or a roof plate of the building, an outline on the plan as thick as it says, its top \"height\" over the floor of its plan. Drawn on the plan as its outline alone, thin, so that the floors of rooms and the walls over it show as they are; cut in sections and seen in elevations as a band at its height, and raised in 3D. A level with a \"slab\" makes its floor by itself, under its walls and the spaces they close: draw a slab only for what differs (a terrace or a balcony past the walls, a floor of another thickness or material, a platform), which takes the place of the level's own floor where it lies.",

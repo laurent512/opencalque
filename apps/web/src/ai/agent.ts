@@ -7,6 +7,7 @@ import {
   layersOf,
   leavesOf,
   nodePrimitives,
+  floorArea,
   roomAt,
   rootOf,
   runDrawingTool,
@@ -106,7 +107,7 @@ function measure(doc: Document, node: Node, registry: Registry | undefined): str
   if (node.type === 'line' || node.type === 'dimension') facts.push(`length ${mm(Math.hypot(node.b.x - node.a.x, node.b.y - node.a.y))} mm`)
   if (node.type === 'room') {
     const floor = roomAt(doc, node.parent, node)
-    facts.push(floor ? `floor area ${(floor.area / 1e6).toFixed(2)} m²` : 'the walls around it do not close, so it has no floor')
+    facts.push(floor ? `floor area ${(floorArea(doc, node.parent, floor) / 1e6).toFixed(2)} m²` : 'the walls around it do not close, so it has no floor')
   }
   if (node.type === 'instance') facts.push(`places the component "${doc.nodes[node.component]?.name ?? node.component}"`)
   if (node.type === 'parametric') facts.push(`a ${registry?.parametric.get(node.kind)?.label ?? node.kind}`)

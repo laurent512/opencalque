@@ -485,6 +485,7 @@ const STATIC: Command[] = [
   // No key of its own yet: one can be given under Keyboard shortcuts.
   { id: 'tool.column', title: msg('Column'), category: 'Tools', keywords: 'pillar post pier column structure', run: () => setTool('column') },
   { id: 'tool.slab', title: msg('Slab'), category: 'Tools', keywords: 'slab floor plate deck storey level concrete dalle plancher decke', run: () => setTool('slab') },
+  { id: 'tool.hole', title: msg('Opening in the floor'), category: 'Tools', keywords: 'floor opening hole void stairwell shaft double height mezzanine tremie trémie vide deckenöffnung', run: () => setTool('hole') },
   { id: 'tool.breakthrough', title: msg('Opening'), category: 'Tools', keywords: 'breakthrough penetration opening slot chase recess shaft pit channel duct pipe ceiling floor wall durchbruch schlitz aussparung réservation saignée din', run: () => setTool('breakthrough') },
   tool('dimension', msg('Dimension'), 'D'),
   tool('radial', msg('Radius dimension'), 'U', 'radius arc circle'),

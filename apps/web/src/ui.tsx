@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { BrickWall, Rows3, Cable, Camera, ChevronDown, Link2, Link2Off, ScanEye, Circle, Hexagon, Component, File, Frame, Group, Image, LayoutDashboard, Lock, LockOpen, MessageSquare, Minus, RulerDimensionLine, Shapes, SeparatorVertical, Spline, Square, SquareDashed, StickyNote, Sun, Table, Tag, Type, type LucideIcon } from 'lucide-react'
 import type { Document, Node } from '@opencalque/core'
-import { AngleDimension, ConstructionLine, GridLine, RadiusDimension, Slab } from './icons'
+import { AngleDimension, ConstructionLine, FloorOpening, GridLine, RadiusDimension, Slab } from './icons'
 import { msg, t } from './i18n'
 import { registry } from './extensions'
 import { setPrefs, usePrefs } from './prefs'
@@ -86,9 +86,10 @@ const TYPE_ICONS: Record<Node['type'], LucideIcon> = {
 export function TypeIcon({ node }: { node: Node }) {
   const shut = node.type === 'polyline' && node.closed
   const tag = node.type === 'instance' && node.of !== undefined
-  const Icon = shut ? Hexagon : tag ? Tag : TYPE_ICONS[node.type]
+  const hole = node.type === 'slab' && node.hole
+  const Icon = shut ? Hexagon : tag ? Tag : hole ? FloorOpening : TYPE_ICONS[node.type]
   return (
-    <i className={`type-icon ${tag ? 'tag' : node.type}`} title={shut ? t('Polygon') : tag ? t('Tag') : t(TYPE_LABELS[node.type])}>
+    <i className={`type-icon ${tag ? 'tag' : node.type}`} title={shut ? t('Polygon') : tag ? t('Tag') : hole ? t('Opening in the floor') : t(TYPE_LABELS[node.type])}>
       <Icon size={13} />
     </i>
   )
@@ -116,6 +117,7 @@ export function labelOf(doc: Document, node: Node): string {
   }
   // A closed polyline is a polygon: what it is called says which.
   if (node.type === 'polyline' && node.closed) return t('Polygon')
+  if (node.type === 'slab' && node.hole) return t('Opening in the floor')
   return t(TYPE_LABELS[node.type])
 }
 

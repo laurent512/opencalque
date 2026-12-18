@@ -61,6 +61,8 @@ Each panel's frame is `[data-panel="<id>"]`, the ids of `PANELS` in `dock.ts`: `
 | Something dragged onto another page through the Pages panel | `pageCarry.ts` |
 | Something dragged from the library or a panel onto the plan | `carry.ts`, `drop.ts` (files dropped), `modifierDrop.ts` |
 | A page, a group, a component gone into, and back | `navigation.ts` |
+| The levels drawn faint under a level's plan, and what shows around a group gone into | `surroundings.ts` (which levels: `faintLevels` in `plans.ts`); painted before the plan, so anything filled on a floor hides them |
+| Floors on the plan (rooms, slabs) and the holes in them (floor openings) | `kinds.ts` (`room`, `slab`); the holes `floorOpenings`, `cutOut`, `oneRing` in the core's `rooms.ts` |
 
 ## The 3D
 

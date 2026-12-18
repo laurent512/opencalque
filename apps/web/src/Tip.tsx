@@ -81,7 +81,7 @@ export function Tip({ tip, children, className, typed }: { tip: (close: () => vo
  * `data-tip`, and shown in a card a moment later; it is put back once the pointer leaves or
  * presses, so that the element keeps its title the rest of the time. An element with no text of
  * its own (an icon) keeps its name meanwhile, as its `aria-label`. Large things (the drawing) have
- * the card by the pointer, the rest under them. A title inside a `Tip` is taken off too, but its
+ * the card by the pointer, an item of a list beside the list, the rest under them. A title inside a `Tip` is taken off too, but its
  * card is the Tip's.
  */
 
@@ -148,6 +148,14 @@ export function startTips(): () => void {
     card.hidden = false
     const box = element.getBoundingClientRect()
     const { width, height } = card.getBoundingClientRect()
+    // An item of a list has its card beside the list, its right else its left: under it, the card hid the items after it.
+    const list = element.matches('[role="menuitem"]') ? element.closest('[role="menu"]')?.getBoundingClientRect() : undefined
+    if (list) {
+      const right = list.right + GAP
+      card.style.left = `${right + width <= window.innerWidth - GAP ? right : Math.max(GAP, list.left - GAP - width)}px`
+      card.style.top = `${Math.max(GAP, Math.min(window.innerHeight - height - GAP, box.top))}px`
+      return
+    }
     const large = box.width > LARGE.width || box.height > LARGE.height
     const anchor = large ? { left: pointer.x, right: pointer.x, top: pointer.y, bottom: pointer.y + 16 } : box
     const middle = (anchor.left + anchor.right) / 2

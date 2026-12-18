@@ -53,6 +53,7 @@ const SIZES: Partial<Record<Tool, Size[]>> = {
   arc: span,
   wall: run,
   slab: run,
+  hole: run,
   divider: run,
   gridline: run,
   rotate: [{ which: 'b', label: msg('Angle'), kind: 'angle' }],

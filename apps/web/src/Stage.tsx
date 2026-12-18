@@ -112,12 +112,15 @@ function PlaceButton({ kind, icon: Icon }: { kind: string; icon: LucideIcon }) {
 function ShapeChoice({ id, current, onPick }: { id: Tool; current: boolean; onPick: () => void }) {
   const shortcut = useShortcutLabel(`tool.${id}`)
   const [title, Icon] = ICONS[id as ButtonTool]
+  const [name, ...explained] = t(title).split(/\s*:\s*/)
   return (
     // The tool in use is in the accent colour, as its button is: no tick in front, which would take room.
-    <button role="menuitem" className={current ? 'current' : undefined} aria-current={current || undefined} onClick={onPick}>
+    // What it does, when its title says more than its name, is its tooltip, as on its button: a name
+    // alone (an opening in the floor, a spline) does not tell everyone what the tool is for.
+    <button role="menuitem" className={current ? 'current' : undefined} aria-current={current || undefined} title={explained.length > 0 ? t(title) : undefined} onClick={onPick}>
       <Icon size={15} />
-      {/* Just the name: the explanation after the colon belongs in the button's tooltip, not in a list. */}
-      <span className="menu-title">{t(title).split(/\s*:/)[0]}</span>
+      {/* Just the name: the explanation after the colon is in the tooltip, not in the list. */}
+      <span className="menu-title">{name}</span>
       <kbd>{shortcut}</kbd>
     </button>
   )

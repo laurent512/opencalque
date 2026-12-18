@@ -1,4 +1,4 @@
-import { arcMiddleOfRadius, boundsOfPoints, slabUnderRoom, dist, groupNodes, len, newId, nextGridLabel, norm, paperSize, perp, sub, type Document, type Node, type NodeInput, type Op, type Primitive, type SceneItem, type Vec2 } from '@opencalque/core'
+import { arcMiddleOfRadius, boundsOfPoints, roomAt, slabUnderRoom, dist, groupNodes, len, newId, nextGridLabel, norm, paperSize, perp, sub, type Document, type Node, type NodeInput, type Op, type Primitive, type SceneItem, type Vec2 } from '@opencalque/core'
 import { t } from '../../i18n'
 import { apply, cancel, commit, layerHere, preview, select, setTool, useStore } from '../../store'
 import { showPanel } from '../../dock'
@@ -166,13 +166,18 @@ export function finishPoly(c: Canvas, g: GestureOf<'poly'>, closed: boolean): vo
   syncStep(c)
 }
 
-/** The slab under the room at `world`, out to its walls (`slabUnderRoom`); nothing outside every room, but a word in the status bar. */
+/**
+ * The slab under the room at `world`, out to its walls (`slabUnderRoom`); for a floor opening, the
+ * room's floor itself, up to its walls (a double-height space). Nothing outside every room, but a
+ * word in the status bar.
+ */
 function roomSlab(c: Canvas, g: GestureOf<'poly'>, world: Vec2): void {
   const s = get()
-  const outline = slabUnderRoom(s.doc, s.scope, world)
+  const hole = s.tool === 'hole'
+  const outline = hole ? (roomAt(s.doc, s.scope, world)?.outline ?? null) : slabUnderRoom(s.doc, s.scope, world)
   g.points = outline ?? []
   finishPoly(c, g, true)
-  if (!outline) useStore.setState({ status: t('Double-click inside a room closed by walls for a slab under it') })
+  if (!outline) useStore.setState({ status: hole ? t('Double-click inside a room closed by walls to open all its floor') : t('Double-click inside a room closed by walls for a slab under it') })
 }
 
 /** The text starts empty and is typed in place; see TextEditor. */
@@ -191,7 +196,7 @@ export const lineDown: Press = (c, e, at, world) => {
   if (g.kind !== 'poly') {
     c.endedLine = null
     c.lastClick = at
-    c.gesture = { kind: 'poly', id: newId(), points: [snap(c, world, e, []).p], since: performance.now(), press: { ...at, time: performance.now() }, ...(s.tool === 'slab' ? { slab: true } : {}) }
+    c.gesture = { kind: 'poly', id: newId(), points: [snap(c, world, e, []).p], since: performance.now(), press: { ...at, time: performance.now() }, ...(s.tool === 'slab' || s.tool === 'hole' ? { slab: true } : {}) }
     return
   }
   const { p } = polyPoint(c, g, world, e)

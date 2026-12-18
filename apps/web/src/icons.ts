@@ -49,6 +49,13 @@ export const Slab = createLucideIcon('slab', [
   ['path', { d: 'M2 12v4h14l6-5V7M16 12v4', key: 'edge' }],
 ])
 
+/** A floor opening: a slab, as `Slab` draws one, with a hole through it. */
+export const FloorOpening = createLucideIcon('floor-opening', [
+  ['path', { d: 'M2 12 8 7h14l-6 5z', key: 'top' }],
+  ['path', { d: 'M2 12v4h14l6-5V7M16 12v4', key: 'edge' }],
+  ['path', { d: 'm9 10.5 2-1.6h4l-2 1.6z', key: 'hole' }],
+])
+
 /** An opening through a ceiling or a wall, as DIN 1356-1 draws one: a rectangle, crossed. */
 export const Breakthrough = createLucideIcon('breakthrough', [
   ['path', { d: 'M4 4h16v16H4z', key: 'outline' }],

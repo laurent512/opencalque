@@ -283,15 +283,18 @@ export const axisOf = (from: Vec2, to: Vec2): Overlay['axis'] => {
 /**
  * The slab the slab tool makes of an outline: as thick, as high and of the material its bar says,
  * under everything else on the plan (its outline is drawn under the walls and what stands on it).
+ * The floor opening tool's, a slab that is a hole (`hole`), and nothing more: it has no thickness,
+ * height nor material.
  */
 export function slabNode(id: string, points: Vec2[]): NodeInput {
-  const { scope, doc, base, slabThickness, slabHeight, slabMaterial } = get()
+  const { scope, doc, base, slabThickness, slabHeight, slabMaterial, tool } = get()
   const [order] = ordersAt(childrenOf(base ?? doc, scope), 0, 1)
+  if (tool === 'hole') return { id, type: 'slab', parent: scope, ...layerHere(), order, points, hole: true } as NodeInput
   return { id, type: 'slab', parent: scope, ...layerHere(), order, points, ...(slabThickness !== null ? { thickness: slabThickness } : {}), ...(slabHeight !== 0 ? { height: slabHeight } : {}), ...(slabMaterial && doc.materials?.[slabMaterial] ? { material: slabMaterial } : {}) } as NodeInput
 }
 
-/** The polyline the line tool makes from the points clicked, or the curve through them that the curve tool makes; the slab tool, its slab once it has three. */
-export const polyline = (id: string, points: Vec2[], closed: boolean, slab = get().tool === 'slab'): NodeInput => {
+/** The polyline the line tool makes from the points clicked, or the curve through them that the curve tool makes; the slab tool, its slab once it has three, and the floor opening tool its opening. */
+export const polyline = (id: string, points: Vec2[], closed: boolean, slab = get().tool === 'slab' || get().tool === 'hole'): NodeInput => {
   const { scope, tool } = get()
   if (slab && points.length >= 3) return slabNode(id, points)
   if (slab) return { id, type: 'polyline', parent: scope, ...layerHere(), points, closed: false }

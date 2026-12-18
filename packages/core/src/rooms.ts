@@ -168,7 +168,7 @@ const MOST_FLOOR_CUTS = 500
  * The floor slab a level makes by itself, as thick as its `slab` (none when it has none): under
  * its walls and every space they close, out to their outer faces; but where a slab drawn on the
  * level lies (it is the floor there, terraces, balconies, a floor of another thickness or
- * material) and over each room of the level under it open to the sky (a courtyard is open all
+ * material; or a floor opening, where there is none) and over each room of the level under it open to the sky (a courtyard is open all
  * the way up). Each piece an outline and its holes. Worked out each time it is drawn, never stored.
  */
 export function levelFloor(doc: Document, levelId: string): { outline: Vec2[]; holes: Vec2[][] }[] {
@@ -218,6 +218,105 @@ export function openBelow(doc: Document, levelId: string): Vec2[][] {
     if (region && !open.includes(region.outline)) open.push(region.outline)
   }
   return open.slice(0, MOST_FLOOR_CUTS)
+}
+
+/** A floor: an outline and the holes in it. */
+export interface Piece {
+  outline: Vec2[]
+  holes: Vec2[][]
+}
+
+/**
+ * The floor openings drawn on the plan `rootId` (slabs with `hole`): their outlines, where its floor
+ * is open to the level under it (a stairwell, a double-height space).
+ */
+export function floorOpenings(doc: Document, rootId: string): Vec2[][] {
+  return leavesOf(doc, rootId)
+    .flatMap((leaf) => (leaf.type === 'slab' && leaf.hole && leaf.points.length >= 3 ? [leaf.points] : []))
+    .slice(0, MOST_FLOOR_CUTS)
+}
+
+/**
+ * What is left of `pieces` (each an outline and its holes, apart from one another) once `cuts` are
+ * taken out of them: each piece left an outline and its holes. A cut over the edge of a piece takes
+ * that part of its edge away; one across it leaves two pieces. `pieces` themselves when no cut
+ * reaches them.
+ */
+export function cutOut(pieces: Piece[], cuts: Vec2[][]): Piece[] {
+  const box = boundsOfPoints(pieces.flatMap((piece) => piece.outline))
+  const near = (cut: Vec2[]) => {
+    const b = boundsOfPoints(cut)
+    return !!box && !!b && b.minX <= box.maxX && box.minX <= b.maxX && b.minY <= box.maxY && box.minY <= b.maxY
+  }
+  const clip = cuts.filter(near).map(toPath).filter((path) => path.length > 2)
+  if (clip.length === 0) return pieces
+  const clipper = new ClipperLib.Clipper()
+  // The pieces even-odd, so that their holes are holes whichever way round they run; the cuts all one way, as one.
+  clipper.AddPaths(pieces.flatMap((piece) => [piece.outline, ...piece.holes]).map(toPath).filter((path) => path.length > 2), ClipperLib.PolyType.ptSubject, true)
+  clipper.AddPaths(clip.map((path) => (ClipperLib.Clipper.Orientation(path) ? path : path.reverse())), ClipperLib.PolyType.ptClip, true)
+  const tree = new ClipperLib.PolyTree()
+  clipper.Execute(ClipperLib.ClipType.ctDifference, tree, ClipperLib.PolyFillType.pftEvenOdd, ClipperLib.PolyFillType.pftNonZero)
+  const left: Piece[] = []
+  const visit = (node: ClipperLib.PolyNode) => {
+    for (const child of node.Childs()) {
+      if (!child.IsHole()) left.push({ outline: fromPath(child.Contour()), holes: child.Childs().map((hole) => fromPath(hole.Contour())) })
+      visit(child)
+    }
+  }
+  visit(tree)
+  return left.filter((piece) => piece.outline.length >= 3)
+}
+
+/** Twice the area `ring` goes round, positive one way, negative the other. */
+const turning = (ring: Vec2[]): number => ring.reduce((sum, p, i) => sum + p.x * ring[(i + 1) % ring.length].y - ring[(i + 1) % ring.length].x * p.y, 0)
+
+/**
+ * A floor with holes as one outline, for what draws an outline alone (a path has no holes): the
+ * outline, gone into each hole and round it the other way, and back, along a slit of no width, so
+ * that it fills as the floor does, the holes empty. Each hole is reached from its rightmost corner
+ * straight to the right, to the nearest edge there, the holes furthest right first: nothing then
+ * stands between the two.
+ */
+export function oneRing(piece: Piece): Vec2[] {
+  const ring = [...piece.outline]
+  const way = Math.sign(turning(ring))
+  const holes = piece.holes.filter((hole) => hole.length >= 3).map((hole) => (Math.sign(turning(hole)) === way ? [...hole].reverse() : hole))
+  const rightmost = (hole: Vec2[]) => hole.reduce((best, p, i) => (p.x > hole[best].x ? i : best), 0)
+  holes.sort((a, b) => b[rightmost(b)].x - a[rightmost(a)].x)
+  for (const hole of holes) {
+    const m = hole[rightmost(hole)]
+    // The nearest edge straight to the right of it.
+    let edge = -1
+    let reach = Infinity
+    for (let i = 0; i < ring.length; i++) {
+      const [a, b] = [ring[i], ring[(i + 1) % ring.length]]
+      if ((a.y > m.y) === (b.y > m.y)) continue
+      const x = a.x + ((m.y - a.y) / (b.y - a.y)) * (b.x - a.x)
+      if (x >= m.x && x - m.x < reach) [edge, reach] = [i, x - m.x]
+    }
+    if (edge < 0) continue
+    const at = { x: m.x + reach, y: m.y }
+    const start = hole.indexOf(m)
+    const round = [...hole.slice(start), ...hole.slice(0, start), m]
+    ring.splice(edge + 1, 0, at, ...round, at)
+  }
+  return ring
+}
+
+/** The area of `pieces`, less their holes, in mm². */
+const areaOf = (pieces: Piece[]): number =>
+  pieces.reduce((total, piece) => total + Math.abs(ClipperLib.Clipper.Area(toPath(piece.outline))) - piece.holes.reduce((holes, hole) => holes + Math.abs(ClipperLib.Clipper.Area(toPath(hole))), 0), 0) / (SCALE * SCALE)
+
+/**
+ * The area of the floor of a room, `region`, found on the plan of `parentId` (`roomAt`), in mm²:
+ * its own, less where a floor opening of that plan lies over it (`floorOpenings`), which is no
+ * floor. Its outline and how far round it is stay those of its walls.
+ */
+export function floorArea(doc: Document, parentId: string | null, region: Region): number {
+  const root = rootOf(doc, parentId)
+  if (!root) return region.area
+  const left = cutOut([region], floorOpenings(doc, root.id))
+  return left.length === 1 && left[0] === region ? region.area : areaOf(left)
 }
 
 /** The spaces last found on each page or component, with what they were found from (`roomRegions`). */

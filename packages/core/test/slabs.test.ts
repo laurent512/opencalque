@@ -175,7 +175,7 @@ describe('a slab', () => {
   })
 
   it('is written as format 18, which 2.22 refuses rather than half-read; a drawing without one, as before', () => {
-    expect(FORMAT_VERSION).toBe(18)
+    expect(FORMAT_VERSION).toBe(19)
     expect(JSON.parse(serializeDocument(house())).version).toBe(18)
     const without = applyOps(house(), [{ op: 'remove_node', id: 's0' }, { op: 'remove_node', id: 's1' }])
     expect(JSON.parse(serializeDocument(without)).version).toBe(17)

@@ -1,4 +1,4 @@
-import { boundsOfPoints, buildingsOf, buildScene, childrenOf, floorOutlines, levelsShown, lookedAt, pageOf, printedScene, rootOf, sceneBounds, storeysOf, toSVG, type Bounds, type Camera, type Document, type Solid } from '@opencalque/core'
+import { boundsOfPoints, buildingsOf, buildScene, childrenOf, cutOut, floorOpenings, floorOutlines, levelsShown, lookedAt, pageOf, printedScene, rootOf, sceneBounds, storeysOf, toSVG, type Bounds, type Camera, type Document, type Solid } from '@opencalque/core'
 import { svgToCanvas } from '../actions/file'
 import { registry } from '../extensions'
 import type { Sheet } from './render'
@@ -61,14 +61,18 @@ export async function floorSheets(doc: Document, camera: Camera, stamp: object =
   const sheets = await Promise.all(
     storeys.flatMap(({ id, base }) => {
       let svg: string | null = null
-      // Its floor, by building; a plan with no walls, a rectangle round what it draws.
-      const floor = floorOutlines(doc, id)
+      // Its floor, by building, less its floor openings (`floorOpenings`), where there is none to lay
+      // it on; a plan with no walls, a rectangle round what it draws.
+      const floor = cutOut(
+        floorOutlines(doc, id).map((outline) => ({ outline, holes: [] })),
+        floorOpenings(doc, id),
+      )
       return areas.flatMap((area) => {
-        const shapes = floor.filter((outline) => overlaps(boundsOfPoints(outline), area))
+        const pieces = floor.filter((piece) => overlaps(boundsOfPoints(piece.outline), area))
         // A building with nothing on this level has no floor of it.
-        if (floor.length > 0 && shapes.length === 0) return []
-        return [{ area, shapes: shapes.length > 0 ? shapes : undefined }]
-      }).map(async ({ area, shapes }): Promise<Sheet> => {
+        if (floor.length > 0 && pieces.length === 0) return []
+        return [{ area, shapes: pieces.length > 0 ? pieces.map((piece) => piece.outline) : undefined, holes: pieces.some((piece) => piece.holes.length > 0) ? pieces.map((piece) => piece.holes) : undefined }]
+      }).map(async ({ area, shapes, holes }): Promise<Sheet> => {
         const key = `${id} ${area.minX} ${area.minY} ${area.maxX} ${area.maxY}`
         let picture = cache.get(key)
         if (!picture) {
@@ -76,7 +80,7 @@ export async function floorSheets(doc: Document, camera: Camera, stamp: object =
           picture = svgToCanvas(cutTo(svg, area), sheetPixels(area)).then(thickened)
           cache.set(key, picture)
         }
-        return { node: id, picture: await picture, rect: { x: area.minX, y: area.minY, w: area.maxX - area.minX, h: area.maxY - area.minY }, shapes, height: base + SHEET_LIFT }
+        return { node: id, picture: await picture, rect: { x: area.minX, y: area.minY, w: area.maxX - area.minX, h: area.maxY - area.minY }, shapes, ...(holes ? { holes } : {}), height: base + SHEET_LIFT }
       })
     }),
   )

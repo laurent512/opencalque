@@ -1,6 +1,7 @@
-import { childrenOf, isVisible, rootOf } from './document'
+import { childrenOf, isVisible, leavesOf, levelBelow, rootOf } from './document'
+import { footprintOf } from './derive/footprint'
 import { movePlanViewHandle, planLookedAt, planViewHandles, planViewMark, planViewPrimitives } from './planview'
-import { add, applyTransform, besidePath, centroid, curveOf, dist, inverseTransform, len, mid, norm, parallelPath, perp, rotate, scale, sub, type Bounds, type Vec2, ellipseArc, unionBounds } from './geometry'
+import { add, applyTransform, besidePath, boundsOfPoints, centroid, curveOf, dist, inverseTransform, len, mid, norm, parallelPath, perp, rotate, scale, sub, type Bounds, type Vec2, ellipseArc, unionBounds } from './geometry'
 import { dividerLine, dividerPoints } from './divider'
 import { fadeColor, resolveColor, unseenColor } from './colors'
 import { DIMENSION_MARKER_SIZE, DIMENSION_TEXT_SIZE, styledDimension } from './dimensions'
@@ -21,7 +22,7 @@ import type { Round } from './round'
 import type { Registry } from './registry'
 import { DEFAULT_MATERIAL, type Asset, type Document, type DrawingSettings, type Node, type NodeOf, type NodeType, type WallEdge } from './schema'
 import { DEFAULT_PAPER_SCALE, paperFormat, paperSheet } from './papers'
-import { regionPerimeter, roomAt } from './rooms'
+import { cutOut, floorArea, floorOpenings, oneRing, regionPerimeter, roomAt } from './rooms'
 import { autoDimensionPrimitives, drawElevationsWith, elevationPrimitives, keptViewPatch, lineHere, lookedAt, markerOf, markerPrimitives, moveViewCorner, moveViewEdge, moveViewEnd, seenArea, viewPlacement, type Measure } from './elevation'
 import { tablePrimitives } from './tables'
 import { mosaicLayoutOf, type Box } from './mosaic'
@@ -37,6 +38,43 @@ export const ROOM_FILL = 'rgba(96, 125, 170, 0.13)'
 export const DIVIDER_INK = '#8b9099'
 /** The weight of a slab's outline on the plan, in screen pixels: thinner than the lines drawn over it. */
 const SLAB_WEIGHT = 0.75
+/** How opaque what stands on the level under a floor opening is drawn in it. */
+const BELOW_FADE = 0.45
+/** The most things of the level under a floor opening drawn in it: past them, the rest are not. */
+const MOST_BELOW = 2000
+
+/**
+ * What stands on the level under a floor opening, seen through it (`inside` 'below' or 'both'): its
+ * walls, doors and windows, stairs and objects (not its rooms, slabs, texts, dimensions nor lines),
+ * cut to the opening and faded, drawn as primitives of the opening, so that they are printed with
+ * it. Walls are drawn apart from the walls of the plan (no `union`): merged with them, the walls
+ * under would hide the outlines of the walls standing on them. Nothing for an opening on a plan that
+ * is not a level, or on the lowest; nor inside what is itself drawn through an opening.
+ */
+function seenBelow(node: NodeOf<'slab'>, ctx: KindContext): Primitive[] {
+  if (ctx.through) return []
+  const root = rootOf(ctx.doc, node.parent)
+  const level = root?.type === 'level' ? levelBelow(ctx.doc, root.id) : undefined
+  const box = boundsOfPoints(node.points)
+  if (!level || !box) return []
+  const near = (b: Bounds | null) => !b || (b.minX <= box.maxX && box.minX <= b.maxX && b.minY <= box.maxY && box.minY <= b.maxY)
+  const seen = (leaf: Node) => {
+    if (leaf.type === 'wall' || leaf.type === 'instance') return true
+    if (leaf.type !== 'parametric') return false
+    return ctx.registry.parametric.get(leaf.kind)?.category !== 'annotation'
+  }
+  const out: Primitive[] = []
+  const inner = { ...ctx, depth: ctx.depth + 1, through: true }
+  for (const leaf of leavesOf(ctx.doc, level.id).filter((one) => seen(one) && isVisible(ctx.doc, one) && near(footprintOf(one))).slice(0, MOST_BELOW)) {
+    for (const p of nodePrimitives(leaf, inner)) {
+      if (p.kind === 'text' || p.screen || p.aside) continue
+      if (!near(primitiveBounds(p))) continue
+      const { union: _, merged: __, backdrop: ___, ...plain } = p as Primitive & { union?: string; merged?: boolean }
+      out.push({ ...plain, stroke: fadeColor(p.stroke, BELOW_FADE), fill: p.fill === undefined || p.fill === 'none' ? p.fill : fadeColor(p.fill, BELOW_FADE), own: true, clip: [...(p.clip ?? []), node.points] } as Primitive)
+    }
+  }
+  return out
+}
 /** How long the arrows at the ends of a view line are, the way it looks, in mm; and their heads. */
 const VIEW_LINE_ARROW = 500
 const VIEW_LINE_HEAD = 180
@@ -84,6 +122,8 @@ export interface KindContext {
    * ("existing") is drawn grey, as a block is in CAD programs. Unset elsewhere.
    */
   ink?: string
+  /** Drawing what stands under a floor opening, seen through it (`seenBelow`): an opening in there draws none of its own. */
+  through?: boolean
   /** The paper being drawn on, for what the drawing puts on every sheet: text fields are filled in for that sheet and the page it lies on. */
   sheet?: { name: string; scale: number; format: string; page: string | null }
   /** Inside a tag (an instance with `of`): what the object it is the tag of says, for its texts' fields (`tagValues`). */
@@ -1128,15 +1168,18 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
       const name = label(node.name ?? '', 0)
       // Walls that no longer close leave a room with no floor to show; its name stays, to find it by.
       if (!region) return [name]
-      // The room's stroke is the colour of its name: the floor keeps no outline whatever it is.
-      const floor: Primitive = { kind: 'path', points: region.outline, closed: true, fill: ROOM_FILL, stroke: 'none', over: true, backdrop: 'floor' }
-      // Under the name, its area, how far it is round it, then how long and wide it is: each on the next line, as many as are shown.
+      // The room's stroke is the colour of its name: the floor keeps no outline whatever it is. None
+      // where a floor opening of its plan lies (`floorOpenings`), each piece left one outline.
+      const root = rootOf(ctx.doc, node.parent)
+      const pieces = root ? cutOut([region], floorOpenings(ctx.doc, root.id)) : [region]
+      const floors: Primitive[] = (pieces.length === 1 && pieces[0] === region ? [region.outline] : pieces.map(oneRing)).map((points) => ({ kind: 'path', points, closed: true, fill: ROOM_FILL, stroke: 'none', over: true, backdrop: 'floor' }))
+      // Under the name, its area (less the floor openings over it), how far it is round it, then how long and wide it is: each on the next line, as many as are shown.
       const lines = [
-        ...(node.showArea === false ? [] : [roomArea(node, region.area, ctx.doc.settings)]),
+        ...(node.showArea === false ? [] : [roomArea(node, floorArea(ctx.doc, node.parent, region), ctx.doc.settings)]),
         ...(node.showPerimeter ? [roomPerimeter(node, regionPerimeter(region), ctx.doc.settings)] : []),
         ...(node.showSize ? [roomSize(node, region.outline, ctx.doc.settings)] : []),
       ]
-      return [floor, name, ...lines.map((text, i) => label(text, i + 1))]
+      return [...floors, name, ...lines.map((text, i) => label(text, i + 1))]
     },
     move: moveXY,
     // The floor is not something to snap to; the walls around it are.
@@ -1311,12 +1354,38 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
     // passed through by `hitTest`, so that what lies on it is picked; the editor picks the slab
     // there only where nothing else is (`slabUnder`). Stacked under the walls by the tool.
     primitives: (node, ctx) => {
+      // A floor opening: its outline as any line is drawn, crossed corner to corner (the corners of
+      // the box round it, cut to it), as a hole in a floor is drawn on a plan. Nothing inside: the
+      // floors of rooms and slabs leave it out (`cutOut`), and the level under shows through it.
+      if (node.hole) {
+        const inside = node.inside ?? 'below'
+        const box = boundsOfPoints(node.points)
+        const below = inside === 'cross' ? [] : seenBelow(node, ctx)
+        const cross: Primitive[] = box && inside !== 'below'
+          ? [
+              [
+                { x: box.minX, y: box.minY },
+                { x: box.maxX, y: box.maxY },
+              ],
+              [
+                { x: box.maxX, y: box.minY },
+                { x: box.minX, y: box.maxY },
+              ],
+            ].map((points) => ({ kind: 'path', points, strokeWidth: SLAB_WEIGHT, clip: [node.points] }))
+          : []
+        return [...below, { kind: 'path', points: node.points, closed: true, fill: 'none', over: true }, ...cross]
+      }
       // The outline is no fill, whatever the material gives: its own weight unless the style sets one.
       const outline: Primitive = { kind: 'path', points: node.points, closed: true, fill: 'none', over: true, strokeWidth: node.style?.strokeWidth ?? SLAB_WEIGHT }
       const made = wallMaterialOf(ctx.doc, node)
       if (!made) return [outline]
       const fill = ctx.doc.materials?.[made]?.fill ?? 'none'
-      return [{ kind: 'path', points: node.points, closed: true, fill, stroke: 'none', over: true, backdrop: 'floor' }, outline]
+      // Its floor none where a floor opening of its plan lies.
+      const root = rootOf(ctx.doc, node.parent)
+      const whole = { outline: node.points, holes: [] }
+      const pieces = root ? cutOut([whole], floorOpenings(ctx.doc, root.id)) : [whole]
+      const floors = pieces.length === 1 && pieces[0] === whole ? [node.points] : pieces.map(oneRing)
+      return [...floors.map((points): Primitive => ({ kind: 'path', points, closed: true, fill, stroke: 'none', over: true, backdrop: 'floor' })), outline]
     },
     move: (node, d) => ({ points: node.points.map((p) => add(p, d)) }),
     handles: (node) => node.points,
@@ -1842,7 +1911,7 @@ export function nodePrimitives(node: Node, ctx: KindContext): Primitive[] {
   // A wall takes the look of its material, or of the default material, unless it gives its own.
   // A wall of no material is not specified: drawn as walls are (white), on the screen as on paper.
   // A slab takes it likewise, inside its outline (its kind draws where).
-  const wallOf = node.type === 'wall' || node.type === 'slab' || (node.type === 'parametric' && ctx.registry.parametric.get(node.kind)?.material) ? wallMaterialOf(ctx.doc, node) : undefined
+  const wallOf = node.type === 'wall' || (node.type === 'slab' && !node.hole) || (node.type === 'parametric' && ctx.registry.parametric.get(node.kind)?.material) ? wallMaterialOf(ctx.doc, node) : undefined
   const made = wallOf ? ctx.doc.materials?.[wallOf] : undefined
   const walled = made && { ...(made.fill === undefined ? {} : { fill: made.fill }), ...(made.pattern === undefined ? {} : { pattern: made.pattern }) }
   // A dimension takes from its style what the style defines, and keeps what it says for itself.

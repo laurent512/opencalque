@@ -133,7 +133,7 @@ const SETTLED = new Set(['table'])
 
 /**
  * What else in the drawing each type of thing is drawn from, by type: a wall from the walls it
- * meets, a room from the walls and dividers round it, a door or anything placed from the wall it is
+ * meets, a room from the walls and dividers round it and the floor openings over it, a door or anything placed from the wall it is
  * in or against; a sheet from the pages, sheets and components it shows names of; a text from the
  * pages it may name; a link from what it joins; a table of quantities from what it counts; a sun
  * from all that is raised, which casts its shade. Not
@@ -142,14 +142,18 @@ const SETTLED = new Set(['table'])
 const WALLS = ['wall', 'divider', 'parametric']
 const DRAWN_FROM: Record<string, string[]> = {
   wall: WALLS,
-  room: WALLS,
+  // A room from the walls round it, and from the floor openings over it, which its area leaves out.
+  room: [...WALLS, 'slab'],
   divider: WALLS,
   parametric: WALLS,
+  // A slab's floor leaves out the floor openings on its plan; a floor opening draws what stands on
+  // the level under it, seen through it.
+  slab: ['slab', 'wall', 'parametric', 'instance', 'group', 'component', 'level'],
   paper: ['page', 'paper', 'component'],
   text: ['page'],
   link: ['parametric', 'instance'],
   // What it counts: walls, floors, doors and windows, objects placed, and what holds or hides them.
-  table: ['wall', 'divider', 'room', 'parametric', 'instance', 'group', 'component', 'page', 'paper'],
+  table: ['wall', 'divider', 'room', 'slab', 'parametric', 'instance', 'group', 'component', 'page', 'paper'],
   // The shade it casts, of everything raised; neither the other suns nor the viewpoints change it.
   sun: NODE_TYPES.filter((type) => type !== 'sun' && type !== 'camera'),
 }
@@ -163,7 +167,7 @@ const ANYTHING = new Set(['elevation', 'camera', 'autodimensions', 'planview'])
  */
 const BY_PLACE = new Set(['wall', 'room', 'divider', 'parametric'])
 /** The types those are drawn from, whose changes are kept with where they happened. */
-const PLACED = new Set(WALLS)
+const PLACED = new Set([...WALLS, 'slab'])
 /**
  * How far past where an item is drawn a change still reaches it, in mm: past every distance at
  * which walls join or stop (`NEAR_JOIN`) or count as touching round a room (`GAP`). A door reaches

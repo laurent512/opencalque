@@ -1,7 +1,7 @@
 import { floorMaterialOf, wallMaterialOf } from './material-defaults'
 import { applyTransform, len, sub, type Vec2 } from './geometry'
 import type { Registry } from './registry'
-import { roomAt } from './rooms'
+import { floorArea, roomAt } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
 import { childrenOf, isVisible, leavesAcross, leavesOf, pageOf, rootOf } from './document'
 import { listedAsModel, variantLabel, variantsOf, type VariantDetail } from './variants'
@@ -143,7 +143,7 @@ export function quantities(doc: Document, pageId: string, registry: Registry): Q
     const region = roomAt(doc, room.parent, room)
     // Round the outline as it is drawn where it is placed: stretched, a side is longer.
     const perimeter = region ? region.outline.reduce((total, p, i) => total + len(apply(map, sub(region.outline[(i + 1) % region.outline.length], p))), 0) : 0
-    return [{ id: room.id, name: room.name ?? '', area: round(((region?.area ?? 0) * Math.abs(det(map))) / 1e6, 2), perimeter: round(perimeter / 1000, 2), material: materialName(floorMaterialOf(doc, room)), materialId: materialId(floorMaterialOf(doc, room)) }]
+    return [{ id: room.id, name: room.name ?? '', area: round(((region ? floorArea(doc, room.parent, region) : 0) * Math.abs(det(map))) / 1e6, 2), perimeter: round(perimeter / 1000, 2), material: materialName(floorMaterialOf(doc, room)), materialId: materialId(floorMaterialOf(doc, room)) }]
   })
   const floors = new Map<string, FloorQuantity>()
   for (const room of rooms) {

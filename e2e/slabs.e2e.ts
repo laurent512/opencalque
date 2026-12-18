@@ -67,6 +67,46 @@ test('a slab is drawn by its corners, and under a room double-clicked, out to it
   expect(lowest.slice(0, 2).every((n) => n.type === 'slab')).toBe(true)
 })
 
+test('an opening in the floor is drawn by its corners beside the slab, and as a room double-clicked', async ({ page }) => {
+  await startWith(page, { snapToGrid: false, snapToObjects: false })
+  await recordSaves(page)
+  await openEditor(page)
+  // The square split in two by a wall at x = 3000, a room in each half.
+  const split = { id: 'mid', type: 'wall', parent: 'page_1', layer: 'layer_1', order: 'a5', a: { x: 3000, y: 0 }, b: { x: 3000, y: 4000 }, thickness: 200 }
+  const room = (id: string, x: number, order: string) => ({ id, type: 'room', parent: 'page_1', layer: 'layer_1', order, x, y: 3500, name: id })
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', drawing({ ...walls, mid: split, Hall: room('Hall', 1500, 'a6'), Void: room('Void', 4500, 'a7') }))
+  const at = await drawingOnScreen(page)
+  const click = async (x: number, y: number) => {
+    const [sx, sy] = at(x, y)
+    await page.mouse.move(sx, sy, { steps: 3 })
+    await page.mouse.click(sx, sy)
+  }
+  await page.locator('.toolbar').getByRole('button', { name: /^Wall, Lintel, Column/ }).click()
+  await page.getByRole('menuitem', { name: /^Opening in the floor$/ }).click()
+  // 1 m by 2 m in the hall, closed on its first corner.
+  await click(1000, 500)
+  await click(2000, 500)
+  await click(2000, 2500)
+  await click(1000, 2500)
+  await click(1000, 500)
+  // The whole floor of the other room, double-clicked: a double-height space.
+  const [rx, ry] = at(4500, 2000)
+  await page.mouse.move(rx, ry, { steps: 3 })
+  await page.mouse.dblclick(rx, ry)
+  await canvas(page).screenshot({ path: test.info().outputPath('floor-openings.png') })
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
+  const saved = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
+  expect(saved.version).toBe(19)
+  const openings = (Object.values(saved.nodes) as any[]).filter((n) => n.type === 'slab')
+  expect(openings).toHaveLength(2)
+  // Openings only: no thickness, height nor material.
+  expect(openings.every((n) => n.hole === true && n.thickness === undefined && n.height === undefined && n.material === undefined)).toBe(true)
+  const xs = openings.find((n) => n.points.some((p: any) => p.x > 3000)).points.map((p: any) => p.x)
+  // The room's floor, up to the faces of its walls.
+  expect([Math.min(...xs), Math.max(...xs)]).toEqual([3100, 5900])
+})
+
 test('a material dragged from the Materials panel inside a slab is its material, shown inside it on the plan', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)

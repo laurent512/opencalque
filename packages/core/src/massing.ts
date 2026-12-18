@@ -1,10 +1,10 @@
-import { childrenOf, DEFAULT_SLAB_THICKNESS, leavesOf, levelCeiling, levelsOn, rootOf, slabThickness, storeysOf } from './document'
+import { childrenOf, DEFAULT_SLAB_THICKNESS, leavesOf, levelAbove, levelCeiling, levelsOn, rootOf, slabThickness, storeysOf } from './document'
 import { applyTransform, inverseTransform, boundsOfPoints, boundsTouch, convexHull, dist, distToSegment, mid, norm, pointInPolygon, scale, sub, add, type Bounds, type Vec2 } from './geometry'
 import { DEFAULT_WALL_HEIGHT, heightOf, heightsOf, outlineOf, shownOnPlan } from './elevation'
 import { nodePrimitives } from './kinds'
 import type { Primitive } from './primitives'
 import type { Finish, KindSolid, ParametricKind, Registry } from './registry'
-import { levelFloor, openBelow, roomAt, roomRegions, type Region } from './rooms'
+import { cutOut, floorOpenings, levelFloor, openBelow, roomAt, roomRegions, type Region } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
 import { ROOF_KIND } from './roofs'
 import { heightAboveFloor, heightInPlace, mountOf, propsInPlace } from './walls/mount'
@@ -174,17 +174,27 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
     const region = roomAt(doc, pageId, p)
     if (region && !open.has(region) && !regions.has(region)) regions.set(region, '')
   }
-  // What goes through the floor of the level over this one comes through its ceilings.
+  // What goes through the floor of the level over this one comes through its ceilings; so do its
+  // floor openings, cut out of them whatever their shape, over one ceiling or several.
   throughCeiling.push(...floorCuts(doc, pageId, registry, seen))
+  const over = level ? levelAbove(doc, level) : undefined
+  const openAbove = over ? floorOpenings(doc, over.id) : []
   // The slabs drawn on the plan, each its top `height` over the floor, cut where a stair or an
   // opening goes through the floor: one of this plan, or one going up from the level under it.
   // Where a room of the level under it is open to the sky, no slab is over it, drawn or the level's own.
   const cuts = slabCuts(doc, pageId, registry, seen)
   const sky = level ? openBelow(doc, level.id) : []
+  // A floor opening drawn on the plan is no slab: it is cut out of those drawn there, whatever its
+  // shape, and out of the level's own floor (`levelFloor`).
+  const openings = root ? floorOpenings(doc, root.id) : []
   for (const leaf of leavesOf(doc, pageId)) {
-    if (leaf.type !== 'slab' || !seen(leaf) || !near(leaf.points)) continue
-    const solid = slabSolid(leaf, [...cuts, ...sky], slabThickness(doc, leaf))
-    if (solid) solids.push(solid)
+    if (leaf.type !== 'slab' || leaf.hole || !seen(leaf) || !near(leaf.points)) continue
+    const thickness = slabThickness(doc, leaf)
+    const pieces = cutOut([{ outline: leaf.points, holes: [] }], openings)
+    for (const piece of pieces) {
+      const solid = slabSolid(piece.outline === leaf.points ? leaf : { ...leaf, points: piece.outline }, [...cuts, ...sky], thickness, piece.holes)
+      if (solid) solids.push(solid)
+    }
   }
   // The level's own floor, under its walls and the spaces they close, as thick as its slab (`levelFloor`).
   if (level && (level.slab ?? 0) > 0) {
@@ -212,7 +222,11 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
     const own = typeof mine === 'number' ? mine : mine === 'slab' ? level?.height : level?.ceiling !== undefined ? ceiling : undefined
     const walled = round.length > 0 ? Math.max(...round.map((part) => part.top)) : ceiling
     const height = Math.min(own ?? walled, level ? level.height : Infinity)
-    solids.push({ node, role: 'ceiling', outline, ...(holes.length > 0 ? { holes } : {}), bottom: height, top: height + SLAB })
+    for (const piece of cutOut([{ outline, holes }], openAbove)) {
+      if (piece.outline.length > MOST_SLAB_POINTS) continue
+      const kept = piece.holes.slice(0, MOST_SLAB_HOLES)
+      solids.push({ node, role: 'ceiling', outline: piece.outline, ...(kept.length > 0 ? { holes: kept } : {}), bottom: height, top: height + SLAB })
+    }
   }
   return solids
 }
@@ -325,12 +339,13 @@ const MOST_SLAB_HOLES = 200
 
 /**
  * A slab in 3D (`massing`): its outline from its top, `height` over the floor, down its `thickness`
- * (`slabThickness`: its own, else its level's), cut by the `cuts` whose middle is inside it.
+ * (`slabThickness`: its own, else its level's), cut by the `cuts` whose middle is inside it and
+ * by its `own` holes (the floor openings cut out of it, `cutOut`).
  */
-export function slabSolid(slab: NodeOf<'slab'>, cuts: Vec2[][] = [], thickness = slab.thickness ?? DEFAULT_SLAB_THICKNESS): Solid | null {
+export function slabSolid(slab: NodeOf<'slab'>, cuts: Vec2[][] = [], thickness = slab.thickness ?? DEFAULT_SLAB_THICKNESS, own: Vec2[][] = []): Solid | null {
   if (slab.points.length < 3 || slab.points.length > MOST_SLAB_POINTS || !(thickness > 0)) return null
   const top = slab.height ?? 0
-  const holes = cuts.filter((cut) => pointInPolygon(centreOf(cut), slab.points)).slice(0, MOST_SLAB_HOLES)
+  const holes = [...own, ...cuts.filter((cut) => pointInPolygon(centreOf(cut), slab.points))].slice(0, MOST_SLAB_HOLES)
   return { node: slab.id, role: 'slab', outline: slab.points, ...(holes.length > 0 ? { holes } : {}), bottom: top - thickness, top }
 }
 

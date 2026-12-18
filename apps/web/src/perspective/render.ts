@@ -334,21 +334,26 @@ export interface Sheet {
   rect: { x: number; y: number; w: number; h: number }
   /** What of `rect` it covers, on the plan: the floor of its level (`floorOutlines`). All of it when not given. */
   shapes?: Vec2[][]
+  /** The holes in each of `shapes`, by its index: the floor openings of its level, where there is no floor to lay it on. */
+  holes?: Vec2[][][]
   height: number
 }
 
 /** A sheet's `shapes` laid flat, facing up, at `height`, each point taking the picture where it is in `rect`; each triangle with its own corners, as `merged` takes them to light it. */
-function sheetGeometry(shapes: Vec2[][], rect: Sheet['rect'], height: number): THREE.BufferGeometry {
+function sheetGeometry(shapes: Vec2[][], rect: Sheet['rect'], height: number, holes: Vec2[][][] = []): THREE.BufferGeometry {
   const positions: number[] = []
   const uvs: number[] = []
-  for (const shape of shapes) {
+  for (const [index, shape] of shapes.entries()) {
     if (shape.length < 3) continue
+    const cut = (holes[index] ?? []).filter((hole) => hole.length >= 3)
     const triangles = THREE.ShapeUtils.triangulateShape(
       shape.map((p) => new THREE.Vector2(p.x, p.y)),
-      [],
+      cut.map((hole) => hole.map((p) => new THREE.Vector2(p.x, p.y))),
     )
+    // The corners are numbered through the outline, then through each hole.
+    const points = [...shape, ...cut.flat()]
     for (const corners of triangles) {
-      const [a, b, c] = corners.map((i) => shape[i])
+      const [a, b, c] = corners.map((i) => points[i])
       // Facing up: three.js takes as the front the side its points go round anticlockwise, seen from above.
       const up = (b.y - a.y) * (c.x - a.x) - (b.x - a.x) * (c.y - a.y) > 0
       for (const p of up ? [a, b, c] : [a, c, b]) {
@@ -1227,7 +1232,7 @@ export class PerspectiveView {
       sheet.texture.dispose()
       sheet.ink.dispose()
     }
-    this.sheets = sheets.map(({ node, picture, rect, shapes, height }) => {
+    this.sheets = sheets.map(({ node, picture, rect, shapes, holes, height }) => {
       const geometry = sheetGeometry(
         shapes ?? [
           [
@@ -1239,6 +1244,7 @@ export class PerspectiveView {
         ],
         rect,
         height,
+        holes,
       )
       const texture = new THREE.CanvasTexture(picture)
       texture.colorSpace = THREE.SRGBColorSpace

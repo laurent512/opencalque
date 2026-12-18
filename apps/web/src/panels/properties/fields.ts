@@ -521,9 +521,24 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
   ],
   divider: AB,
   // Its outline is dragged by its corners; its material is chosen as a wall's is, under Appearance.
+  // A floor opening (`hole`) is its outline and what it shows inside: no thickness, height nor material.
   slab: [
     {
+      path: 'inside',
+      label: msg('Inside it'),
+      type: 'string',
+      fallback: 'below',
+      when: (n) => n.type === 'slab' && !!n.hole,
+      options: [
+        { value: 'below', label: msg('The level below') },
+        { value: 'cross', label: msg('A cross') },
+        { value: 'both', label: msg('Both') },
+      ],
+      note: msg('What the plan shows in the opening, printed too: what stands on the level below, seen through it (a stairwell), a cross (a void), or the cross over it'),
+    },
+    {
       ...len('thickness', msg('Thickness')),
+      when: (n) => n.type === 'slab' && !n.hole,
       optional: true,
       implied: (n, doc) => (n.type === 'slab' ? slabThickness(doc, n) : undefined),
       auto: {
@@ -534,7 +549,7 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
         go: msg('Set the slab of {level}'),
       },
     }, // Its top over the floor as Z, as a placed object's (the owner's choice: "Height" was taken for its thickness).
-    { ...len('height', msg('Z'), 0), note: msg('How high its top is over the floor; 0 lays it under the floor, negative lowers it') }, stroke(LOOK)],
+    { ...len('height', msg('Z'), 0), when: (n) => n.type === 'slab' && !n.hole, note: msg('How high its top is over the floor; 0 lays it under the floor, negative lowers it') }, stroke(LOOK)],
   // What it counts, and its columns, are set above (`TableSettings`); here, how it is written.
   // A view, in its two parts, each a section named as its row under the view in Structure (the
   // owner's choice): its representation, where it is drawn, at what scale (as dragged by its label

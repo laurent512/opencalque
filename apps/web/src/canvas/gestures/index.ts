@@ -54,6 +54,8 @@ export const PRESSES: Partial<Record<Tool, Press>> = {
   line: lineDown,
   // A slab's outline is drawn as a polygon is; a double-click in a room gives the slab under it.
   slab: lineDown,
+  // So is a floor opening's; a double-click in a room gives its floor.
+  hole: lineDown,
   curve: lineDown,
   spline: lineDown,
   // Straight, dividers chain as walls do; curved, one goes through every point clicked, as a curve does.

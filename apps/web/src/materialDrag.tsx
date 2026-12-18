@@ -40,9 +40,9 @@ export const endOfDrag = (): boolean => {
   return was
 }
 
-/** What can take a material: walls, columns, slabs and floors as their material, closed shapes as their look. */
+/** What can take a material: walls, columns, slabs and floors as their material, closed shapes as their look; not a floor opening, which is no floor. */
 function takes(node: Node | undefined): boolean {
-  if (!node) return false
+  if (!node || (node.type === 'slab' && node.hole)) return false
   if (madeLikeWall(node, registry) || node.type === 'room' || node.type === 'slab' || node.type === 'rect') return true
   if (node.type === 'ellipse') return !arcOf(node)
   if (node.type === 'polyline') return !!node.closed
@@ -106,7 +106,7 @@ export function slabAt(scene: SceneItem[], p: Vec2, doc: Document, groupScenes: 
       const found = slabAt(inner, p, doc, groupScenes)
       if (found) return found
     }
-    if (node.type === 'slab' && pointInPolygon(p, node.points)) return item
+    if (node.type === 'slab' && !node.hole && pointInPolygon(p, node.points)) return item
   }
   return null
 }

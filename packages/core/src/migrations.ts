@@ -540,4 +540,6 @@ export const MIGRATIONS: ((doc: Raw) => Raw)[] = [
   // ceiling of its rooms (`ceiling`, and a room's own). A level's `height` now goes up to the slab above, the same
   // as before with none. Nothing else changes.
   (doc) => doc,
+  // Version 19 brings floor openings (a slab's `hole`), holes in the floor of a plan, which an older version would draw as slabs. Nothing else changes.
+  (doc) => doc,
 ]

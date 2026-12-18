@@ -5,7 +5,7 @@ import type { Op } from './ops'
 import { primitiveBounds, transformPrimitive, type PathPrim, type Primitive } from './primitives'
 import type { ParametricKind, Registry, ViewCut } from './registry'
 import { leavesOf as everythingIn } from './document'
-import { levelFloor, middleOf, openBelow, roomAt, roomRegions, type Region } from './rooms'
+import { cutOut, floorOpenings, levelFloor, middleOf, openBelow, roomAt, roomRegions, type Region } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
 import { courseOf, cross, distToBody, dot, middleAcross, tidy, wallContains, wallSides, type Wall } from './walls/course'
 import { followAlong } from './walls/follow'
@@ -1487,7 +1487,13 @@ function layoutOfPlan(view: Elevation, doc: Document, registry: Registry, plan: 
   const planLevel = plan ? doc.nodes[plan] : undefined
   const sky = planLevel?.type === 'level' ? openBelow(doc, planLevel.id) : []
   const ownFloor = planLevel?.type === 'level' && (planLevel.slab ?? 0) > 0 ? levelFloor(doc, planLevel.id).map((piece) => ({ points: piece.outline, holes: piece.holes, thick: planLevel.slab!, top: 0, material: undefined as string | undefined })) : []
-  const drawnSlabs = (plan ? leavesOf(doc, plan) : []).flatMap((slab) => (slab.type === 'slab' && shownHere(slab) ? [{ points: slab.points, holes: sky.filter((hole) => pointInPolygon(hole[0], slab.points)), thick: slabThickness(doc, slab), top: slab.height ?? 0, material: slab.material }] : []))
+  // A floor opening is none of them: it is cut out of the slabs drawn on the plan, as of its own floor.
+  const openings = plan ? floorOpenings(doc, plan) : []
+  const drawnSlabs = (plan ? leavesOf(doc, plan) : []).flatMap((slab) =>
+    slab.type === 'slab' && !slab.hole && shownHere(slab)
+      ? cutOut([{ outline: slab.points, holes: [] }], openings).map((piece) => ({ points: piece.outline, holes: [...piece.holes, ...sky.filter((hole) => pointInPolygon(hole[0], piece.outline))], thick: slabThickness(doc, slab), top: slab.height ?? 0, material: slab.material }))
+      : [],
+  )
   for (const slab of [...drawnSlabs, ...ownFloor]) {
     const thick = slab.thick
     if (slab.points.length > MOST_SLAB_POINTS || !(thick > 0)) continue

@@ -282,7 +282,8 @@ function Selection({ nodes }: { nodes: Node[] }) {
     // only a Material row read as a piece of another. Walls, alone or with columns, keep theirs apart.
     // What a wall or a column is made of is how it looks: first of its Appearance, over its stroke.
     madeOf && { title: LOOK, before: <WallMaterial walls={madeOf} /> },
-    nodes.every((n) => n.type === 'slab') && { title: LOOK, before: <WallMaterial walls={nodes as NodeOf<'slab'>[]} /> },
+    // A floor opening is made of nothing.
+    nodes.every((n) => n.type === 'slab' && !n.hole) && { title: LOOK, before: <WallMaterial walls={nodes as NodeOf<'slab'>[]} /> },
     single && node.type === 'wall' && { title: msg('Ends'), before: <WallEnds wall={node} /> },
     nodes.every((n) => n.type === 'dimension') && { title: msg('Dimension style'), before: <SelectedDimensionStyle dimensions={nodes as NodeOf<'dimension'>[]} /> },
     single && node.type === 'table' && { title: msg('Table of quantities'), before: <TableSettings node={node} /> },

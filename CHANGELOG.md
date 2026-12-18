@@ -9,6 +9,10 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 ### New
 - Preferences › AI › Assistant can test the connection to the model: one short message is sent, and it says whether the model answered or why not (a key refused, an address that does not answer, a model unknown or without tool calling).
 - For Ollama and OpenAI-compatible services, the model is chosen in Preferences from the list the service reports; it can still be typed when the service does not give one.
+- Openings in the floor (Trémie in French), a tool beside Slab: a hole in the floor of a level, drawn by its corners (a stairwell larger than its stair, a void over a hall), or the whole floor of a room double-clicked (a double-height space). On the plan, what stands on the level under it is drawn in it, faded and printed too (the stair coming up), or a cross as for a void, or both, chosen in its Properties; the rooms it lies in leave it out of their area, on the plan and in tables of quantities; in 3D and in sections, no floor there nor ceiling under it. Drawings with one are saved in format 19, which 2.25 and earlier refuse to open.
+
+### Improved
+- The tools listed under a button of the toolbar say what they do when the pointer rests on them, as the button does, in a tooltip beside the list rather than over the tools under it.
 
 ### Fixed
 - Duplicating a level, or a page, that has links on it (a switch to its lights) no longer fails with "a link joins objects of the one it is on": the copy's links join the copied objects. So do those of a group duplicated with what it links, and of a component's instance taken apart.

@@ -10,7 +10,7 @@
     },
     "version": {
       "type": "number",
-      "const": 18
+      "const": 19
     },
     "id": {
       "type": "string",
@@ -1518,7 +1518,7 @@
                 "type": "number",
                 "minimum": 1,
                 "maximum": 100000,
-                "description": "How high it stands from its floor to the underside of the slab of the level above, in mm (2700 for 2.70 m): with no \"slab\" on the level above, to its floor. The floor of each level is this over the floor of the one under it, plus its own \"slab\", so making a level taller raises every level over it. Walls with no height of their own stand from its floor to the floor of the level above (this and the slab above)."
+                "description": "How high it stands from its floor to the underside of the slab of the level above, in mm (2700 for 2.70 m): with no \"slab\" on the level above, to its floor. The floor of each level is this over the floor of the one under it, plus its own \"slab\", so making a level taller raises every level over it. Walls with no height of their own stand from its floor to the underside of the slab above: this height."
               },
               "slab": {
                 "description": "How thick the slab it stands on is, in mm (200 for 20 cm), under its floor: its floor is that much over the top of the level under it. On the lowest level it is under the ground and raises nothing. The level makes this slab by itself, under its walls and every space they close, out to their outer faces (not where a slab is drawn on it, nor over a room of the level under it open to the sky); slabs drawn on it with no thickness of their own are this thick. 0 when left out: no slab.",
@@ -5028,6 +5028,20 @@
                 "description": "The id of the material it is made of, among the drawing's \"materials\", as for a wall. Left out, it is not specified.",
                 "type": "string",
                 "minLength": 1
+              },
+              "hole": {
+                "description": "Makes it a floor opening rather than a slab: its outline is a hole in the floor of its plan (a stairwell, a double-height space), cut out of its level's own floor, of every slab drawn on its plan and of the ceilings of the level under it, and left out of the floor area of the rooms it lies in. Drawn on the plan as its outline, with what \"inside\" says in it. \"thickness\", \"height\" and \"material\" mean nothing on one. A stair cuts its own opening: draw one only where the hole must be larger than the stair.",
+                "type": "boolean",
+                "const": true
+              },
+              "inside": {
+                "description": "What a floor opening (\"hole\") shows inside its outline on the plan, printed too: 'below', what stands on the level under it seen through it, faded (its walls, stairs, doors, windows and objects; a stairwell); 'cross', its outline crossed corner to corner, as a void is drawn; 'both', the cross over what is below. Left out, 'below'.",
+                "type": "string",
+                "enum": [
+                  "below",
+                  "cross",
+                  "both"
+                ]
               }
             },
             "required": [
@@ -6879,7 +6893,7 @@
                 "type": "number"
               },
               "height": {
-                "description": "How high it stands, in mm, when that differs from its page. Used to measure its face; nothing is drawn with it.",
+                "description": "How high it stands, in mm, when that differs from its page (on a level, its \"height\", up to the underside of the slab above). Used to measure its face; nothing is drawn with it.",
                 "type": "number",
                 "exclusiveMinimum": 0
               },
