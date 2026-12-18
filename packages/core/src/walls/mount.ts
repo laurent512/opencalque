@@ -1,4 +1,4 @@
-import { leavesOf, levelCeiling, pageOf, rootOf } from '../document'
+import { leavesOf, levelCeiling, pageOf, rootOf, storeyClimb } from '../document'
 import { add, applyTransform, inverseTransform, perp, scale, sub, unionBounds, type Bounds, type Vec2 } from '../geometry'
 import { primitiveBounds } from '../primitives'
 import { alignCandidates, alignMove, type AlignCandidate, type Alignable, type SkipCandidate } from '../snap'
@@ -90,12 +90,21 @@ export function planWallHeight(doc: Document, id: string | null): number {
  * How tall an object is where it stands when its kind works it out (`heightIn`: a wall cabinet up
  * to the ceiling, a tall unit of sections), given how high the top of the wall it is against is
  * over its underside, or of its page's walls when it is against none, and never over the ceiling of
- * its level (`levelCeiling`): walls go on up to the slab above. Never less than 1 mm. Null
+ * its level (`levelCeiling`): walls go on up to the slab above; or a stair of no height of its own,
+ * which climbs from floor to floor (`climbs`). Never less than 1 mm. Null
  * when its own `height` stands.
  */
 export function heightInPlace(doc: Document, node: Node, registry: Registry): number | null {
   const kind = node.type === 'parametric' ? registry.parametric.get(node.kind) : undefined
-  if (!kind?.heightIn || node.type !== 'parametric') return null
+  if (node.type !== 'parametric' || !kind) return null
+  // What climbs from floor to floor, given no height of its own: less, or more, what it is raised by.
+  if (kind.climbs && node.props.height === undefined) {
+    const way = kind.climbs(registry.resolveProps(kind, node.props))
+    const climb = storeyClimb(doc, node.parent, way)
+    const raised = heightAboveFloor(node, registry) ?? 0
+    return climb === null ? null : Math.max(1, tidy(way === 'down' ? climb + raised : climb - raised))
+  }
+  if (!kind.heightIn) return null
   const on = mountedOn(doc, node, registry)
   const level = rootOf(doc, node.parent)
   const top = Math.min(on ? heightOf(doc, on.wall) : planWallHeight(doc, node.parent), level?.type === 'level' ? levelCeiling(level) : Infinity)

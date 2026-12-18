@@ -824,7 +824,9 @@ const PLACEMENT_SIZE: FieldSpec[] = [
  * The parameters a kind is sized by on the plan, found by asking its box (`ParametricKind.box`) for
  * another width, then another depth, and seeing which parameter it changes; else its size along its X
  * (a door's width) and the one across it, when it has one (a boxing's width, `size.across`). And its
- * height, a `height` parameter. Each only when it is one number.
+ * height, a `height` parameter, but for what climbs from floor to floor (a stair), whose height
+ * follows its levels: it has a row of its own, with the room to say so (the owner's choice). Each
+ * only when it is one number.
  */
 function sizeKeys(kind: ParametricKind, props: Record<string, unknown>): { W?: string; D?: string; H?: string } {
   const numeric = (key: string | undefined) => (key && kind.params.some((p) => p.key === key && p.type === 'number') ? key : undefined)
@@ -835,7 +837,7 @@ function sizeKeys(kind: ParametricKind, props: Record<string, unknown>): { W?: s
   const W = numeric(kind.box ? changed({ width: 1000 }) : kind.size?.x)
   const D = numeric(kind.box ? changed({ height: 1000 }) : kind.size?.across?.(props)?.key)
   // One parameter that is both (a round column's diameter) is one size, shown once.
-  return { W, D: D === W ? undefined : D, H: numeric('height') }
+  return { W, D: D === W ? undefined : D, H: kind.climbs ? undefined : numeric('height') }
 }
 
 /**
@@ -925,6 +927,32 @@ const heightThere = (field: FieldSpec): FieldSpec => {
   }
 }
 
+/**
+ * The height of what climbs from floor to floor (`climbs`: a stair), which follows its level (Auto)
+ * until one is typed: from its floor to the next, the slab between them included.
+ */
+const climbingHeight = (field: FieldSpec): FieldSpec => {
+  const key = field.path.slice('props.'.length)
+  const { fallback, ...rest } = field
+  return {
+    ...rest,
+    optional: true,
+    implied: (node, doc) => heightInPlace(doc, node.type === 'parametric' ? { ...node, props: { ...node.props, [key]: undefined } } : node, registry) ?? (typeof fallback === 'number' ? fallback : undefined),
+    // Emptied, the parameter goes: what is left of its parameters, none at all included, stays as it is.
+    set: (node, value) => {
+      if (node.type !== 'parametric') return []
+      const { [key]: _was, ...props } = node.props
+      return [{ op: 'update_node', id: node.id, patch: { props: typeof value === 'number' ? { ...props, [key]: value } : props } }]
+    },
+    auto: {
+      field: 'ceiling',
+      tied: msg('From floor to floor, the slab between them included, as {level} and the level it goes to are: {value} now. It follows them as they change.'),
+      alone: msg('{value}: a page without levels has no floor to reach.'),
+      go: msg('Set the heights of {level}'),
+    },
+  }
+}
+
 /** A view's automatic dimensions: the rows it draws, each on unless it says not, and the dimension style they are drawn in, among the drawing's. */
 function autoDimensionFields(doc: Document): FieldSpec[] {
   const ROWS_OF = msg('Dimensions drawn')
@@ -1006,7 +1034,7 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
   const own = listed
     .filter((p) => !parentOf(p))
     .flatMap((p) => withSubs(p))
-    .map((p): FieldSpec => ({ ...asField(p), section: groupOf(p), ...(parentOf(p) ? { nested: true } : {}) }))
+    .map((p): FieldSpec => ({ ...(kind?.climbs && p.key === 'height' ? climbingHeight(asField(p)) : asField(p)), section: groupOf(p), ...(parentOf(p) ? { nested: true } : {}) }))
   // One made of a material, as a wall is (a column), has its material's fill and none of its own to set.
   return [x, y, ...z, rotation, ...shown, ...sized, ...own, ...(kind?.material ? [stroke(LOOK)] : STYLE)]
 }

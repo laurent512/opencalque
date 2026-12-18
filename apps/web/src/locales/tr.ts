@@ -253,6 +253,8 @@ export const tr: Record<string, string> = {
   "Measurements": "Ölçümler",
   "As high as its level, {level}, from its floor to the underside of the slab above: {value} now. It follows it as that changes.": "Katı {level} kadar yüksek, zemininden üstteki döşemenin alt yüzüne: şu an {value}. O değiştikçe onu izler.",
   "As high as the walls of its page: {value} now.": "Sayfasındaki duvarlar kadar yüksek: şu an {value}.",
+  "From floor to floor, the slab between them included, as {level} and the level it goes to are: {value} now. It follows them as they change.": "{level} ve ulaştığı kata göre, aradaki döşeme dahil zeminden zemine: şu an {value}. Onlar değiştikçe izler.",
+  "{value}: a page without levels has no floor to reach.": "{value}: katı olmayan bir sayfada ulaşılacak zemin yoktur.",
   "Set the heights of {level}": "{level} yüksekliklerini ayarla",
   "Sans-serif": "Tırnaksız",
   "Condensed": "Dar",

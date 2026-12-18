@@ -4,9 +4,10 @@ import { DEFAULT_WALL_HEIGHT, heightOf, heightsOf, outlineOf, shownOnPlan } from
 import { nodePrimitives } from './kinds'
 import type { Primitive } from './primitives'
 import type { Finish, KindSolid, ParametricKind, Registry } from './registry'
-import { cutOut, floorOpenings, levelFloor, openBelow, roomAt, roomRegions, type Region } from './rooms'
+import { floorOpenings, levelFloor, openBelow, opened, roomAt, roomRegions, type Region } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
 import { ROOF_KIND } from './roofs'
+import { floorCuts, slabCuts, stairwellOf } from './stairwells'
 import { heightAboveFloor, heightInPlace, mountOf, propsInPlace } from './walls/mount'
 import { hostWall, openingSpan, wallOpenings } from './walls/openings'
 import { readWallAndNear, wallParts } from './walls/outline'
@@ -124,7 +125,7 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
   const throughCeiling: Vec2[][] = []
   for (const leaf of leavesOf(doc, pageId)) {
     if ((leaf.type !== 'instance' && leaf.type !== 'parametric') || !seen(leaf)) continue
-    const well = leaf.type === 'parametric' ? stairwellOf(leaf, registry) : null
+    const well = leaf.type === 'parametric' ? stairwellOf(doc, leaf, registry) : null
     if (well && near(well.outline)) {
       if (well.way === 'up') throughCeiling.push(well.outline)
       // Through the floor, it is cut out of the ceilings of the level under it (`floorCuts`), not here.
@@ -190,17 +191,16 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
   for (const leaf of leavesOf(doc, pageId)) {
     if (leaf.type !== 'slab' || leaf.hole || !seen(leaf) || !near(leaf.points)) continue
     const thickness = slabThickness(doc, leaf)
-    const pieces = cutOut([{ outline: leaf.points, holes: [] }], openings)
-    for (const piece of pieces) {
-      const solid = slabSolid(piece.outline === leaf.points ? leaf : { ...leaf, points: piece.outline }, [...cuts, ...sky], thickness, piece.holes)
+    for (const piece of opened({ outline: leaf.points, holes: [] }, [...openings, ...cuts, ...sky])) {
+      const solid = slabSolid(piece.outline === leaf.points ? leaf : { ...leaf, points: piece.outline }, piece.holes, thickness)
       if (solid) solids.push(solid)
     }
   }
   // The level's own floor, under its walls and the spaces they close, as thick as its slab (`levelFloor`).
   if (level && (level.slab ?? 0) > 0) {
-    for (const piece of levelFloor(doc, level.id)) {
+    for (const piece of levelFloor(doc, level.id).flatMap((whole) => opened(whole, cuts))) {
       if (piece.outline.length > MOST_SLAB_POINTS || !near(piece.outline)) continue
-      const holes = [...piece.holes, ...cuts.filter((cut) => pointInPolygon(centreOf(cut), piece.outline))].slice(0, MOST_SLAB_HOLES)
+      const holes = piece.holes.slice(0, MOST_SLAB_HOLES)
       solids.push({ node: '', role: 'slab', outline: piece.outline, ...(holes.length > 0 ? { holes } : {}), bottom: -level.slab!, top: 0 })
     }
   }
@@ -208,7 +208,6 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
   for (const [region, node] of regions) {
     // Each a little larger than its room, into the walls around it, so that two rooms with no wall
     // between them have no crack between their ceilings; open where a stair in the room goes up.
-    const holes = [...region.holes, ...throughCeiling.filter((cut) => pointInPolygon(centreOf(cut), region.outline) && !region.holes.some((hole) => pointInPolygon(centreOf(cut), hole)))]
     const outline = ceilingOutline(region.outline)
     // As high as the highest of the walls round it, whose faces it reaches into: a taller wing, or a
     // garden wall, elsewhere on the page leaves no gap over the walls of this room for light to come through.
@@ -222,7 +221,7 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
     const own = typeof mine === 'number' ? mine : mine === 'slab' ? level?.height : level?.ceiling !== undefined ? ceiling : undefined
     const walled = round.length > 0 ? Math.max(...round.map((part) => part.top)) : ceiling
     const height = Math.min(own ?? walled, level ? level.height : Infinity)
-    for (const piece of cutOut([{ outline, holes }], openAbove)) {
+    for (const piece of opened({ outline, holes: region.holes }, [...throughCeiling, ...openAbove])) {
       if (piece.outline.length > MOST_SLAB_POINTS) continue
       const kept = piece.holes.slice(0, MOST_SLAB_HOLES)
       solids.push({ node, role: 'ceiling', outline: piece.outline, ...(kept.length > 0 ? { holes: kept } : {}), bottom: height, top: height + SLAB })
@@ -279,6 +278,15 @@ export function overhead(doc: Document, solid: Solid): boolean {
   return node?.type === 'parametric' && node.kind === ROOF_KIND
 }
 
+/**
+ * Whether `solid` is of the stairwell built under a stair going down (`massing`): its walls, or the
+ * floor at their foot. They stand for a floor below that is not drawn; where the level under it is
+ * shown, they would shut the stair off from the room it comes down into.
+ */
+export function wellWall(doc: Document, solid: Solid): boolean {
+  return solid.role === 'shaft' || (solid.role === 'wall' && doc.nodes[solid.node]?.type === 'parametric')
+}
+
 /** A solid raised by `by`, in mm, with the drawings on its faces. */
 function lifted(solid: Solid, by: number): Solid {
   return { ...solid, bottom: solid.bottom + by, top: solid.top + by, ...(solid.drawings ? { drawings: { ...solid.drawings, base: solid.drawings.base + by } } : {}) }
@@ -292,46 +300,8 @@ function ceilingOutline(space: Vec2[]): Vec2[] {
   return outline
 }
 
-const centreOf = (points: Vec2[]): Vec2 => ({ x: points.reduce((sum, p) => sum + p.x, 0) / points.length, y: points.reduce((sum, p) => sum + p.y, 0) / points.length })
-
 /** How thick the walls round a stairwell going down are, in mm. */
 const SHAFT_WALL = 100
-
-/** The opening an object goes through to another floor (`ParametricKind.stairwell`), placed on the plan; null when none. */
-function stairwellOf(node: NodeOf<'parametric'>, registry: Registry): { outline: Vec2[]; way: 'up' | 'down' | 'floor'; depth: number } | null {
-  const kind = registry.parametric.get(node.kind)
-  if (!kind?.stairwell) return null
-  try {
-    const well = kind.stairwell(registry.resolveProps(kind, node.props))
-    if (!well || well.outline.length < 3) return null
-    const depth = Number(well.depth)
-    if (well.way === 'down' && !(depth > 0)) return null
-    const way = well.way === 'down' || well.way === 'floor' ? well.way : 'up'
-    return { outline: well.outline.map((p) => applyTransform(p, node)), way, depth: way === 'down' ? depth : 0 }
-  } catch {
-    return null
-  }
-}
-
-/**
- * What the level over `pageId` has going through its floor (`Stairwell` 'floor': an opening
- * through a floor), placed on the plan, as shown (`seen`): cut out of the ceilings of `pageId`. None
- * for a plan that is not a level, or the highest.
- */
-function floorCuts(doc: Document, pageId: string, registry: Registry, seen: (node: Node) => boolean): Vec2[][] {
-  const level = doc.nodes[pageId]
-  if (level?.type !== 'level' || !level.parent) return []
-  const levels = levelsOn(doc, level.parent)
-  const over = levels[levels.findIndex((one) => one.id === pageId) + 1]
-  if (!over) return []
-  const cuts: Vec2[][] = []
-  for (const leaf of leavesOf(doc, over.id)) {
-    if (leaf.type !== 'parametric' || !registry.parametric.get(leaf.kind)?.stairwell || !seen(leaf)) continue
-    const well = stairwellOf(leaf, registry)
-    if (well?.way === 'floor') cuts.push(well.outline)
-  }
-  return cuts
-}
 
 /** The most points of a slab's outline raised, and the most holes cut in it: past them, it is left out or uncut. */
 const MOST_SLAB_POINTS = 5000
@@ -339,36 +309,13 @@ const MOST_SLAB_HOLES = 200
 
 /**
  * A slab in 3D (`massing`): its outline from its top, `height` over the floor, down its `thickness`
- * (`slabThickness`: its own, else its level's), cut by the `cuts` whose middle is inside it and
- * by its `own` holes (the floor openings cut out of it, `cutOut`).
+ * (`slabThickness`: its own, else its level's), with the `holes` cut in it (`opened`).
  */
-export function slabSolid(slab: NodeOf<'slab'>, cuts: Vec2[][] = [], thickness = slab.thickness ?? DEFAULT_SLAB_THICKNESS, own: Vec2[][] = []): Solid | null {
+export function slabSolid(slab: NodeOf<'slab'>, holes: Vec2[][] = [], thickness = slab.thickness ?? DEFAULT_SLAB_THICKNESS): Solid | null {
   if (slab.points.length < 3 || slab.points.length > MOST_SLAB_POINTS || !(thickness > 0)) return null
   const top = slab.height ?? 0
-  const holes = [...own, ...cuts.filter((cut) => pointInPolygon(centreOf(cut), slab.points))].slice(0, MOST_SLAB_HOLES)
-  return { node: slab.id, role: 'slab', outline: slab.points, ...(holes.length > 0 ? { holes } : {}), bottom: top - thickness, top }
-}
-
-/**
- * What goes through the slabs of `pageId`, placed on the plan, as shown (`seen`): its own stairs and
- * openings going through the floor or down from it, and on a level, those of the level under it
- * going up (a stair, a ceiling opening), which come up through its floor.
- */
-function slabCuts(doc: Document, pageId: string, registry: Registry, seen: (node: Node) => boolean): Vec2[][] {
-  const wells = (plan: string, ways: string[]) =>
-    leavesOf(doc, plan).flatMap((leaf) => {
-      if (leaf.type !== 'parametric' || !registry.parametric.get(leaf.kind)?.stairwell || !seen(leaf)) return []
-      const well = stairwellOf(leaf, registry)
-      return well && ways.includes(well.way) ? [well.outline] : []
-    })
-  const cuts = wells(pageId, ['floor', 'down'])
-  const level = doc.nodes[pageId]
-  if (level?.type === 'level' && level.parent) {
-    const levels = levelsOn(doc, level.parent)
-    const under = levels[levels.findIndex((one) => one.id === pageId) - 1]
-    if (under) cuts.push(...wells(under.id, ['up']))
-  }
-  return cuts
+  const cut = holes.slice(0, MOST_SLAB_HOLES)
+  return { node: slab.id, role: 'slab', outline: slab.points, ...(cut.length > 0 ? { holes: cut } : {}), bottom: top - thickness, top }
 }
 
 /** How far apart two walls may be and still be of one building, in mm: past a gap left by mistake, short of the space between two plans. */

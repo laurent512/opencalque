@@ -319,9 +319,10 @@ describe('levels made', () => {
     const { ops, id } = newLevelOps(flat, 'page_1', label)
     const doc = applyOps(flat, ops)
     const [ground, upper] = levelsOn(doc, 'page_1')
-    expect(ground).toMatchObject({ name: 'Level 0', height: 2700 })
-    expect(upper).toMatchObject({ id, name: 'Level 1', height: 2700 })
-    expect(floorOf(doc, id)).toBe(2700)
+    // Each on a slab of 20 cm, so that neither is seen through in 3D.
+    expect(ground).toMatchObject({ name: 'Level 0', height: 2700, slab: 200 })
+    expect(upper).toMatchObject({ id, name: 'Level 1', height: 2700, slab: 200 })
+    expect(floorOf(doc, id)).toBe(2900)
     expect(childrenOf(doc, 'page_1').map((n) => n.type)).toEqual(['level', 'level'])
     expect(childrenOf(doc, ground.id).map((n) => n.id).sort()).toEqual(['r', 'we', 'wn', 'ws', 'ww'])
     expect(roomAt(doc, ground.id, { x: 2500, y: 2000 })).not.toBeNull()
@@ -332,8 +333,10 @@ describe('levels made', () => {
     const doc = house()
     const { ops, id } = newLevelOps(doc, 'l1', label, true)
     const after = applyOps(doc, ops)
-    expect(after.nodes[id]).toMatchObject({ type: 'level', height: 2500 })
-    expect(floorOf(after, id)).toBe(5000)
+    // On a slab of its own though the levels of the drawing have none, which stay as they were.
+    expect(after.nodes[id]).toMatchObject({ type: 'level', height: 2500, slab: 200 })
+    expect(after.nodes.l1).toBe(doc.nodes.l1)
+    expect(floorOf(after, id)).toBe(5200)
     const walls = childrenOf(after, id).filter((n): n is NodeOf<'wall'> => n.type === 'wall')
     expect(walls.map((w) => [w.a, w.b])).toEqual(childrenOf(doc, 'l1').map((w) => [(w as NodeOf<'wall'>).a, (w as NodeOf<'wall'>).b]))
     expect(childrenOf(applyOps(doc, newLevelOps(doc, 'page_1', label).ops), 'page_1').filter((n) => n.type === 'level')).toHaveLength(3)
@@ -341,7 +344,7 @@ describe('levels made', () => {
     const between = newLevelOps(doc, 'l0', label)
     const raised = applyOps(doc, between.ops)
     expect(levelsOn(raised, 'page_1').map((level) => level.id)).toEqual(['l0', between.id, 'l1'])
-    expect(floorOf(raised, 'l1')).toBe(5000)
+    expect(floorOf(raised, 'l1')).toBe(5200)
     // Made under the lowest, a basement: as high as it, with its walls, and every level over it goes up.
     const dug = newLevelOps(doc, 'page_1', label, true, true)
     const under = applyOps(doc, dug.ops)
@@ -402,10 +405,10 @@ describe('levels made', () => {
     const after = applyOps(doc, ops)
     expect(after.nodes.mezz).toBeUndefined()
     expect(levelsOn(after, 'page_1').map((level) => level.id)).toEqual(['l0', ids[0], 'l1'])
-    expect(after.nodes[ids[0]]).toMatchObject({ type: 'level', name: 'Mezzanine', icon: 'office', height: 2200 })
+    expect(after.nodes[ids[0]]).toMatchObject({ type: 'level', name: 'Mezzanine', icon: 'office', height: 2200, slab: 200 })
     expect(childrenOf(after, ids[0]).map((n) => n.id)).toEqual(['mn', 'me', 'ms', 'mw'])
     expect((after.nodes.mn as NodeOf<'wall'>).a).toEqual({ x: 0, y: 0 })
-    expect([...levelFloors(after, 'page_1').values()]).toEqual([0, 2500, 4700])
+    expect([...levelFloors(after, 'page_1').values()]).toEqual([0, 2700, 4900])
   })
 
   it('a building dropped among the levels of another brings all its levels, in their order', () => {

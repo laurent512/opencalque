@@ -4,6 +4,18 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Improved
+- A level added to a building, or made of a page, stands on a slab of 20 cm, or as thick as that of the level it is added to, so that its floor is solid in 3D: with no slab, the rooms under it showed through it. The rooms keep their height, and the levels above go up by the slab. Levels already drawn stay as they are: their Slab, in Properties with nothing selected, gives them a floor. A drawing with a level added this way opens in 2.23 or later.
+- A stair on a level climbs from floor to floor, the slab between them included, and follows the heights of the levels as they change: its Height, in Properties, says what it takes, and one typed there is kept. Stairs already drawn whose height was never typed follow their levels too; their steps stay as many, each a little higher.
+
+### Fixed
+- Stairs go through the slabs: one drawn on both of its floors, up on one and down on the other, left the slab closed in 3D; one going down left the ceiling under it closed, stopped short of the floor below, and was shut in a stairwell of its own though the level below was shown. Sections show the slab open where a stair goes through it.
+- A stray triangle of floor no longer covers part of an opening in the floor when a stair comes up inside it, in 3D.
+- A tag follows the size of the door, window or stair it names as it is changed.
+- What is selected is dragged before what is beside it: pressing a corner of a slab or of a shape, an end of a dimension, or an object in the corner of a room took the corner of the walls near it instead. Of several handles close together, the nearest to the pointer is taken.
+
 ## 2.26.0 — 2026-12-18
 
 ### New

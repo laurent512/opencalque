@@ -1,7 +1,7 @@
-import { childrenOf, levelsOn, newId, ordersAt, pageOf, pagesOf } from './document'
+import { childrenOf, DEFAULT_SLAB_THICKNESS, levelsOn, newId, ordersAt, pageOf, pagesOf } from './document'
 import { cloneOps, placeInOps } from './groups'
 import { applyOps, type Op } from './ops'
-import type { Document, NodeOf } from './schema'
+import type { Document, Node, NodeOf } from './schema'
 import { heightOf, planWallHeight } from './walls/mount'
 import { wallsIn } from './walls/spatial'
 
@@ -23,6 +23,13 @@ export function storeyHeight(doc: Document, rootId: string): number {
   const walls = wallsIn(doc, rootId)
   return walls.length > 0 ? Math.max(...walls.map((wall) => heightOf(doc, wall))) : planWallHeight(doc, rootId)
 }
+
+/**
+ * How thick the slab of a level made beside `like` is: as that one's, else `DEFAULT_SLAB_THICKNESS`,
+ * so that a level added has a floor: with none, one saw through it in 3D into the rooms under it,
+ * which read as a fault (the owner's choice). Set to 0 after, it has none.
+ */
+const slabLike = (like?: Node): number => (like?.type === 'level' && like.slab ? like.slab : DEFAULT_SLAB_THICKNESS)
 
 /** The number `label` gives a level named `name`, or undefined for a name of the user's own. */
 function numberIn(name: string | undefined, label: (n: number) => string): number | undefined {
@@ -66,8 +73,8 @@ function levelNumbering(levels: NodeOf<'level'>[], at: number, label: (n: number
 
 /**
  * The operations that add a level over the plan `on` (a page: over its highest level, or a level of
- * one: just over it, the levels above moving up), as high as the plan under it (`storeyHeight`),
- * named `label(n)`, n its storey from the levels around it (`levelNumbering`: those over it that
+ * one: just over it, the levels above moving up), as high as the plan under it (`storeyHeight`), on
+ * a slab as thick (`slabLike`), named `label(n)`, n its storey from the levels around it (`levelNumbering`: those over it that
  * `label` named are renumbered). On a page with no levels yet, what the page holds goes first into a
  * level of its own at floor 0, named `label(0)`, which the new one stands on. With `walls`, the walls
  * of the plan it stands on are copied onto it, where they are, to draw the floor above from. `under`
@@ -84,7 +91,7 @@ export function newLevelOps(doc: Document, on: string, label: (n: number) => str
     // What the page holds becomes its ground floor.
     const ground = newId('level')
     const held = childrenOf(doc, page.id).map((node) => node.id)
-    const add: Op = { op: 'add_node', node: { type: 'level', id: ground, parent: page.id, name: label(0), height: storeyHeight(doc, page.id), order: ordersAt([], 0, 1)[0] } as never }
+    const add: Op = { op: 'add_node', node: { type: 'level', id: ground, parent: page.id, name: label(0), height: storeyHeight(doc, page.id), slab: slabLike(), order: ordersAt([], 0, 1)[0] } as never }
     now = applyOps(doc, [add])
     const moved = held.length > 0 ? placeInOps(now, held, ground) : []
     now = applyOps(now, moved)
@@ -97,9 +104,9 @@ export function newLevelOps(doc: Document, on: string, label: (n: number) => str
   const at = under ? 0 : levels.findIndex((node) => node.id === below) + 1
   const stack = levelsOn(now, page.id)
   const numbered = levelNumbering(stack, under ? 0 : stack.findIndex((level) => level.id === below) + 1, label)
-  // It stands on a slab as thick as the level it is built over, under rooms as high: a storey like it.
+  // It stands on a slab as thick as that of the level it is built over (`slabLike`), under rooms as high: a storey like it.
   const like = now.nodes[below]?.type === 'level' ? (now.nodes[below] as NodeOf<'level'>) : undefined
-  const alike = { ...(like?.slab ? { slab: like.slab } : {}), ...(like?.ceiling !== undefined ? { ceiling: like.ceiling } : {}) }
+  const alike = { slab: slabLike(like), ...(like?.ceiling !== undefined ? { ceiling: like.ceiling } : {}) }
   ops.push({ op: 'add_node', node: { type: 'level', id, parent: page.id, name: numbered.name, height: storeyHeight(now, below), ...alike, order: ordersAt(levels, at, 1)[0] } as never })
   ops.push(...numbered.ops)
   if (walls) for (const wall of wallsIn(now, below)) ops.push(...cloneOps(now, wall.id, { x: 0, y: 0 }, id).ops)
@@ -124,7 +131,8 @@ export function duplicateLevelOps(doc: Document, levelId: string, name: string):
 /**
  * The operations that make `id` storeys of the page `building`, which has levels, put `at` among
  * them (0 under the lowest, their number over the highest), the levels over that place going up. A
- * page without levels becomes one level, named as it was, as high as its plan (`storeyHeight`),
+ * page without levels becomes one level, named as it was, as high as its plan (`storeyHeight`), on a
+ * slab as thick as that of the level under it (`slabLike`),
  * holding what it held where it was; a page of levels brings them all, in their order; either page
  * is then gone. A level of another page moves on its own; one of `building`, to that place among its
  * levels. `ids` are the levels it made or moved.
@@ -143,7 +151,7 @@ export function intoLevelsOps(doc: Document, id: string, building: string, at: n
   const level = newId('level')
   const add: Op = {
     op: 'add_node',
-    node: { type: 'level', id: level, parent: building, name: node.name, ...(node.icon ? { icon: node.icon } : {}), height: storeyHeight(doc, id), order: ordersAt(levels, place, 1)[0] } as never,
+    node: { type: 'level', id: level, parent: building, name: node.name, ...(node.icon ? { icon: node.icon } : {}), height: storeyHeight(doc, id), slab: slabLike(levels[Math.max(0, place - 1)]), order: ordersAt(levels, place, 1)[0] } as never,
   }
   const now = applyOps(doc, [add])
   const held = childrenOf(doc, id).map((child) => child.id)

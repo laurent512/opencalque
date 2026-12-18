@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { canvas, choose, drawing, drawingOnScreen, failOnErrors, openEditor, pickIn, recordSaves, startWith } from './support'
+import { canvas, choose, drawing, drawingOnScreen, failOnErrors, objectRows, openEditor, pickIn, recordSaves, startWith } from './support'
 
 /*
  * Slabs (#107): the tool beside Wall, Lintel and Column draws one by its corners, or under a room
@@ -335,4 +335,51 @@ test('a wall of no height of its own goes up to the slab above, says so when the
   await expect(tip).toContainText('As high as its level, Level 0, from its floor to the underside of the slab above: 2700 mm now.')
   await tip.getByRole('button', { name: 'Set the heights of Level 0' }).click()
   await expect(properties.locator('input[name="level-ceiling"]')).toBeFocused()
+})
+
+test('what is selected is dragged before the corner of a wall beside it, which still goes when nothing is selected there', async ({ page }) => {
+  await startWith(page, { snapToGrid: false, snapToObjects: false })
+  await recordSaves(page)
+  await openEditor(page)
+  // A slab whose first corner is 40 mm from the corner of two walls, a few pixels; a column over another corner of the walls.
+  const slab = { id: 'slab', type: 'slab', parent: 'page_1', layer: 'layer_1', order: 'a0', points: [{ x: 40, y: 0 }, ...corners.slice(1)] }
+  const column = { id: 'column', type: 'parametric', parent: 'page_1', layer: 'layer_1', order: 'a6', kind: 'arch.column', props: { width: 600, depth: 600 }, x: 6000, y: 4000 }
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', drawing({ ...walls, slab, column }))
+  const at = await drawingOnScreen(page)
+  const drag = async (from: [number, number], to: [number, number]) => {
+    await page.mouse.move(...at(...from), { steps: 3 })
+    await page.mouse.down()
+    await page.mouse.move(...at(...to), { steps: 6 })
+    await page.mouse.up()
+  }
+  const saved = async () => {
+    const count: number = await page.evaluate(() => (window as any).saves.length)
+    await page.keyboard.press('Control+s')
+    await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(count + 1)
+    return JSON.parse(await page.evaluate(() => (window as any).saves.at(-1))).nodes
+  }
+  const wallEnds = (nodes: any) => Object.keys(walls).map((id) => [nodes[id].a, nodes[id].b])
+  const before = Object.values(walls).map(({ a, b }) => [a, b])
+
+  // The slab's corner, by its handle.
+  await objectRows(page).filter({ hasText: 'Slab' }).click()
+  await drag([40, 0], [800, 700])
+  let nodes = await saved()
+  expect(wallEnds(nodes)).toEqual(before)
+  expect(Math.abs(nodes.slab.points[0].x - 800)).toBeLessThan(30)
+  expect(Math.abs(nodes.slab.points[0].y - 700)).toBeLessThan(30)
+
+  // The column, pressed in its middle, where the two walls meet under it.
+  await objectRows(page).filter({ hasText: 'Column' }).click()
+  await drag([6000, 4000], [5000, 3000])
+  nodes = await saved()
+  expect(wallEnds(nodes)).toEqual(before)
+  expect(Math.abs(nodes.column.x - 5000)).toBeLessThan(30)
+
+  // Nothing selected, a press on the corner of the walls takes it, with both of them.
+  await page.keyboard.press('Escape')
+  await drag([6000, 0], [6500, 0])
+  nodes = await saved()
+  expect(Math.abs(nodes.w0.b.x - 6500)).toBeLessThan(30)
+  expect(nodes.w1.a).toEqual(nodes.w0.b)
 })

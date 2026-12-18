@@ -140,7 +140,19 @@ export function floorToFloor(doc: Document, level: NodeOf<'level'>): number {
   return level.height + (levelAbove(doc, level)?.slab ?? 0)
 }
 
-/** How high the ceilings of a level's rooms are, in mm: its `ceiling`, never over the slab above, else up to that slab. */
+/**
+ * How high a stair on the plan of `parent` climbs, in mm, from floor to floor, the slab between them
+ * included: 'up' to the floor of the level above, or 'down' to the floor of the level under it. Where
+ * there is no such level yet, as high as if there were one like its own. Null on a plan of no level.
+ */
+export function storeyClimb(doc: Document, parent: string | null, way: 'up' | 'down'): number | null {
+  const level = rootOf(doc, parent)
+  if (level?.type !== 'level') return null
+  if (way === 'down') return (levelBelow(doc, level.id)?.height ?? level.height) + (level.slab ?? 0)
+  const above = levelAbove(doc, level)
+  return level.height + ((above ?? level).slab ?? 0)
+}
+
 /**
  * A level's three heights added up, the void over its ceiling, its ceiling height and the slab it
  * stands on: from the underside of its slab to the underside of the slab above, what Properties and

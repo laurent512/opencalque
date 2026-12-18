@@ -155,14 +155,38 @@ export function framingAt(world: Vec2): NodeOf<'image'> | null {
   return inside(whole) && !inside(node) ? node : null
 }
 
-/** The wall corner (or free wall end) under a point of the canvas, as the point it is at. */
+/** The point of `points` nearest a point of the canvas, as its index, within the few pixels it is taken from; -1 for none. Of two in one place, the first. */
+function nearestPoint(points: Vec2[], at: Vec2): number {
+  let best = -1
+  let nearest = 7
+  points.forEach((p, index) => {
+    const off = dist(onScreen(p), at)
+    if (off < nearest) {
+      nearest = off
+      best = index
+    }
+  })
+  return best
+}
+
+/**
+ * The wall corner (or free wall end) under a point of the canvas, as the point it is at: an end of
+ * the wall selected, else the nearest. What is selected comes before a wall that is not, whose
+ * corner shows nothing (the owner's choice): none on a handle of the one thing selected (a slab's
+ * corner beside a wall's), nor where that thing is what a press takes (a cupboard in the corner of a room).
+ */
 export function cornerAt(c: Canvas, at: Vec2): Vec2 | null {
-  const { view } = get()
-  for (const item of [...c.scene].reverse()) {
-    if (item.node.type !== 'wall' || item.locked) continue
-    for (const end of [item.node.a, item.node.b]) if (dist({ x: end.x * view.zoom + view.x, y: end.y * view.zoom + view.y }, at) < 7) return end
+  const { view, selection, tool } = get()
+  const own = selection.length === 1 ? c.scene.find((item) => item.id === selection[0] && !item.locked) : undefined
+  const nearest = (items: SceneItem[]): Vec2 | null => {
+    const ends = items.flatMap((item) => (item.node.type === 'wall' && !item.locked ? [item.node.a, item.node.b] : []))
+    return ends[nearestPoint(ends, at)] ?? null
   }
-  return null
+  const mine = own && nearest([own])
+  if (mine) return mine
+  const corner = nearest([...c.scene].reverse())
+  if (!corner || !own || own.node.type === 'wall' || tool !== 'select') return corner
+  return handleAt(c, at) >= 0 || hitTest(c.scene, toWorld(at, view), 5 / view.zoom)?.id === own.id ? null : corner
 }
 
 /**
@@ -406,7 +430,7 @@ export function handleAt(c: Canvas, at: Vec2): number {
   }
   // A plan view's last handle is its area whole, taken by its outline (`gestures/select.ts`), not by a point.
   const handles = node?.type === 'planview' ? c.handles.slice(0, 8) : c.handles
-  return handles.findIndex((h) => dist(toScreen(h), at) < 7)
+  return nearestPoint(handles, at)
 }
 
 /** The flip control of the one selected door or window under a point of the canvas (`flipArrows`), or null. */

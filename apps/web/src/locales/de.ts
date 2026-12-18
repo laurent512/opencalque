@@ -253,6 +253,8 @@ export const de: Record<string, string> = {
   "Measurements": "Messwerte",
   "As high as its level, {level}, from its floor to the underside of the slab above: {value} now. It follows it as that changes.": "So hoch wie seine Ebene, {level}, von ihrem Boden bis zur Unterseite der Decke darüber: jetzt {value}. Es folgt ihr, wenn sie sich ändert.",
   "As high as the walls of its page: {value} now.": "So hoch wie die Wände seiner Seite: jetzt {value}.",
+  "From floor to floor, the slab between them included, as {level} and the level it goes to are: {value} now. It follows them as they change.": "Von Boden zu Boden, einschließlich der Decke dazwischen, nach {level} und der Ebene, zu der sie führt: jetzt {value}. Sie folgt ihnen, wenn sie sich ändern.",
+  "{value}: a page without levels has no floor to reach.": "{value}: Eine Seite ohne Ebenen hat keinen Boden, der zu erreichen wäre.",
   "Set the heights of {level}": "Die Höhen von {level} festlegen",
   "Sans-serif": "Serifenlos",
   "Condensed": "Schmal",

@@ -7,7 +7,8 @@ const MIN_FLIGHT = 300
 /**
  * How high a stair climbs, from the floor it starts on to the floor above (a ceiling of 2.50 m and
  * its floor): its treads share it, one rise more than there are treads, the last onto that floor.
- * Nothing of the plan is drawn with it: the 3D view, sections and elevations use it.
+ * Nothing of the plan is drawn with it: the 3D view, sections and elevations use it. On a level, one
+ * given no height climbs from floor to floor, the slab between them included (`climbs`).
  */
 const RISE = HEIGHT(2700)
 /**
@@ -373,9 +374,11 @@ function profile({ treads, foot, column, height }: Flights, view: 'front' | 'bac
  * What a stair's kind gives of it in 3D and in views: from its flights when it is solid with no
  * nosing, as it always was; otherwise as it is built (`built`, `stair-structure.ts`).
  */
-function inViews(flights: (props: Record<string, any>) => Flights, built: (props: Record<string, any>) => Stair): Pick<ParametricKind, 'height' | 'solids' | 'stairwell' | 'front' | 'back' | 'side'> {
+function inViews(flights: (props: Record<string, any>) => Flights, built: (props: Record<string, any>) => Stair): Pick<ParametricKind, 'climbs' | 'heightSet' | 'height' | 'solids' | 'stairwell' | 'front' | 'back' | 'side'> {
   const seen = (view: 'front' | 'back' | 'side'): ParametricKind['front'] => (props, cut) => (plainStair(props) ? profile(flights(props), view, cut) : stairStructureView(built(props), footOf(props), view, cut))
   return {
+    climbs: ({ goes }) => (goes === 'Down' ? 'down' : 'up'),
+    heightSet: (_, height) => ({ height }),
     height: ({ height }) => atLeast(1, height),
     solids: (props) => (plainStair(props) ? stairSolids(flights(props)) : stairStructureSolids(built(props), footOf(props))),
     stairwell: (props) => stairwell(flights(props)),

@@ -1,11 +1,12 @@
 import { count, span } from './perf'
-import { isPlan, isVisible, leavesOf, levelsOn, onlyHowSeen, pageOf, rootOf, slabThickness, storeysOf } from './document'
+import { isPlan, isVisible, leavesOf, levelBelow, levelsOn, onlyHowSeen, pageOf, rootOf, slabThickness, storeysOf } from './document'
 import { add, applyTransform, boundsOfPoints, convexHull, dist, norm, perp, pointInPolygon, scale, sub, unionBounds, type Bounds, type Vec2 } from './geometry'
 import type { Op } from './ops'
 import { primitiveBounds, transformPrimitive, type PathPrim, type Primitive } from './primitives'
 import type { ParametricKind, Registry, ViewCut } from './registry'
 import { leavesOf as everythingIn } from './document'
-import { cutOut, floorOpenings, levelFloor, middleOf, openBelow, roomAt, roomRegions, type Region } from './rooms'
+import { floorOpenings, levelFloor, middleOf, openBelow, opened, roomAt, roomRegions, type Region } from './rooms'
+import { slabCuts } from './stairwells'
 import type { Document, Node, NodeOf } from './schema'
 import { courseOf, cross, distToBody, dot, middleAcross, tidy, wallContains, wallSides, type Wall } from './walls/course'
 import { followAlong } from './walls/follow'
@@ -1141,6 +1142,8 @@ function unchangedFor(before: Document, after: Document, view: Elevation, regist
   const looked = lookedAt(after, view)
   // The plans it draws: its own, and on a page that has levels the others it shows.
   const plans = new Set(looked ? [...storeysSeen(before, view, looked), ...storeysSeen(after, view, looked)].map(({ id }) => id) : [])
+  // And those right under them, whose stairs come up through their floors (`slabCuts`).
+  const under = new Set([...plans].flatMap((id) => [levelBelow(before, id)?.id, levelBelow(after, id)?.id]).filter((id) => id !== undefined && !plans.has(id)))
   const seen = boundsOfPoints(seenArea(view))
   if (!seen) return false
   const near = (box: Bounds) => box.minX <= seen.maxX && box.maxX >= seen.minX && box.minY <= seen.maxY && box.maxY >= seen.minY
@@ -1148,7 +1151,7 @@ function unchangedFor(before: Document, after: Document, view: Elevation, regist
     if (!node || !SHOWN_IN_VIEWS.has(node.type)) return false
     const root = rootOf(doc, node.parent ?? node.id)
     if (root?.type === 'component' || node.type === 'component' || node.type === 'group') return true
-    if (!root || !plans.has(root.id)) return false
+    if (!root || !(plans.has(root.id) || (under.has(root.id) && node.type === 'parametric' && registry.parametric.get(node.kind)?.stairwell))) return false
     if (node.type === 'wall') {
       const reach = node.thickness + Math.abs(node.bulge ?? 0) + ON_FACE
       return near({ minX: Math.min(node.a.x, node.b.x) - reach, maxX: Math.max(node.a.x, node.b.x) + reach, minY: Math.min(node.a.y, node.b.y) - reach, maxY: Math.max(node.a.y, node.b.y) + reach })
@@ -1486,12 +1489,14 @@ function layoutOfPlan(view: Elevation, doc: Document, registry: Registry, plan: 
   // The level's own floor (`levelFloor`) among them, of no material; none is over a room open to the sky under it.
   const planLevel = plan ? doc.nodes[plan] : undefined
   const sky = planLevel?.type === 'level' ? openBelow(doc, planLevel.id) : []
-  const ownFloor = planLevel?.type === 'level' && (planLevel.slab ?? 0) > 0 ? levelFloor(doc, planLevel.id).map((piece) => ({ points: piece.outline, holes: piece.holes, thick: planLevel.slab!, top: 0, material: undefined as string | undefined })) : []
+  // What goes through the floor is cut out of them, as in 3D: a stair, an opening, those of the level under it too.
+  const wells = plan ? slabCuts(doc, plan, registry, shownHere) : []
+  const ownFloor = planLevel?.type === 'level' && (planLevel.slab ?? 0) > 0 ? levelFloor(doc, planLevel.id).flatMap((whole) => opened(whole, wells)).map((piece) => ({ points: piece.outline, holes: piece.holes, thick: planLevel.slab!, top: 0, material: undefined as string | undefined })) : []
   // A floor opening is none of them: it is cut out of the slabs drawn on the plan, as of its own floor.
   const openings = plan ? floorOpenings(doc, plan) : []
   const drawnSlabs = (plan ? leavesOf(doc, plan) : []).flatMap((slab) =>
     slab.type === 'slab' && !slab.hole && shownHere(slab)
-      ? cutOut([{ outline: slab.points, holes: [] }], openings).map((piece) => ({ points: piece.outline, holes: [...piece.holes, ...sky.filter((hole) => pointInPolygon(hole[0], piece.outline))], thick: slabThickness(doc, slab), top: slab.height ?? 0, material: slab.material }))
+      ? opened({ outline: slab.points, holes: [] }, [...openings, ...wells, ...sky]).map((piece) => ({ points: piece.outline, holes: piece.holes, thick: slabThickness(doc, slab), top: slab.height ?? 0, material: slab.material }))
       : [],
   )
   for (const slab of [...drawnSlabs, ...ownFloor]) {

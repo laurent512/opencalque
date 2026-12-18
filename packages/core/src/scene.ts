@@ -407,6 +407,8 @@ function keepsItem(before: Document, after: Document, node: Node, changes: Chang
     const from = DRAWN_FROM[now.type]
     if (from && (BY_PLACE.has(now.type) ? nearChange(changes, from, root, () => reachOf(before, now, drawn, footprint)) : from.some((type) => changes.types.has(type)))) return false
     if (now.type === 'instance' && !same(now.component)) return false
+    // A tag writes what its object says (`tagValues`), a stair's height being its levels'.
+    if (now.type === 'instance' && now.of !== undefined && (before.nodes[now.of] !== after.nodes[now.of] || changes.types.has('level'))) return false
     return childrenOf(after, id).every((child) => same(child.id)) && childrenOf(before, id).length === childrenOf(after, id).length
   }
   return same(node.id)

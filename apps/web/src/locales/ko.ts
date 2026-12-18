@@ -253,6 +253,8 @@ export const ko: Record<string, string> = {
   "Measurements": "측정값",
   "As high as its level, {level}, from its floor to the underside of the slab above: {value} now. It follows it as that changes.": "레벨 {level}과 같은 높이, 바닥에서 위 슬래브 아랫면까지: 현재 {value}. 바뀌면 따라갑니다.",
   "As high as the walls of its page: {value} now.": "페이지의 벽과 같은 높이: 현재 {value}.",
+  "From floor to floor, the slab between them included, as {level} and the level it goes to are: {value} now. It follows them as they change.": "{level}과 이어지는 레벨에 맞춘, 사이 슬래브를 포함한 바닥에서 바닥까지: 현재 {value}. 바뀌면 따라갑니다.",
+  "{value}: a page without levels has no floor to reach.": "{value}: 레벨이 없는 페이지에는 닿을 바닥이 없습니다.",
   "Set the heights of {level}": "{level}의 높이 설정",
   "Sans-serif": "고딕체",
   "Condensed": "장체",

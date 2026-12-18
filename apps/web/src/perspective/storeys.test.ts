@@ -1,7 +1,8 @@
-import { applyOps, createDocument, type Camera, type Modifier } from '@opencalque/core'
+import { applyOps, createDocument, raisedStoreys, wellWall, type Camera, type Modifier } from '@opencalque/core'
 import { describe, expect, it } from 'vitest'
+import { loadExtensions, registry } from '../extensions'
 import { LOOK } from '../plans'
-import { levelsLeftOut, lookModifiers, plansOf, storeysIn3d } from './storeys'
+import { drawnOf, levelsLeftOut, lookModifiers, plansOf, storeysIn3d } from './storeys'
 
 /*
  * What a 3D shows of each level, read from its viewpoint's two Visibility modifiers, of the level it
@@ -70,5 +71,21 @@ describe('what a 3D view shows of its building', () => {
     ])
     // A plan that is not a level: the level it stands on alone.
     expect(lookModifiers(createDocument('Plan'), 'page_1', LOOK)).toEqual([{ type: 'level', params: { ceilings: false } }])
+  })
+})
+
+describe('the stairwell built under a stair going down', () => {
+  loadExtensions()
+  const doc = applyOps(building, [{ op: 'add_node', node: { type: 'parametric', id: 'down', parent: 'l1', kind: 'arch.stair', props: { goes: 'Down' }, x: 0, y: 0 } as never }])
+  const raised = raisedStoreys(doc, 'l1', registry)
+  const built = raised.flatMap(({ solids }) => solids).filter((solid) => wellWall(doc, solid))
+  const hidden = (levels: Record<string, number | boolean>) => {
+    const out = drawnOf(doc, raised, storeysIn3d(doc, view([{ type: 'levels', params: { levels } }])))
+    return built.filter((solid) => out.hidden.has(solid)).length
+  }
+
+  it('is left out where the level under it is shown, solid or seen through: the stair comes down into it', () => {
+    expect(built).toHaveLength(2)
+    expect([hidden({}), hidden({ l2: true }), hidden({ l0: true }), hidden({ l0: 0.4 })]).toEqual([0, 0, 2, 2])
   })
 })

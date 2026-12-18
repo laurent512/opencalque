@@ -267,6 +267,18 @@ export function cutOut(pieces: Piece[], cuts: Vec2[][]): Piece[] {
   return left.filter((piece) => piece.outline.length >= 3)
 }
 
+/**
+ * A piece of floor or of ceiling with `cuts` taken out of it (`cutOut`), one over another or not,
+ * across its edge or not. Its outline is the very same one while no cut reaches it: the shade it
+ * casts is kept by it.
+ */
+export function opened(piece: Piece, cuts: Vec2[][]): Piece[] {
+  const left = cutOut([piece], cuts)
+  if (left.length !== 1 || left[0] === piece) return left
+  const same = Math.abs(Math.abs(turning(left[0].outline)) - Math.abs(turning(piece.outline))) < 1
+  return [same ? { outline: piece.outline, holes: left[0].holes } : left[0]]
+}
+
 /** Twice the area `ring` goes round, positive one way, negative the other. */
 const turning = (ring: Vec2[]): number => ring.reduce((sum, p, i) => sum + p.x * ring[(i + 1) % ring.length].y - ring[(i + 1) % ring.length].x * p.y, 0)
 

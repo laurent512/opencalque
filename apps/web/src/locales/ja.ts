@@ -253,6 +253,8 @@ export const ja: Record<string, string> = {
   "Measurements": "計測値",
   "As high as its level, {level}, from its floor to the underside of the slab above: {value} now. It follows it as that changes.": "そのレベル {level} と同じ高さ、床から上のスラブの下面まで：現在 {value}。変わると追従します。",
   "As high as the walls of its page: {value} now.": "そのページの壁と同じ高さ：現在 {value}。",
+  "From floor to floor, the slab between them included, as {level} and the level it goes to are: {value} now. It follows them as they change.": "{level} と行き先のレベルに合わせた、間のスラブを含む床から床まで：現在 {value}。変わると追従します。",
+  "{value}: a page without levels has no floor to reach.": "{value}：レベルのないページには、到達する床がありません。",
   "Set the heights of {level}": "{level} の高さを設定",
   "Sans-serif": "ゴシック体",
   "Condensed": "長体",

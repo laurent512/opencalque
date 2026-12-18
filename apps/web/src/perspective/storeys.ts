@@ -1,4 +1,4 @@
-import { levelModifier, levelsModifier, levelsOn, levelsShown, lookedAt, overhead, pageOf, type Camera, type Document, type Modifier, type Solid } from '@opencalque/core'
+import { levelModifier, levelsModifier, levelsOn, levelsShown, lookedAt, overhead, pageOf, wellWall, type Camera, type Document, type Modifier, type Solid } from '@opencalque/core'
 import { CATEGORIES_3D, categoriesFrom, categoryOf, SHOWN_3D, type Category } from '../categories'
 import { registry } from '../extensions'
 import { levelsIn3d } from '../plans'
@@ -59,12 +59,18 @@ export const storeysKey = (storeys: readonly Storey3D[]): string => storeys.map(
 /**
  * What a 3D leaves out of the solids it raised, plan by plan, as `storeys` say (a level not shown,
  * what it does not show of what it holds, the ceilings and roofs of one open above), and how opaque
- * it draws those of each level seen through.
+ * it draws those of each level seen through. The stairwell built under a stair going down (`wellWall`)
+ * stands for a floor below that is not drawn: where the level under it is, it is left out, and the
+ * stair comes down into its room.
  */
 export function drawnOf(doc: Document, raised: readonly { id: string; solids: Solid[] }[], storeys: readonly Storey3D[]): { hidden: Set<Solid>; fades: Map<Solid, number> } {
   const of = new Map(storeys.map((one) => [one.id, one]))
   const hidden = new Set<Solid>()
   const fades = new Map<Solid, number>()
+  storeys.forEach((one, i) => {
+    if (!(i > 0 && storeys[i - 1].fade > 0 && storeys[i - 1].model)) return
+    for (const solid of raised.find(({ id }) => id === one.id)?.solids ?? []) if (wellWall(doc, solid)) hidden.add(solid)
+  })
   for (const storey of raised) {
     const one = of.get(storey.id)
     // The page's own, beside its levels: shown as it is.

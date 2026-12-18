@@ -143,10 +143,10 @@ describe('the heights of a level', () => {
   })
 
   it('pass to a level added over one: the same slab and ceiling', () => {
-    const doc = house({}, { ceiling: 2400 })
+    const doc = house({}, { slab: 250, ceiling: 2400 })
     const { ops, id } = newLevelOps(doc, 'l1', (n) => `Level ${n}`)
     const added = applyOps(doc, ops).nodes[id] as NodeOf<'level'>
-    expect(added).toMatchObject({ height: 2500, slab: 200, ceiling: 2400 })
+    expect(added).toMatchObject({ height: 2500, slab: 250, ceiling: 2400 })
   })
 
   it('tell of a room whose own ceiling is over the slab above it', () => {

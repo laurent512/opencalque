@@ -5,7 +5,7 @@ import { formatFeetInches } from './imperial'
 import type { NodeInput, Op } from './ops'
 import type { Registry } from './registry'
 import type { Document, DrawingSettings, Node, NodeOf } from './schema'
-import { hostWall, openingSpan } from './walls'
+import { hostWall, openingSpan, propsInPlace } from './walls'
 
 /*
  * Tags (ARCHITECTURE, "Tags"). A tag is a placement of a component (`instance`) that says which
@@ -51,7 +51,8 @@ export function tagValues(doc: Document, node: Node, registry: Registry, languag
   values.name ||= (language ? registry.translations[language]?.[kind.label] : undefined) ?? kind.label
   let props: Record<string, any>
   try {
-    props = registry.resolveProps(kind, node.props)
+    // A stair of no height of its own is as high as from one floor to the next.
+    props = kind.climbs ? propsInPlace(doc, node, registry) : registry.resolveProps(kind, node.props)
   } catch {
     return values
   }

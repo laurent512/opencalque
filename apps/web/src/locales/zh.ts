@@ -253,6 +253,8 @@ export const zh: Record<string, string> = {
   "Measurements": "测量值",
   "As high as its level, {level}, from its floor to the underside of the slab above: {value} now. It follows it as that changes.": "与其楼层 {level} 同高，从其地面到上层楼板底面：目前为 {value}。随其变化而变化。",
   "As high as the walls of its page: {value} now.": "与其页面的墙同高：目前为 {value}。",
+  "From floor to floor, the slab between them included, as {level} and the level it goes to are: {value} now. It follows them as they change.": "从地面到地面，含其间的楼板，依 {level} 及其通往的楼层而定：目前为 {value}。随其变化而变化。",
+  "{value}: a page without levels has no floor to reach.": "{value}：没有楼层的页面没有可到达的地面。",
   "Set the heights of {level}": "设置 {level} 的高度",
   "Sans-serif": "无衬线",
   "Condensed": "窄体",

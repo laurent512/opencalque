@@ -329,7 +329,13 @@ export interface ParametricKind {
    */
   heightIn?(props: Record<string, any>, room: number): number | null
   /**
-   * The parameters that make it `height` tall where its height is worked out (`heightIn`), when a
+   * Which way it climbs from the floor it is on to another, for what goes from floor to floor (a
+   * stair): given no `height` of its own, it is as high as from one floor to the other on a level,
+   * the slab between them included (`storeyClimb`), and its `height` parameter's default elsewhere.
+   */
+  climbs?(props: Record<string, any>): 'up' | 'down'
+  /**
+   * The parameters that make it `height` tall where its height is worked out (`heightIn`, `climbs`), when a
    * height is typed or dragged: a wall cabinet that no longer goes up to the ceiling. For a kind
    * with no `height` parameter, the parameters that make its `height` that much when its top or
    * bottom is dragged in an elevation: a range hood's chimney. Left out, or null, its height cannot
@@ -375,8 +381,8 @@ export interface ParametricKind {
 /**
  * The opening a stair goes through, in 3D (`ParametricKind.stairwell`): an outline in its own
  * coordinates, cut out of the ceiling over it when it goes 'up' to the floor above, or out of the
- * floor when it goes 'down' to the floor below, with walls round it `depth` deep and that floor at
- * their foot, so that what is seen through it is a stairwell. 'floor' cuts it out of the floor into
+ * floor, and of the ceilings under it, when it goes 'down' to the floor below, with walls round it `depth` deep and that floor at
+ * their foot, so that what is seen through it is a stairwell (left out where the level under it is shown). 'floor' cuts it out of the floor into
  * the level under it, out of that level's ceilings, with no walls round it (an opening through a
  * floor); on the lowest level, where nothing is under it, it opens nothing.
  */

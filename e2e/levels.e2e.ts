@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { canvas, choose, drawing, drawingOnScreen, failOnErrors, openEditor, recordSaves, startWith } from './support'
+import { building } from './build'
+import { canvas, choose, drawing, drawingOnScreen, failOnErrors, objectRows, openEditor, recordSaves, startWith } from './support'
 
 /*
  * Levels (#99): the storeys of a building on one page, listed under it in the Pages panel and gone
@@ -101,10 +102,10 @@ test('a level is added on a page, its plan shown with the one below faint, and g
   // How high it stands is in Properties, not in the Pages panel, and nothing else of how it is seen.
   const properties = page.locator('[data-panel="properties"]')
   await expect(properties.locator('.section h3')).toHaveText(['Level'])
-  await expect(properties.getByLabel('Total height')).toHaveText(/^2700\D/)
+  await expect(properties.getByLabel('Total height')).toHaveText(/^2900\D/)
   await expect(properties.getByLabel('Ceiling height')).toHaveValue('2700')
   await expect(properties.getByLabel('Ceiling void')).toHaveValue('0')
-  await expect(properties.getByLabel(/^Slab/)).toHaveValue('0')
+  await expect(properties.getByLabel(/^Slab/)).toHaveValue('200')
   await expect(properties.getByText('Walls with no height of their own go up to the slab above.')).toBeVisible()
   await expect(level('Level 1').locator('input')).toHaveCount(0)
   await page.waitForTimeout(300)
@@ -137,7 +138,8 @@ test('a level is added on a page, its plan shown with the one below faint, and g
   const ground = levels.find((one) => one.name === 'Level 0')
   const upper = levels.find((one) => one.name === 'Level 1')
   expect([ground.height, upper.height]).toEqual([2700, 2700])
-  expect(doc.version).toBe(17)
+  expect([ground.slab, upper.slab]).toEqual([200, 200])
+  expect(doc.version).toBe(18)
   expect(['w1', 'w2', 'w3', 'w4'].map((id) => doc.nodes[id].parent)).toEqual([ground.id, ground.id, ground.id, ground.id])
   const drawn = Object.values(doc.nodes as Record<string, any>).filter((node) => node.type === 'wall' && node.parent === upper.id)
   expect(drawn).toHaveLength(1)
@@ -435,7 +437,7 @@ test('a level is added on a page, its plan shown with the one below faint, and g
   await keepName(page)
   await expect(levelRows(page)).toHaveText([/Level 2/, /Level 1/, /Level 0/, /Level -1/])
   await expect(level('Level -1')).toHaveClass(/selected/)
-  await expect(properties.getByLabel('Total height')).toHaveText(/^3000\D/)
+  await expect(properties.getByLabel('Total height')).toHaveText(/^3200\D/)
 })
 
 const upper = (id: string, order: string, a: [number, number], b: [number, number]) => ({ ...wall(id, order, a, b), parent: 'l1' })
@@ -1180,6 +1182,29 @@ test('the heights of a level, its ceiling, the void over it and the slab it stan
   expect(doc.nodes.l0).toMatchObject({ height: 2700, ceiling: 2500 })
   expect(doc.nodes.l1).toMatchObject({ height: 2700, slab: 250 })
   expect(doc.nodes.l1.ceiling).toBeUndefined()
+})
+
+test('the height of a stair follows its levels until one is typed, and follows them again', async ({ page }) => {
+  const d = building()
+  const [ground, first] = d.levels(2, { slab: 200 })
+  for (const parent of [ground, first]) d.box(0, 0, 8000, 6000, { parent })
+  d.node('parametric', { id: 'stair', parent: ground, kind: 'arch.stair', x: 4000, y: 4800, props: {} })
+  await recordSaves(page)
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', d.json())
+  await page.locator('.rail-tab[title="Pages"]').click()
+  await levelRows(page).filter({ hasText: 'Level 0' }).click()
+  await objectRows(page).filter({ hasText: 'Stair, straight' }).click()
+  const height = page.locator('[data-panel="properties"]').getByRole('textbox', { name: 'Height', exact: true })
+  // From the floor of Level 0 to that of Level 1: 2700 and the slab.
+  await expect(height).toHaveAttribute('placeholder', '2900')
+  await height.fill('2500')
+  await height.press('Enter')
+  expect((await saved(page)).nodes.stair.props).toEqual({ height: 2500 })
+  await page.locator('[data-panel="properties"]').getByRole('button', { name: 'Follow it again' }).click()
+  await expect(height).toHaveAttribute('placeholder', '2900')
+  expect((await saved(page)).nodes.stair.props).toEqual({})
 })
 
 test('the 3D goes from one level to the next without drawing the building where it is not, while it is raised again', async ({ page }) => {
