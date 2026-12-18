@@ -20,7 +20,8 @@ Before changing what the editor does, look at it doing it; after, look again.
   once `localStorage['opencalque.debug']` is `'1'`: `state()`, `run('edit.copy')` (a command by its
   id), `open(json)`, `ids(name)`, `select(...names)`, `show(page)`, `summary()`, `onScreen(x, y)`
   (where a point of the drawing is in the window), `drawing()` (without its assets), and the
-  `store`, `actions`, `core`, `navigation`, `windows`, `prefs`, `registry` the app itself uses.
+  `store`, `actions`, `core`, `navigation`, `windows`, `prefs`, `registry` the app itself uses
+  (`store` is the module: `oc.store.apply(ops)`, `oc.store.useStore.setState(…)`; `prefs` is the hook).
   Never import `/src/store.ts` from a page instead: after the dev server reloads a module, that is
   a second store, which the app does not see.
 - **A drawing to look at**: `building()` from `e2e/build.ts` (levels, walls, rooms, doors, pages,

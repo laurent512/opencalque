@@ -15,12 +15,12 @@ const ON_WALL = ['Sliding on wall', 'Double sliding on wall']
 /** Those that slide one way, which `slide` says. */
 const ONE_WAY = ['Sliding on wall', 'Pocket']
 /** How far a glazed sliding door or window is open: its first leaf slid over the next, in per cent of the way. Shut when left out. */
-const OPENED = (shown: (props: Record<string, any>) => boolean) => ({ key: 'opened', label: 'Opened', type: 'number' as const, unit: 'percent' as const, default: 0, shown })
+const OPENED = (shown: (props: Record<string, any>) => boolean) => ({ key: 'opened', label: 'Opened', type: 'number' as const, unit: 'percent' as const, default: 0, under: 'type', shown })
 /**
  * Which way a door that slides one way goes, or, on rails, which leaf slides: the first to the right
  * (as before 2.2), or the last to the left (`onRails`).
  */
-const SLIDES_TO = (shown: (props: Record<string, any>) => boolean) => ({ key: 'slide', label: 'Slides to', type: 'string' as const, default: 'Right', options: ['Left', 'Right'], shown })
+const SLIDES_TO = (shown: (props: Record<string, any>) => boolean) => ({ key: 'slide', label: 'Slides to', type: 'string' as const, default: 'Right', options: ['Left', 'Right'], under: 'type', shown })
 
 /** Whether a double door's leaves differ, so that which side its main leaf is on (`hinge`) means something. */
 const unequal = ({ type, split }: Record<string, any>) => type === 'Double' && meets(100, split) !== 50
@@ -50,10 +50,10 @@ export const door: ParametricKind = {
     // A door can start above the floor, as a window does: a raised threshold, room left under it for a floor's finish.
     { key: 'sillHeight', label: 'Sill height', type: 'number', default: 0, unit: 'length' },
     { key: 'type', label: 'Type', type: 'string', default: 'Single', options: ['Single', 'Double', ...ON_WALL, 'Pocket', 'Sliding', 'Opening only'] },
-    { key: 'hinge', label: 'Hinge', type: 'string', default: 'Left', options: ['Left', 'Right'], shown: (props) => props.type === 'Single' || unequal(props) },
-    { key: 'split', label: 'Split', type: 'number', default: 50, unit: 'percent', shown: ({ type }) => type === 'Double' },
-    { key: 'angle', label: 'Open angle', type: 'number', default: 90, unit: 'angle', shown: ({ type }) => HINGED.includes(type) },
-    { key: 'leaves', label: 'Leaves', type: 'number', default: 2, shown: ({ type }) => type === 'Sliding' },
+    { key: 'hinge', label: 'Hinge', type: 'string', default: 'Left', options: ['Left', 'Right'], under: 'type', shown: (props) => props.type === 'Single' || unequal(props) },
+    { key: 'split', label: 'Split', type: 'number', default: 50, unit: 'percent', under: 'type', shown: ({ type }) => type === 'Double' },
+    { key: 'angle', label: 'Open angle', type: 'number', default: 90, unit: 'angle', under: 'type', shown: ({ type }) => HINGED.includes(type) },
+    { key: 'leaves', label: 'Leaves', type: 'number', default: 2, under: 'type', shown: ({ type }) => type === 'Sliding' },
     OPENED(({ type }) => type === 'Sliding'),
     SLIDES_TO(({ type }) => ONE_WAY.includes(type) || type === 'Sliding'),
     OTHER_SIDE,
@@ -152,9 +152,9 @@ export const windowKind: ParametricKind = {
     HEIGHT(1250),
     { key: 'sill', label: 'Sill depth', type: 'number', default: 50, unit: 'length' },
     { key: 'sillHeight', label: 'Sill height', type: 'number', default: 900, unit: 'length' },
-    { key: 'angle', label: 'Open angle', type: 'number', default: 0, unit: 'angle', shown: ({ type }) => HINGED_WINDOW.includes(type) },
+    { key: 'angle', label: 'Open angle', type: 'number', default: 0, unit: 'angle', under: 'type', shown: ({ type }) => HINGED_WINDOW.includes(type) },
     // Which side the pane left over is hinged on, when they are an odd number: the others open in pairs.
-    { key: 'hinge', label: 'Hinge', type: 'string', default: 'Left', options: ['Left', 'Right'], shown: ({ type, panes }) => HINGED_WINDOW.includes(type) && count(panes) % 2 === 1 },
+    { key: 'hinge', label: 'Hinge', type: 'string', default: 'Left', options: ['Left', 'Right'], under: 'type', shown: ({ type, panes }) => HINGED_WINDOW.includes(type) && count(panes) % 2 === 1 },
     OPENED(({ type }) => type === 'Sliding'),
     SLIDES_TO(({ type }) => type === 'Sliding'),
     OTHER_SIDE,

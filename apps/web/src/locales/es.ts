@@ -21,6 +21,7 @@ export const es: Record<string, string> = {
   "Lintel": "Dintel",
   "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "Dintel: se dibuja como un muro, por sus dos extremos, sobre un hueco o bajo el techo",
   "Click where the lintel starts": "Haga clic donde empieza el dintel",
+  "Add a boxing": "Añadir un cajeado",
   "Filter": "Filtro",
   "Radius dimension": "Cota de radio",
   "Angle dimension": "Cota de ángulo",
@@ -1947,4 +1948,9 @@ export const es: Record<string, string> = {
   "Layer actions": "Acciones de las capas",
   "Show all layers": "Mostrar todas las capas",
   "Hide all layers": "Ocultar todas las capas",
+  "Show only this layer": "Mostrar solo esta capa",
+  "Hide only this layer": "Ocultar solo esta capa",
+  "Renovation": "Reforma",
+  "To demolish": "A demoler",
+  "Width {value}": "Ancho {value}",
 }

@@ -142,7 +142,7 @@ export const roof: ParametricKind = {
     { ...WIDTH, default: 10000 },
     DEPTH(8000),
     { key: 'overhang', label: 'Overhang', type: 'number', default: 500, unit: 'length' },
-    { key: 'pitch', label: 'Pitch', type: 'number', default: 35, unit: 'angle', shown: ({ shape }) => shape !== 'Flat' },
+    { key: 'pitch', label: 'Pitch', type: 'number', default: 35, unit: 'angle', under: 'shape', shown: ({ shape }) => shape !== 'Flat' },
     { key: 'thickness', label: 'Thickness', type: 'number', default: 250, unit: 'length' },
   ],
   // Resized by its eaves, which its sides are; its width and depth are the walls' under them.

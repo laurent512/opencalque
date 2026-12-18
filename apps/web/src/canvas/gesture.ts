@@ -1,4 +1,4 @@
-import type { Alignable, Bounds, Clearance, ElevationItem, ElevationSide, ElevationWall, ElevationWallEdge, Filleted, Node, NodeOf, Op, ResizeFrame, Vec2 } from '@opencalque/core'
+import type { StretchEdge, Alignable, Bounds, Clearance, ElevationItem, ElevationSide, ElevationWall, ElevationWallEdge, Filleted, Node, NodeOf, Op, ResizeFrame, Vec2 } from '@opencalque/core'
 
 /** What something dragged in an elevation lines up with (`elevationEdges`). */
 export type ElevationEdges = { xs: number[]; ys: number[]; middles: number[] }
@@ -104,6 +104,8 @@ export type Gesture =
    */
   | { kind: 'face'; wall: NodeOf<'wall'>; side: 'left' | 'right'; moving: string[] }
   | { kind: 'end'; wall: NodeOf<'wall'>; end: 'a' | 'b'; joined: { id: string; end: 'a' | 'b' }[] }
+  /** An edge of the selected parametric object dragged as a wall's are (a lintel's): an end along it, a long side across (`stretchEdges`). */
+  | { kind: 'stretch'; node: NodeOf<'parametric'>; edge: StretchEdge }
   /** The grip in the middle of an edge of a polyline, the one from point `index`, taken at `start`: the edge moves as it is (`gestures/edge.ts`). */
   | { kind: 'edge'; node: NodeOf<'polyline'>; index: number; start: Vec2 }
   /** The extension line at an end of the selected dimension, dragged: the end goes along what is measured (`dimensionEndAt`). */

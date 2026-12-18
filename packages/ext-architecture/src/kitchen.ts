@@ -286,7 +286,7 @@ const DOORS = (n: number): ParamDef => ({ key: 'doors', label: 'Doors', type: 'n
 const DRAWERS = (n: number): ParamDef => ({ key: 'drawers', label: 'Drawers', type: 'number', default: n })
 /** Which side a single door is hinged on, opening from the other: shown only when there is one. */
 function HINGE(shown: ParamDef['shown']): ParamDef {
-  return { key: 'hinge', label: 'Hinge', type: 'string', default: 'Left', options: ['Left', 'Right'], shown }
+  return { key: 'hinge', label: 'Hinge', type: 'string', default: 'Left', options: ['Left', 'Right'], under: 'doors', shown }
 }
 
 /**
@@ -807,7 +807,7 @@ export const hood: ParametricKind = {
     DEPTH(500),
     { key: 'style', label: 'Style', type: 'string', default: 'Chimney', options: ['Chimney', 'Flat', 'Boxed'] },
     // How far its chimney or its box goes up over the canopy in elevations; in a view, up to the ceiling.
-    { key: 'chimney', label: 'Chimney height', type: 'number', default: 700, unit: 'length', shown: ({ style }) => style !== 'Flat' },
+    { key: 'chimney', label: 'Chimney height', type: 'number', default: 700, unit: 'length', under: 'style', shown: ({ style }) => style !== 'Flat' },
   ],
   box: sizedBox('width', 'depth', 300, 200),
   mount: { on: 'wall', height: COUNTER + 650, measured: 'bottom', standOff: OFF_THE_WALL },

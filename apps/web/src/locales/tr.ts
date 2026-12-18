@@ -21,6 +21,7 @@ export const tr: Record<string, string> = {
   "Lintel": "Lento",
   "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "Lento: bir duvar gibi iki ucundan çizilir, bir açıklığın üstüne ya da tavanın altına",
   "Click where the lintel starts": "Lentonun başladığı yere tıklayın",
+  "Add a boxing": "Kaplama ekle",
   "Filter": "Filtre",
   "Radius dimension": "Yarıçap ölçüsü",
   "Angle dimension": "Açı ölçüsü",
@@ -1947,4 +1948,9 @@ export const tr: Record<string, string> = {
   "Layer actions": "Katman işlemleri",
   "Show all layers": "Tüm katmanları göster",
   "Hide all layers": "Tüm katmanları gizle",
+  "Show only this layer": "Yalnızca bu katmanı göster",
+  "Hide only this layer": "Yalnızca bu katmanı gizle",
+  "Renovation": "Tadilat",
+  "To demolish": "Yıkılacak",
+  "Width {value}": "Genişlik {value}",
 }

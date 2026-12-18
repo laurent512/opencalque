@@ -4,6 +4,24 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- Layers are put in another order by dragging them in the Layers panel, and a right-click on one shows only that layer, or hides only that one.
+- Boxing (Coffrage in French), in the object library under Architecture: a box of plasterboard round a beam, lintels or pipes, of the width and height you give, at its height above the floor to its underside, its ends and long sides dragged as a wall's. Add a boxing, in a lintel's Properties, puts one round the lintels selected, however they lie, its top flush with theirs. It is grey and see-through on the plan and in elevations, what it hides showing through, and a block in 3D.
+- A lintel is made longer or shorter by the line across either end, and wider or narrower by a long side (a wood or concrete one), as a wall is; a boxing too.
+- To demolish, a new material under Renovation: yellow and hatched, as plans of works show what is to be taken down.
+
+### Improved
+- A modifier's switch is a small on/off switch instead of an eye, which was taken for the eyes of a view's layers.
+- Adding a modifier opens the Modifiers section of Properties, if it was folded.
+- The sections of Properties slide open and shut, as a modifier does.
+- What only means something with the value of the field above it is set in under it, a thin line down its left: a door's hinge, split and open angle under its type, a window's under its opening, a roof's pitch under its shape, a tag's arrow under Show, a sun's shade colours under On the plan, and others.
+
+### Fixed
+- Esc in a field of Properties no longer does nothing: it leaves the field (dropping what was typed and not yet entered) and, when nothing was typed, lets go of the selection as on the plan, so that a plan view gone into is come out of with Esc after changing something in it.
+- The height above the floor of a lintel shows the height it is drawn at (2.50 m unless set), where it said Floor.
+
 ## 2.24.0 — 2026-12-18
 
 ### New

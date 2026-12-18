@@ -12,6 +12,7 @@ import { finishTextEdit, zoomToFit } from '../actions'
 import { commandFor, executeById, onCommand } from '../commands'
 import { registry, useExtensions } from '../extensions'
 import { comeOutOfView, editComponent, forgetTrail, goIntoViewAt } from '../navigation'
+import { keysPassedOn } from '../ui'
 import { usePrefs } from '../prefs'
 import { ofOtherLevel, surroundings } from '../surroundings'
 import { faintLevels, lookOf, type FaintLevel } from '../plans'
@@ -689,7 +690,7 @@ export function CanvasView() {
   // Select tool goes back to the last tool, as Enter does (`tool.repeat`).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select, .select')) return
+      if ((e.target as HTMLElement).closest('input, textarea, select, .select') && !keysPassedOn.has(e)) return
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const s = get()
       // Space with Shift flips what is drawn or selected (a command, which can be given plain Space

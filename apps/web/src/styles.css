@@ -861,6 +861,31 @@ body > .dv-tab-ghost-drag::after {
   transform: rotate(-90deg);
 }
 
+/* What a section that folds holds, slid open and shut as a modifier is (`SectionBody` in ui.tsx). */
+.section-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.18s ease,
+    opacity 0.18s ease;
+}
+
+.section-body.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.section-body > div {
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Cut to its height only while it slides: open, a list opened from it is not cut. */
+.section-body.sliding > div {
+  overflow: hidden;
+}
+
 .row {
   display: flex;
   align-items: center;
@@ -1249,16 +1274,28 @@ i.page-fold {
 }
 
 /*
- * What changes with the choice over it (a sink's width under what is on the worktop): a line down
- * its left, in the margin, its names where the others are so that none is cut shorter.
+ * What changes with the choice over it, a sub-property (a sink's width under what is on the
+ * worktop, a lintel's box under Boxed in): a thin line down its left, starting under the name of
+ * the choice (the owner's choice), its names set in by as much and narrower, so that its values
+ * start where every other field's do.
  */
 .field-nest {
-  margin: 0 0 2px calc(var(--inset) - 7px);
-  border-left: 2px solid var(--border);
+  --nest: 12px;
+  margin: 0 0 2px calc(var(--inset) + 2px);
+  border-left: 1px solid var(--border);
 }
 
-.field-nest > .field {
-  padding-left: 5px;
+.field-nest > .field,
+.field-nest > .field-pair {
+  padding-left: calc(var(--nest) - 3px);
+}
+
+.field-nest > .field > span:first-child:not(.color-choice) {
+  flex-basis: calc(72px - var(--nest));
+}
+
+.field-nest > .field-pair > .field-pair-name {
+  width: calc(72px - var(--nest));
 }
 
 /*
@@ -2990,6 +3027,30 @@ button.crumb.ahead:hover {
 
 .pref-switch:checked::before {
   transform: translateX(12px);
+}
+
+/* A small switch (`Switch` in ui.tsx): a modifier switched on or off, in the row of its buttons. */
+.pref-switch.small {
+  width: 22px;
+  height: 13px;
+  margin: 0 3px;
+  border-radius: 7px;
+}
+
+.pref-switch.small::before {
+  top: 2px;
+  left: 2px;
+  width: 9px;
+  height: 9px;
+}
+
+.pref-switch.small:checked::before {
+  transform: translateX(9px);
+}
+
+.pref-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 
@@ -7666,6 +7727,7 @@ svg.lucide.icon-bold {
 @media (prefers-reduced-motion: reduce) {
   .panel-search-wrap,
   .modifier-body,
+  .section-body,
   .modifier-arrow > svg {
     transition: none;
   }

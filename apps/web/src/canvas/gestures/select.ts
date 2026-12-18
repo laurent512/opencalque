@@ -50,6 +50,8 @@ import {
   moveAgainstWall,
   snapOpeningToWall,
   snapTo,
+  stretchEdgePatch,
+  stretchEdges,
   sub,
   transformOps,
   wallEdgeLines,
@@ -83,7 +85,7 @@ import { formatLength, formatNumber } from '../../units'
 import { heldAxis, heldBySteps, heldNearest, lineEnd, snap, squareFrom, type Target } from '../aim'
 import { edgeGripAt } from './edge'
 import { ALIGN_REACH, MOUNT_REACH, SNAP_REACH, TOUCH_REACH, type ElevationEdges, type GestureOf } from '../gesture'
-import { clearanceAt, cornerAt, dimensionEndAt, dimensionEndLine, endAt, faceAt, flipAt, looseEndAt, frameCornerAt, frameCursor, frameGripAt, framingAt, gripAt, gripBox, handleAt, inViewGripAt, inViewSplitAt, lineUp, pointedAt, slabUnder, throughMosaic, titleAt, viewEdgeAt, viewKnobAt, viewLineHandleAt } from '../picking'
+import { clearanceAt, cornerAt, dimensionEndAt, dimensionEndLine, endAt, faceAt, stretchEdgeAt, flipAt, looseEndAt, frameCornerAt, frameCursor, frameGripAt, framingAt, gripAt, gripBox, handleAt, inViewGripAt, inViewSplitAt, lineUp, pointedAt, slabUnder, throughMosaic, titleAt, viewEdgeAt, viewKnobAt, viewLineHandleAt } from '../picking'
 import { clearancesOf } from '../clearances'
 import { drawing } from '../drawing'
 import { AXES, candidateKey, lineKey, refusalsOf, SETTLE, STILL, wallKey } from '../refusals'
@@ -233,6 +235,12 @@ export const selectDown: Press = (c, e, at, world) => {
   const measured = dimensionEndAt(c, at)
   if (measured) {
     c.gesture = { kind: 'dimensionEnd', node: measured.node, end: measured.end }
+    return
+  }
+  // An end or a long side of the selected lintel: as a wall's, longer or shorter, wider or narrower.
+  const stretched = stretchEdgeAt(c, at)
+  if (stretched) {
+    c.gesture = { kind: 'stretch', node: stretched.node, edge: stretched.edge }
     return
   }
   const face = faceAt(c, at)
@@ -573,6 +581,26 @@ export const faceMove: Move<'face'> = (c, g, e, _at, world, out) => {
     out.labels = [thicknessLabel(now, g.side)]
     out.status = t('Thickness {value}', { value: formatLength(now.thickness) })
   }
+}
+
+export const stretchMove: Move<'stretch'> = (c, g, e, _at, world, out) => {
+  const s = get()
+  // As a wall's face or end: to a point or a line of something else the pointer is near, or by
+  // steps that suit the zoom (a thickness's across, a length's along); Alt, as everywhere, leaves out both.
+  const across = g.edge === 'left' || g.edge === 'right'
+  const hit = !e.altKey && usePrefs.getState().snapToObjects ? snapTo(c.snappable, world, SNAP_REACH / s.view.zoom, { exclude: [g.node.id], off: usePrefs.getState().snapsOff }) : null
+  const step = across ? thicknessStep(s.view.zoom) : gridStep(s.view.zoom, s.doc.settings?.grid)
+  const rounded = (n: number) => (hit || e.altKey ? round(n) : Math.round(n / step) * step)
+  if (hit) out.marker = { p: hit.p, kind: hit.kind }
+  out.previewed = preview([{ op: 'update_node', id: g.node.id, patch: stretchEdgePatch(g.node, registry, g.edge, hit ? hit.p : world, rounded) }])
+  const now = get().doc.nodes[g.node.id]
+  const kind = registry.parametric.get(g.node.kind)
+  if (now?.type !== 'parametric' || !kind) return
+  const line = stretchEdges(now, registry).find((one) => one.edge === g.edge)?.line
+  if (line) out.face = [line]
+  const props = registry.resolveProps(kind, now.props)
+  const value = across ? kind.size?.across?.(props)?.width : Number(props[kind.size?.x ?? ''])
+  if (value !== undefined && Number.isFinite(value)) out.status = across ? t('Width {value}', { value: formatLength(value) }) : t('Length {value}', { value: formatLength(value) })
 }
 
 export const endMove: Move<'end'> = (c, g, e, _at, world, out) => {
@@ -1014,6 +1042,9 @@ export const hover: Move<'idle'> = (c, _g, e, at, world, out) => {
   // On a face of the selected wall, a press makes it thicker or thinner: the face is shown, and the pointer says across.
   const faced = pointer === null ? faceAt(c, at) : null
   if (faced) out.face = faceOf(faced.wall, s.doc, faced.side)
+  // On an end or a long side of the selected lintel, the same: the edge is shown, and the pointer says which way it goes.
+  const edgeOver = pointer === null && !faced ? stretchEdgeAt(c, at) : null
+  if (edgeOver) out.face = [edgeOver.line]
   if (ending) out.face = wallEdgeLines(ending.wall, s.doc, registry, ending.end)
   // On the length of a temporary dimension, a press opens it to type another (`clearanceAt` is asked first).
   const measuring = s.tool === 'select' ? clearanceAt(c, at) : null
@@ -1030,7 +1061,7 @@ export const hover: Move<'idle'> = (c, _g, e, at, world, out) => {
     const slab = slabUnder(c, world)
     return !!slab && s.selection.includes(slab.id)
   }
-  const shown = measuring !== null && e.altKey ? 'ew-resize' : measuring !== null || flipping ? 'pointer' : (pointer ?? (faced ? resizeCursor(wallNormal(faced.wall, world)) : slabHeld() ? 'move' : null))
+  const shown = measuring !== null && e.altKey ? 'ew-resize' : measuring !== null || flipping ? 'pointer' : (pointer ?? (faced ? resizeCursor(wallNormal(faced.wall, world)) : edgeOver ? resizeCursor(perp(sub(edgeOver.line[1], edgeOver.line[0]))) : slabHeld() ? 'move' : null))
   if (shown !== c.gripCursor) c.setGripCursor(shown)
   const over = ending ? 'end hover' : faced ? 'hover' : null
   if (s.wallFace !== over) useStore.setState({ wallFace: over })

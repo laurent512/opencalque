@@ -21,6 +21,7 @@ export const de: Record<string, string> = {
   "Lintel": "Sturz",
   "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "Sturz: wie eine Wand an seinen beiden Enden gezeichnet, über einer Öffnung oder unter der Decke",
   "Click where the lintel starts": "Klicken Sie dort, wo der Sturz beginnt",
+  "Add a boxing": "Verkleidung hinzufügen",
   "Filter": "Filter",
   "Radius dimension": "Radiusbemaßung",
   "Angle dimension": "Winkelbemaßung",
@@ -1947,4 +1948,9 @@ export const de: Record<string, string> = {
   "Layer actions": "Ebenenaktionen",
   "Show all layers": "Alle Ebenen einblenden",
   "Hide all layers": "Alle Ebenen ausblenden",
+  "Show only this layer": "Nur diese Ebene zeigen",
+  "Hide only this layer": "Nur diese Ebene ausblenden",
+  "Renovation": "Umbau",
+  "To demolish": "Abzubrechen",
+  "Width {value}": "Breite {value}",
 }

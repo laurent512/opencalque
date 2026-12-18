@@ -21,6 +21,7 @@ export const ja: Record<string, string> = {
   "Lintel": "まぐさ",
   "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "まぐさ：壁と同じように両端をクリックして描きます。開口部の上や天井の下に",
   "Click where the lintel starts": "まぐさの始点をクリックします",
+  "Add a boxing": "ボード囲いを追加",
   "Filter": "フィルター",
   "Radius dimension": "半径寸法",
   "Angle dimension": "角度寸法",
@@ -1947,4 +1948,9 @@ export const ja: Record<string, string> = {
   "Layer actions": "レイヤーの操作",
   "Show all layers": "すべてのレイヤーを表示",
   "Hide all layers": "すべてのレイヤーを非表示",
+  "Show only this layer": "このレイヤーだけ表示",
+  "Hide only this layer": "このレイヤーだけ非表示",
+  "Renovation": "改修",
+  "To demolish": "解体予定",
+  "Width {value}": "幅 {value}",
 }

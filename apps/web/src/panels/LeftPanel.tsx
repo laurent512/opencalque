@@ -1,7 +1,7 @@
 import { objectWords, searchable } from '../search'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowDownToLine, ArrowUpToLine, Camera, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Funnel, Eye, EyeOff, FilePlus, Image, MoveHorizontal, LayoutGrid, List, Lock, LockOpen, Pencil, Plus, Replace, ScanEye, Trash2, Copy } from 'lucide-react'
-import { childrenOf, componentPlacements, componentsOf, isLocked, isPlan, isVisible, layersOf, levelsOn, lookedAt, pageOf, pagesOf, pickedIn, rootOf, viewsLookingAt, toSVG, type Document, type Node, type NodeOf, type Op, type Variant, colorsOf, colorUses } from '@opencalque/core'
+import { childrenOf, componentPlacements, componentsOf, isLocked, isPlan, isVisible, layersOf, levelsOn, lookedAt, ordersAt, pageOf, pagesOf, pickedIn, rootOf, viewsLookingAt, toSVG, type Document, type Layer, type Node, type NodeOf, type Op, type Variant, colorsOf, colorUses } from '@opencalque/core'
 import { addLevel, addLevelBelow, addLevelUnder, addPage, dropAmongLevels, dropAmongPages, duplicateLevel, browseInstances, deleteEntry, deleteUnusedComponents, editModel, moveInOrder, duplicatePage, openComponent, placeIn, replaceInstances, stopBrowsing, zoomToViewMark, zoomToViewPicture } from '../actions'
 import { create } from 'zustand'
 import { EntryChoice } from '../EntryChoice'
@@ -21,7 +21,8 @@ import { apply, select, selectViewPart, setTool, useSettledDoc, useStore, type V
 import { EditableText, Field, IconButton, labelOf, TypeIcon } from '../ui'
 import { useWindows } from '../windows'
 import { PanelActions, PanelSearch, SearchToggle } from '../panelHead'
-import { useRowDrag } from '../rowDrag'
+import { betweenRows, useRowDrag } from '../rowDrag'
+import { showPanelMenu } from '../panelMenu'
 import { useModifierDrop } from '../modifierDrop'
 
 const rename = (id: string) => (name: string) => apply([{ op: 'update_node', id, patch: { name } }])
@@ -254,7 +255,7 @@ export function Layers() {
   const update = (id: string, patch: Record<string, unknown>) => apply([{ op: 'update_layer', id, patch }])
   const add = () => apply([{ op: 'add_layer', layer: { name: t('Layer {n}', { n: layers.length + 1 }) } }])
   // Every layer shown or hidden, in one step of undo; those already so left alone.
-  const showAll = (visible: boolean) => apply(layers.filter((layer) => (layer.visible !== false) !== visible).map((layer) => ({ op: 'update_layer', id: layer.id, patch: { visible } })))
+  const showAll = (visible: boolean) => showLayers(layers, () => visible)
   return (
     <section className="section untitled">
       <PanelActions>
@@ -274,36 +275,77 @@ export function Layers() {
       </PanelActions>
       <PanelSearch open={searching} value={search} onChange={setSearch} onClose={() => setSearching(false)} placeholder={t('Search the layers…')} />
       {listed.length === 0 && <p className="hint">{t('Nothing matches.')}</p>}
-      {listed.map((layer) => (
-        <div
-          key={layer.id}
-          className={`row clickable${layer.id === active ? ' current' : ''}`}
-          title={t('New objects go on the highlighted layer')}
-          onClick={() => useStore.setState({ activeLayer: layer.id })}
-        >
-          <ColorChoice
-            compact
-            title={t('Colour of the layer: the lines on it that have none of their own, and the components placed on it, take it')}
-            stored={layer.color}
-            fallback="#1f1f1f"
-            unset={msg('none')}
-            commit={(color) => update(layer.id, { color: (color as string | undefined) ?? null })}
-          />
-          <EditableText value={layer.name} onChange={(name) => update(layer.id, { name })} />
-          {layers.length > 1 && (
-            <IconButton title={t('Delete layer')} onClick={() => apply([{ op: 'remove_layer', id: layer.id }])}>
-              <Trash2 size={13} />
-            </IconButton>
-          )}
-          <IconButton title={layer.locked ? t('Unlock layer') : t('Lock layer')} on={layer.locked} onClick={() => update(layer.id, { locked: !layer.locked })}>
-            {layer.locked ? <Lock size={13} /> : <LockOpen size={13} />}
-          </IconButton>
-          <IconButton title={layer.visible === false ? t('Show layer') : t('Hide layer')} on={layer.visible === false} onClick={() => update(layer.id, { visible: layer.visible === false })}>
-            {layer.visible === false ? <EyeOff size={13} /> : <Eye size={13} />}
-          </IconButton>
-        </div>
-      ))}
+      <div onDragOver={betweenRows('layers')}>
+        {listed.map((layer) => (
+          <LayerRow key={layer.id} layer={layer} layers={layers} active={layer.id === active} update={update} />
+        ))}
+      </div>
     </section>
+  )
+}
+
+/** The layers shown so that only `shown` are, in one step of undo; those already so left alone. */
+const showLayers = (layers: Layer[], shown: (layer: Layer) => boolean) =>
+  apply(layers.filter((layer) => (layer.visible !== false) !== shown(layer)).map((layer) => ({ op: 'update_layer', id: layer.id, patch: { visible: shown(layer) } })))
+
+/**
+ * A layer in the list: dragged to another place among the others, as pages are (`useRowDrag`; the
+ * list's order is the layers' `order`). A right-click opens what is done to the others with it:
+ * only it shown, or only it hidden.
+ */
+function LayerRow({ layer, layers, active, update }: { layer: Layer; layers: Layer[]; active: boolean; update: (id: string, patch: Record<string, unknown>) => void }) {
+  const { drop, handlers } = useRowDrag({
+    list: 'layers',
+    id: layer.id,
+    draggable: layers.length > 1,
+    take: () => [layer.id],
+    place: ([dragged], at) => {
+      const rest = layers.filter((one) => one.id !== dragged)
+      const [order] = ordersAt(rest, rest.findIndex((one) => one.id === layer.id) + (at === 'below' ? 1 : 0), 1, at === 'below' ? 'below' : 'above')
+      update(dragged, { order })
+    },
+    // Just over or just under where it is, it would stay.
+    still: ([dragged], at) => {
+      const from = layers.findIndex((one) => one.id === dragged)
+      const to = layers.findIndex((one) => one.id === layer.id) + (at === 'below' ? 1 : 0)
+      return to === from || to === from + 1
+    },
+  })
+  const others = layers.filter((one) => one.id !== layer.id)
+  return (
+    <div
+      className={`row clickable${active ? ' current' : ''}${drop ? ` drop-${drop}` : ''}`}
+      title={t('New objects go on the highlighted layer')}
+      onClick={() => useStore.setState({ activeLayer: layer.id })}
+      onContextMenu={(e) =>
+        showPanelMenu(e, [
+          { label: t('Show only this layer'), icon: <Eye size={14} />, disabled: layer.visible !== false && others.every((one) => one.visible === false), run: () => showLayers(layers, (one) => one.id === layer.id) },
+          { label: t('Hide only this layer'), icon: <EyeOff size={14} />, disabled: layer.visible === false && others.every((one) => one.visible !== false), run: () => showLayers(layers, (one) => one.id !== layer.id) },
+        ])
+      }
+      {...handlers}
+    >
+      <ColorChoice
+        compact
+        title={t('Colour of the layer: the lines on it that have none of their own, and the components placed on it, take it')}
+        stored={layer.color}
+        fallback="#1f1f1f"
+        unset={msg('none')}
+        commit={(color) => update(layer.id, { color: (color as string | undefined) ?? null })}
+      />
+      <EditableText value={layer.name} onChange={(name) => update(layer.id, { name })} />
+      {layers.length > 1 && (
+        <IconButton title={t('Delete layer')} onClick={() => apply([{ op: 'remove_layer', id: layer.id }])}>
+          <Trash2 size={13} />
+        </IconButton>
+      )}
+      <IconButton title={layer.locked ? t('Unlock layer') : t('Lock layer')} on={layer.locked} onClick={() => update(layer.id, { locked: !layer.locked })}>
+        {layer.locked ? <Lock size={13} /> : <LockOpen size={13} />}
+      </IconButton>
+      <IconButton title={layer.visible === false ? t('Show layer') : t('Hide layer')} on={layer.visible === false} onClick={() => update(layer.id, { visible: layer.visible === false })}>
+        {layer.visible === false ? <EyeOff size={13} /> : <Eye size={13} />}
+      </IconButton>
+    </div>
   )
 }
 

@@ -1,4 +1,5 @@
-import { applyOps, dimensionChainOps, roofOverWalls, tagOps, extendWallOps, flipWallOps, leavesOf, newId, openingSpan, planDimensions, roomAt, rootOf, sideViews, splitWallOps, trimWallOps, wallContains, wallEndsAt, wallMiddle, wallsIn, type BuildingSide, type Node, type NodeInput, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
+import { boxingAround } from '@opencalque/ext-architecture'
+import { applyOps, dimensionChainOps, heightAboveFloor, roofOverWalls, tagOps, extendWallOps, flipWallOps, leavesOf, newId, openingSpan, planDimensions, roomAt, rootOf, sideViews, splitWallOps, trimWallOps, wallContains, wallEndsAt, wallMiddle, wallsIn, type BuildingSide, type Node, type NodeInput, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
 import { drawing } from '../canvas/drawing'
 import { flipPatch } from '../canvas/flips'
 import { registry } from '../extensions'
@@ -195,6 +196,31 @@ export function roofWalls(): void {
   const roof = roofOverWalls(doc, toRoof(), { parent: scope, ...layerHere() })
   if (!roof) return toast(t('Select the walls to put a roof over first.'))
   if (apply(roof.ops)) select([roof.id])
+}
+
+/** The selected lintels, when every object selected is one. */
+const lintelsSelected = (): NodeOf<'parametric'>[] => {
+  const { doc, selection } = get()
+  const nodes = selection.map((id) => doc.nodes[id])
+  return nodes.length > 0 && nodes.every((n) => n?.type === 'parametric' && n.kind === 'arch.lintel') ? (nodes as NodeOf<'parametric'>[]) : []
+}
+
+export const canBoxLintels = () => lintelsSelected().length > 0
+
+/**
+ * A boxing round the selected lintels (`boxingAround`): one box along the first, holding them all,
+ * its top flush with theirs, an object of its own beside them. Then selected, to be set.
+ */
+export function boxLintels(): void {
+  const lintels = lintelsSelected()
+  const kind = registry.parametric.get('arch.lintel')
+  const first = lintels[0]
+  if (!kind || !first) return
+  const box = boxingAround(lintels.map((n) => ({ x: n.x, y: n.y, rotation: n.rotation ?? 0, z: heightAboveFloor(n, registry) ?? 0, props: registry.resolveProps(kind, n.props) })))
+  if (!box) return
+  const id = newId()
+  const node = { id, parent: first.parent, ...layerHere(), type: 'parametric', kind: 'arch.boxing', ...box } as NodeInput
+  if (apply([{ op: 'add_node', node }])) select([id])
 }
 
 /** How far apart, in mm, two openings may be up the plan and still be numbered as one row, from left to right. */

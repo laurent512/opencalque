@@ -6,7 +6,7 @@ import { msg, t } from '../../i18n'
 import { registry, useExtensions } from '../../extensions'
 import { apply, useStore } from '../../store'
 import { LayerMark } from '../../LayerChoice'
-import { Field, FieldPair, IconButton, labelOf, Section, YesNo } from '../../ui'
+import { Field, FieldPair, IconButton, labelOf, Section, Switch, YesNo } from '../../ui'
 import { Select } from '../../Select'
 import { nameOf } from '../../FillChoice'
 import { useRowDrag, type Drop } from '../../rowDrag'
@@ -130,13 +130,16 @@ export function ModifierStack({ node }: { node: Node }) {
   const open = opened.node === node.id ? opened.index : 0
   const openAt = (index: number | null) => setOpened({ node: node.id, index })
   // One added to the same object opens: the first whose kind is not where it was (a view's go at the head of the list), else the last.
+  // The section opens too, folded or not, to show it.
   const types = list.map((m) => m.type)
   const was = useRef({ node: node.id, types })
+  const [added, setAdded] = useState(0)
   useEffect(() => {
     const before = was.current
     if (before.node === node.id && types.length > before.types.length) {
-      const added = types.findIndex((type, i) => type !== before.types[i])
-      setOpened({ node: node.id, index: added < 0 ? types.length - 1 : added })
+      const at = types.findIndex((type, i) => type !== before.types[i])
+      setOpened({ node: node.id, index: at < 0 ? types.length - 1 : at })
+      setAdded((n) => n + 1)
     }
     was.current = { node: node.id, types }
   })
@@ -158,6 +161,7 @@ export function ModifierStack({ node }: { node: Node }) {
   return (
     <Section
       title={t('Modifiers')}
+      reveal={added}
       action={
         <Select
           className="section-add"
@@ -191,9 +195,7 @@ export function ModifierStack({ node }: { node: Node }) {
               <button type="button" className="modifier-fold" aria-expanded={unfolded} title={[label, kind?.description && t(kind.description)].filter(Boolean).join(' · ')} onClick={() => openAt(unfolded ? null : index)}>
                 <span className="modifier-name">{label}</span>
               </button>
-              <IconButton title={on ? t('Switch off') : t('Switch on')} onClick={() => change(index, { enabled: !on })}>
-                {on ? <Eye size={13} /> : <EyeOff size={13} />}
-              </IconButton>
+              <Switch on={on} title={on ? t('Switch off') : t('Switch on')} onChange={(enabled) => change(index, { enabled })} />
               <IconButton title={t('Remove')} onClick={() => remove(index)}>
                 <Trash2 size={13} />
               </IconButton>

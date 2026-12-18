@@ -149,7 +149,7 @@ export const slabOpening: ParametricKind = {
     { key: 'type', label: 'Type', type: 'string', default: 'Ceiling opening', options: SLAB_NAMES },
     { key: 'width', label: 'Width', type: 'number', default: 300, unit: 'length' },
     { key: 'length', label: 'Length', type: 'number', default: 300, unit: 'length' },
-    { key: 'depth', label: 'Depth', type: 'number', default: 100, unit: 'length', shown: deep },
+    { key: 'depth', label: 'Depth', type: 'number', default: 100, unit: 'length', under: 'type', shown: deep },
     ...CAPTION_PARAMS,
   ],
   box: {

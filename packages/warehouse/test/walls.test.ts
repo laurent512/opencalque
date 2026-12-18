@@ -25,7 +25,7 @@ const NOT_AGAINST_WALLS: Record<string, string[]> = {
   'over the walls': ['arch.roof'],
   // Under the ceiling, its ends resting on walls: put where it spans, not against a face. A column
   // stands where the structure needs it, free or in a wall, which it merges with: not against a face.
-  'the structure': ['arch.lintel', 'arch.column'],
+  'the structure': ['arch.lintel', 'arch.boxing', 'arch.column'],
   // An opening or a slot in a ceiling or a floor: where the pipes go through, not against a face.
   'in a ceiling or a floor': ['arch.slabopening'],
 }

@@ -21,6 +21,7 @@ export const ko: Record<string, string> = {
   "Lintel": "인방",
   "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "인방: 벽처럼 양 끝을 클릭해 그립니다. 개구부 위나 천장 아래에",
   "Click where the lintel starts": "인방이 시작하는 곳을 클릭합니다",
+  "Add a boxing": "마감 박스 추가",
   "Filter": "필터",
   "Radius dimension": "반지름 치수",
   "Angle dimension": "각도 치수",
@@ -1947,4 +1948,9 @@ export const ko: Record<string, string> = {
   "Layer actions": "레이어 작업",
   "Show all layers": "모든 레이어 표시",
   "Hide all layers": "모든 레이어 숨기기",
+  "Show only this layer": "이 레이어만 표시",
+  "Hide only this layer": "이 레이어만 숨기기",
+  "Renovation": "리모델링",
+  "To demolish": "철거 예정",
+  "Width {value}": "너비 {value}",
 }

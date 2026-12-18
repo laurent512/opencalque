@@ -1717,6 +1717,73 @@ function stretchOf(node: NodeOf<'parametric'>, registry: Registry | undefined): 
   return Number.isFinite(value) ? { key, value, free: kind.size?.free === true } : null
 }
 
+/** An edge of a parametric object dragged as a wall's are: an end, along it, or a long side, across it (`stretchEdges`). */
+export type StretchEdge = 'start' | 'end' | 'left' | 'right'
+
+/**
+ * The edges of a parametric object that are dragged as a wall's are, in the drawing: for one whose
+ * two ends lie anywhere (`size.free`, a lintel), the lines across its two ends, which make it longer
+ * or shorter, its direction kept; and for one with a size across (`size.across`), its two long
+ * sides, which make it wider or narrower, the side across staying where it is. 'left' is the side
+ * of its own -Y. None for any other object (a door keeps its ends' grips alone).
+ */
+export function stretchEdges(node: NodeOf<'parametric'>, registry: Registry): { edge: StretchEdge; line: [Vec2, Vec2] }[] {
+  const size = stretchOf(node, registry)
+  const kind = registry.parametric.get(node.kind)
+  if (!size || !kind) return []
+  const props = registry.resolveProps(kind, node.props)
+  const across = kind.size?.across?.(props)
+  if (!size.free && !across) return []
+  const width = across ? across.width : NaN
+  // Across, as wide as its size there; else as wide as it draws itself, its words left out.
+  let [top, bottom] = [-width / 2, width / 2]
+  if (!Number.isFinite(width)) {
+    let box: Bounds | null = null
+    try {
+      box = kind.build(props, {}).reduce<Bounds | null>((b, p) => (p.kind === 'text' ? b : unionBounds(b, primitiveBounds(p))), null)
+    } catch {
+      box = null
+    }
+    if (!box || box.maxY - box.minY <= 0) return []
+    ;[top, bottom] = [box.minY, box.maxY]
+  }
+  const L = size.value
+  const at = (x: number, y: number) => applyTransform({ x, y }, node)
+  const edges: { edge: StretchEdge; line: [Vec2, Vec2] }[] = []
+  if (size.free) edges.push({ edge: 'start', line: [at(0, top), at(0, bottom)] }, { edge: 'end', line: [at(L, top), at(L, bottom)] })
+  if (Number.isFinite(width)) edges.push({ edge: 'left', line: [at(0, top), at(L, top)] }, { edge: 'right', line: [at(0, bottom), at(L, bottom)] })
+  return edges
+}
+
+/**
+ * What dragging an edge of a parametric object (`stretchEdges`) to `p` makes of it: an end goes along
+ * it to there, the other end staying; a long side goes across to there, the other side staying, its
+ * size across changing and its axis moving to the middle. `round` rounds the new size (to the steps
+ * of the zoom), before it is placed.
+ */
+export function stretchEdgePatch(node: NodeOf<'parametric'>, registry: Registry, edge: StretchEdge, p: Vec2, round: (n: number) => number = (n) => n): Record<string, unknown> {
+  const size = stretchOf(node, registry)
+  const kind = registry.parametric.get(node.kind)
+  if (!size || !kind) return {}
+  const tidy = (n: number) => Math.round(n * 1000) / 1000
+  const local = inverseTransform(p, node)
+  if (edge === 'end') return { props: { ...node.props, [size.key]: tidy(Math.max(MIN_STRETCH, round(local.x))) } }
+  if (edge === 'start') {
+    const length = Math.max(MIN_STRETCH, round(size.value - local.x))
+    const at = applyTransform({ x: size.value - length, y: 0 }, node)
+    return { x: tidy(at.x), y: tidy(at.y), props: { ...node.props, [size.key]: tidy(length) } }
+  }
+  const across = kind.size?.across?.(registry.resolveProps(kind, node.props))
+  if (!across || !Number.isFinite(across.width)) return {}
+  const { key, width } = across
+  // The side across stays; the one dragged goes to the pointer, never past it.
+  const fixed = edge === 'left' ? width / 2 : -width / 2
+  const wide = Math.max(MIN_STRETCH, round(edge === 'left' ? fixed - local.y : local.y - fixed))
+  const middle = fixed + (edge === 'left' ? -wide : wide) / 2
+  const at = applyTransform({ x: 0, y: middle }, node)
+  return { x: tidy(at.x), y: tidy(at.y), props: { ...node.props, [key]: tidy(wide) } }
+}
+
 // Elevations read where furniture is from how it is drawn.
 drawElevationsWith((node, doc, registry) => nodePrimitives(node, { doc, registry, depth: 0 }))
 

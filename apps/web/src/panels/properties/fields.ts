@@ -72,7 +72,11 @@ export interface FieldSpec {
   readOnly?: (node: Node, doc: Document) => boolean
   /** For a choice among a few short words: buttons side by side (`OneOf`) rather than a list to open. */
   segmented?: boolean
-  /** Set in under the choice before it, as what changes with it (a base unit's sink width, under what is on its worktop). */
+  /**
+   * A sub-property: set in under the field before it, a thin line down its left, as what only means
+   * something with the value that one has (a tag's arrow under Show, a sun's shade colours under On
+   * the plan). Every such field is nested, never listed as one of the others (the owner's choice).
+   */
   nested?: boolean
   /**
    * For a choice of a parametric object: each value shown as a picture of the object with it, seen
@@ -346,10 +350,10 @@ const TAG_FIELDS_OF: FieldSpec[] = [
   { path: 'decimals', label: msg('Decimals'), type: 'number', section: TAG, optional: true, empty: '2', when: (node) => node.type === 'instance' && node.unit !== 'ft-in' },
   { path: 'showUnit', label: msg('Show unit'), type: 'boolean', section: TAG, fallback: false, when: (node) => node.type === 'instance' && node.unit !== 'ft-in' },
   { path: 'leader', label: msg('Show'), type: 'boolean', section: ARROW, fallback: false },
-  { path: 'leaderPath', label: msg('Path'), type: 'string', section: ARROW, fallback: 'straight', options: options(['straight', msg('Straight')], ['curve', msg('Curved')], ['elbow', msg('Elbow (square turn)')]), when: arrowShown },
-  { ...num('leaderBend', msg('Curve'), 0.2, ARROW), when: (node) => arrowShown(node) && node.type === 'instance' && node.leaderPath === 'curve' },
-  { path: 'leaderEnd', label: msg('At the tip'), type: 'string', section: ARROW, fallback: 'arrow', options: TIPS, ends: 'start', when: arrowShown },
-  { ...len('leaderSize', msg('Size'), 120, ARROW), when: arrowShown },
+  { path: 'leaderPath', label: msg('Path'), type: 'string', section: ARROW, nested: true, fallback: 'straight', options: options(['straight', msg('Straight')], ['curve', msg('Curved')], ['elbow', msg('Elbow (square turn)')]), when: arrowShown },
+  { ...num('leaderBend', msg('Curve'), 0.2, ARROW), nested: true, when: (node) => arrowShown(node) && node.type === 'instance' && node.leaderPath === 'curve' },
+  { path: 'leaderEnd', label: msg('At the tip'), type: 'string', section: ARROW, nested: true, fallback: 'arrow', options: TIPS, ends: 'start', when: arrowShown },
+  { ...len('leaderSize', msg('Size'), 120, ARROW), nested: true, when: arrowShown },
 ]
 
 export const ANNOTATION: FieldSpec[] = [
@@ -631,8 +635,8 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
     // Its shade, in a section of its own: whether it is drawn, and in what colours. How long it is
     // is not a setting: it is where the sun is, and a shadow study must say it right.
     { path: 'shadows', label: msg('On the plan'), type: 'boolean', fallback: true, section: SHADE, note: msg('The shade it casts on the ground, and the floors it lights through the doors and windows, drawn under everything on the page.') },
-    { path: 'shade', label: msg('Shade'), type: 'color', fallback: SHADE_FILL, unset: msg('default'), section: SHADE, when: shaded, note: msg('See-through, to show what is under it: set its opacity in the colour window.') },
-    { path: 'sunlit', label: msg('Sunlit floors'), type: 'color', fallback: SUNLIT_FILL, unset: msg('default'), section: SHADE, when: shaded },
+    { path: 'shade', label: msg('Shade'), type: 'color', fallback: SHADE_FILL, unset: msg('default'), section: SHADE, nested: true, when: shaded, note: msg('See-through, to show what is under it: set its opacity in the colour window.') },
+    { path: 'sunlit', label: msg('Sunlit floors'), type: 'color', fallback: SUNLIT_FILL, unset: msg('default'), section: SHADE, nested: true, when: shaded },
   ],
   table: [
     { path: 'title', label: msg('Title'), type: 'string', optional: true },
@@ -759,15 +763,16 @@ const SIZE = (name: string) => ({ id: 'object size', name, size: true })
 
 /**
  * How high above the floor an object is, as Z: its underside, unless it is fixed on a wall by its
- * centre. Empty, it is on the floor, or for what hangs (`hangs`), on the ceiling, which it says.
+ * centre. Empty, it is on the floor, or for what hangs (`hangs`), on the ceiling, which it says; or
+ * at the height its kind stands at (`standsAt`: a lintel, a boxing), which it shows.
  */
-const aboveFloor = (fixed?: ParametricKind['mount'], hangs?: boolean): FieldSpec => ({
+const aboveFloor = (fixed?: ParametricKind['mount'], hangs?: boolean, standsAt?: number): FieldSpec => ({
   path: 'z',
   label: msg('Height above floor'),
   type: 'number',
   length: true,
   optional: true,
-  ...(fixed?.on === 'wall' ? { fallback: fixed.height ?? 0 } : { empty: hangs ? msg('Ceiling') : msg('Floor') }),
+  ...(fixed?.on === 'wall' ? { fallback: fixed.height ?? 0 } : standsAt !== undefined ? { fallback: standsAt } : { empty: hangs ? msg('Ceiling') : msg('Floor') }),
   note: fixed?.on === 'wall' && fixed.measured !== 'bottom' ? msg('Height above the floor, to its centre') : hangs ? msg('Height above the floor, to its underside; empty, on the ceiling') : msg('Height above the floor, to its underside'),
 })
 
@@ -803,7 +808,8 @@ const PLACEMENT_SIZE: FieldSpec[] = [
 /**
  * The parameters a kind is sized by on the plan, found by asking its box (`ParametricKind.box`) for
  * another width, then another depth, and seeing which parameter it changes; else its size along its X
- * (a door's width). And its height, a `height` parameter. Each only when it is one number.
+ * (a door's width) and the one across it, when it has one (a boxing's width, `size.across`). And its
+ * height, a `height` parameter. Each only when it is one number.
  */
 function sizeKeys(kind: ParametricKind, props: Record<string, unknown>): { W?: string; D?: string; H?: string } {
   const numeric = (key: string | undefined) => (key && kind.params.some((p) => p.key === key && p.type === 'number') ? key : undefined)
@@ -812,7 +818,7 @@ function sizeKeys(kind: ParametricKind, props: Record<string, unknown>): { W?: s
     return keys.length === 1 ? keys[0] : undefined
   }
   const W = numeric(kind.box ? changed({ width: 1000 }) : kind.size?.x)
-  const D = numeric(kind.box ? changed({ height: 1000 }) : undefined)
+  const D = numeric(kind.box ? changed({ height: 1000 }) : kind.size?.across?.(props)?.key)
   // One parameter that is both (a round column's diameter) is one size, shown once.
   return { W, D: D === W ? undefined : D, H: numeric('height') }
 }
@@ -944,7 +950,6 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
       fallback: Array.isArray(p.default) ? undefined : p.default,
       options: paramOptions(p, props, props[p.key]),
       ...(p.segmented && p.options ? { segmented: true } : {}),
-      ...(p.under ? { nested: true } : {}),
       // Pictured as the object would be with each value: as it says (None, `none`, struck through:
       // without it, what is left may look much the same, a unit with no worktop), or for what stands
       // for a list's rows (a base unit's Fronts), from in front, for a kind that has a front.
@@ -965,7 +970,7 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
     ? sill
       ? [{ ...asField(sill), label: msg('Height above floor'), note: msg('Height above the floor, to its sill'), row: ROWS.z }]
       : []
-    : [aboveFloor(kind?.mount, kind?.hangs)]
+    : [aboveFloor(kind?.mount, kind?.hangs, kind?.mount?.on === 'wall' ? undefined : kind?.standsAt)]
   const shown = kind?.mount?.on === 'wall' ? [{ path: 'showHeight', label: msg('Height on plan'), type: 'boolean' as const, fallback: false }] : []
   const keys = kind ? sizeKeys(kind, props) : {}
   const sized = (['W', 'D', 'H'] as const).flatMap((name): FieldSpec[] => {
@@ -975,7 +980,18 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
     return [name === 'H' && kind?.heightIn ? heightThere(field) : field]
   })
   // The rest of its parameters, under its own name, those that mean something with the values it has.
-  const own = params.filter((p) => !Object.values(keys).includes(p.key) && p !== sill && (p.shown?.(props) ?? true)).map((p): FieldSpec => ({ ...asField(p), section: groupOf(p) }))
+  const listed = params.filter((p) => !Object.values(keys).includes(p.key) && p !== sill && (p.shown?.(props) ?? true))
+  // One that says more about another (`under`: a roof's pitch, under its shape) is set in right under
+  // it, wherever its kind lists it, when that one is listed here too, under the same heading.
+  const parentOf = (p: ParametricKind['params'][number]) => {
+    const parent = p.under === undefined ? undefined : listed.find((q) => q.key === p.under && q !== p)
+    return parent && groupOf(parent) === groupOf(p) ? parent : undefined
+  }
+  const withSubs = (p: ParametricKind['params'][number], depth = 0): ParametricKind['params'][number][] => [p, ...(depth < 4 ? listed.filter((q) => parentOf(q) === p).flatMap((q) => withSubs(q, depth + 1)) : [])]
+  const own = listed
+    .filter((p) => !parentOf(p))
+    .flatMap((p) => withSubs(p))
+    .map((p): FieldSpec => ({ ...asField(p), section: groupOf(p), ...(parentOf(p) ? { nested: true } : {}) }))
   // One made of a material, as a wall is (a column), has its material's fill and none of its own to set.
   return [x, y, ...z, rotation, ...shown, ...sized, ...own, ...(kind?.material ? [stroke(LOOK)] : STYLE)]
 }

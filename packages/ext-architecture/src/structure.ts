@@ -10,6 +10,9 @@ import { atLeast, pt } from './shared'
  * is across, about its own X axis; it is as high above the floor as the object's `z`, to its
  * underside. On the plan it is drawn as what is overhead is, dashed, with its profile written along
  * it; in elevations it shows its profile from its end, its flanges from the side; in 3D, its shape.
+ * A wood or concrete beam has its long sides dragged as a wall's faces are (`size.across`). Beams
+ * side by side (two IPN over an opening made in a bearing wall) are as many lintels; the box of
+ * plasterboard they are often hidden in is an object of its own, a boxing (`boxing`, below).
  */
 
 /** The profiles, as stored in drawings: of steel, then the rectangles of wood and of concrete. */
@@ -58,7 +61,7 @@ function beamName(props: Record<string, any>): string {
 
 const closed = (points: Vec2[], look: object = {}): Primitive => ({ kind: 'path', points, closed: true, ...look })
 
-/** On the plan, from above: its outline dashed, the joint of two UPN down its middle, and its name along it. */
+/** On the plan, from above: its outline dashed, and its name along it. */
 function plan(props: Record<string, any>): Primitive[] {
   const { width } = beamSection(props)
   const length = atLeast(100, Number(props.length) || 0)
@@ -95,14 +98,18 @@ export function beamProfile(props: Record<string, any>): Vec2[][] {
   return [[pt(x0, 0), pt(x1, 0), pt(x1, -tf), pt(w1, -tf), pt(w1, -h + tf), pt(x1, -h + tf), pt(x1, -h), pt(x0, -h), pt(x0, -h + tf), pt(w0, -h + tf), pt(w0, -tf), pt(x0, -tf)]]
 }
 
+/** Seen from its end: its profile, an I (a rectangle for wood or concrete). */
+function side(props: Record<string, any>): Primitive[] {
+  return beamProfile(props).map((outline) => closed(outline))
+}
+
 /** In 3D: its flanges and its web as slabs along its length, one piece. */
 function solids(props: Record<string, any>): KindSolid[] {
   const { profile, h, b, tf, tw } = beamSection(props)
   const length = atLeast(100, Number(props.length) || 0)
   const slab = (y0: number, y1: number, bottom: number, top: number): KindSolid => ({ outline: [pt(0, y0), pt(length, y0), pt(length, y1), pt(0, y1)], bottom, top, ...(RECTANGLES.includes(profile) ? {} : { finish: 'metal' as const }) })
   if (RECTANGLES.includes(profile)) return [slab(-b / 2, b / 2, 0, h)]
-  const plates = (y0: number, y1: number, web0: number, web1: number): KindSolid[] => [slab(y0, y1, 0, tf), slab(web0, web1, tf, h - tf), slab(y0, y1, h - tf, h)]
-  return plates(-b / 2, b / 2, -tw / 2, tw / 2)
+  return [slab(-b / 2, b / 2, 0, tf), slab(-tw / 2, tw / 2, tf, h - tf), slab(-b / 2, b / 2, h - tf, h)]
 }
 
 export const lintel: ParametricKind = {
@@ -115,17 +122,124 @@ export const lintel: ParametricKind = {
   params: [
     { key: 'profile', label: 'Profile', type: 'string', default: '2 UPN', options: PROFILES },
     { key: 'size', label: 'Height', type: 'number', default: 200, unit: 'length' },
-    { key: 'width', label: 'Width', type: 'number', default: 200, unit: 'length', shown: ({ profile }) => RECTANGLES.includes(profile) },
+    { key: 'width', label: 'Width', type: 'number', default: 200, unit: 'length', under: 'profile', shown: ({ profile }) => RECTANGLES.includes(profile) },
     { key: 'length', label: 'Length', type: 'number', default: 3000, unit: 'length' },
     { key: 'label', label: 'Name on the plan', type: 'boolean', default: true },
   ],
-  size: { x: 'length', free: true },
+  // Its long sides set a wood or concrete beam's width; a steel profile's comes with its height.
+  size: {
+    x: 'length',
+    free: true,
+    across: (props) => (RECTANGLES.includes(props.profile) ? { key: 'width', width: beamSection(props).width } : undefined),
+  },
   standsAt: 2500,
   height: (props) => beamSection(props).h,
   build: plan,
   front,
   back: front,
-  // From its end: its profile, an I (a rectangle for wood or concrete).
-  side: (props) => beamProfile(props).map((outline) => closed(outline)),
+  side,
   solids,
+}
+
+/*
+ * A boxing: a box of plasterboard built around what is to be hidden, a beam or lintels under the
+ * ceiling (one or several, wherever they lie in it), pipes or a duct along a wall. A box alone,
+ * whatever it holds: placed from the object library, or round lintels from their Properties
+ * (`boxingAround`), its ends and long sides then dragged as a wall's. Its insertion point is one
+ * end, its length runs along its own X, its width is across, about its own X axis; it is as high above
+ * the floor as the object's `z`, to its underside. On the plan and in elevations it is filled a
+ * see-through grey (`BOXING_FILL`), what it holds showing through, its outline dashed on the plan as
+ * what is overhead is; in 3D, a block that hides what it holds.
+ */
+
+/** A boxing's fill: grey, 30% opaque, what it hides and what is under it showing through. */
+const BOXING_FILL = '#8080804d'
+
+/** A boxing's sizes, within bounds: its length, its width across and its height. */
+function boxSizes(props: Record<string, any>): { length: number; width: number; height: number } {
+  const sized = (value: unknown, least: number) => Math.min(5000, atLeast(least, Number(value) || 0))
+  return { length: atLeast(100, Number(props.length) || 0), width: sized(props.width, 20), height: sized(props.height, 20) }
+}
+
+export const boxing: ParametricKind = {
+  kind: 'arch.boxing',
+  label: 'Boxing',
+  description:
+    "A box of plasterboard built around what is to be hidden: a beam or lintels under the ceiling, wherever they lie in it, pipes or a duct along a wall. A lintel's Add a boxing puts one round it; its ends and long sides are dragged as a wall's. Grey and see-through on the plan, as what is overhead, at its height above the floor to its underside.",
+  category: 'architecture',
+  params: [
+    { key: 'width', label: 'Width', type: 'number', default: 300, unit: 'length' },
+    { key: 'height', label: 'Height', type: 'number', default: 300, unit: 'length' },
+    { key: 'length', label: 'Length', type: 'number', default: 3000, unit: 'length' },
+  ],
+  // Its ends anywhere, as a lintel's; its long sides dragged as a wall's faces are.
+  size: { x: 'length', free: true, across: (props) => ({ key: 'width', width: boxSizes(props).width }) },
+  // Its top under a ceiling at the height walls are drawn to (2.50 m), its underside 30 cm lower.
+  standsAt: 2200,
+  height: (props) => boxSizes(props).height,
+  build: (props) => {
+    const { length, width } = boxSizes(props)
+    return [closed([pt(0, -width / 2), pt(length, -width / 2), pt(length, width / 2), pt(0, width / 2)], { ...OVERHEAD, fill: BOXING_FILL })]
+  },
+  front: (props) => {
+    const { length, height } = boxSizes(props)
+    return [closed([pt(0, 0), pt(length, 0), pt(length, -height), pt(0, -height)], { fill: BOXING_FILL })]
+  },
+  back: (props) => boxing.front!(props),
+  side: (props) => {
+    const { width, height } = boxSizes(props)
+    return [closed([pt(-width / 2, 0), pt(width / 2, 0), pt(width / 2, -height), pt(-width / 2, -height)], { fill: BOXING_FILL })]
+  },
+  solids: (props) => {
+    const { length, width, height } = boxSizes(props)
+    return [{ outline: [pt(0, -width / 2), pt(length, -width / 2), pt(length, width / 2), pt(0, width / 2)], bottom: 0, top: height }]
+  },
+}
+
+/** How much room a boxing put round lintels leaves them, in mm: a plasterboard and its rail, each side and under them. */
+const BOXING_ROOM = 20
+
+/** A lintel as \`boxingAround\` reads it: where it starts, which way it runs, how high it stands to its underside, and its parameters. */
+export interface PlacedLintel {
+  x: number
+  y: number
+  rotation: number
+  z: number
+  props: Record<string, any>
+}
+
+/**
+ * The boxing that hides lintels: laid along the first, as long as they reach along it and as wide
+ * as their beams reach across it, with room each side and under them, its top flush with the
+ * highest of them. Its insertion point, turn, height above the floor to its underside, and parameters.
+ */
+export function boxingAround(lintels: PlacedLintel[]): { x: number; y: number; rotation: number; z: number; props: { width: number; height: number; length: number } } | null {
+  const first = lintels[0]
+  if (!first) return null
+  const turn = (deg: number) => ({ c: Math.cos((deg * Math.PI) / 180), s: Math.sin((deg * Math.PI) / 180) })
+  const frame = turn(first.rotation)
+  // Each lintel's outline, its four corners in the drawing, then along and across the first.
+  const corners = lintels.flatMap((l) => {
+    const { c, s } = turn(l.rotation)
+    const length = atLeast(100, Number(l.props.length) || 0)
+    const half = beamSection(l.props).width / 2
+    return [pt(0, -half), pt(length, -half), pt(length, half), pt(0, half)].map((p) => {
+      const [wx, wy] = [l.x + p.x * c - p.y * s, l.y + p.x * s + p.y * c]
+      const [dx, dy] = [wx - first.x, wy - first.y]
+      return { u: dx * frame.c + dy * frame.s, v: -dx * frame.s + dy * frame.c }
+    })
+  })
+  const [u0, u1] = [Math.min(...corners.map((p) => p.u)), Math.max(...corners.map((p) => p.u))]
+  const [v0, v1] = [Math.min(...corners.map((p) => p.v)), Math.max(...corners.map((p) => p.v))]
+  const bottom = Math.min(...lintels.map((l) => l.z)) - BOXING_ROOM
+  const top = Math.max(...lintels.map((l) => l.z + beamSection(l.props).h))
+  const middle = (v0 + v1) / 2
+  const round = (n: number) => Math.round(n) || 0
+  return {
+    x: round(first.x + u0 * frame.c - middle * frame.s),
+    y: round(first.y + u0 * frame.s + middle * frame.c),
+    rotation: first.rotation,
+    z: round(bottom),
+    props: { width: round(v1 - v0 + 2 * BOXING_ROOM), height: round(top - bottom), length: round(u1 - u0) },
+  }
 }

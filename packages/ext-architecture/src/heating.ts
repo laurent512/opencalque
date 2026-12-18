@@ -425,7 +425,7 @@ export const fireplace: ParametricKind = {
     DEPTH(500),
     HEIGHT(2500),
     { key: 'style', label: 'Style', type: 'string', default: 'Cassette', options: ['Cassette', 'Open hearth'] },
-    { key: 'hearth', label: 'Hearth', type: 'number', default: 400, unit: 'length', shown: ({ style }) => style === 'Open hearth' },
+    { key: 'hearth', label: 'Hearth', type: 'number', default: 400, unit: 'length', under: 'style', shown: ({ style }) => style === 'Open hearth' },
   ],
   box: sizedBox('width', 'depth', MIN_FIREPLACE, MIN_FIREPLACE_DEPTH),
   mount: { on: 'floor' },

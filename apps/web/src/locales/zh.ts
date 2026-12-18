@@ -21,6 +21,7 @@ export const zh: Record<string, string> = {
   "Lintel": "过梁",
   "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "过梁：像画墙一样按两端绘制，位于洞口上方或天花板下",
   "Click where the lintel starts": "单击过梁的起点",
+  "Add a boxing": "添加包覆",
   "Filter": "筛选",
   "Radius dimension": "半径标注",
   "Angle dimension": "角度标注",
@@ -1947,4 +1948,9 @@ export const zh: Record<string, string> = {
   "Layer actions": "图层操作",
   "Show all layers": "显示所有图层",
   "Hide all layers": "隐藏所有图层",
+  "Show only this layer": "仅显示此图层",
+  "Hide only this layer": "仅隐藏此图层",
+  "Renovation": "改造",
+  "To demolish": "待拆除",
+  "Width {value}": "宽度 {value}",
 }

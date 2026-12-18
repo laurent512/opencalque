@@ -8,7 +8,7 @@ import { offsetDown, parallelMove } from './offset'
 import { extendDown, filletDown, filletMove } from './fit'
 import { byCorners, elevationDown, eyedropperDown, placeDown, sectionMove, splitDown, sunDown, toolHover, trimDown } from './place'
 import { wallEdgeMove } from './select'
-import { clearanceMove, clearanceUp, cornerMove, cropMove, framingMove, dimensionEndMove, dragUp, elevatedMove, gripMove, splitMove, endMove, faceMove, handleMove, hover, marqueeMove, marqueeUp, moveMove, pressMove, pressUp, resizeMove, rotateMove, scaleMove, selectDown, viewTurnMove } from './select'
+import { clearanceMove, clearanceUp, cornerMove, cropMove, framingMove, dimensionEndMove, dragUp, elevatedMove, gripMove, splitMove, endMove, faceMove, stretchMove, handleMove, hover, marqueeMove, marqueeUp, moveMove, pressMove, pressUp, resizeMove, rotateMove, scaleMove, selectDown, viewTurnMove } from './select'
 import { displaceMove, moveToolDown } from './move'
 import { connectDown, connectMove } from './connect'
 import { tagDown, tagMove } from './tag'
@@ -99,6 +99,7 @@ export const MOVES: { [K in Gesture['kind']]: Move<K> } = {
   displace: displaceMove,
   face: faceMove,
   end: endMove,
+  stretch: stretchMove,
   dimensionEnd: dimensionEndMove,
   edge: edgeMove,
   wallEdge: wallEdgeMove,
@@ -123,6 +124,7 @@ export const RELEASES: { [K in Gesture['kind']]?: Release<K> } = {
   viewTurn: dragUp,
   face: dragUp,
   end: dragUp,
+  stretch: dragUp,
   dimensionEnd: dragUp,
   edge: dragUp,
   wallEdge: dragUp,

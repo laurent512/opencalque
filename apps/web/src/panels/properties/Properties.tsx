@@ -327,6 +327,15 @@ function Selection({ nodes }: { nodes: Node[] }) {
           </>
         ),
       },
+    // Lintels: the box of plasterboard that hides them, an object of its own, put round them all.
+    nodes.every((n) => n.type === 'parametric' && n.kind === 'arch.lintel') && {
+      title: placedTitle,
+      after: (
+        <button className="text-button" onClick={() => executeById('lintel.box')}>
+          {t('Add a boxing')}
+        </button>
+      ),
+    },
     // Only when there is something to show under it: a shower tray's own sizes are its W and D, and
     // a section of its name with nothing in it is left out.
     // A tag says how its look is changed under Tag, and has no section of a component's.

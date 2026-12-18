@@ -102,8 +102,11 @@ export interface ParamDef {
    */
   pictures?: 'plan' | 'front'
   /**
-   * The key of the choice it says more about (a base unit's sink width, under what is on its
-   * worktop): editors show it set in under that choice, as what changes with it.
+   * The key of the parameter it says more about, a sub-property: one it means something only with
+   * some values of (a base unit's sink width, under what is on its worktop; a roof's pitch, under its
+   * shape; a door's hinge, under its type). Editors show it set in right under that one,
+   * wherever it is listed. Every parameter whose `shown` hangs on another says so
+   * (`warehouse/test/subproperties.test.ts`).
    */
   under?: string
 }
@@ -268,6 +271,14 @@ export interface ParametricKind {
      * them (a lintel), rather than only along its own X axis (a door, which keeps to its wall).
      */
     free?: boolean
+    /**
+     * The length parameter that is its size across its own X axis, centred on that axis, when it
+     * has one, with how wide it is drawn (a lintel of wood, a boxing: its width; none for a steel
+     * profile, whose width is its height's): its two long sides are then dragged across on the
+     * canvas, as a wall's faces are, the side across staying where it is. The two ends of one whose
+     * ends lie anywhere (`free`) are dragged along it too, its direction kept (`stretchEdges`).
+     */
+    across?: (props: Record<string, any>) => { key: string; width: number } | undefined
   }
   /**
    * The object as a box to resize on the canvas, as a rectangle is, its knob above turning it.

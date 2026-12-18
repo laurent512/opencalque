@@ -21,6 +21,7 @@ export const fr: Record<string, string> = {
   "Lintel": "Linteau",
   "Lintel: drawn as a wall is, by its two ends, over an opening or under the ceiling": "Linteau : se dessine comme un mur, par ses deux extrémités, au-dessus d’une ouverture ou sous le plafond",
   "Click where the lintel starts": "Cliquez là où commence le linteau",
+  "Add a boxing": "Ajouter un coffrage",
   "Filter": "Filtre",
   "Radius dimension": "Cote de rayon",
   "Angle dimension": "Cote d’angle",
@@ -1947,4 +1948,9 @@ export const fr: Record<string, string> = {
   "Layer actions": "Actions des calques",
   "Show all layers": "Afficher tous les calques",
   "Hide all layers": "Masquer tous les calques",
+  "Show only this layer": "Afficher seulement ce calque",
+  "Hide only this layer": "Masquer seulement ce calque",
+  "Renovation": "Rénovation",
+  "To demolish": "À démolir",
+  "Width {value}": "Largeur {value}",
 }

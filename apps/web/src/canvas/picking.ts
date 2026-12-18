@@ -1,4 +1,4 @@
-import { boundsContainPoint, pointInPolygon, framedInCell, laidOutAmong, pictureExtent, type ElevationItem, type ElevationSide, add, alignables, boundsContain, boundsFrame, dist, distToSegment, norm, perp, scale, endLineShown, heldItems, hitTest, isLocked, wallEndsAt, sceneBounds, sub, wallEdgeLines, wallEndsOf, type Alignable, type Bounds, type Document, type Node, type NodeOf, type ResizeFrame, type SceneItem, type Vec2 } from '@opencalque/core'
+import { boundsContainPoint, pointInPolygon, framedInCell, laidOutAmong, pictureExtent, type ElevationItem, type ElevationSide, add, alignables, boundsContain, boundsFrame, dist, distToSegment, norm, perp, scale, endLineShown, heldItems, hitTest, isLocked, wallEndsAt, sceneBounds, stretchEdges, sub, wallEdgeLines, wallEndsOf, type Alignable, type StretchEdge, type Bounds, type Document, type Node, type NodeOf, type ResizeFrame, type SceneItem, type Vec2 } from '@opencalque/core'
 import { registry } from '../extensions'
 import { usePrefs } from '../prefs'
 import { toWorld, visibleArea } from '../view'
@@ -267,6 +267,32 @@ export function faceAt(c: Canvas, at: Vec2): { wall: NodeOf<'wall'>; side: 'left
   const off = (side: 'left' | 'right') => Math.min(Infinity, ...faceOf(wall, s.doc, side).flatMap((line) => line.slice(1).map((q, i) => distToSegment(p, line[i], q))))
   const side = off('right') <= off('left') ? 'right' : 'left'
   return off(side) <= reach ? { wall, side } : null
+}
+
+/**
+ * The edge of the one selected parametric object dragged as a wall's are (`stretchEdges`: a lintel's
+ * ends and long sides) under a point of the canvas, as near as a wall's face is taken; none on one
+ * too thin on screen to tell its sides from its middle, which is moved.
+ */
+export function stretchEdgeAt(c: Canvas, at: Vec2): { node: NodeOf<'parametric'>; edge: StretchEdge; line: [Vec2, Vec2] } | null {
+  const s = get()
+  const node = s.tool === 'select' && s.selection.length === 1 ? s.doc.nodes[s.selection[0]] : undefined
+  if (node?.type !== 'parametric' || c.scene.find((item) => item.id === node.id)?.locked) return null
+  const edges = stretchEdges(node, registry)
+  if (edges.length === 0) return null
+  const p = toWorld(at, s.view)
+  const width = Math.min(...edges.map(({ line }) => dist(line[0], line[1])))
+  if (width * s.view.zoom < FACE_MIN) return null
+  let best: { node: NodeOf<'parametric'>; edge: StretchEdge; line: [Vec2, Vec2] } | null = null
+  let nearest = Math.min(5, (width * s.view.zoom) / 4) / s.view.zoom
+  for (const { edge, line } of edges) {
+    const off = distToSegment(p, line[0], line[1])
+    if (off <= nearest) {
+      nearest = off
+      best = { node, edge, line }
+    }
+  }
+  return best
 }
 
 /**

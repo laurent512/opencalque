@@ -41,6 +41,7 @@ export const MATERIAL_CATEGORIES: [id: string, name: string][] = [
   ['floors', msg('Floor finishes')],
   ['roofing', msg('Roofing')],
   ['ground', msg('Ground and outdoors')],
+  ['works', msg('Renovation')],
 ]
 /** What the drawing has of no family: the materials made in it, listed first. */
 export const OTHER_CATEGORY: [id: string, name: string] = ['other', msg('Custom')]
@@ -103,6 +104,8 @@ export const SHIPPED_MATERIALS: ShippedMaterial[] = [
   m('paving', msg('Paving'), 'ground', '#dcd6cc', 'Basketweave'),
   m('asphalt', msg('Asphalt'), 'ground', '#a6a6a6', 'Sand'),
   m('grass', msg('Grass'), 'ground', '#d3e6b8', 'Grass'),
+  // What is to be taken down, in the yellow plans of works use for it, hatched so that it reads in black and white too.
+  m('to-demolish', msg('To demolish'), 'works', '#fbe38e', 'Lines', '#b7861f'),
 ]
 
 const shippedById = new Map(SHIPPED_MATERIALS.map((material) => [material.id, material]))

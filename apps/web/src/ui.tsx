@@ -353,6 +353,25 @@ export function watchScrubKey(): () => void {
 }
 
 /**
+ * Keys a field let go of, for the drawing to act on as if no field had had the focus
+ * (`CanvasView`'s Escape: letting go of the selection, coming out of where it was gone into).
+ */
+export const keysPassedOn = new WeakSet<Event>()
+
+/**
+ * Escape in a field: what was typed and not yet written is dropped and the field let go of. With
+ * nothing typed, the same press goes on to the drawing, so that a field left with the focus after a
+ * change (by Tab, by a click in it) does not hold Escape back: in a plan view gone into, Escape
+ * still lets go of the selection, then comes back out.
+ */
+function leaveOnEscape(e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>, typed: boolean, dropped: { current: boolean }): void {
+  if (e.key !== 'Escape') return
+  dropped.current = typed
+  e.currentTarget.blur()
+  if (!typed) keysPassedOn.add(e.nativeEvent)
+}
+
+/**
  * `from`: where dragging the number with Alt starts while the field is empty; `note`: said when the
  * pointer rests on it, or `tip`, a card of the app's own that may hold a button; `follows`: the
  * empty field takes a number worked out elsewhere (with a `tip`), written in it as plainly as one
@@ -370,7 +389,13 @@ export function Field(props: { label: string; value: string | number; from?: num
   useEffect(() => {
     setText(shown)
   }, [shown])
+  // Escape leaves the field without writing what was typed in it (`leaveOnEscape`).
+  const dropped = useRef(false)
   const commit = () => {
+    if (dropped.current) {
+      dropped.current = false
+      return setText(shown)
+    }
     if (text === shown) return
     // Emptying an optional field unsets the property.
     if (props.optional && text.trim() === '') return props.onCommit(undefined)
@@ -398,7 +423,7 @@ export function Field(props: { label: string; value: string | number; from?: num
     return (
       <label className="field tall">
         <span>{props.label}</span>
-        <textarea value={text} rows={Math.min(6, Math.max(2, text.split('\n').length))} placeholder={props.placeholder} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.currentTarget.blur()} />
+        <textarea value={text} rows={Math.min(6, Math.max(2, text.split('\n').length))} placeholder={props.placeholder} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => (e.key === 'Enter' && (e.ctrlKey || e.metaKey) ? e.currentTarget.blur() : leaveOnEscape(e, text !== shown, dropped))} />
       </label>
     )
   }
@@ -411,7 +436,7 @@ export function Field(props: { label: string; value: string | number; from?: num
       {...(props.numeric ? scrub(() => (typeof props.value === 'number' ? props.value : (props.from ?? null)), props.onCommit, props.step ?? (props.length ? LENGTH_STEP : 1), props.min, props.snap) : {})}
       onChange={(e) => setText(e.target.value)}
       onBlur={commit}
-      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      onKeyDown={(e) => (e.key === 'Enter' ? e.currentTarget.blur() : leaveOnEscape(e, text !== shown, dropped))}
     />
   )
   // Following a number worked out elsewhere: "(auto)" just after it, faint, until one is typed (the
@@ -536,6 +561,15 @@ export function YesNo(props: { value: boolean | undefined; onChange: (value: boo
   )
 }
 
+/**
+ * A small switch, on or off: what is switched on or off as a whole (a modifier), where an eye would
+ * be taken for showing or hiding something (the owner's choice: the eyes of a view's layers sat
+ * under the eye of their modifier). `title` says what a click does.
+ */
+export function Switch(props: { on: boolean; onChange: (on: boolean) => void; title: string }) {
+  return <input type="checkbox" role="switch" className="pref-switch small" checked={props.on} title={props.title} aria-label={props.title} onChange={(e) => props.onChange(e.target.checked)} />
+}
+
 /** One of a few choices side by side, drawn as `YesNo` is: a word for each, and what it does when pointed at. */
 export function OneOf<T extends string>(props: { value: T; onChange: (value: T) => void; label: string; options: { value: T; word: ReactNode; title?: string }[] }) {
   const row = useSlidingMark(props.value)
@@ -565,13 +599,21 @@ export const FocusedSections = createContext<{ keep: string[]; release: () => vo
  * folds it, and it stays folded for whatever is selected next, known by its title. `count` is shown
  * after the title and is no part of it, so that a section stays folded whatever it counts.
  */
-export function Section(props: { title: string; count?: number; action?: ReactNode; children: ReactNode }) {
+export function Section(props: { title: string; count?: number; action?: ReactNode; reveal?: number; children: ReactNode }) {
   const folding = useContext(FoldingSections)
   const focus = useContext(FocusedSections)
   const remembered = usePrefs((prefs) => folding && prefs.foldedSections.includes(props.title))
   // Folded while the panel opens on other sections.
   const held = folding && focus !== null && !focus.keep.includes(props.title)
   const folded = held || remembered
+  // Opened when `reveal` changes, folded or not: something was just added to it (a modifier), to be seen.
+  const revealed = useRef(props.reveal)
+  useEffect(() => {
+    if (props.reveal === revealed.current) return
+    revealed.current = props.reveal
+    if (held) focus?.release()
+    if (remembered) setPrefs({ foldedSections: usePrefs.getState().foldedSections.filter((title) => title !== props.title) })
+  }, [props.reveal])
   const heading = props.count === undefined ? props.title : `${props.title} (${props.count})`
   const toggle = () => {
     const list = usePrefs.getState().foldedSections
@@ -593,8 +635,42 @@ export function Section(props: { title: string; count?: number; action?: ReactNo
         )}
         {props.action}
       </h3>
-      {!folded && props.children}
+      {folding ? <SectionBody folded={folded}>{props.children}</SectionBody> : props.children}
     </section>
+  )
+}
+
+/** How long a section takes to open or fold, in ms: as a modifier does (`.modifier-body`). */
+const SLIDE = 180
+
+/**
+ * What a section that folds holds, slid open and shut as a modifier is (the owner's choice): its
+ * height from nothing to all of it (`grid-template-rows`), faded in. Folded, it is not drawn at all
+ * once it has slid shut, so that a folded section costs nothing; cut to its height only while it
+ * slides, so that nothing in it (a list opened from it) is cut once it is open.
+ */
+function SectionBody({ folded, children }: { folded: boolean; children: ReactNode }) {
+  // 'closed': not drawn; 'start': drawn, shut, to slide open from; 'opening', 'open'; 'closing'.
+  const [phase, setPhase] = useState<'closed' | 'start' | 'opening' | 'open' | 'closing'>(folded ? 'closed' : 'open')
+  useLayoutEffect(() => {
+    if (!folded && (phase === 'closed' || phase === 'closing')) setPhase('start')
+    if (folded && phase !== 'closed' && phase !== 'closing') setPhase('closing')
+  }, [folded])
+  useEffect(() => {
+    if (phase === 'start') {
+      // Drawn shut for one frame first, else there is nothing to slide from.
+      const frame = requestAnimationFrame(() => setPhase('opening'))
+      return () => cancelAnimationFrame(frame)
+    }
+    if (phase !== 'opening' && phase !== 'closing') return
+    const done = setTimeout(() => setPhase(phase === 'opening' ? 'open' : 'closed'), SLIDE)
+    return () => clearTimeout(done)
+  }, [phase])
+  if (phase === 'closed') return null
+  return (
+    <div className={`section-body${phase === 'opening' || phase === 'open' ? ' open' : ''}${phase === 'open' ? '' : ' sliding'}`} inert={folded}>
+      <div>{children}</div>
+    </div>
   )
 }
 
