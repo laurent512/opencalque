@@ -7,7 +7,7 @@ import { derivedChecked } from './derive/shared'
 import type { Op } from './ops'
 import type { Document, Node, NodeOf } from './schema'
 import { dividerLine } from './divider'
-import { distToBody, wallPoints } from './walls/course'
+import { distToBody, isRailing, wallPoints } from './walls/course'
 import { wallOutline } from './walls/outline'
 import { drawnWith, wallIndex, wallsOver } from './walls/spatial'
 
@@ -105,7 +105,7 @@ export function roomRegions(doc: Document, parentId: string | null): Region[] {
   let regions = byRoot.get(root.id)
   if (!regions) {
     const leaves = leavesOf(doc, root.id)
-    const walls = leaves.filter((n): n is NodeOf<'wall'> => n.type === 'wall')
+    const walls = leaves.filter((n): n is NodeOf<'wall'> => n.type === 'wall' && !isRailing(n))
     const dividers = leaves.filter((n): n is NodeOf<'divider'> => n.type === 'divider')
     // The spaces are made of the walls and dividers alone, in their order, and of the materials (which
     // say how walls of two meet): those the very same objects, they are the spaces found last. A
@@ -134,7 +134,7 @@ const FLOOR_REACH = 10
  * 3D view lays a level's plan on it (#99): over a rectangle round the building, it was a board.
  */
 export function floorOutlines(doc: Document, rootId: string, reach = FLOOR_REACH): Vec2[][] {
-  const walls = leavesOf(doc, rootId).filter((n): n is NodeOf<'wall'> => n.type === 'wall' && n.thickness >= THIN)
+  const walls = leavesOf(doc, rootId).filter((n): n is NodeOf<'wall'> => n.type === 'wall' && !isRailing(n) && n.thickness >= THIN)
   const outlines = walls
     .map((wall) => toPath(wallOutline(wall, doc)))
     .filter((path) => path.length > 2)
@@ -607,7 +607,7 @@ export function roomBounds(doc: Document, room: NodeOf<'room'>): Node[] {
 export function roomFollowOps(doc: Document, moved: Node[], d: Vec2): Op[] {
   if (Math.hypot(d.x, d.y) < 1e-9) return []
   const going = new Set(moved.map((n) => n.id))
-  const bounding = moved.filter((n): n is NodeOf<'wall'> | NodeOf<'divider'> => n.type === 'wall' || n.type === 'divider')
+  const bounding = moved.filter((n): n is NodeOf<'wall'> | NodeOf<'divider'> => (n.type === 'wall' && !isRailing(n)) || n.type === 'divider')
   if (bounding.length === 0) return []
   return span('rooms follow', () => {
     const ops: Op[] = []
@@ -641,7 +641,7 @@ export function roomFollowOps(doc: Document, moved: Node[], d: Vec2): Op[] {
 
 /** Whether an edit made by `ops` touched what bounds spaces: walls and dividers. */
 function reshapesSpaces(before: Document, after: Document, ops: Op[]): boolean {
-  const bounding = (node: Node | undefined) => node?.type === 'wall' || node?.type === 'divider'
+  const bounding = (node: Node | undefined) => (node?.type === 'wall' && !isRailing(node)) || node?.type === 'divider'
   return ops.some((op) => {
     if (op.op === 'add_node') return bounding(op.node as Node)
     const id = 'id' in op && typeof op.id === 'string' ? op.id : null

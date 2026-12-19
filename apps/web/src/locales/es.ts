@@ -1984,4 +1984,9 @@ export const es: Record<string, string> = {
   "Each thick line is a step, one rise to climb: there are {n} here, the last up to the upper floor.": "Cada trazo grueso es un peldaño, una altura que se sube: aquí hay {n}, y el último lleva a la planta superior.",
   "Height = number of steps × step height": "Altura = número de peldaños × altura del peldaño",
   "Step {n}": "Peldaño {n}",
+  "Railing": "Barandilla",
+  "Railing: drawn as a wall is, by its two ends, a solid balustrade along a balcony or stair edge": "Barandilla: se dibuja como un muro, por sus dos extremos, una barandilla maciza a lo largo del borde de un balcón o una escalera",
+  "Click where the railing starts": "Haga clic donde empieza la barandilla",
+  "Railing tool": "Herramienta Barandilla",
+  "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "Haga clic en cada esquina. Doble clic para cerrar la barandilla, Esc para parar. Escriba una longitud para un tramo exacto.",
 }

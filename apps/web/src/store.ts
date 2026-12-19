@@ -239,6 +239,9 @@ interface Interaction {
 /** How the tools draw, as the user left them: these belong to the session, not to a drawing, and outlive opening another. */
 interface ToolSettings {
   wallThickness: number
+  /** How thick and how high the railing tool draws railings, in mm, apart from the wall tool's own. */
+  railingThickness: number
+  railingHeight: number
   /** Where the points clicked with the wall tool lie on the wall: along its middle, or along its left or right face as it is drawn. */
   wallJustify: 'left' | 'center' | 'right'
   /** The material last chosen for the wall tool (in its bar, or by saved settings), by its id; null for none, walls not specified. Left out of a drawing that does not have it. */
@@ -342,6 +345,8 @@ const IDLE: Interaction = {
 
 const SETTINGS: ToolSettings = {
   wallThickness: 200,
+  railingThickness: 50,
+  railingHeight: 1100,
   wallJustify: 'center',
   wallMaterial: null,
   slabThickness: null,

@@ -1984,4 +1984,9 @@ export const ja: Record<string, string> = {
   "Each thick line is a step, one rise to climb: there are {n} here, the last up to the upper floor.": "太い線の 1 本が 1 段、つまり 1 回に上がる高さです。ここでは {n} 段で、最後の段で上の階に着きます。",
   "Height = number of steps × step height": "高さ = 段数 × 蹴上げ",
   "Step {n}": "{n} 段目",
+  "Railing": "手すり",
+  "Railing: drawn as a wall is, by its two ends, a solid balustrade along a balcony or stair edge": "手すり：壁と同じく両端を指定して描く、バルコニーや階段の縁に沿った実体の手すり",
+  "Click where the railing starts": "手すりの始点をクリック",
+  "Railing tool": "手すりツール",
+  "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "各角をクリックします。ダブルクリックで手すりを閉じ、Esc で終了。正確な長さは数値で入力します。",
 }

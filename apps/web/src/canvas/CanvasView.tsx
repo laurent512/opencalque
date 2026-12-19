@@ -579,10 +579,10 @@ export function CanvasView() {
       return
     }
     const run = c.ended
-    if (s.tool === 'wall' && run && performance.now() - run.time < 1500 && c.gesture.kind === 'idle') {
-      // The run of walls ended by the second click of this double-click: close it back to where it started.
+    if ((s.tool === 'wall' || s.tool === 'railing') && run && performance.now() - run.time < 1500 && c.gesture.kind === 'idle') {
+      // The run of walls (or railings) ended by the second click of this double-click: close it back to where it started.
       c.ended = null
-      apply(wallOps(newId(), run.start, run.origin))
+      apply(wallOps(newId(), run.start, run.origin, s.tool === 'railing'))
       return
     }
     // The second click of this double-click went into a view, and picked what it shows there.

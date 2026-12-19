@@ -28,7 +28,7 @@ export function aim(c: Canvas, g: GestureOf<'draw'>, world: Vec2, e: Keys): Targ
   // point clicked, whichever line the walls are drawn by (their middle or a face), not on a corner
   // of the first wall's faces nor on a line carried on past it, which are as near and are not what
   // closing a room means. Alt still lets the pointer go where it is.
-  if (tool === 'wall' && g.segments >= 2 && !e.altKey && dist(world, g.origin) * get().view.zoom < CLOSE_REACH) return { p: g.origin, marker: { p: g.origin, kind: 'point' } }
+  if ((tool === 'wall' || tool === 'railing') && g.segments >= 2 && !e.altKey && dist(world, g.origin) * get().view.zoom < CLOSE_REACH) return { p: g.origin, marker: { p: g.origin, kind: 'point' } }
   // A lintel is held by Shift to steps of 15° from its start, as a turn is.
   if (tool === 'lintel' && e.shiftKey && !e.altKey && !heldAxis(g.start, world)) return heldBySteps(c, world, g.start, 15, [g.id]).target
   // Ortho holds the lines that are not chained as well: a dimension, an axis of the grid.
@@ -64,10 +64,10 @@ export function finishShape(c: Canvas, g: GestureOf<'draw'>, end: Vec2, chain: b
   if (dist(g.start, p) < 1e-6) {
     // Clicking the last corner again ends the run. As a double-click on a run of walls, it also
     // closes the run back to where it started.
-    const closable = tool === 'wall' && g.segments >= 2 && dist(g.start, g.origin) > 1e-6
+    const closable = (tool === 'wall' || tool === 'railing') && g.segments >= 2 && dist(g.start, g.origin) > 1e-6
     const closes = closable && performance.now() - g.since < 500
     reset(c)
-    if (closes) apply(wallOps(newId(), g.start, g.origin))
+    if (closes) apply(wallOps(newId(), g.start, g.origin, tool === 'railing'))
     // A slower double-click is still one when the system says so (its own timing, set by the user): see onDoubleClick.
     c.ended = closable && !closes ? { start: g.start, origin: g.origin, time: performance.now() } : null
     return
@@ -97,7 +97,7 @@ export function finishShape(c: Canvas, g: GestureOf<'draw'>, end: Vec2, chain: b
   }
   // A viewpoint puts its view in the upper right of what is on screen, in sight at once.
   const node = tool === 'camera' ? { ...shape(tool, g.id, g.start, p), frame: newFrame(useStore.getState().view, useStore.getState().viewport) } : shape(tool, g.id, g.start, p)
-  if (preview(tool === 'wall' ? wallOps(g.id, g.start, p) : [{ op: 'add_node', node }])) {
+  if (preview(tool === 'wall' || tool === 'railing' ? wallOps(g.id, g.start, p, tool === 'railing') : [{ op: 'add_node', node }])) {
     commit()
     // A viewpoint is drawn to be looked through: it is drawn once and selected, to be dragged
     // about with its view in sight, as an elevation is put down once.
@@ -309,7 +309,7 @@ export const drawMove: Move<'draw'> = (c, g, e, _at, world, out) => {
   const end = constrain(s.tool, g.start, target.p, e.altKey)
   // The formats on offer follow the pointer itself, so one stays lit while the paper is held on it.
   if (s.tool === 'paper' && s.drawLocks.a === undefined && s.drawLocks.b === undefined && !e.altKey) out.ghosts = paperFormats(g.start, target.p)
-  out.previewed = preview(s.tool === 'wall' ? wallOps(g.id, g.start, end) : [{ op: 'add_node', node: shape(s.tool, g.id, g.start, end) }])
+  out.previewed = preview(s.tool === 'wall' || s.tool === 'railing' ? wallOps(g.id, g.start, end, s.tool === 'railing') : [{ op: 'add_node', node: shape(s.tool, g.id, g.start, end) }])
   const d = sub(end, g.start)
   if (constrained) out.axis = axisOf(g.start, end)
   out.status = s.tool === 'circle' ? t('Radius {value}', { value: formatLength(len(d)) }) : constrained ? t('Length {value}', { value: formatLength(len(d)) }) : `${formatNumber(Math.abs(d.x))} × ${formatLength(Math.abs(d.y))}`

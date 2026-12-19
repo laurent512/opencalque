@@ -1984,4 +1984,9 @@ export const zh: Record<string, string> = {
   "Each thick line is a step, one rise to climb: there are {n} here, the last up to the upper floor.": "每条粗线就是一级踏步，即一次升高：此处共 {n} 级，最后一级到达上层。",
   "Height = number of steps × step height": "高度 = 踏步数 × 踏步高度",
   "Step {n}": "第 {n} 级",
+  "Railing": "栏杆",
+  "Railing: drawn as a wall is, by its two ends, a solid balustrade along a balcony or stair edge": "栏杆：像画墙一样按两端绘制，沿阳台或楼梯边缘的实心栏板",
+  "Click where the railing starts": "点击栏杆的起点",
+  "Railing tool": "栏杆工具",
+  "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "依次点击每个墙角。双击闭合栏杆，按 Esc 结束。输入长度可绘制精确的一段。",
 }

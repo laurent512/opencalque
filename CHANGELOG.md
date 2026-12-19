@@ -4,6 +4,12 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+
+- A railing tool (`railing`): a solid balustrade drawn like a wall, from one corner to the next, each stretch a wall of its own with its own thickness, height and material, joined at corners as walls are. It bounds no room, is left out of room floors and of the walls schedules, and shows as a railing in the Structure list.
+
 ## 2.26.2 — 2026-12-19
 
 ### Improved

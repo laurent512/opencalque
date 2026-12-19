@@ -1984,4 +1984,9 @@ export const tr: Record<string, string> = {
   "Each thick line is a step, one rise to climb: there are {n} here, the last up to the upper floor.": "Her kalın çizgi bir basamaktır, yani çıkılan bir yükseklik: burada {n} tane var, sonuncusu üst kata çıkar.",
   "Height = number of steps × step height": "Yükseklik = basamak sayısı × basamak yüksekliği",
   "Step {n}": "Basamak {n}",
+  "Railing": "Korkuluk",
+  "Railing: drawn as a wall is, by its two ends, a solid balustrade along a balcony or stair edge": "Korkuluk: duvar gibi iki uç noktası verilerek çizilen, balkon veya merdiven kenarı boyunca katı korkuluk",
+  "Click where the railing starts": "Korkuluğun başladığı yere tıklayın",
+  "Railing tool": "Korkuluk aracı",
+  "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "Her köşeye tıklayın. Çift tıklama korkuluğu kapatır, Esc durdurur. Tam bir parça için uzunluk yazın.",
 }

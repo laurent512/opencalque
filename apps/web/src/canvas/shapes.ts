@@ -175,9 +175,19 @@ export function thicknessLabel(wall: NodeOf<'wall'>, side: 'left' | 'right'): Si
  * side of them, so the walls of a run drawn by their inner face keep it flush whatever their
  * thicknesses.
  */
-export function wallOps(id: string, a: Vec2, b: Vec2): Op[] {
-  const { wallJustify } = get()
-  return [{ op: 'add_node', node: { ...shape('wall', id, a, b), ...(wallJustify === 'center' ? {} : { justify: wallJustify }) } as NodeInput }]
+export function wallOps(id: string, a: Vec2, b: Vec2, railing = false): Op[] {
+  const { wallJustify, railingThickness, railingHeight } = get()
+  const node = shape('wall', id, a, b)
+  return [
+    {
+      op: 'add_node',
+      node: {
+        ...node,
+        ...(railing ? { thickness: railingThickness, height: railingHeight, railing: true } : {}),
+        ...(wallJustify === 'center' ? {} : { justify: wallJustify }),
+      } as NodeInput,
+    },
+  ]
 }
 
 /** The node a two-point tool makes from its two points. */

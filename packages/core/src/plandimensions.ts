@@ -10,7 +10,7 @@ import { outerFaces, shownOnPlan } from './elevation'
 import { boundsOfPoints, perp, unionBounds, type Bounds, type Vec2 } from './geometry'
 import type { Registry } from './registry'
 import type { Document } from './schema'
-import { courseOf } from './walls/course'
+import { courseOf, isRailing } from './walls/course'
 import { faceAcross } from './walls/mount'
 import { wallOpenings } from './walls/openings'
 import { wallOutline } from './walls/outline'
@@ -50,7 +50,7 @@ export interface PlanDimension {
  * is drawn.
  */
 export function planDimensions(doc: Document, parent: string, registry: Registry, sides: Partial<Record<PlanSide, SideRows>> = {}): PlanDimension[] {
-  const walls = wallsIn(doc, parent).filter((wall) => shownOnPlan(doc, wall))
+  const walls = wallsIn(doc, parent).filter((wall) => shownOnPlan(doc, wall) && !isRailing(wall))
   let box: Bounds | null = null
   for (const wall of walls) box = unionBounds(box, boundsOfPoints(wallOutline(wall, doc)))
   if (!box) return []

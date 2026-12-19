@@ -3,7 +3,7 @@ import type { Vec2 } from './geometry'
 import type { NodeInput, Op } from './ops'
 import type { Document } from './schema'
 import { wallArc, wallParallel, wallSides } from './walls'
-import type { Wall } from './walls/course'
+import { isRailing, type Wall } from './walls/course'
 import { heightOf } from './walls/mount'
 
 /*
@@ -30,7 +30,7 @@ const MOST_WALLS = 5000
 export function roofOverWalls(doc: Document, wallIds: string[], place: { parent: string; layer?: string }): { ops: Op[]; id: string } | null {
   const walls = wallIds
     .map((id) => doc.nodes[id])
-    .filter((node): node is Wall => node?.type === 'wall')
+    .filter((node): node is Wall => node?.type === 'wall' && !isRailing(node))
     .slice(0, MOST_WALLS)
   if (walls.length === 0) return null
   const points = walls.flatMap((wall) => {

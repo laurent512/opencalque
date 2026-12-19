@@ -4,7 +4,7 @@ import { count } from '../perf'
 import { add, applyTransform, dist, perp, scale, sub, type Vec2 } from '../geometry'
 import type { Registry } from '../registry'
 import type { Document, Node, NodeOf } from '../schema'
-import { courseOf, distToBody, dot, laidAgainst, middleAcross, tidy, wallArc, wallSides, type Wall } from './course'
+import { courseOf, distToBody, dot, isRailing, laidAgainst, middleAcross, tidy, wallArc, wallSides, type Wall } from './course'
 import { cellKey, current, drawnWith, wallIndex, wallsIn } from './spatial'
 
 /*
@@ -65,6 +65,8 @@ export function openingIndex(doc: Document, parentId: string | null, registry: R
   const always: Wall[] = []
   const square = (v: number) => Math.floor(v / OPENING_GRID)
   for (const wall of walls) {
+    // A railing is no wall of the building: a door or a window is not cut into one.
+    if (isRailing(wall)) continue
     // Its line is somewhere between its faces: a thickness all round covers it whichever face it is.
     const pad = wall.thickness + 1
     const [x0, x1, y0, y1] = [square(Math.min(wall.a.x, wall.b.x) - pad), square(Math.max(wall.a.x, wall.b.x) + pad), square(Math.min(wall.a.y, wall.b.y) - pad), square(Math.max(wall.a.y, wall.b.y) + pad)]
@@ -258,7 +260,7 @@ export function hostWall(doc: Document, node: Node, registry: Registry): Wall | 
   if (current(doc, node)) return openingIndex(doc, node.parent, registry).hosts.get(node.id) ?? null
   const span = openingSpan(node, registry)
   if (!span) return null
-  return wallsIn(doc, node.parent).find((wall) => overlap(wall, span)) ?? null
+  return wallsIn(doc, node.parent).find((wall) => !isRailing(wall) && overlap(wall, span)) ?? null
 }
 
 /**
@@ -321,6 +323,7 @@ export function snapOpeningToWall(
   let wall: Wall | null = null
   let nearest = Infinity
   for (const w of wallsIn(doc, containerId)) {
+    if (isRailing(w)) continue
     const distance = distToBody(p, w)
     if (distance <= reach && distance < nearest) {
       wall = w

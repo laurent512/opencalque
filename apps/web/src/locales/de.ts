@@ -1984,4 +1984,9 @@ export const de: Record<string, string> = {
   "Each thick line is a step, one rise to climb: there are {n} here, the last up to the upper floor.": "Jede dicke Linie ist eine Stufe, eine Höhe, die man steigt: Hier sind es {n}, die letzte führt auf das obere Geschoss.",
   "Height = number of steps × step height": "Höhe = Anzahl Stufen × Stufenhöhe",
   "Step {n}": "Stufe {n}",
+  "Railing": "Geländer",
+  "Railing: drawn as a wall is, by its two ends, a solid balustrade along a balcony or stair edge": "Geländer: wie eine Wand durch seine beiden Enden gezeichnet, ein massives Geländer entlang einer Balkon- oder Treppenkante",
+  "Click where the railing starts": "Klicken Sie, wo das Geländer beginnt",
+  "Railing tool": "Werkzeug Geländer",
+  "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "Klicken Sie jede Ecke. Doppelklick schließt das Geländer, Esc beendet. Tippen Sie eine Länge für einen genauen Abschnitt.",
 }

@@ -135,14 +135,14 @@ export interface Keys {
   shiftKey: boolean
 }
 
-export const TWO_POINT: Tool[] = ['construction', 'lintel', 'line', 'curve', 'spline', 'arc', 'wall', 'divider', 'camera', 'dimension', 'annotation', 'gridline', 'rect', 'ellipse', 'circle', 'paper']
+export const TWO_POINT: Tool[] = ['construction', 'lintel', 'line', 'curve', 'spline', 'arc', 'wall', 'divider', 'railing', 'camera', 'dimension', 'annotation', 'gridline', 'rect', 'ellipse', 'circle', 'paper']
 /** The tools that measure what is drawn: their points snap to it, never to the grid. A dimension's line is still placed by grid steps. */
 export const MEASURING: Tool[] = ['dimension', 'measure', 'angle']
 /** Tools whose two typed sizes are a width and a height. */
 export const BOXES: Tool[] = ['rect', 'ellipse', 'paper', 'mosaic', 'planview', 'breakthrough']
 /** How close, in screen pixels, the pointer must come to a standard format's corner for a paper to take that format. */
 export const FORMAT_REACH = 14
-export const CHAINED: Tool[] = ['wall', 'divider']
+export const CHAINED: Tool[] = ['wall', 'divider', 'railing']
 /** The tools whose next point Ortho (F8) holds level or upright once they have their first (`heldAxis`), for the hint bar to say so. */
 export const HELD_BY_ORTHO: Tool[] = [...CHAINED, 'construction', 'lintel', 'dimension', 'gridline', 'line', 'curve', 'spline', 'move', 'copy']
 /** Things with a turn of their own that are not resized by a frame: the box around one of them turns with it. */

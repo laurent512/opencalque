@@ -5,7 +5,7 @@ import { t } from './i18n'
  * each step of using one (`hintsFor`). What a tool does on the drawing is in `canvas/gestures/`
  * (`PRESSES`, and the gestures it starts); its command and shortcut are in `commands.ts` (`tool(…)`).
  */
-export type Tool = 'select' | 'hand' | 'lintel' | 'construction' | 'radial' | 'angular' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'fill' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'mosaic' | 'room' | 'divider' | 'elevation' | 'planview' | 'camera' | 'sun' | 'connect' | 'column' | 'breakthrough' | 'slab' | 'hole' | 'place'
+export type Tool = 'select' | 'hand' | 'lintel' | 'railing' | 'construction' | 'radial' | 'angular' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'fill' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'mosaic' | 'room' | 'divider' | 'elevation' | 'planview' | 'camera' | 'sun' | 'connect' | 'column' | 'breakthrough' | 'slab' | 'hole' | 'place'
 
 /** The plain shapes, which share one toolbar button. */
 // A paper is drawn as a rectangle is, by its corners: it is offered with the shapes; so is a mosaic.
@@ -48,6 +48,9 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
       return [['', t('Click the next corner')], typed, angles, held, ...flip(t('puts it on the other side of the points')), free, ...(step >= 3 ? [['', t('Double-click closes the loop')] as Hint] : []), ['Esc', t('finishes')]]
     case 'lintel':
       return step === 0 ? [['', t('Click where the lintel starts')], rested] : [['', t('Click where it ends')], typed, ['Shift', t('keeps to 15° steps')], held, free, ['Esc', t('cancels')]]
+    case 'railing':
+      if (step === 0) return [['', t('Click where the railing starts')], rested]
+      return [['', t('Click the next corner')], typed, angles, held, free, ['Esc', t('finishes')]]
     case 'room':
       return [['', t('Click inside a closed region of walls')]]
     case 'elevation':

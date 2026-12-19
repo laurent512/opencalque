@@ -1984,4 +1984,9 @@ export const fr: Record<string, string> = {
   "Each thick line is a step, one rise to climb: there are {n} here, the last up to the upper floor.": "Chaque trait épais est une marche, une hauteur à monter : il y en a {n} ici, la dernière menant à l’étage supérieur.",
   "Height = number of steps × step height": "Hauteur = nombre de marches × hauteur de marche",
   "Step {n}": "Marche {n}",
+  "Railing": "Garde-corps",
+  "Railing: drawn as a wall is, by its two ends, a solid balustrade along a balcony or stair edge": "Garde-corps : se dessine comme un mur, par ses deux extrémités, un garde-corps plein le long du bord d’un balcon ou d’un escalier",
+  "Click where the railing starts": "Cliquez où commence le garde-corps",
+  "Railing tool": "Outil Garde-corps",
+  "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "Cliquez chaque coin. Double-cliquez pour fermer le garde-corps, Échap pour arrêter. Tapez une longueur pour un tronçon exact.",
 }
