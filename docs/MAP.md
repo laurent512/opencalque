@@ -40,6 +40,8 @@ Each panel's frame is `[data-panel="<id>"]`, the ids of `PANELS` in `dock.ts`: `
 | Materials | `panels/MaterialsPanel.tsx`; dragging one onto the plan: `materialDrag.tsx` |
 | Dimension styles | `panels/DimensionStylesPanel.tsx` |
 | Properties | `panels/properties/Properties.tsx`, one file per kind of section (`walls.tsx`, `paper.tsx`, `modifiers.tsx`, `building.tsx` (levels), `viewpoint.tsx`, `sun.tsx`, `tables.tsx`…); the rows `FieldRow.tsx` |
+| Fields tied by a calculation (a stair's): what a field changes outlined and said, what is said beside a heading (`Aside`), a number marked as not right (`Warned`) | `LinkedRow` in `panels/properties/FieldRow.tsx`; which, in the kind's data (`LinkedDef`) |
+| The ⓘ beside Selection, for a stair: what its sizes measure, drawn | `panels/properties/stairMeasures.tsx` |
 | Assistant | `panels/AssistantPanel.tsx`; the loop `ai/agent.ts` |
 | Problems | `panels/ProblemsPanel.tsx`; what is checked `packages/core/src/check.ts` |
 | A panel's head: search, buttons, its menu | `panelHead.tsx` (`SearchToggle`, `PanelSearch`), `panelMenu.tsx` |

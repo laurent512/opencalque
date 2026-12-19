@@ -8,7 +8,7 @@ import { floorOpenings, levelFloor, openBelow, opened, roomAt, roomRegions, type
 import type { Document, Node, NodeOf } from './schema'
 import { ROOF_KIND } from './roofs'
 import { floorCuts, slabCuts, stairwellOf } from './stairwells'
-import { heightAboveFloor, heightInPlace, mountOf, propsInPlace } from './walls/mount'
+import { heightAboveFloor, heightInPlace, mountOf, propsInPlace, slabArrivedAt } from './walls/mount'
 import { hostWall, openingSpan, wallOpenings } from './walls/openings'
 import { readWallAndNear, wallParts } from './walls/outline'
 import { current, wallsIn } from './walls/spatial'
@@ -518,20 +518,21 @@ const MOST_SLABS = 400
  * The solids of each parametric object, kept with the node they were made of, for as long as the
  * same extensions are in use: a node is never changed, only replaced, and what a parametric object
  * that is not an opening is made of depends on nothing else, but for how tall it is where its kind
- * works that out (`heightInPlace`), which is kept with them. A plan edited is then raised again in the time it takes to
+ * works that out (`heightInPlace`) and the slab a stair comes up to (`slabArrivedAt`), kept with them. A plan edited is then raised again in the time it takes to
  * raise what the edit changed, and a renderer can tell the solids it has already by who they are.
  */
-const raisedObjects = new WeakMap<object, { registry: Registry; version: number; tall: number | null; solids: Solid[] }>()
+const raisedObjects = new WeakMap<object, { registry: Registry; version: number; tall: number | null; slab: number | null; solids: Solid[] }>()
 
 function objectSolids(doc: Document, node: NodeOf<'instance'> | NodeOf<'parametric'>, registry: Registry): Solid[] {
   if (node.type === 'instance') return placedSolids(doc, node, registry)
   const kind = registry.parametric.get(node.kind)
   if (!kind || kind.opening) return raiseObject(doc, node, registry, kind)
   const tall = heightInPlace(doc, node, registry)
+  const slab = slabArrivedAt(doc, node, registry)
   const kept = raisedObjects.get(node)
-  if (kept && kept.registry === registry && kept.version === registry.version && kept.tall === tall) return kept.solids
+  if (kept && kept.registry === registry && kept.version === registry.version && kept.tall === tall && kept.slab === slab) return kept.solids
   const solids = raiseObject(doc, node, registry, kind)
-  raisedObjects.set(node, { registry, version: registry.version, tall, solids })
+  raisedObjects.set(node, { registry, version: registry.version, tall, slab, solids })
   return solids
 }
 

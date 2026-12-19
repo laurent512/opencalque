@@ -1,16 +1,37 @@
-import { add, arcPoints, CUT_FILL, distToSegment, norm, perp, pointInPolygon, scale, sub, transformPrimitive, type KindSolid, type ParamDef, type ParametricKind, type Primitive, type Stairwell, type Vec2, type ViewCut } from '@opencalque/core'
+import { add, arcPoints, CUT_FILL, distToSegment, norm, perp, pointInPolygon, scale, sub, transformPrimitive, type KindSolid, type ParamDef, type Remark, type ParametricKind, type Primitive, type Stairwell, type Vec2, type ViewCut, type WorkedDef } from '@opencalque/core'
 import { atLeast, clamp, count, HEIGHT, line, mirrorAlong, outline, pt, STEPS, TREAD, TURN, WIDTH } from './shared'
-import { buildOf, NOSING, plainStair, SEEN, SLAB, spiralRun, stairStructureSolids, stairStructureView, straightRun, STRUCTURE, TREAD_THICKNESS, type Stair } from './stair-structure'
+import { buildOf, lastRiser, MOST_NOSING, NOSING, plainStair, riserTo, SEEN, SLAB, spiralRun, type Stair, stairStructureSolids, stairStructureView, straightRun, STRUCTURE, TREAD_THICKNESS } from './stair-structure'
 
-/** The narrowest a stair is made by pulling its side, in mm. */
+/** The narrowest a stair is made by pulling its side, and the shallowest its treads by pulling its end, in mm. */
 const MIN_FLIGHT = 300
+const MIN_TREAD = 50
+
+/*
+ * What a stair is, under the headings it is set under (the owner's choice, December 2026): its climb,
+ * its steps times their height; the room it takes on the ground, for a straight one its treads times
+ * their depth; and what it is built of. Each field says which others move with it (`LinkedDef`). Its
+ * height comes from its levels and moves only when typed; its steps are of the climb, so that nothing
+ * of the ground, typed or pulled on the plan, changes them.
+ */
+/** The heading of its steps: how many, and how deep. */
+const IN_STEPS = 'Steps'
+/** Its own sizes, with where it is and how it is turned: what is decided of it, and its steps share (the owner's choice). */
+const GEOMETRY = 'Geometry'
+const CONSTRUCTION = 'Construction'
+const DEEP: ParamDef = { ...TREAD, group: IN_STEPS }
+const WIDE: ParamDef = { ...WIDTH, group: GEOMETRY }
+/** Which way it turns. */
+const WAY: ParamDef = { ...TURN, group: GEOMETRY }
+
+/** The depth of `n` treads over `length`, whole millimetres: the tread itself as close as drawings keep. */
+const treadOver = (length: number, n: number) => Math.round((Math.round(length) / n) * 1000) / 1000
 /**
  * How high a stair climbs, from the floor it starts on to the floor above (a ceiling of 2.50 m and
  * its floor): its treads share it, one rise more than there are treads, the last onto that floor.
  * Nothing of the plan is drawn with it: the 3D view, sections and elevations use it. On a level, one
  * given no height climbs from floor to floor, the slab between them included (`climbs`).
  */
-const RISE = HEIGHT(2700)
+const RISE: ParamDef = { ...HEIGHT(2700), group: GEOMETRY, moved: 'Changes the step height. The number of steps stays.' }
 /**
  * Which way a stair goes from the floor it is drawn on, as plans say it: 'Up' (Monte), from here to
  * the floor above, its foot here; or 'Down' (Descend), from the floor below, which its foot is on,
@@ -19,16 +40,19 @@ const RISE = HEIGHT(2700)
  * from the foot; going down, from the top to the foot, numbered from the top. In 3D, it goes
  * through the ceiling or through the floor (`stairwell`).
  */
-const GOES: ParamDef = { key: 'goes', label: 'Goes', type: 'string', default: 'Up', options: ['Up', 'Down'] }
+const GOES: ParamDef = { key: 'goes', label: 'Goes', type: 'string', default: 'Up', options: ['Up', 'Down'], group: CONSTRUCTION }
 
-/** Whether its treads are numbered on the plan, from where its walking line starts (`GOES`), the landing left out. */
-const NUMBERED: ParamDef = { key: 'numbered', label: 'Number the steps', type: 'boolean', default: false }
+/** The heading of what only changes how a stair is drawn on the plan, apart from what it is and measures (the owner's choice). */
+const ON_PLAN = 'On the plan'
+
+/** Whether its steps are numbered on the plan, from where its walking line starts (`GOES`) to the floor it arrives on, the landing counted: the last number is how many steps it has. */
+const NUMBERED: ParamDef = { key: 'numbered', label: 'Number the steps', type: 'boolean', default: false, group: ON_PLAN }
 /**
  * After which tread the plan cuts it (0: none), as plans of a floor draw a stair going up: a break
  * line across the flight there, what is beyond it dashed, as what is above the cut is. Within the
  * first flight of a stair that turns: what comes after the landing is all above the cut.
  */
-const CUT: ParamDef = { key: 'cut', label: 'Break line after step', type: 'number', default: 0 }
+const CUT: ParamDef = { key: 'cut', label: 'Break line after step', type: 'number', default: 0, group: ON_PLAN }
 /** What is above the plane a plan is cut at is drawn dashed. */
 const ABOVE = [6, 4]
 
@@ -117,10 +141,10 @@ function spiralBreak(column: number, outer: number, angle: number, from: number,
 /**
  * The plan of a stair: what `build` drew of it, whole, or with a break line across it, solid below
  * and dashed above (`kept` stays whole either way: a spiral's column); then the number of each
- * tread, written `size` high, `aside` to the left of where it climbs, from the foot going up and
- * from the top going down.
+ * step, written `size` high, `aside` to the left of where it climbs, from the foot going up and
+ * from the top going down, the last on the floor it arrives on, just past the stair.
  */
-function plan(props: Record<string, any>, drawn: Primitive[], kept: Primitive[], cut: Break | null, treads: Flights['treads'], size: number, aside: number): Primitive[] {
+function plan(props: Record<string, any>, drawn: Primitive[], kept: Primitive[], cut: Break | null, flights: Flights | null, size: number, aside: number): Primitive[] {
   const prims = cut
     ? [
         ...drawn.map((p) => ({ ...p, clip: [...(p.clip ?? []), cut.below] })),
@@ -128,14 +152,14 @@ function plan(props: Record<string, any>, drawn: Primitive[], kept: Primitive[],
         line(cut.line),
       ]
     : drawn
-  if (!props.numbered) return [...prims, ...kept]
-  const steps = treads.filter((tread) => !tread.landing)
+  if (!flights) return [...prims, ...kept]
+  const steps = props.goes === 'Down' ? [...flights.treads].reverse().concat(flights.floors[0]) : [...flights.treads, flights.floors[1]]
   const numbers = steps.map((tread, i): Primitive => {
       const ring = tread.outline
       const centre = scale(ring.reduce((sum, p) => add(sum, p), pt(0, 0)), 1 / ring.length)
-      // To the walker's left, facing the way it climbs.
-      const at = add(centre, scale(pt(tread.climb.y, -tread.climb.x), aside))
-      return { kind: 'text', x: at.x, y: at.y + size * 0.35, text: String(props.goes === 'Down' ? steps.length - i : i + 1), size, align: 'center' }
+      // To the walker's left, facing the way it climbs; on a landing, where the walking line does not turn.
+      const at = add(centre, scale(tread.landing ?? pt(tread.climb.y, -tread.climb.x), aside))
+      return { kind: 'text', x: at.x, y: at.y + size * 0.35, text: String(i + 1), size, align: 'center' }
     })
   return [...prims, ...kept, ...numbers]
 }
@@ -165,14 +189,18 @@ function walkLine(along: Vec2[], size: number, goes: unknown): Primitive[] {
  * the join. Going down, the stair is the same a height lower: its top arrives at this floor (`foot`).
  */
 interface Flights {
-  /** Each with the way it climbs, on the plan, and whether it is a landing. */
-  treads: { outline: Vec2[]; top: number; climb: Vec2; landing?: boolean }[]
+  /** Each with the way it climbs, on the plan, and, for a landing, which way its number is from its middle, clear of the walking line. */
+  treads: { outline: Vec2[]; top: number; climb: Vec2; landing?: Vec2 }[]
+  /** Where its two floors are numbered: as a tread before its first, and one after its last. */
+  floors: [Flights['treads'][number], Flights['treads'][number]]
   layers: Vec2[][]
   /** Where its foot is, from the floor it is drawn on: 0, or minus its height going down. */
   foot: number
   /** What it cuts out of the ceiling or the floor. */
   well: Vec2[]
   height: number
+  /** Its last riser, up to the slab of the floor it comes up to (`lastRiser`); none where the slab closes the last rise. */
+  riser?: { outline: Vec2[]; bottom: number; top: number } | null
   /** The radius of the column a spiral stair turns round, standing from its foot to the floor above; none when 0 or left out. */
   column?: number
 }
@@ -184,10 +212,11 @@ const rect = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [pt(x0,
 const tidy = (ring: Vec2[]) => ring.filter((p, i) => Math.hypot(p.x - ring[(i + 1) % ring.length].x, p.y - ring[(i + 1) % ring.length].y) > 1e-6)
 
 /** The solids of a stair from its layers: each from its tread to the top of the flight, reaching 10 into the one under it. */
-function stairSolids({ layers, foot, height }: Flights): KindSolid[] {
+function stairSolids({ layers, foot, height, riser }: Flights): KindSolid[] {
   const rise = height / (layers.length + 1)
   const into = Math.min(10, rise / 4)
-  return layers.map((ring, k) => ({ outline: ring, bottom: foot + Math.max(0, k * rise - into), top: foot + (k + 1) * rise }))
+  const solids = layers.map((ring, k) => ({ outline: ring, bottom: foot + Math.max(0, k * rise - into), top: foot + (k + 1) * rise }))
+  return riser ? [...solids, { outline: riser.outline, bottom: foot + riser.bottom - into, top: foot + riser.top }] : solids
 }
 
 function stairwell({ well, foot, height }: Flights): Stairwell {
@@ -283,13 +312,14 @@ const area = (ring: Vec2[]) => Math.abs(ring.reduce((sum, p, i) => sum + p.x * r
  * tread, as a wall cut is. Without a cut, from the side (which an elevation draws from either end)
  * every edge is drawn. Y goes down from the floor.
  */
-function profile({ treads, foot, column, height }: Flights, view: 'front' | 'back' | 'side', cut?: ViewCut): Primitive[] {
+function profile({ treads, foot, column, height, riser }: Flights, view: 'front' | 'back' | 'side', cut?: ViewCut): Primitive[] {
   const across = (p: Vec2) => (view === 'side' ? p.y : p.x)
   // How far in front of the line, and how near the viewer.
   const ahead = cut ? (p: Vec2) => cut.toward.x * p.x + cut.toward.y * p.y - cut.at : () => -1
   const near = (p: Vec2) => (cut ? cut.toward.x * p.x + cut.toward.y * p.y : view === 'front' ? p.y : -p.y)
   const solids: { ring: Vec2[]; top: number; edge: boolean }[] = [
     ...treads.map(({ outline: ring, top }) => ({ ring, top, edge: true })),
+    ...(riser ? [{ ring: riser.outline, top: riser.top, edge: true }] : []),
     ...(column ? [{ ring: arcPoints(pt(0, 0), column, 0, 360, 24).slice(0, 24), top: height, edge: false }] : []),
   ]
   const spans: Span[] = []
@@ -371,13 +401,187 @@ function profile({ treads, foot, column, height }: Flights, view: 'front' | 'bac
 }
 
 /**
+ * The treads of a stair of `n` steps as people count them, one for each rise: its treads, each
+ * landing, and the floor it comes up to (the owner's choice, as plans count them; the last was left
+ * out, and the height was not the steps by their height). A stair that turns keeps one after its landing.
+ */
+const treadsFor = (n: number, landings: number, before: unknown): Record<string, unknown> => {
+  const steps = Math.max(1 + landings, count(n - 1 - landings))
+  return { steps, ...(typeof before === 'number' && before >= steps ? { before: steps - 1 } : {}) }
+}
+
+/** Its nosing where its treads come to be `ratio` times as deep: the same share of them, which is how people set it (`nosingShare`). */
+const nosingBy = ({ nosing }: Record<string, any>, ratio: number): Record<string, unknown> => (Number(nosing) > 0 && ratio !== 1 ? { nosing: Math.round(nosing * ratio * 1000) / 1000 } : {})
+
+/** Its treads `tread` deep, and its nosing with them. */
+const deeper = (props: Record<string, any>, tread: number): Record<string, unknown> => ({ tread, ...nosingBy(props, tread / atLeast(1, props.tread)) })
+
+/**
+ * What else changes with how many treads a stair has, so that it takes the room it took on the ground
+ * (the owner's choice: a step more made it longer): their depth, and on an L-shaped one where it turns.
+ */
+interface Kept {
+  moves: string[]
+  moved: string
+  keep(props: Record<string, any>, treads: number): Record<string, unknown>
+  /** How many treads that room holds, each as near `depth` as whole steps come, and what is said of setting that. */
+  holds(props: Record<string, any>, depth: number): number
+  held: string
+}
+
+const KEPT_STRAIGHT: Kept = {
+  moves: ['tread'],
+  moved: 'Changes the step height and the tread depth. The height and the length stay.',
+  keep: (props, n) => deeper(props, atLeast(1, treadOver(count(props.steps) * atLeast(1, props.tread), n))),
+  holds: ({ steps, tread }, depth) => count((count(steps) * atLeast(1, tread)) / depth),
+  held: 'Sets the number of steps, to the nearest whole one, and so the step height. The height and the length stay.',
+}
+
+const KEPT_U: Kept = {
+  moves: ['tread'],
+  moved: 'Changes the step height and the tread depth. The height and the room it takes on the plan stay.',
+  keep: (props, n) => deeper(props, atLeast(1, treadOver(count(props.steps / 2) * atLeast(1, props.tread), count(n / 2)))),
+  // As many in each flight, or one fewer in the second, as it had.
+  holds: ({ steps, tread }, depth) => 2 * count((count(steps / 2) * atLeast(1, tread)) / depth) - (count(steps) % 2),
+  held: 'Sets the number of steps, to the nearest whole one, and so the step height. The height and the room it takes on the plan stay.',
+}
+
+const KEPT_L: Kept = {
+  moves: ['before', 'tread'],
+  moved: 'Changes the step height, the tread depth and how many steps come before the turn. The height stays, and the length of each flight to within a step.',
+  keep: (props, n) => {
+    const [n1, n2] = [count(props.before), count(props.steps - count(props.before))]
+    return { before: turnAfter(n, n1, n2), ...deeper(props, atLeast(1, treadOver((n1 + n2) * atLeast(1, props.tread), n))) }
+  },
+  holds: ({ steps, before, tread }, depth) => count(((count(before) + count(steps - count(before))) * atLeast(1, tread)) / depth),
+  held: 'Sets the number of steps, to the nearest whole one, and so the step height and how many steps come before the turn. The height stays, and the length of each flight to within a step.',
+}
+
+/** After how many of its `n` treads an L-shaped stair turns for its flights to be as `first` is to `second`, a tread at least in each. */
+const turnAfter = (n: number, first: number, second: number) => clamp(Math.round((n * first) / (first + second)), 1, n - 1)
+
+/** How high a step is comfortable to climb, in mm, from and to, and the best; and the least depth to set a foot on. */
+const COMFORT = { least: 150, most: 190, best: 175, depth: 240 }
+
+/**
+ * What is said of a stair whose steps are too high or too low to climb with ease, and how many it
+ * would take (the owner's choice, in place of their height shown at all times). When so many in the
+ * room it has would be too shallow, that too: the advice alone would make another stair that is not right.
+ */
+function climbRemarks(props: Record<string, any>, rise: number, landings: number, kept?: Kept): Remark[] {
+  const easy = (high: number) => high >= COMFORT.least && high <= COMFORT.most
+  if (easy(rise)) return []
+  const height = atLeast(1, props.height)
+  const near = height / COMFORT.best
+  const n = [Math.round(near), Math.ceil(near), Math.floor(near)].find((k) => k >= 2 + landings && easy(height / k))
+  if (n === undefined) return []
+  const depth = kept?.keep(props, count(n - 1 - landings)).tread
+  return [
+    { text: 'Each step is {height} high, which is not comfortable to climb. We advise {count} steps, {to} high.', lengths: { height: rise, to: height / n }, counts: { count: n } },
+    ...(typeof depth === 'number' && depth < COMFORT.depth ? [{ text: 'Each would then be {depth} deep: make the stair longer as well.', lengths: { depth } }] : []),
+  ]
+}
+
+/** How many steps a stair has, as people count them (`treadsFor`), shown in place of its treads (`STEPS`). */
+const stepCount = (built: (props: Record<string, any>) => Stair, landings: number, kept?: Kept): WorkedDef => ({
+  key: 'count',
+  label: 'Number of steps',
+  short: 'Number',
+  note: 'Every step up from one floor to the other, a landing counted, the last onto the upper floor: the height of the stair is as many times its step height.',
+  after: 'steps',
+  instead: true,
+  ...(kept ? { moves: kept.moves } : {}),
+  moved: kept?.moved ?? 'Changes the step height. The height stays.',
+  warn: (props) => climbRemarks(props, built(props).build.rise, landings, kept),
+  get: (props) => built(props).flights.reduce((sum, flight) => sum + flight.n, 1 + landings),
+  set: (props, value) => {
+    const patch = treadsFor(value, landings, props.before)
+    const treads = count(Number(patch.steps))
+    return { ...patch, ...(treads === count(props.steps) ? {} : kept ? kept.keep(props, treads) : nosingBy(props, count(props.steps) / treads)) }
+  },
+})
+
+/**
+ * How high one step is over the one before, its height over its steps (`stepCount`). Said beside the
+ * heading of its steps, with no row (the owner's choice): nobody sets it finely, and what matters of it,
+ * whether it is comfortable, is said by a mark beside the number of steps when it is not (`climbRemarks`).
+ */
+const stepHeight = (rise: (props: Record<string, any>) => number): WorkedDef => ({
+  key: 'rise',
+  label: 'Step height',
+  aside: '{value} high',
+  unit: 'length',
+  after: 'steps',
+  get: rise,
+})
+
+/**
+ * How deep its treads are. Typed, it sets how many there are in the room the stair takes, which stays
+ * (the owner's choice: it made the stair longer), and so is kept to what whole steps come to.
+ */
+const treadDepth = (landings: number, kept: Kept): WorkedDef => ({
+  key: 'tread',
+  label: 'Tread depth',
+  short: 'Depth',
+  note: 'From the edge of a step to the edge of the next. Type one to set how many steps it has, as near to it as whole steps come.',
+  unit: 'length',
+  after: 'tread',
+  instead: true,
+  moves: ['count', ...kept.moves.filter((key) => key !== 'tread')],
+  moved: kept.held,
+  get: ({ tread }) => atLeast(1, tread),
+  set: (props, value) => {
+    const patch = treadsFor(kept.holds(props, atLeast(1, value)) + 1 + landings, landings, props.before)
+    const treads = count(Number(patch.steps))
+    return treads === count(props.steps) ? {} : { ...patch, ...kept.keep(props, treads) }
+  },
+})
+
+/**
+ * Its nosing as a share of the depth of its treads, where they are walked, in whole per cents (the
+ * owner's choice: how much, not how many millimetres), from 0 to what is drawn of it (`MOST_NOSING`).
+ * Kept in mm, as drawings always had it.
+ */
+const nosingShare = (built: (props: Record<string, any>) => Stair): WorkedDef => {
+  const going = (props: Record<string, any>) => built(props).flights[0].run.going
+  return {
+    key: 'nosing',
+    label: 'Nosing',
+    note: 'How far each step reaches over the one under it, as a share of its depth: half of it at most.',
+    unit: 'percent',
+    max: MOST_NOSING * 100,
+    after: 'nosing',
+    instead: true,
+    get: (props) => Math.round(clamp(Number(props.nosing) / going(props) || 0, 0, MOST_NOSING) * 100),
+    set: (props, value) => ({ nosing: Math.round(going(props) * clamp(value / 100, 0, MOST_NOSING) * 1000) / 1000 }),
+  }
+}
+
+/** How long a straight stair is on the ground: its treads, one less than its steps, times their depth. Typed, it sets that depth. */
+const LENGTH: WorkedDef[] = [
+  {
+    key: 'length',
+    label: 'Length',
+    note: 'From the edge of its first step to the upper floor. Type one to set the tread depth.',
+    unit: 'length',
+    after: 'width',
+    moves: ['tread'],
+    moved: 'Changes the tread depth. The number of steps and the height stay.',
+    get: ({ steps, tread }) => count(steps) * atLeast(1, tread),
+    set: (props, value) => deeper(props, atLeast(1, treadOver(value, count(props.steps)))),
+  },
+]
+
+/**
  * What a stair's kind gives of it in 3D and in views: from its flights when it is solid with no
  * nosing, as it always was; otherwise as it is built (`built`, `stair-structure.ts`).
  */
-function inViews(flights: (props: Record<string, any>) => Flights, built: (props: Record<string, any>) => Stair): Pick<ParametricKind, 'climbs' | 'heightSet' | 'height' | 'solids' | 'stairwell' | 'front' | 'back' | 'side'> {
+function inViews(plain: (props: Record<string, any>) => Flights, built: (props: Record<string, any>) => Stair, landings = 0, kept?: Kept): Pick<ParametricKind, 'climbs' | 'worked' | 'heightSet' | 'height' | 'solids' | 'stairwell' | 'front' | 'back' | 'side'> {
+  const flights = (props: Record<string, any>): Flights => ({ ...plain(props), riser: lastRiser(built(props)) })
   const seen = (view: 'front' | 'back' | 'side'): ParametricKind['front'] => (props, cut) => (plainStair(props) ? profile(flights(props), view, cut) : stairStructureView(built(props), footOf(props), view, cut))
   return {
     climbs: ({ goes }) => (goes === 'Down' ? 'down' : 'up'),
+    worked: [stepCount(built, landings, kept), stepHeight((props) => built(props).build.rise), ...(kept ? [treadDepth(landings, kept)] : []), ...(kept === KEPT_STRAIGHT ? LENGTH : []), nosingShare(built)],
     heightSet: (_, height) => ({ height }),
     height: ({ height }) => atLeast(1, height),
     solids: (props) => (plainStair(props) ? stairSolids(flights(props)) : stairStructureSolids(built(props), footOf(props))),
@@ -389,7 +593,7 @@ function inViews(flights: (props: Record<string, any>) => Flights, built: (props
 }
 
 /** What a stair is built of in 3D and in views, after where it goes (`GOES`): its structure, how thick its slab or its treads are, and its nosing. */
-const BUILT = [STRUCTURE, SLAB, TREAD_THICKNESS, NOSING]
+const BUILT = [STRUCTURE, SLAB, TREAD_THICKNESS, NOSING].map((param): ParamDef => ({ ...param, group: CONSTRUCTION }))
 
 /** Up the sheet, the way a first flight climbs. */
 const UP = pt(0, -1)
@@ -401,6 +605,10 @@ function straightFlights(props: Record<string, any>): Flights {
   const rise = rises(props.height, n)
   return {
     treads: Array.from({ length: n }, (_, k) => ({ outline: rect(0, -k * t, w, -(k + 1) * t), top: (k + 1) * rise, climb: UP })),
+    floors: [
+      { outline: rect(0, t, w, 0), top: 0, climb: UP },
+      { outline: rect(0, -n * t, w, -(n + 1) * t), top: (n + 1) * rise, climb: UP },
+    ],
     layers: Array.from({ length: n }, (_, k) => rect(0, -k * t, w, -n * t)),
     foot: footOf(props),
     well: rect(0, 0, w, -n * t),
@@ -410,7 +618,7 @@ function straightFlights(props: Record<string, any>): Flights {
 
 function straightBuilt(props: Record<string, any>): Stair {
   const [w, t, n] = [atLeast(1, props.width), atLeast(1, props.tread), count(props.steps)]
-  return { flights: [{ run: straightRun(pt(0, 0), UP, pt(1, 0), t), n, base: 0, width: w }], build: buildOf(props, rises(props.height, n)) }
+  return { flights: [{ run: straightRun(pt(0, 0), UP, pt(1, 0), t), n, base: 0, width: w }], build: buildOf(props, rises(props.height, n)), riser: riserTo(props, rises(props.height, n)) }
 }
 
 export const straightStair: ParametricKind = {
@@ -418,13 +626,13 @@ export const straightStair: ParametricKind = {
   category: 'architecture',
   label: 'Stair, straight',
   description: 'Starts at the insertion point and climbs upward on the sheet.',
-  params: [WIDTH, STEPS(12), TREAD, RISE, GOES, ...BUILT, NUMBERED, CUT],
-  // Up and down, it gains or loses whole steps; across, it is as wide as it is pulled.
+  params: [WIDE, RISE, STEPS(12), DEEP, GOES, ...BUILT, NUMBERED, CUT],
+  // Up and down, its treads are deeper or shallower, as many; across, it is as wide as it is pulled.
   box: {
     bounds: ({ width, steps, tread }) => ({ left: 0, top: -count(steps) * atLeast(1, tread), right: atLeast(1, width), bottom: 0 }),
-    resize: ({ tread }, { width, height }) => ({
+    resize: (props, { width, height }) => ({
       ...(width === undefined ? {} : { width: Math.round(atLeast(MIN_FLIGHT, width)) }),
-      ...(height === undefined ? {} : { steps: count(height / atLeast(1, tread)) }),
+      ...(height === undefined ? {} : deeper(props, atLeast(MIN_TREAD, treadOver(height, count(props.steps))))),
     }),
   },
   build(props) {
@@ -436,13 +644,20 @@ export const straightStair: ParametricKind = {
     const drawn = [...prims, ...walkLine([pt(w / 2, -t / 2), pt(w / 2, -n * t + t / 2)], Math.min(w, t) * 0.35, props.goes)]
     const k = cutAfter(props.cut, n - 1)
     const cut = k === null ? null : flightBreak(w, t, k, [pastSide(w), pastSide(w)])
-    return plan(props, drawn, [], cut, props.numbered ? straightFlights(props).treads : [], numberSize(w, t), w / 4)
+    return plan(props, drawn, [], cut, props.numbered ? straightFlights(props) : null, numberSize(w, t), w / 4)
   },
-  ...inViews(straightFlights, straightBuilt),
+  ...inViews(straightFlights, straightBuilt, 0, KEPT_STRAIGHT),
 }
 
 /** A tread or a landing of a stair that turns, before it is mirrored for a turn to the left. */
-type Tread = { ring: Vec2[]; climb: Vec2; landing?: boolean }
+type Tread = { ring: Vec2[]; climb: Vec2; landing?: Vec2 }
+
+/** The treads of a stair that turns as they are in it, the first `first` rises high, each a rise over the one before. */
+const placed = (treads: Tread[], props: Record<string, any>, w: number, rise: number, first = 1): Flights['treads'] => {
+  const mirror = turned(props.turn, w)
+  const way = (v: Vec2) => (props.turn === 'Left' ? pt(-v.x, v.y) : v)
+  return treads.map(({ ring, climb, landing }, j) => ({ outline: mirror(ring), top: (j + first) * rise, climb: way(climb), ...(landing ? { landing: way(landing) } : {}) }))
+}
 
 /** Mirrors the points of a stair turning left about the middle of its first flight, `w` wide, as `build` does. */
 const turned = (turn: unknown, w: number) => (ring: Vec2[]) => (turn === 'Left' ? ring.map((p) => pt(w - p.x, p.y)).reverse() : ring)
@@ -462,7 +677,8 @@ function lFlights(props: Record<string, any>): Flights {
   const mirror = turned(props.turn, w)
   const treads: Tread[] = [
     ...Array.from({ length: n1 }, (_, k) => ({ ring: rect(0, -k * t, w, -(k + 1) * t), climb: UP })),
-    { ring: rect(0, top, w, top - w), climb: UP, landing: true },
+    // Its number in its outer corner: the walking line goes from its near side to its other flight.
+    { ring: rect(0, top, w, top - w), climb: UP, landing: pt(-1, -1) },
     ...Array.from({ length: n2 }, (_, i) => ({ ring: rect(w + i * t, top, w + (i + 1) * t, top - w), climb: pt(1, 0) })),
   ]
   const layers = [
@@ -471,7 +687,8 @@ function lFlights(props: Record<string, any>): Flights {
     ...Array.from({ length: n2 }, (_, i) => rect(w + i * t, top, end, top - w)),
   ]
   return {
-    treads: treads.map(({ ring, climb, landing }, j) => ({ outline: mirror(ring), top: (j + 1) * rise, climb: props.turn === 'Left' ? pt(-climb.x, climb.y) : climb, ...(landing ? { landing } : {}) })),
+    treads: placed(treads, props, w, rise),
+    floors: [placed([{ ring: rect(0, t, w, 0), climb: UP }], props, w, rise, 0)[0], placed([{ ring: rect(end, top, end + t, top - w), climb: pt(1, 0) }], props, w, rise, n1 + n2 + 2)[0]],
     layers: layers.map((ring) => mirror(tidy(ring))),
     foot: footOf(props),
     well: mirror(layers[0]),
@@ -492,6 +709,7 @@ function lBuilt(props: Record<string, any>): Stair {
       { run: straightRun(pt(w, -n1 * t), pt(1, 0), pt(0, -1), t, place), n: n2, base: (n1 + 1) * rise, width: w, after: true },
     ],
     build: buildOf(props, rise),
+    riser: riserTo(props, rise),
   }
 }
 
@@ -500,19 +718,26 @@ export const lStair: ParametricKind = {
   category: 'architecture',
   label: 'Stair, L-shaped',
   description: 'Climbs upward on the sheet, then turns a quarter on a landing.',
-  params: [WIDTH, STEPS(14), { key: 'before', label: 'Steps before turn', type: 'number', default: 7 }, TREAD, TURN, RISE, GOES, ...BUILT, NUMBERED, CUT],
-  // Up and down, the first flight gains or loses steps; across, the second.
+  params: [WIDE, RISE, WAY, STEPS(14, 1), DEEP, { key: 'before', label: 'Steps before turn', short: 'Before turn', type: 'number', default: 7, group: IN_STEPS }, GOES, ...BUILT, NUMBERED, CUT],
+  // Up and down, the first flight is longer or shorter; across, the second. Its steps stay as many: their
+  // depth makes the flight pulled as long as it is pulled, and the turn moves among them so that the
+  // other stays as long as it was, as near as whole steps come.
   box: {
     bounds: ({ width, steps, before, tread, turn }) => {
       const [w, t, n1] = [atLeast(1, width), atLeast(1, tread), count(before)]
       const end = w + count(steps - n1) * t
       return { left: turn === 'Left' ? w - end : 0, top: -n1 * t - w, right: turn === 'Left' ? w : end, bottom: 0 }
     },
-    resize: ({ width, steps, before, tread }, size) => {
+    resize: (props, size) => {
+      const { width, steps, before, tread } = props
       const [w, t] = [atLeast(1, width), atLeast(1, tread)]
-      const n1 = size.height === undefined ? count(before) : count((size.height - w) / t)
-      const n2 = size.width === undefined ? count(steps - count(before)) : count((size.width - w) / t)
-      return { before: n1, steps: n1 + n2 }
+      const [n1, n2] = [count(before), count(steps - count(before))]
+      const n = n1 + n2
+      const first = atLeast(MIN_TREAD, size.height === undefined ? n1 * t : size.height - w)
+      const second = atLeast(MIN_TREAD, size.width === undefined ? n2 * t : size.width - w)
+      const k = turnAfter(n, first, second)
+      const deep = size.width === undefined ? treadOver(first, k) : size.height === undefined ? treadOver(second, n - k) : treadOver(first + second, n)
+      return { steps: n, before: k, ...deeper(props, atLeast(MIN_TREAD, deep)) }
     },
   },
   build(props) {
@@ -530,9 +755,9 @@ export const lStair: ParametricKind = {
     const drawn = turn === 'Left' ? mirrorAlong(prims, w) : prims
     const k = cutAfter(props.cut, n1 - 1)
     const cut = k === null ? null : mirroredBreak(flightBreak(w, t, k, [pastSide(w), pastSide(w)]), turn, w)
-    return plan(props, drawn, [], cut, props.numbered ? lFlights(props).treads : [], numberSize(w, t), w / 4)
+    return plan(props, drawn, [], cut, props.numbered ? lFlights(props) : null, numberSize(w, t), w / 4)
   },
-  ...inViews(lFlights, lBuilt),
+  ...inViews(lFlights, lBuilt, 1, KEPT_L),
 }
 
 /**
@@ -550,7 +775,7 @@ function uFlights(props: Record<string, any>): Flights {
   const mirror = turned(props.turn, w)
   const treads: Tread[] = [
     ...Array.from({ length: n1 }, (_, k) => ({ ring: rect(0, -k * t, w, -(k + 1) * t), climb: UP })),
-    { ring: rect(0, top, far, top - w), climb: pt(1, 0), landing: true },
+    { ring: rect(0, top, far, top - w), climb: pt(1, 0), landing: UP },
     ...Array.from({ length: n2 }, (_, i) => ({ ring: rect(w + g, top + i * t, far, top + (i + 1) * t), climb: pt(0, 1) })),
   ]
   const layers = [
@@ -559,7 +784,8 @@ function uFlights(props: Record<string, any>): Flights {
     ...Array.from({ length: n2 }, (_, i) => [pt(w + g, back), pt(far, back), pt(far, top + i * t), pt(w + g, top + i * t)]),
   ]
   return {
-    treads: treads.map(({ ring, climb, landing }, j) => ({ outline: mirror(ring), top: (j + 1) * rise, climb: props.turn === 'Left' ? pt(-climb.x, climb.y) : climb, ...(landing ? { landing } : {}) })),
+    treads: placed(treads, props, w, rise),
+    floors: [placed([{ ring: rect(0, t, w, 0), climb: UP }], props, w, rise, 0)[0], placed([{ ring: rect(w + g, back, far, back + t), climb: pt(0, 1) }], props, w, rise, n1 + n2 + 2)[0]],
     layers: layers.map((ring) => mirror(tidy(ring))),
     foot: footOf(props),
     well: mirror(tidy(layers[0])),
@@ -580,6 +806,7 @@ function uBuilt(props: Record<string, any>): Stair {
       { run: straightRun(pt(w + g, -n1 * t), pt(0, 1), pt(1, 0), t, place), n: n2, base: (n1 + 1) * rise, width: w, after: true },
     ],
     build: buildOf(props, rise),
+    riser: riserTo(props, rise),
   }
 }
 
@@ -588,19 +815,18 @@ export const uStair: ParametricKind = {
   category: 'architecture',
   label: 'Stair, U-shaped',
   description: 'Climbs upward on the sheet, turns half on a landing and comes back.',
-  params: [WIDTH, STEPS(16), TREAD, { key: 'gap', label: 'Gap between flights', type: 'number', default: 100, unit: 'length' }, TURN, RISE, GOES, ...BUILT, NUMBERED, CUT],
-  // Up and down, both flights gain or lose a step for each tread; across, the gap between them changes.
+  params: [WIDE, { key: 'gap', label: 'Gap between flights', type: 'number', default: 100, unit: 'length', group: GEOMETRY }, RISE, WAY, STEPS(16, 1), DEEP, GOES, ...BUILT, NUMBERED, CUT],
+  // Up and down, the treads of both flights are deeper or shallower, as many; across, the gap between them changes.
   box: {
     bounds: ({ width, steps, tread, gap, turn }) => {
       const [w, t] = [atLeast(1, width), atLeast(1, tread)]
       const far = 2 * w + atLeast(0, gap)
       return { left: turn === 'Left' ? w - far : 0, top: -count(steps / 2) * t - w, right: turn === 'Left' ? w : far, bottom: 0 }
     },
-    resize: ({ width, steps, tread }, size) => {
-      const [w, t] = [atLeast(1, width), atLeast(1, tread)]
-      const more = size.height === undefined ? 0 : count((size.height - w) / t) - count(steps / 2)
+    resize: (props, size) => {
+      const w = atLeast(1, props.width)
       return {
-        ...(size.height === undefined ? {} : { steps: Math.max(2, Math.round(steps) + 2 * more) }),
+        ...(size.height === undefined ? {} : deeper(props, atLeast(MIN_TREAD, treadOver(size.height - w, count(props.steps / 2))))),
         ...(size.width === undefined ? {} : { gap: Math.round(atLeast(0, size.width - 2 * w)) }),
       }
     },
@@ -626,9 +852,9 @@ export const uStair: ParametricKind = {
     // Past the first flight's inner side no further than half the gap: the second flight is there, all above the cut.
     const k = cutAfter(props.cut, n1 - 1)
     const cut = k === null ? null : mirroredBreak(flightBreak(w, t, k, [pastSide(w), Math.min(pastSide(w), g / 2)]), turn, w)
-    return plan(props, drawn, [], cut, props.numbered ? uFlights(props).treads : [], numberSize(w, t), w / 4)
+    return plan(props, drawn, [], cut, props.numbered ? uFlights(props) : null, numberSize(w, t), w / 4)
   },
-  ...inViews(uFlights, uBuilt),
+  ...inViews(uFlights, uBuilt, 1, KEPT_U),
 }
 
 /** The points round a slice of a ring, from `a0` to `a1` degrees, between the radii `inner` (0: from the centre) and `outer`. */
@@ -652,12 +878,16 @@ function spiralFlights(props: Record<string, any>): Flights & { column: number }
   const at = (k: number) => from + (sweep * k) / n
   // Counter-clockwise, mirrored as `build` mirrors it.
   const flip = (ring: Vec2[]) => (props.clockwise ? ring : ring.map((p) => pt(-p.x, p.y)).reverse())
+  const tread = (k: number, past = 0): Flights['treads'][number] => {
+    // Round the circle, the way the angle grows, at the middle of the tread.
+    const a = ((at(k) + at(k + 1)) / 2) * (Math.PI / 180)
+    return { outline: flip(slice(column + past, outer + past, at(k), at(k + 1))), top: (k + 1) * rise, climb: pt(props.clockwise ? -Math.sin(a) : Math.sin(a), Math.cos(a)) }
+  }
+  // Where it turns too far for its floors to be beside its ends, they are numbered out past its edge.
+  const past = (sweep * (n + 1)) / n > 360 ? (outer - column) * 0.4 : 0
   return {
-    treads: Array.from({ length: n }, (_, k) => {
-      // Round the circle, the way the angle grows, at the middle of the tread.
-      const a = ((at(k) + at(k + 1)) / 2) * (Math.PI / 180)
-      return { outline: flip(slice(column, outer, at(k), at(k + 1))), top: (k + 1) * rise, climb: pt(props.clockwise ? -Math.sin(a) : Math.sin(a), Math.cos(a)) }
-    }),
+    treads: Array.from({ length: n }, (_, k) => tread(k)),
+    floors: [tread(-1, past), tread(n, past)],
     layers: Array.from({ length: n }, (_, k) => flip(slice(column, outer, at(k), at(n)))),
     foot: footOf(props),
     well: arcPoints(pt(0, 0), outer, 0, 360, 48).slice(0, 48),
@@ -676,6 +906,7 @@ function spiralBuilt(props: Record<string, any>): Stair {
   return {
     flights: [{ run: spiralRun(column, per, going, !!props.clockwise), n, base: 0, width: outer - column }],
     build: buildOf(props, rises(props.height, n)),
+    riser: riserTo(props, rises(props.height, n)),
     column: { radius: column, height: atLeast(1, props.height) },
   }
 }
@@ -686,12 +917,12 @@ export const spiralStair: ParametricKind = {
   label: 'Stair, spiral',
   description: 'The insertion point is the centre. Starts at the bottom of the circle.',
   params: [
-    { key: 'radius', label: 'Radius', type: 'number', default: 1000, unit: 'length' },
-    { key: 'inner', label: 'Column radius', type: 'number', default: 150, unit: 'length' },
-    STEPS(14),
-    { key: 'sweep', label: 'Sweep angle', type: 'number', default: 300 },
-    { key: 'clockwise', label: 'Clockwise', type: 'boolean', default: true },
+    { key: 'radius', label: 'Radius', type: 'number', default: 1000, unit: 'length', group: GEOMETRY },
+    { key: 'inner', label: 'Column radius', type: 'number', default: 150, unit: 'length', group: GEOMETRY },
+    { key: 'sweep', label: 'Sweep angle', type: 'number', default: 300, group: GEOMETRY },
     RISE,
+    { key: 'clockwise', label: 'Clockwise', type: 'boolean', default: true, group: GEOMETRY },
+    STEPS(14),
     GOES,
     ...BUILT,
     NUMBERED,
@@ -729,13 +960,13 @@ export const spiralStair: ParametricKind = {
     // Its numbers as high as a tenth of the tread at its middle, and as its width allows.
     const size = Math.min((outer - column) * 0.25, (((column + outer) / 2) * ((turn / n) * Math.PI)) / 180 * 0.45)
     // Towards its edge, where its treads are widest: the walker's left going round one way, the right the other.
-    return plan(props, flip(prims), flip(kept), cut, props.numbered ? spiralFlights(props).treads : [], size, (outer - column) * (clockwise ? 0.3 : -0.3))
+    return plan(props, flip(prims), flip(kept), cut, props.numbered ? spiralFlights(props) : null, size, (outer - column) * (clockwise ? 0.3 : -0.3))
   },
   ...inViews(spiralFlights, spiralBuilt),
   // Its treads round its column, which stands from its foot to the floor above.
   solids: (props) => {
     if (!plainStair(props)) return stairStructureSolids(spiralBuilt(props), footOf(props))
-    const flights = spiralFlights(props)
+    const flights = { ...spiralFlights(props), riser: lastRiser(spiralBuilt(props)) }
     const column = flights.column > 0 ? [{ outline: arcPoints(pt(0, 0), flights.column, 0, 360, 24).slice(0, 24), bottom: flights.foot, top: flights.foot + flights.height }] : []
     return [...stairSolids(flights), ...column]
   },

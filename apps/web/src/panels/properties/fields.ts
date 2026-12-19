@@ -1,4 +1,4 @@
-import { add, ceilingKind, CONTROL, DEFAULT_WALL_HEIGHT, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, frameGrips, heightInPlace, heightOf, levelCeiling, planWallHeight, rootOf, slabThickness, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern } from '@opencalque/core'
+import { add, ceilingKind, CONTROL, DEFAULT_WALL_HEIGHT, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, type LinkedDef, frameGrips, heightInPlace, heightOf, levelCeiling, planWallHeight, rootOf, slabThickness, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, propsInPlace, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern, type Remark, type WorkedDef } from '@opencalque/core'
 import { msg, t } from '../../i18n'
 import { registry } from '../../extensions'
 import { frameShown } from '../../perspective/seen'
@@ -33,6 +33,12 @@ export interface FieldSpec {
   length?: boolean
   /** The number is an angle in degrees, which its box says. */
   angle?: boolean
+  /** For what has no row, said beside the heading: how (`WorkedDef.aside`). */
+  aside?: string
+  /** What is wrong with it as it is, said from a mark beside it (`WorkedDef.warn`). */
+  warn?: (node: Node, doc: Document) => Remark[]
+  /** The most the number can be, from 0 up (a stair's nosing, `WorkedDef.max`). */
+  max?: number
   /** The number is a percentage, set with a slider and kept from 0 to 100 (`PercentField`). */
   percent?: boolean
   /** The property may be cleared by emptying the field. */
@@ -86,6 +92,10 @@ export interface FieldSpec {
   pictured?: { view: 'plan' | 'front'; props: (value: string) => Record<string, unknown>; crossed?: string }
   /** For a stroke: its colour, weight and kind of line, said together on its row and set in the window it opens (`StrokeRow`). */
   parts?: FieldSpec[]
+  /** How it goes with the other fields of its object (`LinkedDef`), and the key it is known to them by (`LinkedRow`). */
+  link?: LinkedDef & { key: string }
+  /** Its name may run over two lines, where cut short it would say the same as another. */
+  twoLines?: boolean
   /** For a list: the parameter it is, which says the fields of its rows (`ListField`, or `StackField` for rows that stand one over the other). */
   list?: ParametricKind['params'][number]
   /** For what is not a property of the node itself (a placement's width, its component's height): how it is read, and the operations that set it. */
@@ -824,12 +834,14 @@ const PLACEMENT_SIZE: FieldSpec[] = [
  * The parameters a kind is sized by on the plan, found by asking its box (`ParametricKind.box`) for
  * another width, then another depth, and seeing which parameter it changes; else its size along its X
  * (a door's width) and the one across it, when it has one (a boxing's width, `size.across`). And its
- * height, a `height` parameter, but for what climbs from floor to floor (a stair), whose height
- * follows its levels: it has a row of its own, with the room to say so (the owner's choice). Each
- * only when it is one number.
+ * height, a `height` parameter. Each only when it is one number, and a length: never how many of
+ * something it has. None for what climbs from floor to floor (a stair): its height follows its levels
+ * and has a row of its own, with the room to say so, and what its sides change is the depth of its
+ * treads, or the gap between its flights, which a D or a W did not say (the owner's choice).
  */
 function sizeKeys(kind: ParametricKind, props: Record<string, unknown>): { W?: string; D?: string; H?: string } {
-  const numeric = (key: string | undefined) => (key && kind.params.some((p) => p.key === key && p.type === 'number') ? key : undefined)
+  if (kind.climbs) return {}
+  const numeric = (key: string | undefined) => (key && kind.params.some((p) => p.key === key && p.type === 'number' && p.unit === 'length') ? key : undefined)
   const changed = (size: { width?: number; height?: number }) => {
     const keys = Object.keys(kind.box!.resize(props, size))
     return keys.length === 1 ? keys[0] : undefined
@@ -837,7 +849,7 @@ function sizeKeys(kind: ParametricKind, props: Record<string, unknown>): { W?: s
   const W = numeric(kind.box ? changed({ width: 1000 }) : kind.size?.x)
   const D = numeric(kind.box ? changed({ height: 1000 }) : kind.size?.across?.(props)?.key)
   // One parameter that is both (a round column's diameter) is one size, shown once.
-  return { W, D: D === W ? undefined : D, H: kind.climbs ? undefined : numeric('height') }
+  return { W, D: D === W ? undefined : D, H: numeric('height') }
 }
 
 /**
@@ -953,6 +965,37 @@ const climbingHeight = (field: FieldSpec): FieldSpec => {
   }
 }
 
+/**
+ * The last worked out number set on an object: its parameters before, and those it made. Set again
+ * with nothing else changed since, as while it is dragged, it is worked out from what they were
+ * before, so that what is rounded (which step an L-shaped stair turns after) does not add up, and
+ * the number it had gives back the object as it was.
+ */
+const settings = new Map<string, { key: string; from: Record<string, unknown>; made: Record<string, unknown> }>()
+
+/** A number its kind works out from its parameters (`worked`: a stair's step height), shown to a tenth of a millimetre; typed, it sets those that make it so. */
+const workedField = (worked: WorkedDef): FieldSpec => ({
+  path: `worked.${worked.key}`,
+  label: worked.label,
+  note: worked.note,
+  type: 'number',
+  length: worked.unit === 'length',
+  ...(worked.unit === 'percent' ? { suffix: '%' } : {}),
+  max: worked.max,
+  get: (node, doc) => (node.type === 'parametric' ? Math.round(worked.get(propsInPlace(doc, node, registry)) * 10) / 10 : undefined),
+  ...(worked.set ? {} : { readOnly: () => true }),
+  aside: worked.aside,
+  ...(worked.warn ? { warn: (node: Node, doc: Document) => (node.type === 'parametric' ? worked.warn!(propsInPlace(doc, node, registry)) : []) } : {}),
+  set: (node, value, doc) => {
+    if (!worked.set || node.type !== 'parametric' || typeof value !== 'number' || !(value > 0 || (value === 0 && worked.max !== undefined))) return []
+    const last = settings.get(node.id)
+    const from = last?.key === worked.key && JSON.stringify(last.made) === JSON.stringify(node.props) ? last.from : node.props
+    const made = { ...from, ...worked.set(propsInPlace(doc, { ...node, props: from }, registry), value) }
+    settings.set(node.id, { key: worked.key, from, made })
+    return [{ op: 'update_node', id: node.id, patch: { props: made } }]
+  },
+})
+
 /** A view's automatic dimensions: the rows it draws, each on unless it says not, and the dimension style they are drawn in, among the drawing's. */
 function autoDimensionFields(doc: Document): FieldSpec[] {
   const ROWS_OF = msg('Dimensions drawn')
@@ -1034,7 +1077,16 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
   const own = listed
     .filter((p) => !parentOf(p))
     .flatMap((p) => withSubs(p))
-    .map((p): FieldSpec => ({ ...(kind?.climbs && p.key === 'height' ? climbingHeight(asField(p)) : asField(p)), section: groupOf(p), ...(parentOf(p) ? { nested: true } : {}) }))
+    .flatMap((p): FieldSpec[] => {
+      const worked = (kind?.worked ?? []).filter((one) => one.after === p.key)
+      const instead = worked.find((one) => one.instead)
+      return [
+        { ...(instead ? workedField(instead) : kind?.climbs && p.key === 'height' ? climbingHeight(asField(p)) : asField(p)), section: groupOf(p), ...(parentOf(p) ? { nested: true } : {}), ...(kind?.worked ? { link: instead ?? p } : {}) },
+        ...worked.filter((one) => one !== instead).map((one) => ({ ...workedField(one), section: one.group ?? groupOf(p), link: one })),
+      ]
+    })
+    // A stair's are named in full, over two lines: which height, and which depth, is what is asked.
+    .map((field) => (kind?.climbs ? { ...field, label: field.link?.short ?? field.label, twoLines: true } : field))
   // One made of a material, as a wall is (a column), has its material's fill and none of its own to set.
   return [x, y, ...z, rotation, ...shown, ...sized, ...own, ...(kind?.material ? [stroke(LOOK)] : STYLE)]
 }

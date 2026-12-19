@@ -1,6 +1,7 @@
-import { applyOps, depthPatch, rootOf, dividerLength, floorMaterialOf, type Document, lengthOf, newId, type Node, type NodeOf, resolveColor, DEFAULT_INK, type Op, type Pattern, wallEndsOf, wallLength, turnToOps } from '@opencalque/core'
-import { Fragment, useState, type ReactNode } from 'react'
-import { Pipette, Link2, Undo2, SquareSplitHorizontal } from 'lucide-react'
+import { applyOps, depthPatch, rootOf, dividerLength, floorMaterialOf, type Document, lengthOf, newId, type Node, type NodeOf, resolveColor, DEFAULT_INK, type Op, type Pattern, type Remark, wallEndsOf, wallLength, turnToOps } from '@opencalque/core'
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+import { Pipette, Link2, Undo2, SquareSplitHorizontal, TriangleAlert } from 'lucide-react'
 import { editLevelHeight, pickMaterialTool } from '../../actions'
 import { Tip } from '../../Tip'
 import { msg, t } from '../../i18n'
@@ -68,8 +69,10 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
   const seen = (n: Node) => JSON.stringify(valueOf(field, n, doc) ?? field.fallback ?? null)
   const mixed = nodes.some((n) => seen(n) !== seen(node))
   const stored = mixed ? undefined : valueOf(field, node, doc)
+  const held = (of: unknown) => (field.max !== undefined && typeof of === 'number' ? Math.min(field.max, Math.max(0, of)) : of)
   const value = mixed ? undefined : (stored ?? field.fallback)
-  const commit = (next: unknown) => {
+  const commit = (typed: unknown) => {
+    const next = held(typed)
     // An angle turns each object about its own middle, as the knob above a box does, not about
     // the point its position is measured from. Read afresh: dragging the number writes many times.
     const now = useStore.getState().doc
@@ -142,7 +145,7 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
         optional={field.optional}
         readOnly={field.readOnly?.(node, doc)}
         step={field.path === 'opacity' || field.path === 'bend' ? 0.01 : field.path.endsWith('strokeWidth') ? 0.1 : undefined}
-        min={SIZES.test(field.path) || (field.length && field.path.startsWith('props.')) ? 0 : undefined}
+        min={field.max !== undefined || SIZES.test(field.path) || (field.length && field.path.startsWith('props.')) ? 0 : undefined}
         value={(value as string | number | undefined) ?? ''}
         after={auto && !automatic && <FollowAgain said={autoSaid} put={() => commit(undefined)} />}
         onCommit={commit}
@@ -280,6 +283,8 @@ function TypedRow(props: { node: Node; nodes: Node[]; field: FieldSpec; update: 
   if (field.type === 'stroke') return <StrokeRow {...props} />
   const style = nodes.length === 1 && node.type === 'dimension' && node.dimensionStyle ? styles?.[node.dimensionStyle] : undefined
   const fromStyle = style ? read(style, field.path) : undefined
+  if (field.link) return <LinkedRow link={field.link} {...props} />
+  if (field.twoLines) return <div className="two-line-name"><FieldRow {...props} /></div>
   if (fromStyle === undefined) return <FieldRow {...props} />
   const own = read(node, field.path) !== undefined
   // Giving it back: by having no value of its own.
@@ -297,6 +302,119 @@ function TypedRow(props: { node: Node; nodes: Node[]; field: FieldSpec; update: 
         </i>
       )}
     </div>
+  )
+}
+
+/** The field of an object being typed in, among those that say how they go together (`FieldSpec.link`), for the others to show that they will change. */
+const Typing = createContext<{ moves: string[]; start: (moves: string[]) => void; end: (moves: string[]) => void }>({ moves: [], start: () => {}, end: () => {} })
+/** For a field that changes no other. */
+const NONE: string[] = []
+
+/** How long a field changed by another stays lit, in ms, and how long after one is left what it changes in itself is its own doing. */
+const LIT = 700
+const OWN = 200
+
+/**
+ * A field that goes with others of its object (a stair's, whose steps share its height and its
+ * length: the owner found a flat list of them did not say so). Its row looks as any other's does
+ * (signs in the margin and a line over a total read as parts of the panel: the owner's finding).
+ * While it is typed in, those it will change are outlined in dashes, and a card beside the panel says what changes and what stays, moving nothing in it; once it is, each
+ * that did lights up a moment, as when the stair is pulled on the plan.
+ */
+function LinkedRow({ link, ...props }: { link: NonNullable<FieldSpec['link']>; node: Node; nodes: Node[]; field: FieldSpec; update: Update }) {
+  const { node, nodes, field } = props
+  const doc = useStore((s) => s.doc)
+  const typing = useContext(Typing)
+  const moves = link.moves ?? NONE
+  const row = useRef<HTMLDivElement>(null)
+  const left = useRef(-Infinity)
+  const [inside, setInside] = useState(false)
+  const [lit, setLit] = useState(false)
+  const [onMark, setOnMark] = useState(false)
+  const remarks = nodes.length === 1 ? (field.warn?.(node, doc) ?? []) : []
+  const value = nodes.length === 1 ? (valueOf(field, node, doc) ?? field.implied?.(node, doc) ?? field.fallback) : undefined
+  const was = useRef({ id: node.id, value })
+  useEffect(() => {
+    const before = was.current
+    was.current = { id: node.id, value }
+    // Another object selected is not a change, nor what was just typed in this very field.
+    if (before.id !== node.id || before.value === undefined || before.value === value) return
+    if (row.current?.contains(document.activeElement) || performance.now() - left.current < OWN) return
+    setLit(true)
+  }, [node.id, value])
+  useEffect(() => {
+    if (!lit) return
+    const done = setTimeout(() => setLit(false), LIT)
+    return () => clearTimeout(done)
+  }, [lit, value])
+  // Left, or gone while typed in (another object selected): the others have nothing more to wait for.
+  useEffect(() => (inside ? () => typing.end(moves) : undefined), [inside])
+  return (
+    <div
+      ref={row}
+      className={`linked-row${field.twoLines ? ' two-line-name' : ''}${typing.moves.includes(link.key) ? ' will-change' : ''}${lit ? ' changed' : ''}${remarks.length ? ' warned' : ''}`}
+      onFocus={(e) => {
+        // The mark beside it is not the field.
+        if (!(e.target instanceof HTMLInputElement)) return
+        setInside(true)
+        typing.start(moves)
+      }}
+      onBlur={() => {
+        left.current = performance.now()
+        setInside(false)
+      }}
+    >
+      <FieldRow {...props} />
+      {/* Beside its field, not in it: in its label, it was read with its name, and coming and going it made the field anew under a drag. */}
+      {remarks.length > 0 && (
+        <span className="field-mark" onPointerEnter={() => setOnMark(true)} onPointerLeave={() => setOnMark(false)}>
+          <Warned remarks={remarks} />
+        </span>
+      )}
+      {/* One card at a time: that of the mark, while the pointer is on it. */}
+      {inside && link.moved && !(onMark && remarks.length > 0) && <Beside row={row}>{t(link.moved)}</Beside>}
+    </div>
+  )
+}
+
+/** What is said beside a heading of a number that has no row under it (how high the steps of a stair are). */
+function Aside({ node, field }: { node: Node; field: FieldSpec }) {
+  const doc = useStore((s) => s.doc)
+  usePrefs((prefs) => prefs.unit)
+  const value = Number(valueOf(field, node, doc))
+  return (
+    <span className="section-aside" title={t(field.label)}>
+      {t(field.aside!, { value: field.length ? formatLength(value) : String(value) })}
+    </span>
+  )
+}
+
+/** A line said beside the panel, level with a row of it, where there is room: what the row does, without moving the rows under it. */
+function Beside({ row, children }: { row: RefObject<HTMLElement | null>; children: ReactNode }) {
+  const card = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null)
+  useLayoutEffect(() => {
+    const place = () => {
+      const panel = row.current?.closest('[data-panel]')?.getBoundingClientRect()
+      const own = row.current?.getBoundingClientRect()
+      const size = card.current?.getBoundingClientRect()
+      if (!panel || !own || !size) return
+      const left = [panel.left - 6 - size.width, panel.right + 6].find((x) => x >= 6 && x + size.width <= window.innerWidth - 6)
+      setAt(left === undefined || own.bottom < panel.top || own.top > panel.bottom ? null : { left, top: own.top + (own.height - size.height) / 2 })
+    }
+    place()
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [])
+  return createPortal(
+    <div ref={card} className="tip-card tip-plain" role="status" style={at ?? { left: -9999, top: -9999 }}>
+      {children}
+    </div>,
+    document.body,
   )
 }
 
@@ -466,8 +584,15 @@ export function Sections({ node, nodes = [node], fields, update, pick, extras = 
   const wall = nodes.length === 1 && node.type === 'wall' ? node : null
   const [byEdge, setByEdge] = useState(false)
   const split = !!wall && (byEdge || !!wall.edges)
+  const [moves, setMoves] = useState<string[]>(NONE)
+  // Left for another field, which has said its own by then, it ends nothing.
+  const typing = useMemo(() => ({ moves, start: setMoves, end: (own: string[]) => setMoves((now) => (now === own ? NONE : now)) }), [moves])
+  const asideOf = (title: string) => {
+    const field = nodes.length === 1 ? shown.find((f) => f.aside && (f.section ?? GEOMETRY) === title) : undefined
+    return field && <Aside node={node} field={field} />
+  }
   return (
-    <>
+    <Typing.Provider value={typing}>
       {titles.map((title) => (
         <Section
           key={title}
@@ -492,11 +617,11 @@ export function Sections({ node, nodes = [node], fields, update, pick, extras = 
                   <Pipette size={13} />
                 </IconButton>
               </span>
-            ) : undefined
+            ) : asideOf(title)
           }
         >
           {extras.map((extra, i) => extra.title === title && <Fragment key={`before ${i}`}>{extra.before}</Fragment>)}
-          {nests(rowsOf(shown.filter((f) => (f.section ?? GEOMETRY) === title))).map((rows) => {
+          {nests(rowsOf(shown.filter((f) => !f.aside && (f.section ?? GEOMETRY) === title))).map((rows) => {
             const drawn = rows.map((row) =>
               row.length > 1 ? <GroupRow key={row[0].path} node={node} nodes={nodes} fields={row} update={update} /> : <TypedRow key={row[0].path} node={node} nodes={nodes} field={row[0]} update={update} />,
             )
@@ -516,7 +641,7 @@ export function Sections({ node, nodes = [node], fields, update, pick, extras = 
           {extras.map((extra, i) => extra.title === title && <Fragment key={`after ${i}`}>{extra.after}</Fragment>)}
         </Section>
       ))}
-    </>
+    </Typing.Provider>
   )
 }
 
@@ -668,6 +793,27 @@ function AutoCard({ title, said, more, close }: { title: string; said: ReactNode
       {said}
       <p className="tip-faint">{more}</p>
     </div>
+  )
+}
+
+/** After a number that is not right as it is (a stair whose steps are too high): a mark, and from it what is wrong and what would be better. */
+function Warned({ remarks }: { remarks: Remark[] }) {
+  usePrefs((prefs) => prefs.unit)
+  const said = remarks.map(({ text, lengths, counts }) => t(text, { ...counts, ...Object.fromEntries(Object.entries(lengths ?? {}).map(([name, mm]) => [name, formatLength(mm)])) }))
+  return (
+    <Tip
+      tip={() => (
+        <div>
+          {said.map((sentence) => (
+            <p key={sentence}>{sentence}</p>
+          ))}
+        </div>
+      )}
+    >
+      <button type="button" className="field-warning" aria-label={said.join(' ')}>
+        <TriangleAlert size={13} />
+      </button>
+    </Tip>
   )
 }
 

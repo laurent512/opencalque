@@ -153,6 +153,14 @@ export function storeyClimb(doc: Document, parent: string | null, way: 'up' | 'd
   return level.height + ((above ?? level).slab ?? 0)
 }
 
+/** How thick the slab is, in mm, of the floor a stair on the plan of `parent` comes up to (`storeyClimb`): the level above's, or its own going 'down'. Null where no floor is there. */
+export function arrivalSlab(doc: Document, parent: string | null, way: 'up' | 'down'): number | null {
+  const level = rootOf(doc, parent)
+  if (level?.type !== 'level') return null
+  const floor = way === 'down' ? level : levelAbove(doc, level)
+  return floor ? (floor.slab ?? 0) : null
+}
+
 /**
  * A level's three heights added up, the void over its ceiling, its ceiling height and the slab it
  * stands on: from the underside of its slab to the underside of the slab above, what Properties and

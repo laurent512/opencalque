@@ -116,15 +116,17 @@ describe('resizing a stair as a box', () => {
     expect(frame(straight)).toMatchObject({ origin: { x: 1000, y: 5000 - 12 * 270 }, width: 1000, height: 12 * 270 })
   })
 
-  it('gains or loses whole steps when its top is pulled, its foot staying put', () => {
-    const longer = pull(straight, 4, { x: 1500, y: 5000 - 14 * 270 - 50 })
-    expect(longer).toMatchObject({ x: 1000, y: 5000, props: { steps: 14 } })
-    expect(pull(straight, 4, { x: 1500, y: 5000 - 3 * 270 + 20 }).props.steps).toBe(3)
+  it('has deeper or shallower treads when its top is pulled, as many, its foot staying put', () => {
+    const longer = pull(straight, 4, { x: 1500, y: 5000 - 12 * 300 })
+    expect(longer).toMatchObject({ x: 1000, y: 5000, props: { steps: 12, tread: 300 } })
+    // As long as it is pulled, whatever its treads come to; never so short that they vanish.
+    expect(frame(pull(straight, 4, { x: 1500, y: 1000 })).height).toBeCloseTo(4000, 1)
+    expect(pull(straight, 4, { x: 1500, y: 4990 }).props).toMatchObject({ steps: 12, tread: 50 })
   })
 
   it('moves its foot when its foot is pulled, its top staying put', () => {
-    const longer = pull(straight, 6, { x: 1500, y: 5000 + 2 * 270 })
-    expect(longer).toMatchObject({ x: 1000, y: 5540, props: { steps: 14 } })
+    const longer = pull(straight, 6, { x: 1500, y: 5000 + 12 * 30 })
+    expect(longer).toMatchObject({ x: 1000, y: 5360, props: { steps: 12, tread: 300 } })
     expect(frame(longer).origin.y).toBeCloseTo(frame(straight).origin.y)
   })
 
@@ -147,13 +149,22 @@ describe('resizing a stair as a box', () => {
 
   it('lengthens the first flight of an L by its top, the second by its side', () => {
     const l = stair('arch.stair.l', { width: 1000, steps: 14, before: 7, tread: 270 })
-    expect(pull(l, 4, { x: 1500, y: 5000 - 7 * 270 - 1000 - 2 * 270 }).props).toMatchObject({ before: 9, steps: 16 })
-    expect(pull(l, 5, { x: 1000 + 1000 + 8 * 270, y: 4000 }).props).toMatchObject({ before: 7, steps: 15 })
+    const size = (node: NodeOf<'parametric'>) => [frame(node).width, frame(node).height]
+    const [across, up] = size(l)
+    // As many steps in all, the flight pulled as long as it is pulled, the other as it was but for less than a step.
+    const taller = pull(l, 4, { x: 1500, y: 5000 - up - 540 })
+    expect(taller.props).toMatchObject({ steps: 14, before: 8 })
+    expect(size(taller)[1]).toBeCloseTo(up + 540, 1)
+    expect(Math.abs(size(taller)[0] - across)).toBeLessThan(270)
+    const wider = pull(l, 5, { x: 1000 + across + 540, y: 4000 })
+    expect(wider.props).toMatchObject({ steps: 14, before: 6 })
+    expect(size(wider)[0]).toBeCloseTo(across + 540, 1)
+    expect(Math.abs(size(wider)[1] - up)).toBeLessThan(270)
   })
 
-  it('adds a step to both flights of a U for each tread, and widens the gap by its side', () => {
+  it('deepens the treads of both flights of a U by its top, as many, and widens the gap by its side', () => {
     const u = stair('arch.stair.u', { width: 1000, steps: 16, tread: 270, gap: 100 })
-    expect(pull(u, 4, { x: 1500, y: 5000 - 9 * 270 - 1000 }).props.steps).toBe(18)
+    expect(pull(u, 4, { x: 1500, y: 5000 - 8 * 300 - 1000 }).props).toMatchObject({ steps: 16, tread: 300 })
     expect(pull(u, 5, { x: 1000 + 2300, y: 4000 }).props.gap).toBe(300)
   })
 

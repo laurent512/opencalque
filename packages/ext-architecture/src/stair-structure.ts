@@ -36,6 +36,9 @@ export const TREAD_THICKNESS: ParamDef = {
 /** How far each tread reaches past the riser under it, in 3D and in views. The plan draws the edges of the treads, where the nosing is. */
 export const NOSING: ParamDef = { key: 'nosing', label: 'Nosing', type: 'number', default: 0, unit: 'length' }
 
+/** The most a nosing reaches, of the depth of a tread: past it, a riser would stand nearer the back of its tread than its edge. */
+export const MOST_NOSING = 0.5
+
 /** Whether a stair is drawn as it always was: solid, with no nosing. */
 export const plainStair = (props: Record<string, any>) => (props.structure ?? 'Solid') === 'Solid' && !(Number(props.nosing) > 0)
 
@@ -190,7 +193,7 @@ function flightParts(flight: Flight, build: Build): Part[] {
   const { run, n, base, width, landing } = flight
   const r = build.rise
   const t = run.going
-  const nu = clamp(build.nosing / t, 0, 0.5)
+  const nu = clamp(build.nosing / t, 0, MOST_NOSING)
   const cos = t / Math.hypot(t, r)
   const top = (k: number) => base + (k + 1) * r
   const arrival = top(n)
@@ -373,6 +376,44 @@ export interface Stair {
   flights: Flight[]
   build: Build
   column?: { radius: number; height: number }
+  /** How high its last riser goes, from its last tread, over the stair's foot (`riserTo`). */
+  riser?: number
+}
+
+/** How thick a last riser is, along the flight, in mm: taken out of the back of the last tread. */
+const RISER = 20
+
+/**
+ * How high the last riser of a stair goes, over its foot: the last rise is onto the floor it comes
+ * up to, whose slab closes it when it is as thick as that rise. Higher, the rise left a gap under
+ * the slab, through which one saw (the owner's drawing, December 2026): a stair with risers has its
+ * last up to the slab's underside. Undefined where there is none to draw, or no floor is known.
+ */
+export function riserTo(props: Record<string, any>, rise: number): number | undefined {
+  const slab = props.arrivalSlab
+  if (typeof slab !== 'number' || open(props.structure) || rise - slab <= 1) return undefined
+  return atLeast(1, props.height) - Math.max(0, slab)
+}
+
+/** The last riser of a stair (`riserTo`): across the back of its last tread, up from it. */
+function riserPart({ flights, build, riser }: Stair): Part | null {
+  const { run, n, base, width } = flights[flights.length - 1]
+  const from = base + n * build.rise
+  if (riser === undefined || riser - from <= 1) return null
+  return { run, profile: rect(n - Math.min(0.5, RISER / run.going), n, from, riser), v: [0, width] }
+}
+
+/** The last riser of a stair as a solid on the plan, its heights over the stair's foot; null for none. */
+export function lastRiser(stair: Stair): { outline: Vec2[]; bottom: number; top: number } | null {
+  const part = riserPart(stair)
+  if (!part) return null
+  const [[u0, bottom], [u1], [, top]] = part.profile
+  return { outline: around(part.run, u0, u1, part.v[0], part.v[1], segmentsOf(part.run, u1 - u0)), bottom, top }
+}
+
+function partsOf(stair: Stair): Part[] {
+  const riser = riserPart(stair)
+  return [...stair.flights.flatMap((flight) => flightParts(flight, stair.build)), ...(riser ? [riser] : [])]
 }
 
 /** A spiral's column, standing from the stair's foot. */
@@ -384,7 +425,7 @@ function columnSlab(column: Stair['column']): Slab | null {
 
 /** The solids of a stair, its foot `foot` from the floor it is drawn on: its parts cut only where their profiles bend. */
 export function stairStructureSolids(stair: Stair, foot: number): KindSolid[] {
-  const parts = stair.flights.flatMap((flight) => flightParts(flight, stair.build))
+  const parts = partsOf(stair)
   const slabs = parts.flatMap((part) => pieces(part.profile, []).flatMap((piece) => slabsOf(part.run, part.v, piece)))
   const column = columnSlab(stair.column)
   return [...slabs, ...(column ? [column] : [])].map((s): KindSolid => ({ outline: s.ring0, bottom: foot + s.z0, top: foot + s.z1, ...(s.ring1 === s.ring0 ? {} : { upper: s.ring1 }) }))
@@ -392,7 +433,7 @@ export function stairStructureSolids(stair: Stair, foot: number): KindSolid[] {
 
 /** A stair seen in an elevation or a section (`elementsView`). */
 export function stairStructureView(stair: Stair, foot: number, view: 'front' | 'back' | 'side', cut?: ViewCut): Primitive[] {
-  const elements = stair.flights.flatMap((flight) => flightParts(flight, stair.build)).flatMap(elementsOf)
+  const elements = partsOf(stair).flatMap(elementsOf)
   const column = columnSlab(stair.column)
   if (column) elements.push({ slabs: [column], edges: [], outlined: true })
   return elementsView(elements, foot, view, cut)

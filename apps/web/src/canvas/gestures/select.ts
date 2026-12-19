@@ -82,7 +82,7 @@ import { usePrefs } from '../../prefs'
 import { commit, preview, select, selectCorner, selectInView, useStore, cancel } from '../../store'
 import { gridStep, visibleArea } from '../../view'
 import { formatLength, formatNumber } from '../../units'
-import { heldAxis, heldBySteps, heldNearest, lineEnd, snap, squareFrom, type Target } from '../aim'
+import { heldAxis, heldBySteps, heldNearest, lineEnd, outlineCorners, snap, squareFrom, type Target } from '../aim'
 import { edgeGripAt } from './edge'
 import { ALIGN_REACH, MOUNT_REACH, SNAP_REACH, TOUCH_REACH, type ElevationEdges, type GestureOf } from '../gesture'
 import { clearanceAt, cornerAt, dimensionEndAt, dimensionEndLine, endAt, faceAt, stretchEdgeAt, flipAt, looseEndAt, frameCornerAt, frameCursor, frameGripAt, framingAt, gripAt, gripBox, handleAt, inViewGripAt, inViewSplitAt, lineUp, pointedAt, slabUnder, throughMosaic, titleAt, viewEdgeAt, viewKnobAt, viewLineHandleAt } from '../picking'
@@ -487,17 +487,19 @@ export const handleMove: Move<'handle'> = (c, g, e, _at, world, out) => {
   const curvedDivider = g.node.type === 'divider' && !!g.node.through?.length
   const ends = 'a' in g.node && 'b' in g.node && g.index < 2 && !curvedDivider ? { moved: g.index === 0 ? g.node.a : g.node.b, fixed: g.index === 0 ? g.node.b : g.node.a } : null
   const node = g.node
+  // Of an outline with straight sides, its corners (a slab's, a floor opening's, as a polyline's).
+  const outline = node.type === 'slab' || (node.type === 'polyline' && !node.smooth) ? node : null
   const beside = ends
     ? { moved: ends.moved, fixed: [ends.fixed] }
-    : node.type === 'polyline' && !node.smooth && node.points[g.index]
-      ? { moved: node.points[g.index], fixed: neighbours(node.points, g.index, !!node.closed) }
+    : outline && outline.points[g.index]
+      ? { moved: outline.points[g.index], fixed: neighbours(outline.points, g.index, outline.type === 'slab' || !!outline.closed) }
       : null
   // Shift holds the point to the line it already lies on, or to a level, upright or 45° line
   // through a point beside it, whichever the pointer is nearer: that line is shown running across the view.
   const own = (beside?.fixed ?? []).filter((q) => dist(beside!.moved, q) > 1e-6).map((q) => ({ at: q, angle: Math.atan2(beside!.moved.y - q.y, beside!.moved.x - q.x) }))
   const held = e.shiftKey && beside && beside.fixed.length > 0 ? heldNearest(c, world, [...own, ...beside.fixed.flatMap(squareFrom)], [g.node.id]) : null
   // The point also snaps onto the way it already goes from there, shown dashed, to make a line longer or shorter only.
-  const carriedOn = ['line', 'wall', 'divider', 'gridline', 'polyline'].includes(g.node.type) ? own.map(({ at }) => ({ from: at, dir: norm(sub(beside!.moved, at)) })) : []
+  const carriedOn = ['line', 'wall', 'divider', 'gridline', 'polyline', 'slab'].includes(g.node.type) ? own.map(({ at }) => ({ from: at, dir: norm(sub(beside!.moved, at)) })) : []
   // The points beside it are where a perpendicular onto another line would be dropped from.
   // Held level or upright by an arrow key, the point stays on that line through where it was,
   // and may be brought level with something pointed at elsewhere.
@@ -519,7 +521,7 @@ export const handleMove: Move<'handle'> = (c, g, e, _at, world, out) => {
         ? lineEnd(c, world, e, [g.node.id], was)
         : held
           ? held.target
-          : snap(c, world, { altKey: e.altKey, shiftKey: false }, [g.node.id], beside?.fixed, carriedOn)
+          : snap(c, world, { altKey: e.altKey, shiftKey: false }, [g.node.id], beside?.fixed, carriedOn, outline ? outlineCorners(c, outline, g.index) : [])
   if (stepped && other) out.guide = { at: other, angle: stepped.angle }
   else if (was && lock) out.guide = { at: was, angle: lock === 'x' ? 0 : Math.PI / 2 }
   else if (held) out.guide = held.line
@@ -699,7 +701,7 @@ export const resizeMove: Move<'resize'> = (c, g, e, _at, world, out) => {
   const patch = resizePatch(g.node, g.grip, target.p, keep, registry, s.base ?? s.doc)
   if (patch) {
     out.previewed = preview([{ op: 'update_node', id: g.node.id, patch }])
-    // The box as it now is, rounded as the object rounds it (a stair to whole steps).
+    // The box as it now is, rounded as the object rounds it (a stair to whole millimetres).
     const size = resizeFrame({ ...g.node, ...patch } as Node, registry, s.base ?? s.doc)
     if (size) out.status = `${formatLength(size.width)} × ${formatLength(size.height)}`
   }

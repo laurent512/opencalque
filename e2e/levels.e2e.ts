@@ -889,6 +889,8 @@ test('a viewpoint is seen in the 3D from its bar, the 3D standing where it stand
 })
 
 test('a page and its levels are changed from their menu, and listed with a picture of their own', async ({ page }) => {
+  // Many steps, run beside the 3D ones, which take the processor: 2 s alone, over 30 among them.
+  test.slow()
   await recordSaves(page)
   await startWith(page)
   await openEditor(page)
@@ -1205,6 +1207,249 @@ test('the height of a stair follows its levels until one is typed, and follows t
   await page.locator('[data-panel="properties"]').getByRole('button', { name: 'Follow it again' }).click()
   await expect(height).toHaveAttribute('placeholder', '2900')
   expect((await saved(page)).nodes.stair.props).toEqual({})
+})
+
+test('a stair names its number of steps and says when they are not comfortable to climb', async ({ page }) => {
+  const d = building()
+  const [ground, first] = d.levels(2, { slab: 200 })
+  for (const parent of [ground, first]) d.box(0, 0, 8000, 6000, { parent })
+  d.node('parametric', { id: 'stair', parent: ground, kind: 'arch.stair', x: 4000, y: 4800, props: { steps: 9 } })
+  await recordSaves(page)
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', d.json())
+  await page.locator('.rail-tab[title="Pages"]').click()
+  await levelRows(page).filter({ hasText: 'Level 0' }).click()
+  await objectRows(page).filter({ hasText: 'Stair, straight' }).click()
+  const properties = page.locator('[data-panel="properties"]')
+  const field = (name: string) => properties.getByRole('textbox', { name, exact: true })
+  // No W nor D, which said nothing of steps.
+  await expect(properties.locator('.field-pair-name', { hasText: /W|D/ })).toHaveCount(0)
+  await expect(field('Width')).toHaveValue('900')
+  await expect(field('Number')).toHaveValue('10')
+  // 2900 from floor to floor, in ten steps, the last the floor above.
+  const sum = properties.locator('.section-aside')
+  const warning = properties.locator('.field-warning')
+  await expect(sum).toHaveText('290 mm high')
+  // Too high to climb with ease: marked, with how many it would take.
+  await warning.hover()
+  await expect(page.locator('.tip-card', { hasText: 'Each step is 290 mm high, which is not comfortable to climb. We advise 17 steps, 171 mm high.' })).toBeVisible()
+  await page.mouse.move(5, 5)
+  await expect(field('Step height')).toHaveCount(0)
+  await field('Number').fill('16')
+  await field('Number').press('Enter')
+  await expect(sum).toHaveText('181 mm high')
+  await expect(warning).toHaveCount(0)
+  // How many steps it has and their depth, as long as it was: its height still follows its levels.
+  expect((await saved(page)).nodes.stair.props).toEqual({ steps: 15, tread: 162 })
+  await field('Number').fill('20')
+  await field('Number').press('Enter')
+  await expect(sum).toHaveText('145 mm high')
+  await expect(warning).toHaveCount(1)
+})
+
+test('the sizes of a stair are laid out as what ties them, and a field says which others it changes', async ({ page }) => {
+  const d = building()
+  const [ground, first] = d.levels(2, { slab: 200 })
+  for (const parent of [ground, first]) d.box(0, 0, 8000, 6000, { parent })
+  d.node('parametric', { id: 'stair', parent: ground, kind: 'arch.stair', x: 4000, y: 4800, props: {} })
+  await recordSaves(page)
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', d.json())
+  await page.locator('.rail-tab[title="Pages"]').click()
+  await levelRows(page).filter({ hasText: 'Level 0' }).click()
+  await objectRows(page).filter({ hasText: 'Stair, straight' }).click()
+  const properties = page.locator('[data-panel="properties"]')
+  const field = (name: string) => properties.getByRole('textbox', { name, exact: true })
+  const row = (name: string) => properties.locator('.linked-row', { has: page.getByText(name, { exact: true }) })
+  const said = page.getByRole('status')
+  await expect(properties.locator('.section-fold')).toContainText(['Selection', 'Geometry', 'Steps', 'Construction', 'On the plan', 'Appearance'])
+  // What is decided of it, its own sizes; then its steps, which share them, and how high that makes each.
+  const under = (title: string) => properties.locator('.section', { has: page.getByRole('button', { name: title, exact: true }) }).locator('.linked-row .field > span:first-child')
+  await expect(under('Geometry')).toHaveText(['Width', 'Length', 'Height'])
+  await expect(under('Steps')).toHaveText(['Number', 'Depth'])
+  const high = properties.locator('.section-aside')
+  await expect(high).toHaveText('223 mm high')
+  await expect(field('Length')).toHaveValue('3240')
+
+  // Typed in, it says what it will change, beside the panel, without moving a row of it.
+  const at = await field('Width').boundingBox()
+  await field('Number').click()
+  await expect(properties.locator('.linked-row.will-change')).toHaveCount(1)
+  await expect(said.filter({ hasText: 'Changes the step height and the tread depth. The height and the length stay.' })).toBeVisible()
+  expect(await field('Width').boundingBox()).toEqual(at)
+  // From it to another, what that one changes.
+  await field('Length').click()
+  await expect(properties.locator('.linked-row.will-change')).toHaveCount(1)
+  await expect(row('Depth')).toHaveClass(/will-change/)
+  await expect(said.filter({ hasText: 'Changes the tread depth. The number of steps and the height stay.' })).toBeVisible()
+
+  // A length typed: deeper treads, lit a moment, and the climb as it was.
+  await field('Length').fill('3600')
+  await field('Length').press('Enter')
+  await expect(row('Depth')).toHaveClass(/changed/)
+  await expect(row('Length')).not.toHaveClass(/changed/)
+  await expect(field('Depth')).toHaveValue('300')
+  await expect(field('Number')).toHaveValue('13')
+  await expect(properties.locator('.linked-row.will-change')).toHaveCount(0)
+  await expect(properties.locator('.linked-row.changed')).toHaveCount(0)
+  expect((await saved(page)).nodes.stair.props).toEqual({ tread: 300 })
+  // One more step: lower and shallower, the stair as long as it was.
+  await field('Number').fill('14')
+  await field('Number').press('Enter')
+  await expect(field('Length')).toHaveValue('3600')
+  await expect(field('Depth')).toHaveValue('277')
+  await expect(high).toHaveText('207 mm high')
+
+  // Its nosing is a share of a step, from nothing to half, as it is drawn: more is kept to that, typed twice too.
+  for (const [typed, kept] of [['30', '30'], ['80', '50'], ['60', '50'], ['-20', '0'], ['80', '50']]) {
+    await field('Nosing').fill(typed)
+    await field('Nosing').press('Enter')
+    await expect(field('Nosing')).toHaveValue(kept)
+  }
+  // Shallower steps are more of them, in the same length; its nosing is the same share of them.
+  await field('Depth').click()
+  await expect(said.filter({ hasText: 'Sets the number of steps, to the nearest whole one, and so the step height. The height and the length stay.' })).toBeVisible()
+  await field('Depth').fill('200')
+  await field('Depth').press('Enter')
+  await expect(field('Number')).toHaveValue('19')
+  await expect(field('Length')).toHaveValue('3600')
+  // As near as whole steps come, which may be what it was.
+  await field('Depth').fill('203')
+  await field('Depth').press('Enter')
+  await expect(field('Depth')).toHaveValue('200')
+  await expect(field('Nosing')).toHaveValue('50')
+  expect((await saved(page)).nodes.stair.props).toMatchObject({ tread: 200, nosing: 100 })
+})
+
+test('a number is dragged on while the mark beside it comes and goes, or while it stops following its level; the mark has its card alone', async ({ page }) => {
+  const d = building()
+  const [ground, first] = d.levels(2, { slab: 200 })
+  for (const parent of [ground, first]) d.box(0, 0, 8000, 6000, { parent })
+  d.node('parametric', { id: 'stair', parent: ground, kind: 'arch.stair', x: 4000, y: 4800, props: {} })
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', d.json())
+  await page.locator('.rail-tab[title="Pages"]').click()
+  await levelRows(page).filter({ hasText: 'Level 0' }).click()
+  await objectRows(page).filter({ hasText: 'Stair, straight' }).click()
+  const properties = page.locator('[data-panel="properties"]')
+  const field = (name: string) => properties.getByRole('textbox', { name, exact: true })
+  const warning = properties.locator('.field-warning')
+  // On the row of its field, after it.
+  const [mark, number] = [(await warning.boundingBox())!, (await field('Number').boundingBox())!]
+  expect(Math.abs(mark.y + mark.height / 2 - number.y - number.height / 2)).toBeLessThan(2)
+  expect(mark.x).toBeGreaterThanOrEqual(number.x + number.width)
+  // Both cards at once: what the field changes, and what is wrong with it.
+  await field('Number').click()
+  const said = page.getByRole('status').filter({ hasText: 'Changes the step height' })
+  await expect(said).toBeVisible()
+  await warning.hover()
+  await expect(page.locator('.tip-card', { hasText: 'not comfortable to climb' })).toBeVisible()
+  await expect(said).toHaveCount(0)
+  await expect(page.locator('.tip-card:visible')).toHaveCount(1)
+  await page.mouse.move(5, 5)
+  await expect(said).toBeVisible()
+  // Not with Escape, which lets go of the stair too once no card is left for it to close.
+  await field('Number').blur()
+
+  const box = (await field('Number').boundingBox())!
+  const [x, y] = [box.x + 20, box.y + box.height / 2]
+  await page.mouse.move(x, y)
+  await page.keyboard.down('Alt')
+  await page.mouse.down()
+  for (const [by, steps, marks] of [[2, '15', 1], [4, '17', 0], [8, '21', 1], [5, '18', 0], [1, '14', 1], [4, '17', 0]] as const) {
+    await page.mouse.move(x + by, y)
+    await expect(field('Number')).toHaveValue(steps)
+    await expect(warning).toHaveCount(marks)
+  }
+  await page.mouse.up()
+  // Its height, which followed its levels until now.
+  const high = properties.locator('.linked-row', { has: page.getByText('Height', { exact: true }) }).locator('input')
+  const at = (await high.boundingBox())!
+  await page.mouse.move(at.x + 20, at.y + at.height / 2)
+  await page.mouse.down()
+  for (const [by, height] of [[10, '3000'], [20, '3100'], [30, '3200']] as const) {
+    await page.mouse.move(at.x + 20 + by, at.y + at.height / 2)
+    await expect(high).toHaveValue(height)
+  }
+  await page.mouse.up()
+  await page.keyboard.up('Alt')
+})
+
+test('an L-shaped stair given steps one after another, then its own number again, is as it was', async ({ page }) => {
+  const d = building()
+  const [ground, first] = d.levels(2, { slab: 200 })
+  for (const parent of [ground, first]) d.box(0, 0, 9000, 8000, { parent })
+  d.node('parametric', { id: 'stair', parent: ground, kind: 'arch.stair.l', x: 2000, y: 6000, props: { before: 2 } })
+  await recordSaves(page)
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', d.json())
+  await page.locator('.rail-tab[title="Pages"]').click()
+  await levelRows(page).filter({ hasText: 'Level 0' }).click()
+  await objectRows(page).filter({ hasText: 'Stair, L-shaped' }).click()
+  const properties = page.locator('[data-panel="properties"]')
+  const field = (name: string) => properties.getByRole('textbox', { name, exact: true })
+  await expect(field('Number')).toHaveValue('16')
+  const type = async (n: number) => {
+    await field('Number').fill(String(n))
+    await field('Number').press('Enter')
+    await expect(field('Number')).toHaveValue(String(n))
+  }
+  for (const n of [17, 18, 19, 20, 21, 22, 23, 24]) await type(n)
+  // A seventh of its treads before the turn, as it had.
+  await expect(field('Before turn')).toHaveValue('3')
+  for (const n of [23, 22, 21, 20, 19, 18, 17, 16]) await type(n)
+  await expect(field('Before turn')).toHaveValue('2')
+  await expect(field('Depth')).toHaveValue('270')
+  // So is it after its depth is set in between, which sets its steps too.
+  await type(24)
+  await field('Depth').fill('200')
+  await field('Depth').press('Enter')
+  await type(16)
+  expect((await saved(page)).nodes.stair.props).toEqual({ steps: 14, before: 2, tread: 270 })
+})
+
+test('what the sizes of a stair measure is drawn beside its properties, on an example of four steps', async ({ page }) => {
+  const d = building()
+  const [ground, first] = d.levels(2, { slab: 200 })
+  for (const parent of [ground, first]) d.box(0, 0, 8000, 6000, { parent })
+  d.node('parametric', { id: 'straight', parent: ground, kind: 'arch.stair', x: 2000, y: 4800, props: { steps: 9, nosing: 20 } })
+  d.node('parametric', { id: 'l', parent: ground, kind: 'arch.stair.l', x: 4000, y: 4800, props: { steps: 14 } })
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', d.json())
+  await page.locator('.rail-tab[title="Pages"]').click()
+  await levelRows(page).filter({ hasText: 'Level 0' }).click()
+  const properties = page.locator('[data-panel="properties"]')
+  const about = properties.getByRole('button', { name: 'What the sizes of a stair measure' })
+  const card = page.locator('.tip-card.tip-wide')
+  await objectRows(page).filter({ hasText: 'Stair, straight' }).click()
+  await about.hover()
+  for (const said of ['Step 1', 'Step 4', 'Step height', 'Tread depth', 'Nosing', 'Width', 'Length', 'Upper floor']) await expect(card.getByText(said, { exact: true })).toBeVisible()
+  await expect(card).toContainText('Each thick line is a step, one rise to climb: there are 4 here, the last up to the upper floor.')
+  await expect(card).toContainText('Height = number of steps × step height')
+  // What it is on the stair selected is in its fields, and not here.
+  await expect(card).not.toContainText('mm')
+  // Beside the panel, not over the fields it is about.
+  const [over, panel] = [await card.boundingBox(), await properties.boundingBox()]
+  expect(over!.x + over!.width).toBeLessThanOrEqual(panel!.x)
+  // One that turns counts its landing too.
+  await objectRows(page).filter({ hasText: 'Stair, L-shaped' }).click()
+  await expect(card).toHaveCount(0)
+  await about.hover()
+  await expect(card.getByText('Steps before turn', { exact: true })).toBeVisible()
+  await expect(card).toContainText('the one onto the landing counted')
+  // How it is drawn on the plan is apart from what it measures.
+  const plan = properties.locator('.section').filter({ has: page.getByRole('button', { name: 'On the plan', exact: true }) })
+  await expect(plan.locator('.field')).toHaveCount(2)
+  await expect(plan).toContainText('Number the steps')
+  await expect(plan).toContainText('Break line after step')
+  // Nothing of the kind for a wall.
+  await objectRows(page).filter({ hasText: 'Wall' }).first().click()
+  await expect(about).toHaveCount(0)
 })
 
 test('the 3D goes from one level to the next without drawing the building where it is not, while it is raised again', async ({ page }) => {

@@ -1,8 +1,8 @@
-import { leavesOf, levelCeiling, pageOf, rootOf, storeyClimb } from '../document'
+import { arrivalSlab, leavesOf, levelCeiling, pageOf, rootOf, storeyClimb } from '../document'
 import { add, applyTransform, inverseTransform, perp, scale, sub, unionBounds, type Bounds, type Vec2 } from '../geometry'
 import { primitiveBounds } from '../primitives'
 import { alignCandidates, alignMove, type AlignCandidate, type Alignable, type SkipCandidate } from '../snap'
-import type { Mount, Registry } from '../registry'
+import type { Mount, ParametricKind, Registry } from '../registry'
 import type { Document, Node, NodeOf } from '../schema'
 import { courseOf, cross, distToBody, dot, middleAcross, tidy, wallContains, wallSides, type Wall } from './course'
 import { wallEndsOf } from './joints'
@@ -86,6 +86,26 @@ export function planWallHeight(doc: Document, id: string | null): number {
   return (page?.type === 'page' ? page.wallHeight : undefined) ?? DEFAULT_WALL_HEIGHT
 }
 
+/** How high what `climbs` goes from its floor to the other, in mm, less what it is raised by going up, or more going down; null on no level. */
+function climbOf(doc: Document, node: NodeOf<'parametric'>, registry: Registry, kind: ParametricKind): number | null {
+  const way = kind.climbs!(registry.resolveProps(kind, node.props))
+  const climb = storeyClimb(doc, node.parent, way)
+  const raised = heightAboveFloor(node, registry) ?? 0
+  return climb === null ? null : Math.max(1, tidy(way === 'down' ? climb + raised : climb - raised))
+}
+
+/**
+ * How thick the slab is, in mm, of the floor that what `climbs` (a stair) comes up to: null for one
+ * given a height that stops short of that floor, or goes past it, and where no floor is.
+ */
+export function slabArrivedAt(doc: Document, node: Node, registry: Registry): number | null {
+  const kind = node.type === 'parametric' ? registry.parametric.get(node.kind) : undefined
+  if (node.type !== 'parametric' || !kind?.climbs) return null
+  const props = registry.resolveProps(kind, node.props)
+  if (node.props.height !== undefined && Math.abs(Number(props.height) - (climbOf(doc, node, registry, kind) ?? Infinity)) > 1) return null
+  return arrivalSlab(doc, node.parent, kind.climbs(props))
+}
+
 /**
  * How tall an object is where it stands when its kind works it out (`heightIn`: a wall cabinet up
  * to the ceiling, a tall unit of sections), given how high the top of the wall it is against is
@@ -98,12 +118,7 @@ export function heightInPlace(doc: Document, node: Node, registry: Registry): nu
   const kind = node.type === 'parametric' ? registry.parametric.get(node.kind) : undefined
   if (node.type !== 'parametric' || !kind) return null
   // What climbs from floor to floor, given no height of its own: less, or more, what it is raised by.
-  if (kind.climbs && node.props.height === undefined) {
-    const way = kind.climbs(registry.resolveProps(kind, node.props))
-    const climb = storeyClimb(doc, node.parent, way)
-    const raised = heightAboveFloor(node, registry) ?? 0
-    return climb === null ? null : Math.max(1, tidy(way === 'down' ? climb + raised : climb - raised))
-  }
+  if (kind.climbs && node.props.height === undefined) return climbOf(doc, node, registry, kind)
   if (!kind.heightIn) return null
   const on = mountedOn(doc, node, registry)
   const level = rootOf(doc, node.parent)
@@ -119,7 +134,8 @@ export function heightInPlace(doc: Document, node: Node, registry: Registry): nu
 
 /**
  * The parameters of a parametric object as it is drawn where it stands: its own, its kind's
- * defaults filled in, and its `height` as its kind works it out there, when it does (`heightInPlace`).
+ * defaults filled in, and its `height` as its kind works it out there, when it does (`heightInPlace`);
+ * for a stair that comes up to a floor, how thick that floor's slab is too (`arrivalSlab`).
  * What draws an object in its place (an elevation, a view in 3D) reads these.
  */
 export function propsInPlace(doc: Document, node: NodeOf<'parametric'>, registry: Registry): Record<string, any> {
@@ -127,7 +143,8 @@ export function propsInPlace(doc: Document, node: NodeOf<'parametric'>, registry
   if (!kind) return node.props
   const props = registry.resolveProps(kind, node.props)
   const tall = heightInPlace(doc, node, registry)
-  return tall === null ? props : { ...props, height: tall }
+  const slab = slabArrivedAt(doc, node, registry)
+  return { ...props, ...(tall === null ? {} : { height: tall }), ...(slab === null ? {} : { arrivalSlab: slab }) }
 }
 
 /** The middle of its back, the way its own X runs and the way it stands out, in the drawing. */

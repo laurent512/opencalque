@@ -7,7 +7,8 @@ import { createPortal } from 'react-dom'
  * from). It comes up a moment after the pointer rests on what it is about, or as that is reached
  * with the keyboard, and stays while the pointer is on either, so that what it holds can be
  * clicked; it goes a moment after the pointer leaves both, on Escape, or once what it holds is used.
- * Placed under what it is about, or over it where there is no room under, inside the window.
+ * Placed under what it is about, or over it where there is no room under, inside the window; or
+ * beside the panel that holds it (`beside`), for a large one about the fields there.
  */
 
 /** How long the pointer rests before it comes up, and how long after it leaves it goes, in ms. */
@@ -16,8 +17,12 @@ const HIDE_AFTER = 150
 /** How far from what it is about, and from the edges of the window, in pixels. */
 const GAP = 6
 
-/** `typed`: about a field typed in, so it comes up only for the pointer, and goes once the field is pressed. */
-export function Tip({ tip, children, className, typed }: { tip: (close: () => void) => ReactNode; children: ReactNode; className?: string; typed?: boolean }) {
+/**
+ * `typed`: about a field typed in, so it comes up only for the pointer, and goes once the field is
+ * pressed. `beside`: as wide as what it holds, next to the panel rather than over it, where there is
+ * room, so that the fields it is about are read with it.
+ */
+export function Tip({ tip, children, className, typed, beside }: { tip: (close: () => void) => ReactNode; children: ReactNode; className?: string; typed?: boolean; beside?: boolean }) {
   const anchor = useRef<HTMLSpanElement>(null)
   const card = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
@@ -55,6 +60,11 @@ export function Tip({ tip, children, className, typed }: { tip: (close: () => vo
     if (!open || !anchor.current || !card.current) return
     const box = anchor.current.getBoundingClientRect()
     const { width, height } = card.current.getBoundingClientRect()
+    const panel = beside ? anchor.current.closest('[data-panel]')?.getBoundingClientRect() : undefined
+    if (panel) {
+      const next = [panel.left - GAP - width, panel.right + GAP].find((x) => x >= GAP && x + width <= window.innerWidth - GAP)
+      if (next !== undefined) return setAt({ left: next, top: Math.max(GAP, Math.min(window.innerHeight - height - GAP, box.top)) })
+    }
     const left = Math.max(GAP, Math.min(window.innerWidth - width - GAP, box.right - width))
     const under = box.bottom + GAP
     const top = under + height <= window.innerHeight - GAP ? under : Math.max(GAP, box.top - GAP - height)
@@ -65,7 +75,7 @@ export function Tip({ tip, children, className, typed }: { tip: (close: () => vo
       {children}
       {open &&
         createPortal(
-          <div ref={card} className="tip-card" role="tooltip" style={at ? { left: at.left, top: at.top } : { left: -9999, top: -9999 }} onPointerEnter={() => window.clearTimeout(timer.current)} onPointerLeave={hide}>
+          <div ref={card} className={`tip-card${beside ? ' tip-wide' : ''}`} role="tooltip" style={at ? { left: at.left, top: at.top } : { left: -9999, top: -9999 }} onPointerEnter={() => window.clearTimeout(timer.current)} onPointerLeave={hide}>
             {tip(close)}
           </div>,
           document.body,

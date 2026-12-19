@@ -1167,31 +1167,36 @@ test('stretches a window placed on a wall by either of its ends, the other stayi
   await expect(field('X')).toHaveValue('1000')
 })
 
-test('makes a stair longer by its top in whole steps, and wider by its side', async ({ page }) => {
+test('makes a stair longer by its top, its treads deeper and its steps as many, and wider by its side', async ({ page }) => {
   await startWith(page)
   await openEditor(page)
   await page.getByTitle('Object library: stairs, furniture and every other object').click()
   await page.locator('.warehouse-card', { has: page.locator('strong', { hasText: /^Stair, straight$/ }) }).click()
   const box = (await canvas(page).boundingBox())!
-  // At the first zoom (0.1 px/mm, the origin at 320, 220): its foot at (1800, 3800) mm, 900 wide and 12 steps of 270 up,
+  // At the first zoom (0.1 px/mm, the origin at 320, 220): its foot at (1800, 3800) mm, 900 wide and 12 treads of 270 up (13 steps, the last the floor above),
   // so on screen from x 500 to 590 and from y 276 to 600. It is held by its middle as it is placed.
   await page.mouse.click(box.x + 545, box.y + 438)
   await page.keyboard.press('Escape')
   await objectRows(page).filter({ hasText: 'Stair, straight' }).click()
   const field = (name: string) => page.locator('.field', { has: page.locator(`span:text-is("${name}")`) }).locator('input')
-  await expect(field('Steps')).toHaveValue('12')
+  await expect(field('Number')).toHaveValue('13')
   const drag = async (from: [number, number], to: [number, number]) => {
     await page.mouse.move(box.x + from[0], box.y + from[1])
     await page.mouse.down()
     await page.mouse.move(box.x + to[0], box.y + to[1], { steps: 4 })
     await page.mouse.up()
   }
-  // Its top, up by a little over two treads: two more steps, its foot where it was.
-  await drag([545, 276], [545, 220])
-  await expect(field('Steps')).toHaveValue('14')
+  // Its top, up by 560 mm, to the grid: as many steps, each as high, their depth and its length following, its foot where it was.
+  const stepHeight = page.locator('.section-aside')
+  const rise = await stepHeight.innerText()
+  await drag([545, 276], [545, 216])
+  await expect(field('Number')).toHaveValue('13')
+  await expect(stepHeight).toHaveText(rise)
+  await expect(field('Depth')).toHaveValue('317')
+  await expect(field('Length')).toHaveValue('3800')
   await expect(field('Y')).toHaveValue('3800')
-  // Its right side (whose middle is now at y = 411), 300 mm out.
-  await drag([590, 411], [620, 411])
+  // Its right side (whose middle is now at y = 408), 300 mm out.
+  await drag([590, 408], [620, 408])
   await expect(field('Width')).toHaveValue('1200')
   await expect(field('X')).toHaveValue('1800')
 })
@@ -1689,11 +1694,11 @@ test('vectorizes a stair into a group of its shapes from the right-click menu', 
   await page.keyboard.press('Escape')
   await objectRows(page).filter({ hasText: 'Stair, straight' }).click()
   const field = (name: string) => page.locator('.field', { has: page.locator(`span:text-is("${name}")`) })
-  await expect(field('Steps')).toHaveCount(1)
+  await expect(field('Number')).toHaveCount(1)
   await page.mouse.click(box.x + 545, box.y + 450, { button: 'right' })
   await page.getByRole('menuitem', { name: 'Vectorize' }).click()
   // A group where the stair was, named after it: its shapes to edit, no steps to set.
-  await expect(field('Steps')).toHaveCount(0)
+  await expect(field('Number')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Ungroup' })).toBeVisible()
   await expect(objectRows(page).filter({ hasText: 'Stair, straight' })).toHaveCount(1)
 })

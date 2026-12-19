@@ -84,11 +84,15 @@ export function variantsOf(nodes: NodeOf<'parametric'>[], registry: Registry): V
   const variants = [...found.values()]
   for (const variant of variants) {
     const others = variants.filter((other) => other.kind === variant.kind)
-    const params = registry.parametric.get(variant.kind)?.params ?? []
+    const kind = registry.parametric.get(variant.kind)
+    const params = kind?.params ?? []
     variant.detail = params
       .filter((param) => new Set(others.map((other) => stable(other.props[param.key]))).size > 1)
       .flatMap((param): VariantDetail[] => {
-        const value = variant.props[param.key]
+        // As editors show it: a stair's steps as they are counted, not as they are kept.
+        const worked = kind?.worked?.find((one) => one.instead && one.after === param.key)
+        const shown = worked?.get(variant.props) ?? variant.props[param.key]
+        const value = worked?.unit === 'percent' ? `${shown} %` : shown
         if (param.type === 'list' && Array.isArray(value)) {
           // Each row by its first choice, a section by what it is: "Drawers / Oven / Doors".
           const choice = param.items?.find((item) => item.options)

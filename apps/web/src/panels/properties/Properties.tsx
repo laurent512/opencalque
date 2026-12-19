@@ -27,6 +27,7 @@ import { ViewCamera, ViewDescription, ViewPicture } from './viewpoint'
 import { SiteFields, SunMoment } from './sun'
 import { LevelSettings } from './building'
 import { Select } from '../../Select'
+import { StairMeasuresTip } from './stairMeasures'
 
 /* The Properties panel: what is selected, or the tool in use when nothing is. */
 
@@ -385,10 +386,11 @@ function Selection({ nodes }: { nodes: Node[] }) {
   // A view picked by one of its parts opens on that part: its camera or its line of view, or its representation.
   const part = useStore((s) => s.viewPart)
   const focused = single && part !== null && (node.type === 'camera' || node.type === 'elevation') ? { keep: [t('Selection'), t(part === 'view' ? REPRESENTATION : node.type === 'camera' ? CAMERA : VIEW_SEES)], release: () => useStore.setState({ viewPart: null }) } : null
+  const stair = single && node.type === 'parametric' && node.kind.startsWith('arch.stair') ? registry.parametric.get(node.kind) : undefined
   return (
     <FocusedSections.Provider value={focused}>
       {/* Counted only when there is more than one: "Selection (1)" says nothing. */}
-      <Section title={t('Selection')} count={single ? undefined : nodes.length}>
+      <Section title={t('Selection')} count={single ? undefined : nodes.length} action={stair ? <StairMeasuresTip kind={stair} /> : undefined}>
         {/* What it says when it has no name of its own is what it is. Emptied, it goes back to that. */}
         {single && <Field key={node.id} label={t('Name')} lead={<TypeIcon node={node} />} placeholder={labelOf(doc, { ...node, name: undefined })} optional value={node.name ?? ''} onCommit={(name?: string) => update(() => ({ name: name?.trim() || null }))} />}
         {layered && (

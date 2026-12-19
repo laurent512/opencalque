@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { building } from './build'
 import { canvas, choose, drawing, drawingOnScreen, failOnErrors, objectRows, openEditor, pickIn, recordSaves, startWith } from './support'
 
 /*
@@ -382,4 +383,40 @@ test('what is selected is dragged before the corner of a wall beside it, which s
   nodes = await saved()
   expect(Math.abs(nodes.w0.b.x - 6500)).toBeLessThan(30)
   expect(nodes.w1.a).toEqual(nodes.w0.b)
+})
+
+test('a corner of a slab dragged lines up with the others of its outline, and with an opening on the level under it', async ({ page }) => {
+  const d = building()
+  const [ground, first] = d.levels(2, { slab: 200 })
+  const points = (...all: [number, number][]) => all.map(([x, y]) => ({ x, y }))
+  d.node('slab', { id: 'hole', parent: ground, hole: true, points: points([1230, 500], [2230, 500], [2230, 1500], [1230, 1500]) })
+  d.node('slab', { id: 's', parent: first, points: points([0, 0], [6010, 0], [5500, 4000], [0, 4000]) })
+  await startWith(page, { snapToGrid: false })
+  await recordSaves(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', d.json())
+  await page.locator('.rail-tab[title="Pages"]').click()
+  await page.locator('[data-panel="pages"] .row.page-level', { hasText: 'Level 1' }).click()
+  // The drawing opened on the level under it, fitted to what that one holds.
+  await page.keyboard.press('Shift+1')
+  await objectRows(page).filter({ hasText: 'Slab' }).click()
+  const at = await drawingOnScreen(page)
+  const drag = async (from: [number, number], to: [number, number], picture: string) => {
+    await page.mouse.move(...at(...from))
+    await page.mouse.down()
+    await page.mouse.move(...at(...to), { steps: 6 })
+    await canvas(page).screenshot({ path: test.info().outputPath(picture) })
+    await page.mouse.up()
+  }
+  // Nearly under the corner over it: exactly under it.
+  await drag([5500, 4000], [6040, 3300], 'own.png')
+  // Nearly under the side of the stairwell of the level below, drawn faint: exactly under it.
+  await drag([0, 4000], [1260, 2900], 'below.png')
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
+  const saved = JSON.parse(await page.evaluate(() => (window as any).saves[0])).nodes.s.points
+  expect(saved[2].x).toBe(6010)
+  expect(Math.abs(saved[2].y - 3300)).toBeLessThan(30)
+  expect(saved[3].x).toBe(1230)
+  expect(Math.abs(saved[3].y - 2900)).toBeLessThan(30)
 })

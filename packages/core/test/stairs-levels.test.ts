@@ -131,6 +131,52 @@ describe('what a stair goes through', () => {
   })
 })
 
+describe('the last rise of a stair, onto the floor it comes up to', () => {
+  /** The top of a stair over the floor of l0. */
+  const topOf = (doc: Document, id: string) => Math.max(...raisedStoreys(doc, 'l0', registry).flatMap(({ solids }) => solids).filter((s) => s.node === id && !wellWall(doc, s)).map((s) => s.top))
+  // Few steps: each rise higher than the slab. No column, which stands up to the floor.
+  const steep = { steps: 8, before: 3, inner: 0 }
+
+  it('is closed up to the underside of the slab where it is higher than the slab, whatever the stair, up or down', () => {
+    for (const kind of STAIRS)
+      for (const nosing of [0, 30]) {
+        expect(topOf(house(stair('s', 'l0', { ...steep, nosing }, { kind })), 's'), `${kind} up, nosing ${nosing}`).toBeCloseTo(HEIGHT)
+        expect(topOf(house(stair('s', 'l1', { ...steep, nosing, goes: 'Down' }, { kind })), 's'), `${kind} down, nosing ${nosing}`).toBeCloseTo(HEIGHT)
+      }
+  })
+
+  it('is left to the slab where that is as thick, open on a stair of open treads, and where no floor is reached', () => {
+    const tread = (steps: number, height = HEIGHT + SLAB) => (height * steps) / (steps + 1)
+    // Of 16 steps, a rise of 171 behind a slab of 200.
+    expect(topOf(house(stair('s', 'l0', { steps: 16 })), 's')).toBeCloseTo(tread(16))
+    expect(topOf(house(stair('s', 'l0', { steps: 8, structure: 'Cantilevered' })), 's')).toBeCloseTo(tread(8))
+    expect(topOf(house(stair('s', 'l0', { steps: 8, height: 1500 })), 's')).toBeCloseTo(tread(8, 1500))
+    // On the top level, no floor is above.
+    expect(topOf(house(stair('s', 'l1', { steps: 8 })), 's')).toBeCloseTo(HEIGHT + SLAB + tread(8))
+  })
+
+  it('follows the slab, for a stair whose height stays the same', () => {
+    const doc = house(stair('s', 'l0', { steps: 8 }))
+    expect(topOf(doc, 's')).toBeCloseTo(HEIGHT)
+    const thinner = applyOps(doc, [
+      { op: 'update_node', id: 'l0', patch: { height: HEIGHT + 100 } },
+      { op: 'update_node', id: 'l1', patch: { slab: SLAB - 100 } },
+    ])
+    expect(heightOf(thinner, 's')).toBe(heightOf(doc, 's'))
+    expect(topOf(thinner, 's')).toBeCloseTo(HEIGHT + 100)
+  })
+
+  it('is closed in a section too', () => {
+    for (const nosing of [0, 30]) {
+      const doc = applyOps(house(stair('s', 'l0', { steps: 8, nosing })), [{ op: 'add_node', node: { type: 'elevation', id: 'sv', parent: 'l0', a: { x: 200, y: 5000 }, b: { x: 7800, y: 5000 }, depth: 4500, x: 0, y: 20000, dimensions: false } } as unknown as Op])
+      const boxes = elevationPrimitives(doc.nodes.sv as NodeOf<'elevation'>, doc, registry)
+        .map((p) => primitiveBounds(p)!)
+        .filter((b) => b.minX >= 3800 - 1 && b.maxX <= 4700 + 1)
+      expect(Math.min(...boxes.map((b) => b.minY)), `nosing ${nosing}`).toBeCloseTo(20000 - HEIGHT)
+    }
+  })
+})
+
 describe('a section through the opening of a stair', () => {
   const view = (doc: Document): Document =>
     applyOps(doc, [{ op: 'add_node', node: { type: 'elevation', id: 'sv', parent: 'l1', a: { x: -500, y: 3000 }, b: { x: 8500, y: 3000 }, depth: 2000, x: 0, y: 20000, dimensions: false } } as unknown as Op])
@@ -170,5 +216,121 @@ describe('the tag of a stair', () => {
     expect(said(tagged)).toContain('0.90 × 2.90')
     expect(said(applyOps(tagged, [{ op: 'update_node', id: 's', patch: { props: { width: 1200 } } }]))).toContain('1.20 × 2.90')
     expect(said(applyOps(tagged, [{ op: 'update_node', id: 'l0', patch: { height: 3000 } }]))).toContain('0.90 × 3.20')
+  })
+})
+
+describe('the step height of a stair, worked out', () => {
+  const worked = (kind: string, props: Record<string, unknown> = {}) => {
+    const def = registry.parametric.get(kind)!
+    const all = { ...registry.resolveProps(def, props), height: 2900 }
+    const step = def.worked!.find((one) => one.key === 'rise')!
+    const count = def.worked!.find((one) => one.key === 'count')!
+    return { step, count, all, again: (patch: Record<string, unknown>) => step.get({ ...all, ...patch }) }
+  }
+
+  it('is its height over its rises, the last onto the floor and one for each landing', () => {
+    expect(worked('arch.stair', { steps: 15 }).again({})).toBeCloseTo(2900 / 16)
+    expect(worked('arch.stair.l', { steps: 14, before: 7 }).again({})).toBeCloseTo(2900 / 16)
+    expect(worked('arch.stair.u', { steps: 14 }).again({})).toBeCloseTo(2900 / 16)
+    expect(worked('arch.stair.spiral', { steps: 15 }).again({})).toBeCloseTo(2900 / 16)
+  })
+
+  it('is shown and never typed: the number of steps and the height set it', () => {
+    for (const kind of ['arch.stair', 'arch.stair.l', 'arch.stair.u', 'arch.stair.spiral']) expect(worked(kind).step.set, kind).toBeUndefined()
+  })
+
+  it('is as many times in its height as it has steps, the landing and the upper floor counted', () => {
+    for (const [kind, steps] of [['arch.stair', 13], ['arch.stair.l', 16], ['arch.stair.u', 18], ['arch.stair.spiral', 15]] as const) {
+      const { step, count, all } = worked(kind)
+      expect(count.get(all), kind).toBe(steps)
+      expect(count.get(all) * step.get(all), kind).toBeCloseTo(2900)
+      // Typed, it is what it then has; the one it has changes nothing.
+      expect(count.get({ ...all, ...count.set!(all, 11) }), kind).toBe(11)
+      expect(count.set!(all, steps), kind).toEqual({ steps: (all as { steps?: number }).steps })
+    }
+  })
+
+  it('keeps a step after the landing of a stair that turns, however few are left', () => {
+    const { count, all } = worked('arch.stair.l', { steps: 14, before: 7 })
+    expect(count.set!(all, 5)).toMatchObject({ steps: 3, before: 2 })
+    expect(count.set!(all, 1)).toMatchObject({ steps: 2, before: 1 })
+  })
+
+  it('has its nosing as a share of its steps, the same when they are deeper or shallower', () => {
+    for (const kind of ['arch.stair', 'arch.stair.l', 'arch.stair.u', 'arch.stair.spiral']) {
+      const def = registry.parametric.get(kind)!
+      const { count, all } = worked(kind)
+      const one = (key: string) => def.worked!.find((each) => each.key === key)
+      const share = one('nosing')!
+      let now: Record<string, any> = { ...all, ...share.set!(all, 10) }
+      if (kind !== 'arch.stair.spiral') expect(now.nosing, kind).toBe(27)
+      now = { ...now, ...count.set!(now, 20) }
+      expect(share.get(now), kind).toBe(10)
+      for (const [key, value] of [['tread', 330], ['length', 5000]] as const) {
+        now = { ...now, ...one(key)?.set!(now, value) }
+        expect(share.get(now), `${kind} ${key}`).toBe(10)
+      }
+      if (kind !== 'arch.stair.spiral') now = { ...now, ...def.box!.resize(now, { height: 4000 }) }
+      expect(share.get(now), `${kind} pulled`).toBe(10)
+      // No more than is drawn; and one of a drawing made before, in mm, over that.
+      expect(share.get({ ...now, ...share.set!(now, 80) }), kind).toBe(50)
+      expect(share.get({ ...now, nosing: 5000 }), kind).toBe(50)
+      expect(share.set!(now, 0), kind).toEqual({ nosing: 0 })
+    }
+  })
+
+  it('is said to be uncomfortable when it is, with how many steps would be right, and that they would be shallow', () => {
+    const said = (kind: string, props: Record<string, unknown>) => {
+      const { count, all } = worked(kind)
+      return count.warn!({ ...all, ...props }).map(({ lengths, counts }) => ({ ...counts, ...Object.fromEntries(Object.entries(lengths ?? {}).map(([name, mm]) => [name, Math.round(mm)])) }))
+    }
+    // 13 steps of 223: 17 of 171, which its 3240 mm leave 203 each.
+    expect(said('arch.stair', {})).toEqual([{ height: 223, count: 17, to: 171 }, { depth: 203 }])
+    // Long enough for them: nothing more to say.
+    expect(said('arch.stair', { tread: 360 })).toEqual([{ height: 223, count: 17, to: 171 }])
+    expect(said('arch.stair', { steps: 24 })).toEqual([{ height: 116, count: 17, to: 171 }])
+    for (const steps of [15, 16, 18]) expect(said('arch.stair', { steps })).toEqual([])
+    expect(said('arch.stair.l', {})).toEqual([])
+    expect(said('arch.stair.l', { steps: 10, before: 5 })[0]).toMatchObject({ height: 242, count: 17 })
+    expect(said('arch.stair.spiral', { steps: 11 })).toEqual([{ height: 242, count: 17, to: 171 }])
+    // A few steps up: the number that makes them right, and nothing where none does.
+    expect(said('arch.stair', { steps: 1, height: 600 })[0]).toMatchObject({ height: 300, count: 4, to: 150 })
+    expect(said('arch.stair', { steps: 1, height: 200 })).toEqual([])
+  })
+
+  it('has as many steps as its room holds of the depth typed, which comes as near to it as whole steps do', () => {
+    for (const [kind, props, typed, steps, tread] of [
+      ['arch.stair', {}, 300, 12, 294.545],
+      ['arch.stair', {}, 275, 13, 270],
+      ['arch.stair.l', {}, 240, 18, 236.25],
+      ['arch.stair.u', {}, 240, 20, 240],
+      ['arch.stair.u', { steps: 15 }, 240, 19, 240],
+    ] as [string, Record<string, unknown>, number, number, number][]) {
+      const { count, all } = worked(kind, props)
+      const depth = registry.parametric.get(kind)!.worked!.find((one) => one.key === 'tread')!
+      const now = { ...all, ...depth.set!(all, typed) }
+      expect([count.get(now), depth.get(now)], `${kind} ${typed}`).toEqual([steps, tread])
+      expect(now.height).toBe(2900)
+    }
+  })
+
+  it('takes the room it took on the plan, however many steps it is given', () => {
+    const size = (kind: string, props: Record<string, any>) => {
+      const b = registry.parametric.get(kind)!.box!.bounds(props)
+      return [b.right - b.left, b.bottom - b.top]
+    }
+    for (const [kind, props] of [['arch.stair'], ['arch.stair.u'], ['arch.stair.spiral'], ...[2, 3, 5, 7, 9, 12].map((before) => ['arch.stair.l', { before }] as const)] as [string, Record<string, unknown>?][]) {
+      const { count, ...rest } = worked(kind, props)
+      const all: Record<string, any> = rest.all
+      const [wide, deep] = size(kind, all)
+      for (let n = 8; n <= 30; n++) {
+        const now: Record<string, any> = { ...all, ...count.set!(all, n) }
+        expect(count.get(now), kind).toBe(n)
+        const [w, d] = size(kind, now)
+        // An L-shaped one has whole steps in each flight: as long in all, each to within a step.
+        expect(Math.abs(w + d - wide - deep), `${kind} ${n}`).toBeLessThan(0.1)
+        expect(Math.abs(d - deep), `${kind} ${all.before} ${n}`).toBeLessThan(kind === 'arch.stair.l' ? Math.max(now.tread, all.tread) + 0.1 : 0.1)
+      }
+    }
   })
 })

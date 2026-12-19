@@ -66,6 +66,8 @@ helper returns `{ doc, ops }` and the ops are what is applied. Never write to `d
 - **Run one file, or one test, first**: `pnpm build:web` once, then `pnpm exec playwright test e2e/levels.e2e.ts -g "ladder"`.
   The whole run takes minutes; a test that fails under the load of all of them (an animation, a
   timeout) and passes alone is a flaky one, not the change: run it alone before blaming the change.
+- **The `@clipboard` tests run after all the others**, as a project that depends on them: a `-g` that
+  matches one runs the whole suite first. Run them alone with `--project=clipboard --no-deps`.
 - **Tests run against the built app** (`vite preview` on port 4173), not the dev server: build again
   after a change, or the test sees the old code. `reuseExistingServer` reuses a preview already up.
 - **Drawings opened in a test need `order` keys** on every node (`a0`, `a1`…; `orderKey(n)` in

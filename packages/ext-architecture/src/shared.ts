@@ -60,7 +60,18 @@ export const mirrorAlong = (prims: Primitive[], width: number) => prims.map((p) 
 export const mirrorAcross = (prims: Primitive[]) => prims.map((p) => transformPrimitive(p, { x: 0, y: 0, flipX: true, rotation: 180 }))
 
 export const WIDTH: ParamDef = { key: 'width', label: 'Width', type: 'number', default: 900, unit: 'length' }
-export const STEPS = (n: number): ParamDef => ({ key: 'steps', label: 'Steps', type: 'number', default: n })
+/**
+ * How many treads a stair has between its two floors, a landing left out. Kept so since the first
+ * drawings; shown to people as the steps they count, one for each rise (`stepCount` in `stairs.ts`).
+ */
+export const STEPS = (n: number, landings = 0): ParamDef => ({
+  key: 'steps',
+  label: 'Number of steps',
+  group: 'Steps',
+  type: 'number',
+  default: n,
+  said: `treads, so ${n} for ${n + 1 + landings} steps${landings ? ', the landing one' : ''}`,
+})
 export const TREAD: ParamDef = { key: 'tread', label: 'Tread depth', type: 'number', default: 270, unit: 'length' }
 export const TURN: ParamDef = { key: 'turn', label: 'Turn', type: 'string', default: 'Right', options: ['Right', 'Left'] }
 /** How high an opening is. Nothing of a plan is drawn with it; it is what the opening takes out of a wall's face. */

@@ -53,7 +53,7 @@ describe('translations', () => {
 
     it(`${code} covers every text the bundled extension shows`, () => {
       const registry = new Registry().use(architecture)
-      const shown = [...registry.parametric.values()].flatMap((k) => [k.label, k.description, k.keywords, ...k.params.flatMap((p) => [p.label, typeof p.group === 'string' ? p.group : undefined, ...(p.options ?? [])]), ...(k.models ?? []).flatMap((model) => [model.label, model.description, model.keywords])])
+      const shown = [...registry.parametric.values()].flatMap((k) => [k.label, k.description, k.keywords, ...k.params.flatMap((p) => [p.label, p.short, typeof p.group === 'string' ? p.group : undefined, p.moved, ...(p.options ?? [])]), ...(k.worked ?? []).flatMap((worked) => [worked.label, worked.short, worked.aside, worked.note, worked.group, worked.moved, ...[1, 3, 60].flatMap((steps) => (worked.warn?.({ ...registry.resolveProps(k, { steps, height: 2900 }) }) ?? []).map((remark) => remark.text))]), ...(k.models ?? []).flatMap((model) => [model.label, model.description, model.keywords])])
       const texts = [...shown, ...[...registry.commands.values()].map((c) => c.title)].filter((x): x is string => Boolean(x))
       expect(texts.filter((text) => !(text in registry.translations[code]))).toEqual([])
       // The fields of the rows of a list (a tall unit's sections): a choice said as "Field: Value", or as its word.

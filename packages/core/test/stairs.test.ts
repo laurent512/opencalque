@@ -192,12 +192,18 @@ describe('a stair on the plan', () => {
   const build = (id: string, own: Record<string, unknown> = {}) => kind(id).build(props(id, own), {})
   const texts = (prims: Primitive[]) => prims.flatMap((p) => (p.kind === 'text' ? [p.text] : []))
 
-  it('numbers its treads from the foot up when asked, a landing left out', () => {
+  it('numbers its steps from the foot up when asked, a landing counted, the last the floor it comes up to', () => {
     expect(texts(build('arch.stair'))).toEqual([])
-    expect(texts(build('arch.stair', { numbered: true }))).toEqual(Array.from({ length: 12 }, (_, i) => String(i + 1)))
-    expect(texts(build('arch.stair.l', { numbered: true }))).toEqual(Array.from({ length: 14 }, (_, i) => String(i + 1)))
-    expect(texts(build('arch.stair.u', { numbered: true }))).toHaveLength(16)
-    expect(texts(build('arch.stair.spiral', { numbered: true, clockwise: false }))).toHaveLength(14)
+    expect(texts(build('arch.stair', { numbered: true }))).toEqual(Array.from({ length: 13 }, (_, i) => String(i + 1)))
+    expect(texts(build('arch.stair.l', { numbered: true }))).toEqual(Array.from({ length: 16 }, (_, i) => String(i + 1)))
+    expect(texts(build('arch.stair.u', { numbered: true }))).toHaveLength(18)
+    expect(texts(build('arch.stair.spiral', { numbered: true, clockwise: false }))).toHaveLength(15)
+    // The last past the top of the flight; going down, past its foot.
+    const last = (goes: string) => build('arch.stair', { numbered: true, goes }).filter((p) => p.kind === 'text').at(-1) as { text: string; y: number }
+    expect(last('Up').text).toBe('13')
+    expect(last('Up').y).toBeLessThan(-12 * 270)
+    expect(last('Down').text).toBe('13')
+    expect(last('Down').y).toBeGreaterThan(0)
   })
 
   it('starts its walking line and its numbers on this floor: at its foot going up, at its top going down', () => {
@@ -217,10 +223,10 @@ describe('a stair on the plan', () => {
         expect(down.end.x, stair).toBeCloseTo(up.start.x)
         expect(down.end.y, stair).toBeCloseTo(up.start.y)
       }
-      // The same numbers in the same places, counted from the top.
+      // The same numbers in the same places, counted from the top, but for the last, on the floor it arrives on.
       const numbers = (goes: string) => build(stair, { numbered: true, goes }).flatMap((p) => (p.kind === 'text' ? [{ text: p.text, x: p.x, y: p.y }] : []))
-      const up = numbers('Up')
-      const down = numbers('Down')
+      const up = numbers('Up').slice(0, -1)
+      const down = numbers('Down').slice(0, -1).reverse()
       expect(down.map(({ x, y }) => ({ x, y })), stair).toEqual(up.map(({ x, y }) => ({ x, y })))
       expect(down.map(({ text }) => text), stair).toEqual(up.map(({ text }) => text).reverse())
     }

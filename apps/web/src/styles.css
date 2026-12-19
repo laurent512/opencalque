@@ -1565,6 +1565,91 @@ i.page-fold {
   white-space: nowrap;
 }
 
+/* A name that cut short would say the same as another (a stair's heights and depths): over two lines, in a row no higher. */
+.two-line-name > .field > span:first-child:not(.color-choice) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-bottom: -2px;
+  padding-bottom: 2px;
+  line-height: 12px;
+  white-space: normal;
+}
+
+/* Its two lines nearer to each other than to the names over and under. */
+.two-line-name > .field {
+  padding-block: 3px;
+}
+
+/* Beside a number that is not right as it is (`Warned`), room made for it at the end of its row. */
+.linked-row.warned {
+  position: relative;
+}
+
+.linked-row.warned > .field {
+  padding-right: 36px;
+}
+
+.field-mark {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+}
+
+.field-warning {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #b86a00;
+  cursor: help;
+}
+
+.field-warning:hover {
+  background: var(--hover);
+}
+
+:root[data-theme='dark'] .field-warning {
+  color: #eda54a;
+}
+
+/* What is said beside a heading (`Aside`), in line with the boxes under it. */
+.section-aside {
+  overflow: hidden;
+  margin-right: 4px;
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section-fold:has(+ .section-aside) {
+  flex: 1 0 auto;
+}
+
+/* Fields that go together (`LinkedRow`): those one typed in will change, and those it changed. */
+.linked-row :is(input:not([type]), output) {
+  transition: background 0.5s;
+}
+
+.linked-row.will-change :is(input:not([type]), output) {
+  border-radius: 4px;
+  outline: 1px dashed var(--accent);
+  outline-offset: -1px;
+}
+
+.linked-row.changed :is(input:not([type]), output) {
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  transition: none;
+}
+
 .field > input:not([type]),
 .field > .select,
 .preset-row > input:not([type]) {
@@ -9271,6 +9356,111 @@ body.carrying * {
 
 .tip-card .tip-faint {
   color: var(--muted);
+}
+
+/* As wide as what it holds (a drawing). */
+.tip-card.tip-wide {
+  width: min(444px, calc(100vw - 12px));
+  max-width: none;
+}
+
+/* What the sizes of a stair measure (`stairMeasures.tsx`): each size in a colour of its own, its name with it. */
+.stair-measures {
+  --tread: #23824c;
+  --rise: #8250aa;
+  --nosing: #b86a00;
+  --length: #1f72c4;
+  --width: #c2395f;
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: none;
+  stroke-linejoin: round;
+}
+
+:root[data-theme='dark'] .stair-measures {
+  --tread: #5cc489;
+  --rise: #c39ae6;
+  --nosing: #eda54a;
+  --length: #6db2f5;
+  --width: #f0809d;
+}
+
+.stair-measures text {
+  fill: var(--text);
+  font-size: 11px;
+}
+
+.stair-measures .strong {
+  font-weight: 600;
+}
+
+.stair-measures .faint {
+  fill: var(--muted);
+}
+
+.stair-measures .body {
+  fill: var(--hover);
+  stroke: var(--muted);
+}
+
+.stair-measures .edge,
+.stair-measures .ground {
+  stroke: var(--muted);
+}
+
+.stair-measures .guide {
+  stroke: var(--faint);
+  stroke-dasharray: 3 3;
+}
+
+.stair-measures path.measure {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+.stair-measures path.tread {
+  stroke: var(--tread);
+}
+
+.stair-measures path.rise {
+  stroke: var(--rise);
+}
+
+.stair-measures path.nosing {
+  stroke: var(--nosing);
+}
+
+.stair-measures path.thick {
+  stroke-width: 4;
+}
+
+.stair-measures path.length {
+  stroke: var(--length);
+}
+
+.stair-measures path.width {
+  stroke: var(--width);
+}
+
+.stair-measures text.tread {
+  fill: var(--tread);
+}
+
+.stair-measures text.rise {
+  fill: var(--rise);
+}
+
+.stair-measures text.nosing {
+  fill: var(--nosing);
+}
+
+.stair-measures text.length {
+  fill: var(--length);
+}
+
+.stair-measures text.width {
+  fill: var(--width);
 }
 
 .tip-card .tip-action {

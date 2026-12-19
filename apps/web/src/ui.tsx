@@ -220,24 +220,28 @@ export function scrub(read: () => number | null, write: (value: number) => void,
         write(value)
       }
       const move = (m: PointerEvent) => {
+        if (m.pointerId !== e.pointerId) return
         const next = Math.max(min, Math.round((start + Math.round(m.clientX - from) * step * (m.shiftKey ? 10 : 1)) * 1e6) / 1e6)
         if (next === last) return
         last = next
         pending = next
         if (!frame) frame = requestAnimationFrame(flush)
       }
-      const end = () => {
-        input.removeEventListener('pointermove', move)
-        input.removeEventListener('pointerup', end)
-        input.removeEventListener('pointercancel', end)
+      const end = (up: PointerEvent) => {
+        if (up.pointerId !== e.pointerId) return
+        window.removeEventListener('pointermove', move)
+        window.removeEventListener('pointerup', end)
+        window.removeEventListener('pointercancel', end)
         // Where it was let go is written, before the gesture ends.
         if (frame) cancelAnimationFrame(frame)
         flush()
         releaseEdits()
       }
-      input.addEventListener('pointermove', move)
-      input.addEventListener('pointerup', end)
-      input.addEventListener('pointercancel', end)
+      // On the window: the value may make the field anew (one that followed its level no longer does),
+      // and a drag heard by the box that was pressed stopped there.
+      window.addEventListener('pointermove', move)
+      window.addEventListener('pointerup', end)
+      window.addEventListener('pointercancel', end)
     },
   }
 }
@@ -388,9 +392,12 @@ export function Field(props: { label: string; value: string | number; from?: num
   const places = 10 ** (props.decimals ?? 2)
   const shown = typeof props.value !== 'number' ? props.value : props.length ? formatNumber(props.value) : String(Math.round(props.value * places) / places)
   const [text, setText] = useState(shown)
+  // What is written may be kept to something else (whole steps, the most it can be), which may be
+  // what it was: the box then says that again, not what was typed.
+  const [written, setWritten] = useState(0)
   useEffect(() => {
     setText(shown)
-  }, [shown])
+  }, [shown, written])
   // Escape leaves the field without writing what was typed in it (`leaveOnEscape`).
   const dropped = useRef(false)
   const commit = () => {
@@ -406,6 +413,7 @@ export function Field(props: { label: string; value: string | number; from?: num
     const value = props.length ? parseLength(typed) : props.numeric ? parseNumber(typed) : typed
     if (props.numeric && (value === null || !Number.isFinite(value))) return setText(shown)
     props.onCommit(value)
+    setWritten((times) => times + 1)
   }
   if (props.readOnly) {
     // Worked out, never typed (an area, a total): written as text after "=", with no box, so that

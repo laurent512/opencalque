@@ -12,7 +12,7 @@ export type ParamValue = number | boolean | string | ParamRow[]
 /** The most rows a list parameter is read with when its kind says no fewer (`ParamDef.most`): what drives a loop is capped. */
 export const MOST_ROWS = 12
 
-export interface ParamDef {
+export interface ParamDef extends LinkedDef {
   key: string
   label: string
   /**
@@ -109,6 +109,58 @@ export interface ParamDef {
    * (`warehouse/test/subproperties.test.ts`).
    */
   under?: string
+  /** What a model is told more of it (`drawingGuide`), in English, where its key and its default do not say what it counts. */
+  said?: string
+}
+
+/**
+ * How a field goes with the others of its object, so that editors show it (the owner's choice: the
+ * numbers of a stair are tied by two calculations, which a flat list did not say).
+ */
+export interface LinkedDef {
+  /** What editors call it under its heading, which says the rest ("Number", under Steps), in English, translated as the kind's other texts are. */
+  short?: string
+  /** The keys of the fields that change when it is typed, and that said in a sentence, with what stays, in English, translated as the kind's other texts are. */
+  moves?: string[]
+  moved?: string
+}
+
+/** A sentence said of an object, in English, translated as its kind's other texts are, with its `{names}` filled in: lengths, in mm, written in the user's unit, and counts. */
+export interface Remark {
+  text: string
+  lengths?: Record<string, number>
+  counts?: Record<string, number>
+}
+
+/**
+ * A number a kind works out from its parameters rather than keeps (a stair's step height, its height
+ * over its rises), which editors show among them; typed, it sets those that make it so. Never stored.
+ */
+export interface WorkedDef extends LinkedDef {
+  key: string
+  /** In English, translated as the kind's other texts are, and so is `note`, said when the pointer rests on it. */
+  label: string
+  note?: string
+  /** A length, in mm, or a percentage, typed as a number. */
+  unit?: 'length' | 'percent'
+  /** For a number that goes from 0: the most it can be, which editors keep it to. Without it, 0 is not taken. */
+  max?: number
+  /** The key of the parameter it is shown after. */
+  after: string
+  /**
+   * Whether it is shown in place of that parameter, which editors then never show: what people count
+   * is not what is kept (a stair's steps, the floor it comes up to among them; kept, its treads).
+   */
+  instead?: boolean
+  /** For a number with no row of its own, said beside its heading: how, its `{value}` filled in ("{value} high"), translated as the kind's other texts are. */
+  aside?: string
+  /** What is wrong with it as it is, and what would be better, given every value of the object: editors mark it, and say so when the pointer rests there. None when it is right. */
+  warn?: (props: Record<string, any>) => Remark[]
+  /** The heading it goes under, when not that of the parameter it is shown after. */
+  group?: string
+  /** Its value, and the parameters that bring it as near `value` as they can, given every value of the object as it is drawn where it stands (`propsInPlace`). Without `set`, it is shown and never typed. */
+  get(props: Record<string, any>): number
+  set?(props: Record<string, any>, value: number): Record<string, unknown>
 }
 
 /**
@@ -284,7 +336,7 @@ export interface ParametricKind {
    * The object as a box to resize on the canvas, as a rectangle is, its knob above turning it.
    * `bounds` is the box it fills in its own coordinates (the insertion point at 0, 0); `resize`
    * gives the parameters that make it fill a box of another width or height (only what changed is
-   * given), rounded to what it can be: whole steps for a stair. The object is then placed so that
+   * given), rounded to what it can be. The object is then placed so that
    * the side or corner held still stays where it was.
    */
   box?: {
@@ -332,8 +384,12 @@ export interface ParametricKind {
    * Which way it climbs from the floor it is on to another, for what goes from floor to floor (a
    * stair): given no `height` of its own, it is as high as from one floor to the other on a level,
    * the slab between them included (`storeyClimb`), and its `height` parameter's default elsewhere.
+   * Where it comes up to a floor, its `solids` and its views are told how thick that floor's slab is,
+   * in mm, as `arrivalSlab` among its parameters (never stored), to close its last rise up to it.
    */
   climbs?(props: Record<string, any>): 'up' | 'down'
+  /** The numbers it works out from its parameters, shown among them and typed to set them (`WorkedDef`). */
+  worked?: WorkedDef[]
   /**
    * The parameters that make it `height` tall where its height is worked out (`heightIn`, `climbs`), when a
    * height is typed or dragged: a wall cabinet that no longer goes up to the ceiling. For a kind

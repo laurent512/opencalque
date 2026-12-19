@@ -16,7 +16,7 @@ A room's area is not stored: it comes from the walls each time. Use measure_draw
 /** A parameter as the guide says it: its type or its options, its unit, its default; a list, the fields of its rows. */
 function paramSaid(p: ParamDef): string {
   if (p.type === 'list') return `list of up to ${p.most ?? MOST_ROWS} {${(p.items ?? []).map((item) => `${item.key}: ${paramSaid(item)}`).join(', ')}}`
-  return `${p.options ? `one of ${p.options.join(' | ')}` : p.type}${p.unit === 'length' ? ' in mm' : p.unit === 'angle' ? ' in degrees' : ''} (default ${p.default})`
+  return `${p.options ? `one of ${p.options.join(' | ')}` : p.type}${p.unit === 'length' ? ' in mm' : p.unit === 'angle' ? ' in degrees' : ''} (default ${p.default})${p.said ? `: ${p.said}` : ''}`
 }
 
 /** The ports a kind has with its defaults, as the guide lists them; none when it has none. */

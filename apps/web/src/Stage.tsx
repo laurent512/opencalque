@@ -310,7 +310,7 @@ function Hints() {
   const curvedDivider = usePrefs((p) => p.dividerShape === 'curved')
   const ortho = usePrefs((p) => p.ortho)
   const orthoKey = useShortcutLabel('view.toggleOrtho')
-  // A stair is resized by such a frame too, but rounds what it is given (to whole steps), and has no proportions to keep.
+  // A stair is resized by such a frame too, but makes its own of what it is given (the depth of its treads), and has no proportions to keep.
   const stretchy = useStore((s) => {
     const here = selectionHere(s)
     const node = s.tool === 'select' && here.length === 1 ? s.doc.nodes[here[0]] : undefined

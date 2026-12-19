@@ -1,6 +1,6 @@
-import { boundsContainPoint, dist, lineMeetsRound, norm, snapLinesOf, snapRoundsOf, snapTo, sub, wallPoints, type SceneItem, type Snap, type Vec2 } from '@opencalque/core'
+import { boundsContainPoint, dist, lineMeetsRound, norm, snapLinesOf, snapRoundsOf, snapTo, sub, wallPoints, type NodeOf, type SceneItem, type Snap, type Vec2 } from '@opencalque/core'
 import { usePrefs } from '../prefs'
-import { gridStep } from '../view'
+import { gridStep, visibleArea } from '../view'
 import { MEASURING, SNAP_REACH, type Keys } from './gesture'
 import { get, type Canvas } from './runtime'
 import { round } from './shapes'
@@ -68,6 +68,25 @@ function ownCorners(c: Canvas): Vec2[] {
   return placed.length === 0 ? [] : [placed[0], ...placed.slice(1).slice(-OWN_CORNERS)]
 }
 
+/** An outline of more corners than this (a curve traced) is lined up with by none of them: one would be found almost anywhere. */
+const OUTLINE_CORNERS = 12
+
+/**
+ * What the corner `index` of an outline being changed lines up with, rested on or not: the other
+ * corners of its own, so that a side is set upright or level again, and for a slab or a floor
+ * opening those of the other slabs and openings in sight, on this level or on one drawn faint, so
+ * that a stairwell comes over the one under it.
+ */
+export function outlineCorners(c: Canvas, node: NodeOf<'polyline'> | NodeOf<'slab'>, index: number): Vec2[] {
+  const few = (points: Vec2[]) => (points.length > OUTLINE_CORNERS ? [] : points)
+  const own = few(node.points).filter((_, i) => i !== index)
+  if (node.type !== 'slab') return own
+  const { view, viewport } = get()
+  const seen = visibleArea(view, viewport)
+  const inSight = (p: Vec2) => !seen || boundsContainPoint(seen, p)
+  return [...own, ...c.snappable.flatMap((item) => (item.id !== node.id && item.node.type === 'slab' ? few(item.node.points).filter(inSight) : []))]
+}
+
 /** The straight lines the pointer rested on lately, the latest first: a line drawn may go parallel to them. Another tool forgets them. */
 export function trackedLines(c: Canvas): [Vec2, Vec2][] {
   trackedPoints(c)
@@ -130,10 +149,11 @@ function parallelsFrom(c: Canvas, start: Vec2): { from: Vec2; dir: Vec2; to: [Ve
  * crossing, the foot of a perpendicular from `from` (or from each of several), a place upright from one point and level with
  * another, of those the pointer rested on and `from`, a line ending at one of those carried on past
  * it, or `carried`, the line itself, or upright or level with one of them), else on the grid.
+ * `corners` are lined up with as points rested on are.
  * Shift holds it to 45° steps from `from`, where it still lines up with what is drawn
  * (`heldLine`); Alt turns snapping off.
  */
-export function snap(c: Canvas, world: Vec2, e: Keys, exclude: string[], from?: Vec2 | Vec2[], carried: Carried[] = []): Target {
+export function snap(c: Canvas, world: Vec2, e: Keys, exclude: string[], from?: Vec2 | Vec2[], carried: Carried[] = [], corners: Vec2[] = []): Target {
   const { zoom } = get().view
   const { snapToGrid, snapToObjects, snapsOff } = usePrefs.getState()
   if (e.altKey) return { p: world, marker: null }
@@ -150,7 +170,7 @@ export function snap(c: Canvas, world: Vec2, e: Keys, exclude: string[], from?: 
     return measuring ? heldMeasure(c, world, start, angle, exclude) : heldLine(c, world, start, angle, exclude)
   }
   const gridded = { x: Math.round(world.x / step) * step, y: Math.round(world.y / step) * step }
-  const hit = snapToObjects ? snapTo(c.snappable, world, SNAP_REACH / zoom, { exclude, from, gridded: onGrid ? gridded : undefined, aligners: [...trackedPoints(c), ...ownCorners(c)], extensions: [...carried, ...carriedLines(c)], parallels: start ? parallelsFrom(c, start) : undefined, off: snapsOff }) : null
+  const hit = snapToObjects ? snapTo(c.snappable, world, SNAP_REACH / zoom, { exclude, from, gridded: onGrid ? gridded : undefined, aligners: [...trackedPoints(c), ...ownCorners(c), ...corners], extensions: [...carried, ...carriedLines(c)], parallels: start ? parallelsFrom(c, start) : undefined, off: snapsOff }) : null
   rest(c, hit)
   if (hit) {
     // A point of an object (or its centre) is taken exactly as it is, and so is what a place lined up with points

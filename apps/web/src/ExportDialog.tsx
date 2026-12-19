@@ -203,7 +203,7 @@ export function ExportDialog() {
     <Modal label={t('Export')} className={`export step-${step}`} boxRef={box} onClose={dismiss}>
       <header>
         <h2>{t('Export')}</h2>
-        <ol className="export-steps" aria-label={t('Steps')}>
+        <ol className="export-steps" aria-label={t('Steps of the export')}>
           {steps.map(([id, name], i) => (
             <li key={id} className={i === at ? 'current' : i < at ? 'done' : ''} aria-current={i === at ? 'step' : undefined}>
               <button type="button" disabled={i >= at || saving} onClick={() => setStep(id)}>

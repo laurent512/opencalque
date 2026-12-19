@@ -4,6 +4,22 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Improved
+- A stair says in full, in Properties, what each of its sizes is: its width, its number of steps, their height and their depth. How many steps it has stood under D, beside its width, as if it were a depth, and the gap between the flights of a U-shaped stair under W. Steps too high or too low to climb with ease (over 19 cm, under 15) are marked beside their number, with how many steps would be right when the pointer rests there.
+- The sizes of a stair are laid out as they depend on one another: what is decided of it, its width, its length (new there, for a straight stair) and its height, under Geometry; its steps, which share them, under Steps, their number and their depth, with how high each comes to beside the heading. While one is typed in, those it will change are outlined and a line beside the panel says what changes and what stays; once changed, they light up a moment.
+- A stair given more or fewer steps in Properties takes the same room on the plan: its steps are shallower or deeper, and a straight one keeps its length, where it grew by a step for each. An L-shaped one keeps the length of each flight to within a step. A tread depth typed sets how many steps it has in that room, as near to it as whole steps come; to make a straight stair longer, type its length or pull its end.
+- Pulling the end of a stair on the plan makes its treads deeper or shallower, and no longer adds or takes away steps, which changed the height of every step: how many it has is set in Properties. An L-shaped stair moves its turn among its steps as one of its flights is pulled.
+- The nosing of a stair is a percentage of the depth of its steps, from 0 to 50, which stays as the steps are made deeper or shallower. More than half a step could be typed in millimetres, and was drawn as half without a word.
+- What the sizes of a stair measure is drawn: with one selected, rest on the ⓘ beside Selection, in Properties, for its step height, the depth of a step, its nosing, its height and its width, on a small picture of a stair of four steps. What only changes how it is drawn on the plan (its steps numbered, its break line) is in a section of its own, On the plan, apart from what it is and measures.
+- The steps of a stair are counted as plans count them, one for each rise: a landing is one, and the last is the floor it comes up to, so that its height is its number of steps by their height. The number in Properties is one more than it was, two for a stair that turns; the stairs themselves do not change. Numbered on the plan, a stair has its landing numbered too, and its last number on the floor it arrives on: plans already numbered change.
+- A corner of a slab or of an opening in the floor, dragged, lines up with the other corners of its outline, and with those of the other slabs and openings in sight, the levels drawn faint included: upright from one, level with another, or both at once, with a line from each showing it. A corner of a polyline lines up with the others of its outline too. With Shift, a corner of a slab is held to the way its sides go, as a polyline's is.
+
+### Fixed
+- A height that follows its level (Auto), dragged with Alt in Properties, stopped at its first step: it goes on with the pointer.
+- A stair whose steps are higher than the slab it comes up to is closed up to the underside of that slab, in 3D, elevations and sections: its last rise left a gap between its top tread and the floor above, through which one saw. Stairs of open treads, on stringers or fixed into the wall, stay open.
+
 ## 2.26.1 — 2026-12-18
 
 ### Improved
