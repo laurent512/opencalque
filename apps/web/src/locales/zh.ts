@@ -1984,4 +1984,6 @@ export const zh: Record<string, string> = {
   "Each thick line is a step, one rise to climb: there are {n} here, the last up to the upper floor.": "每条粗线就是一级踏步，即一次升高：此处共 {n} 级，最后一级到达上层。",
   "Height = number of steps × step height": "高度 = 踏步数 × 踏步高度",
   "Step {n}": "第 {n} 级",
+  "Show toolbar": "显示工具栏",
+  "Hide the toolbar": "隐藏工具栏",
 }

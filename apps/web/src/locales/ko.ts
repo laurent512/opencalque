@@ -1984,4 +1984,6 @@ export const ko: Record<string, string> = {
   "Each thick line is a step, one rise to climb: there are {n} here, the last up to the upper floor.": "굵은 선 하나가 한 단, 즉 한 번 오르는 높이입니다. 여기서는 {n}단이며, 마지막 단은 위층으로 이어집니다.",
   "Height = number of steps × step height": "높이 = 단 수 × 단 높이",
   "Step {n}": "{n}단",
+  "Show toolbar": "도구 모음 표시",
+  "Hide the toolbar": "도구 모음 숨기기",
 }

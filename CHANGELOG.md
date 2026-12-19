@@ -4,6 +4,13 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Fixed
+
+- The floating toolbar at the foot of the drawing stays whole when the panels on both sides are widened: it is no wider than the drawing area, and its tools wrap onto another row instead of running past its sides where the panels hide them (#117). The bar over it (the sizes of a shape being drawn) sits above it as it grows.
+- The toolbar can be put away by the arrow at its end, and brought back by the arrow left in its place, or by View › Show toolbar (`view.toggleToolbar`).
+
 ## 2.26.2 — 2026-12-19
 
 ### Improved

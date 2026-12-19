@@ -2,6 +2,7 @@ import { InstanceBar } from './InstanceBar'
 import { Component, Fragment, useEffect, useRef, useState, type RefObject } from 'react'
 import { rootOf, type Document } from '@opencalque/core'
 import {
+  ChevronDown,
   ChevronRight,
   ChevronUp,
   DoorOpen,
@@ -372,6 +373,27 @@ function Toolbar() {
   const active = useStore((s) => s.tool)
   const recent = useStore((s) => s.recentTools)
   const entries = tidyToolbar(usePrefs((p) => p.toolbar))
+  const shownBar = usePrefs((p) => p.showToolbar)
+  const bar = useRef<HTMLDivElement>(null)
+  // The bars that float above it (the quick bar) sit on its height, as it grows when its tools wrap:
+  // the height the toolbar took, kept while it is put away, for the quick bar of a tool in use.
+  useEffect(() => {
+    const element = bar.current
+    const stage = element?.closest<HTMLElement>('.stage')
+    if (!element || !stage) return
+    const observer = new ResizeObserver(() => stage.style.setProperty('--toolbar-height', `${element.offsetHeight}px`))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [shownBar])
+  const toggle = () => executeById('view.toggleToolbar')
+  const collapseTitle = t('Hide the toolbar')
+  if (!shownBar) {
+    return (
+      <button type="button" className="toolbar-show" title={t('Show toolbar')} aria-label={t('Show toolbar')} aria-expanded={false} onClick={toggle}>
+        <ChevronUp size={16} />
+      </button>
+    )
+  }
   const button = (ids: string[]) => {
     const key = ids.join(' ')
     if (ids.length > 1 || isTool(ids[0])) {
@@ -401,6 +423,7 @@ function Toolbar() {
   }
   return (
     <div
+      ref={bar}
       className="toolbar"
       onContextMenu={(e) => {
         e.preventDefault()
@@ -408,6 +431,10 @@ function Toolbar() {
       }}
     >
       {entries.map((entry, i) => (entry === SEPARATOR ? <hr key={`separator ${i}`} /> : button(entry)))}
+      <hr />
+      <button type="button" className="toolbar-collapse" title={collapseTitle} aria-label={collapseTitle} aria-expanded onClick={toggle}>
+        <ChevronDown size={15} />
+      </button>
     </div>
   )
 }

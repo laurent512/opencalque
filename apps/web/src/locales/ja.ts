@@ -1984,4 +1984,6 @@ export const ja: Record<string, string> = {
   "Each thick line is a step, one rise to climb: there are {n} here, the last up to the upper floor.": "太い線の 1 本が 1 段、つまり 1 回に上がる高さです。ここでは {n} 段で、最後の段で上の階に着きます。",
   "Height = number of steps × step height": "高さ = 段数 × 蹴上げ",
   "Step {n}": "{n} 段目",
+  "Show toolbar": "ツールバーを表示",
+  "Hide the toolbar": "ツールバーを非表示",
 }

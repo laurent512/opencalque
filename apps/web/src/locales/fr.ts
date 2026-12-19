@@ -1984,4 +1984,6 @@ export const fr: Record<string, string> = {
   "Each thick line is a step, one rise to climb: there are {n} here, the last up to the upper floor.": "Chaque trait épais est une marche, une hauteur à monter : il y en a {n} ici, la dernière menant à l’étage supérieur.",
   "Height = number of steps × step height": "Hauteur = nombre de marches × hauteur de marche",
   "Step {n}": "Marche {n}",
+  "Show toolbar": "Afficher la barre d’outils",
+  "Hide the toolbar": "Masquer la barre d’outils",
 }

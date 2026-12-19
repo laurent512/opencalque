@@ -2380,9 +2380,57 @@ body.scrubbing input[data-scrub] {
   position: absolute;
   bottom: 16px;
   left: 50%;
+  /* Its width is what it holds, not the half of the stage to its right (which `left: 50%` would leave it),
+     and no wider than the stage: in a narrow one the tools wrap instead of running past its sides, which hide them. */
+  width: max-content;
+  max-width: calc(100% - 16px);
+  flex-wrap: wrap;
+  justify-content: center;
   transform: translateX(-50%);
   /* Its transform makes it a layer of its own: above the view bar, which a narrow window puts over its right end, so the lists its buttons open are not under it. */
   z-index: 3;
+}
+
+/* Put away (`showToolbar`), the toolbar leaves an arrow in its place at the same foot of the drawing, to bring it back. */
+.toolbar-collapse {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.toolbar-collapse:hover,
+.toolbar-show:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.toolbar-show {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 2px 14px rgb(0 0 0 / 15%), 0 0 0 1px var(--ring);
+  color: var(--muted);
+  transform: translateX(-50%);
+  cursor: pointer;
 }
 
 .toolbar .icon-button,
@@ -4601,7 +4649,9 @@ button.feedback-thumb:focus-visible {
 
 .quickbar {
   position: absolute;
-  bottom: 72px;
+  /* Above the toolbar, whose height is read from it (`--toolbar-height`, set by `Toolbar` in Stage.tsx):
+     it wraps onto more rows in a narrow drawing area. */
+  bottom: calc(var(--toolbar-height, 44px) + 28px);
   left: 50%;
   display: flex;
   gap: 8px;

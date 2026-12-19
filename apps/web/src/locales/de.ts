@@ -1984,4 +1984,6 @@ export const de: Record<string, string> = {
   "Each thick line is a step, one rise to climb: there are {n} here, the last up to the upper floor.": "Jede dicke Linie ist eine Stufe, eine Höhe, die man steigt: Hier sind es {n}, die letzte führt auf das obere Geschoss.",
   "Height = number of steps × step height": "Höhe = Anzahl Stufen × Stufenhöhe",
   "Step {n}": "Stufe {n}",
+  "Show toolbar": "Werkzeugleiste anzeigen",
+  "Hide the toolbar": "Werkzeugleiste ausblenden",
 }
