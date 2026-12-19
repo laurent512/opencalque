@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.26.2 — 2026-12-19
 
 ### Improved
 - A stair says in full, in Properties, what each of its sizes is: its width, its number of steps, their height and their depth. How many steps it has stood under D, beside its width, as if it were a depth, and the gap between the flights of a U-shaped stair under W. Steps too high or too low to climb with ease (over 19 cm, under 15) are marked beside their number, with how many steps would be right when the pointer rests there.
