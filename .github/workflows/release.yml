@@ -1,7 +1,9 @@
 # Pushing a tag such as v0.2.0 builds the installers on each system and publishes a release on
-# GitHub with them attached, described by that version's section of CHANGELOG.md. A tag with a
-# hyphen (v1.0.0-rc.1) is published as a pre-release. Nothing is published unless every system
-# built: a release missing its macOS or Windows installer would be worse than a late one.
+# GitHub with them attached, described by that version's section of CHANGELOG.md, then the npm
+# package and, last, the web editor at opencalque.com: every way of getting the app is of the same
+# version. A tag with a hyphen (v1.0.0-rc.1) is published as a pre-release, and leaves the site as
+# it is. Nothing is published unless every system built: a release missing its macOS or Windows
+# installer would be worse than a late one.
 name: Release
 
 on:
@@ -122,3 +124,39 @@ jobs:
           gh release create "$GITHUB_REF_NAME" installers/* --title "OpenCalque ${GITHUB_REF_NAME#v}" --notes-file notes.md $prerelease
         env:
           GH_TOKEN: ${{ github.token }}
+
+  # The web editor at opencalque.com, on Cloudflare (wrangler.jsonc), once the release is out: the
+  # site is never ahead of the installers, nor of the changelog. Only a commit that passed CI on
+  # main (the browser tests, which this workflow does not run) is deployed: a tag pushed on any
+  # other commit fails here and leaves the site as it was.
+  deploy:
+    needs: publish
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    # One deployment at a time, and never one abandoned halfway.
+    concurrency:
+      group: deploy-web
+      cancel-in-progress: false
+    steps:
+      - run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push&status=success" --jq .total_count)
+          if [ "$passed" = 0 ]; then echo "::error::$GITHUB_REF_NAME is not a commit that passed CI on main: the site is left as it was."; exit 1; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:web
+      # An exact version: this step holds the Cloudflare key, and a version range would run
+      # whatever was published under it last.
+      - run: npx --yes wrangler@4.176.0 deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

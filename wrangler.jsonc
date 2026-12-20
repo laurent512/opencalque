@@ -1,5 +1,5 @@
-// The web editor on Cloudflare: `pnpm build:web`, then `npx wrangler@4 deploy`. The CI workflow
-// does both on every push to main. Every address is a file of the editor except those under
+// The web editor on Cloudflare: `pnpm build:web`, then `npx wrangler@4 deploy`. The release
+// workflow does both for each version tag, once the installers are out (release.yml). Every address is a file of the editor except those under
 // /api/, which reach the worker in apps/web/worker (reports sent from the app, posted to GitHub,
 // their attached files kept in R2). The worker needs two secrets, set once with
 // `npx wrangler@4 secret put <name>`: GITHUB_APP_ID and GITHUB_APP_KEY, and the bucket below,
