@@ -7,6 +7,12 @@
 
 <p align="center">
   <a href="https://github.com/laurent512/opencalque/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/laurent512/opencalque?color=0d99ff"></a>
+  <a href="https://www.npmjs.com/package/opencalque"><img alt="npm version" src="https://img.shields.io/npm/v/opencalque?color=0d99ff"></a>
+  <a href="https://www.npmjs.com/package/opencalque"><img alt="npm downloads per month" src="https://img.shields.io/npm/dm/opencalque?color=0d99ff"></a>
+  <a href="https://github.com/laurent512/opencalque/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/laurent512/opencalque/ci.yml?branch=main&label=CI"></a>
+  <a href="https://github.com/laurent512/opencalque/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/laurent512/opencalque?style=flat&logo=github&color=0d99ff"></a>
+  <a href="https://buymeacoffee.com/laurent512"><img alt="Buy Me a Coffee" src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black"></a>
+  <br>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="Runs on Windows, macOS, Linux and the web" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20web-4b5563">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white">
@@ -137,6 +143,16 @@ pnpm dist         # the installer for the system you are on, in apps/desktop/dis
 Issues and pull requests are welcome. Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the design, the rules that keep the model open (documents change only through operations, the core has no UI), and how a version is released. [`AGENTS.md`](AGENTS.md) holds the same rules in short for AI coding agents (Claude Code reads it through `CLAUDE.md`).
 
 Good first contributions: a component library for your trade, a translation, an extension written as data ([how](docs/FORMAT.md#the-warehouse)), or one of the things [not there yet](docs/GUIDE.md#what-is-not-there-yet).
+
+## Star history
+
+<a href="https://www.star-history.com/?repos=laurent512%2Fopencalque&type=date&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=laurent512/opencalque&type=date&theme=dark&legend=top-left">
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=laurent512/opencalque&type=date&legend=top-left">
+    <img alt="OpenCalque's GitHub stars over time" src="https://api.star-history.com/svg?repos=laurent512/opencalque&type=date&legend=top-left">
+  </picture>
+</a>
 
 ## License
 
