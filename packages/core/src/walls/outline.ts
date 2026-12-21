@@ -56,6 +56,16 @@ export function wallPolygons(wall: Wall, doc: Document, registry: Registry): Vec
   return derivedFor(doc, registry).get(outlineOfWall, wall.id)
 }
 
+/**
+ * The outline of a wall's stretch drawn as a band `band` wide centred on its line, its ends but
+ * mitred into the walls it meets at that width: the glass, the handrail or a post of a railing of
+ * glass raised in 3D, so that they meet at corners as the railing itself does.
+ */
+export function wallBandPolygons(wall: Wall, doc: Document, registry: Registry, band: number): Vec2[][] {
+  if (dist(wall.a, wall.b) < 1e-6) return []
+  return wallPieces(wall, doc, openingCuts(wall, doc, registry), band).pieces.map((piece) => piece.outline)
+}
+
 export const EVERYWHERE = { minX: -Infinity, minY: -Infinity, maxX: Infinity, maxY: Infinity }
 
 /**
@@ -152,27 +162,34 @@ function withoutSpikes(points: Vec2[]): Vec2[] {
   return out
 }
 
-/** The outline of a wall in solid stretches, between the given cuts (distances along it, in order). */
-function wallPieces(wall: Wall, doc: Document, cuts: [number, number][]): WallParts {
+/**
+ * The outline of a wall in solid stretches, between the given cuts (distances along it, in order).
+ * `band` is how wide the stretch is drawn, centred on the wall's line (a railing of glass draws
+ * its glass, handrail and posts as bands of the wall's thickness); left out, the whole thickness.
+ */
+function wallPieces(wall: Wall, doc: Document, cuts: [number, number][], band?: number): WallParts {
   const course = courseOf(wall)
   const length = course.length
-  const { left: l, right: r } = wallSides(wall)
+  const { left, right } = wallSides(wall)
+  const across = (right - left) / 2
+  const lo = band === undefined ? -left : across - band / 2
+  const hi = band === undefined ? right : across + band / 2
   const stopA: { stop?: Stop } = {}
   const stopB: { stop?: Stop } = {}
-  const capA = cap(wall.a, wall, course.dir(0), doc, undefined, stopA)
-  const capB = cap(wall.b, wall, scale(course.dir(length), -1), doc, undefined, stopB)
+  const capA = cap(wall.a, wall, course.dir(0), doc, undefined, stopA, band)
+  const capB = cap(wall.b, wall, scale(course.dir(length), -1), doc, undefined, stopB, band)
 
   const pieces: WallPiece[] = []
   const piece = (from: number, to: number) => {
-    const start = from <= 0 ? capA : [course.offset(from, -l), course.offset(from, r)]
-    const end = to >= length ? capB : [course.offset(to, r), course.offset(to, -l)]
+    const start = from <= 0 ? capA : [course.offset(from, lo), course.offset(from, hi)]
+    const end = to >= length ? capB : [course.offset(to, hi), course.offset(to, lo)]
     // Between its two ends a curved wall follows its curve, along one face and back along the
     // other. Each face starts where the end before it left off, which at a mitred corner is some
     // way along the wall, or behind its end.
     const face = (side: 1 | -1, begin: Vec2, stop: Vec2): Vec2[] => {
-      const lo = from <= 0 ? course.project(begin).along : from
-      const hi = to >= length ? course.project(stop).along : to
-      return course.stops.filter((s) => s > lo + 1e-3 && s < hi - 1e-3).map((s) => course.offset(s, side > 0 ? r : -l))
+      const low = from <= 0 ? course.project(begin).along : from
+      const high = to >= length ? course.project(stop).along : to
+      return course.stops.filter((s) => s > low + 1e-3 && s < high - 1e-3).map((s) => course.offset(s, side > 0 ? hi : lo))
     }
     pieces.push({ start, end, from, to, outline: withoutSpikes([...start, ...face(1, start[start.length - 1], end[0]), ...end, ...face(-1, start[0], end[end.length - 1]).reverse()]) })
   }

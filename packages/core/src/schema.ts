@@ -760,6 +760,12 @@ export const NodeSchema = z
           .describe(
             'Makes it a railing (a solid balustrade) rather than a wall: drawn as a wall is, of a material as a wall is, and joined at corners to the railings it meets as walls are to walls, but never joined to a wall nor merged into one: an end on a wall stops flat against its face. It bounds no room (rooms do not close against it), takes no door or window, is left out of room floors and of the schedules of walls, and is named a railing in the Structure list. Drawn with the Railing tool, which sets it.',
           ),
+        railingStyle: z
+          .enum(['solid', 'glass'])
+          .optional()
+          .describe(
+            'How a railing is made, where it is one: a solid balustrade of its material ("solid", and what is left out), or a balustrade of glass ("glass"): on the plan a glass panel tinted and outlined, with the handrail along its line; in an elevation a glass panel between posts, with the handrail on top; in 3D the glass panel (seen through), its handrail and posts, of metal. Placed and joined as a solid railing is.',
+          ),
         edges: z
           .object({ left: WallEdgeSchema.optional(), right: WallEdgeSchema.optional(), a: WallEdgeSchema.optional(), b: WallEdgeSchema.optional() })
           .optional()

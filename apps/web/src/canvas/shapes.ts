@@ -176,7 +176,7 @@ export function thicknessLabel(wall: NodeOf<'wall'>, side: 'left' | 'right'): Si
  * thicknesses.
  */
 export function wallOps(id: string, a: Vec2, b: Vec2, railing = false): Op[] {
-  const { wallJustify, railingThickness, railingHeight, railingMaterial, doc } = get()
+  const { wallJustify, railingThickness, railingHeight, railingStyle, railingMaterial, doc } = get()
   const { material: ofWallTool, ...node } = shape('wall', id, a, b) as NodeInput & { material?: string }
   // A railing is of the railing tool's own material, not of the wall tool's.
   const material = railing ? (railingMaterial && doc.materials?.[railingMaterial] ? railingMaterial : undefined) : ofWallTool
@@ -186,7 +186,7 @@ export function wallOps(id: string, a: Vec2, b: Vec2, railing = false): Op[] {
       node: {
         ...node,
         ...(material ? { material } : {}),
-        ...(railing ? { thickness: railingThickness, height: railingHeight, railing: true } : {}),
+        ...(railing ? { thickness: railingThickness, height: railingHeight, railing: true, ...(railingStyle === 'glass' ? { railingStyle } : {}) } : {}),
         ...(wallJustify === 'center' ? {} : { justify: wallJustify }),
       } as NodeInput,
     },

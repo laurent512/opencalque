@@ -4,6 +4,15 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- Railings come in two styles, chosen in the Railing tool's bar and in the properties of a railing: **solid panel**, as before, or **glass panel**: a glass balustrade on metal posts with a handrail on top, drawn as glass on the plan, with its posts and handrail in elevations, and as a see-through panel with a metal handrail and posts in 3D. At a corner of glass railings the glass and the handrail are mitred — sharply at an acute corner, without a notch — and one post stands at the corner; a post at a free end is flush with it.
+
+### Fixed
+- The hints row at the top of the drawing stays clear of the 2D / 3D switch and the display options at its right: it wraps or drops under them in a narrow drawing area instead of running beneath them (#117).
+- The bar of sizes above the tools in the Railing tool (thickness, style, height, reference line) wraps inside a narrow drawing area as the toolbar does, instead of running under the panels at its sides, and its field names stay on one line.
+
 ## 2.27.1 — 2026-12-21
 
 ### Improved

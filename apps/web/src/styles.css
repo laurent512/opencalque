@@ -2600,19 +2600,26 @@ button.crumb.ahead:hover {
 .hint-bar {
   position: absolute;
   top: 12px;
-  left: 50%;
+  /* Centred in the drawing area left of the top-right corner (the 2D / 3D switch and how it shows
+     the drawing, `stage-corner`), so a long row of hints never runs under them. Wraps onto more
+     rows instead. */
+  right: 146px;
+  left: 10px;
   display: flex;
-  gap: 14px;
-  max-width: 90%;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  width: fit-content;
+  max-width: calc(100% - 156px);
+  margin-inline: auto;
   padding: 5px 12px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 16px;
   background: var(--bg);
   box-shadow: 0 2px 10px rgb(0 0 0 / 8%);
   color: var(--muted);
   font-size: 11px;
   white-space: nowrap;
-  transform: translateX(-50%);
   pointer-events: none;
 }
 
@@ -2621,10 +2628,29 @@ button.crumb.ahead:hover {
   top: 46px;
 }
 
+/* In a narrow drawing area the hints take a row of their own under the corner buttons, whatever
+   the tools drawn there: at the top they would have no room beside the 2D / 3D switch. */
+@container stage (max-width: 560px) {
+  .hint-bar {
+    top: 50px;
+    right: 10px;
+    max-width: calc(100% - 20px);
+  }
+
+  .breadcrumb ~ .hint-bar {
+    top: 86px;
+  }
+}
+
 .hint-bar span {
   display: flex;
   align-items: center;
   gap: 5px;
+  /* A hint too long for the row is cut at its end rather than spreading the bar under the corner. */
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The first hint is what to do next; it reads as the instruction, the rest as asides. */
@@ -4696,18 +4722,26 @@ button.feedback-thumb:focus-visible {
 .quickbar {
   position: absolute;
   /* Above the toolbar, whose height is read from it (`--toolbar-height`, set by `Toolbar` in Stage.tsx):
-     it wraps onto more rows in a narrow drawing area. */
+     it wraps onto more rows in a narrow drawing area. As wide as it holds, and no wider than the
+     stage, so that a narrow one wraps the fields instead of running under the panels at its sides. */
   bottom: calc(var(--toolbar-height, 44px) + 28px);
   left: 50%;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
+  width: max-content;
+  max-width: 100%;
   transform: translateX(-50%);
 }
 
 .quick-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 4px;
+  max-width: 100%;
   padding: 5px;
   border-radius: 10px;
   background: var(--bg);
@@ -4716,6 +4750,7 @@ button.feedback-thumb:focus-visible {
 
 .quick-field {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   height: 28px;
@@ -4723,6 +4758,11 @@ button.feedback-thumb:focus-visible {
   border: 1px solid transparent;
   border-radius: 6px;
   background: var(--hover);
+}
+
+/* A field's name stays on one line: a narrow row wraps the field whole rather than breaking it. */
+.quick-field > span {
+  white-space: nowrap;
 }
 
 .quick-field:focus-within {

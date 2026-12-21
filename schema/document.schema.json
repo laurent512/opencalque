@@ -6902,6 +6902,14 @@
                 "type": "boolean",
                 "const": true
               },
+              "railingStyle": {
+                "description": "How a railing is made, where it is one: a solid balustrade of its material (\"solid\", and what is left out), or a balustrade of glass (\"glass\"): on the plan a glass panel tinted and outlined, with the handrail along its line; in an elevation a glass panel between posts, with the handrail on top; in 3D the glass panel (seen through), its handrail and posts, of metal. Placed and joined as a solid railing is.",
+                "type": "string",
+                "enum": [
+                  "solid",
+                  "glass"
+                ]
+              },
               "edges": {
                 "description": "The lines of its outline one by one, each with a look of its own over the wall's style. \"left\" and \"right\" are its two faces, as it runs from a to b; \"a\" and \"b\" are the lines across its ends. \"show\": false hides a line. Across an end, left out, the line is drawn when the end is free or stops against another wall, and not where two walls are joined into one; \"show\": true draws the line between two joined walls (what cutting a wall in two gives).",
                 "type": "object",

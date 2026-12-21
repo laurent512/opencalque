@@ -463,6 +463,14 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
   line: [...AB, ...LINE_ENDS, stroke(LOOK)],
   // A wall's fill is its material's: it has none of its own to set.
   wall: [...AB, len('bulge', msg('Curve'), 0), len('thickness', msg('Thickness')), {
+      path: 'railingStyle',
+      label: msg('Railing style'),
+      type: 'string',
+      fallback: 'solid',
+      segmented: true,
+      options: options(['solid', msg('Solid panel')], ['glass', msg('Glass panel')]),
+      when: (n) => n.type === 'wall' && n.railing === true,
+    }, {
       ...len('height', msg('Height')),
       optional: true,
       // Left out, up to the slab above on a level (its height), else as its page says.

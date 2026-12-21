@@ -8,7 +8,8 @@ import { leavesOf as everythingIn } from './document'
 import { floorOpenings, levelFloor, middleOf, openBelow, opened, roomAt, roomRegions, type Region } from './rooms'
 import { slabCuts } from './stairwells'
 import type { Document, Node, NodeOf } from './schema'
-import { courseOf, cross, distToBody, dot, middleAcross, tidy, wallContains, wallSides, type Wall } from './walls/course'
+import { courseOf, cross, distToBody, dot, middleAcross, railingStyle, tidy, wallContains, wallSides, type Wall } from './walls/course'
+import { glassHeights, RAILING_POST, railingPostSpots } from './walls/railing'
 import { followAlong } from './walls/follow'
 import { DEFAULT_WALL_HEIGHT, faceAcross, faceFrame, faceStretch, heightAboveFloor, heightInPlace, heightOf, mountAt, mountedOn, mountOf, propsInPlace, wallMounted } from './walls/mount'
 import { openingSpan, wallOpenings } from './walls/openings'
@@ -1266,6 +1267,30 @@ function layoutAtPlanScale(view: Elevation, doc: Document, registry: Registry): 
 }
 
 /**
+ * A wall's face as an elevation draws it over the stretch `from`..`to` of the view, up to its
+ * height: a wall or a solid railing as a plain panel, and a railing of glass as it is made, a
+ * glass panel between posts, with a handrail across their tops. `cut` for one the view cuts
+ * through or sees in front of the faces: its posts and handrail are grey as any wall cut is.
+ */
+function railingFace(wall: Wall, box: (s0: number, s1: number, h0: number, h1: number) => Vec2[], from: number, to: number, height: number, cut = false): Primitive[] {
+  if (railingStyle(wall) !== 'glass') return [{ kind: 'path', points: box(from, to, 0, height), closed: true, fill: cut ? WALL_GREY : WALL_SEEN, own: true }]
+  const { glassBottom, glassTop, railBottom } = glassHeights(height)
+  const metal = cut ? WALL_GREY : '#5a636e'
+  const out: Primitive[] = []
+  // The glass panel: tinted as glass is seen on paper, full width between the posts.
+  out.push({ kind: 'path', points: box(from, to, glassBottom, glassTop), closed: true, fill: cut ? WALL_GREY : '#b9cfe099', own: true })
+  // The handrail across the top, full length.
+  out.push({ kind: 'path', points: box(from, to, railBottom, height), closed: true, fill: metal, own: true })
+  // The posts: one at each end, and those between, as wide as a post and from the floor to the handrail.
+  const half = Math.min(RAILING_POST, (to - from) / 3) / 2
+  for (const s of railingPostSpots(to - from)) {
+    const x0 = Math.min(Math.max(from + s - half, from), Math.max(from, to - 2 * half))
+    out.push({ kind: 'path', points: box(x0, x0 + 2 * half, 0, railBottom), closed: true, fill: metal, own: true })
+  }
+  return out
+}
+
+/**
  * What a view draws of one plan (`plan`), its floor `base` mm over the view's own floor, and the
  * line of the floor under it when `floorLine`.
  */
@@ -1396,7 +1421,7 @@ function layoutOfPlan(view: Elevation, doc: Document, registry: Registry, plan: 
     seenWalls.push({ wall, box: { minX: node.x + from, maxX: node.x + to, minY: node.y - height, maxY: node.y }, height, left: along(wall.a) <= along(wall.b) ? 'a' : 'b' })
     const faces: Primitive[] = []
     layers.push({ from, to, depth: depthOn(ends), prims: faces })
-    faces.push({ kind: 'path', points: box(from, to, 0, height), closed: true, fill: WALL_SEEN, own: true })
+    faces.push(...railingFace(wall, box, from, to, height))
     for (const { node: opening } of wallOpenings(doc, wall, registry)) {
       if (!shownHere(opening)) continue
       const kind = registry.parametric.get(opening.kind)
@@ -1466,7 +1491,8 @@ function layoutOfPlan(view: Elevation, doc: Document, registry: Registry, plan: 
     const through = wallOpenings(doc, wall, registry).find(({ from, to }) => t > from && t < to)
     const kind = through && registry.parametric.get(through.node.kind)
     if (!kind) {
-      inWay.push({ wall, from: taken[0], to: taken[1], depth: () => 0, height })
+      if (railingStyle(wall) === 'glass') layers.push({ from: taken[0], to: taken[1], depth: () => 0, prims: railingFace(wall, box, taken[0], taken[1], height, true) })
+      else inWay.push({ wall, from: taken[0], to: taken[1], depth: () => 0, height })
       continue
     }
     seenWalls.push({ wall, box: { minX: node.x + taken[0], maxX: node.x + taken[1], minY: node.y - height, maxY: node.y }, height, left: 'a', across: true })
@@ -1479,7 +1505,9 @@ function layoutOfPlan(view: Elevation, doc: Document, registry: Registry, plan: 
   for (const piece of inWay) seenWalls.push({ wall: piece.wall, box: { minX: node.x + piece.from, maxX: node.x + piece.to, minY: node.y - piece.height, maxY: node.y }, height: piece.height, left: 'a', across: true })
   // Walls joined to one another are one mass: where they are both in front of the faces, cut or in
   // the way, side by side or one in front of the other, they are drawn as one, with no line where they meet.
-  for (const run of joinedRuns(inWay)) {
+  const railingInWay = inWay.filter((piece) => railingStyle(piece.wall) === 'glass')
+  for (const piece of railingInWay) layers.push({ from: piece.from, to: piece.to, depth: piece.depth, prims: railingFace(piece.wall, box, piece.from, piece.to, piece.height, true) })
+  for (const run of joinedRuns(inWay.filter((piece) => railingStyle(piece.wall) !== 'glass'))) {
     layers.push({ from: run.from, to: run.to, depth: run.depth, prims: [{ kind: 'path', points: box(run.from, run.to, 0, run.height), closed: true, fill: WALL_GREY, own: true }] })
   }
 
