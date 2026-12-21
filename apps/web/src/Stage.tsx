@@ -638,8 +638,10 @@ class BarMorph extends Component<{ in3d: boolean; stage: RefObject<HTMLElement |
     ghost.setAttribute('aria-hidden', 'true')
     ghost.inert = true
     Object.assign(ghost.style, { left: `${now.left + now.width / 2 - within.left}px`, bottom: `${within.bottom - now.bottom}px`, zIndex: getComputedStyle(bar).zIndex })
-    // What the bar held, as it was, in the middle of the outline: cut at its sides as it narrows.
-    Object.assign(was.held.style, { position: 'static', transform: 'none', background: 'none', boxShadow: 'none', flex: 'none', margin: '0' })
+    // What the bar held, as it was, in the middle of the outline: cut at its sides as it narrows. Its
+    // width is the one it had, its rows with it: the toolbar is no wider than the stage, which the
+    // outline would otherwise be taken for, and its tools wrapped onto more rows as it narrowed.
+    Object.assign(was.held.style, { position: 'static', transform: 'none', background: 'none', boxShadow: 'none', flex: 'none', margin: '0', width: `${was.width}px`, maxWidth: 'none' })
     ghost.append(was.held)
     bar.before(ghost)
     this.ghost = ghost

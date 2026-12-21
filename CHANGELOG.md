@@ -6,10 +6,11 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ## Unreleased
 
-### Fixed
+### New
+- The floating toolbar can be put away by the arrow at its end, and brought back by the arrow left in its place or by View › Show toolbar. It stays put away until brought back.
 
-- The floating toolbar at the foot of the drawing stays whole when the panels on both sides are widened: it is no wider than the drawing area, and its tools wrap onto another row instead of running past its sides where the panels hide them (#117). The bar over it (the sizes of a shape being drawn) sits above it as it grows.
-- The toolbar can be put away by the arrow at its end, and brought back by the arrow left in its place, or by View › Show toolbar (`view.toggleToolbar`).
+### Fixed
+- The floating toolbar stays whole when the panels on both sides are widened or the window is narrow: it is no wider than the drawing area, and its tools wrap onto another row instead of running under the panels, where they could not be reached. The bar over it, with the sizes of a shape being drawn, stays above it.
 
 ## 2.26.2 — 2026-12-19
 

@@ -79,6 +79,8 @@ helper returns `{ doc, ops }` and the ops are what is applied. Never write to `d
 - **A placeholder or a label may be found twice**: a panel's search field is in the page, inert,
   while closed, and `getByPlaceholder(/Search/)` finds every panel's. Use `exact: true`, or look
   inside the panel: `page.locator('[data-panel="layers"]').getByPlaceholder('Search the layers…')`.
+- **A command of the menu bar is a `menuitem`, ticked by `.menu-check svg`**, not a `menuitemcheckbox`
+  with `aria-checked` as in the lists of the 2D settings: open it with `page.locator('.menubar-item', { hasText: /^View$/ })`.
 - **Clicks on the plan go where the drawing is**: positions from `drawingOnScreen(page)` (support.ts),
   after the drawing came into view. A shape with no fill is hit only on its outline: aim at an edge.
 - **`page.mouse.wheel` while a button is held** sends events with `buttons` 0: code that needs to

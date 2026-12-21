@@ -3116,6 +3116,85 @@ test('undoes from the toolbar, and redoes from the arrow beside Undo', async ({ 
   await expect(objectRows(page).filter({ hasText: 'Wall' })).toHaveCount(0)
 })
 
+test('keeps the toolbar inside a narrow drawing area, its tools on more rows, under the bar of sizes and as it was while it becomes the 3D bar (#117)', async ({ page }) => {
+  await startWith(page)
+  await openEditor(page)
+  // The panels on both sides leave the drawing a few hundred pixels.
+  await page.setViewportSize({ width: 1000, height: 800 })
+  const toolbar = page.locator('.toolbar')
+  await expect.poll(async () => (await toolbar.boundingBox())!.height).toBeGreaterThan(60)
+  const stage = (await page.locator('.stage').boundingBox())!
+  const bar = (await toolbar.boundingBox())!
+  expect(bar.x).toBeGreaterThanOrEqual(stage.x)
+  expect(bar.x + bar.width).toBeLessThanOrEqual(stage.x + stage.width)
+  for (const button of await toolbar.locator('.icon-button').all()) {
+    const box = (await button.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(stage.x)
+    expect(box.x + box.width).toBeLessThanOrEqual(stage.x + stage.width)
+  }
+
+  // The sizes of a rectangle being drawn, above the toolbar however many rows it has.
+  await page.keyboard.press('r')
+  const middle = stage.x + stage.width / 2
+  await page.mouse.move(middle - 60, 250)
+  await page.mouse.down()
+  await page.mouse.move(middle + 40, 350, { steps: 4 })
+  const sizes = (await page.locator('.quickbar').boundingBox())!
+  expect(sizes.y + sizes.height).toBeLessThanOrEqual(bar.y)
+  await page.mouse.up()
+  await page.keyboard.press('Escape')
+
+  // Going to 3D, what the toolbar held fades out as it was, of its width and rows: it wrapped onto
+  // more rows and was cut, taking the outline that narrows for the drawing area.
+  const mode = page.locator('.mode-switch')
+  await mode.getByRole('button', { name: '3D', exact: true }).click()
+  await expect(page.locator('.stage-nav')).toBeVisible()
+  await mode.getByRole('button', { name: '2D', exact: true }).click()
+  await expect(toolbar).toBeVisible()
+  await expect(page.locator('.bar-morph')).toHaveCount(0)
+  const held = await page.evaluate(async () => {
+    const before = document.querySelector('.toolbar')!.getBoundingClientRect()
+    document.querySelector<HTMLButtonElement>('.mode-switch button:last-child')!.click()
+    for (let frame = 0; frame < 60; frame++) {
+      const copy = document.querySelector<HTMLElement>('.bar-morph > .toolbar')
+      if (copy) return { was: [Math.round(before.width), Math.round(before.height)], copy: [copy.offsetWidth, copy.offsetHeight] }
+      await new Promise((next) => requestAnimationFrame(next))
+    }
+    return null
+  })
+  expect(held).not.toBeNull()
+  expect(held!.copy).toEqual(held!.was)
+})
+
+test('puts the toolbar away by its arrow, and brings it back by the arrow left or by View', async ({ page }) => {
+  await startWith(page)
+  await openEditor(page)
+  const toolbar = page.locator('.toolbar')
+  const back = page.getByRole('button', { name: 'Show toolbar' })
+  await toolbar.getByRole('button', { name: 'Hide the toolbar' }).click()
+  await expect(toolbar).toHaveCount(0)
+  await expect(back).toBeVisible()
+  // It stays put away.
+  await page.reload()
+  await expect(page.locator('#splash:not(.leaving)')).toHaveCount(0)
+  await expect(toolbar).toHaveCount(0)
+  await back.click()
+  await expect(toolbar).toBeVisible()
+  await expect(back).toHaveCount(0)
+
+  // View › Show toolbar, ticked while it is shown.
+  const shown = page.getByRole('menuitem', { name: 'Show toolbar' })
+  const tick = shown.locator('.menu-check svg')
+  await page.locator('.menubar-item', { hasText: /^View$/ }).click()
+  await expect(tick).toHaveCount(1)
+  await shown.click()
+  await expect(toolbar).toHaveCount(0)
+  await page.locator('.menubar-item', { hasText: /^View$/ }).click()
+  await expect(tick).toHaveCount(0)
+  await shown.click()
+  await expect(toolbar).toBeVisible()
+})
+
 test('offers to connect a switch from its right-click menu, not from the toolbar', async ({ page }) => {
   await startWith(page)
   await openEditor(page)
