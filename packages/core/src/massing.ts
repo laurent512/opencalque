@@ -13,6 +13,7 @@ import { hostWall, openingSpan, wallOpenings } from './walls/openings'
 import { readWallAndNear, wallParts } from './walls/outline'
 import { current, wallsIn } from './walls/spatial'
 import { derivedFor, query } from './derive'
+import { span } from './perf'
 
 /*
  * The plan raised to its heights, as plain solids: what a viewpoint (`camera.ts`) looks at. Nothing
@@ -157,7 +158,8 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
   }
   // Each space the walls close has a ceiling, the room named there or not (a hall, a corridor, the
   // stairs: without one, the sun shone down into them and on through their doors and windows), but
-  // for a room open to the sky (`open`: a courtyard, a terrace). A ceiling is its room's, to pick.
+  // for a room open to the sky (`open`: a courtyard, a terrace), and the garden between the wall round
+  // a plot and the house it holds (`plotGround`). A ceiling is its room's, to pick.
   const regions = new Map<Region, string>()
   const open = new Set<Region>()
   const rooms = leavesOf(doc, pageId).filter((leaf): leaf is NodeOf<'room'> => leaf.type === 'room')
@@ -165,6 +167,10 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
     const region = room.open ? roomAt(doc, room.parent, room) : null
     if (region) open.add(region)
   }
+  const garden = plotGround(doc, shown)
+  span('3D: gardens open to the sky', () => {
+    for (const region of roomRegions(doc, pageId)) if (garden(region)) open.add(region)
+  })
   for (const room of rooms) {
     if (!seen(room)) continue
     const region = roomAt(doc, room.parent, room)
@@ -324,7 +330,8 @@ const SAME_BUILDING = 300
  * The building at `p`: the wall nearest to it, the walls that meet or nearly meet it (within 300
  * mm, their thickness aside), those that meet them, and so on, with the box round them (`bounds`);
  * and the boxes of the page's other buildings (`others`), walls that meet in the same way. Plans
- * drawn apart on one page are other buildings.
+ * drawn apart on one page are other buildings; walls round the building (a garden wall) and what
+ * they hold are part of it (`withinPlots`).
  */
 export function buildingAround(walls: NodeOf<'wall'>[], p: Vec2): { walls: NodeOf<'wall'>[]; bounds: Bounds; others: Bounds[] } | null {
   if (walls.length === 0) return null
@@ -340,6 +347,11 @@ export function buildingAround(walls: NodeOf<'wall'>[], p: Vec2): { walls: NodeO
  * building of `first` first, the others in the order of their first wall.
  */
 function wallGroups(walls: NodeOf<'wall'>[], first = 0): number[][] {
+  return withinPlots(walls, joinedWalls(walls, first))
+}
+
+/** The walls that meet or nearly meet (within 300 mm, their thickness aside), as their indexes in `walls`, those of `first` first. */
+function joinedWalls(walls: NodeOf<'wall'>[], first = 0): number[][] {
   const reach = (wall: NodeOf<'wall'>) => wall.thickness + SAME_BUILDING
   const boxes = walls.map((wall) => {
     const r = reach(wall)
@@ -353,8 +365,7 @@ function wallGroups(walls: NodeOf<'wall'>[], first = 0): number[][] {
     for (let at = 0; at < found.length; at++) {
       const i = found[at]
       for (let j = 0; j < walls.length; j++) {
-        if (kept.has(j) || !boundsTouch(boxes[i], boxes[j])) continue
-        if (segmentsApart(walls[i].a, walls[i].b, walls[j].a, walls[j].b) > (walls[i].thickness + walls[j].thickness) / 2 + SAME_BUILDING) continue
+        if (kept.has(j) || !boundsTouch(boxes[i], boxes[j]) || !wallsMeet(walls[i], walls[j])) continue
         kept.add(j)
         found.push(j)
       }
@@ -364,6 +375,96 @@ function wallGroups(walls: NodeOf<'wall'>[], first = 0): number[][] {
   const groups = walls.length > 0 ? [joined(first)] : []
   for (let i = 0; i < walls.length; i++) if (!kept.has(i)) groups.push(joined(i))
   return groups
+}
+
+/** Whether two walls are of one building: their lines within their half thicknesses and 300 mm of each other. */
+const wallsMeet = (a: NodeOf<'wall'>, b: NodeOf<'wall'>) => segmentsApart(a.a, a.b, b.a, b.b) <= (a.thickness + b.thickness) / 2 + SAME_BUILDING
+
+/**
+ * `groups` with each one whose box lies inside another's taken into the largest that holds it, in
+ * the place of the first of them: walls round a building are its plot (a garden wall), not a plan
+ * drawn beside it, and what stands between them is the building's (#76: from a viewpoint in the
+ * house, every tree in a walled garden went with the garden wall, whose box held it, and vanished).
+ */
+function withinPlots(walls: NodeOf<'wall'>[], groups: number[][]): number[][] {
+  const boxes = groups.map((group) => boundsOfPoints(group.flatMap((i) => [walls[i].a, walls[i].b]))!)
+  const area = (b: Bounds) => (b.maxX - b.minX) * (b.maxY - b.minY)
+  const inside = (a: Bounds, b: Bounds) => a.minX >= b.minX && a.minY >= b.minY && a.maxX <= b.maxX && a.maxY <= b.maxY
+  // The plot each is in: of the boxes holding it, its own among them, the largest, the first of equal ones.
+  const plot = boxes.map((box, j) => {
+    let best = j
+    for (let k = 0; k < boxes.length; k++) {
+      if (k === j || !inside(box, boxes[k])) continue
+      const [a, b] = [area(boxes[k]), area(boxes[best])]
+      if (a > b || (a === b && k < best)) best = k
+    }
+    return best
+  })
+  const merged = new Map<number, number[]>()
+  groups.forEach((group, j) => {
+    const into = merged.get(plot[j])
+    if (into) into.push(...group)
+    else merged.set(plot[j], [...group])
+  })
+  return [...merged.values()]
+}
+
+/** How far a wall's line may be from the edge of a floor it bounds, past its thickness, in mm. */
+const ALONG_SLACK = 10
+
+/**
+ * Whether a space the walls close is the ground of a plot, open to the sky: the walls round it are
+ * apart from those of a building standing inside it (not joined to them, `wallsMeet`), and lower than them (a garden
+ * wall round the house, #76: its garden had a ceiling at the house's height, which shaded all of it
+ * and cut its trees). A room's own walls are not lower than a closet standing in it, nor apart from
+ * those round its courtyard.
+ */
+function plotGround(doc: Document, walls: NodeOf<'wall'>[]): (region: Region) => boolean {
+  if (walls.length === 0 || walls.length > MOST_SORTED) return () => false
+  /** The walls along a ring of a floor: those whose line is within their thickness of one of its edges. */
+  const along = (ring: Vec2[]): number[] => {
+    const box = boundsOfPoints(ring)
+    if (!box) return []
+    const found: number[] = []
+    walls.forEach((wall, i) => {
+      const r = wall.thickness + ALONG_SLACK
+      const [minX, maxX, minY, maxY] = [Math.min(wall.a.x, wall.b.x) - r, Math.max(wall.a.x, wall.b.x) + r, Math.min(wall.a.y, wall.b.y) - r, Math.max(wall.a.y, wall.b.y) + r]
+      if (maxX < box.minX || minX > box.maxX || maxY < box.minY || minY > box.maxY) return
+      for (let k = 0; k < ring.length; k++) {
+        const [p, q] = [ring[k], ring[(k + 1) % ring.length]]
+        if (Math.max(p.x, q.x) < minX || Math.min(p.x, q.x) > maxX || Math.max(p.y, q.y) < minY || Math.min(p.y, q.y) > maxY) continue
+        if (segmentsApart(wall.a, wall.b, p, q) > r) continue
+        found.push(i)
+        return
+      }
+    })
+    return found
+  }
+  const highest = (found: number[]) => Math.max(...found.map((i) => heightOf(doc, walls[i])))
+  return (region) => {
+    if (region.holes.length === 0) return false
+    const round = along(region.outline)
+    if (round.length === 0) return false
+    // Lower first, which is quick: a room round a closet or a courtyard is not, and is done with.
+    const top = highest(round)
+    const every = region.holes.map(along)
+    const holes = every.filter((inside) => inside.length > 0 && highest(inside) > top)
+    if (holes.length === 0) return false
+    // Then apart: the walls joined to those round it, found from them among the walls along the space
+    // alone (any that joins them to a building inside it stands in it, and is along it too); few, the
+    // walls of a garden.
+    const joined = new Set(round)
+    const near = [...new Set(every.flat())].filter((i) => !joined.has(i))
+    for (const queue = [...round]; queue.length > 0; ) {
+      const i = queue.pop()!
+      for (const j of near) {
+        if (joined.has(j) || !wallsMeet(walls[i], walls[j])) continue
+        joined.add(j)
+        queue.push(j)
+      }
+    }
+    return holes.some((inside) => inside.every((i) => !joined.has(i)))
+  }
 }
 
 /** The most walls `buildingsOf` sorts into buildings: past it, a page is one building (the sort goes over every pair). */

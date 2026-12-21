@@ -26,6 +26,7 @@ Before changing what the editor does, look at it doing it; after, look again.
   a second store, which the app does not see.
 - **A drawing to look at**: `building()` from `e2e/build.ts` (levels, walls, rooms, doors, pages,
   sheets, plan views, any node with `node(type, fields)`); the same in a test and in a probe.
+- **A viewpoint's picture**: `d.node('camera', { name, a, b, frame: { x, y, width, height } })` in `building()`, opened, selected and zoomed to fit (`view.zoomToFit`): its view is drawn on the plan, large enough to read.
 - **Timing**: View › Performance monitor, and `pnpm bench` for a drag (AGENTS.md).
 
 ## Changes

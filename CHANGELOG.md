@@ -4,6 +4,12 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Fixed
+- In a garden with a wall round it, viewpoints show the trees and the garden wall: every tree that did not reach the house was left out, as if it belonged to another plan.
+- A garden closed by a wall round the house is open to the sky: it was roofed over at the house's height, in 3D views and in the sun's shade, which put the whole garden in shade and cut its trees.
+
 ## 2.27.0 — 2026-12-21
 
 ### New

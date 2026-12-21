@@ -75,6 +75,7 @@ Each panel's frame is `[data-panel="<id>"]`, the ids of `PANELS` in `dock.ts`: `
 | The buttons over a 3D view (orbit, pan, zoom, see it all, walk) | `perspective/NavBar.tsx`, `perspective/walking.tsx` |
 | The levels down the side of a 3D view (heights, open, hidden) | `perspective/LevelLadder.tsx`, its figures `perspective/ladder.ts` |
 | Which levels a 3D view shows | `perspective/seen.ts`, `perspective/storeys.ts` |
+| What a viewpoint raises (its building, the plot round it) and which spaces get a ceiling | the core's `massing.ts` (`buildingAround`, `withinPlots`, `plotGround`); the page's 3D (F3) raises the whole page |
 
 ## What is not on the screen
 

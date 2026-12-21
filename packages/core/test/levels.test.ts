@@ -308,6 +308,15 @@ describe('the building of a page', () => {
     // Within 300 mm of the house, it is of the house.
     const near = applyOps(doc, [wall('porch', 'l0', [5300, 0], [5300, 2000])])
     expect(buildingsOf(near, 'page_1')).toEqual([{ minX: 0, minY: 0, maxX: 5300, maxY: 4000 }])
+    // A garden wall round the house, and a shed inside it: one plot, not three buildings (#76).
+    const garden = applyOps(doc, [
+      wall('g1', 'l0', [-5000, -5000], [12000, -5000]),
+      wall('g2', 'l0', [12000, -5000], [12000, 10000]),
+      wall('g3', 'l0', [12000, 10000], [-5000, 10000]),
+      wall('g4', 'l0', [-5000, 10000], [-5000, -5000]),
+      wall('shed', 'l0', [8000, 6000], [8000, 8000]),
+    ])
+    expect(buildingsOf(garden, 'page_1')).toEqual([{ minX: -5000, minY: -5000, maxX: 12000, maxY: 10000 }])
   })
 })
 

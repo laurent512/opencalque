@@ -221,6 +221,48 @@ describe('the plan raised to its heights', () => {
     }
   })
 
+  it('raises, looked at from a point, what stands in a garden whose wall goes round the building (#76)', () => {
+    const outside = new Registry().use(architecture).use(declarativeExtension(outdoor))
+    // A garden wall round the plot, well off the house: a tree between them stands inside the garden
+    // wall's box, and was taken for the wall's, left out of a view taken from the house.
+    const doc = add(
+      room(),
+      wall('gn', [-6000, -6000], [14000, -6000], { height: 1500 }),
+      wall('ge', [14000, -6000], [14000, 12000], { height: 1500 }),
+      wall('gs', [14000, 12000], [-6000, 12000], { height: 1500 }),
+      wall('gw', [-6000, 12000], [-6000, -6000], { height: 1500 }),
+      { type: 'parametric', id: 'narrow', kind: 'out.tree', props: { diameter: 1500, height: 6000 }, x: 9000, y: 2000 },
+      { type: 'parametric', id: 'wide', kind: 'out.tree', props: { diameter: 4000, height: 6000 }, x: 2000, y: 9000 },
+    )
+    const nodes = new Set(massing(doc, 'page_1', outside, [], { x: 2500, y: 2000 }).map((s) => s.node))
+    expect(['narrow', 'wide', 'gn', 'gs', 'ge', 'gw'].filter((id) => !nodes.has(id))).toEqual([])
+    // The garden has no ceiling, seen from the house, from the garden, in the whole page's 3D (and
+    // so in the sun's shade), a room named there too: it had one at the house's height, which shaded
+    // all of it and cut the trees. The house keeps its own.
+    const ceilings = (d: Document, from?: { x: number; y: number }) => massing(d, 'page_1', outside, [], from).filter((s) => s.role === 'ceiling')
+    const named = add(doc, { type: 'room', id: 'garden', name: 'Garden', x: 9000, y: 8000 })
+    for (const [d, from] of [[doc, { x: 2500, y: 2000 }], [doc, { x: 9000, y: 6000 }], [doc, undefined], [named, undefined]] as const) {
+      const found = ceilings(d, from)
+      expect(found.length).toBe(1)
+      expect(found[0].outline.every((p) => p.x > -100 && p.x < 5100 && p.y > -100 && p.y < 4100)).toBe(true)
+    }
+  })
+
+  it('keeps the ceiling of a room round a closet standing in it, and of a house round its courtyard', () => {
+    // A closet of walls lower than the room's, standing free in it: the room's walls are not lower.
+    const closet = add(room(), wall('c1', [2000, 1500], [3000, 1500], { height: 2200 }), wall('c2', [3000, 1500], [3000, 2500], { height: 2200 }), wall('c3', [3000, 2500], [2000, 2500], { height: 2200 }), wall('c4', [2000, 2500], [2000, 1500], { height: 2200 }))
+    const ceilings = (d: Document) => massing(d, 'page_1', registry).filter((s) => s.role === 'ceiling')
+    expect(ceilings(closet).some((s) => s.outline.some((p) => p.x < 200 && p.y < 200))).toBe(true)
+    // A house round a courtyard, a corridor 1.5 m wide all round it: its walls apart from the
+    // courtyard's, but not lower. A ceiling over the corridor.
+    const ring = (id: string, x0: number, x1: number, height: number) => [
+      wall(`${id}n`, [x0, x0], [x1, x0], { height }), wall(`${id}e`, [x1, x0], [x1, x1], { height }),
+      wall(`${id}s`, [x1, x1], [x0, x1], { height }), wall(`${id}w`, [x0, x1], [x0, x0], { height }),
+    ]
+    const courtyard = add(createDocument('Courtyard'), ...ring('o', 0, 7000, 2600), ...ring('i', 1500, 5500, 2600))
+    expect(ceilings(courtyard).some((s) => s.outline.some((p) => p.x < 200 && p.y < 200))).toBe(true)
+  })
+
   it('raises, looked at from a point, what stands outside with the building it is nearest', () => {
     const outside = new Registry().use(architecture).use(declarativeExtension(outdoor))
     // Another plan 3 m to the east of the room, a tree in front of each.
