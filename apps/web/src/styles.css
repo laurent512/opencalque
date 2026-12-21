@@ -580,7 +580,12 @@ body > .dv-tab-ghost-drag::after {
 .panel-frame {
   display: flex;
   flex-direction: column;
+  width: 100%;
   height: 100%;
+  min-width: 0;
+  /* Its content never makes the dock column wider: a long unbroken line in a panel (a model's
+     thinking) is wrapped or cut inside the panel, never measured as the panel's width. */
+  contain: inline-size;
 }
 
 .panel-head {
@@ -612,6 +617,7 @@ body > .dv-tab-ghost-drag::after {
 
 .panel-fill {
   flex: 1;
+  min-width: 0;
   min-height: 0;
 }
 
@@ -621,6 +627,7 @@ body > .dv-tab-ghost-drag::after {
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
 }
 
@@ -3954,7 +3961,10 @@ button.feedback-thumb:focus-visible {
 .assistant-log {
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  max-width: 100%;
   padding: 8px 12px;
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: none;
   user-select: text;
@@ -3996,6 +4006,8 @@ button.feedback-thumb:focus-visible {
 }
 
 .assistant-entry.thinking {
+  min-width: 0;
+  max-width: 100%;
   color: var(--muted);
   font-size: 11px;
 }
@@ -4004,12 +4016,16 @@ button.feedback-thumb:focus-visible {
   display: flex;
   align-items: center;
   gap: 4px;
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
   padding: 0;
   border: none;
   background: none;
   color: inherit;
   font: inherit;
+  text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -4039,6 +4055,8 @@ button.feedback-thumb:focus-visible {
   margin: 4px 0 0 5px;
   padding-left: 10px;
   border-left: 2px solid var(--border);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .assistant-example {
@@ -4085,22 +4103,107 @@ button.feedback-thumb:focus-visible {
   padding: 4px;
 }
 
+/* The model button is the width of its name (and effort), not the whole row: it sits at the end
+   of the actions with the attach button before it and the send button after. */
 .assistant-model {
-  flex: 1;
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  max-width: 60%;
   min-width: 0;
   height: 24px;
+  padding: 0 6px;
   border: 0;
   border-radius: 6px;
   background: none;
   color: var(--muted);
   font: inherit;
   font-size: 11px;
-  text-overflow: ellipsis;
   cursor: pointer;
+}
+
+.assistant-model .select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assistant-model .select-chevron {
+  flex: none;
+}
+
+.assistant-actions .assistant-model {
+  margin-left: auto;
 }
 
 .assistant-model:hover {
   background: var(--hover);
+}
+
+/* The card the model button opens: the models, then the thinking effort in their place. */
+.assistant-model-card {
+  position: fixed;
+  z-index: 200;
+  min-width: 260px;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 16%);
+  font-size: 12px;
+}
+
+.assistant-model-head {
+  padding: 6px 8px 4px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.assistant-model-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.assistant-model-list button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.assistant-model-list button:hover,
+.assistant-model-list button.active {
+  background: var(--hover);
+}
+
+.assistant-model-tick {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 16px;
+  color: var(--accent);
+}
+
+.assistant-model-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .assistant-head {

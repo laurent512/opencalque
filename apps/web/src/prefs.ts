@@ -120,8 +120,18 @@ export interface Prefs {
     ollama: { model: string; baseUrl: string }
     /** Any other service that speaks the OpenAI chat-completions protocol. */
     compatible: { apiKey: string; model: string; baseUrl: string }
+    /**
+     * How hard the models of an OpenAI chat-completions service think, sent as `reasoning_effort`:
+     * 'none' asks for no thinking, 'default' sends nothing (the service's own default). For Ollama
+     * and compatible services; Anthropic uses its own effort (CLAUDE_FEATURES).
+     */
+    reasoningEffort: ReasoningEffort
   }
 }
+
+/** The thinking levels an OpenAI-compatible service can be asked for (`reasoning_effort`). 'default' sends nothing. */
+export type ReasoningEffort = 'default' | 'none' | 'low' | 'medium' | 'high'
+export const REASONING_EFFORTS: ReasoningEffort[] = ['default', 'none', 'low', 'medium', 'high']
 
 export const CLAUDE_MODELS: [string, string][] = [
   ['claude-opus-5-5', 'Claude Opus 5.5'],
@@ -193,6 +203,7 @@ const DEFAULTS: Prefs = {
     claudeCli: { model: '' },
     ollama: { model: '', baseUrl: 'http://localhost:11434/v1' },
     compatible: { apiKey: '', model: '', baseUrl: 'https://api.openai.com/v1' },
+    reasoningEffort: 'default',
   },
 }
 
@@ -247,7 +258,10 @@ function differing<T extends object>(value: T, fallback: T): Partial<T> {
 export function storedPrefs(prefs: Prefs): Record<string, unknown> {
   const out: Record<string, unknown> = differing(prefs, DEFAULTS)
   if (unitChosen) out.unit = prefs.unit
-  const ai: Record<string, unknown> = prefs.ai.provider === DEFAULTS.ai.provider ? {} : { provider: prefs.ai.provider }
+  const ai: Record<string, unknown> = {
+    ...(prefs.ai.provider === DEFAULTS.ai.provider ? {} : { provider: prefs.ai.provider }),
+    ...(prefs.ai.reasoningEffort === DEFAULTS.ai.reasoningEffort ? {} : { reasoningEffort: prefs.ai.reasoningEffort }),
+  }
   for (const key of PROVIDERS) {
     const own = differing(prefs.ai[key], DEFAULTS.ai[key])
     if (Object.keys(own).length > 0) ai[key] = own

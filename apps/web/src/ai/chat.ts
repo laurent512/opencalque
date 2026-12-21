@@ -123,9 +123,24 @@ export function isConfigured(ai: Prefs['ai'] = usePrefs.getState().ai): boolean 
 }
 
 
+/** Numbers the streamed requests sent through `platform.request`, so that the window can stop one it no longer waits for. */
+let streamed = 0
+
 /** The desktop app makes the request itself, so a local model server need not allow this app's origin. */
 const http: Http = async (url, init, signal, onChunk) => {
-  if (platform.request) return platform.request(url, init, onChunk ? { onChunk, signal } : undefined)
+  if (platform.request) {
+    if (!onChunk) return platform.request(url, init)
+    // An AbortSignal cannot be handed over the bridge (its methods do not survive the trip), so the
+    // window stops the request itself, by its number, when `signal` aborts.
+    const id = ++streamed
+    const stop = () => platform.cancelRequest?.(id)
+    signal.addEventListener('abort', stop)
+    try {
+      return await platform.request(url, init, { onChunk, id })
+    } finally {
+      signal.removeEventListener('abort', stop)
+    }
+  }
   const response = await fetch(url, { method: init.method, headers: init.headers, body: init.body || undefined, signal })
   if (!onChunk || !response.ok || !response.body) return { status: response.status, body: await response.text() }
   let body = ''
@@ -151,9 +166,9 @@ function createProvider(ai: Prefs['ai']): Provider {
         error instanceof DOMException ? '' : t('The Claude CLI could not answer: {reason}', { reason: error instanceof Error ? error.message : String(error) }),
       )
     case 'ollama':
-      return compatibleProvider({ ...ai.ollama, apiKey: '' }, http)
+      return compatibleProvider({ ...ai.ollama, apiKey: '', reasoningEffort: ai.reasoningEffort }, http)
     case 'compatible':
-      return compatibleProvider(ai.compatible, http)
+      return compatibleProvider({ ...ai.compatible, reasoningEffort: ai.reasoningEffort }, http)
   }
 }
 
