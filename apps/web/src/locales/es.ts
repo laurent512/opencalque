@@ -1984,4 +1984,6 @@ export const es: Record<string, string> = {
   "Each thick line is a step, one rise to climb: there are {n} here, the last up to the upper floor.": "Cada trazo grueso es un peldaño, una altura que se sube: aquí hay {n}, y el último lleva a la planta superior.",
   "Height = number of steps × step height": "Altura = número de peldaños × altura del peldaño",
   "Step {n}": "Peldaño {n}",
+  "Show toolbar": "Mostrar barra de herramientas",
+  "Hide the toolbar": "Ocultar barra de herramientas",
 }

@@ -1984,4 +1984,6 @@ export const tr: Record<string, string> = {
   "Each thick line is a step, one rise to climb: there are {n} here, the last up to the upper floor.": "Her kalın çizgi bir basamaktır, yani çıkılan bir yükseklik: burada {n} tane var, sonuncusu üst kata çıkar.",
   "Height = number of steps × step height": "Yükseklik = basamak sayısı × basamak yüksekliği",
   "Step {n}": "Basamak {n}",
+  "Show toolbar": "Araç çubuğunu göster",
+  "Hide the toolbar": "Araç çubuğunu gizle",
 }

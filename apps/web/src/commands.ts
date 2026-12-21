@@ -350,6 +350,14 @@ const STATIC: Command[] = [
   { id: 'view.toggleTheme', title: msg('Dark theme'), category: 'View', keywords: 'dark light mode appearance colours', checked: () => useTheme.getState().dark, run: toggleTheme },
   { id: 'view.toggleGrid', title: msg('Show grid'), category: 'View', checked: () => prefs().showGrid, run: () => setPrefs({ showGrid: !prefs().showGrid }) },
   {
+    id: 'view.toggleToolbar',
+    title: msg('Show toolbar'),
+    category: 'View',
+    keywords: 'hide collapse expand bottom tools',
+    checked: () => prefs().showToolbar,
+    run: () => setPrefs({ showToolbar: !prefs().showToolbar }),
+  },
+  {
     id: 'view.toggleClearances',
     title: msg('Show temporary dimensions'),
     category: 'View',

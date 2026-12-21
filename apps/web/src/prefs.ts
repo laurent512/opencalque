@@ -33,6 +33,8 @@ export interface Prefs {
   /** Desktop app: look for a newer version when the app starts, and download it where it can install it. */
   checkUpdates: boolean
   showGrid: boolean
+  /** The floating toolbar at the foot of the drawing: put away, its arrow stays and brings it back. */
+  showToolbar: boolean
   snapToGrid: boolean
   snapToObjects: boolean
   /** The kinds of object snap switched off (View › Snapping): the others are offered while snapping to objects is on. */
@@ -154,6 +156,7 @@ const DEFAULTS: Prefs = {
   showWelcome: true,
   checkUpdates: true,
   showGrid: true,
+  showToolbar: true,
   snapToGrid: true,
   snapToObjects: true,
   snapsOff: [],
