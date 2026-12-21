@@ -1023,12 +1023,16 @@ test('shows the angle of a wall to a thousandth of a degree, says when it is nea
   expect(doc.nodes.w1.a.y).toBe(8)
   expect(doc.nodes.w1.a.x).toBeCloseTo(-0.008, 3)
   expect(doc.nodes.w2.a).toEqual({ x: 4000, y: 8 })
-  // Dragged with Alt, ten pixels to the right: ten degrees, one step to undo.
+  // Dragged with Alt, ten pixels to the right: ten degrees, one step to undo. Within the window the
+  // pointer is not locked: counted from where it is, as moves made by a program are counted right
+  // everywhere (locked, Chromium on Linux says they jump to and from the middle of the window).
   const box = (await angle.boundingBox())!
+  const lockedOn = () => page.evaluate(() => document.pointerLockElement?.tagName ?? null)
   await page.keyboard.down('Alt')
   await page.mouse.move(box.x + 20, box.y + box.height / 2)
   await page.mouse.down()
   await page.mouse.move(box.x + 30, box.y + box.height / 2, { steps: 5 })
+  expect(await lockedOn()).toBeNull()
   await page.mouse.up()
   await page.keyboard.up('Alt')
   await expect(angle).toHaveValue('10')
@@ -1036,6 +1040,20 @@ test('shows the angle of a wall to a thousandth of a degree, says when it is nea
   await expect(angle).toHaveValue('0')
   doc = await saved()
   expect(doc.nodes.w1.b).toEqual({ x: 4000, y: 8 })
+  // Out of the window, the pointer is locked, so the drag goes on past the edge of the screen; let
+  // go, it is free again, and the drag is one step to undo.
+  const width = page.viewportSize()!.width
+  await page.keyboard.down('Alt')
+  await page.mouse.move(box.x + 20, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(width + 20, box.y + box.height / 2, { steps: 10 })
+  await expect.poll(lockedOn).toBe('BODY')
+  await page.mouse.up()
+  await page.keyboard.up('Alt')
+  await expect.poll(lockedOn).toBeNull()
+  await expect(angle).not.toHaveValue('0')
+  await page.keyboard.press('Control+z')
+  await expect(angle).toHaveValue('0')
 })
 
 test('sets the length of a wall typed in its properties, its free end moving and the walls joined there following', async ({ page }) => {

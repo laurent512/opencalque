@@ -89,6 +89,12 @@ helper returns `{ doc, ops }` and the ops are what is applied. Never write to `d
   after the drawing came into view. A shape with no fill is hit only on its outline: aim at an edge.
 - **`page.mouse.wheel` while a button is held** sends events with `buttons` 0: code that needs to
   know a drag is in progress tracks the press itself (`pointerdown`/`pointerup`), as the canvas does.
+- **A locked pointer (`requestPointerLock`) is not driven alike everywhere**: on Windows, moves from
+  `page.mouse` give the right `movementX`; on Linux (CI) they jump to and from the middle of the
+  window, so a value counted from them is wrong only there. Lock only where a test does not need it
+  (the Alt-drag of a number locks once the pointer leaves the window, `scrub` in `ui.tsx`). To run a
+  test on Linux here, WSL's Ubuntu runs Playwright's Chromium with its libraries unpacked from
+  `apt-get download` into a folder on `LD_LIBRARY_PATH` (no root), against `apps/web/dist` served statically.
 - **Nothing to wait for but time**: prefer `expect(...).toHaveText/toHaveCount` and
   `expect.poll`; a `waitForTimeout` is only for an animation with nothing to see at its end.
 - **A model's answer in pieces**: `route.fulfill` hands a whole body at once, so an answer streamed
