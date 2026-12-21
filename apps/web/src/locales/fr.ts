@@ -1986,4 +1986,9 @@ export const fr: Record<string, string> = {
   "Step {n}": "Marche {n}",
   "Show toolbar": "Afficher la barre d’outils",
   "Hide the toolbar": "Masquer la barre d’outils",
+  "Railing": "Garde-corps",
+  "Railing: drawn as a wall is, by its two ends, a solid balustrade along a balcony or stair edge": "Garde-corps : se dessine comme un mur, par ses deux extrémités, un garde-corps plein le long du bord d’un balcon ou d’un escalier",
+  "Click where the railing starts": "Cliquez où commence le garde-corps",
+  "Railing tool": "Outil Garde-corps",
+  "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "Cliquez chaque coin. Double-cliquez pour fermer le garde-corps, Échap pour arrêter. Tapez une longueur pour un tronçon exact.",
 }

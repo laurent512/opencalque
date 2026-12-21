@@ -1986,4 +1986,9 @@ export const ja: Record<string, string> = {
   "Step {n}": "{n} 段目",
   "Show toolbar": "ツールバーを表示",
   "Hide the toolbar": "ツールバーを非表示",
+  "Railing": "手すり",
+  "Railing: drawn as a wall is, by its two ends, a solid balustrade along a balcony or stair edge": "手すり：壁と同じく両端を指定して描く、バルコニーや階段の縁に沿った実体の手すり",
+  "Click where the railing starts": "手すりの始点をクリック",
+  "Railing tool": "手すりツール",
+  "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "各角をクリックします。ダブルクリックで手すりを閉じ、Esc で終了。正確な長さは数値で入力します。",
 }

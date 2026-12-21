@@ -52,6 +52,7 @@ const SIZES: Partial<Record<Tool, Size[]>> = {
   offset: [{ which: 'a', label: msg('Distance'), kind: 'length' }],
   arc: span,
   wall: run,
+  railing: run,
   slab: run,
   hole: run,
   divider: run,
@@ -69,7 +70,9 @@ const SIZES: Partial<Record<Tool, Size[]>> = {
  * make closed shapes, which take its fill too (the line tool closes a polygon). Line weights and
  * kinds of line are set afterwards, in the properties.
  */
-const INKED: Tool[] = ['rect', 'ellipse', 'circle', 'line', 'curve', 'spline', 'arc', 'wall', 'gridline']
+const INKED: Tool[] = ['rect', 'ellipse', 'circle', 'line', 'curve', 'spline', 'arc', 'wall', 'railing', 'gridline']
+/** The tools that draw as the wall tool does (a wall, a railing): thickness, reference line, material and saved settings in the bar. */
+const WALL_LIKE: Tool[] = ['wall', 'railing']
 const FILLED: Tool[] = ['rect', 'ellipse', 'circle', 'line', 'curve', 'spline', 'fill']
 
 /**
@@ -237,6 +240,8 @@ export function QuickBar() {
   // The colour of the layer drawn on, which lines take unless given another: shown as it is, not as black.
   const layerInk = useStore((s) => resolveColor(s.doc, s.doc.layers[s.activeLayer]?.color) ?? DEFAULT_INK)
   const wallThickness = useStore((s) => s.wallThickness)
+  const railingThickness = useStore((s) => s.railingThickness)
+  const railingHeight = useStore((s) => s.railingHeight)
   // How thick a slab of no thickness of its own is where it is drawn: its level's slab, else 20 cm.
   const tiedSlab = useStore((s) => slabThickness(s.doc, { parent: s.scope }))
   const wallJustify = useStore((s) => s.wallJustify)
@@ -288,16 +293,42 @@ export function QuickBar() {
             ]}
           />
         )}
-        {tool === 'wall' && (
+        {WALL_LIKE.includes(tool) && (
           <label className="quick-field locked">
             <span>{t('Thickness')}</span>
             <input
               inputMode="decimal"
-              defaultValue={formatNumber(wallThickness)}
-              key={wallThickness}
+              defaultValue={formatNumber(tool === 'railing' ? railingThickness : wallThickness)}
+              key={tool === 'railing' ? railingThickness : wallThickness}
               title={t('Hold Alt and drag sideways to change the value')}
-              {...scrub(() => wallThickness, (mm) => useStore.setState({ wallThickness: mm }), 10, 10)}
-              onBlur={(e) => setThickness(e.target.value)}
+              {...scrub(
+                () => (tool === 'railing' ? railingThickness : wallThickness),
+                (mm) => useStore.setState(tool === 'railing' ? { railingThickness: mm } : { wallThickness: mm }),
+                10,
+                10,
+              )}
+              onBlur={(e) => {
+                const mm = parseLength(e.target.value)
+                if (mm !== null && mm > 0) useStore.setState(tool === 'railing' ? { railingThickness: mm } : { wallThickness: mm })
+              }}
+              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            />
+            <em>{unitSuffix()}</em>
+          </label>
+        )}
+        {tool === 'railing' && (
+          <label className="quick-field locked">
+            <span>{t('Height')}</span>
+            <input
+              inputMode="decimal"
+              defaultValue={formatNumber(railingHeight)}
+              key={railingHeight}
+              title={t('Hold Alt and drag sideways to change the value')}
+              {...scrub(() => railingHeight, (mm) => useStore.setState({ railingHeight: mm }), 10, 10)}
+              onBlur={(e) => {
+                const mm = parseLength(e.target.value)
+                if (mm !== null && mm > 0) useStore.setState({ railingHeight: mm })
+              }}
               onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
             />
             <em>{unitSuffix()}</em>
@@ -305,7 +336,7 @@ export function QuickBar() {
         )}
         {tool === 'slab' && <SlabSize which="slabThickness" label={t('Thickness')} least={1} implied={tiedSlab} title={t('Left empty, as thick as the slab of the level')} />}
         {tool === 'slab' && <SlabSize which="slabHeight" label={t('Z')} title={t('How high the top of the next slabs is over the floor; 0 lays them under it')} />}
-        {tool === 'wall' && (
+        {WALL_LIKE.includes(tool) && (
           <JustifyPicker
             value={wallJustify}
             names={{ left: t(JUSTIFY.left), center: t(JUSTIFY.center), right: t(JUSTIFY.right) }}
@@ -347,13 +378,13 @@ export function QuickBar() {
       <div className="quick-group" hidden={!INKED.includes(tool) && !FILLED.includes(tool) && tool !== 'slab'}>
         {/* With no colour of their own, lines take the layer's: the swatch shows it, marked as the layer's. A fill area has no lines of its own. */}
         {INKED.includes(tool) && <DrawStroke color={color} width={width} dash={dash} layerInk={layerInk} doc={doc} />}
-        {tool === 'wall' && (
+        {WALL_LIKE.includes(tool) && (
           <span className="quick-field locked">
             <span>{t('Material')}</span>
             <WallToolMaterial />
           </span>
         )}
-        {tool === 'wall' && <WallToolPresets compact />}
+        {WALL_LIKE.includes(tool) && <WallToolPresets compact />}
         {tool === 'slab' && (
           <span className="quick-field locked">
             <span>{t('Material')}</span>

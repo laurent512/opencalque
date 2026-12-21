@@ -65,6 +65,11 @@ export const Breakthrough = createLucideIcon('breakthrough', [
 /** A lintel: the section of a steel beam, an I (an H on its side), as an IPN is drawn. */
 export const Lintel = createLucideIcon('lintel', [['path', { d: 'M4 3h16v4h-6v10h6v4H4v-4h6V7H4z', key: 'section' }]])
 
+/** A railing: two posts and a top rail between them, with a lower rail and a few bars. */
+export const Railing = createLucideIcon('railing', [
+  ['path', { d: 'M5 21V5M19 21V5M5 9h14M5 15h14M9 9v6M13 9v6M17 9v6', key: 'rail' }],
+])
+
 /** A radius dimension: an arc, and an arrow from its centre out to it, with an R. */
 export const RadiusDimension = createLucideIcon('radius-dimension', [
   ['path', { d: 'M3 21a18 18 0 0 1 18-18', key: 'arc' }],

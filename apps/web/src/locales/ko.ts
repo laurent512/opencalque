@@ -1986,4 +1986,9 @@ export const ko: Record<string, string> = {
   "Step {n}": "{n}단",
   "Show toolbar": "도구 모음 표시",
   "Hide the toolbar": "도구 모음 숨기기",
+  "Railing": "난간",
+  "Railing: drawn as a wall is, by its two ends, a solid balustrade along a balcony or stair edge": "난간: 벽처럼 양끝을 찍어 그리는, 발코니나 계단 가장자리를 따라 있는 단단한 난간",
+  "Click where the railing starts": "난간이 시작하는 곳을 클릭하세요",
+  "Railing tool": "난간 도구",
+  "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "각 모서리를 클릭하세요. 두 번 클릭하면 난간이 닫히고 Esc로 끝납니다. 정확한 길이는 숫자로 입력하세요.",
 }

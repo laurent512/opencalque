@@ -1986,4 +1986,9 @@ export const de: Record<string, string> = {
   "Step {n}": "Stufe {n}",
   "Show toolbar": "Werkzeugleiste anzeigen",
   "Hide the toolbar": "Werkzeugleiste ausblenden",
+  "Railing": "Geländer",
+  "Railing: drawn as a wall is, by its two ends, a solid balustrade along a balcony or stair edge": "Geländer: wie eine Wand durch seine beiden Enden gezeichnet, ein massives Geländer entlang einer Balkon- oder Treppenkante",
+  "Click where the railing starts": "Klicken Sie, wo das Geländer beginnt",
+  "Railing tool": "Werkzeug Geländer",
+  "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "Klicken Sie jede Ecke. Doppelklick schließt das Geländer, Esc beendet. Tippen Sie eine Länge für einen genauen Abschnitt.",
 }

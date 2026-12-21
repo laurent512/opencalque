@@ -5,7 +5,7 @@ import { floorArea, roomAt } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
 import { childrenOf, isVisible, leavesAcross, leavesOf, pageOf, rootOf } from './document'
 import { listedAsModel, variantLabel, variantsOf, type VariantDetail } from './variants'
-import { wallLength, wallOpenings } from './walls'
+import { isRailing, wallLength, wallOpenings } from './walls'
 
 /** One room of the plan: its name and the floor inside its walls, in m², and the material of that floor ('' for none). */
 export interface RoomQuantity {
@@ -157,7 +157,7 @@ export function quantities(doc: Document, pageId: string, registry: Registry): Q
   const kinds = new Map<string, OpeningQuantity>()
   const made = new Map<string, MaterialQuantity & { unknown: boolean }>()
   const walls = all
-    .filter((one): one is { node: NodeOf<'wall'>; map: Linear } => one.node.type === 'wall')
+    .filter((one): one is { node: NodeOf<'wall'>; map: Linear } => one.node.type === 'wall' && !isRailing(one.node))
     .map(({ node: wall, map }): WallQuantity => {
       // How much longer it is drawn than it is, where a component holding it is stretched (along its
       // chord, for a curved wall); its thickness is what keeps the area of its footprint as drawn.

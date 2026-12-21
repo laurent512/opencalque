@@ -472,6 +472,8 @@ export function Properties() {
   const selection = useStore((s) => s.selection)
   const tool = useStore((s) => s.tool)
   const wallThickness = useStore((s) => s.wallThickness)
+  const railingThickness = useStore((s) => s.railingThickness)
+  const railingHeight = useStore((s) => s.railingHeight)
   const placing = useStore((s) => s.placing)
   // A door or a window about to be placed is set up here, before the click that puts it on a wall.
   const opening = tool === 'place' && placing?.type === 'parametric' ? registry.parametric.get(placing.kind) : undefined
@@ -505,15 +507,22 @@ export function Properties() {
             <p className="hint">{t('A paper is a sheet laid on the drawing, like a frame: it shows what goes on one page. Draw at real size; the scale of the paper sets how much of the drawing it covers.')}</p>
             <p className="hint">{t('Click one corner, then pull. The standard formats appear at the scale set in the bar above the tools; come close to one to take it, or click anywhere for a size of your own.')}</p>
           </Section>
-        ) : tool === 'wall' ? (
-          <Section title={t('Wall tool')}>
-            <Field label={t('Thickness')} numeric length min={10} value={wallThickness} onCommit={(v) => v > 0 && useStore.setState({ wallThickness: v })} />
+        ) : tool === 'wall' || tool === 'railing' ? (
+          <Section title={tool === 'railing' ? t('Railing tool') : t('Wall tool')}>
+            {tool === 'railing' ? (
+              <>
+                <Field label={t('Thickness')} numeric length min={10} value={railingThickness} onCommit={(v) => v > 0 && useStore.setState({ railingThickness: v })} />
+                <Field label={t('Height')} numeric length min={100} value={railingHeight} onCommit={(v) => v > 0 && useStore.setState({ railingHeight: v })} />
+              </>
+            ) : (
+              <Field label={t('Thickness')} numeric length min={10} value={wallThickness} onCommit={(v) => v > 0 && useStore.setState({ wallThickness: v })} />
+            )}
             <div className="field">
               <span>{t('Material')}</span>
               <WallToolMaterial />
             </div>
             <WallToolPresets />
-            <p className="hint">{t('Click each corner. Double-click to close the walls, Esc to stop. Type a length for an exact wall.')}</p>
+            <p className="hint">{tool === 'railing' ? t('Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.') : t('Click each corner. Double-click to close the walls, Esc to stop. Type a length for an exact wall.')}</p>
           </Section>
         ) : tool === 'measure' ? (
           <Section title={t('Measure tool')}>

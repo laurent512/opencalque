@@ -3,7 +3,7 @@ import { add, applyTransform, dist, scale, type Vec2 } from './geometry'
 import type { Registry } from './registry'
 import { GAP, roomAt } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
-import { courseOf, cross, distToBody, dot, middleAcross, wallContains, wallSides, type Wall } from './walls/course'
+import { courseOf, cross, distToBody, dot, isRailing, middleAcross, wallContains, wallSides, type Wall } from './walls/course'
 import { mountedOn, mountOf, planWallHeight } from './walls/mount'
 import { hostWall, openingSpan, wallOpenings } from './walls/openings'
 import { wallIndex, wallsOver } from './walls/spatial'
@@ -341,6 +341,8 @@ export function checkDrawing(doc: Document, registry: Registry, roots?: Iterable
     rooms.forEach(keep)
     for (const wall of index.walls) {
       if (dist(wall.a, wall.b) < 1e-6) continue
+      // A railing is no wall of the building: a gap or an overlap at its ends is not a fault of a room's walls.
+      if (isRailing(wall)) continue
       if (rooms.length > 0) {
         keep(gapAt(doc, wall, 'a'))
         keep(gapAt(doc, wall, 'b'))

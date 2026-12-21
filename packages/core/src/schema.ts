@@ -754,6 +754,12 @@ export const NodeSchema = z
             'Makes the wall curved: how far, in mm, the middle of its line (see "justify") stands off the straight line from a to b, the wall then following the arc of a circle through a, that point and b. Positive bows to the right of the direction a to b as seen on screen, negative to the left. At most half the distance from a to b, which is a half circle. Absent or 0 is a straight wall.',
           ),
         height: z.number().positive().optional().describe('How high it stands, in mm, when that differs from its page (on a level, its "height", up to the underside of the slab above). Used to measure its face; nothing is drawn with it.'),
+        railing: z
+          .literal(true)
+          .optional()
+          .describe(
+            'Makes it a railing (a solid balustrade) rather than a wall: drawn as a wall is, joined to its neighbours at corners the same way, of a material as a wall is, but it bounds no room (rooms do not close against it), is left out of room floors and of the schedules of walls, and is named a railing in the Structure list. Drawn with the Railing tool, which sets it.',
+          ),
         edges: z
           .object({ left: WallEdgeSchema.optional(), right: WallEdgeSchema.optional(), a: WallEdgeSchema.optional(), b: WallEdgeSchema.optional() })
           .optional()

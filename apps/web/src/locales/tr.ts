@@ -1986,4 +1986,9 @@ export const tr: Record<string, string> = {
   "Step {n}": "Basamak {n}",
   "Show toolbar": "Araç çubuğunu göster",
   "Hide the toolbar": "Araç çubuğunu gizle",
+  "Railing": "Korkuluk",
+  "Railing: drawn as a wall is, by its two ends, a solid balustrade along a balcony or stair edge": "Korkuluk: duvar gibi iki uç noktası verilerek çizilen, balkon veya merdiven kenarı boyunca katı korkuluk",
+  "Click where the railing starts": "Korkuluğun başladığı yere tıklayın",
+  "Railing tool": "Korkuluk aracı",
+  "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "Her köşeye tıklayın. Çift tıklama korkuluğu kapatır, Esc durdurur. Tam bir parça için uzunluk yazın.",
 }
