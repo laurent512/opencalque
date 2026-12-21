@@ -1,7 +1,7 @@
 {
   "name": "@opencalque/desktop",
   "productName": "OpenCalque",
-  "version": "2.26.2",
+  "version": "2.27.0",
   "private": true,
   "license": "MIT",
   "main": "./out/main/index.js",

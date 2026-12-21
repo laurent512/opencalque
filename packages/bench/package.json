@@ -1,6 +1,6 @@
 {
   "name": "@opencalque/bench",
-  "version": "2.26.2",
+  "version": "2.27.0",
   "private": true,
   "license": "MIT",
   "type": "module",

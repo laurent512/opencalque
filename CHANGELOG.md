@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.27.0 — 2026-12-21
 
 ### New
 - The floating toolbar can be put away by the arrow at its end, and brought back by the arrow left in its place or by View › Show toolbar. It stays put away until brought back.
