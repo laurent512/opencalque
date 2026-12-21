@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.27.1 — 2026-12-21
 
 ### Improved
 - In 3D a roof is a shell over its slopes: the walls under it stop at its underside, and those as high as its eaves rise to it, so the gable ends are closed up to the ridge and the windows in them show.
