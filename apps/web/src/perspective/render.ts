@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { eyeHeightOf, fovOf, lookOf, pitchOf, seenFrom, type Camera, type Primitive, type Solid, type Vec2 } from '@opencalque/core'
+import { eyeHeightOf, fovOf, lookOf, pitchOf, seenFrom, solidHeights, type Camera, type Primitive, type Solid, type Vec2 } from '@opencalque/core'
 
 /*
  * What a viewpoint sees, drawn with three.js: the solids of the plan (`massing`) raised and looked
@@ -533,8 +533,19 @@ function solidGeometry(solid: Solid, painted: Partial<Record<Slot, Painted>>): T
   }
   const none = (): [number, number] => [0, 0]
 
-  // Its top and its bottom: of a slab that narrows as it goes up, its top is its upper outline, point for point.
-  const holes = (solid.holes ?? []).filter((hole) => hole.length >= 3)
+  // Its top and its bottom: of a slab that narrows as it goes up, its top is its upper outline, point for point;
+  // of one that slopes (a roof, a wall under it), each point as high as it says (`solidHeights`).
+  const { bottoms, tops } = solidHeights(solid)
+  const rings: { ring: Vec2[]; from: number }[] = []
+  let from = 0
+  for (const [index, ring] of [solid.outline, ...(solid.holes ?? [])].entries()) {
+    if (index === 0 || ring.length >= 3) rings.push({ ring, from })
+    from += ring.length
+  }
+  const holes = rings.slice(1).map(({ ring }) => ring)
+  const lows = rings.flatMap(({ ring, from }) => bottoms.slice(from, from + ring.length))
+  const highs = rings.flatMap(({ ring, from }) => tops.slice(from, from + ring.length))
+  const sloped = !!(solid.bottoms || solid.tops)
   const upper = !holes.length && solid.upper?.length === solid.outline.length ? solid.upper : null
   const all = [solid.outline, ...holes].flat()
   const raised = upper ?? all
@@ -544,31 +555,43 @@ function solidGeometry(solid: Solid, painted: Partial<Record<Slot, Painted>>): T
   )
   const up = new THREE.Vector3(0, 1, 0)
   const down = new THREE.Vector3(0, -1, 0)
+  /** The way a sloping triangle faces, up or down as `way` is. */
+  const facing = (points: THREE.Vector3[], way: THREE.Vector3) => {
+    const n = new THREE.Vector3().subVectors(points[1], points[0]).cross(new THREE.Vector3().subVectors(points[2], points[0]))
+    return n.lengthSq() > 1e-12 ? n.normalize().multiplyScalar(n.dot(way) < 0 ? -1 : 1) : way
+  }
   const top = painted.top ? SLOTS.indexOf('top') + 1 : 0
-  for (const [a, b, c] of caps) {
-    const ring = [all[a], all[b], all[c]]
-    const over = [raised[a], raised[b], raised[c]]
-    triangle(over.map((p) => at(p, solid.top)), over.map((p) => (top ? uvOf('top', p.x, p.y) : none())), up, top)
-    triangle(ring.map((p) => at(p, solid.bottom)), ring.map(none), down, 0)
+  for (const corner of caps) {
+    const ring = corner.map((k) => all[k])
+    const over = corner.map((k) => raised[k])
+    const high = over.map((p, k) => at(p, highs[corner[k]]))
+    const low = ring.map((p, k) => at(p, lows[corner[k]]))
+    triangle(high, over.map((p) => (top ? uvOf('top', p.x, p.y) : none())), sloped ? facing(high, up) : up, top)
+    triangle(low, ring.map(none), sloped ? facing(low, down) : down, 0)
   }
 
   // Its sides, each taking the drawing of the way it looks.
   const drawings = solid.drawings
+  let first = 0
   for (const [index, ring] of [solid.outline, ...holes].entries()) {
     // Out of the solid: away from the inside of its outline, into a hole.
     const out = (turning(ring) > 0 ? 1 : -1) * (index === 0 ? 1 : -1)
     const over = index === 0 && upper ? upper : ring
+    const [ringLows, ringHighs] = [lows.slice(first, first + ring.length), highs.slice(first, first + ring.length)]
+    first += ring.length
     for (let i = 0; i < ring.length; i++) {
       const j = (i + 1) % ring.length
       const [p, q] = [ring[i], ring[j]]
       const length = Math.hypot(q.x - p.x, q.y - p.y)
       if (length < 1e-6) continue
+      // Where it slopes, a side may come to nothing (a roof's edge where its underside meets its top).
+      if (sloped && ringHighs[i] - ringLows[i] < 1e-6 && ringHighs[j] - ringLows[j] < 1e-6) continue
       const n = { x: ((q.y - p.y) / length) * out, y: (-(q.x - p.x) / length) * out }
       const corners: [Vec2, number][] = [
-        [p, solid.bottom],
-        [q, solid.bottom],
-        [over[j], solid.top],
-        [over[i], solid.top],
+        [p, ringLows[i]],
+        [q, ringLows[j]],
+        [over[j], ringHighs[j]],
+        [over[i], ringHighs[i]],
       ]
       // A side that leans: the way it faces, out of the solid, from three of its corners.
       let normal = new THREE.Vector3(n.x, 0, n.y)
@@ -1178,7 +1201,7 @@ export class PerspectiveView {
     let same = this.solidKeys.get(solid)
     if (same === undefined) {
       const { origin, along, facing, base } = solid.drawings ?? {}
-      same = JSON.stringify([solid.role, solid.finish, solid.outline, solid.holes, solid.upper, solid.bottom, solid.top, origin, along, facing, base, drawings])
+      same = JSON.stringify([solid.role, solid.finish, solid.outline, solid.holes, solid.upper, solid.bottom, solid.top, solid.bottoms, solid.tops, origin, along, facing, base, drawings])
       this.solidKeys.set(solid, same)
     }
     return { same, drawings }

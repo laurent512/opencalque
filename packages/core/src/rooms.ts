@@ -267,6 +267,26 @@ export function cutOut(pieces: Piece[], cuts: Vec2[][]): Piece[] {
   return left.filter((piece) => piece.outline.length >= 3)
 }
 
+/** What of `pieces` (each an outline and its holes) lies inside `within`, each part left an outline and its holes. */
+export function keptIn(pieces: Piece[], within: Vec2[]): Piece[] {
+  const clip = toPath(within)
+  if (clip.length < 3) return []
+  const clipper = new ClipperLib.Clipper()
+  clipper.AddPaths(pieces.flatMap((piece) => [piece.outline, ...piece.holes]).map(toPath).filter((path) => path.length > 2), ClipperLib.PolyType.ptSubject, true)
+  clipper.AddPath(clip, ClipperLib.PolyType.ptClip, true)
+  const tree = new ClipperLib.PolyTree()
+  clipper.Execute(ClipperLib.ClipType.ctIntersection, tree, ClipperLib.PolyFillType.pftEvenOdd, ClipperLib.PolyFillType.pftNonZero)
+  const kept: Piece[] = []
+  const visit = (node: ClipperLib.PolyNode) => {
+    for (const child of node.Childs()) {
+      if (!child.IsHole()) kept.push({ outline: fromPath(child.Contour()), holes: child.Childs().map((hole) => fromPath(hole.Contour())) })
+      visit(child)
+    }
+  }
+  visit(tree)
+  return kept.filter((piece) => piece.outline.length >= 3)
+}
+
 /**
  * A piece of floor or of ceiling with `cuts` taken out of it (`cutOut`), one over another or not,
  * across its edge or not. Its outline is the very same one while no cut reaches it: the shade it

@@ -16,6 +16,7 @@ Before changing what the editor does, look at it doing it; after, look again.
     with Playwright's `page` for clicks and keys. Copy the example to start.
   - With no `--url` it serves the editor itself and stops it after; `--url http://localhost:<port>/`
     uses a dev server already up (an issue's, in its Orca worktree).
+- **What the owner drew in the Orca browser tab** of an issue's server: `orca eval --worktree "path:$(git rev-parse --show-toplevel)" --expression "JSON.stringify(opencalque.state().doc.nodes)"` (read only; `$(pwd)` gives a path Orca does not match).
 - **`window.opencalque`** (`apps/web/src/debug.ts`) is there in the dev server, and in any build
   once `localStorage['opencalque.debug']` is `'1'`: `state()`, `run('edit.copy')` (a command by its
   id), `open(json)`, `install(json)` (an extension written as data, as if imported), `ids(name)`, `select(...names)`, `show(page)`, `summary()`, `onScreen(x, y)`

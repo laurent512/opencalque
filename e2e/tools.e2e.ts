@@ -96,6 +96,45 @@ test('lines a wall up with a point the pointer rested on, and not with every poi
   ])
 })
 
+test('lines a run of walls up with its own corners, so that a rectangle closes square', async ({ page }) => {
+  const at = await blank(page)
+  const move = (p: { x: number; y: number }) => page.mouse.move(p.x, p.y, { steps: 4 })
+  await page.keyboard.press('w')
+  // The last corner a little off upright from the first is upright from it, rested on or not.
+  await click(page, at(0, 0))
+  await click(page, at(3000, 0))
+  await click(page, at(3000, 2000))
+  await move(at(40, 2000))
+  await click(page, at(40, 2000))
+  await page.keyboard.press('Escape')
+  const walls = (await saved(page)).filter((n) => n.type === 'wall')
+  expect(walls.find((w) => w.a.x === 3000 && w.a.y === 2000)?.b).toEqual({ x: 0, y: 2000 })
+})
+
+test('closes a run of walls at an angle square: the second square to the first, the third parallel to it and square from the first point', async ({ page }) => {
+  const at = await blank(page)
+  const move = (p: { x: number; y: number }) => page.mouse.move(p.x, p.y, { steps: 4 })
+  await page.keyboard.press('w')
+  const [p0, p1] = [{ x: 0, y: 0 }, { x: 3000, y: 800 }]
+  await click(page, at(p0.x, p0.y))
+  await click(page, at(p1.x, p1.y))
+  // Square to the first wall from (3000, 800), about 2 m long, ends near (2490, 2700); pointed a little off.
+  await move(at(2540, 2680))
+  await click(page, at(2540, 2680))
+  // The last corner, square from the first point at about (-510, 1900); pointed a little off.
+  await move(at(-480, 1930))
+  await click(page, at(-480, 1930))
+  await page.keyboard.press('Escape')
+  const walls = (await saved(page)).filter((n) => n.type === 'wall')
+  const from = (p: { x: number; y: number }) => walls.find((w) => Math.hypot(w.a.x - p.x, w.a.y - p.y) < 1e-6)!.b
+  const [p2, p3] = [from(p1), from(from(p1))]
+  const dot = (u: { x: number; y: number }, v: { x: number; y: number }) => u.x * v.x + u.y * v.y
+  const sub = (u: { x: number; y: number }, v: { x: number; y: number }) => ({ x: u.x - v.x, y: u.y - v.y })
+  // Square at each corner: off by no more than a millimetre over metres.
+  expect(Math.abs(dot(sub(p2, p1), sub(p1, p0)) / Math.hypot(p1.x - p0.x, p1.y - p0.y))).toBeLessThan(1)
+  expect(Math.abs(dot(sub(p3, p0), sub(p1, p0)) / Math.hypot(p1.x - p0.x, p1.y - p0.y))).toBeLessThan(1)
+})
+
 test('closes a run of walls back to where it started with a double-click on its last corner', async ({ page }) => {
   const at = await blank(page)
   await page.keyboard.press('w')

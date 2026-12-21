@@ -488,6 +488,13 @@ export interface KindSolid {
    * as `outline`, each where that one has gone. Ignored on a slab with holes.
    */
   upper?: Vec2[]
+  /**
+   * Where its underside or its top slopes (a roof's slope): how high it is over each point of its
+   * outline, as many as `outline`, in a plane; `bottom` and `top` then the lowest and the highest
+   * of them. Ignored on a slab with holes.
+   */
+  bottoms?: number[]
+  tops?: number[]
   /** Stands up to the ceiling over it, whatever `top` says, when the ceiling is higher than its bottom: a hood's chimney, or its box. */
   toCeiling?: boolean
   /**

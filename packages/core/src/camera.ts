@@ -1,5 +1,6 @@
 import { dist, norm, pointInPolygon, sub, type Vec2 } from './geometry'
 import type { Solid } from './massing'
+import { heightOn, slopeOf } from './underroofs'
 import type { Primitive } from './primitives'
 import type { NodeOf } from './schema'
 
@@ -166,7 +167,7 @@ const NEAREST = 100
  * picture `aspect` times as wide as high), and where on the plan and how high that line meets it.
  * Null where nothing is in the way, the ground or the sky. The line of sight is the renderer's:
  * the eye at its height, looking the way it looks, tilted up or down, seeing `fov` across. A slab
- * that narrows as it goes up (`upper`) is taken as its outline at its foot.
+ * that narrows as it goes up (`upper`) is taken as its outline at its foot; one that slopes, in its planes.
  */
 export function solidAt(solids: Solid[], camera: Camera, u: number, v: number, aspect: number): { solid: Solid; at: Vec2; height: number } | null {
   const look = lookOf(camera) ?? { x: 0, y: -1 }
@@ -191,12 +192,14 @@ export function solidAt(solids: Solid[], camera: Camera, u: number, v: number, a
   for (const solid of solids) {
     const rings = [solid.outline, ...(solid.holes ?? [])]
     const inside = (p: Vec2) => pointInPolygon(p, solid.outline) && !(solid.holes ?? []).some((hole) => pointInPolygon(p, hole))
-    // Its top and its underside.
-    if (Math.abs(high) > 1e-9) {
-      for (const z of [solid.top, solid.bottom]) {
-        const t = (z - eye.z) / high
-        if (t > 0 && inside({ x: eye.x + flat.x * t, y: eye.y + flat.y * t })) consider(solid, t)
-      }
+    // Its top and its underside, each in its plane where it slopes (`slopeOf`).
+    const slope = solid.bottoms || solid.tops ? slopeOf(solid) : null
+    for (const plane of slope ? [slope.top, slope.bottom] : [{ a: 0, b: 0, c: solid.top }, { a: 0, b: 0, c: solid.bottom }]) {
+      // Where eye + d t meets z = a x + b y + c.
+      const den = high - plane.a * flat.x - plane.b * flat.y
+      if (Math.abs(den) < 1e-9) continue
+      const t = (heightOn(plane, eye) - eye.z) / den
+      if (t > 0 && inside({ x: eye.x + flat.x * t, y: eye.y + flat.y * t })) consider(solid, t)
     }
     // Its sides: where the line of sight crosses an edge on the plan, between its foot and its top.
     for (const ring of rings) {
@@ -210,7 +213,8 @@ export function solidAt(solids: Solid[], camera: Camera, u: number, v: number, a
         const s = (w.x * flat.y - w.y * flat.x) / den
         if (t <= 0 || s < 0 || s > 1) continue
         const z = eye.z + high * t
-        if (z >= solid.bottom && z <= solid.top) consider(solid, t)
+        const at = { x: eye.x + flat.x * t, y: eye.y + flat.y * t }
+        if (slope ? z >= heightOn(slope.bottom, at) && z <= heightOn(slope.top, at) : z >= solid.bottom && z <= solid.top) consider(solid, t)
       }
     }
   }

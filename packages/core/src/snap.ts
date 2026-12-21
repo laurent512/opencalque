@@ -56,9 +56,9 @@ export interface SnapOptions {
   /**
    * Lines through the start of what is drawn, each going the way of a line `to` (its two ends):
    * in the editor, those the pointer rested on lately. A point near one is taken on it, both ways
-   * from the start, `to` shown with it.
+   * from the start, `to` shown with it; square to `to` with `square` (a perpendicular).
    */
-  parallels?: { from: Vec2; dir: Vec2; to: [Vec2, Vec2] }[]
+  parallels?: { from: Vec2; dir: Vec2; to: [Vec2, Vec2]; square?: boolean }[]
   /** Kinds of snap not offered (switched off by the user). */
   off?: readonly SnapKind[]
   /** The pointer as the grid would have it. A line with nothing more precise nearby is then taken at the place nearest to this, so that going along a level or upright line still goes by grid steps. */
@@ -289,7 +289,10 @@ function snapNow(scene: SceneItem[], at: Vec2, reach: number, options: SnapOptio
   // Parallels go the same way: lines through the start, each way, the line they follow shown too.
   const lines = [
     ...(wanted('extension') ? extensions.map((line) => ({ ...line, kind: 'extension' as const, shown: [] as [Vec2, Vec2][] })) : []),
-    ...(wanted('parallel') ? parallels.slice(0, MAX_PARALLELS).flatMap(({ from, dir, to }) => [dir, { x: -dir.x, y: -dir.y }].map((way) => ({ from, dir: way, kind: 'parallel' as const, shown: [to] }))) : []),
+    ...parallels
+      .slice(0, MAX_PARALLELS)
+      .filter(({ square }) => wanted(square ? 'perpendicular' : 'parallel'))
+      .flatMap(({ from, dir, to, square }) => [dir, { x: -dir.x, y: -dir.y }].map((way) => ({ from, dir: way, kind: square ? ('perpendicular' as const) : ('parallel' as const), shown: [to] }))),
   ]
   let kind: SnapKind = 'extension'
   let shown: [Vec2, Vec2][] = []
@@ -329,6 +332,8 @@ function snapNow(scene: SceneItem[], at: Vec2, reach: number, options: SnapOptio
     for (const { round } of rounds) for (const meeting of lineMeetsRound(round, q, dir)) if (meeting.t > 0) take(meeting.p, [[q, meeting.p]], true)
     if (x) meets(x, { x: x.x, y: x.y + 1 }, x)
     if (y) meets(y, { x: y.x + 1, y: y.y }, y)
+    // Where it crosses another of these lines (going on parallel to a wall, to the line square from where a run of walls began).
+    for (const other of lines) if (other.from !== q || other.dir !== dir) meets(other.from, { x: other.from.x + other.dir.x, y: other.from.y + other.dir.y }, other.from)
   }
   if (carried) return carried
 

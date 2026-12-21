@@ -190,7 +190,9 @@ const LENGTH_STEP = 10
  * for less, Shift for ten times faster. `read` gives the number as it is now (null when there is
  * none to start from) and `write` is called with each new one. With `snap`, the number starts from
  * the nearest multiple of it, so that the steps land on whole values. However far the drag goes,
- * it is one gesture (`holdEdits`) and one step to undo; it is written at most once a frame.
+ * it is one gesture (`holdEdits`) and one step to undo; it is written at most once a frame. The
+ * pointer is locked while it lasts (`requestPointerLock`), hidden and held where it was: the drag
+ * goes on past the edge of the window and of the screen, as far as the hand goes.
  */
 export function scrub(read: () => number | null, write: (value: number) => void, step = 1, min = -Infinity, snap?: number) {
   return {
@@ -205,7 +207,24 @@ export function scrub(read: () => number | null, write: (value: number) => void,
       const input = e.currentTarget
       input.blur()
       input.setPointerCapture(e.pointerId)
-      const from = e.clientX
+      // How far it has gone: while the pointer is locked it stays put and says only how far it moved
+      // (`movementX`); where the lock is refused, from where it is. Locked on the page, not on the
+      // field, which the value may make anew and so let go of it. Where it is let go all the same
+      // (Escape), the next move counts as far as it moved, then from where it is again.
+      let dx = 0
+      let lastX: number | null = e.clientX
+      const held = document.body
+      const locked = () => document.pointerLockElement === held
+      const lockChanged = () => {
+        lastX = null
+      }
+      document.addEventListener('pointerlockchange', lockChanged)
+      try {
+        const asked = held.requestPointerLock() as unknown
+        if (asked instanceof Promise) asked.catch(() => {})
+      } catch {
+        // Refused (a page in a frame, a browser that has none): the drag stops at the edge of the screen.
+      }
       // A gesture, as a drag on the canvas: what waits for an edit to be over waits until it is let go.
       holdEdits()
       let last = now
@@ -223,7 +242,9 @@ export function scrub(read: () => number | null, write: (value: number) => void,
       }
       const move = (m: PointerEvent) => {
         if (m.pointerId !== e.pointerId) return
-        const next = Math.max(min, Math.round((start + Math.round(m.clientX - from) * step * (m.shiftKey ? 10 : 1)) * 1e6) / 1e6)
+        dx += locked() || lastX === null ? m.movementX : m.clientX - lastX
+        lastX = locked() ? null : m.clientX
+        const next = Math.max(min, Math.round((start + Math.round(dx) * step * (m.shiftKey ? 10 : 1)) * 1e6) / 1e6)
         if (next === last) return
         last = next
         pending = next
@@ -234,6 +255,8 @@ export function scrub(read: () => number | null, write: (value: number) => void,
         window.removeEventListener('pointermove', move)
         window.removeEventListener('pointerup', end)
         window.removeEventListener('pointercancel', end)
+        document.removeEventListener('pointerlockchange', lockChanged)
+        if (locked()) document.exitPointerLock()
         // Where it was let go is written, before the gesture ends.
         if (frame) cancelAnimationFrame(frame)
         flush()

@@ -3,6 +3,7 @@ import { boundsContainPoint, boundsOfPoints, boundsTouch, pointInPolygon, type V
 import { leavesOf, pageOf, rootOf } from './document'
 import { lookedAt } from './elevation'
 import { massing, type Solid } from './massing'
+import { heightOn, planeThrough, slopeOf, type Plane } from './underroofs'
 import { openingSpan } from './walls/openings'
 import { count, span } from './perf'
 import type { Registry } from './registry'
@@ -157,6 +158,14 @@ function sweep(solid: Caster, push: Vec2): Path[] {
   const low = { x: push.x * bottom, y: push.y * bottom }
   const high = { x: push.x * solid.top, y: push.y * solid.top }
   const foot = toPath(solid.outline)
+  // One that slopes (a roof's slope, a wall under it) from a convex outline: the hull of where each of its corners falls, from its foot and from its top.
+  if ((solid.bottoms || solid.tops) && foot.length >= 3 && convex(foot)) {
+    const n = solid.outline.length
+    const at = (p: Vec2, z: number) => ({ x: p.x + push.x * Math.max(0, z), y: p.y + push.y * Math.max(0, z) })
+    const lows = solid.bottoms?.length && solid.bottoms.length >= n ? solid.bottoms : null
+    const highs = solid.tops?.length && solid.tops.length >= n ? solid.tops : null
+    return [hull(toPath(solid.outline.flatMap((p, i) => [at(p, lows ? lows[i] : solid.bottom), at(p, highs ? highs[i] : solid.top)])))]
+  }
   if (solid.upper && solid.upper.length === solid.outline.length && foot.length >= 3 && convex(foot)) return [hull([...moved(foot, low), ...moved(toPath(solid.upper), high)])]
   const outlines = [solid.outline, ...(solid.upper ? [solid.upper] : [])].map(toPath).filter((path) => path.length >= 3)
   return outlines.flatMap((path) => {
@@ -315,12 +324,15 @@ function sameShading(a: Solid[], aNodes: Document['nodes'], b: Solid[], bNodes: 
   for (let i = 0; i < a.length; i++) {
     const [s, t] = [a[i], b[i]]
     if (s.node !== t.node || s.role !== t.role || s.bottom !== t.bottom || s.top !== t.top || !points(s.outline, t.outline) || !points(s.upper, t.upper)) return false
+    if (!sameHeights(s.bottoms, t.bottoms) || !sameHeights(s.tops, t.tops)) return false
     if ((s.holes?.length ?? 0) !== (t.holes?.length ?? 0) || (s.holes ?? []).some((hole, j) => !points(hole, t.holes![j]))) return false
     const [was, now] = [aNodes[s.node], bNodes[t.node]]
     if (was !== now && (!was || !now || (openingSpan(was, registry) !== null) !== (openingSpan(now, registry) !== null))) return false
   }
   return true
 }
+
+const sameHeights = (p: number[] | undefined, q: number[] | undefined) => p === q || (!!p && !!q && p.length === q.length && p.every((z, i) => z === q[i]))
 
 /** What the plan is raised from (`massing`): walls and dividers, objects placed, rooms, and what holds or shows them. */
 const RAISED = new Set(['wall', 'divider', 'parametric', 'instance', 'room', 'group', 'page', 'component'])
@@ -352,7 +364,7 @@ export function onlySunsMoved(before: Document['nodes'], after: Document['nodes'
  * slabs of one object stacked into a convex whole (a round crown in slices, `stacked`): each ring
  * of the stack and its height, cast as one.
  */
-export type Caster = Pick<Solid, 'outline' | 'upper' | 'bottom' | 'top' | 'role'> & { rings?: { at: Vec2[]; z: number }[] }
+export type Caster = Pick<Solid, 'outline' | 'upper' | 'bottom' | 'top' | 'role' | 'bottoms' | 'tops'> & { rings?: { at: Vec2[]; z: number }[] }
 
 /**
  * All the shade of a plan is worked out from, as plain numbers: what casts it (no glass, nothing
@@ -363,7 +375,15 @@ export type Caster = Pick<Solid, 'outline' | 'upper' | 'bottom' | 'top' | 'role'
  */
 export interface ShadeInput {
   casting: Caster[]
-  ceilings: { outline: Vec2[]; bottom: number }[]
+  /** Each with its underside's plane where it slopes (under a roof). */
+  ceilings: { outline: Vec2[]; bottom: number; under?: Plane }[]
+}
+
+/** Whether `solid` starts below the ceiling `around`, both where `at` is: a roof's slope over a ceiling that follows it does not. */
+function startsUnder(solid: Caster, around: ShadeInput['ceilings'][number], at: Vec2): boolean {
+  const n = solid.outline.length
+  const own = solid.bottoms && solid.bottoms.length >= n ? heightOn(planeThrough(solid.outline, solid.bottoms.slice(0, n)), at) : solid.bottom
+  return own < (around.under ? heightOn(around.under, at) : around.bottom)
 }
 
 /** The input of each list of solids raised, made once for it. */
@@ -384,14 +404,14 @@ function inputOf(solids: Solid[], doc: Document, registry: Registry): ShadeInput
     }
     input = {
       casting: stacked(solids.filter((solid) => solid.role !== 'glass' && solid.top > 0 && !opening(solid.node)).slice(0, MOST_SHADING)),
-      ceilings: solids.filter((solid) => solid.role === 'ceiling').map(({ outline, bottom }) => ({ outline, bottom })),
+      ceilings: solids.filter((solid) => solid.role === 'ceiling').map((solid) => ({ outline: solid.outline, bottom: solid.bottom, ...(solid.bottoms ? { under: slopeOf(solid).bottom } : {}) })),
     }
     inputs.set(solids, input)
   }
   return input
 }
 
-const pick = ({ outline, upper, bottom, top, role }: Solid): Caster => (upper ? { outline, upper, bottom, top, role } : { outline, bottom, top, role })
+const pick = ({ outline, upper, bottom, top, role, bottoms, tops }: Solid): Caster => ({ outline, ...(upper ? { upper } : {}), bottom, top, role, ...(bottoms ? { bottoms } : {}), ...(tops ? { tops } : {}) })
 
 /** How far apart, in mm, the top of a slab and the foot of the next may be and still be one stack. */
 const STACKED = 0.5
@@ -400,6 +420,7 @@ const STACKED = 0.5
 function continues(slab: Solid, next: Solid): boolean {
   const top = slab.upper ?? slab.outline
   if (slab.node !== next.node || slab.role !== 'object' || next.role !== 'object' || slab.holes?.length || next.holes?.length) return false
+  if (slab.bottoms || slab.tops || next.bottoms || next.tops) return false
   if (Math.abs(slab.top - next.bottom) > STACKED || top.length !== next.outline.length || top.length < 3) return false
   return top.every((p, i) => Math.abs(p.x - next.outline[i].x) <= STACKED && Math.abs(p.y - next.outline[i].y) <= STACKED)
 }
@@ -560,7 +581,7 @@ const shadows = new WeakMap<Vec2[], Map<string, Vec2[][]>>()
 /** The shadow of one thing as simple rings turning one way: its sweep, merged when it is made of several (an outline that is not convex). */
 function sweepRings(caster: Caster, push: Vec2): Vec2[][] {
   // What narrows as it rises is cast from its top too, another outline: not kept.
-  if (caster.upper) return sweptRings(caster, push)
+  if (caster.upper || caster.bottoms || caster.tops) return sweptRings(caster, push)
   let byWay = shadows.get(caster.outline)
   if (!byWay) shadows.set(caster.outline, (byWay = new Map()))
   const key = `${push.x} ${push.y} ${caster.bottom} ${caster.top}`
@@ -604,7 +625,7 @@ function indoorsOf(input: ShadeInput): (solid: Caster) => boolean {
   return (solid) => {
     if (solid.role !== 'object') return false
     const centre = middleOf(solid.outline)
-    return input.ceilings.some((around, i) => solid.bottom < around.bottom && boundsContainPoint(boxes[i], centre) && pointInPolygon(centre, around.outline))
+    return input.ceilings.some((around, i) => boundsContainPoint(boxes[i], centre) && pointInPolygon(centre, around.outline) && startsUnder(solid, around, centre))
   }
 }
 
@@ -627,7 +648,7 @@ export function shadeOf(input: ShadeInput, towards: Vec2, altitude: number): Sun
   const indoors = (solid: Caster) => {
     if (solid.role !== 'object') return false
     const centre = middleOf(solid.outline)
-    return enclosing.some((around, i) => solid.bottom < around.bottom && boundsContainPoint(boxes[i], centre) && pointInPolygon(centre, around.outline))
+    return enclosing.some((around, i) => boundsContainPoint(boxes[i], centre) && pointInPolygon(centre, around.outline) && startsUnder(solid, around, centre))
   }
   const shade = unite(casting.filter((solid) => !indoors(solid)).flatMap((solid) => sweep(solid, push)))
   let lit = inside.length > 0 ? clippedPaths(inside, shade, ClipperLib.ClipType.ctDifference) : []

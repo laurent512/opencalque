@@ -62,9 +62,10 @@ export type Gesture =
   /**
    * A two-point shape whose first point is set. `press` is where and when the button went down,
    * until it is released. `origin`, `segments` and `since` describe the run of chained shapes this
-   * one continues: where it began, how many are drawn, and when the last one was finished.
+   * one continues: where it began, how many are drawn, and when the last one was finished; `run`,
+   * the points of a run of walls placed so far, `origin` to `start`, which the next lines up with.
    */
-  | { kind: 'draw'; id: string; start: Vec2; press: (Vec2 & { time: number }) | null; origin: Vec2; segments: number; since: number; chain?: DimensionChain }
+  | { kind: 'draw'; id: string; start: Vec2; press: (Vec2 & { time: number }) | null; origin: Vec2; segments: number; since: number; chain?: DimensionChain; run?: Vec2[] }
   /** A dimension whose two points are set; the pointer now chooses how far its line stands off. `segments`: the dimensions of its chain placed before it. */
   | { kind: 'offset'; id: string; a: Vec2; b: Vec2; segments: number; chain?: DimensionChain }
   /**

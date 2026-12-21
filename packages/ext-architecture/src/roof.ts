@@ -116,19 +116,30 @@ function side(props: Record<string, any>): Primitive[] {
 }
 
 /**
- * In 3D: the edge of its eaves, as thick as the roof, then its slopes, a slab narrowing to its ridge
- * (`upper`, point for point with its eaves): to a line for a gable or a hip, to its high edge for a
- * shed. Under it, the eaves are level with the top of the walls.
+ * In 3D: a shell, each slope a slab as thick as the roof (measured upright) whose underside rises
+ * from its eaves, level with the top of the walls, to the ridge (`bottoms`, `tops`): two for a
+ * gable, its ends open for the walls under them to close; four for a hip; one for a shed; a flat
+ * roof one level slab. The space under it is open: the walls and ceilings under it stop at its
+ * underside (`underroofs.ts` in the core), and its eaves' edge is as thick as before.
  */
 function solids(props: Record<string, any>): KindSolid[] {
   const r = roofShape(props)
-  const eaves = corners(r)
-  const slabs: KindSolid[] = [{ outline: eaves, bottom: 0, top: r.thickness }]
-  if (r.rise <= 0) return slabs
-  const [p0, p1] = [pt(r.x0, r.y0), pt(r.x1, r.y0)]
-  const upper = r.shape === 'Shed' ? [p0, p1, p1, p0] : r.ridge && r.ridge[0].y === r.ridge[1].y ? [r.ridge[0], r.ridge[1], r.ridge[1], r.ridge[0]] : r.ridge ? [r.ridge[0], r.ridge[0], r.ridge[1], r.ridge[1]] : null
-  if (upper) slabs.push({ outline: eaves, bottom: r.thickness, top: r.thickness + r.rise, upper })
-  return slabs
+  if (r.rise <= 0) return [{ outline: corners(r), bottom: 0, top: r.thickness }]
+  const slope = (outline: Vec2[], under: number[]): KindSolid => ({ outline, bottom: Math.min(...under), top: Math.max(...under) + r.thickness, bottoms: under, tops: under.map((z) => z + r.thickness) })
+  const [p0, p1, p2, p3] = corners(r)
+  const rise = r.rise
+  if (r.shape === 'Shed') return [slope([p0, p1, p2, p3], [rise, rise, 0, 0])]
+  if (!r.ridge) return [{ outline: corners(r), bottom: 0, top: r.thickness }]
+  const [a, b] = r.ridge
+  if (r.shape === 'Gable')
+    return [
+      slope([p0, p1, b, a], [0, 0, rise, rise]),
+      slope([a, b, p2, p3], [rise, rise, 0, 0]),
+    ]
+  // A hip: along its longer side, a slope each side up to the ridge, and a slope up to each end of it.
+  return a.y === b.y
+    ? [slope([p0, p1, b, a], [0, 0, rise, rise]), slope([a, b, p2, p3], [rise, rise, 0, 0]), slope([p3, p0, a], [0, 0, rise]), slope([p1, p2, b], [0, 0, rise])]
+    : [slope([p0, a, b, p3], [0, rise, rise, 0]), slope([p1, p2, b, a], [0, 0, rise, rise]), slope([p0, p1, a], [0, 0, rise]), slope([p2, p3, b], [0, 0, rise])]
 }
 
 export const roof: ParametricKind = {

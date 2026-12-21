@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
-import { applyOps, applyTransform, createDocument, elevationPrimitives, heightAboveFloor, massing, primitiveBounds, Registry, roofOverWalls, sunlight, type Document, type NodeOf, type Op, type Vec2 } from '../src'
+import { applyOps, applyTransform, createDocument, elevationPrimitives, heightAboveFloor, massing, primitiveBounds, Registry, roofOverWalls, sunlight, type Document, type NodeOf, type Op, type Solid, type Vec2 } from '../src'
 import { viewNodes } from './view-nodes'
 
 /*
@@ -66,26 +66,36 @@ describe('a roof over walls', () => {
 
 describe('the shapes of a roof', () => {
   const props = (shape: string) => registry.resolveProps(roofKind, { shape, width: 6000, depth: 4000, overhang: 500, pitch: 45, thickness: 200 })
-  it('rises to a ridge along its width for a gable, by its pitch over half its depth', () => {
-    const [edge, slopes] = roofKind.solids!(props('Gable'), {})
-    expect(edge).toMatchObject({ bottom: 0, top: 200 })
-    expect(slopes.top - slopes.bottom).toBeCloseTo(2500, 6)
-    near(slopes.upper!, [{ x: -500, y: 2000 }, { x: 6500, y: 2000 }])
+  /** Where a slope's underside is as high as `z`, its corners there. */
+  const at = (slope: { outline: Vec2[]; bottoms?: number[] }, z: number) => slope.outline.filter((_, i) => Math.abs(slope.bottoms![i] - z) < 1e-6)
+
+  it('rises to a ridge along its width for a gable, by its pitch over half its depth: two slopes, as thick as it is all the way up', () => {
+    const slopes = roofKind.solids!(props('Gable'), {})
+    expect(slopes).toHaveLength(2)
+    for (const slope of slopes) {
+      expect(slope.bottom).toBe(0)
+      expect(slope.top).toBeCloseTo(2500 + 200, 6)
+      expect(slope.tops).toEqual(slope.bottoms!.map((z) => z + 200))
+      near(at(slope, 2500), [{ x: -500, y: 2000 }, { x: 6500, y: 2000 }])
+      expect(at(slope, 0)).toHaveLength(2)
+    }
     expect(roofKind.height!(props('Gable'))).toBeCloseTo(2700, 6)
   })
 
   it('takes its ridge in from each end by as much for a hip, and along the longer side', () => {
-    const [, slopes] = roofKind.solids!(props('Hip'), {})
-    near(slopes.upper!, [{ x: 2000, y: 2000 }, { x: 4000, y: 2000 }])
-    const deep = roofKind.solids!(registry.resolveProps(roofKind, { shape: 'Hip', width: 3000, depth: 7000, overhang: 0, pitch: 45 }), {})[1]
-    near(deep.upper!, [{ x: 1500, y: 1500 }, { x: 1500, y: 5500 }])
+    const slopes = roofKind.solids!(props('Hip'), {})
+    expect(slopes).toHaveLength(4)
+    near(slopes.flatMap((slope) => at(slope, 2500)), [{ x: 2000, y: 2000 }, { x: 4000, y: 2000 }])
+    const deep = roofKind.solids!(registry.resolveProps(roofKind, { shape: 'Hip', width: 3000, depth: 7000, overhang: 0, pitch: 45 }), {})
+    near(deep.flatMap((slope) => at(slope, 1500)), [{ x: 1500, y: 1500 }, { x: 1500, y: 5500 }])
   })
 
   it('slopes one way for a shed, up to its own -Y, and is a slab when flat', () => {
-    const [, slopes] = roofKind.solids!(props('Shed'), {})
-    expect(slopes.top - slopes.bottom).toBeCloseTo(5000, 6)
-    expect(slopes.upper!.every((p) => p.y === -500)).toBe(true)
-    expect(roofKind.solids!(props('Flat'), {})).toHaveLength(1)
+    const [slope, ...more] = roofKind.solids!(props('Shed'), {})
+    expect(more).toHaveLength(0)
+    expect(slope.top - slope.bottom).toBeCloseTo(5000 + 200, 6)
+    expect(at(slope, 5000).every((p) => p.y === -500)).toBe(true)
+    expect(roofKind.solids!(props('Flat'), {})).toEqual([{ outline: expect.any(Array), bottom: 0, top: 200 }])
   })
 
   it('is drawn on the plan by its lines only, so that the rooms under it are seen and picked', () => {
@@ -144,5 +154,89 @@ describe('a roof in elevations', () => {
     expect(highest(doc, { id: 'cut', a: { x: 2500, y: 5500 }, b: { x: 2500, y: -1500 }, depth: 6000, x: 0, y: 10000 })).toBeGreaterThan(2600 + 500)
     // The north wall, from inside the room.
     expect(highest(doc, { id: 'in', a: { x: 100, y: 1000 }, b: { x: 4900, y: 1000 }, depth: 1000, x: 0, y: 10000 })).toBeLessThanOrEqual(2600 + 1)
+  })
+})
+
+describe('under a roof (#91, #93)', () => {
+  const TAN = Math.tan((35 * Math.PI) / 180)
+  /** How high the underside of the roof over `house()`, of its usual pitch, is over `p`, its eaves `z` high: it rises from y = -600 and from y = 4600 to its ridge at y = 2000. */
+  const under = (p: Vec2, z = 2600) => z + TAN * (2600 - Math.abs(p.y - 2000))
+  const of = (doc: Document, id: string) => massing(doc, 'page_1', registry).filter((solid) => solid.node === id)
+  /** How high the top of `solid` is over each of its corners. */
+  const topsOf = (solid: Solid) => solid.tops ?? solid.outline.map(() => solid.top)
+
+  it('raises the walls it stands on to its underside, the gable ends up to the ridge', () => {
+    const doc = withRoof(house())
+    // The gable end: as high as the underside over the ridge, and following it over each corner.
+    const end = of(doc, 'e')
+    expect(Math.max(...end.map((solid) => solid.top))).toBeCloseTo(under({ x: 0, y: 2000 }), 0)
+    for (const solid of end) solid.outline.forEach((p, i) => expect(topsOf(solid)[i]).toBeCloseTo(under(p), 0))
+    // A long wall, under the eaves: up to the underside over its outer face and over its inner face.
+    const long = of(doc, 's')
+    expect(Math.max(...long.map((solid) => solid.top))).toBeCloseTo(under({ x: 0, y: 3900 }), 0)
+    expect(Math.min(...long.flatMap((solid) => topsOf(solid)))).toBeCloseTo(under({ x: 0, y: 4100 }), 0)
+    // Without the roof, as high as they are.
+    expect(Math.max(...of(house(), 'e').map((solid) => solid.top))).toBe(2600)
+  })
+
+  it('closes a gable end over a window set high in it, so that the window shows (#93)', () => {
+    const doc = add(withRoof(house()), { type: 'parametric', id: 'high', kind: 'arch.window', props: { width: 800, height: 1000, sillHeight: 2700 }, x: 5000, y: 1600, rotation: 90 })
+    const over = of(doc, 'e').filter((solid) => Math.abs(solid.bottom - 3700) < 1)
+    expect(over.length).toBeGreaterThan(0)
+    for (const solid of over) solid.outline.forEach((p, i) => expect(topsOf(solid)[i]).toBeCloseTo(under(p), 0))
+    // Without the roof, nothing is over it: the wall stops under it.
+    expect(of(add(house(), { type: 'parametric', id: 'high', kind: 'arch.window', props: { width: 800, height: 1000, sillHeight: 2700 }, x: 5000, y: 1600, rotation: 90 }), 'e').some((solid) => solid.bottom >= 3700 - 1)).toBe(false)
+  })
+
+  it('cuts a window set over the eaves at the underside, as the wall round it, so that it does not come out through the slope', () => {
+    // In the south wall (y from 3900 to 4100), its sill at 2800: over the eaves (2600), under the underside there only in part.
+    const doc = add(withRoof(house()), { type: 'parametric', id: 'over', kind: 'arch.window', props: { width: 1200, height: 1000, sillHeight: 2800 }, x: 2000, y: 4000 })
+    const window = of(doc, 'over')
+    expect(window.length).toBeGreaterThan(0)
+    for (const solid of window) solid.outline.forEach((p, i) => expect(topsOf(solid)[i]).toBeLessThanOrEqual(under(p) + 0.5))
+    // Without the roof, whole.
+    expect(Math.max(...of(add(house(), { type: 'parametric', id: 'over', kind: 'arch.window', props: { width: 1200, height: 1000, sillHeight: 2800 }, x: 2000, y: 4000 }), 'over').map((solid) => solid.top))).toBeCloseTo(3800, 0)
+  })
+
+  /** An attic: knee walls 1.20 m high under a roof on them, a partition 2.40 m high across it, and a half-wall. */
+  const attic = (room: Record<string, unknown> = {}) => {
+    let doc = add(createDocument('Attic'), ...[wall('n', { x: 0, y: 0 }, { x: 5000, y: 0 }), wall('e', { x: 5000, y: 0 }, { x: 5000, y: 4000 }), wall('s', { x: 5000, y: 4000 }, { x: 0, y: 4000 }), wall('w', { x: 0, y: 4000 }, { x: 0, y: 0 })].map((one) => ({ ...one, height: 1200 })))
+    doc = add(doc, { ...wall('across', { x: 2500, y: 0 }, { x: 2500, y: 4000 }), height: 2400 }, { ...wall('half', { x: 1000, y: 1000 }, { x: 1000, y: 3000 }), height: 1000 }, { type: 'room', id: 'r', name: 'Attic', x: 1250, y: 2000, ...room })
+    return withRoof(doc)
+  }
+
+  it('stops the walls under it at its underside, and raises those as high as its eaves to it (#91)', () => {
+    const doc = attic()
+    const across = of(doc, 'across')
+    for (const solid of across) solid.outline.forEach((p, i) => expect(topsOf(solid)[i]).toBeCloseTo(under(p, 1200), 0))
+    // Under the ridge, up to the roof (3020); at its ends, stopped by it (1690), under its own 2400.
+    expect(Math.max(...across.map((solid) => solid.top))).toBeCloseTo(under({ x: 0, y: 2000 }, 1200), 0)
+    expect(Math.min(...across.flatMap(topsOf))).toBeLessThan(2400)
+    // A wall lower than its eaves keeps its height.
+    expect(of(doc, 'half').every((solid) => solid.top === 1000 && !solid.tops)).toBe(true)
+  })
+
+  it('makes the ceiling of a room under it its slopes, up to the ridge (#91)', () => {
+    const ceilings = of(attic(), 'r').filter((solid) => solid.role === 'ceiling')
+    expect(ceilings.length).toBeGreaterThan(0)
+    for (const ceiling of ceilings) {
+      expect(ceiling.tops).toBeDefined()
+      ceiling.outline.forEach((p, i) => expect(ceiling.tops![i]).toBeCloseTo(under(p, 1200), 0))
+    }
+    expect(Math.max(...ceilings.map((solid) => solid.top))).toBeCloseTo(under({ x: 0, y: 2000 }, 1200), 0)
+  })
+
+  it('keeps a false ceiling flat where the roof is higher, and on its slopes where it is lower', () => {
+    const ceilings = of(attic({ ceiling: 2400 }), 'r').filter((solid) => solid.role === 'ceiling')
+    const flat = ceilings.filter((solid) => !solid.tops)
+    expect(flat.length).toBeGreaterThan(0)
+    expect(flat.every((solid) => solid.bottom === 2400)).toBe(true)
+    const sloped = ceilings.filter((solid) => solid.tops)
+    expect(sloped.length).toBeGreaterThan(0)
+    for (const ceiling of sloped) expect(ceiling.top).toBeLessThanOrEqual(2400 + 20 + 0.5)
+  })
+
+  it('raises nothing where no roof is', () => {
+    expect(of(house(), 'r').every((solid) => solid.top === 2600 + 20 && !solid.tops)).toBe(true)
   })
 })

@@ -18,6 +18,9 @@ import { arcNode, axisOf, constrain, currentStyle, paperFormats, polyline, shape
  * for its line (`offset`), and in a chain the next one starting from its second point and an arc one that it goes through (`arc`); and text.
  */
 
+/** The most points of a run of walls kept to line up with (`run`): the first is `origin`, kept apart. */
+const MOST_RUN = 8
+
 /** How near, in pixels, a run of walls has to come back to its first point to close on it, before anything else nearby. */
 const CLOSE_REACH = 2 * SNAP_REACH
 
@@ -113,7 +116,7 @@ export function finishShape(c: Canvas, g: GestureOf<'draw'>, end: Vec2, chain: b
   } else cancel()
   // A run that arrives back at its first point is complete.
   const continues = chain && CHAINED.includes(tool) && !(g.segments >= 1 && dist(p, g.origin) < 1e-6)
-  c.gesture = continues ? { kind: 'draw', id: newId(), start: p, press: null, origin: g.origin, segments: g.segments + 1, since: performance.now() } : { kind: 'idle' }
+  c.gesture = continues ? { kind: 'draw', id: newId(), start: p, press: null, origin: g.origin, segments: g.segments + 1, since: performance.now(), run: [...(g.run ?? [g.start]), p].slice(-MOST_RUN) } : { kind: 'idle' }
 }
 
 /**

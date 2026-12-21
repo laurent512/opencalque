@@ -6,9 +6,16 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ## Unreleased
 
+### Improved
+- In 3D a roof is a shell over its slopes: the walls under it stop at its underside, and those as high as its eaves rise to it, so the gable ends are closed up to the ridge and the windows in them show.
+- In 3D the ceilings of the rooms under a roof follow its slopes up to the ridge; a false ceiling stays flat at its height where the roof is higher.
+- Drawing walls one after another, the next corner lines up with the first and the last ones placed, and goes on parallel or square to the walls drawn, so that a rectangle closes square, at any angle.
+- Alt-dragging a number goes on past the edge of the window and of the screen.
+
 ### Fixed
 - In a garden with a wall round it, viewpoints show the trees and the garden wall: every tree that did not reach the house was left out, as if it belonged to another plan.
 - A garden closed by a wall round the house is open to the sky: it was roofed over at the house's height, in 3D views and in the sun's shade, which put the whole garden in shade and cut its trees.
+- In 3D a door or a window set higher than the roof over its wall is cut by it rather than coming out through the slope.
 
 ## 2.27.0 — 2026-12-21
 

@@ -58,14 +58,41 @@ export function trackedPoints(c: Canvas): Vec2[] {
 const OWN_CORNERS = 3
 
 /**
- * The corners of the outline being drawn (a slab, a polyline) to line up with, rested on or not:
- * its first, which closing it comes back to (the fourth corner of a rectangle is upright from it),
- * and the latest before the last, which is `from` already. A few only, for the same reason as `TRACKED`.
+ * The corners of the outline being drawn (a slab, a polyline, a run of walls) to line up with,
+ * rested on or not: its first, which closing it comes back to (the fourth corner of a rectangle is
+ * upright from it), and the latest before the last, which is `from` already. A few only, for the
+ * same reason as `TRACKED`.
  */
 function ownCorners(c: Canvas): Vec2[] {
-  if (c.gesture.kind !== 'poly') return []
-  const placed = c.gesture.points.slice(0, -1)
+  const g = c.gesture
+  const placed = g.kind === 'poly' ? g.points.slice(0, -1) : g.kind === 'draw' && g.run ? [g.origin, ...g.run.slice(0, -1).filter((p) => p !== g.origin)] : []
   return placed.length === 0 ? [] : [placed[0], ...placed.slice(1).slice(-OWN_CORNERS)]
+}
+
+/**
+ * The walls of the run being drawn before the one from `start` (`run`): the next goes on parallel
+ * to one of them, or square to the last, so that a rectangle at an angle closes square.
+ */
+function runLines(c: Canvas, start: Vec2): { from: Vec2; dir: Vec2; to: [Vec2, Vec2]; square?: boolean }[] {
+  const g = c.gesture
+  if (g.kind !== 'draw' || !g.run || g.run.length < 2) return []
+  const walls = g.run.slice(1).map((p, i): [Vec2, Vec2] => [g.run![i], p]).filter(([a, b]) => dist(a, b) > 1e-6)
+  if (walls.length === 0) return []
+  const last = walls[walls.length - 1]
+  const along = norm(sub(last[1], last[0]))
+  return [{ from: start, dir: { x: -along.y, y: along.x }, to: last, square: true }, ...walls.slice(0, -1).slice(-OWN_CORNERS).map((to) => ({ from: start, dir: norm(sub(to[1], to[0])), to }))]
+}
+
+/**
+ * The line through the first point of a run of walls square to its first wall, once two are drawn:
+ * where the next meets it, going on parallel to the first, is the last corner of a rectangle at
+ * any angle.
+ */
+function runSquare(c: Canvas): { from: Vec2; dir: Vec2 }[] {
+  const g = c.gesture
+  if (g.kind !== 'draw' || !g.run || g.run.length < 3 || dist(g.run[0], g.run[1]) < 1e-6) return []
+  const along = norm(sub(g.run[1], g.run[0]))
+  return [{ from: g.run[0], dir: { x: -along.y, y: along.x } }, { from: g.run[0], dir: { x: along.y, y: -along.x } }]
 }
 
 /** An outline of more corners than this (a curve traced) is lined up with by none of them: one would be found almost anywhere. */
@@ -135,13 +162,15 @@ export interface Target {
  */
 const stepFrom = (from: Vec2, dir: Vec2, t: number): Vec2 => ({ x: from.x + round(dir.x * t), y: from.y + round(dir.y * t) })
 
-/** The lines through `start` parallel to the straight lines rested on lately, but for one `start` is on: that one is the line itself. */
-function parallelsFrom(c: Canvas, start: Vec2): { from: Vec2; dir: Vec2; to: [Vec2, Vec2] }[] {
-  return trackedLines(c).flatMap((to) => {
+/** The lines through `start` parallel to the straight lines rested on lately, but for one `start` is on: that one is the line itself; and those of the run of walls being drawn (`runLines`). */
+function parallelsFrom(c: Canvas, start: Vec2): { from: Vec2; dir: Vec2; to: [Vec2, Vec2]; square?: boolean }[] {
+  const rested = trackedLines(c).flatMap((to) => {
     const dir = norm(sub(to[1], to[0]))
     const across = Math.abs((start.x - to[0].x) * dir.y - (start.y - to[0].y) * dir.x)
     return dist(to[0], to[1]) > 1e-6 && across > 1e-6 ? [{ from: start, dir, to }] : []
   })
+  // Those of the run being drawn first: they are what closes it square.
+  return [...runLines(c, start), ...rested]
 }
 
 /**
@@ -170,7 +199,7 @@ export function snap(c: Canvas, world: Vec2, e: Keys, exclude: string[], from?: 
     return measuring ? heldMeasure(c, world, start, angle, exclude) : heldLine(c, world, start, angle, exclude)
   }
   const gridded = { x: Math.round(world.x / step) * step, y: Math.round(world.y / step) * step }
-  const hit = snapToObjects ? snapTo(c.snappable, world, SNAP_REACH / zoom, { exclude, from, gridded: onGrid ? gridded : undefined, aligners: [...trackedPoints(c), ...ownCorners(c), ...corners], extensions: [...carried, ...carriedLines(c)], parallels: start ? parallelsFrom(c, start) : undefined, off: snapsOff }) : null
+  const hit = snapToObjects ? snapTo(c.snappable, world, SNAP_REACH / zoom, { exclude, from, gridded: onGrid ? gridded : undefined, aligners: [...trackedPoints(c), ...ownCorners(c), ...corners], extensions: [...carried, ...carriedLines(c), ...runSquare(c)], parallels: start ? parallelsFrom(c, start) : undefined, off: snapsOff }) : null
   rest(c, hit)
   if (hit) {
     // A point of an object (or its centre) is taken exactly as it is, and so is what a place lined up with points

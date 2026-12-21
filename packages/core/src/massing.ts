@@ -1,4 +1,4 @@
-import { childrenOf, DEFAULT_SLAB_THICKNESS, leavesOf, levelAbove, levelCeiling, levelsOn, rootOf, slabThickness, storeysOf } from './document'
+import { ceilingKind, childrenOf, DEFAULT_SLAB_THICKNESS, leavesOf, levelAbove, levelCeiling, levelsOn, rootOf, slabThickness, storeysOf } from './document'
 import { applyTransform, inverseTransform, boundsOfPoints, boundsTouch, convexHull, dist, distToSegment, mid, norm, pointInPolygon, scale, sub, add, type Bounds, type Vec2 } from './geometry'
 import { DEFAULT_WALL_HEIGHT, heightOf, heightsOf, outlineOf, shownOnPlan } from './elevation'
 import { nodePrimitives } from './kinds'
@@ -14,6 +14,7 @@ import { readWallAndNear, wallParts } from './walls/outline'
 import { current, wallsIn } from './walls/spatial'
 import { derivedFor, query } from './derive'
 import { span } from './perf'
+import { ceilingUnderRoofs, roofFaces, stopped, wallUnderRoofs, type RoofFace } from './underroofs'
 
 /*
  * The plan raised to its heights, as plain solids: what a viewpoint (`camera.ts`) looks at. Nothing
@@ -51,6 +52,20 @@ export interface Solid {
   beam?: number
   /** For a slab that narrows or widens as it goes up: its outline at its top, point for point (`KindSolid.upper`). */
   upper?: Vec2[]
+  /**
+   * Where its underside or its top slopes (a roof's slope, a wall or a ceiling under it): how high
+   * it is over each point of its outline, then of each of its holes, in order, in a plane (`slopeOf`);
+   * `bottom` and `top` are then the lowest and the highest of them.
+   */
+  bottoms?: number[]
+  tops?: number[]
+}
+
+/** How high the underside and the top of `solid` are over each point of its outline, then of each of its holes, in order. */
+export function solidHeights(solid: Pick<Solid, 'outline' | 'holes' | 'bottom' | 'top' | 'bottoms' | 'tops'>): { bottoms: number[]; tops: number[] } {
+  const n = solid.outline.length + (solid.holes ?? []).reduce((sum, hole) => sum + hole.length, 0)
+  const all = (given: number[] | undefined, level: number) => (given?.length === n ? given : new Array<number>(n).fill(level))
+  return { bottoms: all(solid.bottoms, solid.bottom), tops: all(solid.tops, solid.top) }
 }
 
 /**
@@ -119,8 +134,22 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
   const root = rootOf(doc, pageId)
   const level = root?.type === 'level' ? root : undefined
   const ceiling = level ? levelCeiling(level) : walls.length > 0 ? Math.max(...walls.map((wall) => heightOf(doc, wall))) : DEFAULT_WALL_HEIGHT
+  // The slopes of the roofs of the plan, which the walls and the ceilings under them stop at (`underroofs.ts`).
+  const roofs = leavesOf(doc, pageId).filter((leaf): leaf is NodeOf<'parametric'> => leaf.type === 'parametric' && leaf.kind === ROOF_KIND && seen(leaf))
+  const faces = roofFaces(
+    roofs.flatMap((roof) => {
+      const own = objectSolids(doc, roof, registry)
+      return own.some((solid) => near(solid.outline)) ? own : []
+    }),
+  )
   // A view that sets layers otherwise may show other doors and windows than the plan: raised for it alone.
-  for (const wall of walls) solids.push(...(!layers && current(doc, wall) ? derivedFor(doc, registry).get(solidsOfWall, wall.id) : wallSolids(doc, wall, registry, seen)))
+  const raisedWalls: Solid[] = []
+  for (const wall of walls) {
+    const own = !layers && current(doc, wall) ? derivedFor(doc, registry).get(solidsOfWall, wall.id) : wallSolids(doc, wall, registry, seen)
+    raisedWalls.push(...own)
+    const height = heightOf(doc, wall)
+    for (const solid of own) for (const fitted of faces.length > 0 ? underRoofs(solid, faces, height) : [stopped(solid, height)]) if (fitted.top - fitted.bottom > SLIVER) solids.push(fitted)
+  }
   // What a stair cuts out of the ceiling it goes up through, on the plan; one going down through the
   // floor has walls round its opening down to the floor below, and that floor at their foot.
   const throughCeiling: Vec2[][] = []
@@ -137,7 +166,8 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
       }
     }
     if (openingSpan(leaf, registry)) {
-      if (leaf.type === 'parametric') solids.push(...openingSolids(doc, leaf, registry, from).filter((solid) => near(solid.outline)))
+      // Under a roof, cut at its underside, as the wall round it is: a window set over the eaves does not come out through the slope.
+      if (leaf.type === 'parametric') for (const solid of openingSolids(doc, leaf, registry, from)) if (near(solid.outline)) solids.push(...(faces.length > 0 ? underRoofs(solid, faces, Infinity) : [solid]))
       continue
     }
     // An object is raised whole or not at all: kept slab by slab, a tree whose crown reached the
@@ -210,7 +240,8 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
       solids.push({ node: '', role: 'slab', outline: piece.outline, ...(holes.length > 0 ? { holes } : {}), bottom: -level.slab!, top: 0 })
     }
   }
-  const wallParts = solids.filter((solid) => solid.role === 'wall' && solid.bottom >= 0)
+  // As they stand on the plan, before the roofs stop them or raise them.
+  const wallParts = raisedWalls.filter((solid) => solid.bottom >= 0 && solid.top - solid.bottom > SLIVER)
   for (const [region, node] of regions) {
     // Each a little larger than its room, into the walls around it, so that two rooms with no wall
     // between them have no crack between their ceilings; open where a stair in the room goes up.
@@ -227,10 +258,13 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
     const own = typeof mine === 'number' ? mine : mine === 'slab' ? level?.height : level?.ceiling !== undefined ? ceiling : undefined
     const walled = round.length > 0 ? Math.max(...round.map((part) => part.top)) : ceiling
     const height = Math.min(own ?? walled, level ? level.height : Infinity)
+    // Under a roof, its slopes; a false ceiling stays flat where the roof is higher.
+    const lowered = room?.type === 'room' ? ceilingKind(doc, room) === 'lowered' : !!level && levelCeiling(level) < level.height
     for (const piece of opened({ outline, holes: region.holes }, [...throughCeiling, ...openAbove])) {
       if (piece.outline.length > MOST_SLAB_POINTS) continue
       const kept = piece.holes.slice(0, MOST_SLAB_HOLES)
-      solids.push({ node, role: 'ceiling', outline: piece.outline, ...(kept.length > 0 ? { holes: kept } : {}), bottom: height, top: height + SLAB })
+      if (faces.length === 0) solids.push({ node, role: 'ceiling', outline: piece.outline, ...(kept.length > 0 ? { holes: kept } : {}), bottom: height, top: height + SLAB })
+      else for (const part of ceilingUnderRoofs({ outline: piece.outline, holes: kept }, faces, height, lowered, SLAB)) solids.push({ node, role: 'ceiling', ...part })
     }
   }
   return solids
@@ -295,7 +329,14 @@ export function wellWall(doc: Document, solid: Solid): boolean {
 
 /** A solid raised by `by`, in mm, with the drawings on its faces. */
 function lifted(solid: Solid, by: number): Solid {
-  return { ...solid, bottom: solid.bottom + by, top: solid.top + by, ...(solid.drawings ? { drawings: { ...solid.drawings, base: solid.drawings.base + by } } : {}) }
+  return {
+    ...solid,
+    bottom: solid.bottom + by,
+    top: solid.top + by,
+    ...(solid.bottoms ? { bottoms: solid.bottoms.map((z) => z + by) } : {}),
+    ...(solid.tops ? { tops: solid.tops.map((z) => z + by) } : {}),
+    ...(solid.drawings ? { drawings: { ...solid.drawings, base: solid.drawings.base + by } } : {}),
+  }
 }
 
 /** A ceiling's outline (`massing`), by the outline of the space it is over: the same while the space is (`roomRegions` keeps them), and the shade cast by it with it. */
@@ -532,8 +573,11 @@ function wallSolids(doc: Document, wall: NodeOf<'wall'>, registry: Registry, see
       out.push({ node: wall.id, role: 'wall', outline: gap, bottom: 0, top: height })
       continue
     }
-    const [bottom, top] = heightsOf(kind, registry.resolveProps(kind, opening.node.props), height)
-    if (height - top > SLIVER) out.push({ node: wall.id, role: 'wall', outline: gap, bottom: top, top: height })
+    // Where it is, even above the wall's top: a roof over the wall raises the wall round it (`wallUnderRoofs`).
+    const [sill, head] = heightsOf(kind, registry.resolveProps(kind, opening.node.props), Infinity)
+    const [bottom, top] = [sill, Number.isFinite(head) ? head : height]
+    // Over it, even where it reaches above the wall: a roof over the wall raises it (`wallUnderRoofs`), and `massing` leaves out what is left of no height.
+    out.push({ node: wall.id, role: 'wall', outline: gap, bottom: top, top: height })
     if (bottom > SLIVER) {
       out.push({ node: wall.id, role: 'wall', outline: gap, bottom: 0, top: bottom })
       // What starts above the floor is a window: glass across it, in the middle of the wall, unless its kind makes its own.
@@ -541,6 +585,16 @@ function wallSolids(doc: Document, wall: NodeOf<'wall'>, registry: Registry, see
     }
   }
   return out
+}
+
+/** A wall's solid under the roofs of its plan (`wallUnderRoofs`; a door's or a window's, of a wall of no top, `Infinity`), kept with it while the slopes over it and the wall's height are the same: a drag raises the plan again at every step. */
+const fittedUnder = new WeakMap<Solid, { faces: RoofFace[]; height: number; solids: Solid[] }>()
+function underRoofs(solid: Solid, faces: RoofFace[], height: number): Solid[] {
+  const kept = fittedUnder.get(solid)
+  if (kept && kept.height === height && kept.faces.length === faces.length && kept.faces.every((face, i) => face === faces[i])) return kept.solids
+  const solids = wallUnderRoofs(solid, faces, height)
+  fittedUnder.set(solid, { faces, height, solids })
+  return solids
 }
 
 /** An outline made larger by `d` all round, each side moved out along its own perpendicular. */
@@ -691,6 +745,8 @@ function raiseObject(doc: Document, node: NodeOf<'instance'> | NodeOf<'parametri
         drawings,
         ...finishOf(slab),
         ...(slab.upper?.length === slab.outline.length && !slab.holes?.length ? { upper: place(slab.upper) } : {}),
+        ...(slab.bottoms?.length === slab.outline.length && !slab.holes?.length ? { bottoms: slab.bottoms.map((h) => z + h) } : {}),
+        ...(slab.tops?.length === slab.outline.length && !slab.holes?.length ? { tops: slab.tops.map((h) => z + h) } : {}),
         ...(slab.toCeiling && hung === null ? { [TO_CEILING]: true } : {}),
         ...(hung === 'ceiling' ? { [HUNG]: true } : {}),
       }))
