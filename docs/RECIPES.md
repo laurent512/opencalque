@@ -69,7 +69,9 @@ helper returns `{ doc, ops }` and the ops are what is applied. Never write to `d
 - **The `@clipboard` tests run after all the others**, as a project that depends on them: a `-g` that
   matches one runs the whole suite first. Run them alone with `--project=clipboard --no-deps`.
 - **Tests run against the built app** (`vite preview` on port 4173), not the dev server: build again
-  after a change, or the test sees the old code. `reuseExistingServer` reuses a preview already up.
+  after a change, or the test sees the old code. `reuseExistingServer` reuses a preview already up,
+  another worktree's too (Orca runs several): before `pnpm e2e`, check nothing else listens on 4173,
+  else run with a config of your own (`{ ...base, use: { ...base.use, baseURL }, webServer: { … --port <n> } }`).
 - **Drawings opened in a test need `order` keys** on every node (`a0`, `a1`…; `orderKey(n)` in
   `e2e/build.ts`): `readDocument` refuses a node without one rather than guessing. `building()`
   fills them in.

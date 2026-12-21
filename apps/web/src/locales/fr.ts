@@ -1991,4 +1991,5 @@ export const fr: Record<string, string> = {
   "Click where the railing starts": "Cliquez où commence le garde-corps",
   "Railing tool": "Outil Garde-corps",
   "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "Cliquez chaque coin. Double-cliquez pour fermer le garde-corps, Échap pour arrêter. Tapez une longueur pour un tronçon exact.",
+  "Material of the next railings": "Matériau des prochains garde-corps",
 }

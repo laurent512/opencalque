@@ -1991,4 +1991,5 @@ export const de: Record<string, string> = {
   "Click where the railing starts": "Klicken Sie, wo das Geländer beginnt",
   "Railing tool": "Werkzeug Geländer",
   "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "Klicken Sie jede Ecke. Doppelklick schließt das Geländer, Esc beendet. Tippen Sie eine Länge für einen genauen Abschnitt.",
+  "Material of the next railings": "Material der nächsten Geländer",
 }

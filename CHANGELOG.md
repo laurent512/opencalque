@@ -8,7 +8,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ### New
 - The floating toolbar can be put away by the arrow at its end, and brought back by the arrow left in its place or by View › Show toolbar. It stays put away until brought back.
-- A railing tool (`railing`): a solid balustrade drawn like a wall, from one corner to the next, each stretch a wall of its own with its own thickness, height and material, joined at corners as walls are. It bounds no room, is left out of room floors and of the walls schedules, and shows as a railing in the Structure list.
+- **Railing**, in the list of the Wall button: a solid balustrade along a balcony, a terrace or a stair, drawn corner by corner as walls are, 5 cm thick and 1.10 m high unless set otherwise, of a material of its own. It stops flat against the walls it meets without joining them, closes no room and is left out of the walls in tables of quantities. Versions before this one open a drawing with railings as ordinary walls.
 
 ### Fixed
 - The floating toolbar stays whole when the panels on both sides are widened or the window is narrow: it is no wider than the drawing area, and its tools wrap onto another row instead of running under the panels, where they could not be reached. The bar over it, with the sizes of a shape being drawn, stays above it.

@@ -28,7 +28,7 @@ test('an opening is drawn in a ceiling by two corners and put through a wall, ea
     await page.mouse.move(sx, sy, { steps: 3 })
     await page.mouse.click(sx, sy)
   }
-  await page.locator('.toolbar').getByRole('button', { name: /^Wall, Lintel, Column/ }).click()
+  await page.locator('.toolbar').getByRole('button', { name: /^Wall, Lintel, Railing, Column/ }).click()
   await page.getByRole('menuitem', { name: /^Opening$/ }).click()
   // A ceiling opening at first, drawn by two corners.
   const type = page.locator('.field', { hasText: /^Type/ }).locator('.select')
@@ -51,7 +51,7 @@ test('an opening is drawn in a ceiling by two corners and put through a wall, ea
   expect(wall.name).toBe('2')
   expect(Math.abs(wall.y)).toBeLessThan(1)
   // Chosen again, the tool places what it was last set to.
-  await page.locator('.toolbar').getByRole('button', { name: /^Wall, Lintel, Column/ }).click()
+  await page.locator('.toolbar').getByRole('button', { name: /^Wall, Lintel, Railing, Column/ }).click()
   await page.getByRole('menuitem', { name: /^Opening$/ }).click()
   await expect(type).toContainText('WD · Wall opening')
 })

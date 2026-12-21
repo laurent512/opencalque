@@ -282,7 +282,7 @@ function otherOption(kind: string, key: string, value: unknown): string | null {
 /** What flipping turns over now: the wall being drawn, the door being placed, or the selected walls, doors and windows. */
 function flippable(): 'wall tool' | 'placing' | 'selection' | null {
   const { tool, placing, doc, selection } = get()
-  if (tool === 'wall') return 'wall tool'
+  if (tool === 'wall' || tool === 'railing') return 'wall tool'
   if (tool === 'place') return placing?.type === 'parametric' && otherOption(placing.kind, 'hinge', placing.props?.hinge) !== null ? 'placing' : null
   if (tool !== 'select') return null
   return selection.some((id) => {

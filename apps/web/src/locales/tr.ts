@@ -1991,4 +1991,5 @@ export const tr: Record<string, string> = {
   "Click where the railing starts": "Korkuluğun başladığı yere tıklayın",
   "Railing tool": "Korkuluk aracı",
   "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "Her köşeye tıklayın. Çift tıklama korkuluğu kapatır, Esc durdurur. Tam bir parça için uzunluk yazın.",
+  "Material of the next railings": "Sonraki korkulukların malzemesi",
 }

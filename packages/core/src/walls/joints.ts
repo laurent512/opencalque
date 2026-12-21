@@ -2,7 +2,7 @@ import { wallMaterialOf } from '../material-defaults'
 import { add, dist, mid, norm, perp, scale, sub, type Vec2 } from '../geometry'
 import type { Op } from '../ops'
 import type { Document, WALL_JOINS } from '../schema'
-import { courseOf, cross, dot, JOIN_TOLERANCE, tidy, wallArc, wallContains, wallSides, type Wall } from './course'
+import { courseOf, cross, dot, isRailing, JOIN_TOLERANCE, tidy, wallArc, wallContains, wallSides, type Wall } from './course'
 import { joinedNear, wallIndex, wallsOver } from './spatial'
 
 /*
@@ -214,14 +214,38 @@ export interface Stop {
  * Structure panel orders them: this wall then keeps its length and is drawn over the other, as
  * any wall over one of another material is (`paintOrder`, `outsideMass`). A wall not yet in the
  * drawing, being drawn, goes on top. Walls of one material are one mass, and the end is cut.
+ *
+ * A railing is not a wall of the building: it always stops flat against the wall it comes up to,
+ * whatever their materials, and at a corner of walls against the face it comes out through.
  */
 function stopAgainst(doc: Document, wall: Wall, p: Vec2, away: Vec2, own: { plus: number; minus: number }): { stop: Stop; cut: Vec2[] } | null {
   const index = wallIndex(doc, wall.parent)
-  const hosts = wallsOver(index, p, STOP_TOLERANCE).filter((other) => other.id !== wall.id && dist(other.a, other.b) > 1e-6 && wallContains(other, p, STOP_TOLERANCE))
-  if (hosts.length !== 1) return null
-  const host = hosts[0]
-  const madeOf = (w: Wall) => wallMaterialOf(doc, w) ?? ''
-  if (madeOf(host) !== madeOf(wall) && (index.rank.get(wall.id) ?? Infinity) > index.rank.get(host.id)!) return null
+  const railing = isRailing(wall)
+  // A wall never stops against a railing. A railing stops against a wall whatever their materials,
+  // at a corner of walls too: against the face of the corner it comes out of, the farthest out.
+  const hosts = wallsOver(index, p, STOP_TOLERANCE).filter((other) => other.id !== wall.id && (railing || !isRailing(other)) && dist(other.a, other.b) > 1e-6 && wallContains(other, p, STOP_TOLERANCE))
+  if (!railing) {
+    if (hosts.length !== 1) return null
+    const host = hosts[0]
+    const madeOf = (w: Wall) => wallMaterialOf(doc, w) ?? ''
+    if (madeOf(host) !== madeOf(wall) && (index.rank.get(wall.id) ?? Infinity) > index.rank.get(host.id)!) return null
+    return stopAt(wall, host, p, away, own, 1e-6)
+  }
+  const walls = hosts.filter((host) => !isRailing(host))
+  const among = walls.length > 0 ? walls : hosts.length === 1 ? hosts : []
+  let best: { stop: Stop; cut: Vec2[] } | null = null
+  let reach = -Infinity
+  for (const host of among) {
+    // Past the host's ends by its thickness: the face of a corner runs on to the corner's outer point.
+    const found = stopAt(wall, host, p, away, own, walls.length > 0 ? host.thickness : 1e-6)
+    const out = found && Math.min(...found.cut.map((q) => dot(sub(q, p), away)))
+    if (found && out! > reach) [best, reach] = [found, out!]
+  }
+  return best
+}
+
+/** Where an end of `wall` at `p` is cut along the face of `host` it comes up to, as `stopAgainst` says; `slack` is how far past the host's ends the cut may lie. */
+function stopAt(wall: Wall, host: Wall, p: Vec2, away: Vec2, own: { plus: number; minus: number }, slack: number): { stop: Stop; cut: Vec2[] } | null {
   const course = courseOf(host)
   const arc = wallArc(host)
   // The way across the host at the end, towards its right face: for a curved wall, towards or away from its centre.
@@ -243,7 +267,7 @@ function stopAgainst(doc: Document, wall: Wall, p: Vec2, away: Vec2, own: { plus
     }
     if (!q) return null
     const along = course.project(q).along
-    if (along < -1e-6 || along > course.length + 1e-6 || dist(q, from) > (host.thickness + wall.thickness) / Math.abs(k) + STOP_TOLERANCE) return null
+    if (along < -slack || along > course.length + slack || dist(q, from) > (host.thickness + wall.thickness) / Math.abs(k) + STOP_TOLERANCE) return null
     cut.push({ x: tidy(q.x), y: tidy(q.y) })
   }
   return { stop: { wall: host, side }, cut }
@@ -259,7 +283,8 @@ function stopAgainst(doc: Document, wall: Wall, p: Vec2, away: Vec2, own: { plus
 export function cap(p: Vec2, wall: Wall, away: Vec2, doc: Document, seams?: [Vec2, Vec2][], stopped?: { stop?: Stop }): Vec2[] {
   const rays: Ray[] = []
   // A wall laid against another from the same corner is joined to nothing there: its end is free.
-  const atJoint = joinedNear(wallIndex(doc, wall.parent), p)
+  // Railings are joined to railings only, walls to walls: a railing ending at a wall's corner stops against it.
+  const atJoint = joinedNear(wallIndex(doc, wall.parent), p).filter((w) => isRailing(w) === isRailing(wall))
   const walls = atJoint.some((w) => w.id === wall.id) ? [wall, ...atJoint.filter((w) => w.id !== wall.id)] : [wall]
   for (const w of walls) {
     if (dist(w.a, w.b) < 1e-6) continue
@@ -373,9 +398,14 @@ export function wallEndsAt(doc: Document, parentId: string | null, p: Vec2): Wal
   ])
 }
 
-/** The ends at a wall's end: those of the corner it is part of, or itself alone where its end is free or it is laid against a wall of the corner. */
-export function wallEndsOf(doc: Document, wall: Wall, end: 'a' | 'b'): WallEnd[] {
-  const ends = wallEndsAt(doc, wall.parent, wall[end])
+/**
+ * The ends at a wall's end: those of the corner it is part of, or itself alone where its end is free
+ * or it is laid against a wall of the corner. A railing makes corners with railings only, a wall with
+ * walls only; `anyKind` takes both, for what follows a moved end (a railing ending at a wall's corner
+ * goes with it, though it is not joined to it).
+ */
+export function wallEndsOf(doc: Document, wall: Wall, end: 'a' | 'b', anyKind = false): WallEnd[] {
+  const ends = wallEndsAt(doc, wall.parent, wall[end]).filter((other) => anyKind || isRailing(other.wall) === isRailing(wall))
   return ends.some((other) => other.wall.id === wall.id && other.end === end) ? ends : [{ wall, end }]
 }
 
@@ -391,7 +421,8 @@ export function connectedWalls(doc: Document, wall: Wall, network = false): stri
   while (queue.length > 0) {
     const current = queue.pop()!
     for (const end of ['a', 'b'] as const) {
-      const ends = wallEndsAt(doc, current.parent, current[end])
+      // A run of walls does not go on into a railing at its corner, nor a run of railings into a wall.
+      const ends = wallEndsAt(doc, current.parent, current[end]).filter((other) => isRailing(other.wall) === isRailing(current))
       if (!network && ends.length !== 2) continue
       for (const other of ends) {
         if (found.has(other.wall.id)) continue

@@ -36,7 +36,7 @@ export function wallFollowOps(doc: Document, moved: Node[], d: Vec2, registry: R
   // lining stopping against it. What follows is what the canvas shows as joined.
   for (const wall of walls) {
     for (const side of ['a', 'b'] as const) {
-      for (const { wall: other, end } of wallEndsOf(doc, wall, side)) {
+      for (const { wall: other, end } of wallEndsOf(doc, wall, side, true)) {
         if (other.id === wall.id || going.has(other.id)) continue
         ends.set(other.id, { ...ends.get(other.id), [end]: add(other[end], d) })
       }
@@ -239,7 +239,7 @@ export function wallEndFollowOps(doc: Document, wall: Node, index: number, p: Ve
   if (wall.type !== 'wall' || index > 1) return []
   // Only the walls joined to it there: not one that ends at the same point but was set loose, or
   // that it was set loose from, nor a lining stopping against it.
-  return wallEndsOf(doc, wall, index === 0 ? 'a' : 'b')
+  return wallEndsOf(doc, wall, index === 0 ? 'a' : 'b', true)
     .filter((other) => other.wall.id !== wall.id)
     .map(({ wall: other, end }): Op => ({ op: 'update_node', id: other.id, patch: { [end]: p } }))
 }

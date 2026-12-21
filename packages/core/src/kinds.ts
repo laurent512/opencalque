@@ -14,6 +14,7 @@ import { fillDefinition, pictureOfFill } from './pattern-families'
 import { floorMaterialOf, wallMaterialOf } from './material-defaults'
 import { primitiveBounds, transformPrimitive, type Primitive, type TextRun } from './primitives'
 import { span } from './perf'
+import { RAILING_UNION } from './merge'
 import { styledLines } from './richtext'
 import { tidy, turned, type Placing } from './similarity'
 import { sheetContentOf } from './templates'
@@ -1550,7 +1551,8 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
       // Walls are painted together, those of one material as one shape; where one material meets
       // another, the line is drawn over them, and a wall over one of another material shows its
       // outline and pattern over it, as stacked (`paintOrder`, `outsideMass`).
-      const union = `wall:${wallMaterialOf(ctx.doc, node) ?? ''}`
+      // A railing is painted apart from the walls, as a shape of its own: never merged into the wall it meets.
+      const union = `${node.railing === true ? RAILING_UNION : 'wall'}:${wallMaterialOf(ctx.doc, node) ?? ''}`
       return [
         ...pieces.map((points): Primitive => ({ kind: 'path', closed: true, union, fill: WALL_FILL, points, ...(runs ? { stroke: 'none' } : {}) })),
         ...(runs ?? []).map(({ points, edge }): Primitive => ({ kind: 'path', union, fill: 'none', points, ...look(edge === 'opening' ? undefined : node.edges?.[edge]) })),

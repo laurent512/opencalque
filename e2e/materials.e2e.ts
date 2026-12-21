@@ -513,7 +513,7 @@ test('puts down a column, a tool beside Wall and Lintel, of the material the wal
   await page.keyboard.press('Enter')
   await page.keyboard.press('Escape')
   // Column, in the list of the Wall button beside Lintel: a click puts one down where it is.
-  await page.locator('.toolbar').getByRole('button', { name: /^Wall, Lintel, Column/ }).click()
+  await page.locator('.toolbar').getByRole('button', { name: /^Wall, Lintel, Railing, Column/ }).click()
   await page.getByRole('menuitem', { name: /^Column/ }).click()
   await expect(page.locator('.hint-bar')).toContainText('Click where the column goes')
   const box = (await canvas(page).boundingBox())!

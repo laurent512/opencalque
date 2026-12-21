@@ -348,7 +348,7 @@ export function checkDrawing(doc: Document, registry: Registry, roots?: Iterable
         keep(gapAt(doc, wall, 'b'))
       }
       // Of two walls lying along each other, an end of one is on the other.
-      for (const p of [wall.a, wall.b]) for (const other of wallsOver(index, p)) if (other.id !== wall.id) keep(overlapOf(wall, other))
+      for (const p of [wall.a, wall.b]) for (const other of wallsOver(index, p)) if (other.id !== wall.id && !isRailing(other)) keep(overlapOf(wall, other))
     }
     const openings = leaves.filter((node): node is NodeOf<'parametric'> => openingSpan(node, registry) !== null)
     openingProblems(doc, openings, index.walls, registry).forEach(keep)

@@ -99,7 +99,7 @@ const wallMaterials = (doc: Document): MaterialOption[] => materialChoices(doc, 
  * them (the owner's choice: there is no default material). The choice belongs to the session; in a
  * drawing without that material, walls are not specified.
  */
-export function WallToolMaterial({ of = 'wallMaterial' }: { of?: 'wallMaterial' | 'slabMaterial' }) {
+export function WallToolMaterial({ of = 'wallMaterial' }: { of?: 'wallMaterial' | 'slabMaterial' | 'railingMaterial' }) {
   const doc = useStore((s) => s.doc)
   const chosen = useStore((s) => s[of])
   const options = wallMaterials(doc)
@@ -111,7 +111,7 @@ export function WallToolMaterial({ of = 'wallMaterial' }: { of?: 'wallMaterial' 
   }
   return (
     <MaterialChoice
-      label={of === 'slabMaterial' ? t('Material of the next slabs') : t('Material of the next walls')}
+      label={of === 'slabMaterial' ? t('Material of the next slabs') : of === 'railingMaterial' ? t('Material of the next railings') : t('Material of the next walls')}
       value={chosen && doc.materials?.[chosen] ? chosen : ''}
       mixed={false}
       options={options}

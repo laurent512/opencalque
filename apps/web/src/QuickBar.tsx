@@ -260,10 +260,6 @@ export function QuickBar() {
   // distance of an offset, which a click then places a copy at, the radius of a circle, which a
   // click places by its centre, and that of a fillet, which stays for the corners made next.
   const measurable = sizes === box || started || tool === 'offset' || tool === 'circle' || tool === 'fillet'
-  const setThickness = (text: string) => {
-    const mm = parseLength(text)
-    if (mm !== null && mm > 0) useStore.setState({ wallThickness: mm })
-  }
   return (
     <div className="quickbar">
       <div className="quick-group">
@@ -381,10 +377,11 @@ export function QuickBar() {
         {WALL_LIKE.includes(tool) && (
           <span className="quick-field locked">
             <span>{t('Material')}</span>
-            <WallToolMaterial />
+            <WallToolMaterial of={tool === 'railing' ? 'railingMaterial' : 'wallMaterial'} />
           </span>
         )}
-        {WALL_LIKE.includes(tool) && <WallToolPresets compact />}
+        {/* The saved settings are the wall tool's: its thickness, material and layer, which a railing does not take. */}
+        {tool === 'wall' && <WallToolPresets compact />}
         {tool === 'slab' && (
           <span className="quick-field locked">
             <span>{t('Material')}</span>

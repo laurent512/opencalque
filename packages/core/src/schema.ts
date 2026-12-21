@@ -758,7 +758,7 @@ export const NodeSchema = z
           .literal(true)
           .optional()
           .describe(
-            'Makes it a railing (a solid balustrade) rather than a wall: drawn as a wall is, joined to its neighbours at corners the same way, of a material as a wall is, but it bounds no room (rooms do not close against it), is left out of room floors and of the schedules of walls, and is named a railing in the Structure list. Drawn with the Railing tool, which sets it.',
+            'Makes it a railing (a solid balustrade) rather than a wall: drawn as a wall is, of a material as a wall is, and joined at corners to the railings it meets as walls are to walls, but never joined to a wall nor merged into one: an end on a wall stops flat against its face. It bounds no room (rooms do not close against it), takes no door or window, is left out of room floors and of the schedules of walls, and is named a railing in the Structure list. Drawn with the Railing tool, which sets it.',
           ),
         edges: z
           .object({ left: WallEdgeSchema.optional(), right: WallEdgeSchema.optional(), a: WallEdgeSchema.optional(), b: WallEdgeSchema.optional() })

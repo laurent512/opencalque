@@ -1991,4 +1991,5 @@ export const es: Record<string, string> = {
   "Click where the railing starts": "Haga clic donde empieza la barandilla",
   "Railing tool": "Herramienta Barandilla",
   "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "Haga clic en cada esquina. Doble clic para cerrar la barandilla, Esc para parar. Escriba una longitud para un tramo exacto.",
+  "Material of the next railings": "Material de las próximas barandillas",
 }

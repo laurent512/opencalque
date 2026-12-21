@@ -28,7 +28,7 @@ test('a slab is drawn by its corners, and under a room double-clicked, out to it
     await page.mouse.move(sx, sy, { steps: 3 })
     await page.mouse.click(sx, sy)
   }
-  await page.locator('.toolbar').getByRole('button', { name: /^Wall, Lintel, Column/ }).click()
+  await page.locator('.toolbar').getByRole('button', { name: /^Wall, Lintel, Railing, Column/ }).click()
   await page.getByRole('menuitem', { name: /^Slab$/ }).click()
   // Under the room: a double-click inside it.
   const [rx, ry] = at(3000, 2000)
@@ -82,7 +82,7 @@ test('an opening in the floor is drawn by its corners beside the slab, and as a 
     await page.mouse.move(sx, sy, { steps: 3 })
     await page.mouse.click(sx, sy)
   }
-  await page.locator('.toolbar').getByRole('button', { name: /^Wall, Lintel, Column/ }).click()
+  await page.locator('.toolbar').getByRole('button', { name: /^Wall, Lintel, Railing, Column/ }).click()
   await page.getByRole('menuitem', { name: /^Opening in the floor$/ }).click()
   // 1 m by 2 m in the hall, closed on its first corner.
   await click(1000, 500)
@@ -207,7 +207,7 @@ test('the last corner of a slab lines up with its first, without Shift and witho
     await page.mouse.move(sx + off, sy - off, { steps: 3 })
     await page.mouse.click(sx + off, sy - off)
   }
-  await page.locator('.toolbar').getByRole('button', { name: /^Wall, Lintel, Column/ }).click()
+  await page.locator('.toolbar').getByRole('button', { name: /^Wall, Lintel, Railing, Column/ }).click()
   await page.getByRole('menuitem', { name: /^Slab$/ }).click()
   await click(1000, 1000, 0)
   await click(4000, 1000)

@@ -519,9 +519,9 @@ export function Properties() {
             )}
             <div className="field">
               <span>{t('Material')}</span>
-              <WallToolMaterial />
+              <WallToolMaterial of={tool === 'railing' ? 'railingMaterial' : 'wallMaterial'} />
             </div>
-            <WallToolPresets />
+            {tool === 'wall' && <WallToolPresets />}
             <p className="hint">{tool === 'railing' ? t('Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.') : t('Click each corner. Double-click to close the walls, Esc to stop. Type a length for an exact wall.')}</p>
           </Section>
         ) : tool === 'measure' ? (

@@ -10,6 +10,14 @@ import { shiftedFrom, transformPrimitive, type PathPrim, type Primitive } from '
  * falls on it exactly.
  */
 
+/**
+ * The key of railings drawn as one (`railing:<material>`, or after a view's id in a plan view). A
+ * railing is not part of the walls' mass: neither hides the other's outline, so a wall's face runs on
+ * unbroken where a railing comes up to it, and the railing's end is drawn along it.
+ */
+export const RAILING_UNION = 'railing'
+const apart = (key: string) => key === RAILING_UNION || key.startsWith(`${RAILING_UNION}:`) || key.includes(`:${RAILING_UNION}:`)
+
 /** How near, in mm, a corner of one shape is to an edge of another to cut it there. */
 const NEAR = 0.01
 /** How far to either side of an edge, in mm, the mass is looked for. */
@@ -130,7 +138,7 @@ export function outsideMass(mass: Mass, a: Vec2, b: Vec2, of?: { key: string; ra
   for (let i = 0; i + 1 < cuts.length; i++) {
     if ((cuts[i + 1] - cuts[i]) * length < NEAR) continue
     const middle = at((cuts[i] + cuts[i + 1]) / 2)
-    const hides = (other: Shape) => !of || other.key === of.key || other.rank >= of.rank || runsAlong(other.points, at(cuts[i]), at(cuts[i + 1]))
+    const hides = (other: Shape) => !of || other.key === of.key || (apart(other.key) === apart(of.key) && (other.rank >= of.rank || runsAlong(other.points, at(cuts[i]), at(cuts[i + 1]))))
     const walled = (q: Vec2) => shapes.some((other) => pointInPolygon(q, other.points) && hides(other))
     // Inside the mass: there is a shape just to either side of this stretch, whichever shape it is the edge of.
     if (walled({ x: middle.x + aside.x, y: middle.y + aside.y }) && walled({ x: middle.x - aside.x, y: middle.y - aside.y })) continue

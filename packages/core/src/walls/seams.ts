@@ -3,7 +3,7 @@ import { dist, type Vec2 } from '../geometry'
 import { MEET, MEET_SKEW } from '../merge'
 import type { Registry } from '../registry'
 import type { Document } from '../schema'
-import { courseOf, cross, type Wall } from './course'
+import { courseOf, cross, isRailing, type Wall } from './course'
 import { wallPolygons } from './outline'
 import { current, wallIndex, wallsOver } from './spatial'
 
@@ -41,7 +41,7 @@ export function materialSeams(doc: Document, wall: Wall, registry: Registry): Ve
   const rank = index.rank.get(wall.id)!
   const course = courseOf(wall)
   const middle = course.at(course.length / 2)
-  const others = wallsOver(index, middle, course.length / 2 + 2 * wall.thickness).filter((other) => other.id !== wall.id && index.rank.get(other.id)! < rank && madeOf(doc, other) !== mine && dist(other.a, other.b) > 1e-6)
+  const others = wallsOver(index, middle, course.length / 2 + 2 * wall.thickness).filter((other) => other.id !== wall.id && isRailing(other) === isRailing(wall) && index.rank.get(other.id)! < rank && madeOf(doc, other) !== mine && dist(other.a, other.b) > 1e-6)
   if (others.length === 0) return []
   const edges = (shapes: Vec2[][]) => shapes.flatMap((shape) => shape.map((p, i): [Vec2, Vec2] => [p, shape[(i + 1) % shape.length]]))
   const theirs = others.flatMap((other) => edges(wallPolygons(other, doc, registry)))
