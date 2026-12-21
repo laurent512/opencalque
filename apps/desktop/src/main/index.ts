@@ -162,6 +162,9 @@ try {
   // None allowed yet.
 }
 
+/** The streamed requests in progress, by the window's number for each, to stop one it no longer waits for. */
+const streams = new Map<number, AbortController>()
+
 async function mayReach(url: URL, win: BrowserWindow | null): Promise<boolean> {
   if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return true
   if (allowedOrigins.includes(url.origin)) return true
@@ -559,13 +562,31 @@ app.whenReady().then(() => {
 
   // Lets the assistant reach a model server on this computer without that server having to
   // accept requests from the app's page.
-  ipcMain.handle('net:request', async (event, url: string, init: { method: string; headers: Record<string, string>; body: string }) => {
+  ipcMain.handle('net:request', async (event, url: string, init: { method: string; headers: Record<string, string>; body: string }, stream?: number) => {
     if (!/^https?:\/\//i.test(url)) throw new Error('Only http and https addresses can be requested.')
     if (!(await mayReach(new URL(url), BrowserWindow.fromWebContents(event.sender)))) throw new Error(`Connecting to ${new URL(url).origin} was not allowed.`)
-    // A request without a body (GET) must not be given one, even an empty one.
-    const response = await net.fetch(url, init.body ? init : { method: init.method, headers: init.headers })
-    return { status: response.status, body: await response.text() }
+    const abort = new AbortController()
+    if (typeof stream === 'number') streams.set(stream, abort)
+    try {
+      // A request without a body (GET) must not be given one, even an empty one.
+      const response = await net.fetch(url, { ...(init.body ? init : { method: init.method, headers: init.headers }), signal: abort.signal })
+      if (typeof stream !== 'number' || !response.ok || !response.body) return { status: response.status, body: await response.text() }
+      // Handed to the window as it comes, so that a model's reply shows as it is written.
+      let body = ''
+      const decoder = new TextDecoder()
+      for await (const piece of response.body) {
+        const text = decoder.decode(piece, { stream: true })
+        body += text
+        if (text && !event.sender.isDestroyed()) event.sender.send('net:chunk', stream, text)
+      }
+      const rest = decoder.decode()
+      if (rest && !event.sender.isDestroyed()) event.sender.send('net:chunk', stream, rest)
+      return { status: response.status, body: body + rest }
+    } finally {
+      if (typeof stream === 'number') streams.delete(stream)
+    }
   })
+  ipcMain.on('net:cancel', (_, stream: number) => streams.get(stream)?.abort())
 
   ipcMain.handle('secret:available', () => canEncrypt())
   ipcMain.handle('secret:get', (_, name: string) => secret(name))

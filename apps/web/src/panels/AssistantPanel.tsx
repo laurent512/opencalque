@@ -1,6 +1,6 @@
 import { searchable } from '../search'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, MousePointer2, Paperclip, Plus, Square, X } from 'lucide-react'
+import { ArrowUp, ChevronRight, MousePointer2, Paperclip, Plus, Square, X } from 'lucide-react'
 import {
   currentModel,
   deleteConversation,
@@ -56,6 +56,29 @@ function useSelectionLabel(): { label: string; detail: string } | null {
     return `${nodes.length === 1 ? names[0] : tn(nodes.length, '{n} object selected', '{n} objects selected')}\n${names.slice(0, 12).join(', ')}${names.length > 12 ? '…' : ''}`
   }).split('\n')
   return label ? { label, detail } : null
+}
+
+/** The most of the model's latest words shown on the folded line while it thinks. */
+const LATEST = 90
+
+/**
+ * What the model thought before a reply or a tool call, folded to one line, which shows its latest
+ * words while it is thinking. A click unfolds the whole of it.
+ */
+function Thinking({ text, live }: { text: string; live: boolean }) {
+  const [open, setOpen] = useState(false)
+  const line = live ? (text.trimEnd().split('\n').at(-1) ?? '').trim() : ''
+  const latest = line.length > LATEST ? `…${line.slice(-LATEST)}` : line
+  return (
+    <div className="assistant-entry thinking">
+      <button type="button" className="assistant-thinking-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <ChevronRight size={12} className={open ? 'open' : undefined} />
+        <span>{live ? t('Thinking…') : t('Thinking')}</span>
+        {!open && latest && <span className="assistant-thinking-latest">{latest}</span>}
+      </button>
+      {open && <div className="assistant-thinking-text">{text}</div>}
+    </div>
+  )
 }
 
 /** One line of the list that opens above the message while a command is being typed. */
@@ -188,13 +211,18 @@ export function AssistantPanel() {
                 {t(example)}
               </button>
             ))}
-          {entries.map((entry, i) => (
-            <div key={i} className={`assistant-entry ${entry.role}`}>
-              {entry.pictures?.map((src, n) => <img key={n} src={src} alt="" />)}
-              {entry.text}
-            </div>
-          ))}
-          {busy && <div className="assistant-entry activity">{t('Working…')}</div>}
+          {entries.map((entry, i) =>
+            entry.role === 'thinking' ? (
+              <Thinking key={i} text={entry.text} live={busy && i === entries.length - 1} />
+            ) : (
+              <div key={i} className={`assistant-entry ${entry.role}`}>
+                {entry.pictures?.map((src, n) => <img key={n} src={src} alt="" />)}
+                {entry.text}
+              </div>
+            ),
+          )}
+          {/* While the model thinks, its folded thinking says so. */}
+          {busy && entries.at(-1)?.role !== 'thinking' && <div className="assistant-entry activity">{t('Working…')}</div>}
           <div ref={end} />
         </div>
       </div>

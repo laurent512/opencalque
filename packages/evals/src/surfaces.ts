@@ -56,7 +56,7 @@ function recorded(session: ChatSession, run: RunResult): ChatSession {
   const names = new Map<string, string>()
   return {
     snapshot: () => session.snapshot(),
-    async send(input: TurnInput, onText, signal) {
+    async send(input: TurnInput, out, signal) {
       if ('results' in input) {
         run.toolErrors += input.results.filter((r) => r.isError).length
         run.transcript.push({ results: input.results.map((r) => ({ tool: names.get(r.id) ?? '?', ...(r.isError ? { error: true } : {}), content: clip(r.content), ...(r.image ? { picture: true } : {}) })) })
@@ -64,9 +64,12 @@ function recorded(session: ChatSession, run: RunResult): ChatSession {
       let text = ''
       const output = await session.send(
         input,
-        (delta) => {
-          text += delta
-          onText(delta)
+        {
+          text: (delta) => {
+            text += delta
+            out.text(delta)
+          },
+          thinking: out.thinking,
         },
         signal,
       )
@@ -142,7 +145,7 @@ export async function runOutside(task: Task, start: Document, provider: Provider
     const session = recorded(provider.createSession({ system, tools }), run)
     let input: TurnInput = { text: task.outside ?? task.prompt }
     for (let step = 0; step < OUTSIDE_STEPS; step++) {
-      const output = await session.send(input, () => {}, signal)
+      const output = await session.send(input, { text: () => {} }, signal)
       if (output.stop !== 'tools') {
         if (output.stop !== 'done') run.transcript.push({ note: `stopped: ${output.stop}` })
         break

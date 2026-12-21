@@ -50,7 +50,7 @@ export function claudeCliProvider(config: { model: string }, run: RunClaudeCli, 
       let session = (history as { session?: string } | undefined)?.session
 
       return {
-        async send(input: TurnInput, onText, signal) {
+        async send(input: TurnInput, out, signal) {
           let prompt: string
           // The pictures go with the message: those attached, or those of the results that have one, in their order.
           const pictures = ('results' in input ? input.results.flatMap((r) => (r.image ? [r.image] : [])) : (input.images ?? [])).slice(0, 8)
@@ -65,7 +65,7 @@ export function claudeCliProvider(config: { model: string }, run: RunClaudeCli, 
           if (signal.aborted) throw new DOMException('Stopped', 'AbortError')
           session = reply.session
           const { text, calls } = parseReply(reply.text)
-          if (text) onText(text)
+          if (text) out.text(text)
           return { calls, stop: calls.length > 0 ? 'tools' : 'done' }
         },
         snapshot: () => ({ session }),

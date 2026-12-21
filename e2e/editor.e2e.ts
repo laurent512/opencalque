@@ -2541,6 +2541,33 @@ test('tells the assistant what is selected, and applies what it answers', async 
   expect(await page.evaluate(() => (window as any).copyLeft)).toBe(false)
 })
 
+test('shows the thinking of the model folded above its reply, to unfold with a click (#121)', async ({ page }) => {
+  await startWith(page, { ai: { provider: 'compatible', compatible: { apiKey: '', model: 'thinker', baseUrl: 'https://models.test/v1' } } })
+  await page.route('https://models.test/**', async (route) => {
+    const request = route.request()
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' }
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    if (request.url().endsWith('/models')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ data: [{ id: 'thinker' }] }) })
+    const deltas = [{ reasoning_content: 'The person greets me.\n' }, { reasoning_content: 'A short answer will do.' }, { content: 'Hello!' }]
+    const body = [...deltas.map((delta) => ({ choices: [{ index: 0, delta }] })), { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }].map((e) => `data: ${JSON.stringify(e)}\n\n`).join('') + 'data: [DONE]\n\n'
+    return route.fulfill({ headers: { ...cors, 'content-type': 'text/event-stream' }, body })
+  })
+  await openEditor(page)
+  await page.locator('.dv-tab:has(.rail-tab[title="Assistant"])').click()
+  await page.locator('.assistant-composer textarea').fill('hello')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.assistant-entry.assistant')).toHaveText('Hello!')
+  // Folded once the reply has come: one line, the thinking itself out of sight.
+  const thinking = page.locator('.assistant-entry.thinking')
+  await expect(thinking).toHaveCount(1)
+  await expect(thinking.locator('.assistant-thinking-head')).toHaveText('Thinking')
+  await expect(thinking.locator('.assistant-thinking-text')).toHaveCount(0)
+  await thinking.locator('.assistant-thinking-head').click()
+  await expect(thinking.locator('.assistant-thinking-text')).toHaveText('The person greets me.\nA short answer will do.')
+  // Kept with the conversation, and never sent back as what was said.
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('opencalque.chats') ?? '[]')[0]?.entries.map((e: { role: string }) => e.role))).toEqual(['user', 'thinking', 'assistant'])
+})
+
 test('shows the version and its notes under About, and the licences of what the app includes', async ({ page }) => {
   await startWith(page)
   await openEditor(page)

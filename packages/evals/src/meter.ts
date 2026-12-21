@@ -43,12 +43,14 @@ async function read(response: Response, usage: Usage): Promise<void> {
     return
   }
   // The final message_delta carries the whole output count; message_start only its first token.
+  // A streamed answer of the chat-completions protocol gives its usage in its last piece, when the service does.
   let output = 0
   for (const line of body.split('\n')) {
-    if (!line.startsWith('data:')) continue
-    const event = JSON.parse(line.slice(5)) as { type?: string; message?: { usage?: Counts }; usage?: Counts }
+    if (!line.startsWith('data:') || line.slice(5).trim() === '[DONE]') continue
+    const event = JSON.parse(line.slice(5)) as { type?: string; message?: { usage?: Counts }; usage?: Counts | null }
     if (event.type === 'message_start') add(usage, event.message?.usage, false)
     if (event.type === 'message_delta') output = event.usage?.output_tokens ?? output
+    if (event.type === undefined && event.usage) add(usage, event.usage)
   }
   usage.output += output
 }

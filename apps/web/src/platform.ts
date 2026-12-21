@@ -32,8 +32,16 @@ export interface DialogLabels {
 export interface Platform {
   /** True in the desktop app, which can reach programs and local services a web page cannot. */
   desktop: boolean
-  /** Desktop only: an HTTP request made outside the page, so a local model server need not allow this app's origin. */
-  request?(url: string, init: { method: string; headers: Record<string, string>; body: string }): Promise<{ status: number; body: string }>
+  /**
+   * Desktop only: an HTTP request made outside the page, so a local model server need not allow this
+   * app's origin. With `stream`, the body of a successful answer is also handed to `onChunk` as it
+   * arrives (a model's reply as it is written), and the request is stopped when `signal` aborts.
+   */
+  request?(
+    url: string,
+    init: { method: string; headers: Record<string, string>; body: string },
+    stream?: { onChunk(text: string): void; signal?: AbortSignal },
+  ): Promise<{ status: number; body: string }>
   /** Desktop only: sends a prompt to the Claude Code CLI installed on this computer. */
   claudeCli?(input: { prompt: string; session?: string; model?: string; pictures?: { mime: string; data: string }[] }): Promise<{ text: string; session: string }>
   /** Desktop only: stops the CLI request in progress. */

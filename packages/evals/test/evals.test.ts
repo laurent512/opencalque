@@ -82,7 +82,7 @@ const replaying: Provider = {
     let step = 0
     return {
       snapshot: () => null,
-      async send(input, onText) {
+      async send(input, out) {
         step++
         if (step === 1) {
           // The task is found by its request, which reaches the model in its first message.
@@ -94,7 +94,7 @@ const replaying: Provider = {
           if (ops) return { calls: [{ id: 'call_1', name: 'apply_operations', input: { operations: ops } }], stop: 'tools' }
         }
         if ('results' in input) expect(input.results.every((r) => !r.isError), JSON.stringify(input.results)).toBe(true)
-        onText(task && start ? (task.reference.reply?.(start) ?? 'Done.') : 'Done.')
+        out.text(task && start ? (task.reference.reply?.(start) ?? 'Done.') : 'Done.')
         return { calls: [], stop: 'done' }
       },
     }

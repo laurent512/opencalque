@@ -56,6 +56,8 @@ export interface RequestContext {
 
 export interface AgentEvents {
   onText(delta: string): void
+  /** What the model thinks, when its service gives it. */
+  onThinking?(delta: string): void
   /** A one-line note about something the assistant did or could not do. */
   onActivity(kind: 'done' | 'error', text: string): void
 }
@@ -234,7 +236,7 @@ export async function runRequest(
 ): Promise<void> {
   let input: TurnInput = { text: `<drawing_state>\n${describeState(host, context)}\n</drawing_state>\n\n${text}`, images }
   for (let step = 0; step < MAX_STEPS; step++) {
-    const output = await session.send(input, events.onText, signal)
+    const output = await session.send(input, { text: events.onText, thinking: events.onThinking }, signal)
     if (output.stop === 'refused') return events.onActivity('error', t('The model declined this request.'))
     if (output.stop === 'truncated') return events.onActivity('error', t('The reply was cut off before it finished. Try asking for less at once.'))
     if (output.stop === 'done') return

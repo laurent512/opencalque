@@ -26,7 +26,7 @@ describe('conversation history', () => {
   it('sends attached pictures to the model but does not keep them', async () => {
     const { http, bodies } = fakeService()
     const session = compatibleProvider(config, http).createSession({ system: 'S', tools: [] })
-    await session.send({ text: 'what is this', images: [{ mime: 'image/jpeg', data: 'QUJD' }] }, () => {}, signal)
+    await session.send({ text: 'what is this', images: [{ mime: 'image/jpeg', data: 'QUJD' }] }, { text: () => {} }, signal)
     expect(JSON.stringify(bodies[0].messages)).toContain('data:image/jpeg;base64,QUJD')
     const kept = JSON.stringify(session.snapshot())
     expect(kept).not.toContain('QUJD')
@@ -37,13 +37,13 @@ describe('conversation history', () => {
   it('carries a conversation on from a snapshot, with another model too', async () => {
     const first = fakeService()
     const session = compatibleProvider(config, first.http).createSession({ system: 'S', tools: [] })
-    await session.send({ text: 'draw a room' }, () => {}, signal)
+    await session.send({ text: 'draw a room' }, { text: () => {} }, signal)
     // Through JSON, as it is when kept between two runs of the app.
     const history = JSON.parse(JSON.stringify(session.snapshot()))
 
     const second = fakeService()
     const resumed = compatibleProvider({ ...config, model: 'beta' }, second.http).createSession({ system: 'S2', tools: [], history })
-    await resumed.send({ text: 'make it bigger' }, () => {}, signal)
+    await resumed.send({ text: 'make it bigger' }, { text: () => {} }, signal)
     const [{ model, messages }] = second.bodies
     expect(model).toBe('beta')
     expect(messages.map((m: any) => m.role)).toEqual(['system', 'user', 'assistant', 'user'])

@@ -1,8 +1,21 @@
 import { t } from '../i18n'
-import { PICTURE_GONE, shorten, type Provider, type ToolCall, type TurnInput } from './types'
+import { PICTURE_GONE, shorten, type Provider, type ToolCall, type TurnInput, type TurnStream } from './types'
 
-/** Makes an HTTP request and returns the status and the body as text. Supplied by the caller so the desktop app can route it. */
-export type Http = (url: string, init: { method: string; headers: Record<string, string>; body: string }, signal: AbortSignal) => Promise<{ status: number; body: string }>
+/**
+ * Makes an HTTP request and returns the status and the body as text. Supplied by the caller so the
+ * desktop app can route it. With `onChunk`, the body of a successful answer is also handed over
+ * piece by piece as it arrives, and still returned whole at the end; one that cannot do this need
+ * only return the body.
+ */
+export type Http = (
+  url: string,
+  init: { method: string; headers: Record<string, string>; body: string },
+  signal: AbortSignal,
+  onChunk?: (text: string) => void,
+) => Promise<{ status: number; body: string }>
+
+/** What a service said went wrong partway through an answer it had begun, or an answer that held nothing. */
+export class ServiceError extends Error {}
 
 /** A service's answer that was not a success, with its status. */
 export class HttpError extends Error {
@@ -11,6 +24,187 @@ export class HttpError extends Error {
     message: string,
   ) {
     super(message)
+  }
+}
+
+const OPEN = '<think>'
+const CLOSE = '</think>'
+/** Where a model's reasoning comes, in the services that send it apart from the reply. */
+const REASONING = ['reasoning_content', 'reasoning'] as const
+
+/**
+ * One reply of the model, put together from what the service sends: the whole message at once, or
+ * the deltas of a streamed answer. Reasoning comes in a field of its own (`reasoning_content` from
+ * DeepSeek, Qwen and vLLM, `reasoning` from OpenRouter and Ollama) or, from some local runners, as
+ * a <think> block at the start of the content; either way it is reported as thinking, and the
+ * person sees only the rest as the reply.
+ */
+export class Reply {
+  /** The content as the service sent it, <think> block included, which goes back to it unchanged. */
+  content = ''
+  reasoning = ''
+  /** The field the reasoning came in, to give it back under the same name. */
+  reasoningKey?: string
+  calls: { id: string; name: string; arguments: string }[] = []
+  finish?: string
+  private think: 'start' | 'in' | 'out' = 'start'
+  private held = ''
+  /** Whether any of the reply has been shown, so that the blank lines after a <think> block are not. */
+  private shown = false
+
+  constructor(private out: TurnStream) {}
+
+  /** Adds one delta of a streamed answer, or a whole message. */
+  add(delta: any): void {
+    if (!delta || typeof delta !== 'object') return
+    for (const key of REASONING) {
+      if (typeof delta[key] === 'string' && delta[key]) {
+        this.reasoningKey ??= key
+        if (key !== this.reasoningKey) continue
+        this.reasoning += delta[key]
+        this.out.thinking?.(delta[key])
+      }
+    }
+    if (typeof delta.content === 'string' && delta.content) {
+      this.content += delta.content
+      this.route(delta.content)
+    }
+    if (Array.isArray(delta.tool_calls)) {
+      delta.tool_calls.forEach((call: any, position: number) => {
+        // A whole message lists its calls without an index; a stream gives each piece one.
+        const known = call?.id ? this.calls.findIndex((c) => c?.id === call.id) : -1
+        const at = typeof call?.index === 'number' ? call.index : known >= 0 ? known : this.calls.length + position
+        // Capped: the index comes from the service.
+        if (at < 0 || at >= 128) return
+        const slot = (this.calls[at] ??= { id: '', name: '', arguments: '' })
+        if (typeof call.id === 'string' && call.id) slot.id = call.id
+        if (typeof call.function?.name === 'string') slot.name += call.function.name
+        const args = call.function?.arguments
+        if (typeof args === 'string') slot.arguments += args
+        else if (args && typeof args === 'object') slot.arguments += JSON.stringify(args)
+      })
+    }
+  }
+
+  /** Reports what was held back while it could still turn out to be part of a tag. */
+  end(): void {
+    if (this.think === 'in') this.report('thinking', this.held)
+    else this.show(this.held)
+    this.held = ''
+    this.think = 'out'
+  }
+
+  /** The calls the model asked for, those with no name left out. */
+  toolCalls() {
+    return this.calls.filter((call) => call && call.name).map((call, i) => ({ ...call, id: call.id || `call_${i + 1}` }))
+  }
+
+  private route(delta: string): void {
+    if (this.think === 'out') return this.show(delta)
+    this.held += delta
+    if (this.think === 'start') {
+      const lead = this.held.trimStart()
+      if (lead.startsWith(OPEN)) {
+        this.think = 'in'
+        this.held = lead.slice(OPEN.length)
+      } else if (OPEN.startsWith(lead)) {
+        return
+      } else {
+        this.think = 'out'
+        const held = this.held
+        this.held = ''
+        return this.show(held)
+      }
+    }
+    const close = this.held.indexOf(CLOSE)
+    if (close >= 0) {
+      this.report('thinking', this.held.slice(0, close))
+      const rest = this.held.slice(close + CLOSE.length)
+      this.held = ''
+      this.think = 'out'
+      return this.show(rest)
+    }
+    // The end of what came may be the start of </think>: kept until the next piece says.
+    let keep = Math.min(CLOSE.length - 1, this.held.length)
+    while (keep > 0 && !CLOSE.startsWith(this.held.slice(-keep))) keep--
+    this.report('thinking', this.held.slice(0, this.held.length - keep))
+    this.held = this.held.slice(this.held.length - keep)
+  }
+
+  private show(text: string): void {
+    const shown = this.shown ? text : text.trimStart()
+    if (!shown) return
+    this.shown = true
+    this.out.text(shown)
+  }
+
+  private report(kind: 'thinking', text: string): void {
+    if (text) this.out[kind]?.(text)
+  }
+}
+
+/**
+ * Reads a streamed answer (server-sent events, one JSON delta per `data:` line) as it arrives, or
+ * a whole answer in one JSON body from a service that does not stream.
+ */
+export class AnswerReader {
+  private mode: 'unknown' | 'events' | 'json' = 'unknown'
+  private buffer = ''
+  private body = ''
+
+  constructor(readonly reply: Reply) {}
+
+  /** Whether any of the answer has come. */
+  get started(): boolean {
+    return this.body !== ''
+  }
+
+  push(text: string): void {
+    this.body += text
+    if (this.mode === 'unknown') {
+      const first = this.body.trimStart()[0]
+      if (first === undefined) return
+      this.mode = first === '{' ? 'json' : 'events'
+      text = this.body
+    }
+    if (this.mode === 'json') return
+    this.buffer += text
+    const lines = this.buffer.split('\n')
+    this.buffer = lines.pop() ?? ''
+    for (const line of lines) this.line(line)
+  }
+
+  /** Reads what is left, and returns the whole message the service sent when it was one JSON body. */
+  finish(): Record<string, unknown> | undefined {
+    let message: Record<string, unknown> | undefined
+    if (this.mode === 'json') {
+      const choice = JSON.parse(this.body).choices?.[0]
+      message = choice?.message
+      if (!message) throw new ServiceError(t('The service returned no message.'))
+      this.reply.add(message)
+      this.reply.finish = choice.finish_reason ?? undefined
+    } else {
+      this.line(this.buffer)
+      this.buffer = ''
+    }
+    this.reply.end()
+    return message
+  }
+
+  private line(line: string): void {
+    const data = line.trim()
+    if (!data.startsWith('data:')) return
+    const payload = data.slice(5).trim()
+    if (payload === '' || payload === '[DONE]') return
+    const event = JSON.parse(payload)
+    if (event.error) {
+      const reason = typeof event.error === 'string' ? event.error : String(event.error.message ?? JSON.stringify(event.error))
+      throw new ServiceError(t('The service returned an error: {reason}', { reason: reason.slice(0, 400) }))
+    }
+    const choice = event.choices?.[0]
+    if (!choice) return
+    this.reply.add(choice.delta ?? choice.message)
+    if (choice.finish_reason) this.reply.finish = choice.finish_reason
   }
 }
 
@@ -30,7 +224,10 @@ export function compatibleProvider(config: { apiKey: string; model: string; base
   const imagePart = (picture: { mime: string; data: string }) => ({ type: 'image_url', image_url: { url: `data:${picture.mime};base64,${picture.data}` } })
   /** A copy of the conversation small enough to store: no pictures and no old copies of the drawing. */
   const compact = (messages: Message[]): Message[] =>
-    messages.map((message) => {
+    messages.map((full) => {
+      // The model's reasoning is long, and no service needs it back in a later request.
+      const message = { ...full }
+      for (const key of REASONING) delete message[key]
       const { content } = message
       if (typeof content === 'string') return { ...message, content: shorten(content) }
       if (!Array.isArray(content)) return message
@@ -45,7 +242,7 @@ export function compatibleProvider(config: { apiKey: string; model: string; base
       let unanswered: string[] = earlier?.unanswered ?? []
 
       return {
-        async send(input: TurnInput, onText, signal) {
+        async send(input: TurnInput, out, signal) {
           const added: Record<string, unknown>[] = []
           if ('results' in input) {
             for (const r of input.results) added.push({ role: 'tool', tool_call_id: r.id, content: r.content })
@@ -66,27 +263,40 @@ export function compatibleProvider(config: { apiKey: string; model: string; base
             model: config.model,
             messages: next,
             tools: tools.map((tool) => ({ type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.schema } })),
+            // Streamed, so that the reply and the model's reasoning show as they are written.
+            stream: true,
           })
-          const response = await http(url, { method: 'POST', headers, body }, signal)
+          const reader = new AnswerReader(new Reply(out))
+          const response = await http(url, { method: 'POST', headers, body }, signal, (chunk) => {
+            if (!signal.aborted) reader.push(chunk)
+          })
           if (signal.aborted) throw new DOMException('Stopped', 'AbortError')
           if (response.status < 200 || response.status >= 300) throw new HttpError(response.status, response.body.slice(0, 400))
-          const choice = JSON.parse(response.body).choices?.[0]
-          const message = choice?.message
-          if (!message) throw new Error(t('The service returned no message.'))
-          if (typeof message.content === 'string' && message.content) onText(message.content)
+          // An answer that did not come in pieces is read whole.
+          if (!reader.started) reader.push(response.body)
+          const whole = reader.finish()
+          const { reply } = reader
 
-          const calls: ToolCall[] = (message.tool_calls ?? []).map((call: any) => {
+          const listed = reply.toolCalls()
+          const calls: ToolCall[] = listed.map((call) => {
             let parsed: unknown
             try {
-              parsed = JSON.parse(call.function.arguments)
+              parsed = JSON.parse(call.arguments)
             } catch {
               // Left unparsed on purpose: the tool rejects it and the model is told to try again.
-              parsed = call.function.arguments
+              parsed = call.arguments
             }
-            return { id: call.id, name: call.function.name, input: parsed }
+            return { id: call.id, name: call.name, input: parsed }
           })
-          if (choice.finish_reason === 'length' && calls.length > 0) return { calls: [], stop: 'truncated' }
-          if (choice.finish_reason === 'content_filter') return { calls: [], stop: 'refused' }
+          // The reply goes back as the service sent it; one that was streamed, as it would have sent it whole.
+          const message: Message = whole ?? {
+            role: 'assistant',
+            content: reply.content,
+            ...(reply.reasoningKey ? { [reply.reasoningKey]: reply.reasoning } : {}),
+            ...(listed.length > 0 ? { tool_calls: listed.map((call) => ({ id: call.id, type: 'function', function: { name: call.name, arguments: call.arguments } })) } : {}),
+          }
+          if (reply.finish === 'length' && calls.length > 0) return { calls: [], stop: 'truncated' }
+          if (reply.finish === 'content_filter') return { calls: [], stop: 'refused' }
 
           messages = [...next, message]
           unanswered = calls.map((call) => call.id)
@@ -98,6 +308,7 @@ export function compatibleProvider(config: { apiKey: string; model: string; base
 
     describeError(error) {
       if (error instanceof DOMException && error.name === 'AbortError') return ''
+      if (error instanceof ServiceError) return error.message
       if (error instanceof HttpError) {
         if (error.status === 401 || error.status === 403) return t('The API key was rejected. Check it in Preferences.')
         if (error.status === 404) return t('The service did not recognise the model “{model}” or the address {url}.', { model: config.model, url })

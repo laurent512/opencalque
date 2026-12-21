@@ -1,9 +1,28 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Platform } from '../../../web/src/platform'
 
+/** Numbers the streamed requests, to tell their pieces apart. */
+let requests = 0
+
 const desktop: Platform = {
   desktop: true,
-  request: (url, init) => ipcRenderer.invoke('net:request', url, init),
+  request: async (url, init, stream) => {
+    if (!stream) return ipcRenderer.invoke('net:request', url, init)
+    // The pieces of the answer come as events of their own, told apart by the request's number.
+    const id = ++requests
+    const listener = (_: unknown, of: number, text: string) => {
+      if (of === id) stream.onChunk(text)
+    }
+    const stop = () => ipcRenderer.send('net:cancel', id)
+    ipcRenderer.on('net:chunk', listener)
+    stream.signal?.addEventListener('abort', stop)
+    try {
+      return await ipcRenderer.invoke('net:request', url, init, id)
+    } finally {
+      ipcRenderer.removeListener('net:chunk', listener)
+      stream.signal?.removeEventListener('abort', stop)
+    }
+  },
   claudeCli: (input) => ipcRenderer.invoke('claude:run', input),
   cancelClaudeCli: () => ipcRenderer.send('claude:cancel'),
   agentBridge: {

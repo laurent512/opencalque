@@ -30,9 +30,17 @@ export interface TurnOutput {
   stop: 'done' | 'tools' | 'refused' | 'truncated'
 }
 
+/** Where a model step reports what it writes, as it arrives. */
+export interface TurnStream {
+  /** The reply meant for the person. */
+  text(delta: string): void
+  /** What the model thinks before or between its replies and tool calls, when the service gives it. */
+  thinking?(delta: string): void
+}
+
 export interface ChatSession {
-  /** Runs one model step. Text is reported through `onText` as it arrives. */
-  send(input: TurnInput, onText: (delta: string) => void, signal: AbortSignal): Promise<TurnOutput>
+  /** Runs one model step, reporting what it writes through `out` as it arrives. */
+  send(input: TurnInput, out: TurnStream, signal: AbortSignal): Promise<TurnOutput>
   /**
    * The conversation so far, as plain JSON in the provider's own format, to keep and hand back to
    * `createSession` later. It is made small enough to store: pictures and old copies of the drawing

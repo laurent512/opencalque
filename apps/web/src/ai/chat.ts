@@ -14,8 +14,11 @@ import { compatibleProvider, HttpError, type Http } from './compatible'
 import type { ChatSession, Picture, Provider } from './types'
 
 export interface ChatEntry {
-  /** 'activity' and 'error' are one-line notes about what the assistant did to the drawing. */
-  role: 'user' | 'assistant' | 'activity' | 'error'
+  /**
+   * 'activity' and 'error' are one-line notes about what the assistant did to the drawing;
+   * 'thinking' is what the model thought before a reply or a tool call, when its service gives it.
+   */
+  role: 'user' | 'assistant' | 'thinking' | 'activity' | 'error'
   text: string
   /** Small previews, as data URLs, of the pictures sent with a message. */
   pictures?: string[]
@@ -42,6 +45,8 @@ export interface Conversation {
 }
 
 const STORAGE_KEY = 'opencalque.chats'
+/** Longest thinking kept with a stored conversation: it can run to pages, and is only read folded away. */
+const THINKING_KEPT = 4000
 /** Conversations kept; older ones are forgotten. */
 const KEPT = 30
 
@@ -119,10 +124,22 @@ export function isConfigured(ai: Prefs['ai'] = usePrefs.getState().ai): boolean 
 
 
 /** The desktop app makes the request itself, so a local model server need not allow this app's origin. */
-const http: Http = async (url, init, signal) => {
-  if (platform.request) return platform.request(url, init)
+const http: Http = async (url, init, signal, onChunk) => {
+  if (platform.request) return platform.request(url, init, onChunk ? { onChunk, signal } : undefined)
   const response = await fetch(url, { method: init.method, headers: init.headers, body: init.body || undefined, signal })
-  return { status: response.status, body: await response.text() }
+  if (!onChunk || !response.ok || !response.body) return { status: response.status, body: await response.text() }
+  let body = ''
+  const decoder = new TextDecoder()
+  const reader = response.body.getReader()
+  for (;;) {
+    const { done, value } = await reader.read()
+    const text = decoder.decode(value, { stream: !done })
+    if (text) {
+      body += text
+      onChunk(text)
+    }
+    if (done) return { status: response.status, body }
+  }
 }
 
 function createProvider(ai: Prefs['ai']): Provider {
@@ -169,14 +186,18 @@ const add = (entry: ChatEntry) => useChat.setState((s) => ({ entries: [...s.entr
 /** Adds a note to the conversation that is for the person only; the model never sees it. */
 export const note = (text: string, role: 'activity' | 'error' = 'activity') => add({ role, text })
 
-/** Appends streamed text to the reply being written, starting a new one after a note or a question. */
-function write(delta: string): void {
+/** Appends streamed text to the reply (or the thinking) being written, starting a new one after anything else. */
+const write = (role: 'assistant' | 'thinking') => (delta: string) => {
   useChat.setState((s) => {
     const last = s.entries.at(-1)
-    if (last?.role !== 'assistant') return { entries: [...s.entries, { role: 'assistant', text: delta }] }
-    return { entries: [...s.entries.slice(0, -1), { role: 'assistant', text: last.text + delta }] }
+    if (last?.role !== role) return { entries: [...s.entries, { role, text: delta }] }
+    return { entries: [...s.entries.slice(0, -1), { role, text: last.text + delta }] }
   })
 }
+
+/** The conversation as it is stored: long thinking cut short. */
+const kept = (entries: ChatEntry[]): ChatEntry[] =>
+  entries.map((e) => (e.role === 'thinking' && e.text.length > THINKING_KEPT ? { ...e, text: `${e.text.slice(0, THINKING_KEPT)}…` } : e))
 
 /** Puts the current conversation, as it stands, at the top of the kept ones. */
 function remember(): void {
@@ -184,7 +205,7 @@ function remember(): void {
   const first = entries.find((e) => e.role === 'user')
   if (!first) return
   const title = first.text.split('\n')[0].slice(0, 60) || t('Picture')
-  const record: Conversation = { id: current, title, updated: Date.now(), entries, provider: live?.kind, history: live?.session.snapshot() }
+  const record: Conversation = { id: current, title, updated: Date.now(), entries: kept(entries), provider: live?.kind, history: live?.session.snapshot() }
   const next = [record, ...conversations.filter((c) => c.id !== current)].slice(0, KEPT)
   useChat.setState({ conversations: next })
   storeConversations(next)
@@ -204,7 +225,7 @@ export async function sendMessage(text: string, attachments: Attachment[] = [], 
   // Everything the assistant changes for this request becomes one undo step.
   const mark = useStore.getState().past.length
   try {
-    await runRequest(active.session, host, message, { onText: write, onActivity: (kind, text) => add({ role: kind === 'done' ? 'activity' : 'error', text }) }, abort.signal, seen, context)
+    await runRequest(active.session, host, message, { onText: write('assistant'), onThinking: write('thinking'), onActivity: (kind, text) => add({ role: kind === 'done' ? 'activity' : 'error', text }) }, abort.signal, seen, context)
   } catch (error) {
     add({ role: 'error', text: active.provider.describeError(error) || t('Stopped.') })
   } finally {
@@ -324,7 +345,7 @@ export async function testConnection(ai: Prefs['ai']): Promise<{ ok: boolean; me
   const noAnswer = () => ({ ok: false, message: t('No answer after {seconds} seconds.', { seconds: String(TEST_WAIT / 1000) }) })
   try {
     const session = provider.createSession({ system: 'This is a test of the connection. Answer in one word.', tools: [TEST_TOOL] })
-    await Promise.race([session.send({ text: 'Say OK.' }, () => {}, abort.signal), waited])
+    await Promise.race([session.send({ text: 'Say OK.' }, { text: () => {} }, abort.signal), waited])
     const model = currentModel(ai)
     return { ok: true, message: model ? t('Connected: {model} answered.', { model }) : t('Connected: the model answered.') }
   } catch (error) {

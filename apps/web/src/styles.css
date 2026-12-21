@@ -3995,6 +3995,52 @@ button.feedback-thumb:focus-visible {
   color: var(--danger-text);
 }
 
+.assistant-entry.thinking {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.assistant-thinking-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.assistant-thinking-head:hover {
+  color: var(--text);
+}
+
+.assistant-thinking-head svg {
+  flex: none;
+  transition: transform 0.1s;
+}
+
+.assistant-thinking-head svg.open {
+  transform: rotate(90deg);
+}
+
+.assistant-thinking-latest {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-style: italic;
+}
+
+.assistant-thinking-text {
+  margin: 4px 0 0 5px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+}
+
 .assistant-example {
   display: block;
   width: 100%;

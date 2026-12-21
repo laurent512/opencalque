@@ -24,9 +24,9 @@ function fakeHost(initial: Document = createDocument(), seen: { scope?: string; 
 function scripted(steps: TurnOutput[]) {
   const received: TurnInput[] = []
   const session: ChatSession = {
-    send: async (input, onText) => {
+    send: async (input, out) => {
       received.push(input)
-      onText('ok')
+      out.text('ok')
       return steps[received.length - 1] ?? { calls: [], stop: 'done' }
     },
     snapshot: () => null,
@@ -208,8 +208,8 @@ describe('assistant', () => {
   })
 
   it('asks each Claude model only for what it supports', () => {
-    expect(modelOptions('claude-opus-5-5')).toEqual({ thinking: { type: 'adaptive' }, output_config: { effort: 'medium' }, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
-    expect(modelOptions('claude-haiku-5-5')).toEqual({ thinking: { type: 'adaptive' }, output_config: { effort: 'medium' } })
+    expect(modelOptions('claude-opus-5-5')).toEqual({ thinking: { type: 'adaptive', display: 'summarized' }, output_config: { effort: 'medium' }, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
+    expect(modelOptions('claude-haiku-5-5')).toEqual({ thinking: { type: 'adaptive', display: 'summarized' }, output_config: { effort: 'medium' } })
     expect(modelOptions('claude-haiku-4-5')).toEqual({})
   })
 })

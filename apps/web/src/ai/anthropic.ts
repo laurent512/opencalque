@@ -47,7 +47,7 @@ function compact(messages: Message[]): Message[] {
 }
 
 /**
- * What each Claude model the app offers takes besides a plain request: adaptive thinking, the
+ * What each Claude model the app offers takes besides a plain request: adaptive thinking (its summary shown), the
  * effort setting, and the server-side fallback that retries a request a safety classifier declined
  * on the model Anthropic recommends (Claude Haiku 5.5 has no such fallback). A model not listed,
  * such as one chosen in an older version of the app, gets a plain request, which every model takes.
@@ -63,7 +63,8 @@ export const CLAUDE_FEATURES: Record<string, { thinking: boolean; effort: boolea
 export function modelOptions(model: string) {
   const features = CLAUDE_FEATURES[model] ?? { thinking: false, effort: false, fallbacks: false }
   return {
-    ...(features.thinking ? { thinking: { type: 'adaptive' as const } } : {}),
+    // A summary of the thinking, shown to the person as it comes; without it the thinking is left empty. It costs the same.
+    ...(features.thinking ? { thinking: { type: 'adaptive' as const, display: 'summarized' as const } } : {}),
     ...(features.effort ? { output_config: { effort: 'medium' as const } } : {}),
     // If a safety classifier declines the request, it is retried on the model Anthropic recommends.
     ...(features.fallbacks ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
@@ -86,7 +87,7 @@ export function anthropicProvider(config: { apiKey: string; model: string }): Pr
       let unanswered: string[] = earlier?.unanswered ?? []
 
       return {
-        async send(input: TurnInput, onText, signal) {
+        async send(input: TurnInput, out, signal) {
           const content: Block[] =
             'results' in input
               ? input.results.map(resultBlock)
@@ -119,7 +120,8 @@ export function anthropicProvider(config: { apiKey: string; model: string }): Pr
           for (let attempt = 0; ; attempt++) {
             try {
               const stream = request()
-              stream.on('text', onText)
+              stream.on('text', (delta) => out.text(delta))
+              stream.on('thinking', (delta) => out.thinking?.(delta))
               message = await stream.finalMessage()
               break
             } catch (error) {

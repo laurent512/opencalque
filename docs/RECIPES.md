@@ -89,6 +89,9 @@ helper returns `{ doc, ops }` and the ops are what is applied. Never write to `d
   know a drag is in progress tracks the press itself (`pointerdown`/`pointerup`), as the canvas does.
 - **Nothing to wait for but time**: prefer `expect(...).toHaveText/toHaveCount` and
   `expect.poll`; a `waitForTimeout` is only for an animation with nothing to see at its end.
+- **A model's answer in pieces**: `route.fulfill` hands a whole body at once, so an answer streamed
+  (server-sent events) arrives complete; to see the assistant while it writes or thinks, replace
+  `window.fetch` in the page with one returning a `ReadableStream` that waits between pieces.
 - **Every file calls `failOnErrors()`**: a script error or a CSP violation anywhere fails the test,
   even one the test did not look at.
 - **No window may come in front of the owner** (AGENTS.md): tests and probes run headless; the
