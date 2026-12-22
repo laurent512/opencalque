@@ -32,6 +32,8 @@ export const PRESSES: Partial<Record<Tool, Press>> = {
   column: placeDown,
   // An opening or a slot in a ceiling or a floor is drawn by two corners; one in a wall or on its face is placed as a door or a socket is.
   breakthrough: (c, e, at, world) => (byCorners() || c.gesture.kind !== 'idle' ? drawDown : placeDown)(c, e, at, world),
+  // A roof opening is drawn by two corners too.
+  roofopening: drawDown,
   room: placeDown,
   sun: sunDown,
   elevation: elevationDown,

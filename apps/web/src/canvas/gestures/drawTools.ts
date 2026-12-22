@@ -103,8 +103,9 @@ export function finishShape(c: Canvas, g: GestureOf<'draw'>, end: Vec2, chain: b
   if (preview(tool === 'wall' || tool === 'railing' ? wallOps(g.id, g.start, p, tool === 'railing') : [{ op: 'add_node', node }])) {
     commit()
     // A viewpoint is drawn to be looked through: it is drawn once and selected, to be dragged
-    // about with its view in sight, as an elevation is put down once.
-    if (tool === 'camera' || tool === 'planview') {
+    // about with its view in sight, as an elevation is put down once. A roof opening too, one to
+    // a storey going through a roof (the owner's choice).
+    if (tool === 'camera' || tool === 'planview' || tool === 'roofopening') {
       setTool('select')
       select([g.id])
       showPanel('properties')

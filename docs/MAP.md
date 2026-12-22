@@ -13,7 +13,7 @@ person can point at, none for internals.
 | The menu bar (File, Edit, Object…) and its items | `MenuBar.tsx`; every item is a command of `commands.ts` |
 | A shortcut, a menu item, anything a key does | `commands.ts` (`keys`); the list in Preferences reads it. Shown in `docs/GUIDE.md` |
 | The right-click menu on the canvas | `ContextMenu.tsx` (command ids) |
-| The toolbar at the bottom, its tools and their hints | `toolbar.ts`, `tools.ts` (hints by `drawStep`), icons in `icons.ts` |
+| The toolbar at the bottom, its tools and their hints | `toolbar.ts`, `tools.ts` (hints by `drawStep`), icons in `icons.ts`; its buttons and their lists (the Window button's, `WindowGroup`) in `Stage.tsx` |
 | The bar over the toolbar while drawing (sizes to type, colours, a wall's justify) | `QuickBar.tsx` |
 | The area of the drawing, the status bar (pointer position, zoom), align / stack / space | `Stage.tsx` |
 | The bar over the canvas while going through placements | `InstanceBar.tsx` |

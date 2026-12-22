@@ -6,9 +6,18 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ## Unreleased
 
+### New
+- The Window button of the toolbar has a list: Window, Roof window, Roof and Roof opening.
+- Roof windows: in that list and in the object library, a window set in the slope of a roof, placed over a roof on its plan and turned down the slope; its Width across the slope and its Length along it; in 3D it goes through the roof and the sloping ceiling, and lets the light in.
+- Roof openings: in that list, drawn by two corners where a storey above goes up through a lower roof; in 3D the roof is cut out there, and the walls and ceilings under it stay at their height.
+
 ### Improved
+- A roof placed from the Window button's list or the object library fits itself over the building under the pointer, its walls lit before the click; elsewhere, or with Alt, it is placed as it is. Once placed, it is selected and the tool goes back to the pointer, as after a roof opening.
 - On a computer without a graphics card (a virtual machine, a remote desktop), the 3D keeps up: it is drawn at the size it is shown rather than twice as large.
 - A value dragged with Alt while the 3D is shown (a door's angle, the opacity of the levels seen through) follows the pointer more closely: the 3D is drawn at the size shown until it is let go, then sharpened.
+
+### Fixed
+- Roofs in 3D no longer show stray lines across their eaves and gable edges.
 
 ## 2.28.0 — 2026-12-22
 

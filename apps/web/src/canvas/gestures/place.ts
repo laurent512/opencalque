@@ -1,4 +1,4 @@
-import { alignables, applyOps, boundsOf, nextCaptionNumber, canSplit, canTrim, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, nodePrimitives, rootOf, outerFaces, outerSide, placeAgainstWall, placeBeside, roomAt, roomFaces, roomViews, snapOpeningToWall, type Alignable, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
+import { alignables, applyOps, boundsOf, nextCaptionNumber, canSplit, canTrim, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, nodePrimitives, rootOf, outerFaces, outerSide, placeAgainstWall, placeBeside, buildingWallsAt, ROOF_KIND, roofOverWalls, roofTurnAt, roomAt, roomFaces, roomViews, snapOpeningToWall, type Alignable, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
 import { libraryOps, paintLook, pickMaterial, pickStyle } from '../../actions'
 import { floorAt, showEyedropped } from '../../materialDrag'
 import { toast } from '../../windows'
@@ -67,9 +67,10 @@ function heldBy(doc: Document, placing: Placing, node: NodeInput, ops: Op[], rot
   return at
 }
 
-/** Whether the tool in use draws what it places by two corners: an opening or a slot of a ceiling or a floor, neither in a wall nor on its face. */
+/** Whether the tool in use draws what it places by two corners: an opening or a slot of a ceiling or a floor, neither in a wall nor on its face; a roof opening. */
 export function byCorners(): boolean {
   const { tool, placing } = get()
+  if (tool === 'roofopening') return true
   const kind = tool === 'breakthrough' && placing?.type === 'parametric' ? registry.parametric.get(placing.kind) : undefined
   return !!kind && !kind.opening && !kind.mount
 }
@@ -90,13 +91,13 @@ export const eyedropperDown: Press = (c, _e, _at, world) => {
 /**
  * What follows the pointer is put down, and the next one follows it. A library's component comes
  * in with the first: the next ones are placements of that same one, not further copies. A table of
- * quantities, an elevation, or the group of a room's elevations, is put down once, and selected,
- * to be set up.
+ * quantities, an elevation, the group of a room's elevations, or a roof (one to a building, the
+ * owner's choice), is put down once, and selected, to be set up.
  */
 export const placeDown: Press = (c) => {
   const { base, placing } = get()
   if (!base) return
-  if (placing?.type === 'table' || placing?.type === 'elevation' || placing?.type === 'views') {
+  if (placing?.type === 'table' || placing?.type === 'elevation' || placing?.type === 'views' || (placing?.type === 'parametric' && placing.kind === ROOF_KIND)) {
     const id = c.placed
     commit()
     setTool('select')
@@ -109,6 +110,20 @@ export const placeDown: Press = (c) => {
   // Placing it again later (Enter in the Select tool) takes the one brought in, not another copy.
   if (brought) useStore.setState({ placing: { type: 'instance', component: brought, carried: placing?.carried }, lastTool: { tool: 'place', placing: { type: 'instance', component: brought } } })
   c.placed = newId()
+}
+
+/**
+ * The roof the place tool fits over the building at `p` (`buildingWallsAt`, `roofOverWalls`), of the
+ * parameters set for it but its size, and the outer faces of its walls, to light; null where no
+ * building is.
+ */
+function roofFitAt(doc: Document, scope: string, p: Vec2, id: string, props: Record<string, unknown>, reach: number): { ops: Op[]; faces: Vec2[][] } | null {
+  const walls = buildingWallsAt(doc, scope, p, reach)
+  const fitted = walls && roofOverWalls(doc, walls.map((wall) => wall.id), { parent: scope, ...layerHere(), id, props })
+  if (!walls || !fitted) return null
+  const ids = new Set(walls.map((wall) => wall.id))
+  const faces = outerFaces(doc, scope).filter((face) => ids.has(face.wall.id))
+  return { ops: fitted.ops, faces: faces.length > 0 ? faces.map((face) => [face.a, face.b]) : walls.map((wall) => [wall.a, wall.b]) }
 }
 
 /** A sun is put down once where it is clicked, and selected, to set its day and hour. */
@@ -313,60 +328,72 @@ export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
       ]),
     ])
   } else if (placesObject(s.tool) && s.placing && s.placing.type !== 'views' && !byCorners()) {
-    // A library's component comes in with its first placement, in the same step.
-    const library = s.placing.type === 'library' ? fromLibrary(s.base ?? s.doc, s.placing) : null
-    // An object or a component is held by its middle, a table of quantities or a view by its corner.
-    const middle =
-      s.placing.type === 'parametric' || s.placing.type === 'instance' || s.placing.type === 'library'
-        ? heldBy(
-            s.base ?? s.doc,
-            s.placing,
-            s.placing.type === 'parametric'
-              ? { id: c.placed, type: 'parametric', parent: s.scope, kind: s.placing.kind, props: s.placing.props ?? {}, x: 0, y: 0, rotation: s.placingRotation }
-              : { id: c.placed, type: 'instance', parent: s.scope, component: library ? library.id : (s.placing as { component: string }).component, x: 0, y: 0, rotation: s.placingRotation },
-            library?.ops ?? [],
-            s.placingRotation,
-          )
-        : { x: 0, y: 0 }
-    // Its insertion point, where the pointer has it, is what snaps: to the grid and to points, as it
-    // did when it was held by that point, so that a unit or a stair still lands on whole steps.
-    const target = snap(c, { x: world.x - middle.x, y: world.y - middle.y }, e, [c.placed])
-    out.marker = target.marker
-    const common = { id: c.placed, rotation: s.placingRotation, parent: s.scope, ...layerHere(s), x: target.p.x, y: target.p.y }
-    // Doors and windows jump onto the wall under the cursor and turn to follow it; what is fixed
-    // on walls (a socket, a switch) goes on the face beside the cursor, standing out of the wall.
-    const placed = s.placing.type === 'parametric' ? { kind: s.placing.kind, props: s.placing.props ?? {} } : null
-    const onWall =
-      placed && !e.altKey
-        ? (snapOpeningToWall(s.base ?? s.doc, s.scope, registry, placed, world, 10 / s.view.zoom, gridStep(s.view.zoom, s.doc.settings?.grid)) ??
-          placeAgainstWall(s.base ?? s.doc, s.scope, registry, { ...placed, rotation: s.placingRotation }, world, aroundPlaced(c), MOUNT_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom, gridStep(s.view.zoom, s.doc.settings?.grid)))
-        : null
-    if (onWall) out.marker = null
-    // Away from walls, it is set beside what is next to it and in line with it, as when it is moved.
-    const at = { x: common.x, y: common.y }
-    const beside = placed && !onWall && !e.altKey ? placeBeside(registry, { ...placed, rotation: s.placingRotation }, at, aroundPlaced(c), ALIGN_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom) : null
-    if (beside && (beside.x !== at.x || beside.y !== at.y)) {
-      common.x = beside.x
-      common.y = beside.y
+    // A roof fits itself over the building under the pointer, whose outer faces are lit, as Roof over
+    // the walls fits one; elsewhere, or with Alt, it is placed as it is.
+    const fitted = s.placing.type === 'parametric' && s.placing.kind === ROOF_KIND && !e.altKey ? roofFitAt(s.base ?? s.doc, s.scope, world, c.placed, s.placing.props ?? {}, MOUNT_REACH / s.view.zoom) : null
+    if (fitted) {
       out.marker = null
+      out.face = fitted.faces
+      out.previewed = preview(fitted.ops)
+    } else {
+      // A library's component comes in with its first placement, in the same step.
+      const library = s.placing.type === 'library' ? fromLibrary(s.base ?? s.doc, s.placing) : null
+      // An object or a component is held by its middle, a table of quantities or a view by its corner.
+      const middle =
+        s.placing.type === 'parametric' || s.placing.type === 'instance' || s.placing.type === 'library'
+          ? heldBy(
+              s.base ?? s.doc,
+              s.placing,
+              s.placing.type === 'parametric'
+                ? { id: c.placed, type: 'parametric', parent: s.scope, kind: s.placing.kind, props: s.placing.props ?? {}, x: 0, y: 0, rotation: s.placingRotation }
+                : { id: c.placed, type: 'instance', parent: s.scope, component: library ? library.id : (s.placing as { component: string }).component, x: 0, y: 0, rotation: s.placingRotation },
+              library?.ops ?? [],
+              s.placingRotation,
+            )
+          : { x: 0, y: 0 }
+      // Its insertion point, where the pointer has it, is what snaps: to the grid and to points, as it
+      // did when it was held by that point, so that a unit or a stair still lands on whole steps.
+      const target = snap(c, { x: world.x - middle.x, y: world.y - middle.y }, e, [c.placed])
+      out.marker = target.marker
+      const common = { id: c.placed, rotation: s.placingRotation, parent: s.scope, ...layerHere(s), x: target.p.x, y: target.p.y }
+      // Doors and windows jump onto the wall under the cursor and turn to follow it; what is fixed
+      // on walls (a socket, a switch) goes on the face beside the cursor, standing out of the wall.
+      const placed = s.placing.type === 'parametric' ? { kind: s.placing.kind, props: s.placing.props ?? {} } : null
+      const onWall =
+        placed && !e.altKey
+          ? (snapOpeningToWall(s.base ?? s.doc, s.scope, registry, placed, world, 10 / s.view.zoom, gridStep(s.view.zoom, s.doc.settings?.grid)) ??
+            placeAgainstWall(s.base ?? s.doc, s.scope, registry, { ...placed, rotation: s.placingRotation }, world, aroundPlaced(c), MOUNT_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom, gridStep(s.view.zoom, s.doc.settings?.grid)))
+          : null
+      if (onWall) out.marker = null
+      // Away from walls, it is set beside what is next to it and in line with it, as when it is moved.
+      const at = { x: common.x, y: common.y }
+      const beside = placed && !onWall && !e.altKey ? placeBeside(registry, { ...placed, rotation: s.placingRotation }, at, aroundPlaced(c), ALIGN_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom) : null
+      if (beside && (beside.x !== at.x || beside.y !== at.y)) {
+        common.x = beside.x
+        common.y = beside.y
+        out.marker = null
+      }
+      // A roof window turns down the slope of the roof under the cursor, its foot to the eaves.
+      const downSlope = placed && !e.altKey && registry.parametric.get(placed.kind)?.roof ? roofTurnAt(s.base ?? s.doc, s.scope, registry, { x: common.x, y: common.y }) : null
+      if (downSlope !== null) common.rotation = downSlope
+      // A table is not turned: it stays upright to be read.
+      const { rotation: _, ...upright } = common
+      // What is made of a material as a wall is (a column) is of the one the wall tool draws walls of, as they would be.
+      const made = s.placing.type === 'parametric' && registry.parametric.get(s.placing.kind)?.material && s.wallMaterial && (s.base ?? s.doc).materials?.[s.wallMaterial] ? { material: s.wallMaterial } : {}
+      // An opening or a slot is numbered after the others, its number its name.
+      const numbered = s.placing.type === 'parametric' && registry.parametric.get(s.placing.kind)?.caption ? { name: nextCaptionNumber(s.base ?? s.doc, registry) } : {}
+      const node: NodeInput =
+        s.placing.type === 'parametric'
+          ? { ...common, ...onWall, ...made, ...numbered, type: 'parametric', kind: s.placing.kind, props: s.placing.props ?? {} }
+          : s.placing.type === 'table'
+            ? { ...upright, ...s.placing.table }
+            : s.placing.type === 'elevation'
+              ? { ...upright, type: 'elevation', ...(s.placing.sided ? facing(s.placing.line, target.p) : s.placing.line), name: s.placing.name }
+              : { ...common, type: 'instance', component: library ? library.id : s.placing.component }
+      // A view comes with its automatic dimensions, what it holds: one may remove them. They read in the unit the user works in, as new dimensions do.
+      const held: Op[] = s.placing.type === 'elevation' ? [{ op: 'add_node', node: { type: 'autodimensions', id: `${c.placed}_dimensions`, parent: c.placed, unit: unit(), ...layerHere(s) } as NodeInput }] : []
+      out.previewed = preview([...(library?.ops ?? []), { op: 'add_node', node }, ...held])
     }
-    // A table is not turned: it stays upright to be read.
-    const { rotation: _, ...upright } = common
-    // What is made of a material as a wall is (a column) is of the one the wall tool draws walls of, as they would be.
-    const made = s.placing.type === 'parametric' && registry.parametric.get(s.placing.kind)?.material && s.wallMaterial && (s.base ?? s.doc).materials?.[s.wallMaterial] ? { material: s.wallMaterial } : {}
-    // An opening or a slot is numbered after the others, its number its name.
-    const numbered = s.placing.type === 'parametric' && registry.parametric.get(s.placing.kind)?.caption ? { name: nextCaptionNumber(s.base ?? s.doc, registry) } : {}
-    const node: NodeInput =
-      s.placing.type === 'parametric'
-        ? { ...common, ...onWall, ...made, ...numbered, type: 'parametric', kind: s.placing.kind, props: s.placing.props ?? {} }
-        : s.placing.type === 'table'
-          ? { ...upright, ...s.placing.table }
-          : s.placing.type === 'elevation'
-            ? { ...upright, type: 'elevation', ...(s.placing.sided ? facing(s.placing.line, target.p) : s.placing.line), name: s.placing.name }
-            : { ...common, type: 'instance', component: library ? library.id : s.placing.component }
-    // A view comes with its automatic dimensions, what it holds: one may remove them. They read in the unit the user works in, as new dimensions do.
-    const held: Op[] = s.placing.type === 'elevation' ? [{ op: 'add_node', node: { type: 'autodimensions', id: `${c.placed}_dimensions`, parent: c.placed, unit: unit(), ...layerHere(s) } as NodeInput }] : []
-    out.previewed = preview([...(library?.ops ?? []), { op: 'add_node', node }, ...held])
   } else if (TWO_POINT.includes(s.tool) || byCorners() || s.tool === 'measure' || s.tool === 'angle' || ((s.tool === 'rotate' || s.tool === 'move' || s.tool === 'copy') && s.selection.length > 0)) {
     out.marker = snap(c, world, e, []).marker
   } else if (s.tool === 'connect') {

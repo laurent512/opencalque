@@ -495,6 +495,7 @@ const STATIC: Command[] = [
   { id: 'tool.slab', title: msg('Slab'), category: 'Tools', keywords: 'slab floor plate deck storey level concrete dalle plancher decke', run: () => setTool('slab') },
   { id: 'tool.hole', title: msg('Opening in the floor'), category: 'Tools', keywords: 'floor opening hole void stairwell shaft double height mezzanine tremie trémie vide deckenöffnung', run: () => setTool('hole') },
   { id: 'tool.breakthrough', title: msg('Opening'), category: 'Tools', keywords: 'breakthrough penetration opening slot chase recess shaft pit channel duct pipe ceiling floor wall durchbruch schlitz aussparung réservation saignée din', run: () => setTool('breakthrough') },
+  { id: 'tool.roofopening', title: msg('Roof opening'), category: 'Tools', keywords: 'roof opening hole cut storey through lower roof toit trémie dach', run: () => setTool('roofopening') },
   tool('dimension', msg('Dimension'), 'D'),
   tool('radial', msg('Radius dimension'), 'U', 'radius arc circle'),
   tool('angular', msg('Angle dimension'), 'Shift+U', 'angle degrees'),

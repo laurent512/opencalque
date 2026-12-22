@@ -669,7 +669,7 @@ export function restate(opsFor: (doc: Document) => Op[]): void {
  * tools (Column, beside Wall and Lintel): chosen, they hold what they place, and put one down at each
  * click. Openings and slots: what was set up last for the tool (`keepToolPlacing`), a ceiling opening at first.
  */
-export const PLACING_TOOLS: Partial<Record<Tool, Placing>> = { column: { type: 'parametric', kind: 'arch.column' }, breakthrough: { type: 'parametric', kind: 'arch.slabopening', props: {} } }
+export const PLACING_TOOLS: Partial<Record<Tool, Placing>> = { column: { type: 'parametric', kind: 'arch.column' }, breakthrough: { type: 'parametric', kind: 'arch.slabopening', props: {} }, roofopening: { type: 'parametric', kind: 'arch.roofopening', props: {} } }
 
 /** Sets what the tool in use places (the type of an opening or a slot, its sizes), and keeps it for the next time the tool is chosen. */
 export function keepToolPlacing(placing: Placing): void {

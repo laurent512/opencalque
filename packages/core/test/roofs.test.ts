@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
-import { applyOps, applyTransform, createDocument, elevationPrimitives, heightAboveFloor, massing, primitiveBounds, Registry, roofOverWalls, sunlight, type Document, type NodeOf, type Op, type Solid, type Vec2 } from '../src'
+import { applyOps, applyTransform, boundsOf, buildingWallsAt, buildScene, createDocument, elevationPrimitives, heightAboveFloor, massing, pointInPolygon, primitiveBounds, Registry, resizeFrame, roofOverWalls, roofTurnAt, sunlight, type Document, type NodeOf, type Op, type Solid, type Vec2 } from '../src'
 import { viewNodes } from './view-nodes'
 
 /*
@@ -58,6 +58,22 @@ describe('a roof over walls', () => {
     expect(roofOverWalls(house(), ['r', 'win'], { parent: 'page_1' })).toBeNull()
   })
 
+  it('finds the building under the pointer to put itself over, inside it or on its walls, and nothing away from them', () => {
+    const doc = add(house(), wall('shed', { x: 9000, y: 0 }, { x: 11000, y: 0 }))
+    const ids = (p: Vec2, reach = 0) => buildingWallsAt(doc, 'page_1', p, reach)?.map((w) => w.id).sort() ?? null
+    expect(ids({ x: 2500, y: 2000 })).toEqual(['e', 'n', 's', 'w'])
+    expect(ids({ x: 5150, y: 2000 })).toEqual(['e', 'n', 's', 'w'])
+    expect(ids({ x: 7000, y: 2000 })).toBeNull()
+    expect(ids({ x: 5400, y: 2000 }, 200)).toEqual(['e', 'n', 's', 'w'])
+    expect(buildingWallsAt(createDocument('Empty'), 'page_1', { x: 0, y: 0 })).toBeNull()
+  })
+
+  it('keeps the id and the settings it is given, fitted to the walls all the same', () => {
+    const fitted = roofOverWalls(house(), ['n', 'e', 's', 'w'], { parent: 'page_1', id: 'placing', props: { shape: 'hip', width: 10, overhang: 300 } })!
+    expect(fitted.id).toBe('placing')
+    expect(applyOps(house(), fitted.ops).nodes.placing).toMatchObject({ props: { shape: 'hip', width: 5200, depth: 4200, overhang: 300 } })
+  })
+
   it('stands at the top of walls of the usual height when it says no height of its own', () => {
     const doc = add(createDocument('Roof'), { type: 'parametric', id: 'roof', kind: 'arch.roof', props: {}, x: 0, y: 0 })
     expect(heightAboveFloor(doc.nodes.roof, registry)).toBe(2500)
@@ -112,6 +128,14 @@ describe('a roof raised and in the sun', () => {
     const solids = massing(withRoof(house()), 'page_1', registry).filter((solid) => solid.node.startsWith('roof'))
     expect(solids).toHaveLength(2)
     expect(Math.min(...solids.map((solid) => solid.bottom))).toBe(2600)
+  })
+
+  it('has nothing painted on its slopes: its elevations, laid on their thin faces, drew lines across its eaves', () => {
+    for (const shape of ['Gable', 'Hip', 'Shed']) {
+      const solids = massing(withRoof(house(), { shape }), 'page_1', registry).filter((solid) => solid.node.startsWith('roof'))
+      expect(solids.length).toBeGreaterThan(0)
+      for (const solid of solids) expect(solid.drawings, shape).toBeUndefined()
+    }
   })
 
   it('keeps the sun off the floor behind a window under its overhang, the further the deeper it reaches', () => {
@@ -238,5 +262,91 @@ describe('under a roof (#91, #93)', () => {
 
   it('raises nothing where no roof is', () => {
     expect(of(house(), 'r').every((solid) => solid.top === 2600 + 20 && !solid.tops)).toBe(true)
+  })
+})
+
+describe('what goes through a roof (#94, #112)', () => {
+  const TAN = Math.tan((35 * Math.PI) / 180)
+  /** How high the underside of the roof over `house()` is over `p`, as above. */
+  const under = (p: Vec2) => 2600 + TAN * (2600 - Math.abs(p.y - 2000))
+  const window = (at: Vec2, more: Record<string, unknown> = {}) => ({ type: 'parametric', id: 'rw', kind: 'arch.roofwindow', props: { width: 780, length: 980 }, ...at, ...more })
+  /** Whether `p` is in the solid's outline and in none of its holes. */
+  const covers = (solid: Solid, p: Vec2) => pointInPolygon(p, solid.outline) && !(solid.holes ?? []).some((hole) => pointInPolygon(p, hole))
+  const of = (doc: Document, id: string) => massing(doc, 'page_1', registry).filter((solid) => solid.node === id)
+  const roofSolids = (doc: Document) => massing(doc, 'page_1', registry).filter((solid) => solid.node === roofOf(doc).id)
+
+  it('turns a roof window down the slope it is placed on, its foot to the eaves; on no slope, not at all', () => {
+    const doc = withRoof(house())
+    expect(roofTurnAt(doc, 'page_1', registry, { x: 2500, y: 3000 })).toBeCloseTo(0, 6)
+    expect(roofTurnAt(doc, 'page_1', registry, { x: 2500, y: 1000 })).toBeCloseTo(180, 6)
+    const hip = withRoof(house(), { shape: 'Hip' })
+    expect(roofTurnAt(hip, 'page_1', registry, { x: 0, y: 2000 })).toBeCloseTo(90, 6)
+    expect(roofTurnAt(house(), 'page_1', registry, { x: 2500, y: 3000 })).toBeNull()
+    expect(roofTurnAt(withRoof(house(), { shape: 'Flat' }), 'page_1', registry, { x: 2500, y: 3000 })).toBeNull()
+  })
+
+  it('draws a roof window on the plan dashed, as long as the slope makes its length, and resizes it so', () => {
+    const doc = add(withRoof(house()), window({ x: 2500, y: 3000 }))
+    const prims = buildScene(doc, 'page_1', registry).find((item) => item.id === 'rw')!.prims
+    const box = boundsOf(prims)!
+    expect(box.maxX - box.minX).toBeCloseTo(780, 3)
+    expect(box.maxY - box.minY).toBeCloseTo(980 * Math.cos((35 * Math.PI) / 180), 3)
+    expect(prims.every((p) => p.kind === 'path' && !p.closed && p.dash)).toBe(true)
+    expect(resizeFrame(doc.nodes.rw, registry, doc)!.height).toBeCloseTo(980 * Math.cos((35 * Math.PI) / 180), 3)
+    // Where no roof is, as long as it is.
+    const alone = add(house(), window({ x: 2500, y: 3000 }))
+    const plain = boundsOf(buildScene(alone, 'page_1', registry).find((item) => item.id === 'rw')!.prims)!
+    expect(plain.maxY - plain.minY).toBeCloseTo(980, 3)
+  })
+
+  it('goes through the roof and the ceiling under it, its frame and its glass laid in the slope', () => {
+    const doc = add(withRoof(house()), window({ x: 2500, y: 3000 }))
+    const middle = { x: 2500, y: 3000 }
+    const roof = roofSolids(doc)
+    expect(roof.some((solid) => solid.holes?.length)).toBe(true)
+    expect(roof.some((solid) => covers(solid, middle))).toBe(false)
+    // Away from it, the roof is whole, as high as before.
+    expect(roof.some((solid) => covers(solid, { x: 1000, y: 3000 }))).toBe(true)
+    for (const solid of roof) [solid.outline, ...(solid.holes ?? [])].flat().forEach((p, i) => expect(solid.bottoms![i]).toBeCloseTo(under(p), 0))
+    const [frame, glass, ...more] = of(doc, 'rw')
+    expect(more).toHaveLength(0)
+    expect(frame.role).toBe('object')
+    expect(glass.role).toBe('glass')
+    ;[frame.outline, ...(frame.holes ?? [])].flat().forEach((p, i) => {
+      expect(frame.bottoms![i]).toBeCloseTo(under(p), 0)
+      expect(frame.tops![i]).toBeCloseTo(under(p) + 250 + 80, 0)
+    })
+    glass.outline.forEach((p, i) => expect(glass.tops![i]).toBeLessThan(under(p) + 250 + 80))
+    // The ceiling of the room under it is open under it.
+    const ceilings = of(doc, 'r').filter((solid) => solid.role === 'ceiling')
+    expect(ceilings.some((solid) => covers(solid, middle))).toBe(false)
+    expect(of(withRoof(house()), 'r').some((solid) => solid.role === 'ceiling' && covers(solid, middle))).toBe(true)
+  })
+
+  it('raises nothing of a roof window where no roof is over it', () => {
+    expect(of(add(house(), window({ x: 2500, y: 3000 })), 'rw')).toEqual([])
+  })
+
+  it('takes the roofs away over a roof opening, the walls and ceilings under it standing as where no roof is', () => {
+    // A wall across the house as high as its eaves, which rises to the roof, and a room beside it.
+    const walled = add(house(), { ...wall('mid', { x: 2500, y: 0 }, { x: 2500, y: 4000 }) })
+    const doc = add(withRoof(applyOps(walled, [{ op: 'update_node', id: 'r', patch: { x: 1250 } }])), { type: 'parametric', id: 'hole', kind: 'arch.roofopening', props: { width: 2000, length: 2000 }, x: 2000, y: 2000 })
+    expect(roofSolids(doc).some((solid) => covers(solid, { x: 2000, y: 2000 }))).toBe(false)
+    expect(roofSolids(doc).some((solid) => covers(solid, { x: 2000, y: 3500 }))).toBe(true)
+    // The wall under it stops at its own top; out of it, it rises to the roof still.
+    const mid = of(doc, 'mid')
+    const inside = mid.filter((solid) => solid.outline.every((p) => p.y >= 1000 - 0.5 && p.y <= 3000 + 0.5))
+    expect(inside.length).toBeGreaterThan(0)
+    expect(inside.every((solid) => solid.top === 2600 && !solid.tops)).toBe(true)
+    expect(Math.max(...mid.map((solid) => solid.top))).toBeGreaterThan(2600 + 100)
+    // The ceiling under it is flat, at the top of the walls; out of it, on the slopes.
+    const ceilings = of(doc, 'r').filter((solid) => solid.role === 'ceiling')
+    const there = ceilings.filter((solid) => covers(solid, { x: 2000, y: 2000 }))
+    expect(there).toHaveLength(1)
+    expect(there[0].tops).toBeUndefined()
+    expect(there[0].bottom).toBe(2600)
+    expect(ceilings.some((solid) => solid.tops && covers(solid, { x: 1000, y: 3500 }))).toBe(true)
+    // It raises nothing of its own.
+    expect(of(doc, 'hole')).toEqual([])
   })
 })

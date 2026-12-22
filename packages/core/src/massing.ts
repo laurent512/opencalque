@@ -4,11 +4,11 @@ import { DEFAULT_WALL_HEIGHT, heightOf, heightsOf, outlineOf, shownOnPlan } from
 import { nodePrimitives } from './kinds'
 import type { Primitive } from './primitives'
 import type { Finish, KindSolid, ParametricKind, Registry } from './registry'
-import { floorOpenings, levelFloor, openBelow, opened, roomAt, roomRegions, type Region } from './rooms'
+import { cutOut, floorOpenings, levelFloor, openBelow, opened, roomAt, roomRegions, type Region } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
 import { ROOF_KIND } from './roofs'
 import { floorCuts, slabCuts, stairwellOf } from './stairwells'
-import { courseOf, railingStyle } from './walls/course'
+import { courseOf, isRailing, railingStyle } from './walls/course'
 import { glassAcross, glassHeights, RAILING_POST, railingCornerPost, railingPostSpots, railingPostSquare } from './walls/railing'
 import { heightAboveFloor, heightInPlace, mountOf, propsInPlace, slabArrivedAt } from './walls/mount'
 import { hostWall, openingSpan, wallOpenings } from './walls/openings'
@@ -16,7 +16,7 @@ import { readWallAndNear, wallBandPolygons, wallParts } from './walls/outline'
 import { current, wallsIn } from './walls/spatial'
 import { derivedFor, query } from './derive'
 import { span } from './perf'
-import { ceilingUnderRoofs, roofFaces, stopped, wallUnderRoofs, type RoofFace } from './underroofs'
+import { ceilingUnderRoofs, faceAt, heightOn, roofFaces, slopeEnv, slopeOf, stopped, wallUnderRoofs, type RoofFace } from './underroofs'
 
 /*
  * The plan raised to its heights, as plain solids: what a viewpoint (`camera.ts`) looks at. Nothing
@@ -61,6 +61,8 @@ export interface Solid {
    */
   bottoms?: number[]
   tops?: number[]
+  /** Set in a roof (a roof window's frame and glass): left out with the roofs of a view open from above (`overhead`). */
+  inRoof?: true
 }
 
 /** How high the underside and the top of `solid` are over each point of its outline, then of each of its holes, in order. */
@@ -138,19 +140,27 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
   const ceiling = level ? levelCeiling(level) : walls.length > 0 ? Math.max(...walls.map((wall) => heightOf(doc, wall))) : DEFAULT_WALL_HEIGHT
   // The slopes of the roofs of the plan, which the walls and the ceilings under them stop at (`underroofs.ts`).
   const roofs = leavesOf(doc, pageId).filter((leaf): leaf is NodeOf<'parametric'> => leaf.type === 'parametric' && leaf.kind === ROOF_KIND && seen(leaf))
-  const faces = roofFaces(
-    roofs.flatMap((roof) => {
-      const own = objectSolids(doc, roof, registry)
-      return own.some((solid) => near(solid.outline)) ? own : []
-    }),
-  )
+  const roofSolids = roofs.flatMap((roof) => {
+    const own = objectSolids(doc, roof, registry)
+    return own.some((solid) => near(solid.outline)) ? own : []
+  })
+  const faces = roofFaces(roofSolids)
+  // What is cut out of them (#94, #112): where a roof opening takes them away (`roofOpen`), and the
+  // holes of roof windows (`roofLined`), which the ceilings under them are cut by too.
+  const inRoofs = faces.length === 0 ? [] : leavesOf(doc, pageId).filter((leaf): leaf is NodeOf<'parametric'> => leaf.type === 'parametric' && !!registry.parametric.get(leaf.kind)?.roof && seen(leaf))
+  const roofOpen: Vec2[][] = []
+  const roofLined: Vec2[][] = []
+  for (const leaf of inRoofs.slice(0, MOST_ROOF_CUTS)) {
+    const cut = roofCutOf(leaf, faces, registry)
+    if (cut) (cut.open ? roofOpen : roofLined).push(cut.outline)
+  }
   // A view that sets layers otherwise may show other doors and windows than the plan: raised for it alone.
   const raisedWalls: Solid[] = []
   for (const wall of walls) {
     const own = !layers && current(doc, wall) ? derivedFor(doc, registry).get(solidsOfWall, wall.id) : wallSolids(doc, wall, registry, seen)
     raisedWalls.push(...own)
     const height = heightOf(doc, wall)
-    for (const solid of own) for (const fitted of faces.length > 0 ? underRoofs(solid, faces, height) : [stopped(solid, height)]) if (fitted.top - fitted.bottom > SLIVER) solids.push(fitted)
+    for (const solid of own) for (const fitted of faces.length > 0 ? underRoofs(solid, faces, height, roofOpen) : [stopped(solid, height)]) if (fitted.top - fitted.bottom > SLIVER) solids.push(fitted)
   }
   // What a stair cuts out of the ceiling it goes up through, on the plan; one going down through the
   // floor has walls round its opening down to the floor below, and that floor at their foot.
@@ -169,13 +179,20 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
     }
     if (openingSpan(leaf, registry)) {
       // Under a roof, cut at its underside, as the wall round it is: a window set over the eaves does not come out through the slope.
-      if (leaf.type === 'parametric') for (const solid of openingSolids(doc, leaf, registry, from)) if (near(solid.outline)) solids.push(...(faces.length > 0 ? underRoofs(solid, faces, Infinity) : [solid]))
+      if (leaf.type === 'parametric') for (const solid of openingSolids(doc, leaf, registry, from)) if (near(solid.outline)) solids.push(...(faces.length > 0 ? underRoofs(solid, faces, Infinity, roofOpen) : [solid]))
+      continue
+    }
+    // A roof window lies in the slope over it; a roof opening raises nothing.
+    if (leaf.type === 'parametric' && registry.parametric.get(leaf.kind)?.roof) {
+      solids.push(...inSlope(leaf, faces, registry))
       continue
     }
     // An object is raised whole or not at all: kept slab by slab, a tree whose crown reached the
     // building lost its trunk, and stood in the air.
-    const own = objectSolids(doc, leaf, registry)
-    if (!own.some((solid) => near(solid.outline))) continue
+    const whole = objectSolids(doc, leaf, registry)
+    if (!whole.some((solid) => near(solid.outline))) continue
+    // A roof, holed where a roof window or a roof opening goes through it.
+    const own = leaf.type === 'parametric' && leaf.kind === ROOF_KIND && roofOpen.length + roofLined.length > 0 ? whole.flatMap((solid) => holed(solid, [...roofOpen, ...roofLined])) : whole
     for (const solid of own) {
       // What goes up to the ceiling is made to, and what hangs from it hung there, a copy of what is kept.
       if (HUNG in solid) {
@@ -266,7 +283,7 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
       if (piece.outline.length > MOST_SLAB_POINTS) continue
       const kept = piece.holes.slice(0, MOST_SLAB_HOLES)
       if (faces.length === 0) solids.push({ node, role: 'ceiling', outline: piece.outline, ...(kept.length > 0 ? { holes: kept } : {}), bottom: height, top: height + SLAB })
-      else for (const part of ceilingUnderRoofs({ outline: piece.outline, holes: kept }, faces, height, lowered, SLAB)) solids.push({ node, role: 'ceiling', ...part })
+      else for (const part of ceilingUnderRoofs({ outline: piece.outline, holes: kept }, faces, height, lowered, SLAB, roofOpen, roofLined)) solids.push({ node, role: 'ceiling', ...part })
     }
   }
   return solids
@@ -311,11 +328,11 @@ export function groundOf(doc: Document, rootId: string, storeys: { id: string; s
 }
 
 /**
- * Whether `solid` is overhead: the ceiling of a room, or a roof. A view that leaves them out
- * (`ceilings` false on a viewpoint, or on the page's 3D) sees into the rooms from above.
+ * Whether `solid` is overhead: the ceiling of a room, or a roof and what is set in it. A view that
+ * leaves them out (`ceilings` false on a viewpoint, or on the page's 3D) sees into the rooms from above.
  */
 export function overhead(doc: Document, solid: Solid): boolean {
-  if (solid.role === 'ceiling') return true
+  if (solid.role === 'ceiling' || solid.inRoof) return true
   const node = doc.nodes[solid.node]
   return node?.type === 'parametric' && node.kind === ROOF_KIND
 }
@@ -383,6 +400,20 @@ export function buildingAround(walls: NodeOf<'wall'>[], p: Vec2): { walls: NodeO
   const groups = wallGroups(walls, first)
   const boxOf = (found: number[]): Bounds => boundsOfPoints(found.flatMap((i) => [walls[i].a, walls[i].b]))!
   return { walls: groups[0].map((i) => walls[i]), bounds: boxOf(groups[0]), others: groups.slice(1).map(boxOf) }
+}
+
+/**
+ * The walls of the building at `p` on the plan `parent` (`buildingAround`), but for railings: where
+ * `p` is inside a space they close, or within `reach` of the face of one of them. Null elsewhere,
+ * outside, away from walls. What the roof tool fits a roof over (#94).
+ */
+export function buildingWallsAt(doc: Document, parent: string, p: Vec2, reach = 0): NodeOf<'wall'>[] | null {
+  const walls = wallsIn(doc, parent).filter((wall) => !isRailing(wall))
+  if (walls.length === 0) return null
+  // Its line may be a face (`justify`): a whole thickness off it is on the wall still.
+  const onOne = walls.some((wall) => distToSegment(p, wall.a, wall.b) <= wall.thickness + reach)
+  if (!onOne && !roomAt(doc, parent, p)) return null
+  return buildingAround(walls, p)?.walls ?? null
 }
 
 /**
@@ -630,13 +661,97 @@ function wallSolids(doc: Document, wall: NodeOf<'wall'>, registry: Registry, see
 }
 
 /** A wall's solid under the roofs of its plan (`wallUnderRoofs`; a door's or a window's, of a wall of no top, `Infinity`), kept with it while the slopes over it and the wall's height are the same: a drag raises the plan again at every step. */
-const fittedUnder = new WeakMap<Solid, { faces: RoofFace[]; height: number; solids: Solid[] }>()
-function underRoofs(solid: Solid, faces: RoofFace[], height: number): Solid[] {
+const fittedUnder = new WeakMap<Solid, { faces: RoofFace[]; height: number; open: Vec2[][]; solids: Solid[] }>()
+function underRoofs(solid: Solid, faces: RoofFace[], height: number, open: Vec2[][]): Solid[] {
   const kept = fittedUnder.get(solid)
-  if (kept && kept.height === height && kept.faces.length === faces.length && kept.faces.every((face, i) => face === faces[i])) return kept.solids
-  const solids = wallUnderRoofs(solid, faces, height)
-  fittedUnder.set(solid, { faces, height, solids })
+  const same = <T>(a: T[], b: T[]) => a.length === b.length && a.every((one, i) => one === b[i])
+  if (kept && kept.height === height && same(kept.faces, faces) && same(kept.open, open)) return kept.solids
+  const solids = wallUnderRoofs(solid, faces, height, open)
+  fittedUnder.set(solid, { faces, height, open, solids })
   return solids
+}
+
+/** The most roof windows and roof openings cut out of the roofs of a plan: past them, the rest are left out. */
+const MOST_ROOF_CUTS = 500
+
+/**
+ * What an object cuts out of the roofs (`RoofCut`), placed, told the slope over its insertion point;
+ * kept with it while it and that slope are the same, so that the walls fitted under the roofs are
+ * kept too (`fittedUnder`). Null where it cuts nothing, or no roof is over it.
+ */
+const cutsPlaced = new WeakMap<Node, { face: RoofFace | null; cut: { outline: Vec2[]; open: boolean } | null }>()
+function roofCutOf(node: NodeOf<'parametric'>, faces: RoofFace[], registry: Registry): { outline: Vec2[]; open: boolean } | null {
+  const kind = registry.parametric.get(node.kind)
+  if (!kind?.roof) return null
+  const face = faceAt(faces, { x: node.x, y: node.y })
+  const kept = cutsPlaced.get(node)
+  if (kept && kept.face === face) return kept.cut
+  let cut: { outline: Vec2[]; open: boolean } | null = null
+  try {
+    const outline = face ? kind.roof.cut(registry.resolveProps(kind, node.props), slopeEnv(face, node)) : null
+    if (outline && outline.length >= 3) cut = { outline: outline.slice(0, MOST_SLAB_POINTS).map((p) => applyTransform(p, node)), open: !!kind.roof.open }
+  } catch {
+    cut = null
+  }
+  cutsPlaced.set(node, { face, cut })
+  return cut
+}
+
+/** A solid of a roof with `cuts` taken out of it: each piece left, its underside and top in the slope's planes still. */
+function holed(solid: Solid, cuts: Vec2[][]): Solid[] {
+  const box = boundsOfPoints(solid.outline)
+  const near = cuts.filter((cut) => box && boundsTouch(boundsOfPoints(cut)!, box))
+  if (near.length === 0) return [solid]
+  const pieces = cutOut([{ outline: solid.outline, holes: solid.holes ?? [] }], near)
+  if (pieces.length === 1 && pieces[0].outline === solid.outline && pieces[0].holes === (solid.holes ?? [])) return [solid]
+  const { bottom: under, top: over } = slopeOf(solid)
+  const { holes: _, upper: __, bottoms: ___, tops: ____, ...rest } = solid
+  return pieces.map((piece) => {
+    const points = [piece.outline, ...piece.holes].flat()
+    const bottoms = points.map((p) => heightOn(under, p))
+    const tops = points.map((p) => heightOn(over, p))
+    return { ...rest, outline: piece.outline, ...(piece.holes.length > 0 ? { holes: piece.holes } : {}), bottom: Math.min(...bottoms), top: Math.max(...tops), bottoms, tops }
+  })
+}
+
+/**
+ * The solids of what is set in a roof (a roof window), laid in the slope over its insertion point:
+ * each told that slope (`slopeEnv`), its heights over the roof's underside there, measured upright.
+ * None where no roof is over it.
+ */
+function inSlope(node: NodeOf<'parametric'>, faces: RoofFace[], registry: Registry): Solid[] {
+  const kind = registry.parametric.get(node.kind)
+  const face = faceAt(faces, { x: node.x, y: node.y })
+  if (!kind?.solids || !face) return []
+  let slabs: KindSolid[] = []
+  try {
+    slabs = kind.solids(registry.resolveProps(kind, node.props), slopeEnv(face, node)).slice(0, MOST_SLABS)
+  } catch {
+    return []
+  }
+  const place = (ring: Vec2[]) => ring.map((p) => applyTransform(p, node))
+  // Its plan is not painted on it: what is dashed overhead on the plan would be dashed on its frame.
+  return slabs
+    .filter((slab) => slab.outline.length >= 3 && slab.top > slab.bottom)
+    .map((slab) => {
+      const outline = place(slab.outline)
+      const holes = (slab.holes ?? []).filter((hole) => hole.length >= 3).map(place)
+      const points = [outline, ...holes].flat()
+      const bottoms = points.map((p) => heightOn(face.under, p) + slab.bottom)
+      const tops = points.map((p) => heightOn(face.under, p) + slab.top)
+      return {
+        node: node.id,
+        role: slab.finish === 'glass' ? ('glass' as const) : ('object' as const),
+        outline,
+        ...(holes.length > 0 ? { holes } : {}),
+        bottom: Math.min(...bottoms),
+        top: Math.max(...tops),
+        bottoms,
+        tops,
+        ...finishOf(slab),
+        inRoof: true as const,
+      }
+    })
 }
 
 /** An outline made larger by `d` all round, each side moved out along its own perpendicular. */
@@ -784,7 +899,9 @@ function raiseObject(doc: Document, node: NodeOf<'instance'> | NodeOf<'parametri
         ...(slab.holes?.length ? { holes: slab.holes.filter((hole) => hole.length >= 3).map(place) } : {}),
         bottom: z + slab.bottom,
         top: z + slab.top,
-        drawings,
+        // A slab that slopes (a roof's) is not painted: its elevations are drawn on upright planes,
+        // and laid on its thin, sloping faces they drew lines across its eaves and its gable edge.
+        ...(slab.bottoms?.length || slab.tops?.length ? {} : { drawings }),
         ...finishOf(slab),
         ...(slab.upper?.length === slab.outline.length && !slab.holes?.length ? { upper: place(slab.upper) } : {}),
         ...(slab.bottoms?.length === slab.outline.length && !slab.holes?.length ? { bottoms: slab.bottoms.map((h) => z + h) } : {}),

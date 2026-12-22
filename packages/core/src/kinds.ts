@@ -26,6 +26,7 @@ import { DEFAULT_PAPER_SCALE, paperFormat, paperSheet } from './papers'
 import { cutOut, floorArea, floorOpenings, oneRing, regionPerimeter, roomAt } from './rooms'
 import { autoDimensionPrimitives, drawElevationsWith, elevationPrimitives, keptViewPatch, lineHere, lookedAt, markerOf, markerPrimitives, moveViewCorner, moveViewEdge, moveViewEnd, seenArea, viewPlacement, type Measure } from './elevation'
 import { tablePrimitives } from './tables'
+import { roofEnvOf } from './roofs'
 import { mosaicLayoutOf, type Box } from './mosaic'
 import { cameraEdges, cameraPrimitives, fovThrough, frameHeight, markTip } from './camera'
 import { sunPrimitives, sunSpot, timeNear } from './sunmark'
@@ -247,7 +248,9 @@ export function parametricPrimitives(node: NodeOf<'parametric'>, ctx: KindContex
   if (!kind) return placeholder(node.kind)
   try {
     const host = kind.opening ? hostWall(ctx.doc, node, ctx.registry) : null
-    const built = kind.build(ctx.registry.resolveProps(kind, node.props), host ? { wallThickness: host.thickness } : {})
+    // What is set in a roof is drawn as the slope it is in has it (a roof window's length, along the slope, shorter on the plan).
+    const env = host ? { wallThickness: host.thickness } : kind.roof ? roofEnvOf(ctx.doc, node, ctx.registry) : {}
+    const built = kind.build(ctx.registry.resolveProps(kind, node.props), env)
     // A door or a window in a curved wall follows its curve.
     return host ? bentOpening(built, node, ctx.registry, host) : built
   } catch {

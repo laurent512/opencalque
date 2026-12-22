@@ -1,10 +1,13 @@
-import { layerIn, newId } from './document'
-import type { Vec2 } from './geometry'
+import { layerIn, leavesOf, newId, rootOf } from './document'
+import { applyTransform, type Vec2 } from './geometry'
+import type { Solid } from './massing'
 import type { NodeInput, Op } from './ops'
-import type { Document } from './schema'
+import type { BuildEnv, Registry } from './registry'
+import type { Document, Node, NodeOf } from './schema'
+import { downSlope, faceAt, roofFaces, slopeEnv, type RoofFace } from './underroofs'
 import { wallArc, wallParallel, wallSides } from './walls'
 import { isRailing, type Wall } from './walls/course'
-import { heightOf } from './walls/mount'
+import { heightAboveFloor, heightOf } from './walls/mount'
 
 /*
  * Roofs (ARCHITECTURE, "Roofs"). A roof is an object of the built-in extension (`arch.roof`), drawn
@@ -25,9 +28,10 @@ const MOST_WALLS = 5000
 /**
  * The roof over walls: the smallest rectangle round their outer faces, turned the way one of them
  * runs, its width along its longer side (a gable's ridge), its eaves at the top of the highest of
- * them, on `parent` and `layer`. Null for no wall.
+ * them, on `parent` and `layer`, of `props` but its size (its shape, pitch, overhang set beforehand),
+ * its `id` given or made. Null for no wall.
  */
-export function roofOverWalls(doc: Document, wallIds: string[], place: { parent: string; layer?: string }): { ops: Op[]; id: string } | null {
+export function roofOverWalls(doc: Document, wallIds: string[], place: { parent: string; layer?: string; id?: string; props?: Record<string, unknown> }): { ops: Op[]; id: string } | null {
   const walls = wallIds
     .map((id) => doc.nodes[id])
     .filter((node): node is Wall => node?.type === 'wall' && !isRailing(node))
@@ -66,7 +70,7 @@ export function roofOverWalls(doc: Document, wallIds: string[], place: { parent:
   const across: Vec2 = { x: -Math.sin(r), y: Math.cos(r) }
   const round = (n: number) => Math.round(n * 10) / 10
   const corner = { x: round(along.x * u[0] + across.x * v[0]), y: round(along.y * u[0] + across.y * v[0]) }
-  const id = newId('roof')
+  const id = place.id ?? newId('roof')
   const node: NodeInput = {
     type: 'parametric',
     id,
@@ -76,8 +80,58 @@ export function roofOverWalls(doc: Document, wallIds: string[], place: { parent:
     y: corner.y,
     ...(angle % 360 !== 0 ? { rotation: round(angle % 360) } : {}),
     z: Math.max(...walls.map((wall) => heightOf(doc, wall))),
-    props: { width: round(u[1] - u[0]), depth: round(v[1] - v[0]), overhang: ROOF_OVERHANG },
+    props: { overhang: ROOF_OVERHANG, ...place.props, width: round(u[1] - u[0]), depth: round(v[1] - v[0]) },
     ...(layerIn(doc, place.parent, place.layer) ? { layer: layerIn(doc, place.parent, place.layer) } : {}),
   } as NodeInput
   return { ops: [{ op: 'add_node', node }], id }
+}
+
+/** The most roofs of a plan looked at for what is set in one: past them, the rest are left out. */
+const MOST_ROOFS = 200
+
+/**
+ * The slopes of the roofs of a plan (`rootId`), as `massing` raises them, for what is set in one
+ * (a roof window, #94) to know the slope it is in where massing is not at hand: on the plan, and
+ * when it is placed.
+ */
+export function roofSlopesOn(doc: Document, rootId: string, registry: Registry): RoofFace[] {
+  const kind = registry.parametric.get(ROOF_KIND)
+  if (!kind?.solids) return []
+  const roofs = leavesOf(doc, rootId)
+    .filter((leaf): leaf is NodeOf<'parametric'> => leaf.type === 'parametric' && leaf.kind === ROOF_KIND)
+    .slice(0, MOST_ROOFS)
+  const solids: Solid[] = []
+  for (const roof of roofs) {
+    const z = heightAboveFloor(roof, registry) ?? 0
+    try {
+      for (const slab of kind.solids(registry.resolveProps(kind, roof.props), {})) {
+        if (slab.outline.length < 3) continue
+        const level = (h: number[] | undefined, at: number) => (h?.length === slab.outline.length ? h.map((one) => z + one) : slab.outline.map(() => z + at))
+        solids.push({ node: roof.id, role: 'object', outline: slab.outline.map((p) => applyTransform(p, roof)), bottom: z + slab.bottom, top: z + slab.top, bottoms: level(slab.bottoms, slab.bottom), tops: level(slab.tops, slab.top) })
+      }
+    } catch {
+      // A roof that fails to raise has no slope to set anything in.
+    }
+  }
+  return roofFaces(solids)
+}
+
+/** What an object set in a roof is told of the slope over its insertion point (`BuildEnv.pitch`, `roofThickness`); nothing where no roof is, or for any other object. */
+export function roofEnvOf(doc: Document, node: Node, registry: Registry): BuildEnv {
+  if (node.type !== 'parametric' || !registry.parametric.get(node.kind)?.roof) return {}
+  const root = rootOf(doc, node.parent)
+  if (!root) return {}
+  const face = faceAt(roofSlopesOn(doc, root.id, registry), { x: node.x, y: node.y })
+  return face ? slopeEnv(face, node) : {}
+}
+
+/** How an object set in a roof at `p`, on the plan `scope` is in, is turned so that its own +Y runs down the slope there (its foot to the eaves); null where no roof slopes. */
+export function roofTurnAt(doc: Document, scope: string, registry: Registry, p: Vec2): number | null {
+  const root = rootOf(doc, scope)
+  if (!root) return null
+  const face = faceAt(roofSlopesOn(doc, root.id, registry), p)
+  const down = face && downSlope(face)
+  if (!down) return null
+  const turn = (Math.atan2(-down.x, down.y) * 180) / Math.PI
+  return Math.round((((turn % 360) + 360) % 360) * 1000) / 1000
 }

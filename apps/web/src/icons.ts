@@ -62,6 +62,18 @@ export const Breakthrough = createLucideIcon('breakthrough', [
   ['path', { d: 'M4 4l16 16M20 4 4 20', key: 'cross' }],
 ])
 
+/** A roof window: a roof, a window lying in its right slope. */
+export const RoofWindow = createLucideIcon('roof-window', [
+  ['path', { d: 'M2 19 12 5l10 14', key: 'roof' }],
+  ['path', { d: 'm14.2 8.2 3 4.2 2.4-1.7-3-4.2z', key: 'window' }],
+])
+
+/** A roof opening: a roof, a rectangle crossed under its ridge, where it is not. */
+export const RoofOpening = createLucideIcon('roof-opening', [
+  ['path', { d: 'M2 19 12 5l10 14', key: 'roof' }],
+  ['path', { d: 'M8.5 12h7v7h-7zM8.5 12l7 7M15.5 12l-7 7', key: 'opening' }],
+])
+
 /** A lintel: the section of a steel beam, an I (an H on its side), as an IPN is drawn. */
 export const Lintel = createLucideIcon('lintel', [['path', { d: 'M4 3h16v4h-6v10h6v4H4v-4h6V7H4z', key: 'section' }]])
 

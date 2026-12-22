@@ -9,6 +9,7 @@ import { bedsideTable, chestOfDrawers, sideboard, wardrobe } from './bedroom'
 import { baseUnit, freezer, fridge, hood, splashback, tallUnit, tumbleDryer, wallCabinet, washingMachine, worktop } from './kitchen'
 import { door, windowKind } from './openings'
 import { roof } from './roof'
+import { roofOpening, roofWindow } from './roofwindow'
 import { boxing, lintel } from './structure'
 import { pt } from './shared'
 import { lStair, spiralStair, straightStair, uStair } from './stairs'
@@ -19,7 +20,7 @@ import { KEYWORDS } from './keywords'
  * Bundled extension, and the reference for writing one: it depends only on @opencalque/core and
  * contributes doors, windows, stairs, washbasins, a bathtub, toilets, a shower tray and its
  * fittings, the kitchen (units with a sink, a hob or a dishwasher, worktop, appliances, hood, splashback), bedroom
- * furniture, a corner sofa, a banquette, columns, lintels and boxings, openings and slots through walls, ceilings and floors, heating (a radiator, a towel radiator, an air conditioner's indoor unit, a heat pump's outdoor unit, a gas boiler, a water heater, a fireplace), roofs, and one command.
+ * furniture, a corner sofa, a banquette, columns, lintels and boxings, openings and slots through walls, ceilings and floors, heating (a radiator, a towel radiator, an air conditioner's indoor unit, a heat pump's outdoor unit, a gas boiler, a water heater, a fireplace), roofs, roof windows and roof openings, and one command.
  * Furniture and appliances draw themselves in elevations, from in front and from the side
  * (`front`, `side`, in fronts.ts).
  *
@@ -61,8 +62,10 @@ export const architecture: Extension = {
     for (const kind of [sofa('arch.sofa', 'Sofa', 1600, 2), sofa('arch.armchair', 'Armchair', 850, 1), chair, highChair, banquette, desk, officeChair]) register(kind)
     for (const kind of [radiator, towelRadiator, airConditioner, heatPump, gasBoiler, waterHeater, fireplace]) register(kind)
     register(compass)
-    // Over the walls, at their top: it stands against none.
+    // Over the walls, at their top: it stands against none. What goes through it is set in it, by where it is.
     register(roof)
+    register(roofWindow)
+    register(roofOpening)
 
     api.registerCommand({
       id: 'arch.room',

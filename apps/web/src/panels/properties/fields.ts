@@ -1061,7 +1061,10 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
   // A door or a window is as high above the floor as its sill: that parameter is its Z, beside X and Y
   // (it is kept with the rest of its parameters, where elevations and extensions read it).
   const sill = kind?.sill ? params.find((p) => p.key === kind.sill && p.type === 'number') : undefined
-  const z = kind?.opening
+  // What is set in a roof is as high as the slope it is in, where it is: it has no height of its own.
+  const z = kind?.roof
+    ? []
+    : kind?.opening
     ? sill
       ? [{ ...asField(sill), label: msg('Height above floor'), note: msg('Height above the floor, to its sill'), row: ROWS.z }]
       : []

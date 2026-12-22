@@ -1,12 +1,13 @@
 import { InstanceBar } from './InstanceBar'
 import { Component, Fragment, useEffect, useRef, useState, type RefObject } from 'react'
-import { rootOf, type Document } from '@opencalque/core'
+import { ROOF_KIND, rootOf, type Document } from '@opencalque/core'
 import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
   DoorOpen,
   Grid2x2,
+  House,
   LibraryBig,
   Redo2,
   FlipHorizontal2,
@@ -29,6 +30,7 @@ import {
   AlignVerticalSpaceAround,
 } from 'lucide-react'
 import { canFlipSide, show3d, shows3d } from './actions'
+import { RoofOpening, RoofWindow } from './icons'
 import { CanvasView } from './canvas/CanvasView'
 import { executeById, formatKey, useShortcutLabel } from './commands'
 import { msg, t } from './i18n'
@@ -208,6 +210,77 @@ function ToolGroup({ tools, current: shape, more, actions = [] }: { tools: Tool[
   )
 }
 
+/**
+ * What the Window button offers (#94, #112, the owner's choice): a window, a roof window, a roof and a
+ * roof opening, each placed as from the object library but the roof opening, which is drawn by two
+ * corners (its tool); under them, Roof over the walls. The button is the one in use, else the one
+ * chosen last.
+ */
+const WINDOW_CHOICES: { id: string; icon: LucideIcon; tool?: Tool }[] = [
+  { id: 'arch.window', icon: Grid2x2 },
+  { id: 'arch.roofwindow', icon: RoofWindow },
+  { id: 'arch.roof', icon: House },
+  { id: 'roofopening', icon: RoofOpening, tool: 'roofopening' },
+]
+type WindowChoice = (typeof WINDOW_CHOICES)[number]
+let windowChosen = WINDOW_CHOICES[0].id
+const choiceCommand = (choice: WindowChoice) => (choice.tool ? `tool.${choice.tool}` : `place.${choice.id}`)
+/** Its name, without what a tool's title explains after a colon. */
+const choiceName = (choice: WindowChoice) => (choice.tool ? t(ICONS[choice.tool as ButtonTool][0]).split(/\s*:\s*/)[0] : t(registry.parametric.get(choice.id)?.label ?? choice.id))
+const pickChoice = (choice: WindowChoice) => {
+  windowChosen = choice.id
+  if (choice.tool) setTool(choice.tool)
+  else setTool('place', { type: 'parametric', kind: choice.id })
+}
+
+function WindowGroup() {
+  useExtensions((s) => s.version)
+  const { open, setOpen, ref: group } = useMenu<HTMLDivElement>()
+  const active = useStore((s) => (s.tool === 'roofopening' ? 'roofopening' : s.tool === 'place' && s.placing?.type === 'parametric' ? s.placing.kind : null))
+  const choices = WINDOW_CHOICES.filter((choice) => choice.tool || registry.parametric.has(choice.id))
+  if (choices.length === 0) return null
+  const shown = choices.find((choice) => choice.id === active) ?? choices.find((choice) => choice.id === windowChosen) ?? choices[0]
+  const Icon = shown.icon
+  const more = t('Window, roof window, roof, roof opening')
+  return (
+    <div className="tool-group" ref={group}>
+      <CommandButton command={choiceCommand(shown)} title={choiceName(shown)} active={active === shown.id} onClick={() => pickChoice(shown)}>
+        <Icon size={18} />
+      </CommandButton>
+      <button className={`tool-more${open ? ' open' : ''}`} title={more} aria-label={more} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <ChevronUp size={12} />
+      </button>
+      {open && (
+        <div className="menu-list tool-menu" role="menu">
+          {choices.map((choice) => (
+            <WindowChoiceItem
+              key={choice.id}
+              choice={choice}
+              current={choice.id === active}
+              onPick={() => {
+                setOpen(false)
+                pickChoice(choice)
+              }}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function WindowChoiceItem({ choice, current, onPick }: { choice: WindowChoice; current: boolean; onPick: () => void }) {
+  const shortcut = useShortcutLabel(choiceCommand(choice))
+  const Icon = choice.icon
+  return (
+    <button role="menuitem" className={current ? 'current' : undefined} aria-current={current || undefined} onClick={onPick}>
+      <Icon size={15} />
+      <span className="menu-title">{choiceName(choice)}</span>
+      <kbd>{shortcut}</kbd>
+    </button>
+  )
+}
+
 /** Undo, and beside it an arrow that offers Redo: used far less, it takes no button of its own. */
 function UndoGroup({ canUndo, canRedo }: { canUndo: boolean; canRedo: boolean }) {
   const { open, setOpen, ref: group } = useMenu<HTMLDivElement>()
@@ -292,6 +365,7 @@ function Hints() {
   // With the select tool, a preview in progress is an object being moved, reshaped, scaled or turned.
   const dragging = useStore((s) => s.tool === 'select' && s.base !== null && !s.editingText)
   const clearanceDrag = useStore((s) => s.clearanceDrag)
+  const roofing = useStore((s) => s.tool === 'place' && s.placing?.type === 'parametric' && s.placing.kind === ROOF_KIND)
   const walls = useStore((s) => s.selection.some((id) => s.doc.nodes[id]?.type === 'wall'))
   const face = useStore((s) => s.wallFace)
   const inside = useStore((s) => {
@@ -344,6 +418,8 @@ function Hints() {
   else if (dragging && boxed) hints = [['Shift', keepProportions ? t('changes width and height apart') : t('keeps its proportions, from a corner')], ['Alt', t('ignores the grid and snapping')]]
   else if (boxed) hints = [['', t('Drag the middle of a side to change one size, a corner to change both')], ['', t('the knob above turns it')]]
   else if (dragging) hints = walls ? [['', t('Joined walls stretch to stay joined')], ['↑ ←', t('holds it upright or level')], ['Alt', t('moves it alone, off the grid')]] : [['Shift', t('keeps an end on its own line, or level, upright or at 45° with its other end')], ['↑ ←', t('holds it upright or level')], ['Alt', t('ignores the grid and snapping')]]
+  // A roof fits itself over the building under the pointer (#94).
+  else if (roofing) hints = [['', t('In a building or on its walls: the roof fits over them')], ['Alt', t('placed as it is')]]
   else hints = hintsFor(tool, step, opening, selected, flips, mounted, view, dimensionsInLine, curvedDivider, pulledCurve)
   // Ortho stays on from one session to the next, and Alt does not let it go: while it holds what
   // is drawn or dragged, it is said, after the next thing to do, with the key that turns it off.
@@ -409,7 +485,7 @@ function Toolbar() {
       case 'door':
         return <PlaceButton key={key} kind="arch.door" icon={DoorOpen} />
       case 'window':
-        return <PlaceButton key={key} kind="arch.window" icon={Grid2x2} />
+        return <WindowGroup key={key} />
       case 'library':
         return (
           <CommandButton key={key} command="warehouse.components" title={t('Object library: stairs, furniture and every other object')} onClick={() => executeById('warehouse.components')}>

@@ -230,12 +230,15 @@ export function shape(tool: Tool, id: string, a: Vec2, b: Vec2, offset = 0): Nod
       const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
       return { id, parent: scope, ...layerHere(), type: 'parametric', kind: 'arch.lintel', props: { length: Math.max(1, round(dist(a, b))) }, x: a.x, y: a.y, rotation: round(((angle % 360) + 360) % 360) } as NodeInput
     }
-    case 'breakthrough': {
-      // An opening or a slot in a ceiling or a floor, filling the rectangle between the two corners, numbered after the others.
+    case 'breakthrough':
+    case 'roofopening': {
+      // An opening or a slot in a ceiling or a floor, or a roof opening, filling the rectangle between the two corners, numbered after the others.
       const placing = get().placing
       const kind = placing?.type === 'parametric' ? placing.kind : 'arch.slabopening'
       const props = { ...(placing?.type === 'parametric' ? placing.props : undefined), width: Math.max(1, Math.round(Math.abs(b.x - a.x))), length: Math.max(1, Math.round(Math.abs(b.y - a.y))) }
-      return { id, parent: scope, ...layerHere(), type: 'parametric', kind, name: nextCaptionNumber(base ?? doc, registry), props, x: round((a.x + b.x) / 2), y: round((a.y + b.y) / 2), rotation: 0 } as NodeInput
+      // Numbered when it writes its number (a roof opening does not).
+      const numbered = registry.parametric.get(kind)?.caption ? { name: nextCaptionNumber(base ?? doc, registry) } : {}
+      return { id, parent: scope, ...layerHere(), type: 'parametric', kind, ...numbered, props, x: round((a.x + b.x) / 2), y: round((a.y + b.y) / 2), rotation: 0 } as NodeInput
     }
     case 'construction':
       // Dashed in the colour of its layer, unless given a look of its own afterwards.

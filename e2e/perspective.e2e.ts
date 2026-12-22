@@ -459,7 +459,8 @@ test('keeps a view while the plan is zoomed away from it and back, drawing nothi
   })
   // Zoomed in on the far corner of the room, the view out of sight; then out again, step by step.
   const box = (await canvas(page).boundingBox())!
-  await page.mouse.move(box.x + 60, box.y + box.height - 60)
+  // Above the toolbar, which a wheel over would not zoom: it reaches this far left on a narrow canvas.
+  await page.mouse.move(box.x + 60, box.y + box.height - 160)
   for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -120)
   await page.waitForTimeout(600)
   // Out of sight, past the right of the plan: kept all the same.

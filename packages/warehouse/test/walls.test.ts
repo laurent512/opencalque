@@ -23,6 +23,8 @@ const NOT_AGAINST_WALLS: Record<string, string[]> = {
   outside: ['out.tree', 'out.tree.columnar', 'out.tree.conifer', 'out.shrub', 'out.car'],
   // Over the walls, on their top, reaching past them all round: Roof over the walls fits it to them.
   'over the walls': ['arch.roof'],
+  // In a roof, where it is on the plan: the slope over it is what it is set in.
+  'in a roof': ['arch.roofwindow', 'arch.roofopening'],
   // Under the ceiling, its ends resting on walls: put where it spans, not against a face. A column
   // stands where the structure needs it, free or in a wall, which it merges with: not against a face.
   'the structure': ['arch.lintel', 'arch.boxing', 'arch.column'],

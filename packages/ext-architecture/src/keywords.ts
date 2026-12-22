@@ -54,4 +54,6 @@ export const KEYWORDS: Record<string, string> = {
   'arch.fireplace': 'chimney stove wood burner hearth',
   'arch.compass': 'north orientation',
   'arch.roof': 'roofing pitch gable hip',
+  'arch.roofwindow': 'skylight rooflight velux attic loft',
+  'arch.roofopening': 'hole cut storey through roof',
 }

@@ -38,7 +38,7 @@ import {
   Undo2,
   type LucideIcon,
 } from 'lucide-react'
-import { AngleDimension, Arc, Breakthrough, Column, FloorOpening, Slab, ConstructionLine, GridLine, Lintel, Offset, RadiusDimension, Railing } from './icons'
+import { AngleDimension, Arc, Breakthrough, Column, FloorOpening, Slab, ConstructionLine, GridLine, Lintel, Offset, RadiusDimension, Railing, RoofOpening } from './icons'
 import { msg } from './i18n'
 import { CUT_TOOLS, MEASURE_TOOLS, ROOM_TOOLS, SHAPE_TOOLS, TEXT_TOOLS, TRANSFORM_TOOLS, type Tool } from './tools'
 
@@ -68,6 +68,7 @@ export const ICONS: Record<Exclude<Tool, 'calibrate' | 'place'>, [title: string,
   slab: [msg('Slab: a floor drawn by its corners, or under a room double-clicked, as thick as set and at any height'), Slab],
   hole: [msg('Opening in the floor: a hole in the floor of this level, for a stairwell or a double-height space; drawn by its corners, or a room double-clicked to open all its floor'), FloorOpening],
   breakthrough: [msg('Opening: through a wall, a ceiling or a floor, or a slot in one, numbered, its type set in Properties'), Breakthrough],
+  roofopening: [msg('Roof opening: drawn by two corners where a storey above goes up through a lower roof'), RoofOpening],
   dimension: [msg('Dimension: annotate a distance on the drawing'), RulerDimensionLine],
   radial: [msg('Radius dimension: click an arc, a circle or a curved wall, then where its words go'), RadiusDimension],
   angular: [msg('Angle dimension: click two lines, then where its arc goes'), AngleDimension],

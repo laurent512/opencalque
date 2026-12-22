@@ -2,6 +2,7 @@ import { add, applyTransform, inverseTransform, rotate, sub, type Bounds, type V
 import type { Registry } from './registry'
 import { buildScene, sceneBounds } from './scene'
 import type { Document, Node, NodeOf } from './schema'
+import { roofEnvOf } from './roofs'
 
 /**
  * Shapes that are boxes (a rectangle, an ellipse) are resized as boxes, by a frame around them
@@ -18,12 +19,14 @@ export interface ResizeFrame {
 }
 
 /** A parametric object that says how it is resized as a box (`ParametricKind.box`): that, and its parameters with their defaults. */
-function boxOf(node: Node, registry?: Registry) {
+function boxOf(node: Node, registry?: Registry, doc?: Document) {
   const kind = node.type === 'parametric' ? registry?.parametric.get(node.kind) : undefined
   if (!kind?.box || node.type !== 'parametric') return null
   const props = registry!.resolveProps(kind, node.props)
-  const bounds = kind.box.bounds(props)
-  return Object.values(bounds).every(Number.isFinite) ? { node, box: kind.box, props, bounds } : null
+  // What is set in a roof is as long on the plan as the slope it is in makes it (`BuildEnv.pitch`).
+  const env = kind.roof && doc ? roofEnvOf(doc, node, registry!) : {}
+  const bounds = kind.box.bounds(props, env)
+  return Object.values(bounds).every(Number.isFinite) ? { node, box: kind.box, props, bounds, env } : null
 }
 
 /** The box a component's contents fill, in its own coordinates, worked out once for each state of the drawing. */
@@ -60,7 +63,7 @@ export function resizeFrame(node: Node, registry?: Registry, doc?: Document): Re
       height: (bottom - top) * k * (placed.node.scaleY ?? 1),
     }
   }
-  const parametric = boxOf(node, registry)
+  const parametric = boxOf(node, registry, doc)
   if (parametric) {
     const { left, top, right, bottom } = parametric.bounds
     // The frame's left is on the left as it is seen: for a mirrored object, the right of its own box.
@@ -130,7 +133,7 @@ export const isSideGrip = (grip: number) => grip >= 4
 export function resizePatch(node: Node, grip: number, p: Vec2, proportional = false, registry?: Registry, doc?: Document): Record<string, unknown> | null {
   const placed = placedOf(node, registry, doc)
   if (placed) return placedResize(placed, grip, p, proportional)
-  const parametric = boxOf(node, registry)
+  const parametric = boxOf(node, registry, doc)
   if (parametric) return parametricResize(parametric, grip, p, proportional)
   const frame = resizeFrame(node)
   const moves = MOVES[grip]
@@ -168,7 +171,7 @@ export function resizePatch(node: Node, grip: number, p: Vec2, proportional = fa
  * larger of the two changes setting both, as for a shape.
  */
 function parametricResize(parametric: NonNullable<ReturnType<typeof boxOf>>, grip: number, p: Vec2, proportional = false): Record<string, unknown> | null {
-  const { node, box, props, bounds: b } = parametric as typeof parametric & { node: NodeOf<'parametric'> }
+  const { node, box, props, bounds: b, env } = parametric as typeof parametric & { node: NodeOf<'parametric'> }
   const seen = MOVES[grip]
   if (!seen) return null
   // In its own terms, a mirrored object's left is the right of what is seen.
@@ -182,8 +185,8 @@ function parametricResize(parametric: NonNullable<ReturnType<typeof boxOf>>, gri
     width = Math.max(1, w * k)
     height = Math.max(1, h * k)
   }
-  const changed = box.resize(props, { width, height })
-  const next = box.bounds({ ...props, ...changed })
+  const changed = box.resize(props, { width, height }, env)
+  const next = box.bounds({ ...props, ...changed }, env)
   // The side held keeps its place: the far one when the near one moves, else the near one. Along
   // a size that was not pulled but changed with the other (a spiral stays round), the middle stays.
   const middle = (lo: number, hi: number, nlo: number, nhi: number) => (lo + hi) / 2 - (nlo + nhi) / 2

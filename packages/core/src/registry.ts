@@ -222,6 +222,25 @@ export interface Port {
 export interface BuildEnv {
   /** Thickness of the wall the object sits in, when it is an opening placed on one. */
   wallThickness?: number
+  /**
+   * For what is set in a roof (`ParametricKind.roof`), over a slope of one: how steep the slope is
+   * along the object's own Y, in degrees, and how thick the roof is there, measured upright.
+   */
+  pitch?: number
+  roofThickness?: number
+}
+
+/**
+ * What an object cuts out of the roofs of its plan over it (#94, #112): `cut`, its outline on the
+ * plan in its own coordinates, told the slope it is in (`BuildEnv.pitch`, `roofThickness`), taken
+ * out of every slope over it. `open`: the roof is not there at all, the walls and ceilings under it
+ * as where no roof is (a storey above going up through a lower roof); else the ceiling under the
+ * roof is cut too, and its solids are laid in the slope (a roof window): their heights over the
+ * underside of the roof there, measured upright as the roof's thickness is.
+ */
+export interface RoofCut {
+  cut(props: Record<string, any>, env: BuildEnv): Vec2[] | null
+  open?: boolean
 }
 
 /** A ready configuration of a parametric kind (`ParametricKind.models`): its name, what it is, and the parameters it is placed with. */
@@ -340,8 +359,8 @@ export interface ParametricKind {
    * the side or corner held still stays where it was.
    */
   box?: {
-    bounds(props: Record<string, any>): { left: number; top: number; right: number; bottom: number }
-    resize(props: Record<string, any>, size: { width?: number; height?: number }): Record<string, unknown>
+    bounds(props: Record<string, any>, env?: BuildEnv): { left: number; top: number; right: number; bottom: number }
+    resize(props: Record<string, any>, size: { width?: number; height?: number }, env?: BuildEnv): Record<string, unknown>
   }
   build(props: Record<string, any>, env: BuildEnv): Primitive[]
   /**
@@ -420,6 +439,8 @@ export interface ParametricKind {
    * null, it opens nothing.
    */
   stairwell?(props: Record<string, any>): Stairwell | null
+  /** What it cuts out of the roofs over it, and how (`RoofCut`): a roof window, a roof opening. Placed, it turns down the slope under it. */
+  roof?: RoofCut
   /**
    * What it writes beside itself on the plan, upright however it is turned: an opening through a
    * ceiling its code, its number and its sizes ("DD 3", "30 × 40"). Objects of kinds that say it

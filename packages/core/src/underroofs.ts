@@ -1,5 +1,6 @@
-import { boundsOfPoints, boundsTouch, type Bounds, type Vec2 } from './geometry'
+import { applyTransform, boundsOfPoints, boundsTouch, norm, pointInPolygon, sub, type Bounds, type Transform, type Vec2 } from './geometry'
 import type { Solid } from './massing'
+import type { BuildEnv } from './registry'
 import { cutOut, keptIn, type Piece } from './rooms'
 
 /*
@@ -63,6 +64,8 @@ export interface RoofFace {
   outline: Vec2[]
   box: Bounds
   under: Plane
+  /** Its top: over `under` by the roof's thickness, measured upright. */
+  top: Plane
   /** The lowest of its roof's underside: a wall as high or higher rises to the roof. */
   eaves: number
 }
@@ -77,7 +80,8 @@ export function roofFaces(roofSolids: Solid[]): RoofFace[] {
     if (solid.outline.length < 3 || solid.holes?.length) continue
     let face = facesOf.get(solid)
     if (!face || face.eaves !== eaves.get(solid.node)) {
-      face = { outline: solid.outline, box: boundsOfPoints(solid.outline)!, under: slopeOf(solid).bottom, eaves: eaves.get(solid.node)! }
+      const { bottom: under, top } = slopeOf(solid)
+      face = { outline: solid.outline, box: boundsOfPoints(solid.outline)!, under, top, eaves: eaves.get(solid.node)! }
       facesOf.set(solid, face)
     }
     faces.push(face)
@@ -143,18 +147,27 @@ function inConvex(ring: Vec2[], p: Vec2): boolean {
  * under, between or over each two of them. A part under two roofs (where those of an L meet) is
  * given once for each.
  */
-function underFaces(piece: Piece, faces: RoofFace[], levels: (face: RoofFace) => number[]): { piece: Piece; face: RoofFace | null }[] {
+function underFaces(piece: Piece, faces: RoofFace[], levels: (face: RoofFace) => number[], open: Vec2[][] = []): { piece: Piece; face: RoofFace | null }[] {
   const box = boundsOfPoints(piece.outline)
   const over = box ? faces.filter((face) => boundsTouch(face.box, box)) : []
   if (over.length === 0) return [{ piece, face: null }]
+  // Where a roof opening takes the roofs away (`RoofCut.open`), as where no roof is.
+  const away = box ? open.filter((cut) => cut.length >= 3 && boundsTouch(boundsOfPoints(cut)!, box)) : []
   const parts: { piece: Piece; face: RoofFace | null }[] = []
   for (const face of over)
     for (const cell of bands(face, levels(face))) {
       // Wholly in it, as most walls are in one slope: the same piece.
-      if (piece.holes.length === 0 && piece.outline.every((p) => inConvex(cell, p))) parts.push({ piece, face })
-      else for (const part of keptIn([piece], cell)) if (!thin(part.outline)) parts.push({ piece: part, face })
+      if (away.length === 0 && piece.holes.length === 0 && piece.outline.every((p) => inConvex(cell, p))) parts.push({ piece, face })
+      else for (const part of cutOut(keptIn([piece], cell), away)) if (!thin(part.outline)) parts.push({ piece: part, face })
     }
   for (const part of cutOut([piece], over.map((face) => face.outline))) if (!thin(part.outline)) parts.push({ piece: part, face: null })
+  // What of it is under a slope and in an opening, once: each opening but where those before it are, each slope but where those before it are.
+  away.forEach((cut, i) => {
+    const inCut = cutOut(keptIn([piece], cut), away.slice(0, i))
+    over.forEach((face, j) => {
+      for (const part of cutOut(keptIn(inCut, face.outline), over.slice(0, j).map((one) => one.outline))) if (!thin(part.outline)) parts.push({ piece: part, face: null })
+    })
+  })
   return parts
 }
 
@@ -178,13 +191,13 @@ const shaped = (solid: Solid, piece: Piece): Solid => {
  * underside of a stretch over a door or a window (`bottom`) is dropped. A door's or a window's
  * own solids are cut so, given a `height` of `Infinity`: they never rise.
  */
-export function wallUnderRoofs(solid: Solid, faces: RoofFace[], height: number): Solid[] {
+export function wallUnderRoofs(solid: Solid, faces: RoofFace[], height: number, open: Vec2[][] = []): Solid[] {
   const reaches = Math.abs(solid.top - height) < 0.5
   const tall = (face: RoofFace) => height >= face.eaves - SLIVER
   const rises = (face: RoofFace) => reaches && tall(face)
   // How high it goes where the roof is higher: the wall's top, or the sill over it in a wall that rises.
   const cap = (face: RoofFace) => (tall(face) ? solid.top : Math.min(solid.top, height))
-  const parts = underFaces({ outline: solid.outline, holes: solid.holes ?? [] }, faces, (face) => (rises(face) ? [solid.bottom] : [solid.bottom, cap(face)]))
+  const parts = underFaces({ outline: solid.outline, holes: solid.holes ?? [] }, faces, (face) => (rises(face) ? [solid.bottom] : [solid.bottom, cap(face)]), open)
   if (parts.length === 1 && parts[0].face === null && parts[0].piece.outline === solid.outline) return [stopped(solid, height)]
   const out: Solid[] = []
   for (const { piece, face } of parts) {
@@ -201,18 +214,52 @@ export function wallUnderRoofs(solid: Solid, faces: RoofFace[], height: number):
   return out
 }
 
-/** The ceiling over `piece` under roofs (`massing`): at `height` where no roof is over it, else their slopes, but flat at its `height` where the roof is higher when it is `lowered` (a false ceiling). `thickness` thick. */
-export function ceilingUnderRoofs(piece: Piece, faces: RoofFace[], height: number, lowered: boolean, thickness: number): Pick<Solid, 'outline' | 'holes' | 'bottom' | 'top' | 'bottoms' | 'tops'>[] {
+/**
+ * The ceiling over `piece` under roofs (`massing`): at `height` where no roof is over it, else their
+ * slopes, but flat at its `height` where the roof is higher when it is `lowered` (a false ceiling).
+ * `thickness` thick. Where a roof opening takes the roofs away (`open`), as where no roof is; where a
+ * roof window goes through the roof (`lined`), the slopes are cut too, and the light comes in.
+ */
+export function ceilingUnderRoofs(piece: Piece, faces: RoofFace[], height: number, lowered: boolean, thickness: number, open: Vec2[][] = [], lined: Vec2[][] = []): Pick<Solid, 'outline' | 'holes' | 'bottom' | 'top' | 'bottoms' | 'tops'>[] {
   const out: Pick<Solid, 'outline' | 'holes' | 'bottom' | 'top' | 'bottoms' | 'tops'>[] = []
-  for (const { piece: part, face } of underFaces(piece, faces, () => (lowered ? [height + thickness] : []))) {
-    const holes = part.holes.length > 0 ? { holes: part.holes } : {}
-    const under = face ? pointsOf(part).map((p) => heightOn(face.under, p)) : null
-    if (!under || (lowered && Math.min(...under) >= height + thickness - 0.01)) {
-      out.push({ outline: part.outline, ...holes, bottom: height, top: height + thickness })
+  for (const { piece: whole, face } of underFaces(piece, faces, () => (lowered ? [height + thickness] : []), open)) {
+    const flat = (part: Piece) => out.push({ outline: part.outline, ...(part.holes.length > 0 ? { holes: part.holes } : {}), bottom: height, top: height + thickness })
+    if (!face || (lowered && Math.min(...pointsOf(whole).map((p) => heightOn(face.under, p))) >= height + thickness - 0.01)) {
+      flat(whole)
       continue
     }
-    const bottoms = under.map((z) => z - thickness)
-    out.push({ outline: part.outline, ...holes, bottom: Math.min(...bottoms), top: Math.max(...under), bottoms, tops: under })
+    for (const part of lined.length > 0 ? cutOut([whole], lined) : [whole]) {
+      if (thin(part.outline)) continue
+      const under = pointsOf(part).map((p) => heightOn(face.under, p))
+      const bottoms = under.map((z) => z - thickness)
+      out.push({ outline: part.outline, ...(part.holes.length > 0 ? { holes: part.holes } : {}), bottom: Math.min(...bottoms), top: Math.max(...under), bottoms, tops: under })
+    }
   }
   return out
+}
+
+/** The slope of a roof over `p`, the one whose underside is highest there when two roofs overlap; null where no roof is. */
+export function faceAt(faces: RoofFace[], p: Vec2): RoofFace | null {
+  let best: RoofFace | null = null
+  for (const face of faces) {
+    if (p.x < face.box.minX - 0.01 || p.x > face.box.maxX + 0.01 || p.y < face.box.minY - 0.01 || p.y > face.box.maxY + 0.01) continue
+    if (!inConvex(face.outline, p) && !pointInPolygon(p, face.outline)) continue
+    if (!best || heightOn(face.under, p) > heightOn(best.under, p)) best = face
+  }
+  return best
+}
+
+/** Which way is down a slope on the plan, a length of 1; null on a level one. */
+export function downSlope(face: Pick<RoofFace, 'under'>): Vec2 | null {
+  const steep = Math.hypot(face.under.a, face.under.b)
+  return steep < 1e-9 ? null : { x: -face.under.a / steep, y: -face.under.b / steep }
+}
+
+/** What an object set in a roof is told of the slope it is in (`BuildEnv`): how steep it is along the object's own Y, and how thick the roof is at its insertion point. */
+export function slopeEnv(face: Pick<RoofFace, 'under' | 'top'>, node: Transform): BuildEnv {
+  const origin = applyTransform({ x: 0, y: 0 }, node)
+  const ownY = norm(sub(applyTransform({ x: 0, y: 1 }, node), origin))
+  const along = face.under.a * ownY.x + face.under.b * ownY.y
+  const pitch = (Math.atan(Math.abs(along)) * 180) / Math.PI
+  return { pitch, roofThickness: Math.max(0, heightOn(face.top, origin) - heightOn(face.under, origin)) }
 }

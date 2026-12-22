@@ -80,7 +80,8 @@ export function categoryOf(node: Node, registry: Registry): Category {
   if (node.type !== 'parametric') return BY_TYPE[node.type] ?? 'objects'
   const kind = registry.parametric.get(node.kind)
   if (!kind) return 'objects'
-  if (kind.opening) return 'openings'
+  // A roof window is a window, set in a roof rather than in a wall.
+  if (kind.opening || (kind.roof && !kind.roof.open)) return 'openings'
   if (kind.stairwell || node.kind.startsWith('arch.stair')) return 'floors'
   if (kind.category === 'annotation') return 'notes'
   if (kind.category === 'architecture') return 'structure'

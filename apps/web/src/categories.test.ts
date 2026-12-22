@@ -29,6 +29,8 @@ describe('the category of a thing', () => {
     expect(of('arch.stair.spiral')).toBe('floors')
     expect(of('arch.column')).toBe('structure')
     expect(of('arch.roof')).toBe('structure')
+    expect(of('arch.roofwindow')).toBe('openings')
+    expect(of('arch.roofopening')).toBe('structure')
     expect(of('arch.compass')).toBe('notes')
     expect(of('arch.bathtub')).toBe('objects')
     // Of an extension not in use: an object.

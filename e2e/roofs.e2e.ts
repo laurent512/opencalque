@@ -39,3 +39,41 @@ test('a roof goes over the selected walls from the right-click menu, and leaves 
   await page.mouse.click(x, y)
   await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveText(/Wall/)
 })
+
+test('a roof from the Window list fits itself over the building under the pointer, put down once and selected; so is a roof opening', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const plan = drawing({
+    n: wall('n', 'a1', [0, 0], [8000, 0]),
+    e: wall('e', 'a2', [8000, 0], [8000, 5000]),
+    s: wall('s', 'a3', [8000, 5000], [0, 5000]),
+    w: wall('w', 'a4', [0, 5000], [0, 0]),
+  })
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
+  await expect(objectRows(page)).toHaveCount(4)
+  const at = await drawingOnScreen(page)
+  await page.getByRole('button', { name: 'Window, roof window, roof, roof opening' }).click()
+  await page.getByRole('menuitem', { name: 'Roof', exact: true }).click()
+  const [x, y] = at(3000, 2500)
+  await page.mouse.move(x - 20, y)
+  await page.mouse.move(x, y)
+  await page.mouse.click(x, y)
+  // Back to the pointer, the roof selected: a second click selects, it puts no other roof down.
+  await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveText(/Roof/)
+  const [x2, y2] = at(1500, 1500)
+  await page.mouse.click(x2, y2)
+  await page.getByRole('button', { name: 'Window, roof window, roof, roof opening' }).click()
+  await page.getByRole('menuitem', { name: 'Roof opening' }).click()
+  const [a, b] = [at(5000, 1000), at(7000, 3000)]
+  await page.mouse.click(a[0], a[1])
+  await page.mouse.click(b[0], b[1])
+  await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveText(/Roof opening/)
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
+  const nodes = Object.values(JSON.parse(await page.evaluate(() => (window as any).saves[0])).nodes) as any[]
+  const roofs = nodes.filter((node) => node.kind === 'arch.roof')
+  expect(roofs).toHaveLength(1)
+  expect(roofs[0]).toMatchObject({ x: -100, y: -100, z: 2700, props: { width: 8200, depth: 5200 } })
+  expect(nodes.filter((node) => node.kind === 'arch.roofopening')).toHaveLength(1)
+})

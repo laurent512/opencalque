@@ -27,6 +27,7 @@ Before changing what the editor does, look at it doing it; after, look again.
   a second store, which the app does not see.
 - **A drawing to look at**: `building()` from `e2e/build.ts` (levels, walls, rooms, doors, pages,
   sheets, plan views, any node with `node(type, fields)`); the same in a test and in a probe.
+- **A building in 3D in a probe**: the page's 3D shows the level shown alone, open from above (no roofs, no ceilings); `oc.actions.setLook({ closed: true, below3d: [1], others3d: { shows: null, closed: true, plans: false } })` shows it whole with the level under it, and `oc.actions.setEye(pageId, { a, b, eyeHeight, pitch })` puts the eye (`scripts/probes/roof-windows.ts`).
 - **A viewpoint's picture**: `d.node('camera', { name, a, b, frame: { x, y, width, height } })` in `building()`, opened, selected and zoomed to fit (`view.zoomToFit`): its view is drawn on the plan, large enough to read.
 - **The assistant without a service**: in dev, Preferences › Assistant › Provider › "Test model (dev only)" (`apps/web/devModel.ts`, served by the dev server, never built): streamed thinking and replies, the effort it was sent; "long", "slow", "tool", "error" in a message change what it does. In `pnpm dev` it goes through the desktop bridge too.
 - **Timing**: View › Performance monitor, and `pnpm bench` for a drag (AGENTS.md).
@@ -69,6 +70,7 @@ helper returns `{ doc, ops }` and the ops are what is applied. Never write to `d
 - **Run one file, or one test, first**: `pnpm build:web` once, then `pnpm exec playwright test e2e/levels.e2e.ts -g "ladder"`.
   The whole run takes minutes; a test that fails under the load of all of them (an animation, a
   timeout) and passes alone is a flaky one, not the change: run it alone before blaming the change.
+- **The toolbar covers the bottom of the canvas**, and on a narrow canvas (the panels open, 1400 px wide) reaches near its left: a wheel or a click 60 px over the bottom lands on it once a button is added. Point 160 px up or more.
 - **The `@clipboard` tests run after all the others**, as a project that depends on them: a `-g` that
   matches one runs the whole suite first. Run them alone with `--project=clipboard --no-deps`.
 - **Tests run against the built app** (`vite preview` on port 4173), not the dev server: build again

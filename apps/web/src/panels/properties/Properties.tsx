@@ -493,6 +493,8 @@ export function Properties() {
           <PlacingOpening kind={opening} />
         ) : tool === 'breakthrough' && nodes.length === 0 ? (
           <PlacingBreakthrough />
+        ) : tool === 'roofopening' && nodes.length === 0 ? (
+          <p className="hint">{t('Draw it on the plan of a lower roof, where a storey above goes up through it: in 3D the roof is cut out there.')}</p>
         ) : onCorner ? (
           <CornerPanel at={corner} />
         ) : nodes.length > 0 ? (
