@@ -400,8 +400,8 @@ function ViewFrame(props: { camera: Camera; frame: Frame; box: { left: number; t
   useEffect(() => {
     if (!ready || !warm || !seen || !shown || drawn.width < 1) return nextFrame(null)
     // Drawn twice as large as shown, its lines two pixels apart: one on the screen, smooth; while
-    // something is dragged, as large as shown, to keep up.
-    const scale = Math.min(Math.min(2, window.devicePixelRatio || 1) * (editing ? 1 : 2), MOST_PIXELS / drawn.width)
+    // something is dragged, or without a graphics card (`drawnBySoftware`), as large as shown, to keep up.
+    const scale = Math.min(Math.min(2, window.devicePixelRatio || 1) * (editing || drawer.current?.software ? 1 : 2), MOST_PIXELS / drawn.width)
     // Drawn once the frame that shows the change is painted, unless something is dragged, which the
     // view follows frame by frame: drawn in that frame, it held back what a click changed elsewhere
     // (a choice lit in Properties, the plan) until the view was drawn too.

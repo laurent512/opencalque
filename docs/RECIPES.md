@@ -96,6 +96,7 @@ helper returns `{ doc, ops }` and the ops are what is applied. Never write to `d
   (the Alt-drag of a number locks once the pointer leaves the window, `scrub` in `ui.tsx`). To run a
   test on Linux here, WSL's Ubuntu runs Playwright's Chromium with its libraries unpacked from
   `apt-get download` into a folder on `LD_LIBRARY_PATH` (no root), against `apps/web/dist` served statically.
+- **The 3D is drawn without a graphics card** in the tests and probes (SwiftShader): a picture costs a quarter of a second here, a second or more on CI, so a test is slow by the number of times it draws the 3D again; a save of a drawing with a 3D view waits for its picture (`saved()` in `levels.e2e.ts`, 30 s, not the 5 s of a bare `expect.poll`). `scripts/probes/scrub-3d.ts` times the steps of a value scrubbed in the 3D, with a CPU profile.
 - **Nothing to wait for but time**: prefer `expect(...).toHaveText/toHaveCount` and
   `expect.poll`; a `waitForTimeout` is only for an animation with nothing to see at its end.
 - **A model's answer in pieces**: `route.fulfill` hands a whole body at once, so an answer streamed

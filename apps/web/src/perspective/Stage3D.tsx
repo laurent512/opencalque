@@ -284,7 +284,13 @@ export function Stage3D({ active }: { active: boolean }) {
     const id = window.setTimeout(() => setSharpFor(shownKey), FADED_IN)
     return () => window.clearTimeout(id)
   }, [loading, shownKey, sharpFor])
-  const sharp = !moving && sharpFor === shownKey
+  // While something is dragged or a value scrubbed (a door's angle, the opacity of the levels seen
+  // through), drawn at every step as large as shown too, and twice as large once let go: drawn
+  // twice as large, a step took four times as long, and the value fell behind the pointer.
+  const gesture = useStore((s) => s.base !== null || s.scrubbing)
+  // Drawn by the processor, without a graphics card (`drawnBySoftware`): as large as shown, still or
+  // not, a picture twice as large taking seconds there, and nothing on the screen moving meanwhile.
+  const sharp = !moving && !gesture && sharpFor === shownKey && ready && !drawer.current?.software
   const later = useNextFrame()
   useEffect(() => {
     // Not before its eye is placed, but on a page with nothing to frame.

@@ -635,9 +635,23 @@ function solidGeometry(solid: Solid, painted: Partial<Record<Slot, Painted>>): T
   return geometry
 }
 
+/**
+ * Whether the browser draws WebGL with the processor rather than a graphics card (SwiftShader,
+ * llvmpipe, Windows' basic driver): a computer without one, a virtual machine, a remote desktop, the
+ * browsers the tests drive. Each pixel then costs as much as a whole picture does on a card: the
+ * views are drawn as large as shown, never twice as large.
+ */
+export function drawnBySoftware(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '')
+  return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(name)
+}
+
 /** A view of solids from a viewpoint, kept to be drawn again as the plan changes; `dispose` frees what it holds. */
 export class PerspectiveView {
   private renderer: THREE.WebGLRenderer
+  /** Drawn without a graphics card (`drawnBySoftware`). */
+  readonly software: boolean
   private scene = new THREE.Scene()
   private shadedScene = new THREE.Scene()
   /** The drawings on the objects' faces, ink on white, everything else white. */
@@ -714,6 +728,7 @@ export class PerspectiveView {
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true })
+    this.software = drawnBySoftware(this.renderer.getContext())
     this.renderer.setClearColor(0xffffff, 1)
     const depthTexture = new THREE.DepthTexture(1, 1)
     depthTexture.type = THREE.UnsignedIntType

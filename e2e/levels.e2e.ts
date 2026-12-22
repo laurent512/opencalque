@@ -516,9 +516,7 @@ test('a 3D view shows the level it stands on alone, and the others it names, sol
   await expect.poll(() => inked(page), { timeout: 15000 }).not.toBe(alone)
   await frame.screenshot({ path: test.info().outputPath('3d-both-levels.png') })
 
-  await page.keyboard.press('Control+s')
-  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
-  const doc = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
+  const doc = await saved(page)
   expect(doc.nodes.c.modifiers).toEqual([{ type: 'levels', params: { levels: { l1: true } } }])
 })
 
@@ -1083,6 +1081,9 @@ test('the 3D follows a value of Properties as it is scrubbed, before it is let g
   await expect.poll(() => inked(page, '.stage-3d canvas'), { timeout: 15000 }).toBeGreaterThan(50)
   await page.waitForTimeout(800)
   const picture = view.locator('canvas')
+  // Drawn without a graphics card, as here: as large as shown, never twice (#128), still or not.
+  const drawnAt = () => picture.evaluate((canvas: HTMLCanvasElement) => canvas.width / canvas.clientWidth)
+  expect(await drawnAt()).toBe(1)
   const before = await picture.screenshot()
   // Alt and a drag on the field: the door swings in the 3D while the button is still held.
   const box = (await angle.boundingBox())!
@@ -1092,6 +1093,7 @@ test('the 3D follows a value of Properties as it is scrubbed, before it is let g
   await page.mouse.move(box.x - 40, box.y + box.height / 2, { steps: 10 })
   await page.waitForTimeout(800)
   expect((await picture.screenshot()).equals(before)).toBe(false)
+  expect(await drawnAt()).toBe(1)
   await page.mouse.up()
   await page.keyboard.up('Alt')
   await expect(angle).not.toHaveValue('90')
@@ -1177,9 +1179,7 @@ test('the heights of a level, its ceiling, the void over it and the slab it stan
   await gauge.locator('.level-ladder-label.name', { hasText: 'Level 1' }).hover()
   await expect(ceiling).toHaveValue('2700')
 
-  await page.keyboard.press('Control+s')
-  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
-  const doc = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
+  const doc = await saved(page)
   expect(doc.version).toBe(18)
   expect(doc.nodes.l0).toMatchObject({ height: 2700, ceiling: 2500 })
   expect(doc.nodes.l1).toMatchObject({ height: 2700, slab: 250 })

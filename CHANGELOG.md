@@ -4,6 +4,12 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Improved
+- On a computer without a graphics card (a virtual machine, a remote desktop), the 3D keeps up: it is drawn at the size it is shown rather than twice as large.
+- A value dragged with Alt while the 3D is shown (a door's angle, the opacity of the levels seen through) follows the pointer more closely: the 3D is drawn at the size shown until it is let go, then sharpened.
+
 ## 2.28.0 — 2026-12-22
 
 ### New

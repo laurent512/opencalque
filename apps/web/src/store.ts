@@ -224,6 +224,8 @@ interface Interaction {
   measuring: { index: number; at: Vec2 } | null
   /** Whether the length of a temporary dimension is being dragged with Alt, as a number field's is: they stay shown meanwhile. */
   clearanceDrag: boolean
+  /** Whether a value is being dragged with Alt in a field (`holdEdits`), a change of the drawing or not (a 3D's opacity): what draws slowly draws quickly meanwhile. */
+  scrubbing: boolean
   /**
    * Which part of the view selected was picked: its line or eye on the plan (`line`), or its
    * picture (`view`). Properties opens on that part's settings. Any other selecting forgets it.
@@ -340,6 +342,7 @@ const IDLE: Interaction = {
   editingText: null,
   measuring: null,
   clearanceDrag: false,
+  scrubbing: false,
   viewPart: null,
   contextMenu: null,
   menuPoint: null,
@@ -532,11 +535,13 @@ let holding = false
  */
 export function holdEdits(): void {
   holding = true
+  set({ scrubbing: true })
 }
 
 export function releaseEdits(): void {
   holding = false
   commit()
+  set({ scrubbing: false })
 }
 
 /** Applies operations as one undoable step. Reports failures to the user and returns false. */
