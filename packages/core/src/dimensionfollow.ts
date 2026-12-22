@@ -6,9 +6,11 @@
  * says it.
  */
 
+import { rootOf } from './document'
 import { dist, type Vec2 } from './geometry'
 import { nodePrimitives } from './kinds'
 import type { Op } from './ops'
+import { planLookedAt } from './planview'
 import type { Registry } from './registry'
 import type { Document, Node, NodeOf } from './schema'
 import { courseOf, distToBody, type Wall } from './walls/course'
@@ -67,30 +69,96 @@ const meets = (wall: Wall, other: Wall) => {
 }
 
 /**
+ * The coordinate space a node is drawn in: its plan (its level, page or component), or the plan
+ * view holding it; null inside an elevation, whose coordinates are its own.
+ */
+function spaceOf(doc: Document, node: Node): string | null {
+  const parent = node.parent === null ? undefined : doc.nodes[node.parent]
+  if (!parent || parent.type === 'elevation') return null
+  if (parent.type === 'planview') return parent.id
+  return rootOf(doc, node.parent)?.id ?? null
+}
+
+/**
+ * The spaces a dimension measures: its plan (its level, page or component), or, inside a plan view,
+ * both the plan the view looks at and the view itself; empty inside an elevation.
+ */
+function measuredSpaces(doc: Document, dimension: NodeOf<'dimension'>): string[] {
+  const parent = dimension.parent === null ? undefined : doc.nodes[dimension.parent]
+  if (!parent || parent.type === 'elevation') return []
+  if (parent.type === 'planview') {
+    const plan = planLookedAt(doc, parent)
+    return plan ? [plan, parent.id] : [parent.id]
+  }
+  const root = rootOf(doc, dimension.parent)?.id
+  return root ? [root] : []
+}
+
+/**
+ * Looks up where a dimension's end moves to among `went`, filed by squares as wide as how near an
+ * end must be (`ON_POINT`): each end looks in the squares round it for the first point near enough
+ * (a plan dragged as a whole moves thousands of points, and has hundreds of dimensions).
+ */
+function pointFinder(went: [Vec2, Vec2][]): (end: Vec2) => Vec2 | undefined {
+  const square = (v: number) => Math.floor(v / ON_POINT)
+  const filed = new Map<string, number[]>()
+  went.forEach(([p], i) => {
+    const key = `${square(p.x)} ${square(p.y)}`
+    const list = filed.get(key)
+    if (list) list.push(i)
+    else filed.set(key, [i])
+  })
+  return (end) => {
+    let first = Infinity
+    for (let x = square(end.x) - 1; x <= square(end.x) + 1; x++)
+      for (let y = square(end.y) - 1; y <= square(end.y) + 1; y++)
+        for (const i of filed.get(`${x} ${y}`) ?? []) if (i < first && dist(went[i][0], end) <= ON_POINT) first = i
+    return first < Infinity ? went[first][1] : undefined
+  }
+}
+
+/**
  * The operations that bring the ends of the dimensions of `after` onto the points they were on in
- * `before`, where the nodes `changed` (and the walls meeting the walls among them, and the walls an
- * opening among them is in) moved them. Dimensions that changed themselves, and those drawn on a
- * view (in its coordinates), are left as they are.
+ * `before`, where the nodes `changed` on the same plan (and the walls meeting the walls among them,
+ * and the walls an opening among them is in) moved them. Dimensions on another level, page or
+ * component, those that changed themselves, and those drawn on an elevation (in its coordinates),
+ * are left as they are.
  */
 export function dimensionFollowOps(before: Document, after: Document, changed: Iterable<string>, registry: Registry): Op[] {
   const moved = new Set(changed)
-  const dimensions = Object.values(after.nodes).filter(
-    (node): node is NodeOf<'dimension'> => node.type === 'dimension' && !moved.has(node.id) && (node.parent === null || after.nodes[node.parent]?.type !== 'elevation'),
-  )
-  if (dimensions.length === 0 || moved.size === 0) return []
+  if (moved.size === 0) return []
 
-  const looked = new Set<string>()
+  const dimensions: { node: NodeOf<'dimension'>; spaces: string[] }[] = []
+  const bySpace = new Map<string, NodeOf<'dimension'>[]>()
+  for (const node of Object.values(after.nodes)) {
+    if (node.type !== 'dimension' || moved.has(node.id)) continue
+    const spaces = measuredSpaces(after, node)
+    if (spaces.length === 0) continue
+    dimensions.push({ node, spaces })
+    for (const space of spaces) {
+      const list = bySpace.get(space)
+      if (list) list.push(node)
+      else bySpace.set(space, [node])
+    }
+  }
+  if (dimensions.length === 0) return []
+
+  const lookedBySpace = new Map<string, Set<string>>()
+  const look = (space: string, id: string) => {
+    let set = lookedBySpace.get(space)
+    if (!set) lookedBySpace.set(space, (set = new Set()))
+    set.add(id)
+  }
   // The walls each door or window is in, before and after, each wall asked in its own drawing (where
   // its openings are indexed): once for all, where asking every wall for each object moved, with the
   // walls of the drawing after in the drawing before, went through the whole plan for each (#66).
   const holders = new Map<string, Map<string, Set<string>>>()
-  const holdersIn = (parent: string | null): Map<string, Set<string>> => {
-    const key = parent ?? ''
-    let found = holders.get(key)
+  const holdersIn = (space: string): Map<string, Set<string>> => {
+    let found = holders.get(space)
     if (!found) {
-      holders.set(key, (found = new Map()))
+      holders.set(space, (found = new Map()))
       for (const doc of [before, after])
-        for (const wall of wallsIn(doc, parent))
+        for (const wall of wallsIn(doc, space))
           for (const { node } of wallOpenings(doc, wall, registry)) {
             let walls = found.get(node.id)
             if (!walls) found.set(node.id, (walls = new Set()))
@@ -102,58 +170,59 @@ export function dimensionFollowOps(before: Document, after: Document, changed: I
   for (const id of moved) {
     const [was, now] = [before.nodes[id], after.nodes[id]]
     if (!was || !now || was.type !== now.type || !MEASURED.has(now.type)) continue
-    looked.add(id)
+    const space = spaceOf(before, was)
+    if (!space || space !== spaceOf(after, now) || !bySpace.has(space)) continue
+    look(space, id)
     if (now.type === 'wall' && was.type === 'wall') {
-      for (const other of wallsIn(after, now.parent)) if (meets(other, was) || meets(other, now)) looked.add(other.id)
+      for (const other of wallsIn(after, space)) if (meets(other, was) || meets(other, now)) look(space, other.id)
     } else if (now.type === 'parametric' && (openingSpan(was, registry) || openingSpan(now, registry))) {
       // The sides of an opening are its wall's points. Only a door or a window is in a wall: the
       // walls of the plan asked for their openings, at every step of a table dragged, took most of it.
-      for (const wall of holdersIn(now.parent).get(id) ?? []) looked.add(wall)
+      for (const wall of holdersIn(space).get(id) ?? []) look(space, wall)
     }
   }
+  if (lookedBySpace.size === 0) return []
 
-  const went: [Vec2, Vec2][] = []
-  const ends = dimensions.flatMap((dimension) => [dimension.a, dimension.b])
-  for (const id of looked) {
-    const [was, now] = [before.nodes[id], after.nodes[id]]
-    if (!was || !now) continue
-    // The sides of a wall's openings are on its faces, inside its footprint: looked for only when an
-    // end of a dimension is there. Finding them asked for every opening of the plan to be placed
-    // again, at each step of a wall dragged, where hardly ever a dimension measures one (#97).
-    const box = was.type === 'wall' ? footprintOf(was) : null
-    const openings = !box || ends.some((p) => p.x >= box.minX && p.x <= box.maxX && p.y >= box.minY && p.y <= box.maxY)
-    const [from, to] = [pointsOf(before, was, registry, openings), pointsOf(after, now, registry, openings)]
-    // Places in a list mean the same point only when the list is as long.
-    const sameCorners = [...from.keys()].filter((key) => key.startsWith('corner')).length === [...to.keys()].filter((key) => key.startsWith('corner')).length
-    const samePoints = [...from.keys()].filter((key) => key.startsWith('point')).length === [...to.keys()].filter((key) => key.startsWith('point')).length
-    for (const [key, p] of from) {
-      if ((key.startsWith('corner') && !sameCorners) || (key.startsWith('point') && !samePoints)) continue
-      const q = to.get(key)
-      if (q && dist(p, q) > 1e-6) went.push([p, q])
+  const finders = new Map<string, (end: Vec2) => Vec2 | undefined>()
+  for (const [space, looked] of lookedBySpace) {
+    const went: [Vec2, Vec2][] = []
+    const ends = bySpace.get(space)!.flatMap((dimension) => [dimension.a, dimension.b])
+    for (const id of looked) {
+      const [was, now] = [before.nodes[id], after.nodes[id]]
+      if (!was || !now || spaceOf(before, was) !== space || spaceOf(after, now) !== space) continue
+      // The sides of a wall's openings are on its faces, inside its footprint: looked for only when an
+      // end of a dimension is there. Finding them asked for every opening of the plan to be placed
+      // again, at each step of a wall dragged, where hardly ever a dimension measures one (#97).
+      const box = was.type === 'wall' ? footprintOf(was) : null
+      const openings = !box || ends.some((p) => p.x >= box.minX && p.x <= box.maxX && p.y >= box.minY && p.y <= box.maxY)
+      const [from, to] = [pointsOf(before, was, registry, openings), pointsOf(after, now, registry, openings)]
+      // Places in a list mean the same point only when the list is as long.
+      const sameCorners = [...from.keys()].filter((key) => key.startsWith('corner')).length === [...to.keys()].filter((key) => key.startsWith('corner')).length
+      const samePoints = [...from.keys()].filter((key) => key.startsWith('point')).length === [...to.keys()].filter((key) => key.startsWith('point')).length
+      for (const [key, p] of from) {
+        if ((key.startsWith('corner') && !sameCorners) || (key.startsWith('point') && !samePoints)) continue
+        const q = to.get(key)
+        if (q && dist(p, q) > 1e-6) went.push([p, q])
+      }
     }
+    if (went.length > 0) finders.set(space, pointFinder(went))
   }
-  if (went.length === 0) return []
+  if (finders.size === 0) return []
 
   const ops: Op[] = []
-  // The points that went, filed by squares as wide as how near an end must be: each end looks in the
-  // squares round it, for the first of them near enough, where it went through all of them (a plan
-  // dragged as a whole moves thousands of points, and has hundreds of dimensions).
-  const square = (v: number) => Math.floor(v / ON_POINT)
-  const filed = new Map<string, number[]>()
-  went.forEach(([p], i) => {
-    const key = `${square(p.x)} ${square(p.y)}`
-    const list = filed.get(key)
-    if (list) list.push(i)
-    else filed.set(key, [i])
-  })
-  const onto = (end: Vec2): Vec2 | undefined => {
-    let first = Infinity
-    for (let x = square(end.x) - 1; x <= square(end.x) + 1; x++)
-      for (let y = square(end.y) - 1; y <= square(end.y) + 1; y++)
-        for (const i of filed.get(`${x} ${y}`) ?? []) if (i < first && dist(went[i][0], end) <= ON_POINT) first = i
-    return first < Infinity ? went[first][1] : undefined
-  }
-  for (const dimension of dimensions) {
+  for (const { node: dimension, spaces } of dimensions) {
+    const active = spaces.flatMap((space) => {
+      const finder = finders.get(space)
+      return finder ? [finder] : []
+    })
+    if (active.length === 0) continue
+    const onto = (end: Vec2): Vec2 | undefined => {
+      for (const finder of active) {
+        const to = finder(end)
+        if (to) return to
+      }
+      return undefined
+    }
     const [a, b] = [onto(dimension.a), onto(dimension.b)]
     if (a || b) ops.push({ op: 'update_node', id: dimension.id, patch: { a: a ?? dimension.a, b: b ?? dimension.b } })
   }

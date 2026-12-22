@@ -18,6 +18,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - In the desktop app, the Assistant reaches Ollama and other OpenAI-compatible services again: since 2.27.0 every request failed, and Test connection said the service could not be reached.
 - A long line of the model's thinking no longer widens the Assistant panel.
 - The bar of sizes above the tools in the Railing tool (thickness, style, height, reference line) wraps inside a narrow drawing area as the toolbar does, instead of running under the panels at its sides, and its field names stay on one line.
+- Changing walls, doors or shapes on one level no longer moves the dimensions at the same coordinates on the other levels (or on other pages and components): each dimension now follows only what moves on its own plan.
 
 ## 2.27.1 — 2026-12-21
 
