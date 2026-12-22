@@ -112,11 +112,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Every tag and commit: the thanks are drawn from the commits since the previous tag.
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           path: installers
           merge-multiple: true
       - run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" > notes.md
+      # The people whose pull requests and issues the commits name, thanked under the changelog's
+      # text (scripts/release-thanks.mjs). Thanks that cannot be drawn up do not hold the release back.
+      - run: |
+          if thanks=$(node scripts/release-thanks.mjs "$GITHUB_REF_NAME"); then
+            if [ -n "$thanks" ]; then printf '\n\n%s\n' "$thanks" >> notes.md; fi
+          else
+            echo "::warning::The thanks could not be drawn up; the release goes out without them."
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: |
           # A version with a hyphen (1.0.0-rc.1) is a pre-release.
           prerelease=""
