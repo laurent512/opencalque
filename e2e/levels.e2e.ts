@@ -13,6 +13,10 @@ import { canvas, choose, drawing, drawingOnScreen, failOnErrors, objectRows, ope
  */
 failOnErrors()
 
+// The 3D draws at twice the device scale when still. Keep the CSS layout and draw the still view
+// at CSS resolution, reducing the work of CI's software renderer.
+test.use({ deviceScaleFactor: 0.5 })
+
 const wall = (id: string, order: string, a: [number, number], b: [number, number]) => ({ id, type: 'wall', parent: 'page_1', layer: 'layer_1', order, a: { x: a[0], y: a[1] }, b: { x: b[0], y: b[1] }, thickness: 200, height: 2700 })
 const plan = drawing({
   w1: wall('w1', 'a0', [0, 0], [4000, 0]),
