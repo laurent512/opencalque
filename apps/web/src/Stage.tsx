@@ -30,7 +30,7 @@ import {
   AlignVerticalSpaceAround,
 } from 'lucide-react'
 import { canFlipSide, show3d, shows3d } from './actions'
-import { RoofOpening, RoofWindow } from './icons'
+import { RoofOpening, RoofWindow, WallOpening } from './icons'
 import { CanvasView } from './canvas/CanvasView'
 import { executeById, formatKey, useShortcutLabel } from './commands'
 import { msg, t } from './i18n'
@@ -486,6 +486,8 @@ function Toolbar() {
         return <PlaceButton key={key} kind="arch.door" icon={DoorOpen} />
       case 'window':
         return <WindowGroup key={key} />
+      case 'wallopening':
+        return <PlaceButton key={key} kind="arch.wallopening" icon={WallOpening} />
       case 'library':
         return (
           <CommandButton key={key} command="warehouse.components" title={t('Object library: stairs, furniture and every other object')} onClick={() => executeById('warehouse.components')}>

@@ -363,6 +363,7 @@ export const zh: Record<string, string> = {
   "Group": "编组",
   "Width": "宽度",
   "Height": "高度",
+  "Underside height": "底标高",
   "Angle": "角度",
   "Type a value to fix it, then press Enter to draw. Esc lets it follow the pointer again.": "输入数值将其固定，然后按 Enter 绘制。按 Esc 使其重新跟随指针。",
   "Colour of the layer": "图层的颜色",

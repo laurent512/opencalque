@@ -9,6 +9,7 @@ import { FillChoice } from './FillChoice'
 import { msg, t } from './i18n'
 import { setPrefs, usePrefs } from './prefs'
 import { useStore } from './store'
+import { registry } from './extensions'
 import { type Tool } from './tools'
 import { WallToolMaterial } from './panels/properties/walls'
 import { WallToolPresets } from './panels/properties/presets'
@@ -226,11 +227,44 @@ function SlabSize({ which, label, title, least, implied }: { which: 'slabThickne
 }
 
 /**
+ * A size of the wall opening about to be placed, in the bar above the tools: its width, its
+ * height or how high above the floor it starts. Set on what the tool places (`placing.props`),
+ * so the next opening placed is alike, and the click that places it uses the value typed.
+ */
+function PlacingLength({ field, label, least }: { field: 'width' | 'height' | 'sillHeight'; label: string; least?: number }) {
+  const placing = useStore((s) => s.placing)
+  const kind = placing?.type === 'parametric' ? registry.parametric.get(placing.kind) : undefined
+  const props = kind && placing?.type === 'parametric' ? registry.resolveProps(kind, placing.props ?? {}) : {}
+  const value = kind ? Number(props[field]) || 0 : 0
+  const set = (mm: number) => useStore.setState((s) => (s.placing?.type === 'parametric' ? { placing: { ...s.placing, props: { ...s.placing.props, [field]: mm } } } : {}))
+  if (!kind) return null
+  return (
+    <label className="quick-field locked">
+      <span>{label}</span>
+      <input
+        inputMode="decimal"
+        defaultValue={formatNumber(value)}
+        key={value}
+        title={t('Hold Alt and drag sideways to change the value')}
+        {...scrub(() => value, (mm) => set(mm), 10, least ?? 0)}
+        onBlur={(e) => {
+          const mm = parseLength(e.target.value)
+          if (mm !== null && Number.isFinite(mm) && (least === undefined || mm >= least)) set(mm)
+        }}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      />
+      <em>{unitSuffix()}</em>
+    </label>
+  )
+}
+
+/**
  * Floats above the toolbar while a drawing tool is in use: the sizes of the shape being drawn,
  * which can be typed instead of dragged, and the colour of the lines and the fill the next shapes get.
  */
 export function QuickBar() {
   const tool = useStore((s) => s.tool)
+  const placingKind = useStore((s) => (s.tool === 'place' && s.placing?.type === 'parametric' ? s.placing.kind : null))
   const color = useStore((s) => s.drawColor)
   const width = useStore((s) => s.drawWidth)
   const dash = useStore((s) => s.drawDash)
@@ -256,7 +290,9 @@ export function QuickBar() {
   const bending = useStore((s) => s.tool === 'arc' && s.drawStep >= 2)
   // A curved divider is not going the way its points lie: as a curve, only how far apart they are can be typed.
   const sizes = bending ? bend : tool === 'divider' && dividerShape === 'curved' ? span : SIZES[tool]
-  if (!sizes) return null
+  // A wall opening about to be placed has its sizes in the bar: width, height, underside height.
+  const opening = placingKind === 'arch.wallopening'
+  if (!sizes && !opening) return null
   // A length or an angle means nothing before there is a point to measure it from. A
   // width and a height do: typed first, they make a box that one click places. So does the
   // distance of an offset, which a click then places a copy at, the radius of a circle, which a
@@ -265,7 +301,14 @@ export function QuickBar() {
   return (
     <div className="quickbar">
       <div className="quick-group">
-        {measurable && tool !== 'fillet' && sizes.map((size) => <SizeField key={size.which} {...size} label={t(size.label)} />)}
+        {opening && (
+          <>
+            <PlacingLength field="width" label={t('Width')} least={1} />
+            <PlacingLength field="height" label={t('Height')} least={1} />
+            <PlacingLength field="sillHeight" label={t('Underside height')} least={0} />
+          </>
+        )}
+        {measurable && sizes && tool !== 'fillet' && sizes.map((size) => <SizeField key={size.which} {...size} label={t(size.label)} />)}
         {tool === 'fillet' && <FilletRadius />}
         {tool === 'dimension' && (
           <OneOf

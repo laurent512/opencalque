@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- The Wall opening button in the toolbar, beside Door and Window: places a numbered opening through a wall (WD, DIN 1356-1) where a door goes, its Width, Height and Underside height in the bar above the tools or in Properties. It writes its code, number and sizes beside itself, cuts the wall in 3D, and is listed in the table Openings.
+
 ## 2.29.0 — 2026-12-22
 
 ### New

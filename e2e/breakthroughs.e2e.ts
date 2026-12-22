@@ -55,3 +55,37 @@ test('an opening is drawn in a ceiling by two corners and put through a wall, ea
   await page.getByRole('menuitem', { name: /^Opening$/ }).click()
   await expect(type).toContainText('WD · Wall opening')
 })
+
+test('the Wall opening button places a numbered WD opening in a wall, its sizes typed in the bar above the tools', async ({ page }) => {
+  await startWith(page, { snapToGrid: false, snapToObjects: false })
+  await recordSaves(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', drawing(walls))
+  const at = await drawingOnScreen(page)
+  const click = async (x: number, y: number) => {
+    const [sx, sy] = at(x, y)
+    await page.mouse.move(sx, sy, { steps: 3 })
+    await page.mouse.click(sx, sy)
+  }
+  // Its own button in the toolbar, beside Door and Window, opens a wall opening tool with its sizes in the bar.
+  await page.locator('.toolbar').getByRole('button', { name: 'Wall opening' }).click()
+  const bar = page.locator('.quickbar')
+  const field = (label: string) => bar.locator('.quick-field').filter({ has: page.locator('span', { hasText: new RegExp(`^${label}$`) }) }).locator('input')
+  await expect(field('Width')).toHaveValue('300')
+  await expect(field('Height')).toHaveValue('300')
+  await expect(field('Underside height')).toHaveValue('1000')
+  // Typed there, the sizes are those of the opening placed by the click on the wall.
+  await field('Width').fill('600')
+  await field('Width').press('Enter')
+  await field('Underside height').fill('1200')
+  await field('Underside height').press('Enter')
+  await click(3000, 30)
+  await page.keyboard.press('Escape')
+  await canvas(page).screenshot({ path: test.info().outputPath('wall-opening.png') })
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
+  const nodes = Object.values(JSON.parse(await page.evaluate(() => (window as any).saves[0])).nodes) as any[]
+  const opening = nodes.find((n) => n.kind === 'arch.wallopening')
+  expect(opening).toMatchObject({ name: '1', props: expect.objectContaining({ width: 600, sillHeight: 1200 }) })
+  expect(Math.abs(opening.y)).toBeLessThan(1)
+})
