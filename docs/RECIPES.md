@@ -28,6 +28,7 @@ Before changing what the editor does, look at it doing it; after, look again.
 - **A drawing to look at**: `building()` from `e2e/build.ts` (levels, walls, rooms, doors, pages,
   sheets, plan views, any node with `node(type, fields)`); the same in a test and in a probe.
 - **A viewpoint's picture**: `d.node('camera', { name, a, b, frame: { x, y, width, height } })` in `building()`, opened, selected and zoomed to fit (`view.zoomToFit`): its view is drawn on the plan, large enough to read.
+- **The assistant without a service**: in dev, Preferences › Assistant › Provider › "Test model (dev only)" (`apps/web/devModel.ts`, served by the dev server, never built): streamed thinking and replies, the effort it was sent; "long", "slow", "tool", "error" in a message change what it does. In `pnpm dev` it goes through the desktop bridge too.
 - **Timing**: View › Performance monitor, and `pnpm bench` for a drag (AGENTS.md).
 
 ## Changes

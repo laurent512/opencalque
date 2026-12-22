@@ -119,9 +119,17 @@ export function isConfigured(ai: Prefs['ai'] = usePrefs.getState().ai): boolean 
       return ai.ollama.model !== ''
     case 'compatible':
       return ai.compatible.model !== '' && ai.compatible.baseUrl !== ''
+    case 'test':
+      return import.meta.env.DEV
   }
 }
 
+
+/**
+ * The pretend model the dev server answers for (`apps/web/devModel.ts`, `DEV_MODEL_PATH`), at the
+ * page's own address: reached like any service, through the desktop app's bridge there.
+ */
+const devModel = (ai: Prefs['ai']) => ({ apiKey: '', model: ai.test.model, baseUrl: `${location.origin}/__dev-model/v1` })
 
 /** Numbers the streamed requests sent through `platform.request`, so that the window can stop one it no longer waits for. */
 let streamed = 0
@@ -169,6 +177,8 @@ function createProvider(ai: Prefs['ai']): Provider {
       return compatibleProvider({ ...ai.ollama, apiKey: '', reasoningEffort: ai.reasoningEffort }, http)
     case 'compatible':
       return compatibleProvider({ ...ai.compatible, reasoningEffort: ai.reasoningEffort }, http)
+    case 'test':
+      return compatibleProvider({ ...devModel(ai), reasoningEffort: ai.reasoningEffort }, http)
   }
 }
 
@@ -286,7 +296,7 @@ export function deleteConversation(): void {
 
 /** The model the chosen provider is set to use; '' means the provider's own default. */
 export function currentModel(ai: Prefs['ai']): string {
-  return ai.provider === 'anthropic' ? ai.anthropic.model : ai.provider === 'claude-cli' ? ai.claudeCli.model : ai.provider === 'ollama' ? ai.ollama.model : ai.compatible.model
+  return ai.provider === 'anthropic' ? ai.anthropic.model : ai.provider === 'claude-cli' ? ai.claudeCli.model : ai.provider === 'ollama' ? ai.ollama.model : ai.provider === 'test' ? ai.test.model : ai.compatible.model
 }
 
 /** Changes the model of the chosen provider. A conversation in progress carries on with the new one. */
@@ -295,6 +305,7 @@ export function setModel(model: string): void {
   if (ai.provider === 'anthropic') setAiPrefs({ anthropic: { ...ai.anthropic, model } })
   else if (ai.provider === 'claude-cli') setAiPrefs({ claudeCli: { model } })
   else if (ai.provider === 'ollama') setAiPrefs({ ollama: { ...ai.ollama, model } })
+  else if (ai.provider === 'test') setAiPrefs({ test: { model } })
   else setAiPrefs({ compatible: { ...ai.compatible, model } })
 }
 
@@ -313,7 +324,7 @@ export async function listModels(ai: Prefs['ai']): Promise<ModelChoice[]> {
       ['haiku', 'Claude Haiku'],
     ])
   }
-  const ids = (await serviceModels(ai.provider === 'ollama' ? { ...ai.ollama, apiKey: '' } : ai.compatible)) ?? []
+  const ids = (await serviceModels(ai.provider === 'ollama' ? { ...ai.ollama, apiKey: '' } : ai.provider === 'test' ? devModel(ai) : ai.compatible)) ?? []
   return current === '' && ids.length > 0 ? ids.map((id): ModelChoice => [id, id]) : withCurrent(ids.map((id): ModelChoice => [id, id]))
 }
 

@@ -114,7 +114,7 @@ function ModelCard(props: { ai: Prefs['ai']; model: string; models: ModelChoice[
   const button = useRef<HTMLButtonElement>(null)
   const card = useRef<HTMLDivElement>(null)
   // Thinking effort is a field of the OpenAI chat-completions protocol: only those services take it.
-  const thinking = ai.provider === 'compatible' || ai.provider === 'ollama'
+  const thinking = ai.provider === 'compatible' || ai.provider === 'ollama' || ai.provider === 'test'
   const effort = ai.reasoningEffort
   const close = () => setOpen(false)
   const { closing, style } = useFloating(open, close, button, card)

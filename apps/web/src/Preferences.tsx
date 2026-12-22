@@ -123,6 +123,8 @@ function AssistantSettings() {
             { value: 'claude-cli', label: platform.claudeCli ? t('Claude, through the Claude Code CLI on this computer') : t('Claude Code CLI (desktop app only)'), disabled: !platform.claudeCli },
             { value: 'ollama', label: t('Local model, through Ollama') },
             { value: 'compatible', label: t('Other (OpenAI-compatible)') },
+            // Dev only, never seen by a user: not translated.
+            ...(import.meta.env.DEV ? [{ value: 'test', label: 'Test model (dev only)' }] : []),
           ]}
         />
       </Setting>
@@ -201,6 +203,11 @@ function AssistantSettings() {
             }
           />
         </>
+      )}
+      {ai.provider === 'test' && (
+        <p className="hint">
+          The dev server's pretend model (apps/web/devModel.ts): no key, no tokens. Pick “thinker” or “quick” in the Assistant panel. Words in a message change what it does: long, slow, tool, error.
+        </p>
       )}
       <ConnectionTest />
     </>

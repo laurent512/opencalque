@@ -111,7 +111,8 @@ export interface Prefs {
   /** Address of an extra warehouse catalog on the web, or '' for none. */
   catalogUrl: string
   ai: {
-    provider: 'anthropic' | 'claude-cli' | 'ollama' | 'compatible'
+    /** 'test' is the pretend model of the dev server (`apps/web/devModel.ts`), offered in dev only. */
+    provider: 'anthropic' | 'claude-cli' | 'ollama' | 'compatible' | 'test'
     /** Each provider keeps its own settings, so switching never sends one provider's key to another. */
     anthropic: { apiKey: string; model: string }
     /** The Claude Code CLI installed on this computer (desktop app only). An empty model means the CLI's default. */
@@ -120,6 +121,8 @@ export interface Prefs {
     ollama: { model: string; baseUrl: string }
     /** Any other service that speaks the OpenAI chat-completions protocol. */
     compatible: { apiKey: string; model: string; baseUrl: string }
+    /** The pretend model of the dev server: 'thinker' or 'quick'. */
+    test: { model: string }
     /**
      * How hard the models of an OpenAI chat-completions service think, sent as `reasoning_effort`:
      * 'none' asks for no thinking, 'default' sends nothing (the service's own default). For Ollama
@@ -203,6 +206,7 @@ const DEFAULTS: Prefs = {
     claudeCli: { model: '' },
     ollama: { model: '', baseUrl: 'http://localhost:11434/v1' },
     compatible: { apiKey: '', model: '', baseUrl: 'https://api.openai.com/v1' },
+    test: { model: 'thinker' },
     reasoningEffort: 'default',
   },
 }
@@ -213,7 +217,7 @@ const KEYED = ['anthropic', 'compatible'] as const
 
 /** Where the keys are kept once `keepKeysIn` has been given a keychain: then never written with the other preferences. */
 let keychain: SecretStore | null = null
-const PROVIDERS = ['anthropic', 'claudeCli', 'ollama', 'compatible'] as const
+const PROVIDERS = ['anthropic', 'claudeCli', 'ollama', 'compatible', 'test'] as const
 
 /** Whether the unit was chosen, rather than guessed from the system's language (`usualUnit`): once chosen, it is kept. */
 let unitChosen = false
@@ -229,6 +233,8 @@ function load(): Prefs {
     unitChosen = stored.unit !== undefined
     const ai = { ...DEFAULTS.ai, ...stored.ai }
     for (const key of PROVIDERS) ai[key] = { ...DEFAULTS.ai[key], ...ai[key] }
+    // The dev server's pretend model is not there in a build.
+    if (ai.provider === 'test' && !import.meta.env.DEV) ai.provider = DEFAULTS.ai.provider
     // Sent to the service as it is: only a level it can be asked for.
     if (!REASONING_EFFORTS.includes(ai.reasoningEffort)) ai.reasoningEffort = DEFAULTS.ai.reasoningEffort
     return { ...DEFAULTS, ...stored, ai, extensions: { ...DEFAULTS.extensions, ...stored.extensions }, perspective: { ...DEFAULTS.perspective, ...stored.perspective }, scroll: readScrollPref(stored.scroll), wheelSpeed: readWheelSpeed(stored.wheelSpeed), snapsOff: readSnapsOff(stored.snapsOff) }
