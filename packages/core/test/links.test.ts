@@ -1,3 +1,4 @@
+import { dxfLines } from './dxf-read'
 import { describe, expect, it } from 'vitest'
 import electrical from '../../warehouse/extensions/electrical.json'
 import {
@@ -128,8 +129,8 @@ describe('a control link', () => {
     const doc = applyOps(linked(), [{ op: 'add_node', node: { type: 'paper', id: 'sheet', parent: 'page_1', x: -2000, y: -3000, width: 8000, height: 6000, scale: 50 } }])
     const only = applyOps(doc, [{ op: 'remove_node', id: 'l1' }])
     expect(toSVG(doc, 'page_1', registry)).toContain('stroke-dasharray="6 4"')
-    const lines = (dxf: string) => dxf.split('\n').filter((line) => line === 'LINE').length
-    // Its curve is drawn as many short lines.
+    const lines = (dxf: string) => dxfLines(dxf).length
+    // Its curve is drawn as a polyline of many short stretches.
     expect(lines(toDXF(doc, 'page_1', registry)) - lines(toDXF(only, 'page_1', registry))).toBeGreaterThan(20)
     const pdf = (d: Document) => Buffer.from(toPDF(d, registry, undefined, { compress: false })).toString('latin1')
     expect(pdf(only)).not.toMatch(/\] 0 d/)

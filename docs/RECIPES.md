@@ -31,6 +31,7 @@ Before changing what the editor does, look at it doing it; after, look again.
 - **A viewpoint's picture**: `d.node('camera', { name, a, b, frame: { x, y, width, height } })` in `building()`, opened, selected and zoomed to fit (`view.zoomToFit`): its view is drawn on the plan, large enough to read.
 - **The assistant without a service**: in dev, Preferences › Assistant › Provider › "Test model (dev only)" (`apps/web/devModel.ts`, served by the dev server, never built): streamed thinking and replies, the effort it was sent; "long", "slow", "tool", "error" in a message change what it does. In `pnpm dev` it goes through the desktop bridge too.
 - **Timing**: View › Performance monitor, and `pnpm bench` for a drag (AGENTS.md).
+- **A DXF as a CAD program reads it** (no CAD program here): ezdxf, in a venv of the scratchpad (`python -m venv v && v/Scripts/python -m pip install ezdxf matplotlib`), then `ezdxf.recover.readfile` for its audit and `ezdxf.addons.drawing` (matplotlib) for a picture drawn from the hatches' definitions and the dimensions' blocks, as AutoCAD draws them. `dxfEntities`, `dxfLines` and `polylinePoints` (`packages/core/test/dxf-read.ts`) read one in a test.
 
 ## Changes
 
@@ -67,6 +68,7 @@ helper returns `{ doc, ops }` and the ops are what is applied. Never write to `d
 
 ## Traps of the browser tests
 
+- **The dev server runs every effect twice** (React's StrictMode, `main.tsx`); the built app and `pnpm e2e` do not. What an effect lets go (`URL.revokeObjectURL`, a listener) must be made in that effect too, never in a `useMemo` beside it: the export window's preview was blank in the dev server alone.
 - **Run one file, or one test, first**: `pnpm build:web` once, then `pnpm exec playwright test e2e/levels.e2e.ts -g "ladder"`.
   The whole run takes minutes; a test that fails under the load of all of them (an animation, a
   timeout) and passes alone is a flaky one, not the change: run it alone before blaming the change.

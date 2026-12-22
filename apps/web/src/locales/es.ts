@@ -678,7 +678,7 @@ export const es: Record<string, string> = {
   "Lines, circles and text for other CAD programs": "Líneas, círculos y texto para otros programas de CAD",
   "Export": "Exportar",
   "Sheets": "Hojas",
-  "Colours and line weights are carried over to the DXF, by layer where they are the layer's; fills and pictures are not.": "Los colores y los grosores de línea pasan al DXF, por capa cuando son los de la capa; los rellenos y las imágenes, no.",
+  "Lines, hatches and dimensions stay editable in CAD programs, on the drawing's layers, with their colours and line weights; plain fills and pictures are not carried over.": "Las líneas, los sombreados y las cotas siguen siendo editables en los programas de CAD, en las capas del dibujo, con sus colores y grosores de línea; los rellenos lisos y las imágenes no pasan.",
   "Export…": "Exportar…",
   "Import…": "Importar…",
   "{file} has no components to import. To work on that drawing, open it instead (File → Open).": "{file} no tiene componentes que importar. Para trabajar en ese dibujo, ábralo (Archivo → Abrir).",

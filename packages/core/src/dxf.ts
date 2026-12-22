@@ -1,17 +1,33 @@
 import { parseColor, resolveColor } from './colors'
-import { arcPoints, pointInPolygon, type Vec2 } from './geometry'
+import { DIMENSION_MARKER_SIZE, DIMENSION_TEXT_SIZE, styledDimension } from './dimensions'
+import { childrenOf, isVisible } from './document'
+import { add, arcPoints, dist, norm, perp, pointInPolygon, rotate, scale, sub, type Vec2 } from './geometry'
+import { angleArcMiddle, nodePrimitives, radialGeometry, type KindContext } from './kinds'
 import { outsideMass, unionMass } from './merge'
 import { segmentsInside } from './modifiers'
-import { PRINT_MM_PER_PIXEL } from './primitives'
+import { PATTERNS, patternAsLines, type HatchLaid, type PatternDefinition, type PatternLines } from './patterns'
+import { PRINT_MM_PER_PIXEL, type PathPrim, type Primitive, type TextPrim } from './primitives'
 import type { Registry } from './registry'
 import { buildScene, printedScene } from './scene'
-import type { Document } from './schema'
+import type { Document, Node, NodeOf } from './schema'
 
 const n = (value: number) => String(Math.round(value * 1000) / 1000)
 /** The height a DXF gives a text is that of a capital letter, as a part of the size of the font, which is what a text has here. */
 export const DXF_CAP = 0.72
-/** DXF layer names allow few characters; anything else becomes an underscore. */
-const layerName = (name: string | undefined) => (name ?? '0').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 31) || '0'
+/**
+ * A name in a table of the DXF (a layer, a dimension style): accents taken off, anything a CAD
+ * program refuses or would read in another code page an underscore, spaces kept.
+ */
+const tableName = (name: string | undefined, otherwise = '0') =>
+  (name ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9 _\-.()&+#]/g, '_')
+    .trim()
+    .slice(0, 255) || otherwise
+const layerName = (name: string | undefined) => tableName(name)
+/** Numbers of a hatch's pattern, finer: a rounding of each step adds up over the hundreds of lines of a floor. */
+const fine = (value: number) => String(Math.round(value * 1e6) / 1e6)
 /**
  * A text on one line, with anything beyond ASCII written \U+XXXX, which CAD programs read whatever
  * their code page. Written as it is, a Chinese or even an accented letter would be read in the
@@ -68,22 +84,125 @@ const dxfWeight = (pixels: number) => {
   return LINEWEIGHTS.reduce((best, weight) => (Math.abs(weight - hundredths) < Math.abs(best - hundredths) ? weight : best))
 }
 
+
+/** What a DXF writes: an entity of model space, or of the block its `owner` numbers (the picture of a dimension). */
+interface Entity {
+  type: string
+  layer: string
+  look: Look | null
+  subclass: string
+  codes: (string | number)[]
+  after?: (string | number)[]
+  owner: number
+}
+
+const DIMENSIONS = new Set(['dimension', 'radialDimension', 'angleDimension'])
+type AnyDimension = NodeOf<'dimension'> | NodeOf<'radialDimension'> | NodeOf<'angleDimension'>
+/** The patterns that ship, by their definition: a hatch is named after its pattern. */
+const SHIPPED = new Map<PatternDefinition, string>(Object.entries(PATTERNS).map(([kind, definition]) => [definition, kind]))
+const degrees = (value: number) => ((value % 360) + 360) % 360
+
+/**
+ * Runs joined where one ends where another starts or ends, into as few as there can be: the
+ * outline of walls, cut where walls meet, is one line round them again. A run that comes back to
+ * where it started is closed.
+ */
+function joinedRuns(runs: { points: Vec2[]; closed: boolean }[]): { points: Vec2[]; closed: boolean }[] {
+  const key = (p: Vec2) => `${Math.round(p.x * 1000)} ${Math.round(p.y * 1000)}`
+  const open = runs.filter((each) => !each.closed && each.points.length > 1)
+  const ends = new Map<string, number[]>()
+  open.forEach((each, i) => {
+    for (const p of [each.points[0], each.points[each.points.length - 1]]) ends.set(key(p), [...(ends.get(key(p)) ?? []), i])
+  })
+  const used = new Set<number>()
+  // The run not yet used that has an end at p, turned to start there.
+  const from = (p: Vec2): Vec2[] | null => {
+    for (const i of ends.get(key(p)) ?? []) {
+      if (used.has(i)) continue
+      used.add(i)
+      const points = open[i].points
+      return key(points[0]) === key(p) ? [...points] : [...points].reverse()
+    }
+    return null
+  }
+  const out = runs.filter((each) => each.closed && each.points.length > 1)
+  open.forEach((each, i) => {
+    if (used.has(i)) return
+    used.add(i)
+    let points = [...each.points]
+    for (let more = from(points[points.length - 1]); more; more = from(points[points.length - 1])) points.push(...more.slice(1))
+    for (let more = from(points[0]); more; more = from(points[0])) points = [...more.reverse(), ...points.slice(1)]
+    const closed = points.length > 3 && key(points[0]) === key(points[points.length - 1])
+    out.push({ points: closed ? points.slice(0, -1) : points, closed })
+  })
+  return out
+}
+
+/**
+ * What an item of the scene draws, a piece for each thing it holds: a group is taken apart, so
+ * that each thing goes on its own layer and a dimension in it is written as one; unless it is
+ * changed as a whole (a modifier, see-through), when what it draws is no longer any one thing's.
+ */
+function piecesOf(node: Node, prims: Primitive[], ctx: KindContext, keep: (p: Primitive) => boolean): { node: Node; prims: Primitive[] }[] {
+  if (node.type !== 'group' || (node.modifiers?.length ?? 0) > 0 || (node.opacity ?? 1) < 1 || ctx.depth > 32) return [{ node, prims }]
+  return childrenOf(ctx.doc, node.id)
+    .filter((child) => isVisible(ctx.doc, child))
+    .flatMap((child) => piecesOf(child, nodePrimitives(child, ctx).filter(keep), { ...ctx, depth: ctx.depth + 1 }, keep))
+}
+
 /**
  * Exports a page or component as an ASCII DXF of AutoCAD 2004 (AC1018), the exchange format every
- * CAD program reads. Geometry is written as lines, circles and text on layers named after the
- * drawing's layers, in millimetres, with Y turned to point up as CAD expects. Each layer has the
- * colour of the drawing's layer and the weight most of what it holds has; an entity of another
+ * CAD program reads, in entities a CAD program edits as it does its own: lines and polylines,
+ * circles and ellipses, text, hatches carrying their pattern, and dimensions, on layers named after
+ * the drawing's layers, in millimetres, with Y turned to point up as CAD expects. Each layer has
+ * the colour of the drawing's layer and the weight most of what it holds has; an entity of another
  * colour or weight says so (as AutoCAD's nearest colour index and as the colour itself), the
- * others are ByLayer. Fills and pictures are not carried over.
+ * others are ByLayer. Plain fills and pictures are not carried over.
  */
 export function toDXF(doc: Document, containerId: string, registry: Registry, options: { marks?: boolean; only?: string[] } = {}): string {
-  const entities: { type: string; layer: string; look: Look | null; codes: (string | number)[]; subclass: string; after?: (string | number)[] }[] = []
-  const entity = (type: string, layer: string, look: Look | null, subclass: string, codes: (string | number)[], after?: (string | number)[]) => entities.push({ type, layer, look, codes, subclass, after })
-  // DXF has nothing like a clip outline, so a line is cut down to the part inside every one of them.
-  const line = (layer: string, look: Look, a: Vec2, b: Vec2, clip: Vec2[][] = []) => {
+  const entities: Entity[] = []
+  // The pictures of the dimensions, each an anonymous block, and while one is written, its number.
+  const blocks: string[] = []
+  let owner = -1
+  const entity = (type: string, layer: string, look: Look | null, subclass: string, codes: (string | number)[], after?: (string | number)[]) => entities.push({ type, layer, look, codes, subclass, after, owner })
+  const point = (code: number, p: Vec2) => [code, n(p.x), code + 10, n(-p.y), code + 20, 0]
+
+  /** A run of points: a line between two, a polyline through more. */
+  const run = (layer: string, look: Look, points: Vec2[], closed: boolean) => {
+    if (points.length < 2) return
+    if (points.length === 2 && !closed) entity('LINE', layer, look, 'AcDbLine', [...point(10, points[0]), ...point(11, points[1])])
+    else entity('LWPOLYLINE', layer, look, 'AcDbPolyline', [90, points.length, 70, closed ? 1 : 0, ...points.flatMap((p) => [10, n(p.x), 20, n(-p.y)])])
+  }
+
+  /**
+   * A path as the runs of it that show, each edge cut by `cut` (DXF has nothing like a clip outline,
+   * nor knows walls are one mass): one polyline when nothing is cut, else one for each part left.
+   */
+  const runsOf = (points: Vec2[], closed: boolean, cut: (a: Vec2, b: Vec2) => [Vec2, Vec2][]): { points: Vec2[]; closed: boolean }[] => {
+    const near = (a: Vec2, b: Vec2) => dist(a, b) < 1e-6
+    const count = closed ? points.length : points.length - 1
+    const runs: Vec2[][] = []
+    let whole = true
+    for (let i = 0; i < count; i++) {
+      const a = points[i]
+      const b = points[(i + 1) % points.length]
+      const parts = cut(a, b).filter(([from, to]) => !near(from, to))
+      if (parts.length !== 1 || !near(parts[0][0], a) || !near(parts[0][1], b)) whole = false
+      for (const [from, to] of parts) {
+        const last = runs[runs.length - 1]
+        if (last && near(last[last.length - 1], from)) last.push(to)
+        else runs.push([from, to])
+      }
+    }
+    if (whole) return [{ points, closed }]
+    // A closed shape that shows from part way round to part way round again is one run through its first corner.
+    if (closed && runs.length > 1 && near(runs[runs.length - 1][runs[runs.length - 1].length - 1], runs[0][0])) runs[0] = [...runs.pop()!, ...runs[0].slice(1)]
+    return runs.map((each) => ({ points: each, closed: false }))
+  }
+  const clipped = (clip: Vec2[][] | undefined) => (a: Vec2, b: Vec2) => {
     let parts: [Vec2, Vec2][] = [[a, b]]
-    for (const outline of clip) parts = parts.flatMap(([from, to]) => segmentsInside(from, to, outline))
-    for (const [from, to] of parts) entity('LINE', layer, look, 'AcDbLine', [10, n(from.x), 20, n(-from.y), 30, 0, 11, n(to.x), 21, n(-to.y), 31, 0])
+    for (const outline of clip ?? []) parts = parts.flatMap(([from, to]) => segmentsInside(from, to, outline))
+    return parts
   }
 
   // Walls are drawn as polygons that touch or overlap, and read as one shape: the parts of an
@@ -95,46 +214,201 @@ export function toDXF(doc: Document, containerId: string, registry: Registry, op
   // Only what is given, when it is (what is selected).
   const all = buildScene(doc, containerId, registry)
   const scene = printedScene(options.only ? all.filter((item) => options.only!.includes(item.id)) : all, options.marks)
-  const { mass, of } = unionMass(scene.flatMap((item) => item.prims))
+  const ctx: KindContext = { doc, registry, depth: 0 }
+  const keep = (p: Primitive) => !p.endless && (!p.screen || !!options.marks)
+  const pieces = scene.flatMap((item) => piecesOf(item.node, item.prims, ctx, keep))
+  const { mass, of } = unionMass(pieces.flatMap((piece) => piece.prims))
   // The layers written, by their name in the DXF: the colour of the drawing's layer.
   const layers = new Map<string, Pick<Look, 'index' | 'rgb'>>([['0', { index: 7, rgb: null }]])
-
-  for (const item of scene) {
-    const own = item.node.layer ? doc.layers[item.node.layer] : undefined
+  const layerOf = (node: Node) => {
+    const own = node.layer ? doc.layers[node.layer] : undefined
     const layer = layerName(own?.name)
     if (!layers.has(layer)) layers.set(layer, own ? dxfColour(resolveColor(doc, own.color)) : { index: 7, rgb: null })
-    for (const prim of item.prims) {
+    return layer
+  }
+
+  // The hatches: the strokes of a pattern over one shape, written as one entity carrying the pattern.
+  const patternNames = new Map<PatternDefinition, string>()
+  const patternName = (definition: PatternDefinition) => {
+    if (!patternNames.has(definition)) {
+      const kind = SHIPPED.get(definition)
+      patternNames.set(definition, kind ? `OPENCALQUE_${kind.toUpperCase()}` : `OPENCALQUE_${patternNames.size + 1}`)
+    }
+    return patternNames.get(definition)!
+  }
+  const hatch = (layer: string, look: Look, laid: HatchLaid, outline: Vec2[], lines: PatternLines[]) => {
+    const turn = (laid.turn * Math.PI) / 180
+    const [c, s] = [Math.cos(turn), Math.sin(turn)]
+    const world = (u: number, v: number): Vec2 => ({ x: laid.origin.x + (u * c - v * s) * laid.step, y: laid.origin.y + (u * s + v * c) * laid.step })
+    const definitions = lines.flatMap((family) => {
+      const way = ((laid.turn + family.angle) * Math.PI) / 180
+      const [dc, ds] = [Math.cos(way), Math.sin(way)]
+      const base = world(family.origin?.[0] ?? 0, family.origin?.[1] ?? 0)
+      // From one line to the next, as the drawing has it: across, and along where dashes start.
+      const shift = family.shift ?? 0
+      const next = { x: (-ds * family.gap + dc * shift) * laid.step, y: (dc * family.gap + ds * shift) * laid.step }
+      const dashes = (family.dashes ?? []).map((length) => length * laid.step)
+      return [53, fine(degrees(-(laid.turn + family.angle))), 43, fine(base.x), 44, fine(-base.y), 45, fine(next.x), 46, fine(-next.y), 79, dashes.length, ...dashes.flatMap((length) => [49, fine(length)])]
+    })
+    entity('HATCH', layer, look, 'AcDbHatch', [
+      ...[10, 0, 20, 0, 30, 0, 210, 0, 220, 0, 230, 1],
+      ...[2, patternName(laid.definition), 70, 0, 71, 0, 91, 1],
+      ...[92, 3, 72, 0, 73, 1, 93, outline.length, ...outline.flatMap((p) => [10, n(p.x), 20, n(-p.y)]), 97, 0],
+      ...[75, 0, 76, 2, 52, fine(degrees(-laid.turn)), 41, fine(laid.step / laid.definition.spacing), 77, 0, 78, lines.length, ...definitions, 98, 0],
+    ])
+  }
+  /** What makes the strokes of one hatch one: what they were laid from, and the shape they are cut to. */
+  const hatchKey = (prim: PathPrim): string | null => {
+    const laid = prim.hatch
+    const outline = prim.clip?.[prim.clip.length - 1]
+    if (!laid || !outline) return null
+    return [patternName(laid.definition), fine(laid.step), fine(laid.turn), n(laid.origin.x), n(laid.origin.y), prim.clip!.length, ...outline.flatMap((p) => [n(p.x), n(p.y)])].join(' ')
+  }
+
+  // The outline of the walls, by layer and look: where its first run would go, and its runs.
+  const outlines = new Map<string, { layer: string; look: Look; at: number; runs: { points: Vec2[]; closed: boolean }[] }>()
+
+  /** Everything a piece draws, on its layer. */
+  const write = (layer: string, prims: Primitive[]) => {
+    // The strokes of each hatch, by what makes them one: written as a hatch where the first of them comes.
+    const written = new Set<string>()
+    for (const prim of prims) {
       const look = { ...dxfColour(prim.stroke), weight: dxfWeight(prim.strokeWidth ?? 1) }
       if (prim.kind === 'path') {
-        if (prim.stroke === 'none') continue
-        const count = prim.closed ? prim.points.length : prim.points.length - 1
-        for (let i = 0; i < count; i++) {
-          const a = prim.points[i]
-          const b = prim.points[(i + 1) % prim.points.length]
-          if (prim.union) for (const [from, to] of outsideMass(mass, a, b, of.get(prim))) line(layer, look, from, to, prim.clip)
-          else line(layer, look, a, b, prim.clip)
+        const key = prim.hatch && prim.texture ? hatchKey(prim) : null
+        if (key !== null && written.has(key)) continue
+        // Cut to its shape alone, a pattern is a hatch of that shape; cut by more (a crop), it stays strokes.
+        const lines = key !== null && prim.clip!.length === 1 ? patternAsLines(prim.hatch!.definition) : null
+        if (key !== null && lines && lines.length > 0) {
+          written.add(key)
+          hatch(layer, look, prim.hatch!, prim.clip![0], lines)
+          continue
         }
+        // A filled arrow of a dimension, filled as CAD programs fill their own.
+        if (owner >= 0 && prim.closed && prim.fill && prim.fill !== 'none' && (prim.points.length === 3 || prim.points.length === 4) && !prim.clip?.length) {
+          const [a, b, c, d] = prim.points
+          entity('SOLID', layer, look, 'AcDbTrace', [...point(10, a), ...point(11, b), ...point(12, d ?? c), ...point(13, c)])
+          continue
+        }
+        if (prim.stroke === 'none') continue
+        if (prim.union) {
+          // The outline of walls is joined up across them at the end, as one shape.
+          const cut = (a: Vec2, b: Vec2) => outsideMass(mass, a, b, of.get(prim)).flatMap(([from, to]) => clipped(prim.clip)(from, to))
+          const key = `${layer}\n${look.index} ${look.rgb} ${look.weight}`
+          const outline = outlines.get(key) ?? { layer, look, at: entities.length, runs: [] }
+          outlines.set(key, outline)
+          for (const each of runsOf(prim.points, !!prim.closed, cut)) outline.runs.push(each)
+          continue
+        }
+        for (const each of runsOf(prim.points, !!prim.closed, clipped(prim.clip))) run(layer, look, each.points, each.closed)
       } else if (prim.kind === 'ellipse') {
-        if (Math.abs(prim.rx - prim.ry) < 1e-6 && !prim.clip?.length) entity('CIRCLE', layer, look, 'AcDbCircle', [10, n(prim.cx), 20, n(-prim.cy), 30, 0, 40, n(prim.rx)])
-        else {
-          // Written as segments, as it may be cut by a clip outline.
+        if (prim.stroke === 'none') continue
+        if (!prim.clip?.length && Math.abs(prim.rx - prim.ry) < 1e-6) entity('CIRCLE', layer, look, 'AcDbCircle', [...point(10, { x: prim.cx, y: prim.cy }), 40, n(prim.rx)])
+        else if (!prim.clip?.length) {
+          // Its major axis, from its centre; the minor one is a part of it.
+          const turned = prim.rotation ?? 0
+          const major = prim.rx >= prim.ry ? rotate({ x: prim.rx, y: 0 }, turned) : rotate({ x: 0, y: prim.ry }, turned)
+          entity('ELLIPSE', layer, look, 'AcDbEllipse', [...point(10, { x: prim.cx, y: prim.cy }), ...point(11, major), 210, 0, 220, 0, 230, 1, 40, fine(Math.min(prim.rx, prim.ry) / Math.max(prim.rx, prim.ry)), 41, 0, 42, fine(2 * Math.PI)])
+        } else {
+          // Cut by a clip outline, it is the polylines left of the line round it.
           const ring = arcPoints({ x: 0, y: 0 }, 1, 0, 360, 72).map((p) => {
             const r = ((prim.rotation ?? 0) * Math.PI) / 180
             const x = p.x * prim.rx
             const y = p.y * prim.ry
             return { x: prim.cx + x * Math.cos(r) - y * Math.sin(r), y: prim.cy + x * Math.sin(r) + y * Math.cos(r) }
           })
-          for (let i = 0; i < ring.length - 1; i++) line(layer, look, ring[i], ring[i + 1], prim.clip)
+          for (const each of runsOf(ring.slice(0, -1), true, clipped(prim.clip))) run(layer, look, each.points, each.closed)
         }
       } else if (prim.kind === 'text') {
         // A text is kept whole or left out, by where it starts. Its weight means nothing.
         if (prim.clip?.some((outline) => !pointInPolygon(prim, outline))) continue
-        const codes: (string | number)[] = [10, n(prim.x), 20, n(-prim.y), 30, 0, 40, n(prim.size * DXF_CAP), 1, dxfText(prim.text), 50, n(-(prim.rotation ?? 0))]
+        const codes: (string | number)[] = [...point(10, prim), 40, n(prim.size * DXF_CAP), 1, dxfText(prim.text), 50, n(-(prim.rotation ?? 0))]
         // Centred text needs its alignment point repeated in the second point.
-        if (prim.align === 'center' || prim.align === 'right') codes.push(72, prim.align === 'center' ? 1 : 2, 11, n(prim.x), 21, n(-prim.y), 31, 0)
+        if (prim.align === 'center' || prim.align === 'right') codes.push(72, prim.align === 'center' ? 1 : 2, ...point(11, prim))
         entity('TEXT', layer, { ...dxfColour(prim.stroke), weight: -1 }, 'AcDbText', codes, [100, 'AcDbText'])
       }
     }
+  }
+
+  // The dimension styles written, by name: what each sets, and the key that tells two apart.
+  const dimensionStyles = new Map<string, { key: string; values: (string | number)[] }>()
+  const dimensionStyle = (node: AnyDimension): string => {
+    const styled = styledDimension(doc, node as NodeOf<'dimension'>) as AnyDimension
+    const size = styled.size ?? DIMENSION_TEXT_SIZE
+    const markerSize = styled.markerSize ?? DIMENSION_MARKER_SIZE
+    const marker = styled.startMarker ?? (node.type === 'dimension' ? 'tick' : 'arrow')
+    const unit = styled.unit ?? 'mm'
+    const factor = { mm: 1, cm: 10, m: 1000, in: 25.4, ft: 304.8, 'ft-in': 25.4, din: 1 }[unit]
+    const decimals = unit === 'ft-in' ? Math.round(Math.log2(styled.fraction ?? 16)) : unit === 'din' ? 0 : (styled.decimals ?? { mm: 0, cm: 1, m: 2, in: 1, ft: 2 }[unit])
+    const decimal = styled.decimal ?? doc.settings?.decimal ?? '.'
+    const horizontal = styled.textRotation === 'horizontal' ? 1 : 0
+    const values: (string | number)[] = [
+      ...[3, styled.showUnit && unit !== 'ft-in' && unit !== 'din' ? `<> ${unit}` : '', 40, 1],
+      ...[41, n(marker === 'none' ? 0 : markerSize), 42, n(styled.extensionGap ?? 0), 44, n(size * 0.4)],
+      ...[73, horizontal, 74, horizontal, 77, { above: 1, center: 0, below: 4 }[styled.textPosition ?? 'above'], 78, unit === 'ft-in' ? 3 : 0],
+      ...[140, n(size * DXF_CAP), 142, n(marker === 'tick' ? markerSize / 2 : 0), 144, fine(1 / factor), 147, n(size * 0.3)],
+      ...[179, node.type === 'angleDimension' ? (styled.decimals ?? 0) : 0, 271, decimals, 277, unit === 'ft-in' ? 4 : 2, 278, decimal === ',' ? 44 : 46],
+    ]
+    const key = values.join(' ')
+    const named = styled.dimensionStyle === undefined ? undefined : doc.dimensionStyles?.[styled.dimensionStyle]?.name
+    const base = tableName(named, 'OpenCalque')
+    for (let i = 1; ; i++) {
+      const name = i === 1 ? base : `${base} ${i}`
+      const known = dimensionStyles.get(name)
+      if (known?.key === key) return name
+      if (!known && name !== 'Standard') {
+        dimensionStyles.set(name, { key, values })
+        return name
+      }
+    }
+  }
+
+  /**
+   * A dimension as CAD programs have one: what it measures, where its line and its text are, its
+   * style, and its picture as drawn here (a block), which they show until it is edited and then
+   * draw again from what it measures. A text given in place of the length, or a length written as
+   * the DXF cannot (DIN 1356), is written as it is; else the value is the program's own, and
+   * follows the dimension as it changes.
+   */
+  const dimension = (node: AnyDimension, layer: string, prims: Primitive[]) => {
+    const styled = styledDimension(doc, node as NodeOf<'dimension'>) as AnyDimension
+    const texts = prims.filter((p): p is TextPrim => p.kind === 'text')
+    const drawn = prims.find((p) => p.kind !== 'text') ?? texts[0]
+    if (!drawn) return
+    const block = `*D${blocks.length + 1}`
+    blocks.push(block)
+    owner = blocks.length - 1
+    write(layer, prims)
+    owner = -1
+    const label = texts[0]
+    const middle = label ? add(label, scale(rotate({ x: 0, y: -1 }, label.rotation ?? 0), (label.size * DXF_CAP) / 2)) : { x: 0, y: 0 }
+    const fixed = !!styled.text || (node.type !== 'angleDimension' && styled.unit === 'din')
+    const said = (fixed && label ? dxfText(label.text) : '<>') + (texts[1] ? `\\X${dxfText(texts[1].text)}` : '')
+    const look = { ...dxfColour(drawn.stroke), weight: dxfWeight(drawn.strokeWidth ?? 1) }
+    const head = (type: number, at: Vec2, measured: number | null) => [2, block, ...point(10, at), ...point(11, middle), 70, type | 32, 71, 5, ...(measured === null ? [] : [42, fine(measured)]), 1, said === '<>' ? '' : said, 3, dimensionStyle(node)]
+    if (node.type === 'dimension') {
+      const across = scale(perp(norm(sub(node.b, node.a))), node.offset)
+      entity('DIMENSION', layer, look, 'AcDbDimension', head(1, add(node.b, across), dist(node.a, node.b)), [100, 'AcDbAlignedDimension', ...point(13, node.a), ...point(14, node.b)])
+    } else if (node.type === 'radialDimension') {
+      const { radius, end } = radialGeometry(styled as NodeOf<'radialDimension'>)
+      entity('DIMENSION', layer, look, 'AcDbDimension', head(4, node.centre, radius), [100, 'AcDbRadialDimension', ...point(15, node.at), 40, n(dist(end, node.at))])
+    } else {
+      // Clockwise on the screen from a to b is anticlockwise from b to a once Y points up, as CAD measures.
+      entity('DIMENSION', layer, look, 'AcDbDimension', head(5, angleArcMiddle(node), null), [100, 'AcDb3PointAngularDimension', ...point(13, node.b), ...point(14, node.a), ...point(15, node.centre)])
+    }
+  }
+
+  for (const piece of pieces) {
+    const layer = layerOf(piece.node)
+    if (DIMENSIONS.has(piece.node.type) && piece.prims.length > 0) dimension(piece.node as AnyDimension, layer, piece.prims)
+    else write(layer, piece.prims)
+  }
+
+  // The outline of the walls, each run joined to those it meets end to end, put where the first was.
+  for (const { layer, look, at, runs } of [...outlines.values()].reverse()) {
+    const before = entities.length
+    for (const each of joinedRuns(runs)) run(layer, look, each.points, each.closed)
+    entities.splice(at, 0, ...entities.splice(before))
   }
 
   // Each layer's weight is the one most of its lines have; theirs is then ByLayer, as is the colour of those of the layer's colour.
@@ -151,16 +425,19 @@ export function toDXF(doc: Document, containerId: string, registry: Registry, op
   let next = 0x10
   const handle = () => (next++).toString(16).toUpperCase()
   const body: (string | number)[] = []
-  const table = (name: string, records: (owner: string) => (string | number)[][], extra: (string | number)[] = []) => {
+  const table = (name: string, records: (owner: string) => (string | number)[][], extra: (handles: string[]) => (string | number)[] = () => []) => {
     const own = handle()
     const written = records(own)
-    body.push(0, 'TABLE', 2, name, 5, own, 330, 0, 100, 'AcDbSymbolTable', 70, written.length, ...extra)
+    body.push(0, 'TABLE', 2, name, 5, own, 330, 0, 100, 'AcDbSymbolTable', 70, written.length, ...extra(written.map((record) => String(record[3]))))
     for (const record of written) body.push(...record)
     body.push(0, 'ENDTAB')
   }
   const record = (type: string, owner: string, subclass: string, codes: (string | number)[], key = 5) => [0, type, key, handle(), 330, owner, 100, 'AcDbSymbolTableRecord', 100, subclass, ...codes]
   const model = handle()
   const paper = handle()
+  const owners = blocks.map(() => handle())
+  const ownerOf = (index: number) => (index < 0 ? model : owners[index])
+  let standard = ''
 
   body.push(0, 'SECTION', 2, 'CLASSES', 0, 'ENDSEC', 0, 'SECTION', 2, 'TABLES')
   table('VPORT', () => [])
@@ -172,31 +449,48 @@ export function toDXF(doc: Document, containerId: string, registry: Registry, op
   table('LAYER', (owner) =>
     [...layers].map(([name, { index, rgb }]) => record('LAYER', owner, 'AcDbLayerTableRecord', [2, name, 70, 0, 62, index, ...(rgb === null ? [] : [420, rgb]), 6, 'Continuous', 370, weightOf(name)])),
   )
-  table('STYLE', (owner) => [record('STYLE', owner, 'AcDbTextStyleTableRecord', [2, 'Standard', 70, 0, 40, 0, 41, 1, 50, 0, 71, 0, 42, 1, 3, 'txt', 4, ''])])
+  table('STYLE', (owner) => {
+    const one = record('STYLE', owner, 'AcDbTextStyleTableRecord', [2, 'Standard', 70, 0, 40, 0, 41, 1, 50, 0, 71, 0, 42, 1, 3, 'txt', 4, ''])
+    standard = String(one[3])
+    return [one]
+  })
   table('VIEW', () => [])
   table('UCS', () => [])
   table('APPID', (owner) => [record('APPID', owner, 'AcDbRegAppTableRecord', [2, 'ACAD', 70, 0])])
-  table('DIMSTYLE', (owner) => [record('DIMSTYLE', owner, 'AcDbDimStyleTableRecord', [2, 'Standard', 70, 0], 105)], [100, 'AcDbDimStyleTable', 71, 1])
+  table(
+    'DIMSTYLE',
+    (owner) => [
+      record('DIMSTYLE', owner, 'AcDbDimStyleTableRecord', [2, 'Standard', 70, 0, 340, standard], 105),
+      ...[...dimensionStyles].map(([name, { values }]) => record('DIMSTYLE', owner, 'AcDbDimStyleTableRecord', [2, name, 70, 0, ...values, 340, standard], 105)),
+    ],
+    (handles) => [100, 'AcDbDimStyleTable', 71, handles.length, ...handles.flatMap((one) => [340, one])],
+  )
   // The block records' own handles were taken first, for the entities to name their owner.
   const blockRecords = handle()
-  body.push(0, 'TABLE', 2, 'BLOCK_RECORD', 5, blockRecords, 330, 0, 100, 'AcDbSymbolTable', 70, 2)
-  for (const [own, name] of [[model, '*Model_Space'], [paper, '*Paper_Space']]) body.push(0, 'BLOCK_RECORD', 5, own, 330, blockRecords, 100, 'AcDbSymbolTableRecord', 100, 'AcDbBlockTableRecord', 2, name, 70, 0, 280, 1, 281, 0)
+  const named: [string, string][] = [[model, '*Model_Space'], [paper, '*Paper_Space'], ...blocks.map((name, i): [string, string] => [owners[i], name])]
+  body.push(0, 'TABLE', 2, 'BLOCK_RECORD', 5, blockRecords, 330, 0, 100, 'AcDbSymbolTable', 70, named.length)
+  for (const [own, name] of named) body.push(0, 'BLOCK_RECORD', 5, own, 330, blockRecords, 100, 'AcDbSymbolTableRecord', 100, 'AcDbBlockTableRecord', 2, name, 70, 0, 280, 1, 281, 0)
   body.push(0, 'ENDTAB', 0, 'ENDSEC', 0, 'SECTION', 2, 'BLOCKS')
-  for (const [own, name] of [[model, '*Model_Space'], [paper, '*Paper_Space']]) {
-    body.push(0, 'BLOCK', 5, handle(), 330, own, 100, 'AcDbEntity', 8, 0, 100, 'AcDbBlockBegin', 2, name, 70, 0, 10, 0, 20, 0, 30, 0, 3, name, 1, '')
-    body.push(0, 'ENDBLK', 5, handle(), 330, own, 100, 'AcDbEntity', 8, 0, 100, 'AcDbBlockEnd')
-  }
-  body.push(0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES')
-  for (const { type, layer, look, subclass, codes, after } of entities) {
+
+  const writeEntity = ({ type, layer, look, subclass, codes, after, owner }: Entity) => {
     const shown = layers.get(layer)!
     const ownColour = look && (look.index !== shown.index || look.rgb !== shown.rgb)
     const ownWeight = look && look.weight >= 0 && look.weight !== weightOf(layer)
-    body.push(0, type, 5, handle(), 330, model, 100, 'AcDbEntity', 8, layer)
+    body.push(0, type, 5, handle(), 330, ownerOf(owner), 100, 'AcDbEntity', 8, layer)
     if (ownColour) body.push(62, look.index)
     if (ownWeight) body.push(370, look.weight)
     if (ownColour && look.rgb !== null) body.push(420, look.rgb)
     body.push(100, subclass, ...codes, ...(after ?? []))
   }
+  named.forEach(([own, name], i) => {
+    // An anonymous block (a dimension's picture) says so.
+    const flags = i < 2 ? 0 : 1
+    body.push(0, 'BLOCK', 5, handle(), 330, own, 100, 'AcDbEntity', 8, 0, 100, 'AcDbBlockBegin', 2, name, 70, flags, 10, 0, 20, 0, 30, 0, 3, name, 1, '')
+    if (i >= 2) for (const one of entities) if (one.owner === i - 2) writeEntity(one)
+    body.push(0, 'ENDBLK', 5, handle(), 330, own, 100, 'AcDbEntity', 8, 0, 100, 'AcDbBlockEnd')
+  })
+  body.push(0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES')
+  for (const one of entities) if (one.owner < 0) writeEntity(one)
   const root = handle()
   const groups = handle()
   body.push(0, 'ENDSEC', 0, 'SECTION', 2, 'OBJECTS')

@@ -422,3 +422,90 @@ export function hatchStrokes(shape: Vec2[], definition: PatternDefinition, param
   }
   return strokes
 }
+
+/**
+ * How far the ends of a stroke of a tile may move as it is turned about its middle to lie along its
+ * lattice, in units of the pattern: half a millimetre at the usual spacing of the stones, which
+ * nobody sees on paper.
+ */
+const LATTICE_SLACK = 0.003
+/** The longest step along the lattice tried for a stroke, in tiles each way. */
+const LATTICE_REACH = 24
+
+const asLines = new WeakMap<PatternDefinition, PatternLines[] | null>()
+
+/**
+ * A pattern as families of lines alone, as a .pat file and a DXF hatch describe one: its lines as
+ * they are, and each stroke of its tile as a dashed line along the lattice, one dash a tile, which
+ * draws the stroke again in every tile. A stroke that runs along no direction of the lattice (the
+ * stones and grains, scattered at any angle) is turned about its middle onto a near one, its ends
+ * moved no further than `LATTICE_SLACK`; null when one would have to be moved further, or the
+ * tiles have no area.
+ */
+export function patternAsLines(definition: PatternDefinition): PatternLines[] | null {
+  const known = asLines.get(definition)
+  if (known !== undefined) return known
+  const lines = findLines(definition)
+  asLines.set(definition, lines)
+  return lines
+}
+
+const gcd = (a: number, b: number): number => (b === 0 ? Math.abs(a) : gcd(b, a % b))
+
+function findLines(definition: PatternDefinition): PatternLines[] | null {
+  const lines: PatternLines[] = (definition.lines ?? []).filter((family) => family.gap > 0)
+  const tile = definition.tile
+  if (!tile) return lines
+  const [ux, uy, vx, vy] = [tile.u[0], tile.u[1], tile.v[0], tile.v[1]]
+  const det = ux * vy - uy * vx
+  if (!(Math.abs(det) > 1e-9)) return null
+  const steps: { i: number; j: number; x: number; y: number; length: number }[] = []
+  for (let i = -LATTICE_REACH; i <= LATTICE_REACH; i++) {
+    for (let j = -LATTICE_REACH; j <= LATTICE_REACH; j++) {
+      if ((i === 0 && j === 0) || gcd(i, j) !== 1) continue
+      const [x, y] = [i * ux + j * vx, i * uy + j * vy]
+      steps.push({ i, j, x, y, length: Math.hypot(x, y) })
+    }
+  }
+  steps.sort((a, b) => a.length - b.length)
+  for (const stroke of tile.strokes) {
+    for (let k = 2; k + 1 < stroke.length; k += 2) {
+      const [px, py, qx, qy] = [stroke[k - 2], stroke[k - 1], stroke[k], stroke[k + 1]]
+      const long = Math.hypot(qx - px, qy - py)
+      if (long < 1e-9) continue
+      // The shortest step of the lattice along the stroke, else the shortest near enough to it.
+      const off = (step: (typeof steps)[number]) => {
+        const dot = (step.x * (qx - px) + step.y * (qy - py)) / (step.length * long)
+        return dot <= 0 ? Infinity : Math.abs(Math.atan2(Math.abs(step.x * (qy - py) - step.y * (qx - px)) / (step.length * long), dot))
+      }
+      const step = steps.find((each) => off(each) < 1e-9) ?? steps.find((each) => (off(each) * long) / 2 <= LATTICE_SLACK)
+      if (!step) return null
+      // The next line of the family is one more step of the lattice across: (k, l) with i l - j k = 1.
+      const [, a, b] = euclid(step.i, step.j)
+      let [mx, my] = [-b * ux + a * vx, -b * uy + a * vy]
+      const [dx, dy] = [step.x / step.length, step.y / step.length]
+      let gap = -dy * mx + dx * my
+      if (gap < 0) [mx, my, gap] = [-mx, -my, -gap]
+      const along = dx * mx + dy * my
+      const shift = along - Math.floor(along / step.length) * step.length
+      const drawn = Math.min(long, step.length)
+      // Turned about its middle, it starts half its length back from there.
+      const [cx, cy] = [(px + qx) / 2, (py + qy) / 2]
+      lines.push({
+        angle: (Math.atan2(dy, dx) * 180) / Math.PI,
+        origin: [cx - (dx * long) / 2, cy - (dy * long) / 2],
+        gap,
+        ...(shift > 1e-9 && step.length - shift > 1e-9 ? { shift } : {}),
+        ...(drawn < step.length - 1e-9 ? { dashes: [drawn, -(step.length - drawn)] } : {}),
+      })
+    }
+  }
+  return lines
+}
+
+/** [g, x, y] with a x + b y = g, the greatest common divisor of a and b. */
+function euclid(a: number, b: number): [number, number, number] {
+  if (b === 0) return a < 0 ? [-a, -1, 0] : [a, 1, 0]
+  const [g, x, y] = euclid(b, a % b)
+  return [g, y, x - Math.trunc(a / b) * y]
+}

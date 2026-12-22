@@ -14,5 +14,19 @@ export function dxfEntities(dxf: string): { type: string; value: (code: number) 
   return out
 }
 
-/** The lines of a DXF, each as [x1, y1, x2, y2]. */
-export const dxfLines = (dxf: string): number[][] => dxfEntities(dxf).filter((entity) => entity.type === 'LINE').map((entity) => [10, 20, 11, 21].map((code) => Number(entity.value(code))))
+/** The points of a polyline of a DXF, in order. */
+export const polylinePoints = (entity: ReturnType<typeof dxfEntities>[number]): number[][] => {
+  const xs = entity.codes.filter(([code]) => code === 10).map(([, value]) => Number(value))
+  const ys = entity.codes.filter(([code]) => code === 20).map(([, value]) => Number(value))
+  return xs.map((x, i) => [x, ys[i]])
+}
+
+/** The straight lines a DXF draws in model space, each as [x1, y1, x2, y2]: its lines, and each stretch of its polylines. */
+export const dxfLines = (dxf: string): number[][] =>
+  dxfEntities(dxf).flatMap((entity) => {
+    if (entity.type === 'LINE') return [[10, 20, 11, 21].map((code) => Number(entity.value(code)))]
+    if (entity.type !== 'LWPOLYLINE') return []
+    const points = polylinePoints(entity)
+    const closed = (Number(entity.value(70)) & 1) === 1
+    return points.slice(0, closed ? undefined : -1).map((p, i) => [...p, ...points[(i + 1) % points.length]])
+  })

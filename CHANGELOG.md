@@ -15,6 +15,8 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - A roof placed from the Window button's list or the object library fits itself over the building under the pointer, its walls lit before the click; elsewhere, or with Alt, it is placed as it is. Once placed, it is selected and the tool goes back to the pointer, as after a roof opening.
 - On a computer without a graphics card (a virtual machine, a remote desktop), the 3D keeps up: it is drawn at the size it is shown rather than twice as large.
 - A value dragged with Alt while the 3D is shown (a door's angle, the opacity of the levels seen through) follows the pointer more closely: the 3D is drawn at the size shown until it is let go, then sharpened.
+- A DXF export stays editable in a CAD program: lines and curves are polylines (the outline of the walls one closed polyline round them), patterns are hatches that carry their pattern, and dimensions are dimensions, in a dimension style named after the drawing's, whose value follows when they are stretched there. Each object of a group goes on its own layer, and layer names keep their spaces. A DXF made before is written differently, much smaller where walls or floors are hatched.
+- Dimensions read from a DXF take the look of their dimension style (ticks, text size, unit), not only what each dimension changes of it.
 
 ### Fixed
 - Roofs in 3D no longer show stray lines across their eaves and gable edges.

@@ -678,7 +678,7 @@ export const ja: Record<string, string> = {
   "Lines, circles and text for other CAD programs": "他の CAD ソフト用の線、円、文字",
   "Export": "書き出し",
   "Sheets": "用紙",
-  "Colours and line weights are carried over to the DXF, by layer where they are the layer's; fills and pictures are not.": "色と線の太さは DXF に書き出され、レイヤーと同じものは ByLayer になります。塗りと画像は書き出されません。",
+  "Lines, hatches and dimensions stay editable in CAD programs, on the drawing's layers, with their colours and line weights; plain fills and pictures are not carried over.": "線、ハッチング、寸法は CAD ソフトで編集できるまま、図面のレイヤー上に、色と線の太さとともに書き出されます。単色の塗りつぶしと画像は書き出されません。",
   "Export…": "書き出し…",
   "Import…": "読み込み…",
   "{file} has no components to import. To work on that drawing, open it instead (File → Open).": "{file} には読み込めるコンポーネントがありません。その図面を編集するには、開いてください（ファイル → 開く）。",

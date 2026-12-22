@@ -678,7 +678,7 @@ export const zh: Record<string, string> = {
   "Lines, circles and text for other CAD programs": "供其他 CAD 软件使用的直线、圆和文字",
   "Export": "导出",
   "Sheets": "图纸",
-  "Colours and line weights are carried over to the DXF, by layer where they are the layer's; fills and pictures are not.": "颜色和线宽会导出到 DXF，与图层相同者设为随层；填充和图片不会导出。",
+  "Lines, hatches and dimensions stay editable in CAD programs, on the drawing's layers, with their colours and line weights; plain fills and pictures are not carried over.": "线条、填充图案和尺寸标注在 CAD 软件中仍可编辑，位于图纸的图层上，保留其颜色和线宽；纯色填充和图片不会导出。",
   "Export…": "导出…",
   "Import…": "导入…",
   "{file} has no components to import. To work on that drawing, open it instead (File → Open).": "{file} 中没有可导入的组件。如需编辑该图纸，请直接打开它（文件 → 打开）。",

@@ -678,7 +678,7 @@ export const de: Record<string, string> = {
   "Lines, circles and text for other CAD programs": "Linien, Kreise und Text für andere CAD-Programme",
   "Export": "Exportieren",
   "Sheets": "Blätter",
-  "Colours and line weights are carried over to the DXF, by layer where they are the layer's; fills and pictures are not.": "Farben und Strichstärken werden in die DXF übernommen, nach Layer, wo sie die des Layers sind; Füllungen und Bilder nicht.",
+  "Lines, hatches and dimensions stay editable in CAD programs, on the drawing's layers, with their colours and line weights; plain fills and pictures are not carried over.": "Linien, Schraffuren und Bemaßungen bleiben in CAD-Programmen bearbeitbar, auf den Layern der Zeichnung, mit ihren Farben und Strichstärken; einfarbige Füllungen und Bilder werden nicht übernommen.",
   "Export…": "Exportieren…",
   "Import…": "Importieren…",
   "{file} has no components to import. To work on that drawing, open it instead (File → Open).": "{file} enthält keine Komponenten zum Importieren. Um an dieser Zeichnung zu arbeiten, öffnen Sie sie (Datei → Öffnen).",

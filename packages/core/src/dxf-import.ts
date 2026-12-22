@@ -329,6 +329,7 @@ export function dxfOps(doc: Document, parent: string, text: string, options: Dxf
   const layerRows = tables.filter((row) => row.type === 'LAYER')
   const layerRow = new Map(layerRows.map((row) => [first(row, 2) ?? '', row]))
   const layerOfHandle = new Map(layerRows.map((row) => [first(row, 5) ?? '', first(row, 2) ?? '']))
+  const dimensionStyles = new Map(tables.filter((row) => row.type === 'DIMSTYLE').map((row) => [(first(row, 2) ?? '').toUpperCase(), row]))
   const dashes = new Map(tables.filter((row) => row.type === 'LTYPE').map((row) => [(first(row, 2) ?? '').toUpperCase(), (row.codes.get(49) ?? []).map((length) => Math.abs(parseFloat(length)))]))
   const styles = new Map(
     tables
@@ -679,19 +680,31 @@ export function dxfOps(doc: Document, parent: string, text: string, options: Dxf
     const own = new Map<number, string>()
     const start = entity.pairs.findIndex(([code, value]) => code === 1000 && value === 'DSTYLE')
     for (let i = start + 2; start !== -1 && i + 1 < entity.pairs.length && entity.pairs[i][0] === 1070; i += 2) own.set(parseInt(entity.pairs[i][1], 10), entity.pairs[i + 1][1])
-    const setting = (code: number) => (own.has(code) ? parseFloat(own.get(code)!) : undefined)
-    const grow = growth(ctx.m)
-    const suffix = (own.get(3) ?? '').replace('<>', '').trim()
+    // What it does not change is its dimension style's.
+    const style = dimensionStyles.get((first(entity, 3) ?? 'STANDARD').toUpperCase())
+    const given = (code: number) => own.get(code) ?? (style && first(style, code))
+    const setting = (code: number) => (given(code) !== undefined ? parseFloat(given(code)!) : undefined)
+    // Sizes are multiplied by its scale (none in the model's own units, 0).
+    const grow = growth(ctx.m) * (setting(40) || 1)
+    const suffix = (given(3) ?? '').replace('<>', '').trim()
     const written = (first(entity, 1) ?? '').trim()
-    const value = ['mm', 'cm', 'm', 'in', 'ft'].includes(suffix) ? { unit: suffix, showUnit: true, decimals: Math.max(0, Math.min(6, setting(271) ?? 0)) } : written && written !== '<>' ? { text: plain(written) } : {}
+    // The unit its lengths are shown in, by how much they are multiplied (as OpenCalque writes them).
+    const scaled = setting(277) === 4 ? undefined : Object.entries({ mm: 1, cm: 0.1, m: 0.001, in: 1 / 25.4, ft: 1 / 304.8 }).find(([, factor]) => Math.abs((setting(144) ?? 1) - factor) < factor * 1e-4)?.[0]
+    const unit = ['mm', 'cm', 'm', 'in', 'ft'].includes(suffix) ? suffix : scaled !== 'mm' ? scaled : undefined
+    const decimals = setting(271) === undefined ? {} : { decimals: Math.max(0, Math.min(6, setting(271)!)) }
+    const value = written && written !== '<>' ? { text: plain(written) } : unit ? { unit, ...(suffix === unit ? { showUnit: true } : {}), ...decimals } : {}
+    // Oblique strokes in place of arrows, of a length each way.
+    const tick = (setting(142) ?? 0) > 0
+    const marker = tick ? 'tick' : setting(41) === 0 ? 'none' : 'arrow'
+    const markerSize = tick ? 2 * setting(142)! : setting(41)
     const node = {
       type: 'dimension',
       a,
       b,
       offset: round(off.x * side.x + off.y * side.y),
-      startMarker: 'arrow',
-      endMarker: 'arrow',
-      ...(setting(41) ? { markerSize: round(setting(41)! * grow) } : {}),
+      startMarker: marker,
+      endMarker: marker,
+      ...(markerSize ? { markerSize: round(markerSize * grow) } : {}),
       ...(setting(140) ? { size: round((setting(140)! * grow) / DXF_CAP) } : {}),
       ...(setting(77) === 0 && !(number(entity, 70) & 128) ? { textPosition: 'center' } : {}),
       ...value,

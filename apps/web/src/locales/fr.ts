@@ -678,7 +678,7 @@ export const fr: Record<string, string> = {
   "Lines, circles and text for other CAD programs": "Lignes, cercles et texte pour d’autres logiciels de CAO",
   "Export": "Exporter",
   "Sheets": "Feuilles",
-  "Colours and line weights are carried over to the DXF, by layer where they are the layer's; fills and pictures are not.": "Les couleurs et les épaisseurs de trait passent dans le DXF, par calque quand ce sont celles du calque ; les remplissages et les images, non.",
+  "Lines, hatches and dimensions stay editable in CAD programs, on the drawing's layers, with their colours and line weights; plain fills and pictures are not carried over.": "Les lignes, les hachures et les cotes restent modifiables dans les logiciels de CAO, sur les calques du dessin, avec leurs couleurs et leurs épaisseurs de trait ; les remplissages unis et les images ne passent pas.",
   "Export…": "Exporter…",
   "Import…": "Importer…",
   "{file} has no components to import. To work on that drawing, open it instead (File → Open).": "{file} ne contient aucun composant à importer. Pour travailler sur ce dessin, ouvrez-le (Fichier → Ouvrir).",

@@ -678,7 +678,7 @@ export const ko: Record<string, string> = {
   "Lines, circles and text for other CAD programs": "다른 CAD 프로그램용 선, 원, 텍스트",
   "Export": "내보내기",
   "Sheets": "용지",
-  "Colours and line weights are carried over to the DXF, by layer where they are the layer's; fills and pictures are not.": "색과 선 두께는 DXF로 옮겨지며, 레이어와 같은 것은 레이어별(ByLayer)로 지정됩니다. 채우기와 그림은 옮겨지지 않습니다.",
+  "Lines, hatches and dimensions stay editable in CAD programs, on the drawing's layers, with their colours and line weights; plain fills and pictures are not carried over.": "선, 해치, 치수는 도면의 레이어에 색과 선 두께를 유지한 채 CAD 프로그램에서 편집할 수 있게 내보내집니다. 단색 채우기와 이미지는 내보내지지 않습니다.",
   "Export…": "내보내기…",
   "Import…": "가져오기…",
   "{file} has no components to import. To work on that drawing, open it instead (File → Open).": "{file}에는 가져올 컴포넌트가 없습니다. 그 도면으로 작업하려면 대신 여세요(파일 → 열기).",

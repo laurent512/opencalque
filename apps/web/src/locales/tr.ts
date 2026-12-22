@@ -678,7 +678,7 @@ export const tr: Record<string, string> = {
   "Lines, circles and text for other CAD programs": "Diğer CAD programları için çizgiler, daireler ve metin",
   "Export": "Dışa aktar",
   "Sheets": "Paftalar",
-  "Colours and line weights are carried over to the DXF, by layer where they are the layer's; fills and pictures are not.": "Renkler ve çizgi kalınlıkları DXF'e aktarılır, katmanınkiyle aynı olanlar katmana göre; dolgular ve resimler aktarılmaz.",
+  "Lines, hatches and dimensions stay editable in CAD programs, on the drawing's layers, with their colours and line weights; plain fills and pictures are not carried over.": "Çizgiler, taramalar ve ölçüler CAD programlarında düzenlenebilir kalır; çizimin katmanlarında, renkleri ve çizgi kalınlıklarıyla. Düz dolgular ve resimler aktarılmaz.",
   "Export…": "Dışa aktar…",
   "Import…": "İçe aktar…",
   "{file} has no components to import. To work on that drawing, open it instead (File → Open).": "{file} içinde içe aktarılacak bileşen yok. O çizim üzerinde çalışmak için onu açın (Dosya → Aç).",

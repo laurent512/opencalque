@@ -456,11 +456,15 @@ describe('dxf', () => {
     ])
     const dxf = toDXF(doc, 'page_1', registry)
     const count = (type: string) => dxf.split('\n0\n' + type + '\n').length - 1
-    // Two mitred walls make one L-shaped outline: 6 edges, not 2 x 5.
-    expect(count('LINE')).toBe(6)
+    // Two mitred walls make one L-shaped outline: one closed polyline of 6 corners, not 2 x 5 lines.
+    expect(count('LINE')).toBe(0)
+    const [outline, ...others] = dxfEntities(dxf).filter((entity) => entity.type === 'LWPOLYLINE')
+    expect(others).toEqual([])
+    expect([outline.value(90), outline.value(70)]).toEqual(['6', '1'])
     expect(count('CIRCLE')).toBe(1)
     expect(count('TEXT')).toBe(1)
-    expect(dxf).toContain('Walls___co')
+    // A layer keeps its name as far as a CAD program allows: spaces and & are fine.
+    expect(dxf).toContain('\n2\nWalls & co\n')
     expect(dxf).toContain('\n20\n-800\n')
     expect(dxf.trimEnd().endsWith('EOF')).toBe(true)
   })
@@ -495,8 +499,8 @@ describe('dxf', () => {
     const seed = parseInt(pairs[pairs.findIndex(([, value]) => value === '$HANDSEED') + 1][1], 16)
     expect(handles.every((each) => parseInt(each, 16) < seed)).toBe(true)
     // The layer: its colour (the nearest index and the colour itself), and the weight of most of its lines, a quarter of a millimetre.
-    const layer = dxf.slice(dxf.indexOf('AcDbLayerTableRecord\n2\nLayer_1'))
-    expect(layer).toMatch(/^AcDbLayerTableRecord\n2\nLayer_1\n70\n0\n62\n\d+\n420\n1982639\n6\nContinuous\n370\n25\n/)
+    const layer = dxf.slice(dxf.indexOf('AcDbLayerTableRecord\n2\nLayer 1'))
+    expect(layer).toMatch(/^AcDbLayerTableRecord\n2\nLayer 1\n70\n0\n62\n\d+\n420\n1982639\n6\nContinuous\n370\n25\n/)
     const lines = dxfEntities(dxf).filter((entity) => entity.type === 'LINE')
     // Two lines ByLayer, one red and half a millimetre.
     expect(lines.map((line) => [line.value(62), line.value(420), line.value(370)])).toEqual([

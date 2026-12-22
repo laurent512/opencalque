@@ -261,7 +261,7 @@ export function ExportDialog() {
                 <div className="export-preview-box">
                   <SvgPicture svg={preview} />
                 </div>
-                {format === 'dxf' && <p className="hint">{t("Colours and line weights are carried over to the DXF, by layer where they are the layer's; fills and pictures are not.")}</p>}
+                {format === 'dxf' && <p className="hint">{t("Lines, hatches and dimensions stay editable in CAD programs, on the drawing's layers, with their colours and line weights; plain fills and pictures are not carried over.")}</p>}
               </div>
             )}
             <div className="export-settings">
@@ -400,9 +400,17 @@ export function ExportDialog() {
   )
 }
 
-/** An SVG drawn as a picture, fitted to its box. */
+/**
+ * An SVG drawn as a picture, fitted to its box. Its address is made by the effect that lets it go:
+ * made beside it (a memo), it was let go and not made again when React runs effects twice (the
+ * dev server's StrictMode), and the picture stayed blank.
+ */
 function SvgPicture({ svg }: { svg: string }) {
-  const url = useMemo(() => URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), [svg])
-  useEffect(() => () => URL.revokeObjectURL(url), [url])
-  return <img src={url} alt="" />
+  const [url, setUrl] = useState<string>()
+  useEffect(() => {
+    const made = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+    setUrl(made)
+    return () => URL.revokeObjectURL(made)
+  }, [svg])
+  return url ? <img src={url} alt="" /> : null
 }
