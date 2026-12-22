@@ -8,6 +8,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ### New
 - The Assistant's model button also sets how hard the models of Ollama and other OpenAI-compatible services think: a slider from Off to High under the list of models, or Auto to leave it to the service. The level chosen shows beside the model's name.
+- Railings come in two styles, chosen in the Railing tool's bar and in the properties of a railing: **solid panel**, as before, or **glass panel**: a glass balustrade on metal posts with a handrail on top, drawn as glass on the plan, with its posts and handrail in elevations, and as a see-through panel with a metal handrail and posts in 3D. At a corner of glass railings the glass and the handrail are mitred — sharply at an acute corner, without a notch — and one post stands at the corner; a post at a free end is flush with it.
 
 ### Improved
 - Scrolling up in the Assistant while a reply or the model's thinking is being written keeps your place instead of jumping back to the bottom.
@@ -15,6 +16,8 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 ### Fixed
 - In the desktop app, the Assistant reaches Ollama and other OpenAI-compatible services again: since 2.27.0 every request failed, and Test connection said the service could not be reached.
 - A long line of the model's thinking no longer widens the Assistant panel.
+- The hints row at the top of the drawing stays clear of the 2D / 3D switch and the display options at its right: it wraps or drops under them in a narrow drawing area instead of running beneath them (#117).
+- The bar of sizes above the tools in the Railing tool (thickness, style, height, reference line) wraps inside a narrow drawing area as the toolbar does, instead of running under the panels at its sides, and its field names stay on one line.
 
 ## 2.27.1 — 2026-12-21
 

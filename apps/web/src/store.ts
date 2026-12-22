@@ -242,6 +242,8 @@ interface ToolSettings {
   /** How thick and how high the railing tool draws railings, in mm, and of what material (null for none), apart from the wall tool's own. */
   railingThickness: number
   railingHeight: number
+  /** How the railing tool makes its railings: a solid balustrade, or one of glass. */
+  railingStyle: 'solid' | 'glass'
   railingMaterial: string | null
   /** Where the points clicked with the wall tool lie on the wall: along its middle, or along its left or right face as it is drawn. */
   wallJustify: 'left' | 'center' | 'right'
@@ -348,6 +350,7 @@ const SETTINGS: ToolSettings = {
   wallThickness: 200,
   railingThickness: 50,
   railingHeight: 1100,
+  railingStyle: 'solid',
   railingMaterial: null,
   wallJustify: 'center',
   wallMaterial: null,

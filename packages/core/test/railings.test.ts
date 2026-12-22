@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildScene, connectedWalls, paintOrder, wallEndsOf, wallPolygons, type Document, type Vec2 } from '../src'
+import { applyOps, buildScene, connectedWalls, elevationPrimitives, massing, nodePrimitives, paintOrder, wallEndsOf, wallPolygons, type Document, type NodeOf, type Vec2 } from '../src'
 import { houseDoc, registry, wall } from './support/house'
 
 /*
@@ -8,7 +8,7 @@ import { houseDoc, registry, wall } from './support/house'
  * against it (#119, #120).
  */
 
-const railing = (id: string, a: [number, number], b: [number, number], material?: string) => ({ ...wall(id, a, b, 50, material), railing: true })
+const railing = (id: string, a: [number, number], b: [number, number], material?: string, style?: 'glass') => ({ ...wall(id, a, b, 50, material), railing: true, ...(style ? { railingStyle: style } : {}) })
 
 /** A wall up the middle turning right at its bottom, the corner at (0, 6000). */
 const walls = () => [wall('w', [0, -2000], [0, 6000], 200), wall('h', [0, 6000], [4000, 6000], 200)]
@@ -70,5 +70,108 @@ describe('railings', () => {
     // Mitred: the outer corner of the two is reached by both.
     const corner = (id: string) => wallPolygons(doc.nodes[id] as never, doc, registry)[0].some((p) => Math.abs(p.x - 3025) < 1e-6 && Math.abs(p.y + 25) < 1e-6)
     expect(corner('r') && corner('s')).toBe(true)
+  })
+})
+
+describe('railings of glass', () => {
+  const glass = (id: string, a: [number, number], b: [number, number]) => railing(id, a, b, undefined, 'glass') as NodeOf<'wall'>
+
+  it('are drawn on the plan as a glass panel, tinted and outlined, with the handrail along its middle and a post at each end', () => {
+    const r = glass('r', [0, 0], [3000, 0])
+    const doc = houseDoc([r])
+    const prims = nodePrimitives(r, { doc, registry, depth: 0 })
+    // The panel: a closed shape filled with a glass tint, and its outline.
+    const panel = prims.find((p) => p.kind === 'path' && p.closed && p.fill && p.fill.startsWith('#b9cfe0'))!
+    expect(panel).toBeDefined()
+    expect(panel.kind === 'path' && panel.points.length).toBe(4)
+    // The handrail: a line along the middle of its thickness, of a metal darker than the ink.
+    const rail = prims.find((p) => p.kind === 'path' && !p.closed && p.stroke === '#5a636e' && Math.abs(p.points[0].y - p.points[1].y) < 1e-6 && Math.abs(p.points[0].x - 0) < 1e-6 && Math.abs(p.points[1].x - 3000) < 1e-6)
+    expect(rail).toBeDefined()
+    // A post at each end and one between: lines across the thickness, the two ends on the panel's ends.
+    const posts = prims.filter((p) => p.kind === 'path' && !p.closed && p.stroke === '#5a636e' && Math.abs(p.points[1].x - p.points[0].x) < 1e-6)
+    expect(posts).toHaveLength(4)
+    expect(posts.map((p) => (p.kind === 'path' ? Math.round(p.points[0].x) : 0))).toEqual([0, 1000, 2000, 3000])
+  })
+
+  it('keep away from walls as solid railings do, and are painted apart from them', () => {
+    const doc = houseDoc([...walls(), glass('r', [-3000, 0], [-100, 0])])
+    expect(wallPolygons(doc.nodes.w as never, doc, registry)).toEqual(wallPolygons(houseDoc(walls()).nodes.w as never, houseDoc(walls()), registry))
+    const [piece] = wallPolygons(doc.nodes.r as never, doc, registry)
+    expect(Math.max(...piece.map((p) => p.x))).toBeCloseTo(-100, 6)
+    const prims = nodePrimitives(doc.nodes.r as NodeOf<'wall'>, { doc, registry, depth: 0 })
+    const panel = prims.find((p) => p.kind === 'path' && p.closed && p.union)!
+    expect(panel.kind === 'path' && panel.union?.startsWith('railing:glass')).toBe(true)
+  })
+
+  it('stand in 3D as a glass panel seen through, between its handrail and posts, all metal', () => {
+    const doc = houseDoc([{ ...glass('r', [0, 0], [3000, 0]), height: 1100 }])
+    const solids = massing(doc, 'page_1', registry).filter((s) => s.node === 'r')
+    const panels = solids.filter((s) => s.role === 'glass')
+    expect(panels).toHaveLength(1)
+    expect(panels[0].bottom).toBeGreaterThan(0)
+    expect(panels[0].top).toBeLessThan(1100)
+    const metal = solids.filter((s) => s.finish === 'metal')
+    // The handrail at the top, and a post at each end and those between, up to under it.
+    expect(metal.filter((s) => s.top === 1100)).toHaveLength(1)
+    expect(metal.filter((s) => s.top < 1100)).toHaveLength(4)
+  })
+
+  it('are drawn in elevation as a glass panel between posts, with the handrail across their tops', () => {
+    // An elevation in front of the railing at Y = 0, looking north at its face: its line at Y = 1000.
+    const view = { type: 'elevation', id: 'v', parent: 'page_1', a: { x: 0, y: 1000 }, b: { x: 3000, y: 1000 }, depth: 2000, x: 0, y: 4000 }
+    const doc = houseDoc([{ ...glass('r', [0, 0], [3000, 0]), height: 1100 }, view])
+    const prims = elevationPrimitives(doc.nodes.v as never, doc, registry)
+    const tinted = prims.filter((p) => p.kind === 'path' && p.fill === '#b9cfe099')
+    expect(tinted.length).toBe(1)
+    const metal = prims.filter((p) => p.kind === 'path' && p.fill === '#5a636e')
+    // The handrail across the top and a post at each end and those between: four posts.
+    expect(metal).toHaveLength(5)
+  })
+
+  it('meet at their corners in 3D as they do on the plan: glass and handrail mitred, one post at the corner', () => {
+    // An L of two glass railings: r along X from (0, 0) to (3000, 0), s from there up to (3000, 2000).
+    const doc = houseDoc([
+      { ...glass('r', [0, 0], [3000, 0]), height: 1100 },
+      { ...glass('s', [3000, 0], [3000, 2000]), height: 1100 },
+    ])
+    const solids = massing(doc, 'page_1', registry)
+    const glassOf = (id: string) => solids.filter((s) => s.node === id && s.role === 'glass')
+    const railOf = (id: string) => solids.filter((s) => s.node === id && s.finish === 'metal' && s.top === 1100)
+    // The glass panel of each railing is mitred: it reaches past the joint to its outer corner.
+    for (const id of ['r', 's']) expect(glassOf(id)[0].outline.some((p) => Math.abs(p.x - 3006) < 1e-6 && Math.abs(p.y + 6) < 1e-6)).toBe(true)
+    // The handrail runs on round the corner too: the band it is made of is mitred as the glass is.
+    for (const id of ['r', 's']) expect(railOf(id)[0].outline.some((p) => Math.abs(p.x - 3025) < 1e-6 && Math.abs(p.y + 25) < 1e-6)).toBe(true)
+    // One post at the corner, turned along the angle, not a square post at each wall's end: r owns it.
+    const posts = solids.filter((s) => s.finish === 'metal' && s.top < 1100)
+    const corner = posts.filter((s) => s.outline.every((p) => Math.abs(p.x - 3000) < 40 && Math.abs(p.y) < 40))
+    expect(corner).toHaveLength(1)
+    expect(corner[0].node).toBe('r')
+    // One post in the middle of each run and one at each free end besides.
+    expect(posts).toHaveLength(6)
+  })
+
+  it('are mitred sharp at an acute corner and closed at a free end, with no notch at the joint', () => {
+    // A sharp V: a run along X, then one leaving back at a sharp angle.
+    const turn = (20 * Math.PI) / 180
+    const a: [number, number] = [3000, 0]
+    const b: [number, number] = [Math.round(3000 * Math.cos(turn)), Math.round(3000 * Math.sin(turn))]
+    const doc = houseDoc([
+      { ...glass('a', [0, 0], a), height: 1100 },
+      { ...glass('b', a, b), height: 1100 },
+    ])
+    const solids = massing(doc, 'page_1', registry)
+    // The glass of each run: a band of its line, brought to the point of the mitre, with no stray
+    // joint point in between its faces (which left a notch through the glass before).
+    for (const id of ['a', 'b']) {
+      const panel = solids.find((s) => s.node === id && s.role === 'glass')!
+      expect(panel.outline).toHaveLength(4)
+      // The mitre's outer point lies on the bisector beyond the corner; the inner point at the corner.
+      const far = Math.max(...panel.outline.map((p) => Math.hypot(p.x - a[0], p.y - a[1])))
+      expect(far).toBeGreaterThan(0)
+    }
+    // A post at a free end stands flush with it: its outer face is the end of the glass and handrail.
+    const post = solids.find((s) => s.node === 'a' && s.finish === 'metal' && s.top < 1100 && Math.min(...s.outline.map((p) => p.x)) < 1)!
+    expect(Math.min(...post.outline.map((p) => p.x))).toBeCloseTo(0, 6)
+    expect(Math.max(...post.outline.map((p) => p.x))).toBeLessThanOrEqual(51)
   })
 })

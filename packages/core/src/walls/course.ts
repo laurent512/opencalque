@@ -8,8 +8,15 @@ import type { NodeOf } from '../schema'
 
 export type Wall = NodeOf<'wall'>
 
-/** Whether a wall is a railing (a solid balustrade, `railing: true`): drawn and joined as a wall is, but not a wall of the building (it bounds no room, is in no schedule of walls). */
+/** Whether a wall is a railing (`railing: true`): drawn and joined as a wall is, but not a wall of the building (it bounds no room, is in no schedule of walls). */
 export const isRailing = (wall: { railing?: boolean }): boolean => wall.railing === true
+
+/**
+ * How a railing is made: a solid balustrade of its material (`'solid'`, the default), or a
+ * balustrade of glass (`'glass'`). A wall that is not a railing is none of these: `'solid'`.
+ */
+export type RailingStyle = 'solid' | 'glass'
+export const railingStyle = (wall: { railing?: boolean; railingStyle?: RailingStyle }): RailingStyle => (wall.railing === true ? (wall.railingStyle ?? 'solid') : 'solid')
 /** Wall ends closer than this (mm) are treated as meeting at one joint. */
 export const JOIN_TOLERANCE = 0.5
 

@@ -12,14 +12,15 @@
  *   mount     what is fixed on a wall's face (sockets, switches): which face, putting one there
  *   follow    doors and windows, and what is fixed on faces, put back on the wall an edit changed
  */
-export { bulgeThrough, distToWall, isRailing, wallArc, wallContains, wallLength, wallMiddle, wallParallel, wallPoints, wallSides, wallSpot, type WallArc } from './course'
+export { bulgeThrough, courseOf, distToWall, isRailing, railingStyle, wallArc, wallContains, wallLength, wallMiddle, wallParallel, wallPoints, wallSides, wallSpot, type Course, type RailingStyle, type WallArc } from './course'
 export { autoJoinCuts, connectedWalls, cornerJoin, cornerJoinOps, looseEndOps, moveCornerOps, NEAR_JOIN, wallEndState, wallEndsAt, wallEndsOf, type NearEnd, type WallEnd, type WallJoin } from './joints'
 export { hostWall, openingMeasured, openingSpan, snapOpeningToWall, wallOpenings } from './openings'
 export { bentOpening, bendPoint, openingBend, type Bend } from './bend'
 export { wallsIn } from './spatial'
 export { mountFollowOps, openingFollowOps } from './follow'
 export { endIsFace, faceFrame, faceStretch, fixedOnWall, isEndFace, heightAboveFloor, heightInPlace, heightOf, mountAt, planWallHeight, mountedOn, mountOf, moveAgainstWall, placeAgainstWall, placeBeside, propsInPlace, slabArrivedAt, snapMountToWall, wallMounted, type AgainstWall, type MountFace, type Mounting, type Refused } from './mount'
-export { endLineOps, endLineShown, endLineUsual, readWallAndNear, wallEdgeLines, wallOutline, wallOutlineRuns, wallParts, wallPolygons, wallSeams, withEdge, type WallPiece, type WallParts } from './outline'
+export { endLineOps, endLineShown, endLineUsual, readWallAndNear, wallBandPolygons, wallEdgeLines, wallOutline, wallOutlineRuns, wallParts, wallPolygons, wallSeams, withEdge, type WallPiece, type WallParts } from './outline'
 export type { Stop } from './joints'
 export { materialSeams } from './seams'
+export { glassAcross, glassHeights, RAILING_GLASS, RAILING_GLASS_GAP, RAILING_HANDRAIL, RAILING_POST, RAILING_POST_GAP, railingCornerPost, railingPostSpots, railingPostSquare, railingStrip } from './railing'
 export { extendWallOps, flipWallOps, splitWallOps, trimWallOps, wallEndFollowOps, wallFollowOps, wallJustifyOps, wallThicknessOps } from './edit'

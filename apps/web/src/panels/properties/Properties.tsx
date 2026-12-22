@@ -474,6 +474,7 @@ export function Properties() {
   const wallThickness = useStore((s) => s.wallThickness)
   const railingThickness = useStore((s) => s.railingThickness)
   const railingHeight = useStore((s) => s.railingHeight)
+  const railingStyle = useStore((s) => s.railingStyle)
   const placing = useStore((s) => s.placing)
   // A door or a window about to be placed is set up here, before the click that puts it on a wall.
   const opening = tool === 'place' && placing?.type === 'parametric' ? registry.parametric.get(placing.kind) : undefined
@@ -513,6 +514,17 @@ export function Properties() {
               <>
                 <Field label={t('Thickness')} numeric length min={10} value={railingThickness} onCommit={(v) => v > 0 && useStore.setState({ railingThickness: v })} />
                 <Field label={t('Height')} numeric length min={100} value={railingHeight} onCommit={(v) => v > 0 && useStore.setState({ railingHeight: v })} />
+                <div className="field">
+                  <span>{t('Railing style')}</span>
+                  <Select
+                    value={railingStyle}
+                    onChange={(value) => useStore.setState({ railingStyle: value === 'glass' ? 'glass' : 'solid' })}
+                    options={[
+                      { value: 'solid', label: t('Solid panel') },
+                      { value: 'glass', label: t('Glass panel') },
+                    ]}
+                  />
+                </div>
               </>
             ) : (
               <Field label={t('Thickness')} numeric length min={10} value={wallThickness} onCommit={(v) => v > 0 && useStore.setState({ wallThickness: v })} />

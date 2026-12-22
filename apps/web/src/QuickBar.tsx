@@ -242,6 +242,7 @@ export function QuickBar() {
   const wallThickness = useStore((s) => s.wallThickness)
   const railingThickness = useStore((s) => s.railingThickness)
   const railingHeight = useStore((s) => s.railingHeight)
+  const railingStyle = useStore((s) => s.railingStyle)
   // How thick a slab of no thickness of its own is where it is drawn: its level's slab, else 20 cm.
   const tiedSlab = useStore((s) => slabThickness(s.doc, { parent: s.scope }))
   const wallJustify = useStore((s) => s.wallJustify)
@@ -311,6 +312,19 @@ export function QuickBar() {
             />
             <em>{unitSuffix()}</em>
           </label>
+        )}
+        {tool === 'railing' && (
+          <Select
+            className="quick-select"
+            aria-label={t('Railing style')}
+            title={t('Railing style')}
+            value={railingStyle}
+            onChange={(value) => useStore.setState({ railingStyle: value === 'glass' ? 'glass' : 'solid' })}
+            options={[
+              { value: 'solid', label: t('Solid panel') },
+              { value: 'glass', label: t('Glass panel') },
+            ]}
+          />
         )}
         {tool === 'railing' && (
           <label className="quick-field locked">

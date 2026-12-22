@@ -8,9 +8,11 @@ import { floorOpenings, levelFloor, openBelow, opened, roomAt, roomRegions, type
 import type { Document, Node, NodeOf } from './schema'
 import { ROOF_KIND } from './roofs'
 import { floorCuts, slabCuts, stairwellOf } from './stairwells'
+import { courseOf, railingStyle } from './walls/course'
+import { glassAcross, glassHeights, RAILING_POST, railingCornerPost, railingPostSpots, railingPostSquare } from './walls/railing'
 import { heightAboveFloor, heightInPlace, mountOf, propsInPlace, slabArrivedAt } from './walls/mount'
 import { hostWall, openingSpan, wallOpenings } from './walls/openings'
-import { readWallAndNear, wallParts } from './walls/outline'
+import { readWallAndNear, wallBandPolygons, wallParts } from './walls/outline'
 import { current, wallsIn } from './walls/spatial'
 import { derivedFor, query } from './derive'
 import { span } from './perf'
@@ -554,8 +556,48 @@ const solidsOfWall = query<string, Solid[], Registry>('solids of a wall', (r, id
   return wallSolids(r.untracked(), wall, r.env)
 })
 
+/**
+ * A railing of glass raised in 3D: its glass panel across the middle of its thickness, seen
+ * through (`role: 'glass'`), the handrail along its top and a metal post at each end and those
+ * between, as high as the handrail's underside. The glass and the handrail are bands of the wall,
+ * mitred at the corners where railings of glass meet (`wallBandPolygons`), as the plan draws it;
+ * a corner has one post, turned along it, drawn by the first of the two railings there. Its line,
+ * thickness and height are a wall's.
+ */
+function glassRailingSolids(doc: Document, wall: NodeOf<'wall'>, registry: Registry, height: number): Solid[] {
+  const course = courseOf(wall)
+  const length = course.length
+  if (length < 1e-6 || height <= 0) return []
+  const { glass, rail } = glassAcross(wall)
+  const { glassBottom, glassTop, railBottom } = glassHeights(height)
+  const out: Solid[] = []
+  if (glassTop - glassBottom > SLIVER) {
+    for (const outline of wallBandPolygons(wall, doc, registry, glass * 2)) out.push({ node: wall.id, role: 'glass', outline, bottom: glassBottom, top: glassTop })
+  }
+  for (const outline of wallBandPolygons(wall, doc, registry, rail * 2)) out.push({ node: wall.id, role: 'wall', outline, bottom: railBottom, top: height, finish: 'metal' })
+  const half = Math.min(RAILING_POST, wall.thickness, length / 3) / 2
+  const spots = railingPostSpots(length)
+  for (let i = 0; i < spots.length; i++) {
+    // At an end joined to another railing of glass, one post at the corner stands for both: the first railing there draws it.
+    if (i === 0 || i === spots.length - 1) {
+      const end = i === 0 ? 'a' : 'b'
+      const corner = railingCornerPost(doc, wall, end, half)
+      if (corner) {
+        if (corner.owns) out.push({ node: wall.id, role: 'wall', outline: corner.outline, bottom: 0, top: railBottom, finish: 'metal' })
+        continue
+      }
+      // A post at a free end stands flush with it, not sticking out past the glass and the handrail.
+      out.push({ node: wall.id, role: 'wall', outline: railingPostSquare(wall, end === 'a' ? half : length - half, half), bottom: 0, top: railBottom, finish: 'metal' })
+      continue
+    }
+    out.push({ node: wall.id, role: 'wall', outline: railingPostSquare(wall, spots[i], half), bottom: 0, top: railBottom, finish: 'metal' })
+  }
+  return out
+}
+
 function wallSolids(doc: Document, wall: NodeOf<'wall'>, registry: Registry, seen = (node: Node) => shownOnPlan(doc, node)): Solid[] {
   const height = heightOf(doc, wall)
+  if (railingStyle(wall) === 'glass') return glassRailingSolids(doc, wall, registry, height)
   const { pieces } = wallParts(wall, doc, registry)
   const out: Solid[] = pieces.map((piece) => ({ node: wall.id, role: 'wall', outline: piece.outline, bottom: 0, top: height }))
   const openings = wallOpenings(doc, wall, registry).filter(({ node }) => seen(node))
