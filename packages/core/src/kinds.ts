@@ -31,7 +31,7 @@ import { mosaicLayoutOf, type Box } from './mosaic'
 import { cameraEdges, cameraPrimitives, fovThrough, frameHeight, markTip } from './camera'
 import { sunPrimitives, sunSpot, timeNear } from './sunmark'
 import { bendThrough, linkMiddle, linkPrimitives } from './networks'
-import { bentOpening, bulgeThrough, courseOf, GLASS_RAILING_FILL, heightAboveFloor, hostWall, materialSeams, mountOf, openingMeasured, RAILING_METAL, railingPostSpots, railingStyle, wallArc, wallMiddle, wallParallel, wallPoints, wallPolygons, wallSeams, wallOutlineRuns, wallSides, wallSpot } from './walls'
+import { bentOpening, bulgeThrough, courseOf, GLASS_RAILING_FILL, heightAboveFloor, hostWall, materialSeams, mountOf, openingMeasured, RAILING_BAR, RAILING_METAL, RAILING_POST, railingBarSpots, railingPostSpots, railingStyle, wallArc, wallMiddle, wallParallel, wallPoints, wallPolygons, wallSeams, wallOutlineRuns, wallSides, wallSpot } from './walls'
 
 export const DEFAULT_INK = '#1f1f1f'
 export const WALL_FILL = '#ffffff'
@@ -1132,6 +1132,37 @@ function glassRailingPrimitives(node: NodeOf<'wall'>, ctx: KindContext): Primiti
   return out
 }
 
+/**
+ * A railing of posts on the plan: its handrail along the middle of its thickness, its posts as a
+ * line across the panel, and the upright bars between them as short lines along the railing,
+ * all of metal. A solid railing is drawn as a wall is; a railing of glass as a glass panel.
+ */
+function postsRailingPrimitives(node: NodeOf<'wall'>, ctx: KindContext): Primitive[] {
+  const pieces = wallPolygons(node, ctx.doc, ctx.registry)
+  const union = `${RAILING_UNION}:posts:${wallMaterialOf(ctx.doc, node) ?? ''}`
+  const course = courseOf(node)
+  const { left, right } = wallSides(node)
+  const across = (right - left) / 2
+  const middle = (s: number) => course.offset(s, across)
+  const out: Primitive[] = []
+  // Its outline, thin and unfilled: a railing of posts is seen through.
+  for (const points of pieces) out.push({ kind: 'path', closed: true, union, fill: 'none', points })
+  if (course.length < 1e-6) return out
+  // The handrail runs the whole length, whatever the railing is cut into.
+  out.push({ kind: 'path', points: course.stops.length > 0 ? course.stops.map(middle) : [middle(0), middle(course.length)], stroke: RAILING_METAL, strokeWidth: 1.5, own: true, over: true })
+  // A post at each end and one between about every metre: a line across the panel, from face to face.
+  for (const s of railingPostSpots(course.length)) {
+    out.push({ kind: 'path', points: [course.offset(s, -left), course.offset(s, right)], stroke: RAILING_METAL, strokeWidth: 1.5, own: true, over: true })
+  }
+  // Upright bars between the posts: short lines along the railing, as wide as a bar.
+  const half = Math.min(RAILING_BAR, node.thickness) / 2
+  const post = Math.min(RAILING_POST, node.thickness, course.length / 3) / 2
+  for (const s of railingBarSpots(course.length, post)) {
+    out.push({ kind: 'path', points: [course.offset(s, across - half), course.offset(s, across + half)], stroke: RAILING_METAL, strokeWidth: 1, own: true, over: true })
+  }
+  return out
+}
+
 const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
   page: { primitives: () => [], move: () => ({}), transform: () => null },
   component: { primitives: () => [], move: () => ({}), transform: () => null },
@@ -1573,6 +1604,7 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
   wall: {
     primitives: (node, ctx) => {
       if (railingStyle(node) === 'glass') return glassRailingPrimitives(node, ctx)
+      if (railingStyle(node) === 'posts') return postsRailingPrimitives(node, ctx)
       const pieces = wallPolygons(node, ctx.doc, ctx.registry)
       // With an edge hidden or given a look of its own, the wall is still filled whole, but its
       // outline is drawn edge by edge: runs of the edges shown, each with its look, as lines that

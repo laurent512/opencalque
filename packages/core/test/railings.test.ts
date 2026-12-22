@@ -209,4 +209,55 @@ describe('railings of glass', () => {
       .map(([lo, hi]) => Math.round((lo + hi) / 2))
     expect(middles.sort((a, b) => a - b)).toEqual([500, 1500, 2475])
   })
+
+  it('of posts: handrail, lower rail, posts and upright bars, on the plan, in elevations and in 3D', () => {
+    const bars = (id: string, a: [number, number], b: [number, number]) => ({ ...railing(id, a, b, undefined, 'glass'), railingStyle: 'posts' as const, height: 1100 })
+    const r = bars('r', [0, 0], [3000, 0])
+    const doc = houseDoc([r])
+    // The plan: an unfilled outline, the handrail along its middle, a line across at each post, and short bars.
+    const prims = nodePrimitives(r as NodeOf<'wall'>, { doc, registry, depth: 0 })
+    const filled = prims.filter((p) => p.kind === 'path' && p.closed && p.fill && p.fill !== 'none' && p.fill !== '#ffffff')
+    expect(filled).toHaveLength(0)
+    const metalLines = prims.filter((p) => p.kind === 'path' && !p.closed && p.stroke === '#5a636e')
+    // The handrail (one run along X) and the posts (lines across the thickness), of the heavier line; the bars are short lines across, thinner.
+    const heavy = metalLines.filter((p) => p.strokeWidth === 1.5)
+    const along = heavy.filter((p) => p.kind === 'path' && Math.abs(p.points[1].y - p.points[0].y) < 1e-6)
+    const across = heavy.filter((p) => p.kind === 'path' && Math.abs(p.points[1].x - p.points[0].x) < 1e-6)
+    const thin = metalLines.filter((p) => p.strokeWidth === 1)
+    expect(along).toHaveLength(1)
+    expect(across).toHaveLength(4)
+    expect(thin.length).toBeGreaterThan(10)
+    // In 3D: a metal handrail over a lower rail, four posts, and upright bars between the rails.
+    const solids = massing(doc, 'page_1', registry).filter((s) => s.node === 'r')
+    expect(solids.every((s) => s.finish === 'metal')).toBe(true)
+    expect(solids.filter((s) => s.top === 1100)).toHaveLength(1)
+    const lower = solids.find((s) => s.bottom > 0 && s.top < 1100 && s.bottom < 100)!
+    expect(lower).toBeDefined()
+    const barTop = Math.max(...solids.filter((s) => s.bottom > 0 && s.top < 1100).map((s) => s.top))
+    const upright = solids.filter((s) => s.bottom > 0 && s.top === barTop && s.outline.length === 4 && Math.max(...s.outline.map((q) => q.x)) - Math.min(...s.outline.map((q) => q.x)) < 20)
+    expect(upright.length).toBeGreaterThan(10)
+    // In an elevation: the handrail, the lower rail, the posts and the bars, all metal.
+    const view = { type: 'elevation', id: 'v', parent: 'page_1', a: { x: 0, y: 1000 }, b: { x: 3000, y: 1000 }, depth: 2000, x: 0, y: 4000 }
+    const edoc = houseDoc([{ ...r, height: 1100 }, view])
+    const metal = elevationPrimitives(edoc.nodes.v as never, edoc, registry).filter((p) => p.kind === 'path' && p.fill === '#5a636e')
+    expect(metal.length).toBeGreaterThan(10)
+  })
+
+  it('of posts: posts share a corner post with the railings of posts they meet, not with a glass railing, and stand flush at a free end', () => {
+    const posts = (id: string, a: [number, number], b: [number, number]) => ({ ...railing(id, a, b, undefined, 'glass'), railingStyle: 'posts' as const, height: 1100 })
+    const doc = houseDoc([posts('r', [0, 0], [3000, 0]), posts('s', [3000, 0], [3000, 2000])])
+    const solids = massing(doc, 'page_1', registry)
+    // One corner post, owned by the first railing; the other ends are free.
+    const corner = solids.filter((s) => s.finish === 'metal' && s.top < 1100 && s.bottom === 0 && s.outline.every((p) => Math.abs(p.x - 3000) < 40 && Math.abs(p.y) < 40))
+    expect(corner).toHaveLength(1)
+    expect(corner[0].node).toBe('r')
+    // A railing of posts and one of glass at the same corner keep a post each: neither owns the other's corner.
+    const mixed = houseDoc([posts('p', [0, 0], [3000, 0]), { ...glass('g', [3000, 0], [3000, 2000]), height: 1100 }])
+    const msolids = massing(mixed, 'page_1', registry)
+    const atCorner = (s: { outline: { x: number; y: number }[] }) => s.outline.every((p) => Math.abs(p.x - 3000) < 60 && Math.abs(p.y) < 60)
+    const cornerP = msolids.filter((s) => s.node === 'p' && s.finish === 'metal' && s.top < 1100 && s.bottom === 0 && s.outline.length === 4 && atCorner(s))
+    const cornerG = msolids.filter((s) => s.node === 'g' && s.finish === 'metal' && s.top < 1100 && s.bottom === 0 && s.outline.length === 4 && atCorner(s))
+    expect(cornerP).toHaveLength(1)
+    expect(cornerG).toHaveLength(1)
+  })
 })

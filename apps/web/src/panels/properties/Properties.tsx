@@ -530,10 +530,11 @@ export function Properties() {
                 <span>{t('Railing style')}</span>
                 <Select
                   value={railingStyle}
-                  onChange={(value) => useStore.setState({ railingStyle: value === 'glass' ? 'glass' : 'solid' })}
+                  onChange={(value) => useStore.setState({ railingStyle: value === 'glass' ? 'glass' : value === 'posts' ? 'posts' : 'solid' })}
                   options={[
                     { value: 'solid', label: t('Solid panel') },
                     { value: 'glass', label: t('Glass panel') },
+                    { value: 'posts', label: t('Posts') },
                   ]}
                 />
               </div>

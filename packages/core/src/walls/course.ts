@@ -12,10 +12,11 @@ export type Wall = NodeOf<'wall'>
 export const isRailing = (wall: { railing?: boolean }): boolean => wall.railing === true
 
 /**
- * How a railing is made: a solid balustrade of its material (`'solid'`, the default), or a
- * balustrade of glass (`'glass'`). A wall that is not a railing is none of these: `'solid'`.
+ * How a railing is made: a solid balustrade of its material (`'solid'`, the default), a
+ * balustrade of glass (`'glass'`), or one of upright bars between rails on posts (`'posts'`).
+ * A wall that is not a railing is none of these: `'solid'`.
  */
-export type RailingStyle = 'solid' | 'glass'
+export type RailingStyle = 'solid' | 'glass' | 'posts'
 export const railingStyle = (wall: { railing?: boolean; railingStyle?: RailingStyle }): RailingStyle => (wall.railing === true ? (wall.railingStyle ?? 'solid') : 'solid')
 /** Wall ends closer than this (mm) are treated as meeting at one joint. */
 export const JOIN_TOLERANCE = 0.5

@@ -2001,6 +2001,7 @@ export const fr: Record<string, string> = {
   "Railing tool": "Outil Garde-corps",
   "Railing style": "Style de garde-corps",
   "Solid panel": "Panneau plein",
+  "Posts": "Barreaux",
   "Glass panel": "Panneau de verre",
   "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "Cliquez chaque coin. Double-cliquez pour fermer le garde-corps, Échap pour arrêter. Tapez une longueur pour un tronçon exact.",
   "Material of the next railings": "Matériau des prochains garde-corps",

@@ -9,7 +9,7 @@ import type { Document, Node, NodeOf } from './schema'
 import { ROOF_KIND } from './roofs'
 import { floorCuts, slabCuts, stairwellOf } from './stairwells'
 import { courseOf, isRailing, railingStyle } from './walls/course'
-import { glassAcross, glassHeights, RAILING_POST, railingCornerPost, railingPostSpots, railingPostSquare } from './walls/railing'
+import { glassAcross, glassHeights, postsHeights, RAILING_BAR, RAILING_POST, railingBarSpots, railingCornerPost, railingPostSpots, railingPostSquare } from './walls/railing'
 import { heightAboveFloor, heightInPlace, mountOf, propsInPlace, slabArrivedAt } from './walls/mount'
 import { hostWall, openingSpan, wallOpenings } from './walls/openings'
 import { readWallAndNear, wallBandPolygons, wallParts } from './walls/outline'
@@ -626,9 +626,47 @@ function glassRailingSolids(doc: Document, wall: NodeOf<'wall'>, registry: Regis
   return out
 }
 
+/**
+ * A railing of posts raised in 3D: its handrail along the top, a lower rail near the floor, the
+ * posts (as a glass railing's, one at a corner shared with the other railing there) up to the
+ * handrail, and upright bars between the rails. All of metal.
+ */
+function postsRailingSolids(doc: Document, wall: NodeOf<'wall'>, registry: Registry, height: number): Solid[] {
+  const course = courseOf(wall)
+  const length = course.length
+  if (length < 1e-6 || height <= 0) return []
+  const { baseBottom, baseTop, barBottom, barTop, railBottom } = postsHeights(height)
+  const out: Solid[] = []
+  for (const outline of wallBandPolygons(wall, doc, registry, 30)) {
+    out.push({ node: wall.id, role: 'wall', outline, bottom: railBottom, top: height, finish: 'metal' })
+    if (baseTop - baseBottom > SLIVER) out.push({ node: wall.id, role: 'wall', outline, bottom: baseBottom, top: baseTop, finish: 'metal' })
+  }
+  const half = Math.min(RAILING_POST, wall.thickness, length / 3) / 2
+  const spots = railingPostSpots(length)
+  for (let i = 0; i < spots.length; i++) {
+    if (i === 0 || i === spots.length - 1) {
+      const end = i === 0 ? 'a' : 'b'
+      const corner = railingCornerPost(doc, wall, end, half)
+      if (corner) {
+        if (corner.owns) out.push({ node: wall.id, role: 'wall', outline: corner.outline, bottom: 0, top: railBottom, finish: 'metal' })
+        continue
+      }
+      out.push({ node: wall.id, role: 'wall', outline: railingPostSquare(wall, end === 'a' ? half : length - half, half), bottom: 0, top: railBottom, finish: 'metal' })
+      continue
+    }
+    out.push({ node: wall.id, role: 'wall', outline: railingPostSquare(wall, spots[i], half), bottom: 0, top: railBottom, finish: 'metal' })
+  }
+  const barHalf = Math.min(RAILING_BAR, wall.thickness) / 2
+  for (const s of railingBarSpots(length, half)) {
+    out.push({ node: wall.id, role: 'wall', outline: railingPostSquare(wall, s, barHalf), bottom: barBottom, top: barTop, finish: 'metal' })
+  }
+  return out
+}
+
 function wallSolids(doc: Document, wall: NodeOf<'wall'>, registry: Registry, seen = (node: Node) => shownOnPlan(doc, node)): Solid[] {
   const height = heightOf(doc, wall)
   if (railingStyle(wall) === 'glass') return glassRailingSolids(doc, wall, registry, height)
+  if (railingStyle(wall) === 'posts') return postsRailingSolids(doc, wall, registry, height)
   const { pieces } = wallParts(wall, doc, registry)
   const out: Solid[] = pieces.map((piece) => ({ node: wall.id, role: 'wall', outline: piece.outline, bottom: 0, top: height }))
   const openings = wallOpenings(doc, wall, registry).filter(({ node }) => seen(node))

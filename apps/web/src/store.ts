@@ -245,7 +245,7 @@ interface ToolSettings {
   railingThickness: number
   railingHeight: number
   /** How the railing tool makes its railings: a solid balustrade, or one of glass. */
-  railingStyle: 'solid' | 'glass'
+  railingStyle: 'solid' | 'glass' | 'posts'
   railingMaterial: string | null
   /** Where the points clicked with the wall tool lie on the wall: along its middle, or along its left or right face as it is drawn. */
   wallJustify: 'left' | 'center' | 'right'

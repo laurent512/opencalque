@@ -2001,6 +2001,7 @@ export const de: Record<string, string> = {
   "Railing tool": "Werkzeug Geländer",
   "Railing style": "Art des Geländers",
   "Solid panel": "Massives Feld",
+  "Posts": "Stäbe",
   "Glass panel": "Glasfeld",
   "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "Klicken Sie jede Ecke. Doppelklick schließt das Geländer, Esc beendet. Tippen Sie eine Länge für einen genauen Abschnitt.",
   "Material of the next railings": "Material der nächsten Geländer",

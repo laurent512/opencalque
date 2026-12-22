@@ -2001,6 +2001,7 @@ export const es: Record<string, string> = {
   "Railing tool": "Herramienta Barandilla",
   "Railing style": "Estilo de barandilla",
   "Solid panel": "Panel macizo",
+  "Posts": "Barras",
   "Glass panel": "Panel de vidrio",
   "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "Haga clic en cada esquina. Doble clic para cerrar la barandilla, Esc para parar. Escriba una longitud para un tramo exacto.",
   "Material of the next railings": "Material de las próximas barandillas",

@@ -186,7 +186,7 @@ export function wallOps(id: string, a: Vec2, b: Vec2, railing = false): Op[] {
       node: {
         ...node,
         ...(material ? { material } : {}),
-        ...(railing ? { thickness: railingThickness, height: railingHeight, railing: true, ...(railingStyle === 'glass' ? { railingStyle } : {}) } : {}),
+        ...(railing ? { thickness: railingThickness, height: railingHeight, railing: true, ...(railingStyle !== 'solid' ? { railingStyle } : {}) } : {}),
         ...(wallJustify === 'center' ? {} : { justify: wallJustify }),
       } as NodeInput,
     },
