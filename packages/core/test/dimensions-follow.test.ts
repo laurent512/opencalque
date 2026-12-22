@@ -69,6 +69,114 @@ describe('dimensions that follow what they measure', () => {
     ).doc
     expect(ends(both, 'overall')).toEqual([{ x: -100, y: -100 }, { x: 5100, y: -100 }])
   })
+
+  it('follow only edits on their own level, leaving the other floors unchanged', () => {
+    // Three floors stacked at the same coordinates, each with walls, a door, and dimensions (one in a group).
+    const floor = (level: string): Op[] =>
+      [
+        { type: 'level', id: level, parent: 'page_1', height: 2500 },
+        { type: 'wall', id: `${level}_top`, parent: level, a: { x: 0, y: 0 }, b: { x: 5000, y: 0 }, thickness: 200 },
+        { type: 'wall', id: `${level}_right`, parent: level, a: { x: 5000, y: 0 }, b: { x: 5000, y: 3000 }, thickness: 200 },
+        { type: 'wall', id: `${level}_bottom`, parent: level, a: { x: 0, y: 3000 }, b: { x: 5000, y: 3000 }, thickness: 200 },
+        { type: 'wall', id: `${level}_left`, parent: level, a: { x: 0, y: 0 }, b: { x: 0, y: 3000 }, thickness: 200 },
+        { type: 'parametric', id: `${level}_door`, parent: level, kind: 'test.door', props: {}, x: 600, y: 3000 },
+        { type: 'group', id: `${level}_dims`, parent: level },
+        { ...dim(`${level}_overall`, [-100, -100], [5100, -100]), parent: `${level}_dims` },
+        { ...dim(`${level}_jambs`, [600, 3100], [1500, 3100]), parent: level },
+      ].map((node): Op => ({ op: 'add_node', node: node as never }))
+    const doc = applyOps(createDocument('Building'), [...floor('l0'), ...floor('l1'), ...floor('l2')])
+
+    // Editing walls and a door on the third floor updates only the third floor's dimensions.
+    const edited = applyEdit(
+      doc,
+      [
+        { op: 'update_node', id: 'l2_right', patch: { a: { x: 6000, y: 0 }, b: { x: 6000, y: 3000 } } },
+        { op: 'update_node', id: 'l2_top', patch: { b: { x: 6000, y: 0 } } },
+        { op: 'update_node', id: 'l2_bottom', patch: { b: { x: 6000, y: 3000 } } },
+        { op: 'update_node', id: 'l2_door', patch: { x: 1600 } },
+      ],
+      registry,
+    ).doc
+    expect(ends(edited, 'l2_overall')).toEqual([{ x: -100, y: -100 }, { x: 6100, y: -100 }])
+    expect(ends(edited, 'l2_jambs')).toEqual([{ x: 1600, y: 3100 }, { x: 2500, y: 3100 }])
+    for (const other of ['l0', 'l1']) {
+      expect(ends(edited, `${other}_overall`)).toEqual([{ x: -100, y: -100 }, { x: 5100, y: -100 }])
+      expect(ends(edited, `${other}_jambs`)).toEqual([{ x: 600, y: 3100 }, { x: 1500, y: 3100 }])
+    }
+
+    // Two levels changed in one batch each update only their own dimensions.
+    const both = applyEdit(
+      doc,
+      [
+        { op: 'update_node', id: 'l0_door', patch: { x: 1200 } },
+        { op: 'update_node', id: 'l2_door', patch: { x: 2000 } },
+      ],
+      registry,
+    ).doc
+    expect(ends(both, 'l0_jambs')).toEqual([{ x: 1200, y: 3100 }, { x: 2100, y: 3100 }])
+    expect(ends(both, 'l1_jambs')).toEqual([{ x: 600, y: 3100 }, { x: 1500, y: 3100 }])
+    expect(ends(both, 'l2_jambs')).toEqual([{ x: 2000, y: 3100 }, { x: 2900, y: 3100 }])
+  })
+
+  it('stay within their own page or component, and ignore nodes moved to another plan', () => {
+    const doc = applyOps(house([dim('d1', [0, 0], [5000, 0])]), [
+      { op: 'add_node', node: { type: 'page', id: 'page_2', name: 'Page 2' } as never },
+      { op: 'add_node', node: { type: 'wall', id: 'p2_top', parent: 'page_2', a: { x: 0, y: 0 }, b: { x: 5000, y: 0 }, thickness: 200 } as never },
+      { op: 'add_node', node: { ...dim('d2', [0, 0], [5000, 0]), parent: 'page_2' } as never },
+      { op: 'add_node', node: { type: 'component', id: 'comp_1', name: 'Comp' } as never },
+      { op: 'add_node', node: { type: 'line', id: 'c_line', parent: 'comp_1', a: { x: 0, y: 0 }, b: { x: 5000, y: 0 } } as never },
+      { op: 'add_node', node: { ...dim('dc', [0, 0], [5000, 0]), parent: 'comp_1' } as never },
+    ])
+    const movedPage2 = applyEdit(doc, [{ op: 'update_node', id: 'p2_top', patch: { b: { x: 6000, y: 0 } } }], registry).doc
+    expect(ends(movedPage2, 'd2')).toEqual([{ x: 0, y: 0 }, { x: 6000, y: 0 }])
+    expect(ends(movedPage2, 'd1')).toEqual([{ x: 0, y: 0 }, { x: 5000, y: 0 }])
+    expect(ends(movedPage2, 'dc')).toEqual([{ x: 0, y: 0 }, { x: 5000, y: 0 }])
+
+    const movedComp = applyEdit(doc, [{ op: 'update_node', id: 'c_line', patch: { b: { x: 4000, y: 0 } } }], registry).doc
+    expect(ends(movedComp, 'dc')).toEqual([{ x: 0, y: 0 }, { x: 4000, y: 0 }])
+    expect(ends(movedComp, 'd1')).toEqual([{ x: 0, y: 0 }, { x: 5000, y: 0 }])
+
+    // Moving a wall into a component (shifted into its local coordinates) leaves the plan's dimensions where they were.
+    const extracted = applyEdit(
+      doc,
+      [{ op: 'update_node', id: 'top', patch: { parent: 'comp_1', layer: null, a: { x: 0, y: 500 }, b: { x: 5000, y: 500 } } }],
+      registry,
+    ).doc
+    expect(ends(extracted, 'd1')).toEqual([{ x: 0, y: 0 }, { x: 5000, y: 0 }])
+  })
+
+  it('follow the plan a plan view looks at, and ignore shapes moved inside an elevation or plan view from the plan', () => {
+    const doc = applyOps(createDocument('Views'), [
+      { op: 'add_node', node: { type: 'level', id: 'l0', parent: 'page_1', height: 2500 } as never },
+      { op: 'add_node', node: { type: 'level', id: 'l1', parent: 'page_1', height: 2500 } as never },
+      { op: 'add_node', node: { type: 'wall', id: 'w0', parent: 'l0', a: { x: 0, y: 0 }, b: { x: 5000, y: 0 }, thickness: 200 } as never },
+      { op: 'add_node', node: { type: 'wall', id: 'w1', parent: 'l1', a: { x: 0, y: 0 }, b: { x: 5000, y: 0 }, thickness: 200 } as never },
+      { op: 'add_node', node: { ...dim('plan_dim', [0, 0], [5000, 0]), parent: 'l0' } as never },
+      { op: 'add_node', node: { type: 'page', id: 'sheet', name: 'Sheet' } as never },
+      { op: 'add_node', node: { type: 'planview', id: 'pv', parent: 'sheet', page: 'l0', area: { x: -500, y: -500, width: 6000, height: 2000 }, x: 0, y: 0 } as never },
+      { op: 'add_node', node: { ...dim('pv_dim', [0, 0], [5000, 0]), parent: 'pv' } as never },
+      { op: 'add_node', node: { type: 'line', id: 'pv_line', parent: 'pv', a: { x: 0, y: 0 }, b: { x: 5000, y: 0 } } as never },
+      { op: 'add_node', node: { type: 'elevation', id: 'elev', parent: 'l0', a: { x: 0, y: 1000 }, b: { x: 5000, y: 1000 }, depth: 1500, x: 0, y: 8000 } as never },
+      { op: 'add_node', node: { type: 'line', id: 'elev_line', parent: 'elev', a: { x: 0, y: 0 }, b: { x: 5000, y: 0 } } as never },
+    ])
+
+    // Moving the wall on l0 updates the dimension inside the plan view looking at l0.
+    const movedL0 = applyEdit(doc, [{ op: 'update_node', id: 'w0', patch: { b: { x: 6000, y: 0 } } }], registry).doc
+    expect(ends(movedL0, 'pv_dim')).toEqual([{ x: 0, y: 0 }, { x: 6000, y: 0 }])
+
+    // Moving the wall on l1 leaves the plan view looking at l0 untouched.
+    const movedL1 = applyEdit(doc, [{ op: 'update_node', id: 'w1', patch: { b: { x: 6000, y: 0 } } }], registry).doc
+    expect(ends(movedL1, 'pv_dim')).toEqual([{ x: 0, y: 0 }, { x: 5000, y: 0 }])
+
+    // Moving a line drawn inside the plan view updates the plan view's dimension, not the plan's.
+    const movedPvLine = applyEdit(doc, [{ op: 'update_node', id: 'pv_line', patch: { b: { x: 4000, y: 0 } } }], registry).doc
+    expect(ends(movedPvLine, 'pv_dim')).toEqual([{ x: 0, y: 0 }, { x: 4000, y: 0 }])
+    expect(ends(movedPvLine, 'plan_dim')).toEqual([{ x: 0, y: 0 }, { x: 5000, y: 0 }])
+
+    // Moving a line drawn inside an elevation does not move a dimension on the plan.
+    const movedElevLine = applyEdit(doc, [{ op: 'update_node', id: 'elev_line', patch: { b: { x: 4000, y: 0 } } }], registry).doc
+    expect(ends(movedElevLine, 'plan_dim')).toEqual([{ x: 0, y: 0 }, { x: 5000, y: 0 }])
+  })
 })
 
 describe('the dimensions of a plan', () => {
