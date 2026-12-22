@@ -57,7 +57,6 @@ export const PRESSES: Partial<Record<Tool, Press>> = {
   // So is a floor opening's; a double-click in a room gives its floor.
   hole: lineDown,
   curve: lineDown,
-  spline: lineDown,
   // Straight, dividers chain as walls do; curved, one goes through every point clicked, as a curve does.
   divider: (c, e, at, world) => (usePrefs.getState().dividerShape === 'curved' ? lineDown : drawDown)(c, e, at, world),
 }

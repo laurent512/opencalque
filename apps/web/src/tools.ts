@@ -5,11 +5,11 @@ import { t } from './i18n'
  * each step of using one (`hintsFor`). What a tool does on the drawing is in `canvas/gestures/`
  * (`PRESSES`, and the gestures it starts); its command and shortcut are in `commands.ts` (`tool(…)`).
  */
-export type Tool = 'select' | 'hand' | 'lintel' | 'railing' | 'construction' | 'radial' | 'angular' | 'line' | 'curve' | 'spline' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'fill' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'mosaic' | 'room' | 'divider' | 'elevation' | 'planview' | 'camera' | 'sun' | 'connect' | 'column' | 'breakthrough' | 'slab' | 'hole' | 'place'
+export type Tool = 'select' | 'hand' | 'lintel' | 'railing' | 'construction' | 'radial' | 'angular' | 'line' | 'curve' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'fill' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'mosaic' | 'room' | 'divider' | 'elevation' | 'planview' | 'camera' | 'sun' | 'connect' | 'column' | 'breakthrough' | 'slab' | 'hole' | 'place'
 
 /** The plain shapes, which share one toolbar button. */
 // A paper is drawn as a rectangle is, by its corners: it is offered with the shapes; so is a mosaic.
-export const SHAPE_TOOLS: Tool[] = ['line', 'curve', 'spline', 'arc', 'rect', 'ellipse', 'circle', 'fill', 'construction', 'paper', 'mosaic']
+export const SHAPE_TOOLS: Tool[] = ['line', 'curve', 'arc', 'rect', 'ellipse', 'circle', 'fill', 'construction', 'paper', 'mosaic']
 /** The tools for naming spaces, for the views of their walls, and for the sun that lights them, which share another. */
 export const ROOM_TOOLS: Tool[] = ['room', 'divider', 'elevation', 'planview', 'camera', 'sun']
 /** The tools for writing on the drawing, which share a third. */
@@ -29,7 +29,7 @@ export type Hint = [key: string, text: string]
  * shown that cannot be used yet. Each hint is a key and what it does; an empty key is a plain
  * instruction, and the first one is always the next thing to do.
  */
-export function hintsFor(tool: Tool, step: number, opening: boolean, selected = false, flips = false, mounted = false, view: 'elevation' | 'section' | 'views' | null = null, dimensionsInLine = false, curvedDivider = false): Hint[] {
+export function hintsFor(tool: Tool, step: number, opening: boolean, selected = false, flips = false, mounted = false, view: 'elevation' | 'section' | 'views' | null = null, dimensionsInLine = false, curvedDivider = false, pulledCurve = false): Hint[] {
   const free: Hint = ['Alt', t('ignores the grid and snapping')]
   // What measures the drawing never takes a point from the grid (MEASURING in canvas/gesture.ts).
   const unsnapped: Hint = ['Alt', t('ignores snapping')]
@@ -73,11 +73,12 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
       if (curvedDivider) return [['', t('Click the next point it curves through')], ['', t('click the last point again, on the wall opposite, to end it')], free, ['Esc', t('finishes')]]
       return [['', t('Click where it ends, on the wall opposite')], angles, held, free, ['Esc', t('finishes')]]
     case 'line':
-    case 'curve':
-    case 'spline':
-      // One segment is a line, several a polyline; closed, a shape that can be filled. A spline's points pull its curve.
-      if (step === 0) return [['', tool === 'spline' ? t('Click where the spline starts') : tool === 'curve' ? t('Click where the curve starts') : t('Click where the line starts')], rested]
-      return [['', step === 1 && tool === 'line' ? t('Click where it ends') : tool === 'spline' ? t('Click the next point that pulls the curve') : t('Click the next point')], typed, angles, held, free, ...(step >= 3 ? [['', t('Double-click, or click the first point, to close the shape')] as Hint] : []), ['Esc', t('finishes')]]
+    case 'curve': {
+      // One segment is a line, several a polyline; closed, a shape that can be filled. A curve pulled by its points is a spline.
+      const pulled = tool === 'curve' && pulledCurve
+      if (step === 0) return [['', pulled ? t('Click where the spline starts') : tool === 'curve' ? t('Click where the curve starts') : t('Click where the line starts')], rested]
+      return [['', step === 1 && tool === 'line' ? t('Click where it ends') : pulled ? t('Click the next point that pulls the curve') : t('Click the next point')], typed, angles, held, free, ...(step >= 3 ? [['', t('Double-click, or click the first point, to close the shape')] as Hint] : []), ['Esc', t('finishes')]]
+    }
     case 'arc':
       if (step === 0) return [['', t('Click where the arc starts')], rested]
       if (step === 1) return [['', t('Click where the arc ends')], typed, angles, free, ['Esc', t('cancels')]]

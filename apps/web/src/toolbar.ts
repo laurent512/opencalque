@@ -36,7 +36,6 @@ import {
   Triangle,
   Type,
   Undo2,
-  Waypoints,
   type LucideIcon,
 } from 'lucide-react'
 import { AngleDimension, Arc, Breakthrough, Column, FloorOpening, Slab, ConstructionLine, GridLine, Lintel, Offset, RadiusDimension, Railing } from './icons'
@@ -57,8 +56,7 @@ export const ICONS: Record<Exclude<Tool, 'calibrate' | 'place'>, [title: string,
   select: [msg('Select'), MousePointer2],
   hand: [msg('Pan'), Hand],
   line: [msg('Line'), Minus],
-  curve: [msg('Curved line: flows through the points you click'), Spline],
-  spline: [msg('Spline: a curve the points you click pull, as in CAD programs'), Waypoints],
+  curve: [msg('Curved line: through the points you click, or pulled by them as a spline is, as chosen in its bar'), Spline],
   arc: [msg('Arc: click its two ends, then a point it goes through'), Arc],
   rect: [msg('Rectangle'), Square],
   ellipse: [msg('Ellipse'), Circle],

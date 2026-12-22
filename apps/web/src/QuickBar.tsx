@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Minus, Spline } from 'lucide-react'
+import { Minus, Spline, Waypoints } from 'lucide-react'
 import { DEFAULT_INK, PAPER_SERIES, resolveColor, slabThickness, type PaperSeries } from '@opencalque/core'
 import { drawing } from './canvas/drawing'
 import { filletReach } from './canvas/gestures/fit'
@@ -70,10 +70,10 @@ const SIZES: Partial<Record<Tool, Size[]>> = {
  * make closed shapes, which take its fill too (the line tool closes a polygon). Line weights and
  * kinds of line are set afterwards, in the properties.
  */
-const INKED: Tool[] = ['rect', 'ellipse', 'circle', 'line', 'curve', 'spline', 'arc', 'wall', 'railing', 'gridline']
+const INKED: Tool[] = ['rect', 'ellipse', 'circle', 'line', 'curve', 'arc', 'wall', 'railing', 'gridline']
 /** The tools that draw as the wall tool does (a wall, a railing): thickness, reference line, material and saved settings in the bar. */
 const WALL_LIKE: Tool[] = ['wall', 'railing']
-const FILLED: Tool[] = ['rect', 'ellipse', 'circle', 'line', 'curve', 'spline', 'fill']
+const FILLED: Tool[] = ['rect', 'ellipse', 'circle', 'line', 'curve', 'fill']
 
 /**
  * One size of the shape being drawn. It follows the pointer until a value is typed into it; a
@@ -250,6 +250,7 @@ export function QuickBar() {
   const paperSeries = usePrefs((p) => p.paperSeries)
   const dimensionMode = usePrefs((p) => p.dimensionMode)
   const dividerShape = usePrefs((p) => p.dividerShape)
+  const curveKind = usePrefs((p) => p.curveKind)
   // The rotate tool takes an angle once its base line is set, at its second step.
   const started = useStore((s) => s.drawStep > (s.tool === 'rotate' ? 1 : 0))
   const bending = useStore((s) => s.tool === 'arc' && s.drawStep >= 2)
@@ -275,6 +276,17 @@ export function QuickBar() {
               { value: 'single', word: t('Single'), title: t('One dimension at a time: two points, then where its line goes') },
               { value: 'line', word: t('In line'), title: t('Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc') },
               { value: 'corners', word: t('Chain'), title: t('Each dimension starts where the last one ended: its end, then where its line goes, until you click the last point again or press Esc') },
+            ]}
+          />
+        )}
+        {tool === 'curve' && (
+          <OneOf
+            label={t('Curved line')}
+            value={curveKind}
+            onChange={(kind) => setPrefs({ curveKind: kind })}
+            options={[
+              { value: 'through', word: <Spline size={16} aria-hidden />, title: t('A curve through the points you click') },
+              { value: 'pulled', word: <Waypoints size={16} aria-hidden />, title: t('A spline: a curve the points you click pull, as in CAD programs') },
             ]}
           />
         )}

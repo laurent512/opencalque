@@ -11,6 +11,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Railings come in two styles, chosen in the Railing tool's bar and, for a railing drawn, under Appearance in its Properties: **solid panel**, as before, or **glass panel**: a glass balustrade on metal posts with a handrail on top, drawn as glass on the plan, with its posts and handrail in elevations, and as a see-through panel with a metal handrail and posts in 3D. At a corner of glass railings the glass and the handrail are mitred, sharply at an acute corner, and one post stands at the corner; a post at a free end is flush with it.
 
 ### Improved
+- Curved line and Spline are one tool, Curved line (`Shift+L`): two icons in its bar choose whether the curve goes through the points clicked or is pulled by them, as a spline. `Shift+B` no longer opens a tool of its own.
 - Scrolling up in the Assistant while a reply or the model's thinking is being written keeps your place instead of jumping back to the bottom.
 
 ### Fixed

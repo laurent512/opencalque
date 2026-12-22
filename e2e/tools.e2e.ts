@@ -531,7 +531,10 @@ test('dimensions the plan round its building with dimensions of its own, in a gr
 
 test('draws a spline its points pull, shows its control points when selected, and makes it of a line', async ({ page }) => {
   const at = await blank(page)
-  await page.keyboard.press('Shift+B')
+  // The Curved line tool, pulled by its points as chosen in its bar.
+  await page.keyboard.press('Shift+L')
+  await expect(page.locator('.hint-bar')).toContainText('Click where the curve starts')
+  await page.locator('.quickbar').getByRole('radio', { name: /^A spline/ }).click()
   await expect(page.locator('.hint-bar')).toContainText('Click where the spline starts')
   for (const [x, y] of [[0, 0], [1000, -1500], [2500, 1500], [4000, 0]]) await click(page, at(x, y))
   await page.keyboard.press('Enter')

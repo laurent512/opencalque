@@ -87,7 +87,7 @@ export function sizes(tool: Tool, start: Vec2, p: Vec2): { live: { a: number; b:
   const length: SizeLabel = { at: { x: (start.x + p.x) / 2, y: (start.y + p.y) / 2 }, dx: up.x * 16, dy: up.y * 16, text: formatLength(len(d)), rotation: turn }
   // The way from one point of a curve or an arc to the next is not the way the line drawn goes, nor
   // is a circle's radius: they have no angle to show.
-  const straight = tool !== 'curve' && tool !== 'spline' && tool !== 'arc' && tool !== 'circle'
+  const straight = tool !== 'curve' && tool !== 'arc' && tool !== 'circle'
   return { live: { a: len(d), b: angle }, labels: [length], ...(straight ? { angle: { at: start, degrees: angle } } : {}) }
 }
 
@@ -306,14 +306,14 @@ export function slabNode(id: string, points: Vec2[]): NodeInput {
   return { id, type: 'slab', parent: scope, ...layerHere(), order, points, ...(slabThickness !== null ? { thickness: slabThickness } : {}), ...(slabHeight !== 0 ? { height: slabHeight } : {}), ...(slabMaterial && doc.materials?.[slabMaterial] ? { material: slabMaterial } : {}) } as NodeInput
 }
 
-/** The polyline the line tool makes from the points clicked, or the curve through them that the curve tool makes; the slab tool, its slab once it has three, and the floor opening tool its opening. */
+/** The polyline the line tool makes from the points clicked, or the curve the curve tool makes, through them or pulled by them; the slab tool, its slab once it has three, and the floor opening tool its opening. */
 export const polyline = (id: string, points: Vec2[], closed: boolean, slab = get().tool === 'slab' || get().tool === 'hole'): NodeInput => {
   const { scope, tool } = get()
   if (slab && points.length >= 3) return slabNode(id, points)
   if (slab) return { id, type: 'polyline', parent: scope, ...layerHere(), points, closed: false }
   // A curved divider: its two ends, and the points it flows through between them.
   if (tool === 'divider') return { ...shape('divider', id, points[0], points[points.length - 1]), ...(points.length > 2 ? { through: points.slice(1, -1) } : {}) } as NodeInput
-  return { id, type: 'polyline', parent: scope, ...layerHere(), points, closed, ...(tool === 'curve' ? { smooth: true } : tool === 'spline' ? { smooth: 'spline' as const } : {}), ...currentStyle(closed) }
+  return { id, type: 'polyline', parent: scope, ...layerHere(), points, closed, ...(tool === 'curve' ? { smooth: usePrefs.getState().curveKind === 'pulled' ? ('spline' as const) : true } : {}), ...currentStyle(closed) }
 }
 
 /** The arc from `a` to `b` through `p`: an ellipse with a start and an end angle. Three points in line make a line. */

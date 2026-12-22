@@ -572,7 +572,7 @@ export function CanvasView() {
     const s = get()
     const line = c.endedLine
     const drawn = line && s.doc.nodes[line.id]
-    if ((s.tool === 'line' || s.tool === 'curve' || s.tool === 'spline') && line && drawn?.type === 'polyline' && performance.now() - line.time < 1500 && c.gesture.kind === 'idle') {
+    if ((s.tool === 'line' || s.tool === 'curve') && line && drawn?.type === 'polyline' && performance.now() - line.time < 1500 && c.gesture.kind === 'idle') {
       // The line ended by the second click of this double-click: close it into a shape.
       c.endedLine = null
       apply([{ op: 'update_node', id: line.id, patch: { closed: true } }])
