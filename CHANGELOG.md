@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Fixed
+- Changing walls, doors or shapes on one level no longer moves the dimensions at the same coordinates on the other levels (or on other pages and components): each dimension now follows only what moves on its own plan.
+
 ## 2.27.1 — 2026-12-21
 
 ### Improved
