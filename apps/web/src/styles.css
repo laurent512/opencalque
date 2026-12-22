@@ -2607,26 +2607,19 @@ button.crumb.ahead:hover {
 .hint-bar {
   position: absolute;
   top: 12px;
-  /* Centred in the drawing area left of the top-right corner (the 2D / 3D switch and how it shows
-     the drawing, `stage-corner`), so a long row of hints never runs under them. Wraps onto more
-     rows instead. */
-  right: 146px;
-  left: 10px;
+  left: 50%;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 14px;
-  width: fit-content;
-  max-width: calc(100% - 156px);
-  margin-inline: auto;
+  gap: 14px;
+  max-width: 90%;
   padding: 5px 12px;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 999px;
   background: var(--bg);
   box-shadow: 0 2px 10px rgb(0 0 0 / 8%);
   color: var(--muted);
   font-size: 11px;
   white-space: nowrap;
+  transform: translateX(-50%);
   pointer-events: none;
 }
 
@@ -2635,29 +2628,10 @@ button.crumb.ahead:hover {
   top: 46px;
 }
 
-/* In a narrow drawing area the hints take a row of their own under the corner buttons, whatever
-   the tools drawn there: at the top they would have no room beside the 2D / 3D switch. */
-@container stage (max-width: 560px) {
-  .hint-bar {
-    top: 50px;
-    right: 10px;
-    max-width: calc(100% - 20px);
-  }
-
-  .breadcrumb ~ .hint-bar {
-    top: 86px;
-  }
-}
-
 .hint-bar span {
   display: flex;
   align-items: center;
   gap: 5px;
-  /* A hint too long for the row is cut at its end rather than spreading the bar under the corner. */
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* The first hint is what to do next; it reads as the instruction, the rest as asides. */

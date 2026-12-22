@@ -174,4 +174,39 @@ describe('railings of glass', () => {
     expect(Math.min(...post.outline.map((p) => p.x))).toBeCloseTo(0, 6)
     expect(Math.max(...post.outline.map((p) => p.x))).toBeLessThanOrEqual(51)
   })
+
+  it('drawn by a face stand on the middle of their thickness: posts within the panel, glass and handrail on its middle, the corner post where the middles meet', () => {
+    // Drawn by their left face, an L turning right: r along X, s from its end up to (3000, 2000).
+    const byFace = (id: string, a: [number, number], b: [number, number]) => ({ ...glass(id, a, b), justify: 'left' as const, height: 1100 })
+    const doc = houseDoc([byFace('r', [0, 0], [3000, 0]), byFace('s', [3000, 0], [3000, 2000])])
+    // On the plan, r's panel is from y = 0 to 50: each post is a line across it, and no further.
+    const plan = nodePrimitives(doc.nodes.r as NodeOf<'wall'>, { doc, registry, depth: 0 })
+    const posts = plan.filter((p) => p.kind === 'path' && !p.closed && p.stroke === '#5a636e' && Math.abs(p.points[1].x - p.points[0].x) < 1e-6)
+    expect(posts.length).toBeGreaterThan(0)
+    for (const p of posts) if (p.kind === 'path') expect(p.points.map((q) => Math.round(q.y)).sort((a, b) => a - b)).toEqual([0, 50])
+    // In 3D, r's glass and handrail run along its middle, y = 25, as its posts do.
+    const solids = massing(doc, 'page_1', registry)
+    const middleOf = (outline: Vec2[]) => (Math.min(...outline.map((q) => q.y)) + Math.max(...outline.map((q) => q.y))) / 2
+    const glassOfR = solids.find((s) => s.node === 'r' && s.role === 'glass')!
+    const railOfR = solids.find((s) => s.node === 'r' && s.finish === 'metal' && s.top === 1100)!
+    expect(Math.min(...glassOfR.outline.filter((q) => q.x < 1).map((q) => q.y))).toBeCloseTo(19, 6)
+    expect(Math.max(...glassOfR.outline.filter((q) => q.x < 1).map((q) => q.y))).toBeCloseTo(31, 6)
+    expect(Math.min(...railOfR.outline.filter((q) => q.x < 1).map((q) => q.y))).toBeCloseTo(0, 6)
+    // The post at the corner stands where the middles meet: (2975, 25), s's middle being x = 2975.
+    const corner = solids.filter((s) => s.finish === 'metal' && s.top < 1100 && s.outline.every((q) => Math.hypot(q.x - 2975, q.y - 25) < 40))
+    expect(corner).toHaveLength(1)
+    expect(middleOf(corner[0].outline)).toBeCloseTo(25, 6)
+  })
+
+  it('show their posts in an elevation where they stand, however much of the railing the view takes in', () => {
+    // A view whose line starts half a metre along the railing: its posts at 1, 2 and 3 m are 0.5, 1.5 and 2.5 m along it.
+    const view = { type: 'elevation', id: 'v', parent: 'page_1', a: { x: 500, y: 1000 }, b: { x: 3000, y: 1000 }, depth: 2000, x: 0, y: 4000 }
+    const doc = houseDoc([{ ...glass('r', [0, 0], [3000, 0]), height: 1100 }, view])
+    const metal = elevationPrimitives(doc.nodes.v as never, doc, registry).filter((p) => p.kind === 'path' && p.fill === '#5a636e')
+    const middles = metal
+      .map((p) => (p.kind === 'path' ? [Math.min(...p.points.map((q) => q.x)), Math.max(...p.points.map((q) => q.x))] : [0, 0]))
+      .filter(([lo, hi]) => hi - lo < 100)
+      .map(([lo, hi]) => Math.round((lo + hi) / 2))
+    expect(middles.sort((a, b) => a - b)).toEqual([500, 1500, 2475])
+  })
 })

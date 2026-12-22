@@ -463,14 +463,6 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
   line: [...AB, ...LINE_ENDS, stroke(LOOK)],
   // A wall's fill is its material's: it has none of its own to set.
   wall: [...AB, len('bulge', msg('Curve'), 0), len('thickness', msg('Thickness')), {
-      path: 'railingStyle',
-      label: msg('Railing style'),
-      type: 'string',
-      fallback: 'solid',
-      segmented: true,
-      options: options(['solid', msg('Solid panel')], ['glass', msg('Glass panel')]),
-      when: (n) => n.type === 'wall' && n.railing === true,
-    }, {
       ...len('height', msg('Height')),
       optional: true,
       // Left out, up to the slab above on a level (its height), else as its page says.
@@ -481,6 +473,15 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
         alone: msg('As high as the walls of its page: {value} now.'),
         go: msg('Set the heights of {level}'),
       },
+    }, {
+      // How a railing is made is how it looks: under its material, first of its Appearance.
+      path: 'railingStyle',
+      label: msg('Railing style'),
+      type: 'string',
+      section: LOOK,
+      fallback: 'solid',
+      options: options(['solid', msg('Solid panel')], ['glass', msg('Glass panel')]),
+      when: (n) => n.type === 'wall' && n.railing === true,
     }, stroke(LOOK)],
   dimension: DIMENSION,
   radialDimension: RADIAL_DIMENSION,

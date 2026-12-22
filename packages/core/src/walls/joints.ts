@@ -2,7 +2,7 @@ import { wallMaterialOf } from '../material-defaults'
 import { add, dist, mid, norm, perp, scale, sub, type Vec2 } from '../geometry'
 import type { Op } from '../ops'
 import type { Document, WALL_JOINS } from '../schema'
-import { courseOf, cross, dot, isRailing, JOIN_TOLERANCE, tidy, wallArc, wallContains, wallSides, type Wall } from './course'
+import { courseOf, cross, dot, isRailing, JOIN_TOLERANCE, middleAcross, tidy, wallArc, wallContains, wallSides, type Wall } from './course'
 import { joinedNear, wallIndex, wallsOver } from './spatial'
 
 /*
@@ -280,7 +280,7 @@ function stopAt(wall: Wall, host: Wall, p: Vec2, away: Vec2, own: { plus: number
  * around a joint tile it exactly. `stopped`, when given, is told the wall this end stops against,
  * at a butt joint or against the side of a wall, and which face of it.
  *
- * `band` is how wide the stretch is drawn, centred on the wall's line: a railing of glass draws its
+ * `band` is how wide the stretch is drawn, centred on the middle of the wall's thickness: a railing of glass draws its
  * glass, handrail and posts as bands of the wall's thickness (`glassAcross`), each mitred at a
  * corner as the wall itself is, but at that band's width. Left out (the whole thickness), the
  * stretch is the wall itself.
@@ -291,8 +291,14 @@ export function cap(p: Vec2, wall: Wall, away: Vec2, doc: Document, seams?: [Vec
   // Railings are joined to railings only, walls to walls: a railing ending at a wall's corner stops against it.
   const atJoint = joinedNear(wallIndex(doc, wall.parent), p).filter((w) => isRailing(w) === isRailing(wall))
   const walls = atJoint.some((w) => w.id === wall.id) ? [wall, ...atJoint.filter((w) => w.id !== wall.id)] : [wall]
-  // A band narrower than the wall is drawn as a wall of that width, centred on the wall's line.
-  const banded = (w: Wall): Wall => (band === undefined ? w : { ...w, thickness: band, justify: undefined })
+  // A band narrower than the wall is drawn as a wall of that width, centred on the middle of the
+  // wall's thickness: its line is a face of a wall drawn by one (`justify`).
+  const reach = (w: Wall, side: 'a' | 'b') => {
+    if (band === undefined) return reachAt(w, side)
+    const middle = middleAcross(w)
+    const [left, right] = [band / 2 - middle, band / 2 + middle]
+    return side === 'a' ? { plus: right, minus: left, h: band / 2 } : { plus: left, minus: right, h: band / 2 }
+  }
   for (const w of walls) {
     if (dist(w.a, w.b) < 1e-6) continue
     for (const side of ['a', 'b'] as const) {
@@ -304,10 +310,10 @@ export function cap(p: Vec2, wall: Wall, away: Vec2, doc: Document, seams?: [Vec
       const d = self ? away : side === 'a' ? course.dir(0) : scale(course.dir(course.length), -1)
       const edge = w.edges?.[side]
       const look = !!edge && (edge.stroke !== undefined || edge.strokeWidth !== undefined || edge.dash !== undefined)
-      rays.push({ wall: w, end: side, d, ...reachAt(banded(w), side), length: course.length, angle: Math.atan2(d.y, d.x), self, join: w.joins?.[side], line: edge?.show, look, centre: wallArc(w)?.centre })
+      rays.push({ wall: w, end: side, d, ...reach(w, side), length: course.length, angle: Math.atan2(d.y, d.x), self, join: w.joins?.[side], line: edge?.show, look, centre: wallArc(w)?.centre })
     }
   }
-  const own = reachAt(banded(wall), p === wall.a ? 'a' : 'b')
+  const own = reach(wall, p === wall.a ? 'a' : 'b')
   /** Straight across the wall at `at`, from its minus face to its plus face. */
   const square = (at: Vec2): Vec2[] => [sub(at, scale(perp(away), own.minus)), add(at, scale(perp(away), own.plus))]
   if (rays.length < 2) {

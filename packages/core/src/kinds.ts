@@ -30,7 +30,7 @@ import { mosaicLayoutOf, type Box } from './mosaic'
 import { cameraEdges, cameraPrimitives, fovThrough, frameHeight, markTip } from './camera'
 import { sunPrimitives, sunSpot, timeNear } from './sunmark'
 import { bendThrough, linkMiddle, linkPrimitives } from './networks'
-import { bentOpening, bulgeThrough, courseOf, heightAboveFloor, hostWall, materialSeams, mountOf, openingMeasured, railingPostSpots, railingStyle, wallArc, wallMiddle, wallParallel, wallPoints, wallPolygons, wallSeams, wallOutlineRuns, wallSides, wallSpot } from './walls'
+import { bentOpening, bulgeThrough, courseOf, GLASS_RAILING_FILL, heightAboveFloor, hostWall, materialSeams, mountOf, openingMeasured, RAILING_METAL, railingPostSpots, railingStyle, wallArc, wallMiddle, wallParallel, wallPoints, wallPolygons, wallSeams, wallOutlineRuns, wallSides, wallSpot } from './walls'
 
 export const DEFAULT_INK = '#1f1f1f'
 export const WALL_FILL = '#ffffff'
@@ -1102,11 +1102,6 @@ function fadedPrimitive(prim: Primitive, by: number): Primitive {
   return { ...prim, ...(prim.stroke === undefined ? {} : { stroke: fadeColor(prim.stroke, by) }), ...(prim.fill === undefined ? { faded: (prim.faded ?? 1) * by } : { fill: fadeColor(prim.fill, by) }) }
 }
 
-/** The tint a railing of glass is filled with on the plan, as thin as glass is seen: what is behind it shows through. */
-const GLASS_RAILING_FILL = '#b9cfe099'
-/** How the handrail and the posts of a glass railing are drawn: a dark metal. */
-const RAILING_METAL = '#5a636e'
-
 /**
  * A railing of glass on the plan: the glass panel along its line, tinted as glass is seen and
  * outlined as it is drawn, with a line along the middle of its thickness for the handrail and a
@@ -1129,7 +1124,7 @@ function glassRailingPrimitives(node: NodeOf<'wall'>, ctx: KindContext): Primiti
   if (course.length > 1e-6) out.push({ kind: 'path', points: course.stops.length > 0 ? course.stops.map(middle) : [middle(0), middle(course.length)], stroke: RAILING_METAL, strokeWidth: 1.5, own: true, over: true })
   // A post at each end and one between about every metre: a line across the panel, from face to face.
   for (const s of railingPostSpots(course.length)) {
-    out.push({ kind: 'path', points: [course.offset(s, across - left), course.offset(s, across + right)], stroke: RAILING_METAL, strokeWidth: 1.5, own: true, over: true })
+    out.push({ kind: 'path', points: [course.offset(s, -left), course.offset(s, right)], stroke: RAILING_METAL, strokeWidth: 1.5, own: true, over: true })
   }
   return out
 }

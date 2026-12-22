@@ -22,5 +22,5 @@ export { endIsFace, faceFrame, faceStretch, fixedOnWall, isEndFace, heightAboveF
 export { endLineOps, endLineShown, endLineUsual, readWallAndNear, wallBandPolygons, wallEdgeLines, wallOutline, wallOutlineRuns, wallParts, wallPolygons, wallSeams, withEdge, type WallPiece, type WallParts } from './outline'
 export type { Stop } from './joints'
 export { materialSeams } from './seams'
-export { glassAcross, glassHeights, RAILING_GLASS, RAILING_GLASS_GAP, RAILING_HANDRAIL, RAILING_POST, RAILING_POST_GAP, railingCornerPost, railingPostSpots, railingPostSquare, railingStrip } from './railing'
+export { GLASS_RAILING_FILL, glassAcross, glassHeights, RAILING_GLASS, RAILING_GLASS_GAP, RAILING_HANDRAIL, RAILING_METAL, RAILING_POST, RAILING_POST_GAP, railingCornerPost, railingPostSpots, railingPostSquare, railingStrip } from './railing'
 export { extendWallOps, flipWallOps, splitWallOps, trimWallOps, wallEndFollowOps, wallFollowOps, wallJustifyOps, wallThicknessOps } from './edit'

@@ -1,6 +1,6 @@
-import { add, perp, scale, type Vec2 } from '../geometry'
+import { add, perp, scale, sub, type Vec2 } from '../geometry'
 import type { Document } from '../schema'
-import { courseOf, railingStyle, wallSides, type Wall } from './course'
+import { courseOf, cross, middleAcross, railingStyle, wallSides, type Wall } from './course'
 import { wallEndsOf } from './joints'
 
 /*
@@ -9,6 +9,11 @@ import { wallEndsOf } from './joints'
  * a railing's, and what stands on that line is a glass panel between metal posts, with a handrail
  * on top. The plan, an elevation and 3D each build from the sizes here, so that they agree.
  */
+
+/** The tint a railing of glass is drawn in, on the plan and in an elevation, as thin as glass is seen: what is behind it shows through. */
+export const GLASS_RAILING_FILL = '#b9cfe099'
+/** How the handrail and the posts of a glass railing are drawn: a dark metal. */
+export const RAILING_METAL = '#5a636e'
 
 /** How wide a post of a glass railing stands, in mm. */
 export const RAILING_POST = 50
@@ -85,7 +90,16 @@ export function railingCornerPost(doc: Document, wall: Wall, end: 'a' | 'b', hal
   if (length < 1e-6) return null
   const u = scale(sum, 1 / length)
   const v = perp(u)
-  const p = wall[end]
+  // It stands where the middles of the two railings' thicknesses meet: their line is a face of a
+  // railing drawn by one (`justify`), and the glass and the handrail run along the middle.
+  const middleAt = (w: Wall, e: 'a' | 'b'): Vec2 => {
+    const course = courseOf(w)
+    return course.offset(e === 'a' ? 0 : course.length, middleAcross(w))
+  }
+  const mine = middleAt(wall, end)
+  const theirs = middleAt(other.wall, other.end)
+  const turn = cross(a, b)
+  const p = Math.abs(turn) < 1e-9 ? mine : add(mine, scale(a, cross(sub(theirs, mine), b) / turn))
   const outline = [
     add(add(p, scale(u, half)), scale(v, half)),
     add(add(p, scale(u, -half)), scale(v, half)),

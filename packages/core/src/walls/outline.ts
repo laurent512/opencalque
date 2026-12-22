@@ -57,7 +57,7 @@ export function wallPolygons(wall: Wall, doc: Document, registry: Registry): Vec
 }
 
 /**
- * The outline of a wall's stretch drawn as a band `band` wide centred on its line, its ends but
+ * The outline of a wall's stretch drawn as a band `band` wide centred on the middle of its thickness, its ends but
  * mitred into the walls it meets at that width: the glass, the handrail or a post of a railing of
  * glass raised in 3D, so that they meet at corners as the railing itself does.
  */
@@ -164,7 +164,7 @@ function withoutSpikes(points: Vec2[]): Vec2[] {
 
 /**
  * The outline of a wall in solid stretches, between the given cuts (distances along it, in order).
- * `band` is how wide the stretch is drawn, centred on the wall's line (a railing of glass draws
+ * `band` is how wide the stretch is drawn, centred on the middle of the wall's thickness (a railing of glass draws
  * its glass, handrail and posts as bands of the wall's thickness); left out, the whole thickness.
  */
 function wallPieces(wall: Wall, doc: Document, cuts: [number, number][], band?: number): WallParts {

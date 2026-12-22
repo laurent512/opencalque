@@ -514,17 +514,6 @@ export function Properties() {
               <>
                 <Field label={t('Thickness')} numeric length min={10} value={railingThickness} onCommit={(v) => v > 0 && useStore.setState({ railingThickness: v })} />
                 <Field label={t('Height')} numeric length min={100} value={railingHeight} onCommit={(v) => v > 0 && useStore.setState({ railingHeight: v })} />
-                <div className="field">
-                  <span>{t('Railing style')}</span>
-                  <Select
-                    value={railingStyle}
-                    onChange={(value) => useStore.setState({ railingStyle: value === 'glass' ? 'glass' : 'solid' })}
-                    options={[
-                      { value: 'solid', label: t('Solid panel') },
-                      { value: 'glass', label: t('Glass panel') },
-                    ]}
-                  />
-                </div>
               </>
             ) : (
               <Field label={t('Thickness')} numeric length min={10} value={wallThickness} onCommit={(v) => v > 0 && useStore.setState({ wallThickness: v })} />
@@ -533,6 +522,20 @@ export function Properties() {
               <span>{t('Material')}</span>
               <WallToolMaterial of={tool === 'railing' ? 'railingMaterial' : 'wallMaterial'} />
             </div>
+            {/* How a railing is made goes with what it is made of, as in a railing's Appearance. */}
+            {tool === 'railing' && (
+              <div className="field">
+                <span>{t('Railing style')}</span>
+                <Select
+                  value={railingStyle}
+                  onChange={(value) => useStore.setState({ railingStyle: value === 'glass' ? 'glass' : 'solid' })}
+                  options={[
+                    { value: 'solid', label: t('Solid panel') },
+                    { value: 'glass', label: t('Glass panel') },
+                  ]}
+                />
+              </div>
+            )}
             {tool === 'wall' && <WallToolPresets />}
             <p className="hint">{tool === 'railing' ? t('Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.') : t('Click each corner. Double-click to close the walls, Esc to stop. Type a length for an exact wall.')}</p>
           </Section>
