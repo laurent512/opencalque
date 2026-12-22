@@ -446,7 +446,7 @@ test('a level is added on a page, its plan shown with the one below faint, and g
 
 const upper = (id: string, order: string, a: [number, number], b: [number, number]) => ({ ...wall(id, order, a, b), parent: 'l1' })
 const lower = (id: string, order: string, a: [number, number], b: [number, number]) => ({ ...wall(id, order, a, b), parent: 'l0' })
-const house = drawing(
+const house = (withView = false) => drawing(
   {
     l0: { id: 'l0', type: 'level', parent: 'page_1', order: 'a0', name: 'Level 0', height: 2700 },
     l1: { id: 'l1', type: 'level', parent: 'page_1', order: 'a1', name: 'Level 1', height: 2700 },
@@ -458,8 +458,9 @@ const house = drawing(
     u2: upper('u2', 'a1', [4000, 0], [4000, 3000]),
     u3: upper('u3', 'a2', [4000, 3000], [0, 3000]),
     u4: upper('u4', 'a3', [0, 3000], [0, 0]),
-    // Outside, south of the house, looking at it, from the ground floor.
-    c: { id: 'c', type: 'camera', parent: 'l0', layer: 'layer_1', order: 'a4', name: 'Viewpoint 1', a: { x: 2000, y: 20000 }, b: { x: 2000, y: 17000 }, frame: { x: 6000, y: 0, width: 8000 } },
+    // Outside, south of the house, looking at it, from the ground floor. Only the viewpoint tests
+    // need this camera: every save otherwise has to keep its 3D picture too.
+    ...(withView ? { c: { id: 'c', type: 'camera', parent: 'l0', layer: 'layer_1', order: 'a4', name: 'Viewpoint 1', a: { x: 2000, y: 20000 }, b: { x: 2000, y: 17000 }, frame: { x: 6000, y: 0, width: 8000 } } } : {}),
   },
   { version: 17 },
 )
@@ -484,7 +485,7 @@ test('a 3D view shows the level it stands on alone, and the others it names, sol
   await recordSaves(page)
   await startWith(page)
   await openEditor(page)
-  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house(true))
   // Opened on its ground floor.
   await page.locator('.rail-tab[title="Pages"]').click()
   await expect(levelRows(page).filter({ hasText: 'Level 0' })).toHaveClass(/selected/)
@@ -530,7 +531,7 @@ test('each level says what it shows of what it holds, on the plan and in 3D, set
   // The 3D drawn again at each choice: some 20 s alone, 50 on CI, whose 3D is drawn without a graphics card.
   test.setTimeout(120_000)
   // Level 0 with a table and a text besides its walls; Level 1 shown, Level 0 under it faint.
-  const furnished = JSON.parse(house)
+  const furnished = JSON.parse(house())
   Object.assign(furnished.nodes, {
     table: { id: 'table', type: 'parametric', parent: 'l0', layer: 'layer_1', order: 'a5', kind: 'arch.desk', x: 1500, y: 1200, rotation: 0, props: {} },
     note: { id: 'note', type: 'text', parent: 'l0', layer: 'layer_1', order: 'a6', x: 2000, y: 2400, text: 'Living room', size: 300 },
@@ -737,7 +738,7 @@ test('the stickman of the 3D walks through the building, the keys W, A, S and D 
   await recordSaves(page)
   await startWith(page)
   await openEditor(page)
-  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house())
   await page.keyboard.press('F3')
   const view = page.locator('.stage-3d')
   await expect.poll(() => inked(page, '.stage-3d canvas'), { timeout: 15000 }).toBeGreaterThan(50)
@@ -880,7 +881,7 @@ test('a viewpoint is seen in the 3D from its bar, the 3D standing where it stand
   await recordSaves(page)
   await startWith(page)
   await openEditor(page)
-  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house(true))
   await page.keyboard.press('Shift+1')
   const frame = page.locator('.view-frame')
   await expect(frame.locator('canvas')).toBeVisible()
@@ -1105,7 +1106,7 @@ test('the heights of a level, its ceiling, the void over it and the slab it stan
   await recordSaves(page)
   await startWith(page)
   await openEditor(page)
-  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house())
   await page.locator('.rail-tab[title="Pages"]').click()
   await expect(levelRows(page).filter({ hasText: 'Level 0' })).toHaveClass(/selected/)
   const properties = page.locator('[data-panel="properties"]')
@@ -1459,7 +1460,7 @@ test('what the sizes of a stair measure is drawn beside its properties, on an ex
 test('the 3D goes from one level to the next without drawing the building where it is not, while it is raised again', async ({ page }) => {
   await startWith(page)
   await openEditor(page)
-  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house())
   await page.keyboard.press('F3')
   const view = page.locator('.stage-3d')
   await expect(view.locator('.stage-loader')).toHaveCount(0, { timeout: 15000 })
