@@ -103,6 +103,8 @@ helper returns `{ doc, ops }` and the ops are what is applied. Never write to `d
 - **The 3D is drawn without a graphics card** in the tests and probes (SwiftShader): a picture costs a quarter of a second here, a second or more on CI, so a test is slow by the number of times it draws the 3D again; a save of a drawing with a 3D view waits for its picture (`saved()` in `levels.e2e.ts`, 30 s, not the 5 s of a bare `expect.poll`). `scripts/probes/scrub-3d.ts` times the steps of a value scrubbed in the 3D, with a CPU profile.
 - **Nothing to wait for but time**: prefer `expect(...).toHaveText/toHaveCount` and
   `expect.poll`; a `waitForTimeout` is only for an animation with nothing to see at its end.
+- **3D on CI is drawn in software**: `test.use({ deviceScaleFactor: 0.5 })` keeps the CSS layout
+  and quarters the pixels drawn; use few `page.mouse.move` steps, as each may raise and draw the scene again.
 - **A model's answer in pieces**: `route.fulfill` hands a whole body at once, so an answer streamed
   (server-sent events) arrives complete; to see the assistant while it writes or thinks, replace
   `window.fetch` in the page with one returning a `ReadableStream` that waits between pieces.

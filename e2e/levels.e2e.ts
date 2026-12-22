@@ -13,6 +13,10 @@ import { canvas, choose, drawing, drawingOnScreen, failOnErrors, objectRows, ope
  */
 failOnErrors()
 
+// The 3D draws at twice the device scale when still. Keep the CSS layout and draw the still view
+// at CSS resolution, reducing the work of CI's software renderer.
+test.use({ deviceScaleFactor: 0.5 })
+
 const wall = (id: string, order: string, a: [number, number], b: [number, number]) => ({ id, type: 'wall', parent: 'page_1', layer: 'layer_1', order, a: { x: a[0], y: a[1] }, b: { x: b[0], y: b[1] }, thickness: 200, height: 2700 })
 const plan = drawing({
   w1: wall('w1', 'a0', [0, 0], [4000, 0]),
@@ -327,7 +331,7 @@ test('a level is added on a page, its plan shown with the one below faint, and g
   const box = (await stage.locator('canvas').boundingBox())!
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.4)
   await page.mouse.down()
-  await page.mouse.move(box.x + box.width * 0.5 + 120, box.y + box.height * 0.4, { steps: 8 })
+  await page.mouse.move(box.x + box.width * 0.5 + 120, box.y + box.height * 0.4, { steps: 2 })
   await page.mouse.up()
   const turned = view3d().a
   doc = await saved(page)
@@ -341,7 +345,7 @@ test('a level is added on a page, its plan shown with the one below faint, and g
   await page.mouse.down({ button: 'middle' })
   await expect(moveTool).toHaveAttribute('aria-pressed', 'true')
   await expect(turnTool).toHaveAttribute('aria-pressed', 'false')
-  await page.mouse.move(box.x + box.width * 0.5 + 60, box.y + box.height * 0.4 + 30, { steps: 6 })
+  await page.mouse.move(box.x + box.width * 0.5 + 60, box.y + box.height * 0.4 + 30, { steps: 2 })
   await page.mouse.up({ button: 'middle' })
   await expect(turnTool).toHaveAttribute('aria-pressed', 'true')
   // Zoom in comes nearer, See it all looks at it all again.
@@ -442,7 +446,7 @@ test('a level is added on a page, its plan shown with the one below faint, and g
 
 const upper = (id: string, order: string, a: [number, number], b: [number, number]) => ({ ...wall(id, order, a, b), parent: 'l1' })
 const lower = (id: string, order: string, a: [number, number], b: [number, number]) => ({ ...wall(id, order, a, b), parent: 'l0' })
-const house = drawing(
+const house = (withView = false) => drawing(
   {
     l0: { id: 'l0', type: 'level', parent: 'page_1', order: 'a0', name: 'Level 0', height: 2700 },
     l1: { id: 'l1', type: 'level', parent: 'page_1', order: 'a1', name: 'Level 1', height: 2700 },
@@ -454,8 +458,9 @@ const house = drawing(
     u2: upper('u2', 'a1', [4000, 0], [4000, 3000]),
     u3: upper('u3', 'a2', [4000, 3000], [0, 3000]),
     u4: upper('u4', 'a3', [0, 3000], [0, 0]),
-    // Outside, south of the house, looking at it, from the ground floor.
-    c: { id: 'c', type: 'camera', parent: 'l0', layer: 'layer_1', order: 'a4', name: 'Viewpoint 1', a: { x: 2000, y: 20000 }, b: { x: 2000, y: 17000 }, frame: { x: 6000, y: 0, width: 8000 } },
+    // Outside, south of the house, looking at it, from the ground floor. Only the viewpoint tests
+    // need this camera: every save otherwise has to keep its 3D picture too.
+    ...(withView ? { c: { id: 'c', type: 'camera', parent: 'l0', layer: 'layer_1', order: 'a4', name: 'Viewpoint 1', a: { x: 2000, y: 20000 }, b: { x: 2000, y: 17000 }, frame: { x: 6000, y: 0, width: 8000 } } } : {}),
   },
   { version: 17 },
 )
@@ -480,7 +485,7 @@ test('a 3D view shows the level it stands on alone, and the others it names, sol
   await recordSaves(page)
   await startWith(page)
   await openEditor(page)
-  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house(true))
   // Opened on its ground floor.
   await page.locator('.rail-tab[title="Pages"]').click()
   await expect(levelRows(page).filter({ hasText: 'Level 0' })).toHaveClass(/selected/)
@@ -524,7 +529,7 @@ test('each level says what it shows of what it holds, on the plan and in 3D, set
   // The 3D drawn again at each choice: some 20 s alone, 50 on CI, whose 3D is drawn without a graphics card.
   test.setTimeout(120_000)
   // Level 0 with a table and a text besides its walls; Level 1 shown, Level 0 under it faint.
-  const furnished = JSON.parse(house)
+  const furnished = JSON.parse(house())
   Object.assign(furnished.nodes, {
     table: { id: 'table', type: 'parametric', parent: 'l0', layer: 'layer_1', order: 'a5', kind: 'arch.desk', x: 1500, y: 1200, rotation: 0, props: {} },
     note: { id: 'note', type: 'text', parent: 'l0', layer: 'layer_1', order: 'a6', x: 2000, y: 2400, text: 'Living room', size: 300 },
@@ -622,12 +627,12 @@ test('each level says what it shows of what it holds, on the plan and in 3D, set
   await page.keyboard.down('Alt')
   await page.mouse.move(field.x + field.width / 2, field.y + field.height / 2)
   await page.mouse.down()
-  await page.mouse.move(field.x + field.width / 2 + 20, field.y + field.height / 2, { steps: 5 })
+  await page.mouse.move(field.x + field.width / 2 + 20, field.y + field.height / 2, { steps: 2 })
   await page.mouse.up()
   await expect(throughOpacity(others)).toHaveValue('35')
   await page.mouse.move(field.x + field.width / 2, field.y + field.height / 2)
   await page.mouse.down()
-  await page.mouse.move(field.x + field.width / 2 + 200, field.y + field.height / 2, { steps: 5 })
+  await page.mouse.move(field.x + field.width / 2 + 200, field.y + field.height / 2, { steps: 2 })
   await page.mouse.up()
   await page.keyboard.up('Alt')
   await expect(throughOpacity(others)).toHaveValue('90')
@@ -731,7 +736,7 @@ test('the stickman of the 3D walks through the building, the keys W, A, S and D 
   await recordSaves(page)
   await startWith(page)
   await openEditor(page)
-  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house())
   await page.keyboard.press('F3')
   const view = page.locator('.stage-3d')
   await expect.poll(() => inked(page, '.stage-3d canvas'), { timeout: 15000 }).toBeGreaterThan(50)
@@ -775,19 +780,19 @@ test('the stickman of the 3D walks through the building, the keys W, A, S and D 
   const looking = doc.nodes.page_1.view3d.b
   // The pointer looks round as it moves, no button held, and nothing takes the mouse: it goes on to a panel.
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-  await page.mouse.move(box.x + box.width / 2 + 150, box.y + box.height / 2, { steps: 6 })
+  await page.mouse.move(box.x + box.width / 2 + 150, box.y + box.height / 2, { steps: 2 })
   expect(await page.evaluate(() => document.pointerLockElement)).toBeNull()
   doc = await saved(page)
   expect(doc.nodes.page_1.view3d.b).not.toEqual(looking)
   // At a side, the head keeps turning, the pointer still, and that side is shaded; out of it, nothing.
   await expect(view.locator('.view-walk-edge')).toHaveCount(0)
-  await page.mouse.move(box.x + box.width - 3, box.y + box.height / 2, { steps: 4 })
+  await page.mouse.move(box.x + box.width - 3, box.y + box.height / 2, { steps: 2 })
   await expect(view.locator('.view-walk-edge.right')).toBeVisible()
   const turning = (await saved(page)).nodes.page_1.view3d.b
   await page.waitForTimeout(400)
   expect((await saved(page)).nodes.page_1.view3d.b).not.toEqual(turning)
   await page.screenshot({ path: test.info().outputPath('edge.png') })
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 })
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 2 })
   await expect(view.locator('.view-walk-edge')).toHaveCount(0)
   doc = await saved(page)
   // A field had the focus (the eye height): a press in the view takes it back, or the keys would type there.
@@ -874,7 +879,7 @@ test('a viewpoint is seen in the 3D from its bar, the 3D standing where it stand
   await recordSaves(page)
   await startWith(page)
   await openEditor(page)
-  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house(true))
   await page.keyboard.press('Shift+1')
   const frame = page.locator('.view-frame')
   await expect(frame.locator('canvas')).toBeVisible()
@@ -1090,20 +1095,19 @@ test('the 3D follows a value of Properties as it is scrubbed, before it is let g
   await page.keyboard.down('Alt')
   await page.mouse.move(box.x + 20, box.y + box.height / 2)
   await page.mouse.down()
-  await page.mouse.move(box.x - 40, box.y + box.height / 2, { steps: 10 })
-  await page.waitForTimeout(800)
-  expect((await picture.screenshot()).equals(before)).toBe(false)
+  await page.mouse.move(box.x - 40, box.y + box.height / 2, { steps: 2 })
+  await expect.poll(async () => (await picture.screenshot()).equals(before)).toBe(false)
   expect(await drawnAt()).toBe(1)
   await page.mouse.up()
   await page.keyboard.up('Alt')
   await expect(angle).not.toHaveValue('90')
 })
 
-test('the heights of a level, its ceiling, the void over it and the slab it stands on, are set in Properties and along the edge of the 3D', async ({ page }) => {
+test('the heights set in Properties are shown along the edge of the 3D, for the levels shown there', async ({ page }) => {
   await recordSaves(page)
   await startWith(page)
   await openEditor(page)
-  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house())
   await page.locator('.rail-tab[title="Pages"]').click()
   await expect(levelRows(page).filter({ hasText: 'Level 0' })).toHaveClass(/selected/)
   const properties = page.locator('[data-panel="properties"]')
@@ -1120,7 +1124,7 @@ test('the heights of a level, its ceiling, the void over it and the slab it stan
   await expect(properties.getByLabel('Total height')).toHaveText(/^2700\D/)
   await expect(properties.getByLabel('Ceiling height')).toHaveValue('2500')
 
-  // In 3D, beside the building, from the 3D settings: Level 1 on a slab of 25 cm, its own total, Level 0's as it was.
+  // In 3D, beside the building, from the 3D settings.
   await page.keyboard.press('F3')
   const view = page.locator('.stage-3d')
   await expect(view.locator('.stage-loader')).toHaveCount(0, { timeout: 15000 })
@@ -1144,6 +1148,27 @@ test('the heights of a level, its ceiling, the void over it and the slab it stan
   await expect(gauge.locator('.level-ladder-name')).toHaveText(['Level 1', 'Level 0'])
   await expect(gauge.getByLabel('Void – Level 0')).toHaveValue('200')
   await expect(gauge.getByLabel('Ceiling – Level 0')).toHaveValue('2500')
+  const doc = await saved(page)
+  expect(doc.version).toBe(18)
+  expect(doc.nodes.l0).toMatchObject({ height: 2700, ceiling: 2500 })
+})
+
+test('the heights on the 3D ladder are typed and dragged, with one step of undo', async ({ page }) => {
+  // Both levels shown from the start, with the heights of the preceding test.
+  const both = JSON.parse(house())
+  both.version = 18
+  both.nodes.l0.ceiling = 2500
+  both.nodes.page_1.view3d = { above: [1] }
+  await recordSaves(page)
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', JSON.stringify(both))
+  const properties = page.locator('[data-panel="properties"]')
+  await page.keyboard.press('F3')
+  const view = page.locator('.stage-3d')
+  await expect(view.locator('.stage-loader')).toHaveCount(0, { timeout: 15000 })
+  const gauge = view.locator('.level-ladder')
+  await expect(gauge.locator('.level-ladder-name')).toHaveText(['Level 1', 'Level 0'])
   // The level shown has its numbers written; another, its name and total until it is pointed at.
   await expect(gauge.getByLabel('Slab – Level 1')).toHaveCount(0)
   await gauge.locator('.level-ladder-label.name', { hasText: 'Level 1' }).hover()
@@ -1170,7 +1195,7 @@ test('the heights of a level, its ceiling, the void over it and the slab it stan
   await page.keyboard.down('Alt')
   await page.mouse.move(box.x + 20, box.y + box.height / 2)
   await page.mouse.down()
-  await page.mouse.move(box.x + 50, box.y + box.height / 2, { steps: 6 })
+  await page.mouse.move(box.x + 50, box.y + box.height / 2, { steps: 2 })
   await page.mouse.up()
   await page.keyboard.up('Alt')
   await gauge.locator('.level-ladder-label.name', { hasText: 'Level 1' }).hover()
@@ -1455,7 +1480,7 @@ test('what the sizes of a stair measure is drawn beside its properties, on an ex
 test('the 3D goes from one level to the next without drawing the building where it is not, while it is raised again', async ({ page }) => {
   await startWith(page)
   await openEditor(page)
-  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', house())
   await page.keyboard.press('F3')
   const view = page.locator('.stage-3d')
   await expect(view.locator('.stage-loader')).toHaveCount(0, { timeout: 15000 })
@@ -1522,7 +1547,7 @@ test('the 3D gone into again frames the plan when its eye sees none of it, and l
   await page.mouse.move(b.x + 200, b.y + 200)
   await page.mouse.wheel(0, -300)
   await page.mouse.down()
-  await page.mouse.move(b.x + 300, b.y + 250, { steps: 5 })
+  await page.mouse.move(b.x + 300, b.y + 250, { steps: 2 })
   await page.mouse.up()
   // A room drawn, the 3D gone into again shows it all, not the empty ground that eye looked at.
   await mode('2D')
@@ -1544,7 +1569,7 @@ test('the 3D gone into again frames the plan when its eye sees none of it, and l
   // Turned round it, the room still in sight: gone into again, it is seen as it was left, not framed again.
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
   await page.mouse.down()
-  await page.mouse.move(b.x + b.width / 2 + 150, b.y + b.height / 2, { steps: 5 })
+  await page.mouse.move(b.x + b.width / 2 + 150, b.y + b.height / 2, { steps: 2 })
   await page.mouse.up()
   await page.waitForTimeout(1000)
   const turned = await view.screenshot()
