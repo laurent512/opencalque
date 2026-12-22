@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.28.0 — 2026-12-22
 
 ### New
 - The Assistant's model button also sets how hard the models of Ollama and other OpenAI-compatible services think: a slider from Off to High under the list of models, or Auto to leave it to the service. The level chosen shows beside the model's name.
