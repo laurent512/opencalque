@@ -98,6 +98,8 @@ helper returns `{ doc, ops }` and the ops are what is applied. Never write to `d
   `apt-get download` into a folder on `LD_LIBRARY_PATH` (no root), against `apps/web/dist` served statically.
 - **Nothing to wait for but time**: prefer `expect(...).toHaveText/toHaveCount` and
   `expect.poll`; a `waitForTimeout` is only for an animation with nothing to see at its end.
+- **3D on CI is drawn in software**: `test.use({ deviceScaleFactor: 0.5 })` keeps the CSS layout
+  and quarters the pixels drawn; use few `page.mouse.move` steps, as each may raise and draw the scene again.
 - **A model's answer in pieces**: `route.fulfill` hands a whole body at once, so an answer streamed
   (server-sent events) arrives complete; to see the assistant while it writes or thinks, replace
   `window.fetch` in the page with one returning a `ReadableStream` that waits between pieces.
