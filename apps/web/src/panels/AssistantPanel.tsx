@@ -1,5 +1,5 @@
 import { searchable } from '../search'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowUp, Check, ChevronDown, ChevronRight, MousePointer2, Paperclip, Plus, Square, X } from 'lucide-react'
 import {
@@ -19,7 +19,7 @@ import {
 } from '../ai/chat'
 import { attachmentFrom, pictureFiles } from '../ai/pictures'
 import { msg, t, tn } from '../i18n'
-import { REASONING_EFFORTS, setAiPrefs, usePrefs, type ReasoningEffort } from '../prefs'
+import { REASONING_EFFORTS, setAiPrefs, usePrefs, type Prefs, type ReasoningEffort } from '../prefs'
 import { FLOATING, useFloating } from '../floating'
 import { useStore } from '../store'
 import { IconButton, labelOf } from '../ui'
@@ -91,105 +91,117 @@ interface Suggestion {
   run(): void
 }
 
-/** How a thinking effort is named on the card and on the button: short for the button, a sentence on the card. */
+/** How a thinking effort is named, on the button and on the card. 'default' sends none: the service decides. */
 const EFFORT_WORD: Record<ReasoningEffort, string> = {
-  default: msg('Default'),
+  default: msg('Auto'),
   none: msg('Off'),
   low: msg('Low'),
   medium: msg('Medium'),
   high: msg('High'),
 }
-const EFFORT_SAID: Record<ReasoningEffort, string> = {
-  default: msg('The model decides'),
-  none: msg('Off · no thinking asked for'),
-  low: msg('Low · quick thinking, saves tokens'),
-  medium: msg('Medium · balances speed and depth'),
-  high: msg('High · deeper reasoning, slower'),
-}
+/** The levels of the slider, least first; 'default' is the Auto button beside it. */
+const LEVELS: ReasoningEffort[] = REASONING_EFFORTS.filter((level) => level !== 'default')
 
 /**
- * The model button of the composer: it shows the model and, for a service that takes one, its
- * thinking effort ("deepseek-v4.1-flash · Low"). A click opens a card over the message: the models
- * to choose from, and once one is chosen the card asks for the thinking effort in its place (no
- * model list then), and closes once that is chosen too.
+ * The model button of the composer: the model and, for a service that takes one, its thinking
+ * effort ("deepseek-v4.1-flash High"). A click opens a card: the models to choose from, and under
+ * them, for those services, the effort as a slider of its levels with an Auto button (the service
+ * decides). Each applies at once; the card stays open until a click elsewhere or Escape.
  */
-function ModelCard(props: { ai: ReturnType<typeof usePrefs.getState>['ai']; model: string; models: ModelChoice[]; busy: boolean }) {
+function ModelCard(props: { ai: Prefs['ai']; model: string; models: ModelChoice[]; busy: boolean }) {
   const { ai, model, models, busy } = props
   const [open, setOpen] = useState(false)
-  const [step, setStep] = useState<'model' | 'effort'>('model')
   const button = useRef<HTMLButtonElement>(null)
   const card = useRef<HTMLDivElement>(null)
   // Thinking effort is a field of the OpenAI chat-completions protocol: only those services take it.
   const thinking = ai.provider === 'compatible' || ai.provider === 'ollama'
   const effort = ai.reasoningEffort
-  const close = () => {
-    setOpen(false)
-  }
-  // The card is placed again when it turns from the models to the thinking effort (another height).
-  const { closing, style } = useFloating(open, close, button, card, step)
+  const close = () => setOpen(false)
+  const { closing, style } = useFloating(open, close, button, card)
   const list = models.some(([id]) => id === model) ? models : [...models, [model, model] as ModelChoice]
-  const pickModel = (id: string) => {
-    if (id !== model) setModel(id)
-    if (thinking) setStep('effort')
-    else close()
-  }
-  const pickEffort = (level: ReasoningEffort) => {
-    if (level !== effort) setAiPrefs({ reasoningEffort: level })
-    close()
-  }
-  const said = thinking && effort !== 'default' ? `${model || t('Model')} · ${t(EFFORT_WORD[effort])}` : model || t('Model')
+  const setEffort = (level: ReasoningEffort) => level !== effort && setAiPrefs({ reasoningEffort: level })
   return (
     <>
       <button
         ref={button}
         type="button"
         className="assistant-model"
-        title={t('Model and thinking effort')}
-        aria-label={t('Model')}
+        title={thinking ? t('Model and thinking effort') : t('Model')}
         aria-haspopup="dialog"
         aria-expanded={open}
         disabled={busy}
         onClick={() => {
           if (closing.current) return
-          if (open) close()
-          else {
-            setStep('model')
-            setOpen(true)
-          }
+          setOpen(!open)
         }}
       >
-        <span className="select-value">{said}</span>
+        {/* The model's name is cut when the row is short, never the effort. */}
+        <span className="select-value">{model || t('Model')}</span>
+        {thinking && effort !== 'default' && <span className="assistant-model-effort">{t(EFFORT_WORD[effort])}</span>}
         <ChevronDown className="select-chevron" size={12} aria-hidden />
       </button>
       {open &&
         createPortal(
-          <div ref={card} className={`assistant-model-card ${FLOATING}`} role="dialog" aria-label={step === 'model' ? t('Model') : t('Thinking effort')} style={style} onPointerDown={(e) => e.stopPropagation()}>
-            {step === 'model' ? (
-              <div className="assistant-model-list" role="listbox" aria-label={t('Model')}>
-                {list.map(([id, label]) => (
-                  <button key={id} type="button" role="option" aria-selected={id === model} className={id === model ? 'active' : undefined} onClick={() => pickModel(id)}>
-                    <span className="assistant-model-tick">{id === model && <Check size={12} />}</span>
-                    <span className="assistant-model-name">{label || t('Model')}</span>
-                  </button>
-                ))}
+          <div ref={card} className={`assistant-model-card ${FLOATING}`} role="dialog" aria-label={thinking ? t('Model and thinking effort') : t('Model')} style={style}>
+            <div className="assistant-model-list" role="listbox" aria-label={t('Model')}>
+              {list.map(([id, label]) => (
+                <button key={id} type="button" role="option" aria-selected={id === model} className={id === model ? 'active' : undefined} onClick={() => id !== model && setModel(id)}>
+                  <span className="assistant-model-name">{label || t('Model')}</span>
+                  {id === model && <Check size={14} aria-hidden />}
+                </button>
+              ))}
+            </div>
+            {thinking && (
+              <div className="assistant-effort">
+                {/* The level chosen; while it is Auto, which the button beside says, what the row is for. */}
+                <span className="assistant-effort-word">{effort === 'default' ? t('Thinking') : t(EFFORT_WORD[effort])}</span>
+                <EffortSlider value={effort} onChange={setEffort} />
+                <button type="button" className={`assistant-effort-auto${effort === 'default' ? ' active' : ''}`} aria-pressed={effort === 'default'} title={t('The model decides')} onClick={() => setEffort('default')}>
+                  {t('Auto')}
+                </button>
               </div>
-            ) : (
-              <>
-                <div className="assistant-model-head">{t('Model: {name}', { name: model || t('Model') })}</div>
-                <div className="assistant-model-list" role="listbox" aria-label={t('Thinking effort')}>
-                  {REASONING_EFFORTS.map((level) => (
-                    <button key={level} type="button" role="option" aria-selected={level === effort} className={level === effort ? 'active' : undefined} onClick={() => pickEffort(level)}>
-                      <span className="assistant-model-tick">{level === effort && <Check size={12} />}</span>
-                      <span className="assistant-model-name">{t(EFFORT_SAID[level])}</span>
-                    </button>
-                  ))}
-                </div>
-              </>
             )}
           </div>,
           document.body,
         )}
     </>
+  )
+}
+
+/**
+ * The thinking effort as a slider of its levels, from Off to High: a stop for each, the knob on the
+ * one chosen, none while it is Auto (then a click or an arrow key picks a level). A range field, so
+ * that dragging, the arrow keys and screen readers work as they do everywhere.
+ */
+function EffortSlider(props: { value: ReasoningEffort; onChange: (level: ReasoningEffort) => void }) {
+  const at = LEVELS.indexOf(props.value)
+  const last = LEVELS.length - 1
+  const pick = (index: number) => props.onChange(LEVELS[Math.max(0, Math.min(last, index))])
+  return (
+    <div className={`assistant-effort-slider${at < 0 ? ' unset' : ''}`} style={{ '--at': Math.max(0, at) / last } as CSSProperties}>
+      <span className="assistant-effort-fill" />
+      {LEVELS.map((level, i) => (
+        <span key={level} className="assistant-effort-stop" style={{ '--stop': i / last } as CSSProperties} />
+      ))}
+      <input
+        type="range"
+        min={0}
+        max={last}
+        step={1}
+        value={Math.max(0, at)}
+        aria-label={t('Thinking effort')}
+        aria-valuetext={t(EFFORT_WORD[props.value])}
+        onChange={(e) => pick(Number(e.target.value))}
+        // While it is Auto, a click on the stop the hidden knob rests on changes nothing: it still picks it.
+        onPointerUp={(e) => at < 0 && pick(Number(e.currentTarget.value))}
+        onKeyDown={(e) => {
+          if (at < 0 && (e.key === 'ArrowLeft' || e.key === 'ArrowDown')) {
+            e.preventDefault()
+            pick(0)
+          }
+        }}
+      />
+    </div>
   )
 }
 

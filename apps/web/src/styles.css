@@ -4110,46 +4110,46 @@ button.feedback-thumb:focus-visible {
   flex: 0 1 auto;
   align-items: center;
   gap: 4px;
-  max-width: 60%;
+  max-width: 70%;
   min-width: 0;
   height: 24px;
+  margin-left: auto;
   padding: 0 6px;
   border: 0;
   border-radius: 6px;
   background: none;
-  color: var(--muted);
+  color: var(--text);
   font: inherit;
   font-size: 11px;
   cursor: pointer;
 }
 
 .assistant-model .select-value {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.assistant-model-effort,
 .assistant-model .select-chevron {
   flex: none;
-}
-
-.assistant-actions .assistant-model {
-  margin-left: auto;
+  color: var(--muted);
 }
 
 .assistant-model:hover {
   background: var(--hover);
 }
 
-/* The card the model button opens: the models, then the thinking effort in their place. */
+/* The card the model button opens: the models, then the thinking effort along the bottom. */
 .assistant-model-card {
   position: fixed;
   z-index: 200;
-  min-width: 260px;
-  max-width: min(360px, calc(100vw - 16px));
-  max-height: 300px;
-  overflow-y: auto;
-  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  max-width: calc(100vw - 16px);
+  max-height: 360px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg);
@@ -4158,25 +4158,22 @@ button.feedback-thumb:focus-visible {
   font-size: 12px;
 }
 
-.assistant-model-head {
-  padding: 6px 8px 4px;
-  margin-bottom: 2px;
-  border-bottom: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 11px;
-}
-
 .assistant-model-list {
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  padding: 4px;
+  overflow-y: auto;
 }
 
 .assistant-model-list button {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 4px;
-  min-height: 28px;
-  padding: 0 8px 0 4px;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 10px;
   border: 0;
   border-radius: 6px;
   background: none;
@@ -4191,12 +4188,9 @@ button.feedback-thumb:focus-visible {
   background: var(--hover);
 }
 
-.assistant-model-tick {
-  display: flex;
+.assistant-model-list button svg {
   flex: none;
-  justify-content: center;
-  width: 16px;
-  color: var(--accent);
+  color: var(--muted);
 }
 
 .assistant-model-name {
@@ -4204,6 +4198,129 @@ button.feedback-thumb:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.assistant-effort {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+}
+
+.assistant-effort-word {
+  flex: none;
+  width: 64px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A track with a stop for each level and a knob on the one chosen. The range field lies over it,
+   unseen but for its knob, so that the stops line up with where the knob can rest. */
+.assistant-effort-slider {
+  --knob: 16px;
+  position: relative;
+  flex: 1;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--hover);
+}
+
+.assistant-effort-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--knob) + (100% - var(--knob) - 4px) * var(--at) + 2px);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.assistant-effort-slider.unset .assistant-effort-fill {
+  display: none;
+}
+
+.assistant-effort-stop {
+  position: absolute;
+  top: 50%;
+  left: calc(2px + var(--knob) / 2 + (100% - var(--knob) - 4px) * var(--stop));
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: var(--muted);
+  pointer-events: none;
+}
+
+.assistant-effort-slider input {
+  position: absolute;
+  inset: 0 2px;
+  width: calc(100% - 4px);
+  height: 100%;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+}
+
+.assistant-effort-slider input::-webkit-slider-thumb {
+  width: var(--knob);
+  height: var(--knob);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
+  appearance: none;
+}
+
+.assistant-effort-slider input::-moz-range-thumb {
+  width: var(--knob);
+  height: var(--knob);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
+}
+
+.assistant-effort-slider.unset input::-webkit-slider-thumb {
+  opacity: 0;
+}
+
+.assistant-effort-slider.unset input::-moz-range-thumb {
+  opacity: 0;
+}
+
+.assistant-effort-slider input:focus-visible {
+  outline: none;
+}
+
+.assistant-effort-slider:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.assistant-effort-auto {
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.assistant-effort-auto:hover {
+  background: var(--hover);
+}
+
+.assistant-effort-auto.active {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .assistant-head {

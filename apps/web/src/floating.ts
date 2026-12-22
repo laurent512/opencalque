@@ -19,9 +19,9 @@ const open: (() => void)[] = []
  * the press that closed it from elsewhere has not ended: the click it ends with, on the field's
  * button, must not open it again.
  */
-export function useFloating(shown: boolean, close: () => void, field: RefObject<HTMLElement | null>, popup: RefObject<HTMLElement | null>, key: unknown = 0) {
+export function useFloating(shown: boolean, close: () => void, field: RefObject<HTMLElement | null>, popup: RefObject<HTMLElement | null>) {
   const closing = useRef(false)
-  const [place, setPlace] = useState<{ left: number; top: number; key: unknown } | null>(null)
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null)
   useEffect(() => {
     if (!shown) return
     const shut = () => close()
@@ -67,18 +67,15 @@ export function useFloating(shown: boolean, close: () => void, field: RefObject<
   // from under the pointer between two clicks. What no longer fits scrolls inside it.
   useLayoutEffect(() => {
     if (!shown || !field.current || !popup.current) return setPlace(null)
-    // Placed once as it opens; placed again when `key` says its content changed (a card whose list
-    // is replaced by another, shorter or taller): otherwise its top (measured for the old content)
-    // stays while the new content is shorter, leaving it up in the air.
-    if (place && place.key === key) return
+    if (place) return
     const at = field.current.getBoundingClientRect()
     const size = popup.current.getBoundingClientRect()
     const margin = 8
     const left = Math.min(Math.max(margin, at.right - size.width), window.innerWidth - size.width - margin)
     const below = at.bottom + 4
     const top = below + size.height + margin <= window.innerHeight ? below : Math.max(margin, at.top - 4 - size.height)
-    setPlace({ left, top, key })
-  }, [shown, place, key])
+    setPlace({ left, top })
+  }, [shown, place])
   /** Where to draw the window: hidden until placed, then where it goes, no taller than what is left below it. */
   const style = place ? { left: place.left, top: place.top, maxHeight: `calc(100vh - ${place.top + 8}px)` } : { visibility: 'hidden' as const }
   return { closing, style, placed: place !== null }

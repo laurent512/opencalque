@@ -4,6 +4,18 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- The Assistant's model button also sets how hard the models of Ollama and other OpenAI-compatible services think: a slider from Off to High under the list of models, or Auto to leave it to the service. The level chosen shows beside the model's name.
+
+### Improved
+- Scrolling up in the Assistant while a reply or the model's thinking is being written keeps your place instead of jumping back to the bottom.
+
+### Fixed
+- In the desktop app, the Assistant reaches Ollama and other OpenAI-compatible services again: since 2.27.0 every request failed, and Test connection said the service could not be reached.
+- A long line of the model's thinking no longer widens the Assistant panel.
+
 ## 2.27.1 — 2026-12-21
 
 ### Improved

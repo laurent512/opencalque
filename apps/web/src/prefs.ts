@@ -229,6 +229,8 @@ function load(): Prefs {
     unitChosen = stored.unit !== undefined
     const ai = { ...DEFAULTS.ai, ...stored.ai }
     for (const key of PROVIDERS) ai[key] = { ...DEFAULTS.ai[key], ...ai[key] }
+    // Sent to the service as it is: only a level it can be asked for.
+    if (!REASONING_EFFORTS.includes(ai.reasoningEffort)) ai.reasoningEffort = DEFAULTS.ai.reasoningEffort
     return { ...DEFAULTS, ...stored, ai, extensions: { ...DEFAULTS.extensions, ...stored.extensions }, perspective: { ...DEFAULTS.perspective, ...stored.perspective }, scroll: readScrollPref(stored.scroll), wheelSpeed: readWheelSpeed(stored.wheelSpeed), snapsOff: readSnapsOff(stored.snapsOff) }
   } catch {
     return DEFAULTS
