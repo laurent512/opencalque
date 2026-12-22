@@ -1101,7 +1101,7 @@ test('the 3D follows a value of Properties as it is scrubbed, before it is let g
   await expect(angle).not.toHaveValue('90')
 })
 
-test('the heights of a level, its ceiling, the void over it and the slab it stands on, are set in Properties and along the edge of the 3D', async ({ page }) => {
+test('the heights set in Properties are shown along the edge of the 3D, for the levels shown there', async ({ page }) => {
   await recordSaves(page)
   await startWith(page)
   await openEditor(page)
@@ -1122,7 +1122,7 @@ test('the heights of a level, its ceiling, the void over it and the slab it stan
   await expect(properties.getByLabel('Total height')).toHaveText(/^2700\D/)
   await expect(properties.getByLabel('Ceiling height')).toHaveValue('2500')
 
-  // In 3D, beside the building, from the 3D settings: Level 1 on a slab of 25 cm, its own total, Level 0's as it was.
+  // In 3D, beside the building, from the 3D settings.
   await page.keyboard.press('F3')
   const view = page.locator('.stage-3d')
   await expect(view.locator('.stage-loader')).toHaveCount(0, { timeout: 15000 })
@@ -1146,6 +1146,27 @@ test('the heights of a level, its ceiling, the void over it and the slab it stan
   await expect(gauge.locator('.level-ladder-name')).toHaveText(['Level 1', 'Level 0'])
   await expect(gauge.getByLabel('Void – Level 0')).toHaveValue('200')
   await expect(gauge.getByLabel('Ceiling – Level 0')).toHaveValue('2500')
+  const doc = await saved(page)
+  expect(doc.version).toBe(18)
+  expect(doc.nodes.l0).toMatchObject({ height: 2700, ceiling: 2500 })
+})
+
+test('the heights on the 3D ladder are typed and dragged, with one step of undo', async ({ page }) => {
+  // Both levels shown from the start, with the heights of the preceding test.
+  const both = JSON.parse(house())
+  both.version = 18
+  both.nodes.l0.ceiling = 2500
+  both.nodes.page_1.view3d = { above: [1] }
+  await recordSaves(page)
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', JSON.stringify(both))
+  const properties = page.locator('[data-panel="properties"]')
+  await page.keyboard.press('F3')
+  const view = page.locator('.stage-3d')
+  await expect(view.locator('.stage-loader')).toHaveCount(0, { timeout: 15000 })
+  const gauge = view.locator('.level-ladder')
+  await expect(gauge.locator('.level-ladder-name')).toHaveText(['Level 1', 'Level 0'])
   // The level shown has its numbers written; another, its name and total until it is pointed at.
   await expect(gauge.getByLabel('Slab – Level 1')).toHaveCount(0)
   await gauge.locator('.level-ladder-label.name', { hasText: 'Level 1' }).hover()
@@ -1181,9 +1202,7 @@ test('the heights of a level, its ceiling, the void over it and the slab it stan
   await gauge.locator('.level-ladder-label.name', { hasText: 'Level 1' }).hover()
   await expect(ceiling).toHaveValue('2700')
 
-  await page.keyboard.press('Control+s')
-  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
-  const doc = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
+  const doc = await saved(page)
   expect(doc.version).toBe(18)
   expect(doc.nodes.l0).toMatchObject({ height: 2700, ceiling: 2500 })
   expect(doc.nodes.l1).toMatchObject({ height: 2700, slab: 250 })
