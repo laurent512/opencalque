@@ -212,7 +212,7 @@ export class AnswerReader {
  * Models other than Claude, through the chat-completions protocol that OpenAI introduced and most
  * other services and local runners (Ollama, LM Studio, OpenRouter, Mistral…) also accept.
  */
-export function compatibleProvider(config: { apiKey: string; model: string; baseUrl: string }, http: Http): Provider {
+export function compatibleProvider(config: { apiKey: string; model: string; baseUrl: string; reasoningEffort?: string }, http: Http): Provider {
   const url = `${config.baseUrl.replace(/\/+$/, '')}/chat/completions`
 
   type Message = Record<string, unknown>
@@ -265,6 +265,8 @@ export function compatibleProvider(config: { apiKey: string; model: string; base
             tools: tools.map((tool) => ({ type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.schema } })),
             // Streamed, so that the reply and the model's reasoning show as they are written.
             stream: true,
+            // Asked for only when the person chose one: 'default' leaves the service to decide.
+            ...(config.reasoningEffort && config.reasoningEffort !== 'default' ? { reasoning_effort: config.reasoningEffort } : {}),
           })
           const reader = new AnswerReader(new Reply(out))
           const response = await http(url, { method: 'POST', headers, body }, signal, (chunk) => {
