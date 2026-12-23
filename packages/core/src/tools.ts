@@ -41,7 +41,8 @@ export type ToolNote =
   | { kind: 'applied'; count: number }
   | { kind: 'looked-at-image'; name?: string }
   | { kind: 'looked-at-drawing' }
-  | { kind: 'invalid-operations' }
+  /** `reason`: what was wrong, in English, as the core says it. */
+  | { kind: 'invalid-operations'; reason: string }
   | { kind: 'not-in-drawing' }
   | { kind: 'no-such-tool' }
   | { kind: 'no-picture' }
@@ -199,7 +200,8 @@ export async function runDrawingTool(name: string, given: unknown, host: Drawing
         ops = parseOps(input.operations)
         host.apply(ops)
       } catch (error) {
-        return fail(`Nothing was changed. ${(error as Error).message}`, 'invalid-operations')
+        const reason = (error as Error).message
+        return { content: `Nothing was changed. ${reason}`, isError: true, note: { kind: 'invalid-operations', reason } }
       }
       const after = host.doc()
       const added = Object.keys(after.nodes).filter((id) => !doc.nodes[id])

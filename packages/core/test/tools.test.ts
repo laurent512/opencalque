@@ -50,7 +50,7 @@ describe('the tools every agent has', () => {
       const result = await runDrawingTool('apply_operations', { operations }, host)
       expect(result.isError).toBe(true)
       expect(result.content).toMatch(/^Nothing was changed\./)
-      expect(result.note).toEqual({ kind: 'invalid-operations' })
+      expect(result.note).toEqual({ kind: 'invalid-operations', reason: result.content.replace('Nothing was changed. ', '') })
     }
     expect(doc()).toBe(before)
   })

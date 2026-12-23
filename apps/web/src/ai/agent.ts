@@ -64,6 +64,10 @@ export interface AgentEvents {
 
 /** Consecutive invalid edits allowed before stopping a model that cannot repair them. */
 const MAX_INVALID_EDITS = 5
+/** Model steps allowed for one request: far above any real task (a whole house takes a few dozen), only so a model that loops without failing still ends. */
+const MAX_STEPS = 200
+/** Longest reason for an invalid edit shown to the person; the model is given all of it. */
+const REASON_SHOWN = 500
 /** Above this many characters the drawing is summarised and the model reads the parts it needs. */
 const INLINE_LIMIT = 40_000
 /** Above this many characters the selected objects are listed by id and type rather than given whole. */
@@ -194,7 +198,7 @@ export const drawingHost = (host: AgentHost): DrawingHost => ({
 })
 
 /** A short note for the person, in their language, about what a tool did; the model is told what went wrong in English. */
-function noteOf(note: ToolNote, content: string): { kind: 'done' | 'error'; text: string } {
+function noteOf(note: ToolNote): { kind: 'done' | 'error'; text: string } {
   switch (note.kind) {
     case 'applied':
       return { kind: 'done', text: tn(note.count, 'Applied {n} change to the drawing', 'Applied {n} changes to the drawing') }
@@ -203,7 +207,7 @@ function noteOf(note: ToolNote, content: string): { kind: 'done' | 'error'; text
     case 'looked-at-drawing':
       return { kind: 'done', text: t('Looked at the drawing') }
     case 'invalid-operations':
-      return { kind: 'error', text: t('Invalid change. {reason}', { reason: content.length > 500 ? `${content.slice(0, 500)}…` : content }) }
+      return { kind: 'error', text: t('Invalid change. {reason}', { reason: note.reason.length > REASON_SHOWN ? `${note.reason.slice(0, REASON_SHOWN)}…` : note.reason }) }
     case 'not-in-drawing':
       return { kind: 'error', text: t('The assistant asked for something that is not in the drawing.') }
     case 'no-such-tool':
@@ -215,7 +219,7 @@ function noteOf(note: ToolNote, content: string): { kind: 'done' | 'error'; text
 async function runTool(call: ToolCall, host: AgentHost, events: AgentEvents): Promise<ToolResult> {
   const { note, ...result } = await runDrawingTool(call.name, call.input, drawingHost(host))
   if (note) {
-    const { kind, text } = noteOf(note, result.content)
+    const { kind, text } = noteOf(note)
     events.onActivity(kind, text)
   }
   return { id: call.id, ...result }
@@ -236,7 +240,7 @@ export async function runRequest(
 ): Promise<void> {
   let input: TurnInput = { text: `<drawing_state>\n${describeState(host, context)}\n</drawing_state>\n\n${text}`, images }
   let invalidEdits = 0
-  while (true) {
+  for (let step = 0; step < MAX_STEPS; step++) {
     signal.throwIfAborted()
     const output = await session.send(input, { text: events.onText, thinking: events.onThinking }, signal)
     signal.throwIfAborted()
@@ -254,4 +258,5 @@ export async function runRequest(
     if (invalidEdits >= MAX_INVALID_EDITS) return events.onActivity('error', t('Stopped after {n} consecutive invalid edits.', { n: invalidEdits }))
     input = { results }
   }
+  events.onActivity('error', t('Stopped after {n} steps without finishing.', { n: MAX_STEPS }))
 }

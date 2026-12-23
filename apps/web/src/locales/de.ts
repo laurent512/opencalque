@@ -156,6 +156,7 @@ export const de: Record<string, string> = {
   "The model declined this request.": "Das Modell hat diese Anfrage abgelehnt.",
   "The reply was cut off before it finished. Try asking for less at once.": "Die Antwort wurde vorzeitig abgeschnitten. Bitten Sie um weniger auf einmal.",
   "Stopped after {n} consecutive invalid edits.": "Nach {n} ungültigen Änderungen in Folge angehalten.",
+  "Stopped after {n} steps without finishing.": "Nach {n} Schritten ohne Abschluss angehalten.",
   "Applied {n} change to the drawing": "{n} Änderung auf die Zeichnung angewendet",
   "Applied {n} changes to the drawing": "{n} Änderungen auf die Zeichnung angewendet",
   "The API key was rejected. Check it in Preferences.": "Der API-Schlüssel wurde abgelehnt. Prüfen Sie ihn in den Einstellungen.",

@@ -156,6 +156,7 @@ export const zh: Record<string, string> = {
   "The model declined this request.": "模型拒绝了此请求。",
   "The reply was cut off before it finished. Try asking for less at once.": "回复在完成前被截断。请尝试一次少请求一些内容。",
   "Stopped after {n} consecutive invalid edits.": "连续 {n} 次更改无效，已停止。",
+  "Stopped after {n} steps without finishing.": "执行 {n} 步后停止，未能完成。",
   "Applied {n} change to the drawing": "已对图纸应用 {n} 项更改",
   "Applied {n} changes to the drawing": "已对图纸应用 {n} 项更改",
   "The API key was rejected. Check it in Preferences.": "API 密钥被拒绝。请在偏好设置中检查。",

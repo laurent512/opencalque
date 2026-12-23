@@ -67,7 +67,7 @@ describe('assistant', () => {
       const [result] = (received[step] as { results: { content: string; isError?: boolean }[] }).results
       expect(result.isError).toBe(true)
       expect(result.content).toMatch(/Nothing was changed/)
-      expect(log.notes[step - 1]).toBe(`error: Invalid change. ${result.content}`)
+      expect(log.notes[step - 1]).toBe(`error: Invalid change. ${result.content.replace('Nothing was changed. ', '')}`)
     }
     expect(childrenOf(doc(), 'page_1')).toHaveLength(0)
   })
@@ -80,7 +80,7 @@ describe('assistant', () => {
     await runRequest(session, host, 'draw a wall', log, new AbortController().signal)
     const [result] = (received[1] as { results: { content: string }[] }).results
     expect(result.content).toBe(`Nothing was changed. ${'x'.repeat(1000)}`)
-    expect(log.notes).toEqual([`error: Invalid change. ${result.content.slice(0, 500)}…`])
+    expect(log.notes).toEqual([`error: Invalid change. ${'x'.repeat(500)}…`])
   })
 
   it('keeps applying valid edits past sixteen model steps', async () => {
@@ -104,6 +104,15 @@ describe('assistant', () => {
     expect(received).toHaveLength(12)
     expect(childrenOf(doc(), 'page_1')).toHaveLength(1)
     expect(log.notes.at(-1)).toBe('error: Stopped after 5 consecutive invalid edits.')
+  })
+
+  it('still ends a request whose model never stops asking for tools', async () => {
+    const { host } = fakeHost()
+    const { session, received } = scripted(Array.from({ length: 250 }, () => call('read_document', {})))
+    const log = events()
+    await runRequest(session, host, 'look', log, new AbortController().signal)
+    expect(received).toHaveLength(200)
+    expect(log.notes.at(-1)).toBe('error: Stopped after 200 steps without finishing.')
   })
 
   it('stops executing tools when the request is cancelled', async () => {

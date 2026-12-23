@@ -11,6 +11,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Several drawings can be open at once, each in a tab under the menu bar: New (the + of the tabs), Open, a recent drawing or a drawing dropped on the window opens in a tab of its own, each keeping its own undo history and view, renamed by a double-click on its tab; File › Close the drawing (Ctrl+W) closes one, Ctrl+Tab goes from one to the next in the desktop app.
 
 ### Fixed
+- The Assistant no longer stops after 16 steps: it keeps working while its changes succeed, stops after five invalid changes in a row, and shows why a change could not be applied; Stop interrupts it at once (#130).
 - In the desktop app, a drawing double-clicked while OpenCalque is open opens in a tab of the window already open, rather than in a second copy of the app that did not share the preferences changed in the first.
 
 ## 2.29.0 — 2026-12-22
@@ -28,7 +29,6 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Dimensions read from a DXF take the look of their dimension style (ticks, text size, unit), not only what each dimension changes of it.
 
 ### Fixed
-- The Assistant can keep working beyond 16 steps. It stops after five consecutive invalid edits and shows the reason why a change could not be applied (#130).
 - Roofs in 3D no longer show stray lines across their eaves and gable edges.
 
 ## 2.28.0 — 2026-12-22
