@@ -1,11 +1,12 @@
 import { declarativeExtension, type Vec2 } from '@opencalque/core'
-import { confirmDiscard, DRAWING_EXTENSIONS, guarded, importLibraryFrom, placeDxf, readDrawing } from './actions'
+import { DRAWING_EXTENSIONS, guarded, importLibraryFrom, placeDxf, readDrawing } from './actions'
 import { platform } from './platform'
 import { PLAN_EXTENSIONS, placeFloorPlan } from './floorplan'
 import { t } from './i18n'
 import { setPrefs, usePrefs } from './prefs'
 import { loadExtensions } from './extensions'
-import { loadDocument, useStore } from './store'
+import { useStore } from './store'
+import { openInTab } from './tabs'
 import { toast } from './windows'
 
 const extensionOf = (name: string) => /\.([^.]+)$/.exec(name)?.[1].toLowerCase() ?? ''
@@ -77,9 +78,8 @@ export async function openDropped(files: File[], at?: Vec2): Promise<void> {
         if (kind === 'json' && isExtension(content)) installExtension(content)
         else {
           const { doc, then } = readDrawing(file.name, text)
-          if (!(await confirmDiscard())) return
           // A dropped file gives the app no place to write back to: saving will ask where.
-          loadDocument(doc, null)
+          openInTab(doc, null)
           useStore.setState({ status: file.name })
           then()
         }

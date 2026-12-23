@@ -3,6 +3,7 @@ import { t } from './i18n'
 import { platform } from './platform'
 import { usePrefs } from './prefs'
 import { forFile, isDirty, useStore } from './store'
+import { savedAside, useTabs } from './tabs'
 import { toast } from './windows'
 import { keepViewPictures } from './perspective/keep'
 
@@ -20,6 +21,7 @@ export function autosaves(file = useStore.getState().file): boolean {
 }
 
 async function save(): Promise<void> {
+  await saveAside()
   const was = useStore.getState()
   if (!autosaves(was.file) || was.base || was.doc === was.saved) return
   // Its 3D views as they are now, for what reads the file without drawing them (`keepViewPictures`).
@@ -37,6 +39,19 @@ async function save(): Promise<void> {
   }
 }
 
+/** Saves the drawings of the tabs not shown that were changed since they were saved: put aside within the moment autosaving waits. */
+async function saveAside(): Promise<void> {
+  for (const [tab, kept] of Object.entries(useTabs.getState().parked)) {
+    if (!autosaves(kept.file) || kept.doc === kept.saved) continue
+    try {
+      if (await platform.save(serializeDocument(forFile(kept.doc, kept)), kept.file!.name, kept.file!.token)) savedAside(tab, kept.doc)
+    } catch (error) {
+      if (!failing) toast(t('The drawing could not be saved automatically: {reason}', { reason: (error as Error).message }))
+      failing = true
+    }
+  }
+}
+
 /**
  * Saves the drawing to its file a moment after each change, when the setting is on. A drawing that
  * was never saved has no file yet and is left alone until it is saved once. Returns a function
@@ -47,9 +62,10 @@ export function startAutosave(): () => void {
     clearTimeout(timer)
     const s = useStore.getState()
     // Not in the middle of a gesture or of typing a text: what is on screen then is only a preview.
-    if (autosaves(s.file) && !s.base && !s.editingText && isDirty(s)) timer = setTimeout(save, DELAY)
+    const aside = Object.values(useTabs.getState().parked).some((kept) => autosaves(kept.file) && isDirty(kept))
+    if (!s.base && !s.editingText && ((autosaves(s.file) && isDirty(s)) || aside)) timer = setTimeout(save, DELAY)
   }
-  const stops = [useStore.subscribe(check), usePrefs.subscribe(check)]
+  const stops = [useStore.subscribe(check), usePrefs.subscribe(check), useTabs.subscribe(check)]
   return () => {
     clearTimeout(timer)
     for (const stop of stops) stop()

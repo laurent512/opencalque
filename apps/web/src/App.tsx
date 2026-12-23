@@ -9,6 +9,7 @@ import { startUp } from './actions'
 import { startAutosave } from './autosave'
 import { carriesFiles, openDropped } from './drop'
 import { CommandPalette } from './CommandPalette'
+import { DocumentTabs } from './DocumentTabs'
 import { ContextMenu } from './ContextMenu'
 import { handleKeyDown } from './commands'
 import { ExportDialog } from './ExportDialog'
@@ -24,6 +25,7 @@ import { SendToPageWindow } from './SendToPageWindow'
 import { PanelMenu } from './panelMenu'
 import { CarriedMaterial, EyedroppedMaterial } from './materialDrag'
 import { isDirty, useStore } from './store'
+import { useTabs } from './tabs'
 import { watchScrubKey } from './ui'
 import { startTips } from './Tip'
 import { Welcome } from './Welcome'
@@ -88,6 +90,8 @@ export function App() {
   const name = useStore((s) => s.doc.name)
   const dirty = useStore(isDirty)
   const fileName = useStore((s) => s.file?.name)
+  // The desktop app asks before closing while any tab has unsaved changes, not only the one shown.
+  const dirtyAside = useTabs((s) => Object.values(s.parked).some((kept) => isDirty(kept)))
 
   useEffect(() => {
     startUp()
@@ -113,8 +117,8 @@ export function App() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
   useEffect(() => {
-    platform.setDirty(dirty)
-  }, [dirty])
+    platform.setDirty(dirty || dirtyAside)
+  }, [dirty, dirtyAside])
   useEffect(() => {
     document.title = `${dirty ? '● ' : ''}${fileName ?? name} – OpenCalque`
   }, [dirty, fileName, name])
@@ -122,6 +126,7 @@ export function App() {
   return (
     <div className="app">
       <MenuBar />
+      <DocumentTabs />
       <Layout />
       <CommandPalette />
       <Preferences />

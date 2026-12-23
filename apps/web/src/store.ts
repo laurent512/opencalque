@@ -105,8 +105,11 @@ export interface Others3d {
   plans: boolean
 }
 
-/** The open drawing, its history, and where in it the user is. Opening another drawing replaces all of it. */
-interface Session {
+/**
+ * The open drawing, its history, and where in it the user is. Opening another drawing replaces all
+ * of it; a drawing in a tab not shown keeps its own aside (`sessionNow`, `showSession`, `tabs.ts`).
+ */
+export interface Session {
   doc: Document
   past: Step[]
   future: Step[]
@@ -639,6 +642,31 @@ export function loadDocument(doc: Document, file: StoredFile | null): void {
   closeWindows()
 }
 
+/** What a session holds, to take it out of the store whole. */
+const SESSION_KEYS = Object.keys(session(createDocument(), null)) as (keyof Session)[]
+
+/**
+ * The open drawing with its history and where in it the user is, to keep aside while the drawing of
+ * another tab is shown (`tabs.ts`). A gesture in progress is given up first: it is only a preview.
+ */
+export function sessionNow(): Session {
+  cancel()
+  holding = false
+  const s = get()
+  return Object.fromEntries(SESSION_KEYS.map((key) => [key, s[key]])) as unknown as Session
+}
+
+/**
+ * Shows a drawing kept aside by `sessionNow`, as it was left, its history with it; what was being
+ * done (the tool, a shape begun) starts afresh, as when a drawing is opened.
+ */
+export function showSession(kept: Session): void {
+  pending = []
+  roomsWaiting = false
+  set({ ...kept, ...IDLE })
+  closeWindows()
+}
+
 /**
  * Changes the open drawing, and each state of it that undo and redo go back to, by the operations
  * `opsFor` gives for each, outside the history: how the user reads is not an edit of the drawing,
@@ -760,14 +788,14 @@ export function layerHere(s: Pick<State, 'doc' | 'scope' | 'activeLayer'> = get(
   return layer === undefined ? {} : { layer }
 }
 
-export const isDirty = (s: State = get()) => (s.base ?? s.doc) !== s.saved
+export const isDirty = (s: Pick<Session, 'base' | 'doc' | 'saved'> = get()) => (s.base ?? s.doc) !== s.saved
 
 /**
  * The drawing as it goes into its file: with the layer in use, so that it opens on it, unless that
  * is the first, on which it opens anyway. This is a copy made for writing and never the document:
  * choosing a layer is not an edit, and neither takes a step of undo nor counts as a change to save.
  */
-export function forFile(doc: Document, s: State = get()): Document {
+export function forFile(doc: Document, s: Pick<Session, 'activeLayer' | 'eyes' | 'looks'> = get()): Document {
   const { meta, ...rest } = doc
   const { activeLayer: _, ...others } = meta ?? {}
   const kept = Object.hasOwn(doc.layers, s.activeLayer) && s.activeLayer !== layersOf(doc)[0].id ? { activeLayer: s.activeLayer } : {}

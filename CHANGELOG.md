@@ -8,6 +8,10 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ### New
 - Railings have a third style, **Posts**, beside Solid panel and Glass panel: a metal handrail over a lower rail on posts, with upright bars between them, drawn on the plan, in elevations and in 3D. Railings of posts share a corner post with railings of posts, never with a railing of glass.
+- Several drawings can be open at once, each in a tab under the menu bar: New (the + of the tabs), Open, a recent drawing or a drawing dropped on the window opens in a tab of its own, each keeping its own undo history and view, renamed by a double-click on its tab; File › Close the drawing (Ctrl+W) closes one, Ctrl+Tab goes from one to the next in the desktop app.
+
+### Fixed
+- In the desktop app, a drawing double-clicked while OpenCalque is open opens in a tab of the window already open, rather than in a second copy of the app that did not share the preferences changed in the first.
 
 ## 2.29.0 — 2026-12-22
 

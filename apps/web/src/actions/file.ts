@@ -9,7 +9,8 @@ import { platform, type OpenedFile } from '../platform'
 import { usePrefs } from '../prefs'
 import { recoverable } from '../recovery'
 import { hideSplash } from '../splash'
-import { apply, cancel, forFile, isDirty, loadDocument, restate, select, useStore } from '../store'
+import { apply, cancel, forFile, isDirty, restate, select, useStore } from '../store'
+import { dropParkedTab, dropShownTab, openInTab, switchTab, useTabs } from '../tabs'
 import { labelOf } from '../ui'
 import { readNumbers } from '../units'
 import { crc32, fileNames, zip } from '../zip'
@@ -29,7 +30,7 @@ export const DRAWING_EXTENSIONS = ['opencalque', 'opencad', 'json']
 let asking: { question: Question; answer: Promise<boolean> } | null = null
 
 /**
- * Whether the drawing shown may be left (for another, or to close the app): at once when nothing is
+ * Whether the drawing shown may be left (its tab closed, or the app): at once when nothing is
  * unsaved, else once the user has said so in the app's own window (`ask`): Save, which saves it
  * first and goes on only once it is saved, Don't save, or Cancel.
  */
@@ -72,10 +73,35 @@ export function followNumbers(): void {
   restate((doc) => numbersOps(doc, numbers))
 }
 
-export const newDocument = () =>
+/**
+ * Whether every drawing open may be left, to close the app: each tab with unsaved changes is shown
+ * in turn and asked about (`confirmDiscard`), the one shown first; Cancel on any keeps them all.
+ */
+export async function confirmLeaving(): Promise<boolean> {
+  const { active, order } = useTabs.getState()
+  for (const id of [active, ...order.filter((other) => other !== active)]) {
+    const kept = useTabs.getState().parked[id]
+    if (kept ? !isDirty(kept) : !isDirty()) continue
+    switchTab(id)
+    if (!(await confirmDiscard())) return false
+  }
+  return true
+}
+
+/** Closes a tab (the one shown unless another is given), asking first about what is unsaved in its drawing. */
+export const closeTab = (id = useTabs.getState().active) =>
   guarded(async () => {
-    if (await confirmDiscard()) loadDocument(blankDocument(), null)
+    const kept = useTabs.getState().parked[id]
+    if (kept && !isDirty(kept)) return dropParkedTab(id)
+    if (kept) switchTab(id)
+    if (await confirmDiscard()) dropShownTab(blankDocument)
   })
+
+/**
+ * A new drawing, in a tab of its own even beside an empty one (+, File › New drawing); `own` false,
+ * from the welcome window, it takes the place of an untouched one (`openInTab`).
+ */
+export const newDocument = (own = true) => guarded(() => openInTab(blankDocument(), null, own))
 
 /**
  * Reads the text of a drawing file. A drawing from a newer version of the app is refused in the
@@ -103,26 +129,39 @@ export function readDrawing(name: string, text: string): { doc: Document; then: 
   }
 }
 
-/** Opens a drawing file that was chosen or handed over. */
+/**
+ * Opens a drawing file that was chosen or handed over, in a tab of its own; one open already is
+ * shown rather than opened twice, which would make two drawings saved to one file.
+ */
 function openFile(file: OpenedFile): void {
+  const open = openWith(file.token)
+  if (open) {
+    switchTab(open)
+    useWindows.setState({ welcomeOpen: false })
+    return
+  }
   const { doc, then } = readDrawing(file.name, file.content)
-  loadDocument(doc, file)
+  openInTab(doc, file)
   useWindows.setState({ welcomeOpen: false })
   then()
 }
 
+/** The tab whose drawing is saved to `token` (a path on desktop), if any. */
+function openWith(token: unknown): string | null {
+  const { active, order, parked } = useTabs.getState()
+  // A file handle of the browser is a new object each time it is chosen: only paths are compared.
+  if (typeof token !== 'string') return null
+  return order.find((id) => (id === active ? useStore.getState().file : parked[id]?.file)?.token === token) ?? null
+}
+
 export const openDocument = () =>
   guarded(async () => {
-    if (!(await confirmDiscard())) return
     const file = await platform.open(DRAWING_EXTENSIONS)
     if (file) openFile(file)
   })
 
-/** Opens a drawing the system asked the running app to open (on macOS, a double-click in the Finder). */
-export const openRequested = (file: OpenedFile) =>
-  guarded(async () => {
-    if (await confirmDiscard()) openFile(file)
-  })
+/** Opens a drawing the system asked the running app to open (a double-click in the Finder or the Explorer while it runs). */
+export const openRequested = (file: OpenedFile) => guarded(() => openFile(file))
 
 let started = false
 
@@ -148,7 +187,7 @@ export const startUp = () =>
       // Asked only now, so that a drawing the app was started for counts as the one it was launched with.
       platform.onOpenFile?.((file) => openRequested(file))
       // The desktop app asks here, in the app's own window, before closing with unsaved changes.
-      platform.onCloseRequest?.(confirmDiscard)
+      platform.onCloseRequest?.(confirmLeaving)
     } finally {
       hideSplash()
     }
@@ -168,16 +207,14 @@ export type Example = keyof typeof EXAMPLES
 /** Opens a drawing that comes with the app, as a new one with no file: the furnished flat unless another is asked for. */
 export const openExample = (which: Example = 'apartment') =>
   guarded(async () => {
-    if (!(await confirmDiscard())) return
     const example = await EXAMPLES[which]()
-    loadDocument(parseDocument(JSON.parse(example.default)), null)
+    openInTab(parseDocument(JSON.parse(example.default)), null)
     useWindows.setState({ welcomeOpen: false })
   })
 
 /** Reopens a drawing from the list the desktop app keeps. */
 export const openRecent = (path: string) =>
   guarded(async () => {
-    if (!(await confirmDiscard())) return
     const file = await platform.openRecent?.(path)
     if (!file) return toast(t('This file is no longer there'))
     openFile(file)

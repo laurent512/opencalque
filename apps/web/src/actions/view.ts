@@ -3,6 +3,7 @@ import { camerasOf, framesOf } from '../perspective/seen'
 import { registry } from '../extensions'
 import { editComponent, showPage } from '../navigation'
 import { useStore } from '../store'
+import { useTabs } from '../tabs'
 
 /* Where the drawing is looked at: zooming, and coming back to the view left when going inside a component from a list. */
 
@@ -31,6 +32,11 @@ export function openComponent(id: string): void {
   editComponent(id)
   zoomToFit()
 }
+
+// Another tab's drawing has its own view, which is not the one to come back to.
+useTabs.subscribe((now, was) => {
+  if (now.active !== was.active) before = null
+})
 
 useStore.subscribe((state) => {
   // Still inside it while a group of it is being edited.

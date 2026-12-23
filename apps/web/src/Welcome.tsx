@@ -1,7 +1,7 @@
 import { Modal } from './Modal'
 import { useEffect, useRef, useState } from 'react'
 import { Briefcase, Building2, FilePlus, FileText, FolderOpen, History, House, LayoutTemplate, MessageSquarePlus, Sparkles, TriangleAlert, X, type LucideIcon } from 'lucide-react'
-import { confirmDiscard, guarded, newDocument, openDocument, openExample, openRecent, type Example } from './actions'
+import { guarded, newDocument, openDocument, openExample, openRecent, type Example } from './actions'
 import { language, LANGUAGES, msg, t } from './i18n'
 import { platform } from './platform'
 import { setPrefs, usePrefs } from './prefs'
@@ -74,7 +74,6 @@ export function Welcome() {
   if (!open) return null
   const bringBack = (kept: Kept) =>
     guarded(async () => {
-      if (!(await confirmDiscard())) return
       await restore(kept)
       close()
     })
@@ -133,7 +132,8 @@ export function Welcome() {
           note={t('Start from an empty page')}
           onClick={() => {
             close()
-            newDocument()
+            // The empty drawing the app started with, rather than a second one beside it.
+            newDocument(false)
           }}
         />
         <Choice icon={FolderOpen} title={t('Open a drawing…')} note={t('Carry on with a file from this computer')} onClick={openFile} />

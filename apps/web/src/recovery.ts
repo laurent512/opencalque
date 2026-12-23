@@ -1,9 +1,10 @@
 import { createDocument, readDocument, serializeDocument, type Document } from '@opencalque/core'
-import { forFile, isDirty, loadDocument, useStore } from './store'
+import { forFile, isDirty, useStore, type Session } from './store'
+import { openInTab, useTabs } from './tabs'
 
 /**
  * Unsaved work kept aside, so that a crash, a power cut or a frozen window does not lose it. A
- * moment after each change, each window copies its drawing into the browser's own storage
+ * moment after each change, each window copies the drawing of each of its tabs into the browser's own storage
  * (IndexedDB, which the desktop app has too), and while it runs it says every few seconds that it
  * is alive. When the app starts, the copies of windows that stopped without closing are offered
  * back. A window that closes normally takes its copy away: leaving with unsaved changes was then
@@ -12,7 +13,7 @@ import { forFile, isDirty, loadDocument, useStore } from './store'
 
 /** One copy of unsaved work. */
 export interface Kept {
-  /** The window that made it. */
+  /** The window that made it, and the tab (`window/tab`; only the window, from before there were tabs). */
   session: string
   name: string
   /** The file the drawing came from, if it had one; the copy itself is not tied to it. */
@@ -67,21 +68,23 @@ async function run<T>(mode: IDBTransactionMode, act: (store: IDBObjectStore) => 
   })
 }
 
-const own = () => run('readonly', (store) => store.get(session) as IDBRequest<Kept | undefined>)
+const all = async () => ((await run('readonly', (store) => store.getAll())) ?? []) as Kept[]
+/** Whether a copy is one this window made, of one of its tabs. */
+const ours = (kept: Kept) => kept.session.startsWith(`${session}/`)
+const keyOf = (tab: string) => `${session}/${tab}`
 const put = (kept: Kept) => run('readwrite', (store) => store.put(kept))
 const remove = (id: string) => run('readwrite', (store) => store.delete(id))
 
 /** The copies left by windows that are no longer running, newest first. */
 export async function recoverable(): Promise<Kept[]> {
-  const all = ((await run('readonly', (store) => store.getAll())) ?? []) as Kept[]
   const now = Date.now()
-  return all.filter((kept) => kept.session !== session && now - kept.alive > DEAD).sort((a, b) => b.changed - a.changed)
+  return (await all()).filter((kept) => !ours(kept) && now - kept.alive > DEAD).sort((a, b) => b.changed - a.changed)
 }
 
-/** Opens a kept copy as an unsaved drawing, and forgets the copy: from now on it is this window's work. */
+/** Opens a kept copy as an unsaved drawing, in a tab of its own, and forgets the copy: from now on it is this window's work. */
 export async function restore(kept: Kept): Promise<void> {
   const { doc } = readDocument(JSON.parse(kept.content))
-  loadDocument(doc, null)
+  openInTab(doc, null)
   // It has never been saved where it is now: marked as changed, it is copied again, and the app asks before closing it.
   useStore.setState({ saved: createDocument() })
   await remove(kept.session)
@@ -90,41 +93,53 @@ export async function restore(kept: Kept): Promise<void> {
 /** Throws a kept copy away. */
 export const forget = (kept: Kept) => remove(kept.session)
 
-/** Keeps this window's unsaved work aside as it changes. Returns a function that stops it. */
+/** Keeps this window's unsaved work aside as it changes, that of every tab. Returns a function that stops it. */
 export function startRecovery(): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined
-  let written: Document | null = null
+  /** The drawing last copied, by the key of its tab's copy. */
+  const written = new Map<string, Document>()
   const copy = async () => {
     const s = useStore.getState()
-    if (!isDirty(s) || s.base || s.editingText) return
-    if (s.doc === written) return
-    written = s.doc
-    const now = Date.now()
-    await put({ session, name: s.doc.name, fileName: s.file?.name, content: serializeDocument(forFile(s.doc, s)), changed: now, alive: now })
+    if (s.base || s.editingText) return
+    const { active, parked } = useTabs.getState()
+    const tabs: [string, Session][] = [[active, s], ...Object.entries(parked)]
+    for (const [tab, kept] of tabs) {
+      const key = keyOf(tab)
+      if (!isDirty(kept)) {
+        if (written.delete(key)) await remove(key)
+        continue
+      }
+      if (written.get(key) === kept.doc) continue
+      written.set(key, kept.doc)
+      const now = Date.now()
+      await put({ session: key, name: kept.doc.name, fileName: kept.file?.name, content: serializeDocument(forFile(kept.doc, kept)), changed: now, alive: now })
+    }
+    // A tab closed: whatever was unsaved in it, the user chose to leave it.
+    for (const key of [...written.keys()]) {
+      if (tabs.some(([tab]) => keyOf(tab) === key)) continue
+      written.delete(key)
+      await remove(key)
+    }
   }
   const check = () => {
     clearTimeout(timer)
     const s = useStore.getState()
-    if (isDirty(s)) {
-      // Not in the middle of a gesture or of typing a text: what is on screen then is only a preview.
-      if (!s.base && !s.editingText) timer = setTimeout(copy, DELAY)
-    } else if (written !== null) {
-      written = null
-      remove(session)
-    }
+    // Not in the middle of a gesture or of typing a text: what is on screen then is only a preview.
+    if (!s.base && !s.editingText) timer = setTimeout(copy, DELAY)
   }
   const beat = setInterval(async () => {
-    const kept = await own()
-    if (kept) await put({ ...kept, alive: Date.now() })
+    for (const kept of (await all()).filter(ours)) await put({ ...kept, alive: Date.now() })
   }, BEAT)
   // A window closed normally leaves nothing to recover: whatever was unsaved, the user chose to leave it.
-  const leave = () => remove(session)
+  const leave = () => {
+    for (const key of written.keys()) remove(key)
+  }
   window.addEventListener('pagehide', leave)
-  const stop = useStore.subscribe(check)
+  const stops = [useStore.subscribe(check), useTabs.subscribe(check)]
   return () => {
     clearTimeout(timer)
     clearInterval(beat)
-    stop()
+    for (const stop of stops) stop()
     window.removeEventListener('pagehide', leave)
   }
 }

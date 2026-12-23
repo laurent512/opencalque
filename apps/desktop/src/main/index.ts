@@ -313,11 +313,34 @@ const requested = new Set<string>()
 const waiting: string[] = []
 let listening: Electron.WebContents | null = null
 
-app.on('open-file', (event, path) => {
-  event.preventDefault()
+/** The drawing among the arguments the app was started with, if any. */
+const drawingIn = (args: string[]) => args.find((arg) => /\.(opencalque|opencad)$/i.test(arg))
+
+/** Hands a drawing the system asked for to the window, or keeps it until the window listens. */
+function askToOpen(path: string): void {
   requested.add(path)
   if (listening && !listening.isDestroyed()) listening.send('file:openRequest', path)
   else waiting.push(path)
+}
+
+app.on('open-file', (event, path) => {
+  event.preventDefault()
+  askToOpen(path)
+})
+
+// One app at a time, for one profile (#132): a drawing double-clicked while it runs (Windows, Linux)
+// opens in a tab of its window rather than in a second app, which could not share the first one's
+// preferences. The window comes to the front, as the person asked for it. Not the server for agents,
+// which runs beside the app with a profile of its own, nor a development build (`pnpm dev`), which
+// shares the installed app's profile and would otherwise hand its work to it and stop.
+if (!servingAgents && app.isPackaged && !app.requestSingleInstanceLock()) app.exit(0)
+app.on('second-instance', (_, argv, workingDirectory) => {
+  const file = drawingIn(argv.slice(1))
+  if (file) askToOpen(resolve(workingDirectory, file))
+  const win = BrowserWindow.getAllWindows()[0]
+  if (!win || inBackground) return
+  if (win.isMinimized()) win.restore()
+  win.focus()
 })
 
 /**
@@ -494,7 +517,7 @@ app.whenReady().then(() => {
   ipcMain.handle('file:initial', () => {
     const asked = waiting.shift()
     if (asked) return read(asked)
-    const file = process.argv.slice(1).find((arg) => arg.endsWith('.opencalque') || arg.endsWith('.opencad'))
+    const file = drawingIn(process.argv.slice(1))
     return file ? read(resolve(file)) : null
   })
 

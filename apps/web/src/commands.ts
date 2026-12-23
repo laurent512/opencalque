@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { platform } from './platform'
+import { stepTab, useTabs } from './tabs'
 import { buildScene, childrenOf, componentsOf, levelsOn, pagesOf, rootOf, SNAP_KINDS, unusedComponents } from '@opencalque/core'
 import {
   addLevel,
@@ -21,6 +22,7 @@ import {
   canSendToPage,
   vectorizeSelection,
   newDocument,
+  closeTab,
   openDocument,
   paste,
   reorderSelection,
@@ -211,11 +213,15 @@ const STATIC: Command[] = [
   { id: 'shortcuts.export', title: msg('Export keyboard shortcuts…'), category: 'General', keywords: 'export backup', run: exportShortcuts },
   { id: 'shortcuts.import', title: msg('Import keyboard shortcuts…'), category: 'General', keywords: 'import restore', run: importShortcuts },
 
-  { id: 'file.new', title: msg('New drawing'), category: 'File', keys: ['Mod+N'], global: true, interrupts: true, run: newDocument },
+  { id: 'file.new', title: msg('New drawing'), category: 'File', keys: ['Mod+N'], global: true, interrupts: true, run: () => newDocument() },
   { id: 'file.open', title: msg('Open…'), category: 'File', keys: ['Mod+O'], global: true, interrupts: true, run: openDocument },
   { id: 'file.openExample', title: msg('Open the example drawing'), category: 'File', interrupts: true, run: () => openExample() },
   { id: 'file.save', title: msg('Save'), category: 'File', keys: ['Mod+S'], global: true, interrupts: true, run: () => saveDocument() },
   { id: 'file.saveAs', title: msg('Save as…'), category: 'File', keys: ['Mod+Shift+S'], global: true, interrupts: true, run: () => saveDocument(true) },
+  // The drawings open in the window, a tab each (#132). The browser keeps Ctrl+W and Ctrl+Tab for its own tabs; the desktop app hears them.
+  { id: 'file.closeTab', title: msg('Close the drawing'), category: 'File', keys: ['Mod+W', 'Mod+F4'], global: true, interrupts: true, keywords: 'tab close', run: () => closeTab() },
+  { id: 'file.nextTab', title: msg('Next drawing'), category: 'File', keys: ['Mod+Tab', 'Mod+PageDown'], global: true, interrupts: true, keywords: 'tab switch', when: () => useTabs.getState().order.length > 1, run: () => stepTab(1) },
+  { id: 'file.previousTab', title: msg('Previous drawing'), category: 'File', keys: ['Mod+Shift+Tab', 'Mod+PageUp'], global: true, interrupts: true, keywords: 'tab switch', when: () => useTabs.getState().order.length > 1, run: () => stepTab(-1) },
   { id: 'file.autosave', title: msg('Save automatically'), category: 'File', checked: () => prefs().autosave, run: () => setPrefs({ autosave: !prefs().autosave }) },
   { id: 'file.import', title: msg('Import…'), category: 'File', keys: ['Mod+I'], global: true, interrupts: true, keywords: 'pdf picture image dxf library components extension plan', run: importFile },
   // What the drawing can tell is wrong with it, in the Problems panel, which checks it again as it changes.

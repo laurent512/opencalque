@@ -11,6 +11,7 @@ person can point at, none for internals.
 | What you see | Where it is |
 | --- | --- |
 | The menu bar (File, Edit, Object…) and its items | `MenuBar.tsx`; every item is a command of `commands.ts` |
+| The tabs of the drawings open, under the menu bar | `DocumentTabs.tsx` draws them; `tabs.ts` keeps the drawings not shown; opening and closing in `actions/file.ts` |
 | A shortcut, a menu item, anything a key does | `commands.ts` (`keys`); the list in Preferences reads it. Shown in `docs/GUIDE.md` |
 | The right-click menu on the canvas | `ContextMenu.tsx` (command ids) |
 | The toolbar at the bottom, its tools and their hints | `toolbar.ts`, `tools.ts` (hints by `drawStep`), icons in `icons.ts`; its buttons and their lists (the Window button's, `WindowGroup`) in `Stage.tsx` |

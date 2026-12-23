@@ -357,16 +357,8 @@ test('opens a drawing that needs repairs, and says so; refuses one from a newer 
   await drawWall(page, [300, 500], [700, 500])
   await expect(objectRows(page)).toHaveCount(2)
 
-  // The wall drawn is not saved: it is let go before opening the next file.
-  await choose(
-    page,
-    async () => {
-      await page.keyboard.press('Control+o')
-      await page.getByRole('alertdialog', { name: 'Save the changes?' }).getByRole('button', { name: "Don't save" }).click()
-    },
-    'future.opencalque',
-    drawing({}, { version: 99 }),
-  )
+  // Refused, it takes no tab: the drawing shown stays.
+  await choose(page, () => page.keyboard.press('Control+o'), 'future.opencalque', drawing({}, { version: 99 }))
   await expect(page.locator('.toast')).toContainText('future.opencalque was saved by a newer version of OpenCalque')
   await expect(objectRows(page)).toHaveCount(2)
 })

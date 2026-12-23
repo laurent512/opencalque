@@ -763,6 +763,96 @@ body > .dv-tab-ghost-drag::after {
   text-align: center;
 }
 
+/* The drawings open in the window, a tab each, under the menu bar from the second one (`DocumentTabs.tsx`). */
+.doc-tabs {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  gap: 1px;
+  height: 30px;
+  padding: 0 6px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  scrollbar-width: none;
+}
+
+.doc-tab {
+  display: flex;
+  flex: 0 1 200px;
+  align-items: center;
+  gap: 4px;
+  min-width: 90px;
+  padding: 0 4px 0 10px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  cursor: default;
+  user-select: none;
+}
+
+.doc-tab:hover {
+  background: var(--hover);
+}
+
+.doc-tab.active {
+  border-bottom-color: var(--accent);
+  color: inherit;
+}
+
+.doc-tab-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The whole width of the name takes the double-click that renames it, not only its letters. */
+.doc-tab-name .editable {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.doc-tab-name .inline-input {
+  width: 100%;
+  font: inherit;
+}
+
+.doc-tab-close,
+.doc-tab-new {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.doc-tab-close {
+  visibility: hidden;
+}
+
+.doc-tab.active .doc-tab-close,
+.doc-tab:hover .doc-tab-close {
+  visibility: visible;
+}
+
+.doc-tab-new {
+  align-self: center;
+  margin-left: 4px;
+}
+
+.doc-tab-close:hover,
+.doc-tab-new:hover {
+  background: var(--hover);
+}
+
 /* Panels */
 
 .panel {
