@@ -42,6 +42,11 @@ Requires Node 22+ and pnpm 9. All commands run from the repository root.
 | `pnpm dist` | Build, then package the installer for this system into `apps/desktop/dist` |
 | `pnpm notices` | Rewrite `THIRD-PARTY-NOTICES.txt` from what the web build holds (`--check` only compares; CI runs it) |
 
+Both dev commands accept `--note <path>.md` before starting their server (`scripts/dev.mjs`).
+The shared Vite plugin `apps/web/devNote.ts` serves the selected file only in development; the
+What to try dock panel reads it again as it changes, using the Feedback window's Markdown renderer.
+The note layout is remembered apart from the ordinary layout.
+
 **Continuous integration (`.github/workflows/ci.yml`).** Every push to `main` and every pull request runs `pnpm typecheck`, `pnpm test`, `pnpm build:web`, `pnpm package:npm` (and starts what it made) and the browser tests (`playwright test` against that build). Nothing is published from it. The web editor at https://opencalque.com goes out with each release, last, from its version tag (`release.yml`, job `deploy`, which deploys only a commit that passed CI on `main`; a pre-release leaves the site as it is), so a push or a merge to `main` never changes the site and the site is always of a released version. It is served by Cloudflare, as static files (`wrangler.jsonc`; `apps/web/public/_headers` sets how long the files are kept by browsers), with one piece of server code, the worker that posts reports sent from the app to GitHub (see "Reports from the app"). The release workflow needs two repository secrets for it, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Installers are a separate workflow, started by a version tag (`release.yml`); it publishes only when every system built, and a tag with a hyphen (`v1.0.0-rc.1`) as a pre-release. The same workflow publishes the npm package once every system built, and lists it in the MCP registry (see "Reaching models" under Agents).
 
 **Gotcha:** terminals spawned by VS Code extensions (including AI agents) have `ELECTRON_RUN_AS_NODE=1`, which makes Electron run as plain Node and crash on `app.whenReady`. Unset it for that command: `env -u ELECTRON_RUN_AS_NODE pnpm dev` in bash, or `Remove-Item Env:ELECTRON_RUN_AS_NODE` in PowerShell. A normal terminal is not affected.

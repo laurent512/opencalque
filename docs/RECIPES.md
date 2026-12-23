@@ -29,6 +29,11 @@ Before changing what the editor does, look at it doing it; after, look again.
   sheets, plan views, any node with `node(type, fields)`); the same in a test and in a probe.
 - **A building in 3D in a probe**: the page's 3D shows the level shown alone, open from above (no roofs, no ceilings); `oc.actions.setLook({ closed: true, below3d: [1], others3d: { shows: null, closed: true, plans: false } })` shows it whole with the level under it, and `oc.actions.setEye(pageId, { a, b, eyeHeight, pitch })` puts the eye (`scripts/probes/roof-windows.ts`).
 - **A viewpoint's picture**: `d.node('camera', { name, a, b, frame: { x, y, width, height } })` in `building()`, opened, selected and zoomed to fit (`view.zoomToFit`): its view is drawn on the plan, large enough to read.
+- **What to try in a served fix or pull request**: write the Markdown steps from the chat to a file
+  and launch with `pnpm dev:web --port 7134 --note path/to/note.md` (or `pnpm dev --note path/to/note.md`).
+  The path is relative to the launch directory, or absolute. The What to try panel opens beside the
+  canvas and comes forward with the new text when the file changes. Use this when serving an editor
+  from `orcaissuefix` or `orcaanalyzeissues`. The file is served only in development.
 - **The assistant without a service**: in dev, Preferences › Assistant › Provider › "Test model (dev only)" (`apps/web/devModel.ts`, served by the dev server, never built): streamed thinking and replies, the effort it was sent; "long", "slow", "tool", "error" in a message change what it does. In `pnpm dev` it goes through the desktop bridge too.
 - **Timing**: View › Performance monitor, and `pnpm bench` for a drag (AGENTS.md).
 - **A DXF as a CAD program reads it** (no CAD program here): ezdxf, in a venv of the scratchpad (`python -m venv v && v/Scripts/python -m pip install ezdxf matplotlib`), then `ezdxf.recover.readfile` for its audit and `ezdxf.addons.drawing` (matplotlib) for a picture drawn from the hatches' definitions and the dimensions' blocks, as AutoCAD draws them. `dxfEntities`, `dxfLines` and `polylinePoints` (`packages/core/test/dxf-read.ts`) read one in a test.
