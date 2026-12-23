@@ -148,7 +148,7 @@ export const ja: Record<string, string> = {
   "Component {n}": "コンポーネント {n}",
   "Imported {n} component from {file}": "{file} から {n} 個のコンポーネントを読み込みました",
   "Imported {n} components from {file}": "{file} から {n} 個のコンポーネントを読み込みました",
-  "A change was not valid and was not applied. The assistant has been told why.": "無効な変更があったため適用しませんでした。理由はアシスタントに伝えました。",
+  "Invalid change. {reason}": "無効な変更です。{reason}",
   "The assistant asked for something that is not in the drawing.": "アシスタントが図面にないものを要求しました。",
   "Looked at {name}": "{name} を確認しました",
   "the picture": "画像",

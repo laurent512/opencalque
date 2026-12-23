@@ -194,7 +194,7 @@ export const drawingHost = (host: AgentHost): DrawingHost => ({
 })
 
 /** A short note for the person, in their language, about what a tool did; the model is told what went wrong in English. */
-function noteOf(note: ToolNote): { kind: 'done' | 'error'; text: string } {
+function noteOf(note: ToolNote, content: string): { kind: 'done' | 'error'; text: string } {
   switch (note.kind) {
     case 'applied':
       return { kind: 'done', text: tn(note.count, 'Applied {n} change to the drawing', 'Applied {n} changes to the drawing') }
@@ -203,7 +203,7 @@ function noteOf(note: ToolNote): { kind: 'done' | 'error'; text: string } {
     case 'looked-at-drawing':
       return { kind: 'done', text: t('Looked at the drawing') }
     case 'invalid-operations':
-      return { kind: 'error', text: t('A change was not valid and was not applied. The assistant has been told why.') }
+      return { kind: 'error', text: t('Invalid change. {reason}', { reason: content.length > 500 ? `${content.slice(0, 500)}…` : content }) }
     case 'not-in-drawing':
       return { kind: 'error', text: t('The assistant asked for something that is not in the drawing.') }
     case 'no-such-tool':
@@ -215,7 +215,7 @@ function noteOf(note: ToolNote): { kind: 'done' | 'error'; text: string } {
 async function runTool(call: ToolCall, host: AgentHost, events: AgentEvents): Promise<ToolResult> {
   const { note, ...result } = await runDrawingTool(call.name, call.input, drawingHost(host))
   if (note) {
-    const { kind, text } = noteOf(note)
+    const { kind, text } = noteOf(note, result.content)
     events.onActivity(kind, text)
   }
   return { id: call.id, ...result }

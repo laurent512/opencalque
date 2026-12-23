@@ -148,7 +148,7 @@ export const zh: Record<string, string> = {
   "Component {n}": "组件 {n}",
   "Imported {n} component from {file}": "已从 {file} 导入 {n} 个组件",
   "Imported {n} components from {file}": "已从 {file} 导入 {n} 个组件",
-  "A change was not valid and was not applied. The assistant has been told why.": "有一项更改无效，未被应用。已将原因告知助手。",
+  "Invalid change. {reason}": "更改无效。{reason}",
   "The assistant asked for something that is not in the drawing.": "助手请求了图纸中不存在的内容。",
   "Looked at {name}": "已查看 {name}",
   "the picture": "图片",

@@ -148,7 +148,7 @@ export const es: Record<string, string> = {
   "Component {n}": "Componente {n}",
   "Imported {n} component from {file}": "Se importó {n} componente de {file}",
   "Imported {n} components from {file}": "Se importaron {n} componentes de {file}",
-  "A change was not valid and was not applied. The assistant has been told why.": "Un cambio no era válido y no se aplicó. Se ha informado al asistente del motivo.",
+  "Invalid change. {reason}": "Cambio no válido. {reason}",
   "The assistant asked for something that is not in the drawing.": "El asistente pidió algo que no está en el dibujo.",
   "Looked at {name}": "Ha mirado {name}",
   "the picture": "la imagen",

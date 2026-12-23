@@ -148,7 +148,7 @@ export const ko: Record<string, string> = {
   "Component {n}": "컴포넌트 {n}",
   "Imported {n} component from {file}": "{file}에서 컴포넌트 {n}개를 가져왔습니다",
   "Imported {n} components from {file}": "{file}에서 컴포넌트 {n}개를 가져왔습니다",
-  "A change was not valid and was not applied. The assistant has been told why.": "유효하지 않은 변경이 있어 적용하지 않았습니다. 어시스턴트에게 이유를 알렸습니다.",
+  "Invalid change. {reason}": "유효하지 않은 변경입니다. {reason}",
   "The assistant asked for something that is not in the drawing.": "어시스턴트가 도면에 없는 것을 요청했습니다.",
   "Looked at {name}": "{name} 확인함",
   "the picture": "그림",

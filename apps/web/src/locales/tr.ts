@@ -148,7 +148,7 @@ export const tr: Record<string, string> = {
   "Component {n}": "Bileşen {n}",
   "Imported {n} component from {file}": "{file} dosyasından {n} bileşen içe aktarıldı",
   "Imported {n} components from {file}": "{file} dosyasından {n} bileşen içe aktarıldı",
-  "A change was not valid and was not applied. The assistant has been told why.": "Bir değişiklik geçerli değildi ve uygulanmadı. Asistana nedeni bildirildi.",
+  "Invalid change. {reason}": "Geçersiz değişiklik. {reason}",
   "The assistant asked for something that is not in the drawing.": "Asistan çizimde olmayan bir şey istedi.",
   "Looked at {name}": "{name} incelendi",
   "the picture": "resim",
