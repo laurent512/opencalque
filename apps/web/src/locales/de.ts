@@ -1884,6 +1884,7 @@ export const de: Record<string, string> = {
   "Draw it on the plan of a lower roof, where a storey above goes up through it: in 3D the roof is cut out there.": "Zeichnen Sie sie im Grundriss eines niedrigeren Dachs, wo ein Geschoss darüber hindurchgeht: in 3D wird das Dach dort ausgeschnitten.",
   "Opening: through a wall, a ceiling or a floor, or a slot in one, numbered, its type set in Properties": "Aussparung: Durchbruch in Wand, Decke oder Boden oder Schlitz, nummeriert, die Art in den Eigenschaften gewählt",
   "Click a corner of the opening": "Klicke auf eine Ecke des Durchbruchs",
+  'What to try': 'Was zu testen ist',
   "Problems": "Probleme",
   "Check the drawing": "Zeichnung prüfen",
   "Checking the drawing…": "Zeichnung wird geprüft…",

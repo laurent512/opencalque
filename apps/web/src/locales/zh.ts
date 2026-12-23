@@ -1884,6 +1884,7 @@ export const zh: Record<string, string> = {
   "Draw it on the plan of a lower roof, where a storey above goes up through it: in 3D the roof is cut out there.": "在较低屋顶所在的平面上绘制，即上层穿过它的位置：在 3D 中，该处屋顶被切除。",
   "Opening: through a wall, a ceiling or a floor, or a slot in one, numbered, its type set in Properties": "预留孔洞：在墙、顶板或地面上开洞或开槽，自动编号，类型在属性中设置",
   "Click a corner of the opening": "点击孔洞的一个角",
+  'What to try': '试用步骤',
   "Problems": "问题",
   "Check the drawing": "检查图纸",
   "Checking the drawing…": "正在检查图纸…",

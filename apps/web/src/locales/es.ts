@@ -1884,6 +1884,7 @@ export const es: Record<string, string> = {
   "Draw it on the plan of a lower roof, where a storey above goes up through it: in 3D the roof is cut out there.": "Dibújela en el plano de un tejado más bajo, donde una planta superior lo atraviesa: en 3D el tejado se recorta ahí.",
   "Opening: through a wall, a ceiling or a floor, or a slot in one, numbered, its type set in Properties": "Hueco: en un muro, un techo o un suelo, o una roza, numerado, su tipo elegido en Propiedades",
   "Click a corner of the opening": "Haga clic en una esquina del hueco",
+  'What to try': 'Qué probar',
   "Problems": "Problemas",
   "Check the drawing": "Revisar el dibujo",
   "Checking the drawing…": "Revisando el dibujo…",

@@ -19,6 +19,7 @@ export const PANELS = {
   properties: msg('Properties'),
   assistant: msg('Assistant'),
   problems: msg('Problems'),
+  ...(import.meta.env.DEV && import.meta.env.DEV_NOTE ? { devNote: msg('What to try') } : {}),
 } as const
 
 export type PanelId = keyof typeof PANELS
@@ -28,7 +29,7 @@ export type PanelId = keyof typeof PANELS
  * (Problems: it is in the first arrangement, behind the Assistant, and otherwise opened from File ›
  * Check the drawing or the note in the menu bar).
  */
-export const ON_DEMAND: ReadonlySet<PanelId> = new Set(['problems'])
+export const ON_DEMAND: ReadonlySet<PanelId> = new Set(['problems', 'devNote'])
 
 /**
  * Which panels are currently open, for menus and buttons that reflect it, and which of them are

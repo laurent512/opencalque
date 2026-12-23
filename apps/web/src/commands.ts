@@ -188,7 +188,7 @@ export const CATEGORIES = [msg('General'), msg('File'), msg('Edit'), msg('Compon
 
 const panel = (id: PanelId, keys?: string[]): Command => ({
   id: `view.panel.${id}`,
-  title: PANELS[id],
+  title: PANELS[id]!,
   category: 'Panels',
   keys,
   global: true,
@@ -435,6 +435,7 @@ const STATIC: Command[] = [
   panel('properties'),
   panel('assistant', ['Mod+J']),
   panel('problems'),
+  ...(import.meta.env.DEV && import.meta.env.DEV_NOTE ? [panel('devNote')] : []),
   { id: 'view.resetLayout', title: msg('Reset the panel layout'), category: 'View', run: resetLayout },
   { id: 'view.performance', title: msg('Performance monitor'), category: 'View', keywords: 'profiler slow speed debug frames', checked: () => prefs().perfMonitor, run: () => setPrefs({ perfMonitor: !prefs().perfMonitor }) },
   { id: 'help.welcome', title: msg('Welcome window'), category: 'General', global: true, run: () => useWindows.setState({ welcomeOpen: true }) },

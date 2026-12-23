@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, useEffect, type FunctionComponent, type ReactNode } from 'react'
-import { BrickWall, Component, Files, Layers as LayersIcon, ListTree, Palette, RulerDimensionLine, SlidersHorizontal, Sparkles, TriangleAlert, X, type LucideIcon } from 'lucide-react'
+import { BrickWall, Component, FileText, Files, Layers as LayersIcon, ListTree, Palette, RulerDimensionLine, SlidersHorizontal, Sparkles, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { DockviewReact, getPanelData, themeLight, type DockviewApi, type DockviewGroupPanel, type DockviewPanelApi, type DockviewReadyEvent, type DockviewTheme, type DockviewWillShowOverlayLocationEvent, type IDockviewHeaderActionsProps, type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
 import { ON_DEMAND, PANELS, registerDock, useDock, type PanelId } from './dock'
@@ -16,11 +16,13 @@ import { DimensionStyles } from './panels/DimensionStylesPanel'
 import { ProblemsPanel } from './panels/ProblemsPanel'
 import { Properties } from './panels/properties/Properties'
 import { Stage } from './Stage'
+import { DevNotePanel, watchDevNote } from './panels/DevNotePanel'
 
-const STORAGE_KEY = 'opencalque.layout'
+const DEFAULT_STORAGE_KEY = 'opencalque.layout'
+const STORAGE_KEY = import.meta.env.DEV && import.meta.env.DEV_NOTE ? 'opencalque.layout.devNote' : DEFAULT_STORAGE_KEY
 const CANVAS = 'canvas'
 /** Where the panels that existed when the layout was last saved are listed, to tell a new panel from a closed one. */
-const KNOWN_KEY = 'opencalque.layout.panels'
+const KNOWN_KEY = STORAGE_KEY + '.panels'
 /** How near the left or right edge of the window, in pixels, a panel dropped makes a column there. */
 const EDGE_BAND = 10
 /**
@@ -51,7 +53,7 @@ const THEME: DockviewTheme = {
 const panelActions = (api: { close: () => void }): MoreAction[] => [{ label: t('Close the panel'), icon: <X size={14} />, run: () => api.close() }]
 
 /** What stands for each panel in the rail of its group. */
-const ICONS: Record<PanelId, LucideIcon> = {
+const ICONS: Partial<Record<PanelId, LucideIcon>> = {
   pages: Files,
   layers: LayersIcon,
   components: Component,
@@ -62,6 +64,7 @@ const ICONS: Record<PanelId, LucideIcon> = {
   properties: SlidersHorizontal,
   assistant: Sparkles,
   problems: TriangleAlert,
+  ...(import.meta.env.DEV && import.meta.env.DEV_NOTE ? { devNote: FileText } : {}),
 }
 
 /**
@@ -179,7 +182,7 @@ const guarded = (area: () => string, Panel: FunctionComponent) => () => (
   </Guard>
 )
 
-const COMPONENTS: Record<PanelId | typeof CANVAS, FunctionComponent<IDockviewPanelProps>> = {
+const COMPONENTS = {
   canvas: guarded(() => t('The drawing area'), Stage),
   pages: framed('pages', Pages),
   layers: framed('layers', Layers),
@@ -191,18 +194,19 @@ const COMPONENTS: Record<PanelId | typeof CANVAS, FunctionComponent<IDockviewPan
   properties: framed('properties', Properties),
   assistant: framed('assistant', AssistantPanel, false),
   problems: framedWhenShown('problems', ProblemsPanel),
+  ...(import.meta.env.DEV && import.meta.env.DEV_NOTE ? { devNote: framed('devNote', DevNotePanel) } : {}),
 }
 
 /** Where a panel goes when it is opened and its usual neighbours are closed too. */
-const SIDE: Record<PanelId, 'left' | 'right'> = { pages: 'left', layers: 'left', objects: 'left', properties: 'right', assistant: 'right', components: 'right', materials: 'right', colors: 'right', dimensionStyles: 'right', problems: 'right' }
+const SIDE: Record<PanelId, 'left' | 'right'> = { pages: 'left', layers: 'left', objects: 'left', properties: 'right', assistant: 'right', components: 'right', materials: 'right', colors: 'right', dimensionStyles: 'right', problems: 'right', devNote: 'right' }
 /** The panel each one shares a rail with by default. */
-const PARTNER: Partial<Record<PanelId, PanelId>> = { assistant: 'components', components: 'assistant', materials: 'assistant', colors: 'assistant', dimensionStyles: 'assistant', problems: 'assistant' }
+const PARTNER: Partial<Record<PanelId, PanelId>> = { assistant: 'components', components: 'assistant', materials: 'assistant', colors: 'assistant', dimensionStyles: 'assistant', problems: 'assistant', devNote: 'assistant' }
 /** The panel each one stands under, alone, by default; the first of a rail stands under the panel named for it. */
 const BELOW: Partial<Record<PanelId, PanelId>> = { layers: 'pages', objects: 'layers', assistant: 'properties', components: 'properties' }
 /** The panel each one stands over, alone, by default, when the one it stands under is closed. */
 const ABOVE: Partial<Record<PanelId, PanelId>> = { pages: 'layers', layers: 'objects', properties: 'assistant' }
 
-const title = (id: PanelId) => t(PANELS[id])
+const title = (id: PanelId) => t(PANELS[id]!)
 
 /**
  * The drawing has no rail and cannot be closed. Its group is marked (`drawing-group`) since nothing
@@ -716,7 +720,7 @@ function fittedTo(saved: any, width: number, height: number): any {
 function restore(api: DockviewApi): () => void {
   let saved: string | null = null
   try {
-    const stored = localStorage.getItem(STORAGE_KEY)
+    const stored = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(DEFAULT_STORAGE_KEY)
     saved = stored && withoutUnknownPanels(JSON.parse(stored)) ? stored : null
   } catch {
     // Storage unavailable, or what it held unreadable: the default arrangement.
@@ -800,6 +804,9 @@ function untilRoomy(api: DockviewApi, again: () => void): { waiting: () => boole
 export function Layout() {
   useEffect(() => () => registerDock(null), [])
   useEffect(markDrags, [])
+  useEffect(() => {
+    if (import.meta.env.DEV && import.meta.env.DEV_NOTE) return watchDevNote()
+  }, [])
   useEffect(stopGroupDrags, [])
   useEffect(fullTextOnHover, [])
   const [limits, setLimits] = useState<(() => void) | null>(null)
@@ -849,7 +856,11 @@ export function Layout() {
     } catch {
       // Without storage there is no saved layout either: every panel is already there.
     }
-    roomy = untilRoomy(api, again)
+    if (import.meta.env.DEV && import.meta.env.DEV_NOTE) show('devNote')
+    roomy = untilRoomy(api, () => {
+      again()
+      if (import.meta.env.DEV && import.meta.env.DEV_NOTE) show('devNote')
+    })
     remember()
     api.onDidLayoutChange(remember)
     // A right-click anywhere on a panel's tab (its icon in a rail, or its name over it alone) opens its menu.
@@ -871,6 +882,7 @@ export function Layout() {
       reset: () => {
         roomy?.stop()
         arrange(api)
+        if (import.meta.env.DEV && import.meta.env.DEV_NOTE) show('devNote')
       },
     })
   }

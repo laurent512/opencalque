@@ -1884,6 +1884,7 @@ export const ja: Record<string, string> = {
   "Draw it on the plan of a lower roof, where a storey above goes up through it: in 3D the roof is cut out there.": "上の階が突き抜ける低い屋根の平面図上に描きます：3D ではそこで屋根が切り抜かれます。",
   "Opening: through a wall, a ceiling or a floor, or a slot in one, numbered, its type set in Properties": "開口：壁・天井・床の開口または溝、番号付き。種類はプロパティで設定",
   "Click a corner of the opening": "開口の角をクリック",
+  'What to try': '試すこと',
   "Problems": "問題",
   "Check the drawing": "図面をチェック",
   "Checking the drawing…": "図面をチェック中…",

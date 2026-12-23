@@ -1884,6 +1884,7 @@ export const tr: Record<string, string> = {
   "Draw it on the plan of a lower roof, where a storey above goes up through it: in 3D the roof is cut out there.": "Üstteki bir katın içinden geçtiği daha alçak bir çatının planına çizin: 3B’de çatı orada kesilir.",
   "Opening: through a wall, a ceiling or a floor, or a slot in one, numbered, its type set in Properties": "Boşluk: duvarda, tavanda veya döşemede açıklık ya da yiv, numaralı; türü Özellikler'de seçilir",
   "Click a corner of the opening": "Boşluğun bir köşesine tıklayın",
+  'What to try': 'Denenecekler',
   "Problems": "Sorunlar",
   "Check the drawing": "Çizimi denetle",
   "Checking the drawing…": "Çizim denetleniyor…",

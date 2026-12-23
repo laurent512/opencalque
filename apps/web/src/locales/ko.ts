@@ -1884,6 +1884,7 @@ export const ko: Record<string, string> = {
   "Draw it on the plan of a lower roof, where a storey above goes up through it: in 3D the roof is cut out there.": "위층이 뚫고 올라가는 낮은 지붕의 평면도에 그리세요: 3D에서 그곳의 지붕이 잘려 나갑니다.",
   "Opening: through a wall, a ceiling or a floor, or a slot in one, numbered, its type set in Properties": "개구부: 벽, 천장, 바닥의 구멍 또는 홈, 번호와 함께. 종류는 속성에서 설정",
   "Click a corner of the opening": "개구부의 한 모서리를 클릭하세요",
+  'What to try': '시험할 내용',
   "Problems": "문제",
   "Check the drawing": "도면 검사",
   "Checking the drawing…": "도면 검사 중…",
