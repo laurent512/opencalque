@@ -43,7 +43,7 @@ Each panel's frame is `[data-panel="<id>"]`, the ids of `PANELS` in `dock.ts`: `
 | Properties | `panels/properties/Properties.tsx`, one file per kind of section (`walls.tsx`, `paper.tsx`, `modifiers.tsx`, `building.tsx` (levels), `viewpoint.tsx`, `sun.tsx`, `tables.tsx`…); the rows `FieldRow.tsx` |
 | Fields tied by a calculation (a stair's): what a field changes outlined and said, what is said beside a heading (`Aside`), a number marked as not right (`Warned`) | `LinkedRow` in `panels/properties/FieldRow.tsx`; which, in the kind's data (`LinkedDef`) |
 | The ⓘ beside Selection, for a stair: what its sizes measure, drawn | `panels/properties/stairMeasures.tsx` |
-| Assistant | `panels/AssistantPanel.tsx`; the loop `ai/agent.ts` |
+| Assistant | `panels/AssistantPanel.tsx`; the loop `ai/agent.ts`; its replies drawn as Markdown by `MarkdownText.tsx` (`markdown.ts` reads it), as the Feedback window's answers |
 | Problems | `panels/ProblemsPanel.tsx`; what is checked `packages/core/src/check.ts` |
 | What to try (dev server only, `--note`) | `DevNoteWindow.tsx`; the note and its steps `devNote.ts`, served by `apps/web/devNote.ts` |
 | A panel's head: search, buttons, its menu | `panelHead.tsx` (`SearchToggle`, `PanelSearch`), `panelMenu.tsx` |

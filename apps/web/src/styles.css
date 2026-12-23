@@ -3977,67 +3977,97 @@ button.feedback-thumb:focus-visible {
   color: var(--text);
 }
 
-.feedback-markdown {
+.markdown {
   overflow-wrap: anywhere;
 }
 
-.feedback-markdown > :first-child {
+.markdown > :first-child {
   margin-top: 0;
 }
 
-.feedback-markdown > :last-child {
+.markdown > :last-child {
   margin-bottom: 0;
 }
 
-.feedback-markdown p,
-.feedback-markdown li {
+.markdown p,
+.markdown li {
   white-space: pre-line;
 }
 
-.feedback-markdown p,
-.feedback-markdown ul,
-.feedback-markdown ol,
-.feedback-markdown blockquote,
-.feedback-markdown pre {
+.markdown p,
+.markdown ul,
+.markdown ol,
+.markdown blockquote,
+.markdown pre {
   margin: 0 0 8px;
 }
 
-.feedback-markdown ul,
-.feedback-markdown ol {
+.markdown ul,
+.markdown ol {
   padding-left: 20px;
 }
 
-.feedback-markdown h4 {
+.markdown h4 {
   margin: 10px 0 4px;
 }
 
-.feedback-markdown blockquote {
+.markdown blockquote {
   padding-left: 10px;
   border-left: 3px solid var(--border);
   color: var(--muted);
 }
 
-.feedback-markdown pre,
-.feedback-markdown code {
+.markdown pre,
+.markdown code {
   border-radius: 4px;
   background: var(--hover);
   font-size: 11px;
 }
 
-.feedback-markdown pre {
+.markdown pre {
   max-height: 160px;
   padding: 6px 8px;
   overflow: auto;
   white-space: pre-wrap;
 }
 
-.feedback-markdown code {
+.markdown code {
   padding: 0 3px;
 }
 
-.feedback-markdown hr {
+.markdown hr {
   border: 0;
   border-top: 1px solid var(--border);
+}
+
+/* A wide table scrolls sideways rather than widening a narrow panel. */
+.markdown-table {
+  max-width: 100%;
+  margin: 0 0 8px;
+  overflow-x: auto;
+}
+
+.markdown table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.markdown th,
+.markdown td {
+  padding: 3px 10px 3px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.markdown th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.markdown tr:last-child td {
+  border-bottom: 0;
 }
 
 /* Assistant */
@@ -4073,6 +4103,10 @@ button.feedback-thumb:focus-visible {
   line-height: 18px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.assistant-entry.assistant {
+  white-space: normal;
 }
 
 .assistant-entry.user {

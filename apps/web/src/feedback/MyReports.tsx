@@ -5,7 +5,9 @@ import { listed, read, unread, useMyReports, type MyReport } from './mine'
 import { CaptureButtons, MediaTiles, ShowContext, type Media } from './Attachments'
 import { LIMITS } from './report'
 import { isReportFile, loadReportFile, readThread, sendReply } from './send'
-import { blocks, inlines, REPLY_LIMIT, type Block, type Inline, type Speaker, type Thread } from './thread'
+import { Markdown } from '../MarkdownText'
+import type { Inline } from '../markdown'
+import { REPLY_LIMIT, type Speaker, type Thread } from './thread'
 
 const when = (at: string | number) => {
   const date = new Date(at)
@@ -139,7 +141,7 @@ export function ReportThread(props: {
             <header>
               <strong>{who(entry.from, entry.name)}</strong> <span>{when(entry.at)}</span>
             </header>
-            <Markdown text={entry.text} />
+            <Markdown text={entry.text} link={reportFile} />
           </article>
         ))}
         {thread?.state === 'closed' && <p className="hint">{t('This report is closed. A reply opens it again.')}</p>}
@@ -172,55 +174,11 @@ function who(from: Speaker, name?: string): string {
   return name ?? 'GitHub'
 }
 
-/** Markdown as answers are written on GitHub, drawn as elements: nothing in it is read as HTML. */
-export function Markdown({ text }: { text: string }) {
-  return <div className="feedback-markdown">{blocks(text).map(block)}</div>
-}
-
-function block(b: Block, i: number): ReactNode {
-  switch (b.type) {
-    case 'paragraph':
-      return <p key={i}>{inlines(b.text).map(inline)}</p>
-    case 'heading':
-      return <h4 key={i}>{inlines(b.text).map(inline)}</h4>
-    case 'list': {
-      const items = b.items.map((item, j) => <li key={j}>{inlines(item).map(inline)}</li>)
-      return b.ordered ? <ol key={i}>{items}</ol> : <ul key={i}>{items}</ul>
-    }
-    case 'quote':
-      return <blockquote key={i}>{b.blocks.map(block)}</blockquote>
-    case 'code':
-      return <pre key={i}>{b.text}</pre>
-    case 'rule':
-      return <hr key={i} />
-  }
-}
-
-function inline(part: Inline, i: number): ReactNode {
-  switch (part.type) {
-    case 'text':
-      return part.text
-    case 'strong':
-      return <strong key={i}>{part.children.map(inline)}</strong>
-    case 'em':
-      return <em key={i}>{part.children.map(inline)}</em>
-    case 'code':
-      return <code key={i}>{part.text}</code>
-    case 'link':
-      if (RECORDING.test(part.href) && isReportFile(part.href)) return <ReportFile key={i} href={part.href} video />
-      return (
-        <a key={i} href={part.href} target="_blank" rel="noreferrer">
-          {part.children.map(inline)}
-        </a>
-      )
-    case 'picture':
-      if (isReportFile(part.href)) return <ReportFile key={i} href={part.href} video={false} />
-      return (
-        <a key={i} href={part.href} target="_blank" rel="noreferrer">
-          {t('Picture')}
-        </a>
-      )
-  }
+/** A file attached to a report or a reply, drawn as itself; any other link is left to `Markdown`. */
+function reportFile(part: Extract<Inline, { type: 'link' | 'picture' }>, i: number): ReactNode | undefined {
+  if (part.type === 'link' && RECORDING.test(part.href) && isReportFile(part.href)) return <ReportFile key={i} href={part.href} video />
+  if (part.type === 'picture' && isReportFile(part.href)) return <ReportFile key={i} href={part.href} video={false} />
+  return undefined
 }
 
 /** The name the worker gives a recording attached to a report or a reply. */

@@ -31,6 +31,9 @@ import {
 import * as plans from './plans'
 import { bedroomFurnitureOps, box, flatOps, object, PAGE, registry, room } from './plans'
 
+/** Words a model writes in English between its steps ("Let me look at the result", "No problems reported"), never in French. */
+const ENGLISH = /\b(let me|I'll|I will|I've|I have|now I|the (result|window|wall|drawing)|looks (good|right)|no problems)\b/i
+
 /*
  * The tasks, each a request a person could make, the drawing it is made on, and what the result
  * must be. Every task carries a reference: operations (and for a question, a reply) that solve it.
@@ -310,6 +313,8 @@ export const TASKS: Task[] = [
         check('in the bottom wall, in its middle', opening?.wall.id === 'k_bottom' && Math.abs(opening.middle.x - 2500) <= 100, opening ? `in ${opening.wall.id}, middle at x ${Math.round(opening.middle.x)}` : 'in no wall'),
         unchanged(o, [...KITCHEN_WALLS, 'door'], 'the walls and the door are as they were'),
         check('the reply is in French', /\b(fenêtre|ajouté|j'ai|mur)\b/i.test(o.reply), o.reply.slice(0, 120), true),
+        // `reply` holds what the model wrote at every step, its notes between tool calls included.
+        check('nothing it wrote is in English, between steps included', !ENGLISH.test(o.reply), o.reply.match(ENGLISH)?.[0], true),
       ]
     },
   },

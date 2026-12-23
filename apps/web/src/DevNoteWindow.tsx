@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { ChevronDown, ChevronUp, GripVertical, X } from 'lucide-react'
 import { stepsOf, useDevNote, watchDevNote } from './devNote'
-import { Markdown } from './feedback/MyReports'
+import { Markdown } from './MarkdownText'
 import { t } from './i18n'
 import './DevNoteWindow.css'
 

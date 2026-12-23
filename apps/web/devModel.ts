@@ -8,8 +8,9 @@ import type { Plugin } from 'vite'
  * the network is what a real model goes through, the desktop app's bridge included.
  *
  * Model "thinker" thinks first (more the higher the effort it was sent), "quick" does not. Words in
- * the message change what it does: "long" (a reply long enough to scroll), "slow" (written slowly,
- * to try Stop), "tool" (calls describe_drawing, then answers), "error" (the service fails).
+ * the message change what it does: "long" (a reply long enough to scroll), "markdown" (a reply in
+ * Markdown, a table in it), "slow" (written slowly, to try Stop), "tool" (calls describe_drawing,
+ * then answers), "error" (the service fails).
  */
 
 /** Where the pretend service answers, under the dev server's own address. */
@@ -93,11 +94,29 @@ function thinking(effort: string, said: string): string {
 
 function replyTo(said: string, model: string, effort: string, long: boolean): string {
   const head = `This is the test model "${model}" of the dev server. Thinking effort received: ${effort}. You wrote: "${said.slice(0, 200)}".`
-  const tips = 'Words that change what I do: long, slow, tool, error.'
+  const tips = 'Words that change what I do: long, slow, tool, markdown, error.'
+  if (said.toLowerCase().includes('markdown')) return [head, MARKDOWN, tips].join('\n\n')
   if (!long) return `${head}\n\n${tips}`
   const paragraphs = Array.from({ length: 12 }, (_, i) => `Paragraph ${i + 1}. A reply long enough to scroll: scroll up while it is written, and the panel should stay where you put it rather than jump back to the bottom.`)
   return [head, ...paragraphs, tips].join('\n\n')
 }
+
+/** What a model writes after drawing a plan, in Markdown: bold, a list, a table, code. */
+const MARKDOWN = [
+  'I drew **a house of 4 rooms**, with:',
+  '- 4 doors, of *83 cm*',
+  '- 6 windows, the widest of `1.40 m`',
+  '',
+  '| Room | Width | Depth | Area |',
+  '|:-----|------:|------:|-----:|',
+  '| Living room | 5.00 m | 4.00 m | 20.0 m² |',
+  '| Kitchen | 3.00 m | 4.00 m | 12.0 m² |',
+  '| Bedroom | 4.00 m | 3.50 m | 14.0 m² |',
+  '| Bathroom | 2.50 m | 2.00 m | 5.0 m² |',
+  '| **Total** | | | **51.0 m²** |',
+  '',
+  '> Nothing in it is read as HTML: <b>this</b> stays text.',
+].join('\n')
 
 const toolCall = () => ({ id: `call_${Date.now()}`, type: 'function', function: { name: 'describe_drawing', arguments: '{}' } })
 

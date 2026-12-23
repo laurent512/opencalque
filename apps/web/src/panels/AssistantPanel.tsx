@@ -25,6 +25,7 @@ import { useStore } from '../store'
 import { IconButton, labelOf } from '../ui'
 import { useWindows } from '../windows'
 import { Select } from '../Select'
+import { Markdown } from '../MarkdownText'
 
 const EXAMPLES = [
   msg('Draw a 5 × 4 m room with a door on the bottom wall'),
@@ -348,7 +349,8 @@ export function AssistantPanel() {
             ) : (
               <div key={i} className={`assistant-entry ${entry.role}`}>
                 {entry.pictures?.map((src, n) => <img key={n} src={src} alt="" />)}
-                {entry.text}
+                {/* A model writes Markdown (bold, lists, tables); what the person typed and the app's notes are shown as they are. */}
+                {entry.role === 'assistant' ? <Markdown text={entry.text} /> : entry.text}
               </div>
             ),
           )}
