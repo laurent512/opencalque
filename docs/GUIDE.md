@@ -6,7 +6,7 @@ Every tool and shortcut of the editor, a few ways of working with it, and what i
 
 - **Trace an existing plan.** Drop a scan or a PDF, click two points you know the distance between, and draw over it.
 - **Describe it.** Ask the assistant for "a 5 × 4 m room with a door on the bottom wall", paste a sketch, and undo the whole request with one `Ctrl+Z`.
-- **Generate it.** Produce a plan from a script or an agent with operations, then open it to adjust by hand. The example apartment is made this way. An agent can [check and measure what it drew](../README.md#ai-agents).
+- **Generate it.** Produce a plan from a script or an agent with operations, then open it to adjust by hand. The example apartment is made this way. An agent can [check and measure what it drew](FORMAT.md#agents-a-file-or-the-open-drawing).
 - **Furnish and annotate.** Pick symbols from the library, name the rooms, add a floor pattern, dimension the walls.
 - **Frame it and print it.** Lay an A3 at 1:50 around the plan, fill in the title block, and export a PDF on which one metre measures 20 mm.
 
@@ -94,9 +94,18 @@ Every tool and shortcut of the editor, a few ways of working with it, and what i
 
 A component library is just another `.opencalque` file: **File → Import** copies its components in.
 
+## The assistant and your data
+
+The assistant (`Ctrl+J`) works with Claude (an API key, or in the desktop app the Claude Code CLI signed in on your computer), a local model through Ollama (in a browser, Ollama must be told to accept the page with `OLLAMA_ORIGINS`), or any service that speaks the OpenAI chat-completions format with tool calling.
+
+- When you send a request, the drawing goes to the provider you chose as JSON, with what you have selected. Imported pictures are left out unless the assistant asks to look at one. Pictures you attach are sent with their message, and so is a picture of the drawing when the assistant asks for one to check its work.
+- An API key is stored on your computer and sent only to its provider; the desktop app has the system encrypt it, a browser cannot.
+- The desktop app asks once before the assistant reaches a service that is not on your computer. Conversations stay on your computer until you delete them.
+- Nothing is sent anywhere unless you use the assistant or let an agent in. The rest of the app works offline.
+
 ## What is not there yet
 
-- **Installers** are not signed (see [Download](../README.md#download) for the one extra click). From 1.1.0, the Windows setup and the Linux AppImage update themselves (the new version is downloaded in the background and installed when the app closes; Preferences can turn this off). On macOS, and with the portable Windows app, the app says when a new version is out and opens its page: download it from there. Anyone on 1.0.0 downloads the next version by hand once.
+- **Installers** are not signed (see [How to use it](../README.md#how-to-use-it) for the one extra click). From 1.1.0, the Windows setup and the Linux AppImage update themselves (the new version is downloaded in the background and installed when the app closes; Preferences can turn this off). On macOS, and with the portable Windows app, the app says when a new version is out and opens its page: download it from there. Anyone on 1.0.0 downloads the next version by hand once.
 - **Release notes** and the example drawing are in English only. Recent drawings are listed in the desktop app only.
 - **Printing.** PDF export uses the standard fonts of PDF readers for Western European text, and fonts shipped with the app for other scripts, so text is close to the screen but not identical. Pictures other than JPEG and PNG are left out. A sheet cannot yet show a part of the plan at another scale.
 - **Drawing.** Several objects selected together are scaled in proportion only.

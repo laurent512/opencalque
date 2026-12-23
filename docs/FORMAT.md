@@ -133,7 +133,25 @@ Documents are immutable: `applyOps` returns a new one.
 
 ## Agents: a file or the open drawing
 
-How to connect an agent is in the [README](../README.md#ai-agents). What it can do depends on where it works:
+OpenCalque serves drawings to an agent over [MCP](https://modelcontextprotocol.io), with the tools the assistant uses: edit with operations, read, measure, check what came out wrong, and look at a picture of the result. A model with no tools can read [opencalque.com/llms.txt](https://opencalque.com/llms.txt).
+
+**The drawing open in the desktop app**: turn on *Let agents on this computer work on the open drawing* under Preferences › AI, which gives the command to run once with the real path of your app, for Claude Code and for Codex. With Claude Code on Windows:
+
+```sh
+claude mcp add opencalque-live -- "C:\Users\you\AppData\Local\Programs\OpenCalque\OpenCalque.exe" --mcp
+```
+
+On macOS the app cannot be its own MCP server (macOS stops it when an agent's sandbox keeps it from the window server), so the command runs the npm package of the app's version instead, which needs Node 22 or later (`npx -y opencalque@<version> mcp --live`).
+
+**Drawings on disk**, with Node 22 or later:
+
+```sh
+claude mcp add opencalque -- npx -y opencalque mcp
+```
+
+For any other MCP client (Claude Desktop, Cursor, VS Code, Gemini CLI…), the command is the app with `--mcp` (on macOS, `npx` with `-y opencalque mcp --live`), or `npx` with `-y opencalque mcp`. Give the agent absolute paths.
+
+What an agent can do depends on where it works:
 
 | | On a file | On the drawing open in the app |
 | --- | --- | --- |
