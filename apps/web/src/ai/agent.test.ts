@@ -61,13 +61,60 @@ describe('assistant', () => {
     const { host, doc } = fakeHost()
     const bad = { op: 'add_node', node: { type: 'wall', parent: 'nowhere', a: { x: 0, y: 0 }, b: { x: 1, y: 0 }, thickness: 200 } }
     const { session, received } = scripted([call('apply_operations', { operations: [wall, bad] }), call('apply_operations', { operations: 'not a list' })])
-    await runRequest(session, host, 'x', events(), new AbortController().signal)
+    const log = events()
+    await runRequest(session, host, 'x', log, new AbortController().signal)
     for (const step of [1, 2]) {
       const [result] = (received[step] as { results: { content: string; isError?: boolean }[] }).results
       expect(result.isError).toBe(true)
       expect(result.content).toMatch(/Nothing was changed/)
+      expect(log.notes[step - 1]).toBe(`error: Invalid change. ${result.content}`)
     }
     expect(childrenOf(doc(), 'page_1')).toHaveLength(0)
+  })
+
+  it('shortens the error shown to the person but gives the model the whole reason', async () => {
+    const { host } = fakeHost()
+    host.apply = () => { throw new Error('x'.repeat(1000)) }
+    const { session, received } = scripted([call('apply_operations', { operations: [wall] })])
+    const log = events()
+    await runRequest(session, host, 'draw a wall', log, new AbortController().signal)
+    const [result] = (received[1] as { results: { content: string }[] }).results
+    expect(result.content).toBe(`Nothing was changed. ${'x'.repeat(1000)}`)
+    expect(log.notes).toEqual([`error: Invalid change. ${result.content.slice(0, 500)}…`])
+  })
+
+  it('keeps applying valid edits past sixteen model steps', async () => {
+    const { host, doc } = fakeHost()
+    const { session, received } = scripted(Array.from({ length: 20 }, (_, i) => call('apply_operations', { operations: [{ ...wall, node: { ...wall.node, a: { x: 0, y: i * 1000 }, b: { x: 4000, y: i * 1000 } } }] })))
+    const log = events()
+    await runRequest(session, host, 'draw walls', log, new AbortController().signal)
+    expect(received).toHaveLength(21)
+    expect(childrenOf(doc(), 'page_1')).toHaveLength(20)
+    expect(log.notes).toHaveLength(20)
+    expect(log.notes.every((note) => note.startsWith('done:'))).toBe(true)
+  })
+
+  it('stops after repeated invalid edits, even with reads between them, and resets the count on a valid edit', async () => {
+    const { host, doc } = fakeHost()
+    const bad = call('apply_operations', { operations: 'not a list' })
+    const read = call('read_document', {})
+    const { session, received } = scripted([bad, bad, bad, bad, call('apply_operations', { operations: [wall] }), bad, read, bad, read, bad, bad, bad, call('apply_operations', { operations: [wall] })])
+    const log = events()
+    await runRequest(session, host, 'draw a wall', log, new AbortController().signal)
+    expect(received).toHaveLength(12)
+    expect(childrenOf(doc(), 'page_1')).toHaveLength(1)
+    expect(log.notes.at(-1)).toBe('error: Stopped after 5 consecutive invalid edits.')
+  })
+
+  it('stops executing tools when the request is cancelled', async () => {
+    const { host, doc } = fakeHost()
+    const controller = new AbortController()
+    const edit = call('apply_operations', { operations: [wall] })
+    const { session, received } = scripted([{ stop: 'tools', calls: [...edit.calls, ...edit.calls] }, edit])
+    const log = events()
+    await expect(runRequest(session, host, 'draw walls', { ...log, onActivity: () => controller.abort() }, controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(received).toHaveLength(1)
+    expect(childrenOf(doc(), 'page_1')).toHaveLength(1)
   })
 
   it('shows the model a picture with the mapping from pixels to millimetres, and never sends picture data otherwise', async () => {
