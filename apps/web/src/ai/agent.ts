@@ -62,8 +62,8 @@ export interface AgentEvents {
   onActivity(kind: 'done' | 'error', text: string): void
 }
 
-/** Model steps allowed for one request, so a confused model cannot loop forever. */
-const MAX_STEPS = 16
+/** Consecutive invalid edits allowed before stopping a model that cannot repair them. */
+const MAX_INVALID_EDITS = 5
 /** Above this many characters the drawing is summarised and the model reads the parts it needs. */
 const INLINE_LIMIT = 40_000
 /** Above this many characters the selected objects are listed by id and type rather than given whole. */
@@ -235,15 +235,23 @@ export async function runRequest(
   context: RequestContext = { selection: true },
 ): Promise<void> {
   let input: TurnInput = { text: `<drawing_state>\n${describeState(host, context)}\n</drawing_state>\n\n${text}`, images }
-  for (let step = 0; step < MAX_STEPS; step++) {
+  let invalidEdits = 0
+  while (true) {
+    signal.throwIfAborted()
     const output = await session.send(input, { text: events.onText, thinking: events.onThinking }, signal)
+    signal.throwIfAborted()
     if (output.stop === 'refused') return events.onActivity('error', t('The model declined this request.'))
     if (output.stop === 'truncated') return events.onActivity('error', t('The reply was cut off before it finished. Try asking for less at once.'))
     if (output.stop === 'done') return
     // One after the other: each may change what the next one sees.
     const results: ToolResult[] = []
-    for (const call of output.calls) results.push(await runTool(call, host, events))
+    for (const call of output.calls) {
+      signal.throwIfAborted()
+      const result = await runTool(call, host, events)
+      results.push(result)
+      if (call.name === 'apply_operations') invalidEdits = result.isError ? invalidEdits + 1 : 0
+    }
+    if (invalidEdits >= MAX_INVALID_EDITS) return events.onActivity('error', t('Stopped after {n} consecutive invalid edits.', { n: invalidEdits }))
     input = { results }
   }
-  events.onActivity('error', t('Stopped after {n} steps without finishing.', { n: MAX_STEPS }))
 }

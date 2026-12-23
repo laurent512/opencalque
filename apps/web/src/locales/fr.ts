@@ -155,7 +155,7 @@ export const fr: Record<string, string> = {
   "The assistant tried something it cannot do here.": "L’assistant a tenté une action qu’il ne peut pas faire ici.",
   "The model declined this request.": "Le modèle a refusé cette demande.",
   "The reply was cut off before it finished. Try asking for less at once.": "La réponse a été coupée avant la fin. Essayez de demander moins à la fois.",
-  "Stopped after {n} steps without finishing.": "Arrêt après {n} étapes sans avoir terminé.",
+  "Stopped after {n} consecutive invalid edits.": "Arrêt après {n} modifications invalides consécutives.",
   "Applied {n} change to the drawing": "{n} modification appliquée au dessin",
   "Applied {n} changes to the drawing": "{n} modifications appliquées au dessin",
   "The API key was rejected. Check it in Preferences.": "La clé API a été refusée. Vérifiez-la dans les Préférences.",

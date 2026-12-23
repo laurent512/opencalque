@@ -155,7 +155,7 @@ export const tr: Record<string, string> = {
   "The assistant tried something it cannot do here.": "Asistan burada yapamayacağı bir şey denedi.",
   "The model declined this request.": "Model bu isteği reddetti.",
   "The reply was cut off before it finished. Try asking for less at once.": "Yanıt bitmeden kesildi. Tek seferde daha azını istemeyi deneyin.",
-  "Stopped after {n} steps without finishing.": "{n} adımdan sonra bitirmeden durdu.",
+  "Stopped after {n} consecutive invalid edits.": "Art arda {n} geçersiz değişiklikten sonra durduruldu.",
   "Applied {n} change to the drawing": "Çizime {n} değişiklik uygulandı",
   "Applied {n} changes to the drawing": "Çizime {n} değişiklik uygulandı",
   "The API key was rejected. Check it in Preferences.": "API anahtarı reddedildi. Tercihler'den kontrol edin.",
