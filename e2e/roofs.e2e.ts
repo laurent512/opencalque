@@ -53,8 +53,8 @@ test('a roof from the Window list fits itself over the building under the pointe
   await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
   await expect(objectRows(page)).toHaveCount(4)
   const at = await drawingOnScreen(page)
-  await page.getByRole('button', { name: 'Window, roof window, roof, roof opening' }).click()
-  await page.getByRole('menuitem', { name: 'Roof', exact: true }).click()
+  // The Roof button, a roof in its first mode.
+  await page.locator('.toolbar').getByRole('button', { name: /^Roof( \(|$)/ }).click()
   const [x, y] = at(3000, 2500)
   await page.mouse.move(x - 20, y)
   await page.mouse.move(x, y)
@@ -63,8 +63,9 @@ test('a roof from the Window list fits itself over the building under the pointe
   await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveText(/Roof/)
   const [x2, y2] = at(1500, 1500)
   await page.mouse.click(x2, y2)
-  await page.getByRole('button', { name: 'Window, roof window, roof, roof opening' }).click()
-  await page.getByRole('menuitem', { name: 'Roof opening' }).click()
+  // An opening in a roof is its other mode, in the bar above the tools.
+  await page.locator('.toolbar').getByRole('button', { name: /^Roof( \(|$)/ }).click()
+  await page.locator('.quickbar').getByRole('radio', { name: /^Roof opening/ }).click()
   const [a, b] = [at(5000, 1000), at(7000, 3000)]
   await page.mouse.click(a[0], a[1])
   await page.mouse.click(b[0], b[1])
@@ -76,4 +77,32 @@ test('a roof from the Window list fits itself over the building under the pointe
   expect(roofs).toHaveLength(1)
   expect(roofs[0]).toMatchObject({ x: -100, y: -100, z: 2700, props: { width: 8200, depth: 5200 } })
   expect(nodes.filter((node) => node.kind === 'arch.roofopening')).toHaveLength(1)
+})
+
+test('the Window button places a window in a wall or in a roof, and the Roof button a roof or an opening in one, each in the mode chosen in the bar above the tools', async ({ page }) => {
+  await startWith(page)
+  await openEditor(page)
+  const toolbar = page.locator('.toolbar')
+  const modes = page.locator('.quickbar')
+  const windowButton = toolbar.getByRole('button', { name: /^Window( \(|$)/ })
+  const roofButton = toolbar.getByRole('button', { name: /^Roof( \(|$)/ })
+  const chosen = (name: string | RegExp) => expect(modes.getByRole('radio', { name, exact: typeof name === 'string' })).toHaveAttribute('aria-checked', 'true')
+  // A window in a wall at first; in a roof, the same button stays lit.
+  await windowButton.click()
+  await chosen('Window')
+  await modes.getByRole('radio', { name: 'Roof window' }).click()
+  await chosen('Roof window')
+  await expect(windowButton).toHaveClass(/active/)
+  // The Roof button: a roof, or an opening in one.
+  await roofButton.click()
+  await chosen('Roof')
+  await expect(windowButton).not.toHaveClass(/active/)
+  await modes.getByRole('radio', { name: /^Roof opening/ }).click()
+  await chosen(/^Roof opening/)
+  await expect(roofButton).toHaveClass(/active/)
+  // Each button takes up the mode it was last used in.
+  await windowButton.click()
+  await chosen('Roof window')
+  await roofButton.click()
+  await chosen(/^Roof opening/)
 })

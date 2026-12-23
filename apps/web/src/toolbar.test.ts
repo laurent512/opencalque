@@ -26,6 +26,9 @@ describe('the floating toolbar', () => {
     expect(shownTool(['line', 'rect'], 'rect', [])).toBe('rect')
     expect(shownTool(['line', 'rect'], 'wall', ['wall', 'rect', 'line'])).toBe('rect')
     expect(shownTool(['line', 'rect'], 'wall', ['wall'])).toBe('line')
+    // A mode of a tool shows that tool's button (an opening in the floor, Slab's).
+    expect(shownTool(['wall', 'slab'], 'hole', ['hole'])).toBe('slab')
+    expect(shownTool(['wall', 'slab'], 'select', ['select', 'hole', 'wall'])).toBe('slab')
   })
 })
 

@@ -14,7 +14,7 @@ person can point at, none for internals.
 | The tabs of the drawings open, under the menu bar | `DocumentTabs.tsx` draws them; `tabs.ts` keeps the drawings not shown; opening and closing in `actions/file.ts` |
 | A shortcut, a menu item, anything a key does | `commands.ts` (`keys`); the list in Preferences reads it. Shown in `docs/GUIDE.md` |
 | The right-click menu on the canvas | `ContextMenu.tsx` (command ids) |
-| The toolbar at the bottom, its tools and their hints | `toolbar.ts`, `tools.ts` (hints by `drawStep`), icons in `icons.ts`; its buttons and their lists (the Window button's, `WindowGroup`) in `Stage.tsx` |
+| The toolbar at the bottom, its tools and their hints | `toolbar.ts`, `tools.ts` (hints by `drawStep`), icons in `icons.ts`; its buttons and their lists in `Stage.tsx`; the bar above the tools in `QuickBar.tsx`: a row of the tool's settings, its modes first, as wide as its widest mode (the fields of the others `reserved`), and over it, while a shape is drawn, a row of what is measured from the point clicked (the Window and Roof buttons' modes in `placeModes.ts`) |
 | The bar over the toolbar while drawing (sizes to type, colours, a wall's justify) | `QuickBar.tsx` |
 | The area of the drawing, the status bar (pointer position, zoom), align / stack / space | `Stage.tsx` |
 | The bar over the canvas while going through placements | `InstanceBar.tsx` |

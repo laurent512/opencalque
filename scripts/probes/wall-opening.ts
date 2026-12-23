@@ -1,8 +1,8 @@
 import type { Probe } from '../probe'
 
 /*
- * The Wall opening tool: its button in the toolbar, its sizes in the bar above the tools, an
- * opening placed in a wall and selected to show its numbered caption.
+ * The Opening tool in its Wall mode: its sizes in the bar above the tools, an opening placed in a
+ * wall and selected to show its numbered caption.
  */
 export default async function ({ open, app, shot, page, building }: Probe) {
   const d = building()
@@ -13,7 +13,8 @@ export default async function ({ open, app, shot, page, building }: Probe) {
   await app((oc) => oc.run('view.zoomToFit'))
   await page.waitForTimeout(300)
 
-  await page.locator('.toolbar').getByRole('button', { name: 'Wall opening' }).click()
+  await app((oc) => oc.run('tool.breakthrough'))
+  await page.locator('.quickbar').getByRole('radio', { name: /^Through a wall/ }).click()
   await page.waitForTimeout(300)
   await shot('wall-opening-tool')
 

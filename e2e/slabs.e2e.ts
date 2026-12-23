@@ -83,7 +83,16 @@ test('an opening in the floor is drawn by its corners beside the slab, and as a 
     await page.mouse.click(sx, sy)
   }
   await page.locator('.toolbar').getByRole('button', { name: /^Wall, Lintel, Railing, Column/ }).click()
-  await page.getByRole('menuitem', { name: /^Opening in the floor$/ }).click()
+  await page.getByRole('menuitem', { name: /^Slab$/ }).click()
+  // An opening in the floor is a mode of the Slab tool, in the bar above the tools.
+  const bar = page.locator('.quickbar')
+  const modes = page.locator('.quickbar').getByRole('radiogroup', { name: 'Slab' })
+  const before = (await modes.boundingBox())!
+  await page.locator('.quickbar').getByRole('radio', { name: /^Opening in the floor/ }).click()
+  // The thickness of a slab goes from sight, keeping its place: the bar keeps the width of the Slab mode, and the choice of modes stays where it was.
+  await expect(bar.locator('.quick-field', { hasText: 'Thickness' })).toBeHidden()
+  const after = (await modes.boundingBox())!
+  expect(Math.abs(after.x - before.x) + Math.abs(after.y - before.y)).toBeLessThan(1)
   // 1 m by 2 m in the hall, closed on its first corner.
   await click(1000, 500)
   await click(2000, 500)

@@ -30,7 +30,7 @@ import {
   AlignVerticalSpaceAround,
 } from 'lucide-react'
 import { canFlipSide, show3d, shows3d } from './actions'
-import { RoofOpening, RoofWindow, WallOpening } from './icons'
+import { buttonOfMode, PLACE_MODES, pickButton, placeModeOf, type ModeButton, type PlaceMode } from './placeModes'
 import { CanvasView } from './canvas/CanvasView'
 import { executeById, formatKey, useShortcutLabel } from './commands'
 import { msg, t } from './i18n'
@@ -40,7 +40,7 @@ import { registry, useExtensions } from './extensions'
 import { leaveTo, returnTo, trailAhead } from './navigation'
 import { redo, selectionHere, setTool, undo, useStore } from './store'
 import { hintsFor, type Hint, type Tool } from './tools'
-import { ICONS, isTool, SEPARATOR, shownTool, tidyToolbar, type ButtonTool } from './toolbar'
+import { buttonOf, ICONS, isTool, modeFor, SEPARATOR, shownTool, tidyToolbar, type ButtonTool } from './toolbar'
 import { TextEditor } from './TextEditor'
 import { ViewFrames } from './perspective/ViewFrames'
 import { Stage3D } from './perspective/Stage3D'
@@ -90,10 +90,11 @@ function CommandButton(props: { command: string; title: string; onClick: () => v
 }
 
 function ToolButton({ id }: { id: ButtonTool }) {
-  const active = useStore((s) => s.tool === id)
+  const active = useStore((s) => buttonOf(s.tool) === id)
   const [title, Icon] = ICONS[id]
+  // A tool with modes (Slab, Trémie) is taken up again in the one used last.
   return (
-    <CommandButton command={`tool.${id}`} title={t(title)} active={active} onClick={() => setTool(id)}>
+    <CommandButton command={`tool.${id}`} title={t(title)} active={active} onClick={() => setTool(modeFor(id, useStore.getState().recentTools))}>
       <Icon size={18} />
     </CommandButton>
   )
@@ -188,7 +189,7 @@ function ToolGroup({ tools, current: shape, more, actions = [] }: { tools: Tool[
               current={id === shape}
               onPick={() => {
                 setOpen(false)
-                setTool(id)
+                setTool(modeFor(id as ButtonTool, useStore.getState().recentTools))
               }}
             />
           ))}
@@ -211,73 +212,20 @@ function ToolGroup({ tools, current: shape, more, actions = [] }: { tools: Tool[
 }
 
 /**
- * What the Window button offers (#94, #112, the owner's choice): a window, a roof window, a roof and a
- * roof opening, each placed as from the object library but the roof opening, which is drawn by two
- * corners (its tool); under them, Roof over the walls. The button is the one in use, else the one
- * chosen last.
+ * The Window and Roof buttons (#94, #112, #131, the owner's choice): each places its objects in modes
+ * chosen in the bar above the tools (`placeModes.ts`): a window in a wall or in a roof; a roof, or an
+ * opening in one drawn by two corners. Lit in any of its modes, it takes up the one used last.
  */
-const WINDOW_CHOICES: { id: string; icon: LucideIcon; tool?: Tool }[] = [
-  { id: 'arch.window', icon: Grid2x2 },
-  { id: 'arch.roofwindow', icon: RoofWindow },
-  { id: 'arch.roof', icon: House },
-  { id: 'roofopening', icon: RoofOpening, tool: 'roofopening' },
-]
-type WindowChoice = (typeof WINDOW_CHOICES)[number]
-let windowChosen = WINDOW_CHOICES[0].id
-const choiceCommand = (choice: WindowChoice) => (choice.tool ? `tool.${choice.tool}` : `place.${choice.id}`)
-/** Its name, without what a tool's title explains after a colon. */
-const choiceName = (choice: WindowChoice) => (choice.tool ? t(ICONS[choice.tool as ButtonTool][0]).split(/\s*:\s*/)[0] : t(registry.parametric.get(choice.id)?.label ?? choice.id))
-const pickChoice = (choice: WindowChoice) => {
-  windowChosen = choice.id
-  if (choice.tool) setTool(choice.tool)
-  else setTool('place', { type: 'parametric', kind: choice.id })
-}
-
-function WindowGroup() {
+function ModesButton({ button, icon: Icon, title }: { button: ModeButton; icon: LucideIcon; title: string }) {
   useExtensions((s) => s.version)
-  const { open, setOpen, ref: group } = useMenu<HTMLDivElement>()
-  const active = useStore((s) => (s.tool === 'roofopening' ? 'roofopening' : s.tool === 'place' && s.placing?.type === 'parametric' ? s.placing.kind : null))
-  const choices = WINDOW_CHOICES.filter((choice) => choice.tool || registry.parametric.has(choice.id))
-  if (choices.length === 0) return null
-  const shown = choices.find((choice) => choice.id === active) ?? choices.find((choice) => choice.id === windowChosen) ?? choices[0]
-  const Icon = shown.icon
-  const more = t('Window, roof window, roof, roof opening')
+  const active = useStore((s) => buttonOfMode(placeModeOf(s.tool, s.placing)) === button)
+  const modes = (PLACE_MODES[button] as PlaceMode[]).filter((mode) => mode.tool || registry.parametric.has(mode.id))
+  if (modes.length === 0) return null
+  const first = modes[0]
   return (
-    <div className="tool-group" ref={group}>
-      <CommandButton command={choiceCommand(shown)} title={choiceName(shown)} active={active === shown.id} onClick={() => pickChoice(shown)}>
-        <Icon size={18} />
-      </CommandButton>
-      <button className={`tool-more${open ? ' open' : ''}`} title={more} aria-label={more} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <ChevronUp size={12} />
-      </button>
-      {open && (
-        <div className="menu-list tool-menu" role="menu">
-          {choices.map((choice) => (
-            <WindowChoiceItem
-              key={choice.id}
-              choice={choice}
-              current={choice.id === active}
-              onPick={() => {
-                setOpen(false)
-                pickChoice(choice)
-              }}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function WindowChoiceItem({ choice, current, onPick }: { choice: WindowChoice; current: boolean; onPick: () => void }) {
-  const shortcut = useShortcutLabel(choiceCommand(choice))
-  const Icon = choice.icon
-  return (
-    <button role="menuitem" className={current ? 'current' : undefined} aria-current={current || undefined} onClick={onPick}>
-      <Icon size={15} />
-      <span className="menu-title">{choiceName(choice)}</span>
-      <kbd>{shortcut}</kbd>
-    </button>
+    <CommandButton command={first.tool ? `tool.${first.tool}` : `place.${first.id}`} title={t(title)} active={active} onClick={() => pickButton(button)}>
+      <Icon size={18} />
+    </CommandButton>
   )
 }
 
@@ -485,9 +433,9 @@ function Toolbar() {
       case 'door':
         return <PlaceButton key={key} kind="arch.door" icon={DoorOpen} />
       case 'window':
-        return <WindowGroup key={key} />
-      case 'wallopening':
-        return <PlaceButton key={key} kind="arch.wallopening" icon={WallOpening} />
+        return <ModesButton key={key} button="window" icon={Grid2x2} title="Window" />
+      case 'roof':
+        return <ModesButton key={key} button="roof" icon={House} title="Roof" />
       case 'library':
         return (
           <CommandButton key={key} command="warehouse.components" title={t('Object library: stairs, furniture and every other object')} onClick={() => executeById('warehouse.components')}>

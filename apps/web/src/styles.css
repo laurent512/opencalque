@@ -5045,12 +5045,27 @@ button.feedback-thumb:focus-visible {
   bottom: calc(var(--toolbar-height, 44px) + 28px);
   left: 50%;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  /* Two rows, from the bottom: the tool's settings, and over them, while a shape is drawn, what is
+     measured from the point clicked (#131): that one coming does not move the settings. */
+  flex-direction: column;
+  align-items: center;
   gap: 8px;
   width: max-content;
   max-width: 100%;
   transform: translateX(-50%);
+}
+
+.quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+/* A row with nothing shown (a tool whose only fields are measured, before its first click) takes no room. */
+.quick-row:not(:has(> .quick-group:not(:empty):not([hidden]))) {
+  display: none;
 }
 
 .quick-group {
@@ -5060,10 +5075,40 @@ button.feedback-thumb:focus-visible {
   justify-content: center;
   gap: 4px;
   max-width: 100%;
+  /* As high as a row of fields (28px) whatever it holds, the choice of modes too: changing the mode does not lower the bar (#131). */
+  min-height: 38px;
   padding: 5px;
   border-radius: 10px;
   background: var(--bg);
   box-shadow: 0 2px 14px rgb(0 0 0 / 15%), 0 0 0 1px var(--ring);
+}
+
+/* A group with nothing in it is not drawn. */
+.quick-group:empty {
+  display: none;
+}
+
+/* The fields of another mode of the tool, unseen and out of reach, keeping their place: the bar keeps
+   the width of the widest mode and the choice of modes stays where it is (#131, the owner's choice). */
+.quick-group.reserved {
+  visibility: hidden;
+}
+
+/* What comes into the bar (the length and angle of a side at the first click) fades in (#131). */
+.quickbar .quick-group > * {
+  animation: quick-in 180ms ease-out;
+}
+
+@keyframes quick-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quickbar .quick-group > * {
+    animation: none;
+  }
 }
 
 .quick-field {

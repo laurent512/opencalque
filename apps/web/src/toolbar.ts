@@ -10,6 +10,7 @@ import {
   DoorOpen,
   Grid2x2,
   Hand,
+  House,
   LibraryBig,
   MessageSquare,
   Minus,
@@ -38,7 +39,7 @@ import {
   Undo2,
   type LucideIcon,
 } from 'lucide-react'
-import { AngleDimension, Arc, Breakthrough, Column, FloorOpening, Slab, ConstructionLine, GridLine, Lintel, Offset, RadiusDimension, Railing, RoofOpening, WallOpening } from './icons'
+import { AngleDimension, Arc, Breakthrough, Chase, Column, FloorOpening, Slab, ConstructionLine, GridLine, Lintel, Offset, RadiusDimension, Railing, RoofOpening } from './icons'
 import { msg } from './i18n'
 import { CUT_TOOLS, MEASURE_TOOLS, ROOM_TOOLS, SHAPE_TOOLS, TEXT_TOOLS, TRANSFORM_TOOLS, type Tool } from './tools'
 
@@ -67,7 +68,8 @@ export const ICONS: Record<Exclude<Tool, 'calibrate' | 'place'>, [title: string,
   column: [msg('Column: put down where you click, of the material walls are drawn of'), Column],
   slab: [msg('Slab: a floor drawn by its corners, or under a room double-clicked, as thick as set and at any height'), Slab],
   hole: [msg('Opening in the floor: a hole in the floor of this level, for a stairwell or a double-height space; drawn by its corners, or a room double-clicked to open all its floor'), FloorOpening],
-  breakthrough: [msg('Opening: through a wall, a ceiling or a floor, or a slot in one, numbered, its type set in Properties'), Breakthrough],
+  breakthrough: [msg('Opening: through a wall, a ceiling, a floor or a foundation, numbered, its type set in Properties'), Breakthrough],
+  slot: [msg('Slot: cut into a wall or a slab without going through, a channel or a pit too, numbered, its type set in Properties'), Chase],
   roofopening: [msg('Roof opening: drawn by two corners where a storey above goes up through a lower roof'), RoofOpening],
   dimension: [msg('Dimension: annotate a distance on the drawing'), RulerDimensionLine],
   radial: [msg('Radius dimension: click an arc, a circle or a curved wall, then where its words go'), RadiusDimension],
@@ -107,7 +109,7 @@ export type ButtonTool = keyof typeof ICONS
 export const OTHERS = {
   door: { title: msg('Door'), icon: DoorOpen },
   window: { title: msg('Window'), icon: Grid2x2 },
-  wallopening: { title: msg('Wall opening'), icon: WallOpening },
+  roof: { title: msg('Roof'), icon: House },
   library: { title: msg('Object library: stairs, furniture and every other object'), icon: LibraryBig },
   arrange: { title: msg('Arrange: stacking order, align, space evenly'), icon: BringToFront },
   undo: { title: msg('Undo and redo'), icon: Undo2 },
@@ -127,11 +129,11 @@ export const TOOLBAR_DEFAULT: ToolbarLayout = [
   ['hand'],
   SEPARATOR,
   [...SHAPE_TOOLS],
-  ['wall', 'lintel', 'railing', 'column', 'slab', 'hole', 'breakthrough'],
+  ['wall', 'lintel', 'railing', 'column', 'slab', 'breakthrough', 'slot'],
   [...ROOM_TOOLS],
   ['door'],
   ['window'],
-  ['wallopening'],
+  ['roof'],
   ['library'],
   SEPARATOR,
   [...CUT_TOOLS],
@@ -181,10 +183,21 @@ export function tidyToolbar(stored: unknown, editing = false): ToolbarLayout {
   return layout.filter((entry, i) => entry !== SEPARATOR || (i > 0 && layout[i - 1] !== SEPARATOR && layout.slice(i + 1).some((next) => next !== SEPARATOR)))
 }
 
+/**
+ * A tool that is a mode of another, chosen in the bar above the tools as the way dimensions are
+ * drawn is (#131): an opening in the floor (Trémie) is a slab cut out, drawn as one is. Its
+ * button is that of the other, lit while it is in use, and it is chosen again with it.
+ */
+export const MODE_OF: Partial<Record<Tool, ButtonTool>> = { hole: 'slab' }
+/** The button a tool is used from: its own, or that of the tool it is a mode of. */
+export const buttonOf = (tool: string): string => MODE_OF[tool as Tool] ?? tool
+/** What a tool's button chooses: the mode of it used last, else the tool itself. */
+export const modeFor = (id: ButtonTool, recent: readonly string[]): Tool => (recent.find((tool) => tool === id || MODE_OF[tool as Tool] === id) as Tool | undefined) ?? id
+
 /** The tool a button of several shows: the one in use, else the one of them used last, else its first. */
 export function shownTool(tools: ButtonTool[], active: string, recent: readonly string[]): ButtonTool {
-  if (tools.includes(active as ButtonTool)) return active as ButtonTool
-  return (recent.find((tool) => tools.includes(tool as ButtonTool)) as ButtonTool | undefined) ?? tools[0]
+  if (tools.includes(buttonOf(active) as ButtonTool)) return buttonOf(active) as ButtonTool
+  return (recent.map(buttonOf).find((tool) => tools.includes(tool as ButtonTool)) as ButtonTool | undefined) ?? tools[0]
 }
 
 /** What is dragged while the toolbar is set up: an entry of it, one tool of a list, or an item not in it yet (a separator, which can be put in any number of times, among them). */

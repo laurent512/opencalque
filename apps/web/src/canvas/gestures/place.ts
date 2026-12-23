@@ -71,7 +71,7 @@ function heldBy(doc: Document, placing: Placing, node: NodeInput, ops: Op[], rot
 export function byCorners(): boolean {
   const { tool, placing } = get()
   if (tool === 'roofopening') return true
-  const kind = tool === 'breakthrough' && placing?.type === 'parametric' ? registry.parametric.get(placing.kind) : undefined
+  const kind = (tool === 'breakthrough' || tool === 'slot') && placing?.type === 'parametric' ? registry.parametric.get(placing.kind) : undefined
   return !!kind && !kind.opening && !kind.mount
 }
 

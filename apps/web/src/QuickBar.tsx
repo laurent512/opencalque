@@ -8,11 +8,14 @@ import { ColorChoice, colorState } from './ColorChoice'
 import { FillChoice } from './FillChoice'
 import { msg, t } from './i18n'
 import { setPrefs, usePrefs } from './prefs'
-import { useStore } from './store'
+import { keepToolPlacing, placesObject, setTool, useStore } from './store'
+import { ICONS, type ButtonTool } from './toolbar'
+import { buttonOfMode, PLACE_MODES, pickMode, placeModeOf, type PlaceMode } from './placeModes'
 import { registry } from './extensions'
 import { type Tool } from './tools'
 import { WallToolMaterial } from './panels/properties/walls'
 import { WallToolPresets } from './panels/properties/presets'
+import { chooseOpeningMode, openingModeOf } from './panels/properties/breakthrough'
 import { DashPicker, JustifyPicker, OneOf, scrub, YesNo } from './ui'
 import { formatNumber, parseLength, parseNumber, unit, unitSuffix } from './units'
 import { Select } from './Select'
@@ -229,14 +232,18 @@ function SlabSize({ which, label, title, least, implied }: { which: 'slabThickne
 /**
  * A size of the wall opening about to be placed, in the bar above the tools: its width, its
  * height or how high above the floor it starts. Set on what the tool places (`placing.props`),
- * so the next opening placed is alike, and the click that places it uses the value typed.
+ * so the next opening placed is alike, and the click that places it uses the value typed; kept
+ * by the Opening tool for the next time it is chosen.
  */
 function PlacingLength({ field, label, least }: { field: 'width' | 'height' | 'sillHeight'; label: string; least?: number }) {
   const placing = useStore((s) => s.placing)
   const kind = placing?.type === 'parametric' ? registry.parametric.get(placing.kind) : undefined
   const props = kind && placing?.type === 'parametric' ? registry.resolveProps(kind, placing.props ?? {}) : {}
   const value = kind ? Number(props[field]) || 0 : 0
-  const set = (mm: number) => useStore.setState((s) => (s.placing?.type === 'parametric' ? { placing: { ...s.placing, props: { ...s.placing.props, [field]: mm } } } : {}))
+  const set = (mm: number) => {
+    const now = useStore.getState().placing
+    if (now?.type === 'parametric') keepToolPlacing({ ...now, props: { ...now.props, [field]: mm } })
+  }
   if (!kind) return null
   return (
     <label className="quick-field locked">
@@ -264,7 +271,10 @@ function PlacingLength({ field, label, least }: { field: 'width' | 'height' | 's
  */
 export function QuickBar() {
   const tool = useStore((s) => s.tool)
-  const placingKind = useStore((s) => (s.tool === 'place' && s.placing?.type === 'parametric' ? s.placing.kind : null))
+  const placingKind = useStore((s) => (placesObject(s.tool) && s.placing?.type === 'parametric' ? s.placing.kind : null))
+  const openingMode = useStore((s) => (s.tool === 'breakthrough' || s.tool === 'slot' ? openingModeOf(s.placing) : null))
+  const placeMode = useStore((s) => placeModeOf(s.tool, s.placing))
+  const modeButton = buttonOfMode(placeMode)
   const color = useStore((s) => s.drawColor)
   const width = useStore((s) => s.drawWidth)
   const dash = useStore((s) => s.drawDash)
@@ -292,186 +302,258 @@ export function QuickBar() {
   const sizes = bending ? bend : tool === 'divider' && dividerShape === 'curved' ? span : SIZES[tool]
   // A wall opening about to be placed has its sizes in the bar: width, height, underside height.
   const opening = placingKind === 'arch.wallopening'
-  if (!sizes && !opening) return null
+  // The choice of modes of a tool that has some, first in the bar, in a group of its own (#131), its
+  // widest mode first and the one it starts in (the owner's choice). The bar always takes the width
+  // of that mode, centred so, and the choice stays where it is
+  // whatever the mode: the fields of a mode that has them (Slab's thickness and material, an opening's
+  // sizes in a wall) keep their place, unseen, in the modes that have none (`reserved`, the owner's choice).
+  const hasModes = !!openingMode || tool === 'slab' || tool === 'hole' || tool === 'dimension' || tool === 'curve' || tool === 'divider' || !!modeButton
+  const modes = (
+    <>
+      {openingMode && (
+        <OneOf
+          label={t(tool === 'slot' ? 'Slot' : 'Opening')}
+          value={openingMode}
+          onChange={chooseOpeningMode}
+          options={
+            // The mode with the most fields first, and the one the tool starts in: the bar is as wide as it from the start (#131).
+            tool === 'slot'
+              ? [
+                  { value: 'wall', word: t('Wall'), title: t('Into the face of a wall, clicked beside it') },
+                  { value: 'slab', word: t('Slab'), title: t('Into a ceiling or a floor, drawn by two corners: a slot, a channel or a pit') },
+                ]
+              : [
+                  { value: 'wall', word: t('Wall'), title: t('Through a wall, clicked in it as a window is') },
+                  { value: 'slab', word: t('Slab'), title: t('Through a ceiling, a floor or a foundation, drawn by two corners') },
+                ]
+          }
+        />
+      )}
+      {(tool === 'slab' || tool === 'hole') && (
+        <OneOf
+          label={t('Slab')}
+          value={tool}
+          onChange={(mode) => setTool(mode)}
+          options={[
+            { value: 'slab', word: t('Slab'), title: t(ICONS.slab[0]) },
+            { value: 'hole', word: t('Opening in the floor'), title: t(ICONS.hole[0]) },
+          ]}
+        />
+      )}
+      {tool === 'dimension' && (
+        <OneOf
+          label={t('Dimensions')}
+          value={dimensionMode}
+          onChange={(mode) => setPrefs({ dimensionMode: mode })}
+          options={[
+            { value: 'single', word: t('Single'), title: t('One dimension at a time: two points, then where its line goes') },
+            { value: 'line', word: t('In line'), title: t('Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc') },
+            { value: 'corners', word: t('Chain'), title: t('Each dimension starts where the last one ended: its end, then where its line goes, until you click the last point again or press Esc') },
+          ]}
+        />
+      )}
+      {tool === 'curve' && (
+        <OneOf
+          label={t('Curved line')}
+          value={curveKind}
+          onChange={(kind) => setPrefs({ curveKind: kind })}
+          options={[
+            { value: 'through', word: <Spline size={16} aria-hidden />, title: t('A curve through the points you click') },
+            { value: 'pulled', word: <Waypoints size={16} aria-hidden />, title: t('A spline: a curve the points you click pull, as in CAD programs') },
+          ]}
+        />
+      )}
+      {tool === 'divider' && (
+        <OneOf
+          label={t('Room divider')}
+          value={dividerShape}
+          onChange={(shape) => setPrefs({ dividerShape: shape })}
+          options={[
+            // As the Line and Curved line tools are drawn; what each does is in its tip.
+            { value: 'straight', word: <Minus size={16} aria-hidden />, title: t('Straight dividers, each starting where the last one ended, until you click the last point again or press Esc') },
+            { value: 'curved', word: <Spline size={16} aria-hidden />, title: t('One divider curving through the points you click, until you click the last point again or press Esc') },
+          ]}
+        />
+      )}
+      {modeButton && (
+        <OneOf
+          label={t(modeButton === 'window' ? 'Window' : 'Roof')}
+          value={placeMode ?? ''}
+          onChange={pickMode}
+          options={(PLACE_MODES[modeButton] as PlaceMode[])
+            .filter((mode) => mode.tool || registry.parametric.has(mode.id))
+            .map((mode) => ({ value: mode.id, word: t(mode.word), title: mode.tool ? t(ICONS[mode.tool as ButtonTool][0]) : t(registry.parametric.get(mode.id)?.label ?? mode.id) }))}
+        />
+      )}
+    </>
+  )
+  const slabs = tool === 'slab' || tool === 'hole'
+  if (!sizes && !opening && !hasModes) return null
   // A length or an angle means nothing before there is a point to measure it from. A
   // width and a height do: typed first, they make a box that one click places. So does the
   // distance of an offset, which a click then places a copy at, the radius of a circle, which a
   // click places by its centre, and that of a fillet, which stays for the corners made next.
-  const measurable = sizes === box || started || tool === 'offset' || tool === 'circle' || tool === 'fillet'
+  const upfront = sizes === box || tool === 'offset' || tool === 'circle' || tool === 'fillet'
+  // What is measured from a point clicked (the length and angle of the side being drawn, an arc's
+  // radius) comes on a row of its own over the tool's settings, only while it is drawn: the row of
+  // settings, what was there when the tool was chosen, does not change at the first click (#131, the
+  // owner's choice). What can be typed before any click (a box's sizes, a distance, a radius) is a setting.
+  const live = !upfront && started && !!sizes && sizes.length > 0
   return (
     <div className="quickbar">
-      <div className="quick-group">
-        {opening && (
-          <>
+      {live && (
+        <div className="quick-row">
+          <div className="quick-group">
+            {sizes.map((size) => (
+              <SizeField key={size.which} {...size} label={t(size.label)} />
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="quick-row">
+        {hasModes && <div className="quick-group">{modes}</div>}
+        {(opening || tool === 'breakthrough') && (
+          <div className={opening ? 'quick-group' : 'quick-group reserved'} aria-hidden={!opening || undefined}>
             <PlacingLength field="width" label={t('Width')} least={1} />
             <PlacingLength field="height" label={t('Height')} least={1} />
             <PlacingLength field="sillHeight" label={t('Underside height')} least={0} />
-          </>
+          </div>
         )}
-        {measurable && sizes && tool !== 'fillet' && sizes.map((size) => <SizeField key={size.which} {...size} label={t(size.label)} />)}
-        {tool === 'fillet' && <FilletRadius />}
-        {tool === 'dimension' && (
-          <OneOf
-            label={t('Dimensions')}
-            value={dimensionMode}
-            onChange={(mode) => setPrefs({ dimensionMode: mode })}
-            options={[
-              { value: 'single', word: t('Single'), title: t('One dimension at a time: two points, then where its line goes') },
-              { value: 'line', word: t('In line'), title: t('Each dimension starts where the last one ended, on the line of the first: a click for each point, until you click the last point again or press Esc') },
-              { value: 'corners', word: t('Chain'), title: t('Each dimension starts where the last one ended: its end, then where its line goes, until you click the last point again or press Esc') },
-            ]}
-          />
-        )}
-        {tool === 'curve' && (
-          <OneOf
-            label={t('Curved line')}
-            value={curveKind}
-            onChange={(kind) => setPrefs({ curveKind: kind })}
-            options={[
-              { value: 'through', word: <Spline size={16} aria-hidden />, title: t('A curve through the points you click') },
-              { value: 'pulled', word: <Waypoints size={16} aria-hidden />, title: t('A spline: a curve the points you click pull, as in CAD programs') },
-            ]}
-          />
-        )}
-        {tool === 'divider' && (
-          <OneOf
-            label={t('Room divider')}
-            value={dividerShape}
-            onChange={(shape) => setPrefs({ dividerShape: shape })}
-            options={[
-              // As the Line and Curved line tools are drawn; what each does is in its tip.
-              { value: 'straight', word: <Minus size={16} aria-hidden />, title: t('Straight dividers, each starting where the last one ended, until you click the last point again or press Esc') },
-              { value: 'curved', word: <Spline size={16} aria-hidden />, title: t('One divider curving through the points you click, until you click the last point again or press Esc') },
-            ]}
-          />
-        )}
-        {WALL_LIKE.includes(tool) && (
-          <label className="quick-field locked">
-            <span>{t('Thickness')}</span>
-            <input
-              inputMode="decimal"
-              defaultValue={formatNumber(tool === 'railing' ? railingThickness : wallThickness)}
-              key={tool === 'railing' ? railingThickness : wallThickness}
-              title={t('Hold Alt and drag sideways to change the value')}
-              {...scrub(
-                () => (tool === 'railing' ? railingThickness : wallThickness),
-                (mm) => useStore.setState(tool === 'railing' ? { railingThickness: mm } : { wallThickness: mm }),
-                10,
-                10,
-              )}
-              onBlur={(e) => {
-                const mm = parseLength(e.target.value)
-                if (mm !== null && mm > 0) useStore.setState(tool === 'railing' ? { railingThickness: mm } : { wallThickness: mm })
-              }}
-              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        <div className="quick-group">
+          {upfront && sizes && tool !== 'fillet' && sizes.map((size) => <SizeField key={size.which} {...size} label={t(size.label)} />)}
+          {tool === 'fillet' && <FilletRadius />}
+          {WALL_LIKE.includes(tool) && (
+            <label className="quick-field locked">
+              <span>{t('Thickness')}</span>
+              <input
+                inputMode="decimal"
+                defaultValue={formatNumber(tool === 'railing' ? railingThickness : wallThickness)}
+                key={tool === 'railing' ? railingThickness : wallThickness}
+                title={t('Hold Alt and drag sideways to change the value')}
+                {...scrub(
+                  () => (tool === 'railing' ? railingThickness : wallThickness),
+                  (mm) => useStore.setState(tool === 'railing' ? { railingThickness: mm } : { wallThickness: mm }),
+                  10,
+                  10,
+                )}
+                onBlur={(e) => {
+                  const mm = parseLength(e.target.value)
+                  if (mm !== null && mm > 0) useStore.setState(tool === 'railing' ? { railingThickness: mm } : { wallThickness: mm })
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              />
+              <em>{unitSuffix()}</em>
+            </label>
+          )}
+          {tool === 'railing' && (
+            <Select
+              className="quick-select"
+              aria-label={t('Railing style')}
+              title={t('Railing style')}
+              value={railingStyle}
+              onChange={(value) => useStore.setState({ railingStyle: value === 'glass' ? 'glass' : value === 'posts' ? 'posts' : 'solid' })}
+              options={[
+                { value: 'solid', label: t('Solid panel') },
+                { value: 'glass', label: t('Glass panel') },
+                { value: 'posts', label: t('Posts') },
+              ]}
             />
-            <em>{unitSuffix()}</em>
-          </label>
-        )}
-        {tool === 'railing' && (
-          <Select
-            className="quick-select"
-            aria-label={t('Railing style')}
-            title={t('Railing style')}
-            value={railingStyle}
-            onChange={(value) => useStore.setState({ railingStyle: value === 'glass' ? 'glass' : value === 'posts' ? 'posts' : 'solid' })}
-            options={[
-              { value: 'solid', label: t('Solid panel') },
-              { value: 'glass', label: t('Glass panel') },
-              { value: 'posts', label: t('Posts') },
-            ]}
-          />
-        )}
-        {tool === 'railing' && (
-          <label className="quick-field locked">
-            <span>{t('Height')}</span>
-            <input
-              inputMode="decimal"
-              defaultValue={formatNumber(railingHeight)}
-              key={railingHeight}
-              title={t('Hold Alt and drag sideways to change the value')}
-              {...scrub(() => railingHeight, (mm) => useStore.setState({ railingHeight: mm }), 10, 10)}
-              onBlur={(e) => {
-                const mm = parseLength(e.target.value)
-                if (mm !== null && mm > 0) useStore.setState({ railingHeight: mm })
-              }}
-              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          )}
+          {tool === 'railing' && (
+            <label className="quick-field locked">
+              <span>{t('Height')}</span>
+              <input
+                inputMode="decimal"
+                defaultValue={formatNumber(railingHeight)}
+                key={railingHeight}
+                title={t('Hold Alt and drag sideways to change the value')}
+                {...scrub(() => railingHeight, (mm) => useStore.setState({ railingHeight: mm }), 10, 10)}
+                onBlur={(e) => {
+                  const mm = parseLength(e.target.value)
+                  if (mm !== null && mm > 0) useStore.setState({ railingHeight: mm })
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              />
+              <em>{unitSuffix()}</em>
+            </label>
+          )}
+          {WALL_LIKE.includes(tool) && (
+            <JustifyPicker
+              value={wallJustify}
+              names={{ left: t(JUSTIFY.left), center: t(JUSTIFY.center), right: t(JUSTIFY.right) }}
+              label={t('Where the points you click lie on the wall')}
+              onPick={(value) => useStore.setState({ wallJustify: value })}
             />
-            <em>{unitSuffix()}</em>
-          </label>
-        )}
-        {tool === 'slab' && <SlabSize which="slabThickness" label={t('Thickness')} least={1} implied={tiedSlab} title={t('Left empty, as thick as the slab of the level')} />}
-        {tool === 'slab' && <SlabSize which="slabHeight" label={t('Z')} title={t('How high the top of the next slabs is over the floor; 0 lays them under it')} />}
-        {WALL_LIKE.includes(tool) && (
-          <JustifyPicker
-            value={wallJustify}
-            names={{ left: t(JUSTIFY.left), center: t(JUSTIFY.center), right: t(JUSTIFY.right) }}
-            label={t('Where the points you click lie on the wall')}
-            onPick={(value) => useStore.setState({ wallJustify: value })}
-          />
-        )}
-        {tool === 'paper' && (
-          <label className="quick-field locked" title={t('The drawing scale of the sheet. It sets how much of the drawing a standard format covers.')}>
-            <span>{t('Scale')}</span>
-            <input
-              inputMode="decimal"
-              defaultValue={`1:${paperScale}`}
-              key={paperScale}
-              onBlur={(e) => {
-                const scale = parseNumber(e.target.value.replace(/^\s*1\s*[:/]/, ''))
-                if (scale > 0) useStore.setState({ paperScale: scale })
-                else e.target.value = `1:${paperScale}`
+          )}
+          {tool === 'paper' && (
+            <label className="quick-field locked" title={t('The drawing scale of the sheet. It sets how much of the drawing a standard format covers.')}>
+              <span>{t('Scale')}</span>
+              <input
+                inputMode="decimal"
+                defaultValue={`1:${paperScale}`}
+                key={paperScale}
+                onBlur={(e) => {
+                  const scale = parseNumber(e.target.value.replace(/^\s*1\s*[:/]/, ''))
+                  if (scale > 0) useStore.setState({ paperScale: scale })
+                  else e.target.value = `1:${paperScale}`
+                  drawing.refresh?.()
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              />
+            </label>
+          )}
+          {tool === 'paper' && (
+            <Select
+              className="quick-select"
+              aria-label={t('Sheet sizes')}
+              title={t('The standard sheets a paper is drawn to: ISO (A4, A3…), or the ARCH and ANSI sizes used in the United States. Any of them can be given to a paper in its properties.')}
+              value={paperSeries}
+              onChange={(series) => {
+                setPrefs({ paperSeries: series as PaperSeries })
                 drawing.refresh?.()
               }}
-              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              options={PAPER_SERIES.map((series) => ({ value: series, label: series }))}
             />
-          </label>
+          )}
+        </div>
+        {slabs && (
+          <div className={tool === 'slab' ? 'quick-group' : 'quick-group reserved'} aria-hidden={tool !== 'slab' || undefined}>
+            <SlabSize which="slabThickness" label={t('Thickness')} least={1} implied={tiedSlab} title={t('Left empty, as thick as the slab of the level')} />
+            <SlabSize which="slabHeight" label={t('Z')} title={t('How high the top of the next slabs is over the floor; 0 lays them under it')} />
+          </div>
         )}
-        {tool === 'paper' && (
-          <Select
-            className="quick-select"
-            aria-label={t('Sheet sizes')}
-            title={t('The standard sheets a paper is drawn to: ISO (A4, A3…), or the ARCH and ANSI sizes used in the United States. Any of them can be given to a paper in its properties.')}
-            value={paperSeries}
-            onChange={(series) => {
-              setPrefs({ paperSeries: series as PaperSeries })
-              drawing.refresh?.()
-            }}
-            options={PAPER_SERIES.map((series) => ({ value: series, label: series }))}
-          />
-        )}
-      </div>
-      <div className="quick-group" hidden={!INKED.includes(tool) && !FILLED.includes(tool) && tool !== 'slab'}>
-        {/* With no colour of their own, lines take the layer's: the swatch shows it, marked as the layer's. A fill area has no lines of its own. */}
-        {INKED.includes(tool) && <DrawStroke color={color} width={width} dash={dash} layerInk={layerInk} doc={doc} />}
-        {WALL_LIKE.includes(tool) && (
-          <span className="quick-field locked">
-            <span>{t('Material')}</span>
-            <WallToolMaterial of={tool === 'railing' ? 'railingMaterial' : 'wallMaterial'} />
-          </span>
-        )}
-        {/* The saved settings are the wall tool's: its thickness, material and layer, which a railing does not take. */}
-        {tool === 'wall' && <WallToolPresets compact />}
-        {tool === 'slab' && (
-          <span className="quick-field locked">
-            <span>{t('Material')}</span>
-            <WallToolMaterial of="slabMaterial" />
-          </span>
-        )}
-        {FILLED.includes(tool) && (
-          <FillChoice
-            compact
-            caption={t('Fill')}
-            title={t('Fill of the next closed shapes')}
-            fill={fill ?? undefined}
-            // The Fill area tool hatches with lines when nothing is chosen, and says so.
-            pattern={pattern ?? (tool === 'fill' && !fill ? AREA_HATCH : undefined)}
-            fallback="none"
-            unset={msg('none')}
-            layer={{ color: layerInk, several: false, byDefault: false }}
-            commit={(change) => useStore.setState({ ...('fill' in change ? { drawFill: change.fill ?? null } : {}), ...('pattern' in change ? { drawPattern: change.pattern ?? null } : {}) })}
-          />
-        )}
+        <div className={tool === 'hole' ? 'quick-group reserved' : 'quick-group'} aria-hidden={tool === 'hole' || undefined} hidden={!INKED.includes(tool) && !FILLED.includes(tool) && !slabs}>
+          {/* With no colour of their own, lines take the layer's: the swatch shows it, marked as the layer's. A fill area has no lines of its own. */}
+          {INKED.includes(tool) && <DrawStroke color={color} width={width} dash={dash} layerInk={layerInk} doc={doc} />}
+          {WALL_LIKE.includes(tool) && (
+            <span className="quick-field locked">
+              <span>{t('Material')}</span>
+              <WallToolMaterial of={tool === 'railing' ? 'railingMaterial' : 'wallMaterial'} />
+            </span>
+          )}
+          {/* The saved settings are the wall tool's: its thickness, material and layer, which a railing does not take. */}
+          {tool === 'wall' && <WallToolPresets compact />}
+          {slabs && (
+            <span className="quick-field locked">
+              <span>{t('Material')}</span>
+              <WallToolMaterial of="slabMaterial" />
+            </span>
+          )}
+          {FILLED.includes(tool) && (
+            <FillChoice
+              compact
+              caption={t('Fill')}
+              title={t('Fill of the next closed shapes')}
+              fill={fill ?? undefined}
+              // The Fill area tool hatches with lines when nothing is chosen, and says so.
+              pattern={pattern ?? (tool === 'fill' && !fill ? AREA_HATCH : undefined)}
+              fallback="none"
+              unset={msg('none')}
+              layer={{ color: layerInk, several: false, byDefault: false }}
+              commit={(change) => useStore.setState({ ...('fill' in change ? { drawFill: change.fill ?? null } : {}), ...('pattern' in change ? { drawPattern: change.pattern ?? null } : {}) })}
+            />
+          )}
+        </div>
       </div>
     </div>
   )

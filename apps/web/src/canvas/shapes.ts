@@ -231,6 +231,7 @@ export function shape(tool: Tool, id: string, a: Vec2, b: Vec2, offset = 0): Nod
       return { id, parent: scope, ...layerHere(), type: 'parametric', kind: 'arch.lintel', props: { length: Math.max(1, round(dist(a, b))) }, x: a.x, y: a.y, rotation: round(((angle % 360) + 360) % 360) } as NodeInput
     }
     case 'breakthrough':
+    case 'slot':
     case 'roofopening': {
       // An opening or a slot in a ceiling or a floor, or a roof opening, filling the rectangle between the two corners, numbered after the others.
       const placing = get().placing

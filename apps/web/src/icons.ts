@@ -62,11 +62,10 @@ export const Breakthrough = createLucideIcon('breakthrough', [
   ['path', { d: 'M4 4l16 16M20 4 4 20', key: 'cross' }],
 ])
 
-/** A wall opening: a wall seen from in front with a crossed opening cut through its middle. */
-export const WallOpening = createLucideIcon('wall-opening', [
-  ['path', { d: 'M2 5h20v14H2z', key: 'wall' }],
-  ['path', { d: 'M7 9h10v6H7z', key: 'opening' }],
-  ['path', { d: 'M7 9l10 6M17 9l-10 6', key: 'cross' }],
+/** A slot (Saignée): a wall seen in section, a groove cut into its face without going through. */
+export const Chase = createLucideIcon('chase', [
+  ['path', { d: 'M3 5h18v14H3z', key: 'wall' }],
+  ['path', { d: 'M10 5v7h4V5', key: 'groove' }],
 ])
 
 /** A roof window: a roof, a window lying in its right slope. */
