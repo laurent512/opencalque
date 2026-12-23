@@ -331,10 +331,11 @@ export function QuickBar() {
             aria-label={t('Railing style')}
             title={t('Railing style')}
             value={railingStyle}
-            onChange={(value) => useStore.setState({ railingStyle: value === 'glass' ? 'glass' : 'solid' })}
+            onChange={(value) => useStore.setState({ railingStyle: value === 'glass' ? 'glass' : value === 'posts' ? 'posts' : 'solid' })}
             options={[
               { value: 'solid', label: t('Solid panel') },
               { value: 'glass', label: t('Glass panel') },
+              { value: 'posts', label: t('Posts') },
             ]}
           />
         )}

@@ -2001,6 +2001,7 @@ export const ko: Record<string, string> = {
   "Railing tool": "난간 도구",
   "Railing style": "난간 형식",
   "Solid panel": "통판",
+  "Posts": "세로살",
   "Glass panel": "유리판",
   "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "각 모서리를 클릭하세요. 두 번 클릭하면 난간이 닫히고 Esc로 끝납니다. 정확한 길이는 숫자로 입력하세요.",
   "Material of the next railings": "다음 난간의 재료",

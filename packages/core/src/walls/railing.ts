@@ -4,10 +4,12 @@ import { courseOf, cross, middleAcross, railingStyle, wallSides, type Wall } fro
 import { wallEndsOf } from './joints'
 
 /*
- * Railings of glass: how one is made in all the views that draw it. It is a wall marked `railing`
- * and `railingStyle: 'glass'` (`railingStyle` in `course.ts`): its line, thickness and height are
- * a railing's, and what stands on that line is a glass panel between metal posts, with a handrail
- * on top. The plan, an elevation and 3D each build from the sizes here, so that they agree.
+ * Railings of glass and of posts: how each is made in all the views that draw it. It is a wall
+ * marked `railing` and `railingStyle` (`railingStyle` in `course.ts`): its line, thickness and
+ * height are a railing's, and what stands on that line is a glass panel between metal posts with
+ * a handrail on top (`'glass'`), or a handrail over a lower rail on posts, with upright bars
+ * between them (`'posts'`). The plan, an elevation and 3D each build from the sizes here, so that
+ * they agree.
  */
 
 /** The tint a railing of glass is drawn in, on the plan and in an elevation, as thin as glass is seen: what is behind it shows through. */
@@ -27,6 +29,16 @@ export const RAILING_POST_GAP = 1000
 export const MOST_RAILING_POSTS = 64
 /** How far the glass stops above the floor and below the handrail, in mm. */
 export const RAILING_GLASS_GAP = 100
+
+/** How thick an upright bar of a railing of posts is, in mm. */
+export const RAILING_BAR = 12
+/** How far apart the upright bars of a railing of posts stand, about, in mm. */
+export const RAILING_BAR_GAP = 100
+/** The most upright bars a railing of posts is drawn with: past it, the spacing widens. */
+export const MOST_RAILING_BARS = 240
+/** The lower rail of a railing of posts: how high it starts above the floor, and how high it is, in mm. */
+export const RAILING_BASE_GAP = 60
+export const RAILING_BASE_RAIL = 40
 
 /** Where the posts of a glass railing stand along it, in mm from its start: one at each end, and those between evenly spaced. */
 export function railingPostSpots(length: number): number[] {
@@ -58,6 +70,27 @@ export function railingStrip(wall: Pick<Wall, 'a' | 'b' | 'bulge' | 'thickness' 
   return [course.offset(from, across - half), course.offset(end, across - half), course.offset(end, across + half), course.offset(from, across + half)]
 }
 
+/** The heights a railing of posts of `height` is made of, from the floor up: the lower rail's underside and top, the upright bars' bottom and top, and the handrail's underside. */
+export function postsHeights(height: number): { baseBottom: number; baseTop: number; barBottom: number; barTop: number; railBottom: number } {
+  const rail = Math.min(RAILING_HANDRAIL, height * 0.5)
+  const railBottom = height - rail
+  const baseTop = Math.max(0, Math.min(railBottom * 0.4, RAILING_BASE_GAP + RAILING_BASE_RAIL))
+  const baseBottom = Math.max(0, baseTop - RAILING_BASE_RAIL)
+  return { baseBottom, baseTop, barBottom: baseTop, barTop: railBottom, railBottom }
+}
+
+/**
+ * Where the upright bars of a railing of posts stand along it, in mm from its start: evenly
+ * between `edge` past the start and `edge` before its end (a post's half-width), one about every
+ * `RAILING_BAR_GAP`, and no more than `MOST_RAILING_BARS` of them.
+ */
+export function railingBarSpots(length: number, edge = 0): number[] {
+  const span = length - 2 * edge
+  if (!(span > 0)) return []
+  const n = Math.max(1, Math.min(MOST_RAILING_BARS, Math.round(span / RAILING_BAR_GAP) - 1))
+  return Array.from({ length: n }, (_, i) => edge + (span * (i + 1)) / (n + 1))
+}
+
 /** The square a post of a glass railing stands on at `s` along it, in the plan. */
 export function railingPostSquare(wall: Pick<Wall, 'a' | 'b' | 'bulge' | 'thickness' | 'justify'>, s: number, half: number): Vec2[] {
   const course = courseOf(wall)
@@ -73,14 +106,14 @@ function awayFrom(wall: Wall, end: 'a' | 'b'): Vec2 {
 }
 
 /**
- * The square the one post at a corner of two glass railings stands on, turned along the line
+ * The square the one post at a corner of two railings of the same style (glass or posts) stands on, turned along the line
  * that halves the angle between them, centred on the joint; null where the end is not joined
- * to exactly one other railing of glass (a free end, one stopping against a wall, or a joint of
+ * to exactly one other railing of the same style (a free end, one stopping against a wall, or a joint of
  * more than two). `owns` is whether this wall is the one to draw it: the first drawn of the two
  * (`id`), so that the corner has one post and not two.
  */
 export function railingCornerPost(doc: Document, wall: Wall, end: 'a' | 'b', half: number): { outline: Vec2[]; owns: boolean } | null {
-  const ends = wallEndsOf(doc, wall, end).filter((other) => other.wall.id !== wall.id && railingStyle(other.wall) === 'glass')
+  const ends = wallEndsOf(doc, wall, end).filter((other) => other.wall.id !== wall.id && railingStyle(other.wall) === railingStyle(wall))
   if (ends.length !== 1) return null
   const other = ends[0]
   // Two walls folded back along the same line have no corner to halve: each keeps its own post.

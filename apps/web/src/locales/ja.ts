@@ -2001,6 +2001,7 @@ export const ja: Record<string, string> = {
   "Railing tool": "手すりツール",
   "Railing style": "手すりの形式",
   "Solid panel": "ソリッドパネル",
+  "Posts": "縦格子",
   "Glass panel": "ガラスパネル",
   "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "各角をクリックします。ダブルクリックで手すりを閉じ、Esc で終了。正確な長さは数値で入力します。",
   "Material of the next railings": "次に描く手すりの材料",

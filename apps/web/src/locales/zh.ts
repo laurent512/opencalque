@@ -2001,6 +2001,7 @@ export const zh: Record<string, string> = {
   "Railing tool": "栏杆工具",
   "Railing style": "栏杆样式",
   "Solid panel": "实心栏板",
+  "Posts": "立柱",
   "Glass panel": "玻璃栏板",
   "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "依次点击每个墙角。双击闭合栏杆，按 Esc 结束。输入长度可绘制精确的一段。",
   "Material of the next railings": "接下来所画栏杆的材料",

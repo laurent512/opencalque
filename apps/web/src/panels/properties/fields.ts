@@ -480,7 +480,7 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
       type: 'string',
       section: LOOK,
       fallback: 'solid',
-      options: options(['solid', msg('Solid panel')], ['glass', msg('Glass panel')]),
+      options: options(['solid', msg('Solid panel')], ['glass', msg('Glass panel')], ['posts', msg('Posts')]),
       when: (n) => n.type === 'wall' && n.railing === true,
     }, stroke(LOOK)],
   dimension: DIMENSION,

@@ -2001,6 +2001,7 @@ export const tr: Record<string, string> = {
   "Railing tool": "Korkuluk aracı",
   "Railing style": "Korkuluk stili",
   "Solid panel": "Katı panel",
+  "Posts": "Dikmeler",
   "Glass panel": "Cam panel",
   "Click each corner. Double-click to close the railing, Esc to stop. Type a length for an exact stretch.": "Her köşeye tıklayın. Çift tıklama korkuluğu kapatır, Esc durdurur. Tam bir parça için uzunluk yazın.",
   "Material of the next railings": "Sonraki korkulukların malzemesi",
