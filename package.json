@@ -5,8 +5,8 @@
   "license": "MIT",
   "packageManager": "pnpm@9.14.2",
   "scripts": {
-    "dev": "pnpm --filter @opencalque/desktop dev",
-    "dev:web": "pnpm --filter @opencalque/web dev",
+    "dev": "node scripts/dev.mjs desktop",
+    "dev:web": "node scripts/dev.mjs web",
     "build:web": "pnpm --filter @opencalque/web build && pnpm site",
     "site": "tsx packages/cli/src/build-site.ts",
     "build": "pnpm --filter @opencalque/desktop build",
