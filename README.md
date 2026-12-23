@@ -37,15 +37,7 @@ Claude or ChatGPT can already sketch a plan from a description. Why another app?
 ## How to use it
 
 - **In a browser**, with nothing to install: **[opencalque.com](https://opencalque.com)**.
-- **On your computer**: take the file for your system from the **[latest release](https://github.com/laurent512/opencalque/releases/latest)**.
-
-| System | File |
-| --- | --- |
-| Windows | `OpenCalque-…-windows-setup.exe`, or `…-windows-portable.exe` to run without installing |
-| macOS | `OpenCalque-…-mac-arm64.dmg` (Apple silicon) or `…-mac-x64.dmg` (Intel) |
-| Linux | `OpenCalque-…-linux-x86_64.AppImage`, or `…-linux-arm64.AppImage` (a Raspberry Pi 4 or 5 on a 64-bit system) |
-
-When it starts, pick **Start with the example** to get a furnished flat to take apart.
+- **On your computer**: download it for Windows, macOS or Linux from the **[latest release](https://github.com/laurent512/opencalque/releases/latest)**.
 
 <details>
 <summary>The builds are not signed: what to do the first time</summary>
