@@ -19,6 +19,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Dimensions read from a DXF take the look of their dimension style (ticks, text size, unit), not only what each dimension changes of it.
 
 ### Fixed
+- The Assistant can keep working beyond 16 steps. It stops after five consecutive invalid edits and shows the reason why a change could not be applied (#130).
 - Roofs in 3D no longer show stray lines across their eaves and gable edges.
 
 ## 2.28.0 — 2026-12-22
