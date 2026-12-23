@@ -368,6 +368,7 @@ export const ja: Record<string, string> = {
   "Group": "グループ",
   "Width": "幅",
   "Height": "高さ",
+  "Underside height": "下端高さ",
   "Angle": "角度",
   "Type a value to fix it, then press Enter to draw. Esc lets it follow the pointer again.": "値を入力して固定し、Enter で描きます。Esc で再びポインターに追従します。",
   "Colour of the layer": "レイヤーの色",

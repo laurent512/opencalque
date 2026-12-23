@@ -368,6 +368,7 @@ export const es: Record<string, string> = {
   "Group": "Grupo",
   "Width": "Ancho",
   "Height": "Alto",
+  "Underside height": "Cota inferior",
   "Angle": "Ángulo",
   "Type a value to fix it, then press Enter to draw. Esc lets it follow the pointer again.": "Escriba un valor para fijarlo y pulse Intro para dibujar. Esc hace que vuelva a seguir al puntero.",
   "Colour of the layer": "Color de la capa",

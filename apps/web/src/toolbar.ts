@@ -38,7 +38,7 @@ import {
   Undo2,
   type LucideIcon,
 } from 'lucide-react'
-import { AngleDimension, Arc, Breakthrough, Column, FloorOpening, Slab, ConstructionLine, GridLine, Lintel, Offset, RadiusDimension, Railing, RoofOpening } from './icons'
+import { AngleDimension, Arc, Breakthrough, Column, FloorOpening, Slab, ConstructionLine, GridLine, Lintel, Offset, RadiusDimension, Railing, RoofOpening, WallOpening } from './icons'
 import { msg } from './i18n'
 import { CUT_TOOLS, MEASURE_TOOLS, ROOM_TOOLS, SHAPE_TOOLS, TEXT_TOOLS, TRANSFORM_TOOLS, type Tool } from './tools'
 
@@ -107,6 +107,7 @@ export type ButtonTool = keyof typeof ICONS
 export const OTHERS = {
   door: { title: msg('Door'), icon: DoorOpen },
   window: { title: msg('Window'), icon: Grid2x2 },
+  wallopening: { title: msg('Wall opening'), icon: WallOpening },
   library: { title: msg('Object library: stairs, furniture and every other object'), icon: LibraryBig },
   arrange: { title: msg('Arrange: stacking order, align, space evenly'), icon: BringToFront },
   undo: { title: msg('Undo and redo'), icon: Undo2 },
@@ -130,6 +131,7 @@ export const TOOLBAR_DEFAULT: ToolbarLayout = [
   [...ROOM_TOOLS],
   ['door'],
   ['window'],
+  ['wallopening'],
   ['library'],
   SEPARATOR,
   [...CUT_TOOLS],

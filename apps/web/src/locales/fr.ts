@@ -368,6 +368,7 @@ export const fr: Record<string, string> = {
   "Group": "Groupe",
   "Width": "Largeur",
   "Height": "Hauteur",
+  "Underside height": "Hauteur de sous-face",
   "Angle": "Angle",
   "Type a value to fix it, then press Enter to draw. Esc lets it follow the pointer again.": "Saisissez une valeur pour la fixer, puis appuyez sur Entrée pour dessiner. Échap la laisse de nouveau suivre le pointeur.",
   "Colour of the layer": "Couleur du calque",

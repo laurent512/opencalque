@@ -368,6 +368,7 @@ export const ko: Record<string, string> = {
   "Group": "그룹",
   "Width": "너비",
   "Height": "높이",
+  "Underside height": "하단 높이",
   "Angle": "각도",
   "Type a value to fix it, then press Enter to draw. Esc lets it follow the pointer again.": "값을 입력해 고정한 다음 Enter를 눌러 그리세요. Esc를 누르면 다시 포인터를 따라갑니다.",
   "Colour of the layer": "레이어 색",

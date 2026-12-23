@@ -368,6 +368,7 @@ export const tr: Record<string, string> = {
   "Group": "Grup",
   "Width": "Genişlik",
   "Height": "Yükseklik",
+  "Underside height": "Alt kot",
   "Angle": "Açı",
   "Type a value to fix it, then press Enter to draw. Esc lets it follow the pointer again.": "Sabitlemek için bir değer yazın, sonra çizmek için Enter'a basın. Esc, yeniden imleci izlemesini sağlar.",
   "Colour of the layer": "Katmanın rengi",

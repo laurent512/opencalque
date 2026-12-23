@@ -10,6 +10,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Railings have a third style, **Posts**, beside Solid panel and Glass panel: a metal handrail over a lower rail on posts, with upright bars between them, drawn on the plan, in elevations and in 3D. Railings of posts share a corner post with railings of posts, never with a railing of glass.
 - Several drawings can be open at once, each in a tab under the menu bar: New (the + of the tabs), Open, a recent drawing or a drawing dropped on the window opens in a tab of its own, each keeping its own undo history and view, renamed by a double-click on its tab; File › Close the drawing (Ctrl+W) closes one, Ctrl+Tab goes from one to the next in the desktop app.
 
+- The Wall opening button in the toolbar, beside Door and Window: places a numbered opening through a wall (WD, DIN 1356-1) where a door goes, its Width, Height and Underside height in the bar above the tools or in Properties. It writes its code, number and sizes beside itself, cuts the wall in 3D, and is listed in the table Openings.
 ### Improved
 - The Assistant's replies are drawn as Markdown: bold, lists, code and tables (a list of rooms and their areas).
 - The Assistant writes everything in the person's language, the short notes between its steps included.

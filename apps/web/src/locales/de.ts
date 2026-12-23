@@ -368,6 +368,7 @@ export const de: Record<string, string> = {
   "Group": "Gruppe",
   "Width": "Breite",
   "Height": "Höhe",
+  "Underside height": "Unterkante",
   "Angle": "Winkel",
   "Type a value to fix it, then press Enter to draw. Esc lets it follow the pointer again.": "Wert eingeben, um ihn festzulegen, dann Eingabe zum Zeichnen. Mit Esc folgt er wieder dem Zeiger.",
   "Colour of the layer": "Farbe der Ebene",
