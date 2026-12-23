@@ -4,6 +4,16 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Improved
+- Preferences → AI: a button beside the model list fetches the list of models from the service again, and says when the service did not list them.
+- Desktop app: Preferences → AI has a Proxy field (HTTP or SOCKS5, `http://127.0.0.1:7890` by default shown) through which the app reaches the network: the assistant and the check for a new version. Left empty, it follows the proxy of the system; local addresses never go through it.
+
+### Fixed
+- In the Assistant, picking a model in the model card closes the card.
+- Preferences → AI: the model list shows what was typed while it could not be fetched from the service, and reports that the list could not be fetched.
+
 ## 2.30.0 — 2026-12-23
 
 ### New

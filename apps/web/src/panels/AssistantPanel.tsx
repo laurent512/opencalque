@@ -146,7 +146,17 @@ function ModelCard(props: { ai: Prefs['ai']; model: string; models: ModelChoice[
           <div ref={card} className={`assistant-model-card ${FLOATING}`} role="dialog" aria-label={thinking ? t('Model and thinking effort') : t('Model')} style={style}>
             <div className="assistant-model-list" role="listbox" aria-label={t('Model')}>
               {list.map(([id, label]) => (
-                <button key={id} type="button" role="option" aria-selected={id === model} className={id === model ? 'active' : undefined} onClick={() => id !== model && setModel(id)}>
+                <button
+                  key={id}
+                  type="button"
+                  role="option"
+                  aria-selected={id === model}
+                  className={id === model ? 'active' : undefined}
+                  onClick={() => {
+                    if (id !== model) setModel(id)
+                    close()
+                  }}
+                >
                   <span className="assistant-model-name">{label || t('Model')}</span>
                   {id === model && <Check size={14} aria-hidden />}
                 </button>

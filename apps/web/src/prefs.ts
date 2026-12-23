@@ -131,6 +131,11 @@ export interface Prefs {
      * and compatible services; Anthropic uses its own effort (CLAUDE_FEATURES).
      */
     reasoningEffort: ReasoningEffort
+    /**
+     * Desktop only: the proxy the app's network goes through, as typed (`http://127.0.0.1:7890`,
+     * `socks5://127.0.0.1:1080`). Empty follows the proxy of the system.
+     */
+    proxy: string
   }
 }
 
@@ -211,6 +216,7 @@ const DEFAULTS: Prefs = {
     compatible: { apiKey: '', model: '', baseUrl: 'https://api.openai.com/v1' },
     test: { model: 'thinker' },
     reasoningEffort: 'default',
+    proxy: '',
   },
 }
 
@@ -272,6 +278,7 @@ export function storedPrefs(prefs: Prefs): Record<string, unknown> {
   const ai: Record<string, unknown> = {
     ...(prefs.ai.provider === DEFAULTS.ai.provider ? {} : { provider: prefs.ai.provider }),
     ...(prefs.ai.reasoningEffort === DEFAULTS.ai.reasoningEffort ? {} : { reasoningEffort: prefs.ai.reasoningEffort }),
+    ...(prefs.ai.proxy === DEFAULTS.ai.proxy ? {} : { proxy: prefs.ai.proxy }),
   }
   for (const key of PROVIDERS) {
     const own = differing(prefs.ai[key], DEFAULTS.ai[key])
