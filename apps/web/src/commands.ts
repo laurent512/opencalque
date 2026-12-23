@@ -88,6 +88,7 @@ import { type Tool } from './tools'
 import { toast, useWindows } from './windows'
 import { letThrough } from './Modal'
 import { PANELS, resetLayout, showPanel, togglePanel, useDock, type PanelId } from './dock'
+import { useDevNote } from './devNote'
 import { drawing } from './canvas/drawing'
 import { importFile } from './drop'
 import { importFloorPlan } from './floorplan'
@@ -443,6 +444,8 @@ const STATIC: Command[] = [
   panel('problems'),
   { id: 'view.resetLayout', title: msg('Reset the panel layout'), category: 'View', run: resetLayout },
   { id: 'view.performance', title: msg('Performance monitor'), category: 'View', keywords: 'profiler slow speed debug frames', checked: () => prefs().perfMonitor, run: () => setPrefs({ perfMonitor: !prefs().perfMonitor }) },
+  // The dev server's only: what it was given to try (`devNote.ts`).
+  ...(import.meta.env.DEV ? [{ id: 'view.devNote', title: msg('What to try'), category: 'View', checked: () => useDevNote.getState().open, run: () => useDevNote.setState((s) => ({ open: !s.open })) } satisfies Command] : []),
   { id: 'help.welcome', title: msg('Welcome window'), category: 'General', global: true, run: () => useWindows.setState({ welcomeOpen: true }) },
   { id: 'help.feedback', title: msg('Feedback'), category: 'General', keywords: 'report bug idea issue problem feature request answer reply', global: true, run: () => useWindows.setState({ feedbackOpen: true }) },
   { id: 'help.about', title: msg('About OpenCalque and what is new'), category: 'General', global: true, run: () => useWindows.setState({ aboutOpen: true }) },

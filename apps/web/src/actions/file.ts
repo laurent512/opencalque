@@ -181,9 +181,11 @@ export const startUp = () =>
     setTimeout(hideSplash, SPLASH_LIMIT)
     try {
       // Unsaved work from a window that stopped without closing is offered back in the welcome window.
-      const [kept, file] = await Promise.all([recoverable(), platform.initial()])
+      // A dev server given a note of what to try (`devNote.ts`) serves an editor being tried: no welcome window in the way.
+      const tried = import.meta.env.DEV ? import('../devNote').then((note) => note.noteGiven()) : false
+      const [kept, file, trying] = await Promise.all([recoverable(), platform.initial(), tried])
       if (file) openFile(file)
-      if (kept.length > 0 || (!file && usePrefs.getState().showWelcome)) useWindows.setState({ welcomeOpen: true })
+      if (!trying && (kept.length > 0 || (!file && usePrefs.getState().showWelcome))) useWindows.setState({ welcomeOpen: true })
       // Asked only now, so that a drawing the app was started for counts as the one it was launched with.
       platform.onOpenFile?.((file) => openRequested(file))
       // The desktop app asks here, in the app's own window, before closing with unsaved changes.

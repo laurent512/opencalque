@@ -1,0 +1,97 @@
+/* What to try (DevNoteWindow), the dev server's only: a card floating over the editor, dragged by
+   its head, its steps numbered one under the other, scrolled past 70% of the window's height. Kept
+   apart from styles.css so that a build, which leaves the window out, leaves this out with it. */
+.dev-note {
+  position: fixed;
+  z-index: 890;
+  max-height: min(70vh, calc(100vh - 24px));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 10px 32px rgb(0 0 0 / 20%);
+}
+
+.dev-note > header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 6px 8px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.dev-note > header:active {
+  cursor: grabbing;
+}
+
+.dev-note > header strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dev-note-grip {
+  flex: none;
+  color: var(--faint);
+}
+
+.dev-note-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 14px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.dev-note-body > .hint {
+  margin: 10px 0 0;
+}
+
+.dev-note-intro {
+  margin-top: 10px;
+  color: var(--muted);
+}
+
+.dev-note-steps {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each step under its number, in a disc, the text set in beside it. */
+.dev-note-steps li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 0;
+}
+
+.dev-note-steps li + li {
+  border-top: 1px solid var(--border);
+}
+
+.dev-note-number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dev-note-steps .feedback-markdown {
+  flex: 1;
+  min-width: 0;
+  padding-top: 2px;
+}

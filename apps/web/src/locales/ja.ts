@@ -2014,4 +2014,9 @@ export const ja: Record<string, string> = {
   "The model decides": "モデルに任せる",
   "Model and thinking effort": "モデルと思考の強さ",
   "Thinking effort": "思考の強さ",
+  "What to try": "試すこと",
+  "This dev server was given no note: start it with --note and a Markdown file.": "この開発サーバーにはノートが渡されていません。--note と Markdown ファイルを付けて起動してください。",
+  "Nothing to try yet: the note is not written.": "まだ試すことはありません。ノートが書かれていません。",
+  "Fold": "折りたたむ",
+  "Unfold": "展開する",
 }

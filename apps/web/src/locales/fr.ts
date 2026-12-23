@@ -2014,4 +2014,9 @@ export const fr: Record<string, string> = {
   "The model decides": "Le modèle décide",
   "Model and thinking effort": "Modèle et effort de réflexion",
   "Thinking effort": "Effort de réflexion",
+  "What to try": "À essayer",
+  "This dev server was given no note: start it with --note and a Markdown file.": "Ce serveur de développement n'a reçu aucune note : lancez-le avec --note et un fichier Markdown.",
+  "Nothing to try yet: the note is not written.": "Rien à essayer pour l'instant : la note n'est pas écrite.",
+  "Fold": "Replier",
+  "Unfold": "Déplier",
 }

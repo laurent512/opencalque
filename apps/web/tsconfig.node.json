@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node", "vite/client"] },
-  "include": ["vite.config.ts", "csp.ts", "devModel.ts", "src/env.d.ts", "src/**/*.test.ts"]
+  "include": ["vite.config.ts", "csp.ts", "devModel.ts", "devNote.ts", "src/env.d.ts", "src/**/*.test.ts"]
 }

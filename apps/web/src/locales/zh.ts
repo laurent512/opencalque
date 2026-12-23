@@ -2014,4 +2014,9 @@ export const zh: Record<string, string> = {
   "The model decides": "由模型决定",
   "Model and thinking effort": "模型与思考强度",
   "Thinking effort": "思考强度",
+  "What to try": "待试项",
+  "This dev server was given no note: start it with --note and a Markdown file.": "此开发服务器未获得说明：请使用 --note 和一个 Markdown 文件启动它。",
+  "Nothing to try yet: the note is not written.": "暂无可试内容：说明尚未写好。",
+  "Fold": "折叠",
+  "Unfold": "展开",
 }

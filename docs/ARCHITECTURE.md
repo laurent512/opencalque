@@ -26,7 +26,7 @@ Requires Node 22+ and pnpm 9. All commands run from the repository root.
 | --- | --- |
 | `pnpm install` | Install everything |
 | `pnpm dev` | Desktop app with hot reload |
-| `pnpm dev:web` | The editor in a browser at the URL Vite prints |
+| `pnpm dev:web` | The editor in a browser at the URL Vite prints (`--note <file>.md`: what to try, in a window of steps over the editor) |
 | `pnpm build` then `pnpm start` | Build and run the desktop app as it would ship |
 | `pnpm build:web` | Static site in `apps/web/dist`: the editor, then the pages around it (`pnpm site`, below) |
 | `pnpm site` | Write into the web build what opencalque.com serves besides the editor: `about/`, `llms.txt`, `llms-full.txt`, `schema/`, `robots.txt`, `sitemap.xml` (`build-site.ts`) |

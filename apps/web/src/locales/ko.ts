@@ -2014,4 +2014,9 @@ export const ko: Record<string, string> = {
   "The model decides": "모델이 결정",
   "Model and thinking effort": "모델 및 사고 수준",
   "Thinking effort": "사고 수준",
+  "What to try": "시험해 볼 것",
+  "This dev server was given no note: start it with --note and a Markdown file.": "이 개발 서버에는 노트가 주어지지 않았습니다. --note와 Markdown 파일로 시작하세요.",
+  "Nothing to try yet: the note is not written.": "아직 시험해 볼 것이 없습니다. 노트가 작성되지 않았습니다.",
+  "Fold": "접기",
+  "Unfold": "펼치기",
 }

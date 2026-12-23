@@ -45,6 +45,7 @@ Each panel's frame is `[data-panel="<id>"]`, the ids of `PANELS` in `dock.ts`: `
 | The ⓘ beside Selection, for a stair: what its sizes measure, drawn | `panels/properties/stairMeasures.tsx` |
 | Assistant | `panels/AssistantPanel.tsx`; the loop `ai/agent.ts` |
 | Problems | `panels/ProblemsPanel.tsx`; what is checked `packages/core/src/check.ts` |
+| What to try (dev server only, `--note`) | `DevNoteWindow.tsx`; the note and its steps `devNote.ts`, served by `apps/web/devNote.ts` |
 | A panel's head: search, buttons, its menu | `panelHead.tsx` (`SearchToggle`, `PanelSearch`), `panelMenu.tsx` |
 | Rows dragged to reorder (pages, layers, levels) | `rowDrag.ts` |
 

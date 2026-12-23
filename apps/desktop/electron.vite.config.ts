@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'electron-vite'
 import { csp } from '../web/csp'
 import { devModel } from '../web/devModel'
+import { devNote } from '../web/devNote'
 
 // The window shows the web app unchanged; this package only adds the native shell around it.
 const web = resolve(__dirname, '../web')
@@ -12,7 +13,7 @@ export default defineConfig({
   preload: {},
   renderer: {
     root: web,
-    plugins: [react(), csp(), devModel()],
+    plugins: [react(), csp(), devModel(), devNote()],
     build: {
       outDir: resolve(__dirname, 'out/renderer'),
       rollupOptions: { input: resolve(web, 'index.html') },

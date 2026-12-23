@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { About } from './About'
 import { Feedback } from './Feedback'
 import { watchAnswers } from './feedback/mine'
@@ -30,6 +30,9 @@ import { watchScrubKey } from './ui'
 import { startTips } from './Tip'
 import { Welcome } from './Welcome'
 import { Warehouse } from './WarehouseDialog'
+
+/** What to try, the dev server's only: a build leaves it out, and its module with it. */
+const DevNoteWindow = import.meta.env.DEV ? lazy(() => import('./DevNoteWindow').then((m) => ({ default: m.DevNoteWindow }))) : null
 
 /**
  * Lets files be dropped anywhere on the window, from a file manager or the desktop. While they
@@ -139,6 +142,11 @@ export function App() {
       <Feedback />
       <Notices />
       <PerfMonitor />
+      {DevNoteWindow && (
+        <Suspense fallback={null}>
+          <DevNoteWindow />
+        </Suspense>
+      )}
       <QuestionWindow />
       <SendToPageWindow />
       <PanelMenu />

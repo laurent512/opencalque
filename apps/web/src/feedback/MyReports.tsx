@@ -173,7 +173,7 @@ function who(from: Speaker, name?: string): string {
 }
 
 /** Markdown as answers are written on GitHub, drawn as elements: nothing in it is read as HTML. */
-function Markdown({ text }: { text: string }) {
+export function Markdown({ text }: { text: string }) {
   return <div className="feedback-markdown">{blocks(text).map(block)}</div>
 }
 

@@ -29,6 +29,7 @@ Before changing what the editor does, look at it doing it; after, look again.
   sheets, plan views, any node with `node(type, fields)`); the same in a test and in a probe.
 - **A building in 3D in a probe**: the page's 3D shows the level shown alone, open from above (no roofs, no ceilings); `oc.actions.setLook({ closed: true, below3d: [1], others3d: { shows: null, closed: true, plans: false } })` shows it whole with the level under it, and `oc.actions.setEye(pageId, { a, b, eyeHeight, pitch })` puts the eye (`scripts/probes/roof-windows.ts`).
 - **A viewpoint's picture**: `d.node('camera', { name, a, b, frame: { x, y, width, height } })` in `building()`, opened, selected and zoomed to fit (`view.zoomToFit`): its view is drawn on the plan, large enough to read.
+- **What to try, shown in the editor tried**: `pnpm dev:web --port <port> --note <file>.md` (the same for `pnpm dev`; `apps/web/scripts/dev.mjs` takes `--note` out, which Vite refuses, and `apps/web/devNote.ts` serves the file) shows the Markdown file in a What to try window floating over the editor (`DevNoteWindow.tsx`), dragged by its head, its list numbered as steps, open from the start and again each time the file changes (View › What to try), and no welcome window then; the file may come later. The dev server only. `curl http://localhost:<port>/__dev-note` says whether a server has one.
 - **The assistant without a service**: in dev, Preferences › Assistant › Provider › "Test model (dev only)" (`apps/web/devModel.ts`, served by the dev server, never built): streamed thinking and replies, the effort it was sent; "long", "slow", "tool", "error" in a message change what it does. In `pnpm dev` it goes through the desktop bridge too.
 - **Timing**: View › Performance monitor, and `pnpm bench` for a drag (AGENTS.md).
 - **A DXF as a CAD program reads it** (no CAD program here): ezdxf, in a venv of the scratchpad (`python -m venv v && v/Scripts/python -m pip install ezdxf matplotlib`), then `ezdxf.recover.readfile` for its audit and `ezdxf.addons.drawing` (matplotlib) for a picture drawn from the hatches' definitions and the dimensions' blocks, as AutoCAD draws them. `dxfEntities`, `dxfLines` and `polylinePoints` (`packages/core/test/dxf-read.ts`) read one in a test.
@@ -108,5 +109,6 @@ helper returns `{ doc, ops }` and the ops are what is applied. Never write to `d
   `window.fetch` in the page with one returning a `ReadableStream` that waits between pieces.
 - **Every file calls `failOnErrors()`**: a script error or a CSP violation anywhere fails the test,
   even one the test did not look at.
+- **`pnpm dev` leaves a dev build in `apps/desktop/out`**, its window pointed at a dev server since gone: `e2e/desktop.e2e.ts` then fails all its tests (no rows, nothing loaded). `pnpm build` again before `pnpm e2e`.
 - **No window may come in front of the owner** (AGENTS.md): tests and probes run headless; the
   desktop app only with `OPENCALQUE_BACKGROUND=1`.

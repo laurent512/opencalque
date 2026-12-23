@@ -2014,4 +2014,9 @@ export const tr: Record<string, string> = {
   "The model decides": "Model karar verir",
   "Model and thinking effort": "Model ve düşünme düzeyi",
   "Thinking effort": "Düşünme düzeyi",
+  "What to try": "Denenecekler",
+  "This dev server was given no note: start it with --note and a Markdown file.": "Bu geliştirme sunucusuna not verilmedi: --note ve bir Markdown dosyasıyla başlatın.",
+  "Nothing to try yet: the note is not written.": "Henüz denenecek bir şey yok: not yazılmadı.",
+  "Fold": "Daralt",
+  "Unfold": "Genişlet",
 }
