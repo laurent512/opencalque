@@ -26,16 +26,16 @@
 
 > **Status: stable.** Covered by unit and browser tests, and a drawing saved by it stays readable by every later version. See [what changed](CHANGELOG.md) and [what is not there yet](docs/GUIDE.md#what-is-not-there-yet).
 
-## Why OpenCalque
+## Why a new tool
 
-| | |
-| --- | --- |
-| **Figma-like, not CAD-like** | A toolbar, panels you dock anywhere, every command on `Ctrl+K` with rebindable shortcuts, hints that show only the next step. No command line to memorise. |
-| **Built for buildings** | Walls mitre at any angle and stay joined when you move one. Doors and windows snap into walls and cut them. Rooms are found from the walls. Elevations, sections and 3D views are drawn from the plan and follow every change. |
-| **Non-destructive** | Components update everywhere at once. Modifiers such as crop and floor patterns change how something is drawn without changing it. |
-| **Open by design** | A drawing is plain JSON with a published schema. Every edit is a small JSON operation, the same ones the editor, the CLI and AI agents use. |
-| **Works with AI, or without** | A built-in assistant edits the drawing from a description, through Claude, a local model with Ollama, or any OpenAI-compatible service. The rest of the app never goes online. |
-| **Free** | MIT licensed. No account, no subscription, no telemetry. |
+Claude or ChatGPT can already sketch a plan from a description. Why another app?
+
+- **No single company should own every tool.** Drawings belong in an open format, in an app anyone can run, change and keep running, whichever model is in fashion.
+- **Specialised work needs specialised tools.** A chatbot does not know that walls join, that a door sits in a wall and cuts it, or that a room is the space the walls leave. OpenCalque does, and holds every drawing to it.
+- **Fewer tokens, better results.** The app does the drawing work: joining walls, finding rooms and their areas, drawing elevations and 3D, checking what came out wrong. The model only says what to change, in a few small operations, which is what it is good at.
+- **Your own hand on the drawing.** What the model draws is ordinary walls, lines and objects: point at one to talk about it, drag it, fix it, undo it. You and the model work on the same plan, not on a picture you can only describe again.
+- **Drawings to share.** A drawing is one file that anyone can open in a browser with nothing to install, or send as a PDF at scale, a DXF for another CAD program, SVG or PNG.
+- **Your data stays yours.** Drawings are files on your computer. Nothing is sent anywhere unless you use the assistant, and then only to the provider you chose, which can be a model running on your own machine.
 
 ## Download
 
@@ -60,17 +60,15 @@ The Windows setup and the AppImage update themselves. The macOS and Linux builds
 
 </details>
 
-## What you can do
+## Features
 
-- **Walls** drawn along their middle or a face, joined at any angle, straight or curved, each of a material drawn with its hatch. Corners you drag, walls you extend and trim.
-- **Doors, windows and stairs** that snap into walls: hinged, sliding and pocket doors, casement, tilt-and-turn, fixed and sliding windows, four kinds of stairs.
-- **Rooms** found from the walls, with their name and area, and **tables of quantities** on the drawing that keep up to date; CSV export of areas, lengths and counts.
-- **Elevations, sections and 3D views** drawn from the plan. A viewpoint shows what you see from where you stand, as lines, shaded or a depth map, saved as a picture with a description to hand to an image model.
-- **An object library** of kitchen units, furniture, bathroom, heating and electrical symbols, resized by their sides; switches linked to the lights they control.
-- **Drafting**: lines, polylines, curves, arcs, dimensions and chains of them, text with fields, notes with leaders, hatches, exact sizes typed in mm, cm, m, inches or feet and inches.
-- **Sheets**: papers at standard formats and scales with a title block, exported as a vector PDF at true scale, and SVG, DXF and PNG.
-- **Bring in** a PDF or a picture to trace at its scale, or a DXF from another CAD program, sheets laid out in paper space included.
-- **Organise** with pages, layers, groups, components, shared colours, and modifiers that crop, repeat or fill without changing what they apply to.
+- **An assistant that draws with you.** Describe what you want ("a 5 × 4 m bedroom with a door on the left wall") and it draws it, through Claude, a local model with Ollama, or any OpenAI-compatible service. It knows what you have selected, so "make this wider" means what you point at; it checks its own work and looks at the result; each request is one undo.
+- **Your own agents, too.** Claude Code, Codex, Cursor or any MCP client can work on the drawing open in the desktop app, each edit appearing on the canvas and undone with `Ctrl+Z`, or on drawings on disk ([how](#ai-agents)).
+- **Scripting.** Every edit is a small JSON operation, the same ones the editor and the assistant use, and the command line applies them to a file, checks it, counts its quantities and prints it to PDF or PNG. Generate a plan from a survey or a spreadsheet, make the same change to fifty drawings, or print every sheet of a project from a build script. A batch is all-or-nothing and validated, so a script cannot leave a drawing broken ([how](#scripts-and-the-command-line)).
+- **A plan that is a model.** Walls stay joined when you move one, doors and windows cut the walls they sit in, rooms and their areas come from the walls, and elevations, sections and 3D views are drawn from the plan and follow every change.
+- **From plan to picture.** Stand somewhere on the plan and see what you would see, as lines, shaded or a depth map, then copy it with a description ready for an image model to render.
+- **The drafting tools you know.** Lines, arcs, curves, dimensions, hatches, text, layers and components, sizes typed in any unit, a toolbar and panels as in Figma and every command on `Ctrl+K`. Trace over a PDF, a picture or a DXF, and lay it all out on sheets at scale.
+- **Free and open.** MIT licensed, no account, no subscription, no telemetry. A drawing is plain JSON with a published schema.
 
 Every tool and shortcut is in **[the guide](docs/GUIDE.md)**; everything the app does, and what comes next, in [FEATURES.md](docs/FEATURES.md).
 
@@ -147,11 +145,7 @@ Good first contributions: a component library for your trade, a translation, an 
 ## Star history
 
 <a href="https://www.star-history.com/?repos=laurent512%2Fopencalque&type=date&legend=top-left">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=laurent512/opencalque&type=date&theme=dark&legend=top-left">
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=laurent512/opencalque&type=date&legend=top-left">
-    <img alt="OpenCalque's GitHub stars over time" src="https://api.star-history.com/svg?repos=laurent512/opencalque&type=date&legend=top-left">
-  </picture>
+  <img alt="OpenCalque's GitHub stars over time" src="https://api.star-history.com/svg?repos=laurent512/opencalque&type=date&legend=top-left">
 </a>
 
 ## License
