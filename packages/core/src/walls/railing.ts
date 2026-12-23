@@ -80,15 +80,24 @@ export function postsHeights(height: number): { baseBottom: number; baseTop: num
 }
 
 /**
- * Where the upright bars of a railing of posts stand along it, in mm from its start: evenly
- * between `edge` past the start and `edge` before its end (a post's half-width), one about every
- * `RAILING_BAR_GAP`, and no more than `MOST_RAILING_BARS` of them.
+ * Where the upright bars of a railing of posts stand along it, in mm from its start: bay by bay,
+ * evenly between each two posts (`railingPostSpots`, `edge` their half-width, the end posts flush
+ * with the ends), one about every `RAILING_BAR_GAP`, so that no bar falls against a post; no more
+ * than `MOST_RAILING_BARS` of them in all.
  */
 export function railingBarSpots(length: number, edge = 0): number[] {
-  const span = length - 2 * edge
-  if (!(span > 0)) return []
-  const n = Math.max(1, Math.min(MOST_RAILING_BARS, Math.round(span / RAILING_BAR_GAP) - 1))
-  return Array.from({ length: n }, (_, i) => edge + (span * (i + 1)) / (n + 1))
+  if (!(length > 2 * edge)) return []
+  const posts = railingPostSpots(length).map((s) => Math.min(Math.max(s, edge), length - edge))
+  const most = Math.max(1, Math.floor(MOST_RAILING_BARS / Math.max(1, posts.length - 1)))
+  const out: number[] = []
+  for (let i = 0; i + 1 < posts.length; i++) {
+    const start = posts[i] + edge
+    const span = posts[i + 1] - edge - start
+    if (!(span > 0)) continue
+    const n = Math.max(1, Math.min(most, Math.round(span / RAILING_BAR_GAP) - 1))
+    for (let k = 1; k <= n; k++) out.push(start + (span * k) / (n + 1))
+  }
+  return out
 }
 
 /** The square a post of a glass railing stands on at `s` along it, in the plan. */

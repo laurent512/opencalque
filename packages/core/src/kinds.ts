@@ -1134,7 +1134,7 @@ function glassRailingPrimitives(node: NodeOf<'wall'>, ctx: KindContext): Primiti
 
 /**
  * A railing of posts on the plan: its handrail along the middle of its thickness, its posts as a
- * line across the panel, and the upright bars between them as short lines along the railing,
+ * line across the panel, and the upright bars between them as short lines across it,
  * all of metal. A solid railing is drawn as a wall is; a railing of glass as a glass panel.
  */
 function postsRailingPrimitives(node: NodeOf<'wall'>, ctx: KindContext): Primitive[] {
@@ -1154,7 +1154,7 @@ function postsRailingPrimitives(node: NodeOf<'wall'>, ctx: KindContext): Primiti
   for (const s of railingPostSpots(course.length)) {
     out.push({ kind: 'path', points: [course.offset(s, -left), course.offset(s, right)], stroke: RAILING_METAL, strokeWidth: 1.5, own: true, over: true })
   }
-  // Upright bars between the posts: short lines along the railing, as wide as a bar.
+  // Upright bars between the posts: short lines across the railing, as long as a bar is thick.
   const half = Math.min(RAILING_BAR, node.thickness) / 2
   const post = Math.min(RAILING_POST, node.thickness, course.length / 3) / 2
   for (const s of railingBarSpots(course.length, post)) {

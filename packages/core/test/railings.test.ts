@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyOps, buildScene, connectedWalls, elevationPrimitives, massing, nodePrimitives, paintOrder, wallEndsOf, wallPolygons, type Document, type NodeOf, type Vec2 } from '../src'
 import { houseDoc, registry, wall } from './support/house'
+import { RAILING_BAR, RAILING_BAR_GAP, railingBarSpots, railingPostSpots } from '../src/walls/railing'
 
 /*
  * A railing is a wall marked `railing`, drawn and joined as walls are among railings, but not part
@@ -259,5 +260,20 @@ describe('railings of glass', () => {
     const cornerG = msolids.filter((s) => s.node === 'g' && s.finish === 'metal' && s.top < 1100 && s.bottom === 0 && s.outline.length === 4 && atCorner(s))
     expect(cornerP).toHaveLength(1)
     expect(cornerG).toHaveLength(1)
+  })
+
+  it('of posts: the upright bars are spaced bay by bay, none against a post', () => {
+    for (const length of [1500, 3000, 4700, 12345]) {
+      const half = 25
+      const posts = railingPostSpots(length).map((s) => Math.min(Math.max(s, half), length - half))
+      const bars = railingBarSpots(length, half)
+      for (const s of bars) for (const p of posts) expect(Math.abs(s - p)).toBeGreaterThan(half + RAILING_BAR)
+      for (let i = 0; i + 1 < posts.length; i++) {
+        const inBay = bars.filter((s) => s > posts[i] && s < posts[i + 1])
+        const gaps = [posts[i] + half, ...inBay, posts[i + 1] - half].slice(1).map((s, k, all) => s - (k === 0 ? posts[i] + half : all[k - 1]))
+        expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1e-6)
+        expect(Math.max(...gaps)).toBeLessThan(RAILING_BAR_GAP * 1.1)
+      }
+    }
   })
 })
