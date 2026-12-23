@@ -61,13 +61,26 @@ describe('assistant', () => {
     const { host, doc } = fakeHost()
     const bad = { op: 'add_node', node: { type: 'wall', parent: 'nowhere', a: { x: 0, y: 0 }, b: { x: 1, y: 0 }, thickness: 200 } }
     const { session, received } = scripted([call('apply_operations', { operations: [wall, bad] }), call('apply_operations', { operations: 'not a list' })])
-    await runRequest(session, host, 'x', events(), new AbortController().signal)
+    const log = events()
+    await runRequest(session, host, 'x', log, new AbortController().signal)
     for (const step of [1, 2]) {
       const [result] = (received[step] as { results: { content: string; isError?: boolean }[] }).results
       expect(result.isError).toBe(true)
       expect(result.content).toMatch(/Nothing was changed/)
+      expect(log.notes[step - 1]).toBe(`error: Invalid change. ${result.content}`)
     }
     expect(childrenOf(doc(), 'page_1')).toHaveLength(0)
+  })
+
+  it('shortens the error shown to the person but gives the model the whole reason', async () => {
+    const { host } = fakeHost()
+    host.apply = () => { throw new Error('x'.repeat(1000)) }
+    const { session, received } = scripted([call('apply_operations', { operations: [wall] })])
+    const log = events()
+    await runRequest(session, host, 'draw a wall', log, new AbortController().signal)
+    const [result] = (received[1] as { results: { content: string }[] }).results
+    expect(result.content).toBe(`Nothing was changed. ${'x'.repeat(1000)}`)
+    expect(log.notes).toEqual([`error: Invalid change. ${result.content.slice(0, 500)}…`])
   })
 
   it('keeps applying valid edits past sixteen model steps', async () => {
