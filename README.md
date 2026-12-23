@@ -66,7 +66,6 @@ The Windows setup and the AppImage update themselves. The macOS and Linux builds
 - **A plan that is a model.** Walls stay joined when you move one, doors and windows cut the walls they sit in, rooms and their areas come from the walls, and elevations, sections and 3D views are drawn from the plan and follow every change.
 - **From plan to picture.** Stand somewhere on the plan and see what you would see, as lines, shaded or a depth map, then copy it with a description ready for an image model to render.
 - **The drafting tools you know.** Lines, arcs, curves, dimensions, hatches, text, layers and components, sizes typed in any unit, a toolbar and panels as in Figma and every command on `Ctrl+K`. Trace over a PDF, a picture or a DXF, and lay it all out on sheets at scale.
-- **Free and open.** MIT licensed, no account, no subscription, no telemetry. A drawing is plain JSON with a published schema.
 
 Every tool and shortcut is in **[the guide](docs/GUIDE.md)**; everything the app does, and what comes next, in [FEATURES.md](docs/FEATURES.md).
 
