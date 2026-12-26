@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.31.0 — 2026-12-26
 
 ### New
 - A star and a number typed in a length is that many main lines of the drawing's grid: with a grid of 910 mm, `*2` is 1820 mm (Drawing settings › Grid › Always the same).
