@@ -1,6 +1,8 @@
 import { Modal } from './Modal'
 import { drawingSettingsOps, GRID_DIVISIONS, TITLE_FIELDS, type DrawingSettings, type TitleField } from '@opencalque/core'
-import { msg, t } from './i18n'
+import { msg, t, tn } from './i18n'
+import { useMemo } from 'react'
+import { clearOriginOps } from './ai/proposals'
 import { usePrefs } from './prefs'
 import { apply, useStore } from './store'
 import { formatLength, imperialUnit, parseLength, parseNumber } from './units'
@@ -108,6 +110,31 @@ function GridSettings({ grid }: { grid: GridSetting | undefined }) {
 }
 
 /**
+ * Who added or changed what, written on objects when the person approves a proposal of the
+ * Assistant (`origin`), and taken out of the whole drawing at once, for whoever wants to hand the
+ * file over without it: one step of the undo history.
+ */
+function AssistantHistory() {
+  const doc = useStore((s) => s.doc)
+  const ops = useMemo(() => clearOriginOps(doc), [doc])
+  return (
+    <section>
+      <h3>{t('Assistant')}</h3>
+      <p className="hint">
+        {ops.length > 0
+          ? tn(ops.length, 'The file says which object the Assistant added or changed, and when: {n} object.', 'The file says which objects the Assistant added or changed, and when: {n} objects.')
+          : t('No object of this drawing says it was added or changed by the Assistant.')}
+      </p>
+      {ops.length > 0 && (
+        <button className="text-button" onClick={() => apply(ops)}>
+          {t('Clear the experts’ history')}
+        </button>
+      )}
+    </section>
+  )
+}
+
+/**
  * What belongs to the drawing rather than to one object or to the user: what it says about itself
  * in title blocks, how the title blocks of all its sheets are laid out, and the grid it is drawn
  * on. How it writes its numbers is not here: it is the user's, from the preferences (`followNumbers`).
@@ -159,6 +186,7 @@ export function DrawingSettingsWindow() {
         <p className="hint">{t('Shown in the title block of every sheet, and where a text says {project}, {client}, {address} or {author}.')}</p>
       </section>
       <GridSettings key={doc.id} grid={doc.settings?.grid} />
+      <AssistantHistory />
     </Modal>
   )
 }

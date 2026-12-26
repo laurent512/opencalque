@@ -121,6 +121,21 @@ export type Modifier = z.infer<typeof ModifierSchema>
 /** How many kinds of problem a node may accept (`accepted`): there are about a dozen. */
 export const MOST_ACCEPTED = 32
 
+/** The longest title of a proposal kept with what it added or changed (`origin`). */
+export const ORIGIN_TITLE_MAX = 200
+
+const OriginMarkSchema = z.object({
+  by: z.string().max(64).describe("Who proposed it: 'assistant' for the editor's assistant."),
+  at: z.string().max(40).describe('When the person approved it, as an ISO 8601 date and time.'),
+  title: z.string().max(ORIGIN_TITLE_MAX).optional().describe('The title of the proposal, as the person saw it.'),
+})
+
+/** Who added a node, and who last changed it, when either was a proposal of the assistant the person approved. */
+export const OriginSchema = z
+  .object({ added: OriginMarkSchema.optional(), changed: OriginMarkSchema.optional() })
+  .describe('Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out.')
+export type Origin = z.infer<typeof OriginSchema>
+
 const base = {
   id: Id,
   name: z.string().optional(),
@@ -144,6 +159,7 @@ const base = {
     .describe(
       "The kinds of problem the drawing's check reports (check_drawing: 'fixed-off-wall', 'object-too-high'…) that the person said are meant here, with Ignore in the editor's Problems panel: a problem is not reported when every node it names accepts its kind. Set by the person only: never add a kind to silence a problem an edit made.",
     ),
+  origin: OriginSchema.optional(),
 }
 
 const rotation = z.number().optional().describe('Degrees, clockwise on screen.')
@@ -468,6 +484,12 @@ export const NodeSchema = z
         decimal: z.enum(['.', ',']).optional().describe("The decimal separator of its numbers, in place of the drawing's \"settings\". Left out (as it should be), the drawing's."),
         system: z.enum(['metric', 'imperial']).optional().describe("'imperial' gives lengths in feet, areas in square feet, volumes in cubic feet and thicknesses in inches, in place of the drawing's \"settings\". Left out (as it should be), the drawing's."),
         language: z.string().optional().describe('The language code its rows are named in where they take a name from an extension, as "fr".'),
+        by: z
+          .enum(['room'])
+          .optional()
+          .describe(
+            "'room', for a table of 'objects': its count split into a column for each named room of the page (by name), one for what stands in no room when some does, and the total: the quantities by room handed to an installer. Its words: 'outside' in labels names the column of what is in no room.",
+          ),
       })
       .describe('A table of quantities placed on the drawing, its top-left corner at (x, y): what is on a page, counted and measured, and kept up to date as the drawing changes.'),
     z
@@ -543,7 +565,7 @@ export const NodeSchema = z
         cell,
       })
       .describe(
-        'A plan view: the part of a plan inside its area, drawn elsewhere with its top left corner at (x, y), scale times as large: an enlarged plan of a kitchen beside the whole plan, or the plan of another page on a sheet. It is drawn from the plan each time it is drawn (walls, rooms, doors, windows, objects, dimensions and notes, cut to the area; the views, papers and mosaics on that plan are left out), so it changes with the plan. It holds its own notes and dimensions (dimension, text, annotation, line, polyline, rect, ellipse), in the coordinates of the plan it shows, so that they stay on what they point at: drawn in it only, over what it shows, not on the plan. Its "layers" modifier ({ type: "layers", params: { layers: { <layer id>: true or false } } }) shows or hides layers in it only, the others shown as on the plan; elevations, sections and viewpoints take one too. The outline of its area is shown on the plan in the editor, to place it, and never printed.',
+        'A plan view: the part of a plan inside its area, drawn elsewhere with its top left corner at (x, y), scale times as large: an enlarged plan of a kitchen beside the whole plan, or the plan of another page on a sheet. It is drawn from the plan each time it is drawn (walls, rooms, doors, windows, objects, dimensions and notes, cut to the area; the views, papers and mosaics on that plan are left out), so it changes with the plan. It holds its own notes and dimensions (dimension, text, annotation, line, polyline, rect, ellipse), in the coordinates of the plan it shows, so that they stay on what they point at: drawn in it only, over what it shows, not on the plan. Its "layers" modifier ({ type: "layers", params: { layers: { <layer id>: true, false or "faded" } } }) shows, hides or fades (light grey, under what is shown whole) layers in it only, the others shown as on the plan; elevations, sections and viewpoints take one too. The outline of its area is shown on the plan in the editor, to place it, and never printed.',
       ),
     z
       .object({

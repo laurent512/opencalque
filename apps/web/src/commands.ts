@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { askTradeSheet, canAskTradeSheet } from './actions/tradeSheet'
 import { platform } from './platform'
 import { stepTab, useTabs } from './tabs'
 import { buildScene, childrenOf, componentsOf, levelsOn, pagesOf, rootOf, SNAP_KINDS, unusedComponents } from '@opencalque/core'
@@ -88,12 +89,14 @@ import { type Tool } from './tools'
 import { toast, useWindows } from './windows'
 import { letThrough } from './Modal'
 import { PANELS, resetLayout, showPanel, togglePanel, useDock, type PanelId } from './dock'
+import { newConversation, showCard, useChat } from './ai/chat'
 import { useDevNote } from './devNote'
 import { drawing } from './canvas/drawing'
 import { importFile } from './drop'
 import { importFloorPlan } from './floorplan'
-import { msg, t } from './i18n'
-import { setPrefs, usePrefs } from './prefs'
+import { msg, t, tn } from './i18n'
+import { setAiPrefs, setPrefs, usePrefs } from './prefs'
+import { APPLY_MODE, APPLY_MODES } from './ai/applyMode'
 import { SNAP_CHOICES, snapCommand, snapOn, toggleSnap } from './snaps'
 import { toggleTheme, useTheme } from './theme'
 import { labelOf } from './ui'
@@ -102,6 +105,12 @@ import { RESERVED_KEYS, readShortcutsFile, settleShortcuts, shortcutsFile } from
 import { richEditor, SIZE_STEP } from './textFormat'
 import { textSelected } from './textSelection'
 import { materialFromSelection } from './panels/MaterialsPanel'
+import { approvalOrder, approve, approveAll, closePreview, decline, togglePreview, useReview } from './ai/review'
+import { clearOriginOps } from './ai/proposals'
+import { SPEAKERS, type SpeakerId } from './ai/experts'
+import { addedBy } from './ai/history'
+import { useBoard } from './ai/board'
+import { preview } from './ai/review'
 
 /**
  * Everything the user can trigger, in one list. The command palette, the keyboard handler, the
@@ -187,7 +196,7 @@ function storeOverrides(overrides: Record<string, string[]>): void {
 const tool = (id: Tool, title: string, key: string, keywords?: string): Command => ({ id: `tool.${id}`, title, category: 'Tools', keys: [key], ...(keywords && { keywords }), run: () => setTool(id) })
 
 /** The categories commands are grouped under, listed here so that their names get translated. */
-export const CATEGORIES = [msg('General'), msg('File'), msg('Edit'), msg('Components'), msg('View'), msg('Panels'), msg('Tools'), msg('Pages'), msg('Layers'), msg('Insert'), msg('Extensions'), msg('Text')]
+export const CATEGORIES = [msg('General'), msg('File'), msg('Edit'), msg('Components'), msg('View'), msg('Panels'), msg('Tools'), msg('Pages'), msg('Layers'), msg('Insert'), msg('Extensions'), msg('Text'), msg('Assistant'), msg('Added by')]
 
 const panel = (id: PanelId, keys?: string[]): Command => ({
   id: `view.panel.${id}`,
@@ -199,7 +208,117 @@ const panel = (id: PanelId, keys?: string[]): Command => ({
   run: () => togglePanel(id),
 })
 
+/** The card of a proposal the keys are pressed in (its buttons take the focus when clicked), if any. */
+const focusedProposal = (): string | null => (document.activeElement instanceof HTMLElement ? (document.activeElement.closest<HTMLElement>('[data-proposal]')?.dataset.proposal ?? null) : null)
+
+/**
+ * The proposal of the assistant a command acts on: the card in focus, else the one shown on the
+ * plan, else the latest still waiting. Only one waiting: the others are done or out of date.
+ */
+function proposalAimed(): string | null {
+  const { proposals, previewing } = useReview.getState()
+  const focused = focusedProposal()
+  const id = focused ?? previewing ?? Object.values(proposals).filter((p) => p.status === 'proposed').sort((a, b) => b.made - a.made)[0]?.id ?? null
+  return id && proposals[id]?.status === 'proposed' ? id : null
+}
+const aimed = () => proposalAimed() !== null
+const inCard = () => focusedProposal() !== null && aimed()
+/** Whether anything in the drawing says the assistant added or changed it. */
+const hasOrigins = () => Object.values(get().doc.nodes).some((node) => node.origin)
+
+/** What a speaker added, among what can be picked where the person is. */
+const addedHere = (speaker: SpeakerId) =>
+  buildScene(get().doc, get().scope, registry)
+    .filter((item) => !item.locked && addedBy(item.node, speaker))
+    .map((item) => item.node.id)
+
+/** Select › Added by: one command for each speaker, its name for a title. */
+export const ADDED_BY_COMMANDS = SPEAKERS.map((s) => `assistant.selectAddedBy.${s.id}`)
+const ADDED_BY: Command[] = SPEAKERS.map((s) => ({
+  id: `assistant.selectAddedBy.${s.id}`,
+  title: s.name,
+  category: 'Added by',
+  keywords: 'select origin provenance who expert assistant ai',
+  when: () => Object.values(get().doc.nodes).some((node) => addedBy(node, s.id)),
+  run: () => {
+    const ids = addedHere(s.id)
+    select(ids)
+    toast(tn(ids.length, '{n} object selected', '{n} objects selected'))
+  },
+}))
+
+/** Previews the proposal waiting after the one shown (the first when none is), and brings its card into sight. */
+function nextProposal(): void {
+  const { proposals, previewing } = useReview.getState()
+  const waiting = Object.values(proposals)
+    .filter((p) => p.status === 'proposed')
+    .sort((a, b) => a.made - b.made)
+  if (waiting.length === 0) return
+  const at = waiting.findIndex((p) => p.id === previewing)
+  const next = waiting[(at + 1) % waiting.length]
+  showPanel('assistant')
+  preview(next.id)
+  requestAnimationFrame(() => {
+    const card = document.querySelector<HTMLElement>(`[data-proposal="${CSS.escape(next.id)}"]`)
+    card?.scrollIntoView({ block: 'nearest' })
+    card?.focus({ preventScroll: true })
+  })
+}
+
 const STATIC: Command[] = [
+  // In a card of the assistant's: before every other command, so that its keys (Delete, Space) are its own there.
+  { id: 'assistant.newConversation', title: msg('New conversation'), category: 'Assistant', keywords: 'chat assistant ai clear start fresh', when: () => !useChat.getState().busy && useChat.getState().entries.length > 0, run: () => (newConversation(), showPanel('assistant')) },
+  { id: 'assistant.approve', title: msg('Approve the proposal'), category: 'Assistant', keys: ['Mod+Enter'], keywords: 'accept apply assistant ai', when: aimed, run: () => void approve(proposalAimed()!) },
+  { id: 'assistant.decline', title: msg('Decline the proposal'), category: 'Assistant', keys: ['Delete'], keywords: 'refuse reject assistant ai', when: inCard, run: () => decline(proposalAimed()!) },
+  { id: 'assistant.togglePreview', title: msg('Preview the proposal on the plan'), category: 'Assistant', keys: ['Space'], keywords: 'show assistant ai', when: inCard, run: () => togglePreview(proposalAimed()!) },
+  {
+    id: 'assistant.approveAll',
+    title: msg('Approve every proposal waiting'),
+    category: 'Assistant',
+    keywords: 'accept apply all every cards assistant ai experts',
+    when: () => approvalOrder().length > 0 && !useChat.getState().busy,
+    run: () => {
+      const { approved, stoppedAt } = approveAll()
+      showPanel('assistant')
+      if (stoppedAt) requestAnimationFrame(() => showCard(stoppedAt))
+      toast(stoppedAt ? tn(approved, 'Approved {n}; the next one is yours to look at.', 'Approved {n}; the next one is yours to look at.') : tn(approved, 'Approved {n} proposal.', 'Approved {n} proposals.'))
+    },
+  },
+  { id: 'assistant.closePreview', title: msg('Close the preview of the proposal'), category: 'Assistant', when: () => useReview.getState().previewing !== null, run: closePreview },
+  {
+    id: 'assistant.nextApplyMode',
+    title: msg('Change what the Assistant may change without asking'),
+    category: 'Assistant',
+    keywords: 'permission approve approval auto full access mode shield assistant ai experts',
+    run: () => {
+      const { apply } = usePrefs.getState().ai
+      const next = APPLY_MODES[(APPLY_MODES.indexOf(apply) + 1) % APPLY_MODES.length]
+      setAiPrefs({ apply: next })
+      toast(t(APPLY_MODE[next].name))
+    },
+  },
+  {
+    id: 'assistant.nextProposal',
+    title: msg('Go to the next proposal'),
+    category: 'Assistant',
+    keywords: 'card waiting review expert assistant ai',
+    when: () => Object.values(useReview.getState().proposals).some((p) => p.status === 'proposed'),
+    run: nextProposal,
+  },
+  { id: 'assistant.tradeSheet', title: msg('Prepare the plan of a trade'), category: 'Assistant', keywords: 'sheet craftsman electrician heating lighting kitchen plumber legend quantities hand over trade assistant ai', when: canAskTradeSheet, run: askTradeSheet },
+  {
+    id: 'assistant.chooseExpert',
+    title: msg('Choose an expert to write to'),
+    category: 'Assistant',
+    keywords: 'to mention kitchen electrician lighting heating interior architect plumber garden assistant ai',
+    when: () => prefs().ai.team,
+    run: () => {
+      showPanel('assistant')
+      // Once the panel has drawn its chip, which the picker opens from.
+      requestAnimationFrame(() => useBoard.setState({ picking: true }))
+    },
+  },
+  ...ADDED_BY,
   // While a text is typed in place: before every other command, so that their keys (Mod+I) are theirs there.
   { id: 'text.bold', title: msg('Bold'), category: 'Text', keys: ['Mod+B'], global: true, when: typingRich, run: () => richEditor()?.toggle('bold') },
   { id: 'text.italic', title: msg('Italic'), category: 'Text', keys: ['Mod+I'], global: true, when: typingRich, run: () => richEditor()?.toggle('italic') },
@@ -227,6 +346,7 @@ const STATIC: Command[] = [
   { id: 'file.import', title: msg('Import…'), category: 'File', keys: ['Mod+I'], global: true, interrupts: true, keywords: 'pdf picture image dxf library components extension plan', run: importFile },
   // What the drawing can tell is wrong with it, in the Problems panel, which checks it again as it changes.
   { id: 'file.check', title: msg('Check the drawing'), category: 'File', global: true, keywords: 'problems errors mistakes inconsistencies verify heights walls rooms', run: () => showPanel('problems') },
+  { id: 'file.clearAssistantHistory', title: msg('Clear the experts’ history'), category: 'File', keywords: 'origin provenance who added assistant ai privacy', when: hasOrigins, run: () => void apply(clearOriginOps(get().doc)) },
   { id: 'file.drawingSettings', title: msg('Drawing settings'), category: 'File', global: true, interrupts: true, keywords: 'units decimal comma square feet metres project client address author', run: () => useWindows.setState({ drawingSettingsOpen: true }) },
   { id: 'file.export', title: msg('Export…'), category: 'File', keys: ['Mod+P', 'Mod+E'], global: true, interrupts: true, keywords: 'pdf svg dxf print', run: () => useWindows.setState({ exportOpen: true, exportSelection: false }) },
   // From the right-click menu: what is selected, papers as their sheets in a PDF, anything else alone in a picture.
@@ -363,6 +483,22 @@ const STATIC: Command[] = [
     keywords: 'hide collapse expand bottom tools',
     checked: () => prefs().showToolbar,
     run: () => setPrefs({ showToolbar: !prefs().showToolbar }),
+  },
+  {
+    id: 'view.assistantWork',
+    title: msg('Show the experts’ work'),
+    category: 'View',
+    keywords: 'cursor trail ai assistant draft',
+    checked: () => prefs().assistantWork,
+    run: () => setPrefs({ assistantWork: !prefs().assistantWork }),
+  },
+  {
+    id: 'view.expertNotes',
+    title: msg('Experts’ notes'),
+    category: 'View',
+    keywords: 'notes rooms plan pinned assistant ai',
+    checked: () => prefs().expertNotes,
+    run: () => setPrefs({ expertNotes: !prefs().expertNotes }),
   },
   {
     id: 'view.toggleClearances',

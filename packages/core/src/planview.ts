@@ -1,7 +1,7 @@
 import { childrenOf, isPlan, isVisible, rootOf } from './document'
 import { boundsTouch, type Bounds, type Vec2 } from './geometry'
-import { viewLayers } from './modifiers'
-import { primitiveBounds, transformPrimitive, type Primitive } from './primitives'
+import { viewFadedLayers, viewLayers } from './modifiers'
+import { fadedPrimitive, primitiveBounds, transformPrimitive, type Primitive } from './primitives'
 import type { Document, Node, NodeOf } from './schema'
 
 /*
@@ -122,6 +122,7 @@ export function planViewPrimitives(view: PlanView, doc: Document, draw: (node: N
   const page = planLookedAt(doc, view)
   if (!page) return [edge]
   const layers = viewLayers(view)
+  const faded = viewFadedLayers(view)
   const area: Bounds = { minX: view.area.x, minY: view.area.y, maxX: view.area.x + view.area.width, maxY: view.area.y + view.area.height }
   const placing = planViewTransform(view)
   // A little larger than the frame, so that where a wall is cut shows no line inside it.
@@ -129,7 +130,9 @@ export function planViewPrimitives(view: PlanView, doc: Document, draw: (node: N
   const out: Primitive[] = []
   for (const child of childrenOf(doc, page)) {
     if (child.id === view.id || LEFT_OUT.has(child.type) || !isVisible(doc, child, layers)) continue
-    for (const prim of draw(child, layers)) {
+    const fading = child.layer !== undefined && faded.has(child.layer)
+    for (const drawn of draw(child, layers)) {
+      const prim = fading ? fadedPrimitive(drawn, FADED_LAYER) : drawn
       // What is drawn on screen only (a view's line, a guide) is not the plan's to show.
       if (prim.screen) continue
       const box = primitiveBounds(prim)
@@ -155,6 +158,10 @@ export function planViewPrimitives(view: PlanView, doc: Document, draw: (node: N
   }
   return [...out, edge]
 }
+
+/** How much of its ink a layer faded in a plan view keeps: light grey, read under what is shown whole. */
+export const FADED_LAYER = 0.3
+
 
 /** A closed shape cut to a box (Sutherland and Hodgman): the part of it inside, closed along the box's sides. */
 export function cutToBox(points: Vec2[], box: Bounds): Vec2[] {

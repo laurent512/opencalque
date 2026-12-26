@@ -54,6 +54,21 @@ describe('setting up the toolbar by dragging', () => {
     expect(dropOn(small, { kind: 'entry', at: 5 }, { kind: 'join', at: 4 })).toBe(small)
   })
 
+  it('puts the door, the window and the roof on one button, never with tools nor with the other others', () => {
+    expect(TOOLBAR_DEFAULT).toContainEqual(['door', 'window', 'roof'])
+    // A toolbar stored before keeps them apart, and they can be joined by dragging.
+    const apart: ToolbarLayout = [['wall'], ['door'], ['window'], ['library']]
+    expect(canJoin(apart, { kind: 'entry', at: 2 }, 1)).toBe(true)
+    expect(dropOn(apart, { kind: 'entry', at: 2 }, { kind: 'join', at: 1 })).toEqual([['wall'], ['door', 'window'], ['library']])
+    expect(canJoin(apart, { kind: 'entry', at: 1 }, 0)).toBe(false)
+    expect(canJoin(apart, { kind: 'entry', at: 3 }, 1)).toBe(false)
+    expect(canJoin(apart, { kind: 'new', id: 'roof' }, 1)).toBe(true)
+    // A tool let go among them goes before their button, on one of its own.
+    expect(dropOn([['door', 'window']], { kind: 'new', id: 'wall' }, { kind: 'list', at: 0, index: 1 })).toEqual([['wall'], ['door', 'window']])
+    // Read back, a list mixing them comes apart by sort.
+    expect(tidyToolbar([['line', 'window', 'library', 'door', 'rect']])).toEqual([['line', 'rect'], ['window', 'door'], ['library']])
+  })
+
   it('puts in what was not in it, separators any number of times, and takes out what is dragged out', () => {
     expect(dropOn(small, { kind: 'new', id: 'connect' }, { kind: 'join', at: 4 })[4]).toEqual(['wall', 'connect'])
     expect(dropOn(small, { kind: 'new', id: SEPARATOR }, { kind: 'before', at: 1 })).toEqual([['select'], SEPARATOR, ['hand'], SEPARATOR, ['line', 'rect'], ['wall'], ['door'], SEPARATOR, ['undo']])

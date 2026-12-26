@@ -96,10 +96,11 @@ export interface Seen {
  * a turn for 180 ms at a time), with every level it may show, which it leaves out as it draws; and
  * as soon as the browser has drawn what brought it into sight (a loader), not when the editor is
  * idle: the 3D is all there is to see. `raising` is told when a raising waits or is under way, and
- * when it is done.
+ * when it is done. `instead` is raised in place of the drawing (the drawing with a card previewed applied).
  */
-export function useSeen(camera: Camera | null, active: boolean, whole = false, raising?: (now: boolean) => void): Seen | null {
-  const doc = useStore((s) => s.doc)
+export function useSeen(camera: Camera | null, active: boolean, whole = false, raising?: (now: boolean) => void, instead?: Document): Seen | null {
+  const stored = useStore((s) => s.doc)
+  const doc = instead ?? stored
   const extensions = useExtensions((s) => s.version)
   const editing = useStore((s) => s.base !== null)
   // The plan it looks at: its own page's, or the one it says when its view is shown on another.

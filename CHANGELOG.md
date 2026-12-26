@@ -8,9 +8,36 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ### New
 - A star and a number typed in a length is that many main lines of the drawing's grid: with a grid of 910 mm, `*2` is 1820 mm (Drawing settings › Grid › Always the same).
+- The Assistant applies its changes as it makes them, and each request is undone in one go: from the line of what it changed under it (a click shows it on the plan, ↶ undoes it), with Ctrl+Z, or with ↺ beside one of your messages, which puts the drawing back as it was before it. A shield beside the message field switches to Ask for approval, where each change comes as a card with what it adds, changes and removes and the problems it would make, shown on the plan as soon as it is made, to approve as one step or decline.
+- The Assistant brings in experts, in beta: a client’s adviser, an architect, an interior designer, a kitchen designer, a lighting designer, a heating engineer, an electrician, a plumber and a landscape designer, each working on the layer of its trade and only on what is of its trade, passing needs to the others, pinning notes on the plan room by room, and proposing cards to approve. Write to one from the picker at the start of the message field’s buttons or with @, or let the Assistant choose. Preferences › AI › The team shows what each is told of its trade, what it may change and the standards it follows; there you can rewrite its instructions, change its colour or leave it out.
+- The Assistant and its experts are seen at work: a cursor in their colour on the plan with a label saying what they do, what they draw appearing as the cursor reaches it (View › Show the experts’ work).
+- What an approved proposal adds or changes says who made it at the bottom of Properties, with the date and the proposal; Edit › Select what was added by selects it, and File › Drawing settings clears it from the drawing.
+- Each expert prepares the plan to hand its craftsman, as a card: a page named after the trade with an A3 sheet, the plan seen through its layers (the electrician’s without the furniture, the lighting designer’s with the furniture faded), the legend with its symbols, the quantities by room, what controls what, the mounting heights and a line saying the plan is indicative; for the kitchen, the kitchen larger with an elevation of each wall it fits out. Its objects are first put on their trade’s layer. Preview it large, then open its page or export it as a PDF. Also in the command palette (Prepare the plan of a trade), on the command line (`opencalque sheet electrical plan.opencalque`) and for agents (`make_trade_sheet`).
+- A table of objects can count them room by room: a column for each room and one for what stands in none. Older versions draw it without the split.
+- A plan view can fade a layer, drawn light grey under the others: its eye in the view’s layers goes from shown to faded to hidden. Older versions show the layer whole.
+- Experts the Assistant brings in for one request work side by side, each with its cursor on the plan (with Claude and services compatible with OpenAI; one after the other with the Claude CLI and Ollama).
+- Cards that clash say so: touching the same objects, putting objects in the same place, or making a problem together. See both shows the two on the plan in their colours, Ask for arbitration asks the Assistant to decide, and Approve anyway puts the other out of date until it is undone.
+- Approve all, above the message field and in the command palette, approves the cards waiting in order, each after those it goes on from, and stops at the first in conflict.
+- The names at the head of the Assistant panel show only what one expert said, and open its file with a right-click: its cards, the needs it sent and received, its notes.
+- A gauge in the head of the Assistant panel counts the tokens of the last request and of the conversation, speaker by speaker.
+- Preferences › AI › Economical coordinator has the Assistant coordinate its experts on Haiku, the experts keeping the model chosen.
+- A card previewed shows in the 3D, raised with the building in its expert’s colour, with the experts’ cursors and notes; elevations on the page show it too.
+- An object the Assistant or an expert speaks of shows in the conversation as a label with its name, which a click selects and shows on the plan, in place of its id.
+
+### Improved
+- An empty conversation of the Assistant welcomes you with what it does and its team of experts, a click on one writing to it; a New conversation button beside the list of conversations; the experts offered after @ show their icons.
+- The model button of the Assistant opens a picker like Claude’s: search every provider’s models, the providers set up down its left (+ sets up another), switch provider by choosing one of its models.
+- “Set it up in Preferences”, in the Assistant panel with no provider, opens Preferences on the AI page.
+- The Assistant's conversation goes request by request: the Assistant answers, an expert it brought in answering in the thread in its colour, two or more brought in shown as one discussion (an arrow unfolds who said what to whom), and at its foot what it changed, with the cards to decide on when it asks for approval; what one trade needs of another, the Assistant passes on itself.
+- The Assistant has a colour of its own, a rose, in its replies, its cursor and its previews; a spinner shows who is at work, the Assistant or an expert, instead of “Working…”.
+- What the Assistant says in a row is one bubble under its name, its work shown as an assistant of code shows it: “Thought for 17 s”, one line of what its tools did (“Added 25 objects and looked at the drawing”), what it says between them, “Working for 42 s” under it, then the whole folded under “Worked for 1 min 15 s” with only its answer shown, a click opening it; what it thinks is folded under one line, opened with a click, and with the Claude CLI its reply comes as it is written and its tokens are counted.
+- Preferences › AI switches on the services you want (Claude, the Claude CLI, Ollama, another service), each with its settings; the model is chosen beside the message among those of every service on.
+- Window and Roof are under the arrow of the Door button in the toolbar, which shows the one used last: one button instead of three.
+- The name OpenCalque at the top left of the window is set a little less bold.
 
 ### Fixed
 - Two walls of different thickness meeting nearly in line now step from one thickness to the other at the joint, whichever way they turn, instead of sometimes being drawn as a long taper.
+- Stopping the Assistant while it thinks with the Claude CLI stops it at once; on Windows the CLI went on until it had finished.
 
 ## 2.30.0 — 2026-12-23
 

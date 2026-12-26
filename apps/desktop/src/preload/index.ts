@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Platform } from '../../../web/src/platform'
 
+let cliCalls = 0
+
 const desktop: Platform = {
   desktop: true,
   request: async (url, init, stream) => {
@@ -20,7 +22,20 @@ const desktop: Platform = {
     }
   },
   cancelRequest: (id: number) => ipcRenderer.send('net:cancel', id),
-  claudeCli: (input) => ipcRenderer.invoke('claude:run', input),
+  claudeCli: async (input, onDelta) => {
+    if (!onDelta) return ipcRenderer.invoke('claude:run', input)
+    // As for a streamed request: the pieces come as events of their own, told apart by the call's number.
+    const id = ++cliCalls
+    const listener = (_: unknown, of: number, delta: { thinking?: string; text?: string }) => {
+      if (of === id) onDelta(delta)
+    }
+    ipcRenderer.on('claude:delta', listener)
+    try {
+      return await ipcRenderer.invoke('claude:run', input, id)
+    } finally {
+      ipcRenderer.removeListener('claude:delta', listener)
+    }
+  },
   cancelClaudeCli: () => ipcRenderer.send('claude:cancel'),
   agentBridge: {
     set: (on) => ipcRenderer.send('bridge:set', on),

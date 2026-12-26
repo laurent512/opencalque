@@ -1,3 +1,4 @@
+import { Provenance } from './origin'
 import { type Bounds, type NodeOf, applyOps, lookedAt, pagesOf, controlSide, linksAt, boundsOf, dist, unionBounds, mountedOn, mountOf, stretchOps, wallAxesBounds, childrenOf, leavesOf, nodePrimitives, rootOf, type Node, type Op, roomAt, enclosedMeasure, wallEndsAt, TEXT_FIELDS, madeLikeWall } from '@opencalque/core'
 import { executeById } from '../../commands'
 import { moveSelectionBy } from '../../actions/edit'
@@ -413,6 +414,7 @@ function Selection({ nodes }: { nodes: Node[] }) {
           <EnclosedArea measure={measure} several={!single} />
         </Section>
       )}
+      {single && <Provenance node={node} />}
     </FocusedSections.Provider>
   )
 }

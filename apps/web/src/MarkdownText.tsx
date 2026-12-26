@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { t } from './i18n'
 import { blocks, inlines, type Block, type Inline } from './markdown'
 
@@ -7,17 +7,18 @@ import { blocks, inlines, type Block, type Inline } from './markdown'
  * draw some links or pictures its own way (the Feedback window shows the files of a report); it
  * returns undefined for those it leaves to the default.
  */
-export function Markdown({ text, link }: { text: string; link?: (part: Extract<Inline, { type: 'link' | 'picture' }>, key: number) => ReactNode | undefined }) {
+export function Markdown({ text, link, words }: { text: string; link?: (part: Extract<Inline, { type: 'link' | 'picture' }>, key: number) => ReactNode | undefined; words?: (text: string, key: number) => ReactNode }) {
   const inline = (part: Inline, i: number): ReactNode => {
     switch (part.type) {
       case 'text':
-        return part.text
+        return words ? <Fragment key={i}>{words(part.text, i)}</Fragment> : part.text
       case 'strong':
         return <strong key={i}>{part.children.map(inline)}</strong>
       case 'em':
         return <em key={i}>{part.children.map(inline)}</em>
       case 'code':
-        return <code key={i}>{part.text}</code>
+        // A word in code may be an id the caller draws its own way (`words`): then it is not code.
+        return words && /^[a-z][a-z0-9]*_[0-9a-z]+$/.test(part.text.trim()) ? <Fragment key={i}>{words(part.text.trim(), i)}</Fragment> : <code key={i}>{part.text}</code>
       case 'link':
       case 'picture':
         return (

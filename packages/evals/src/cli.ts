@@ -14,7 +14,7 @@ import { TASKS } from './tasks'
 
 /*
  * pnpm evals [--model claude-sonnet-5-5] [--surface assistant|outside|both] [--tasks a,b]
- *            [--repeat 1] [--concurrency 3] [--provider anthropic|compatible --base-url URL]
+ *            [--repeat 1] [--concurrency 3] [--provider anthropic|claude-cli|compatible --base-url URL]
  *            [--no-pictures] [--baseline summary.json] [--min 0.8] [--out folder] [--list]
  *
  * Runs the tasks against a real model and writes, in a folder of results: summary.md and
@@ -24,7 +24,8 @@ import { TASKS } from './tasks'
 
 const HELP = `pnpm evals [options]
   --model <id>          the model (default claude-sonnet-5-5)
-  --provider <name>     anthropic (default, needs ANTHROPIC_API_KEY) or compatible (--base-url)
+  --provider <name>     anthropic (default, needs ANTHROPIC_API_KEY), claude-cli (the Claude Code CLI
+                        signed in here; --model '' for its own) or compatible (--base-url)
   --base-url <url>      a chat-completions service, e.g. http://localhost:11434/v1 for Ollama
   --surface <name>      assistant, outside (the MCP server) or both (default assistant)
   --tasks <ids>         some tasks only, separated by commas (default all; --list shows them)
@@ -79,7 +80,7 @@ const repeat = Math.max(1, Math.min(20, Number(values.repeat) || 1))
 const concurrency = Math.max(1, Math.min(16, Number(values.concurrency) || 1))
 const timeout = Math.max(30, Number(values.timeout) || 420) * 1000
 const pictures = !values['no-pictures']
-if (values.provider !== 'anthropic' && values.provider !== 'compatible') fail(`--provider is anthropic or compatible, not ${values.provider}.`)
+if (values.provider !== 'anthropic' && values.provider !== 'compatible' && values.provider !== 'claude-cli') fail(`--provider is anthropic, claude-cli or compatible, not ${values.provider}.`)
 
 let provider: ReturnType<typeof makeProvider>
 try {
@@ -90,7 +91,7 @@ try {
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const date = new Date().toISOString().slice(0, 16).replace(':', '-')
-const out = resolve(values.out ?? join(root, 'packages/evals/results', `${date}-${values.model.replace(/[^\w.-]+/g, '_')}`))
+const out = resolve(values.out ?? join(root, 'packages/evals/results', `${date}-${(values.model || values.provider).replace(/[^\w.-]+/g, '_')}`))
 mkdirSync(out, { recursive: true })
 const before: Summary | undefined = values.baseline ? (existsSync(values.baseline) ? JSON.parse(readFileSync(values.baseline, 'utf8')) : fail(`There is no ${values.baseline}.`)) : undefined
 let commit: string | undefined
@@ -133,7 +134,7 @@ async function worker(): Promise<void> {
 await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker))
 
 graded.sort((a, b) => a.surface.localeCompare(b.surface) || TASKS.findIndex((t) => t.id === a.task) - TASKS.findIndex((t) => t.id === b.task) || a.attempt - b.attempt)
-const summary = summarize(graded, { model: values.model, provider: values.provider === 'compatible' ? `compatible (${values['base-url']})` : 'anthropic', date: new Date().toISOString().slice(0, 10), commit })
+const summary = summarize(graded, { model: values.model || 'the CLI’s own', provider: values.provider === 'compatible' ? `compatible (${values['base-url']})` : values.provider, date: new Date().toISOString().slice(0, 10), commit })
 const text = markdown(summary, before)
 writeFileSync(join(out, 'summary.json'), JSON.stringify(summary, null, 2))
 writeFileSync(join(out, 'summary.md'), text)

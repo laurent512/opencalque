@@ -3,6 +3,9 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { applyEdit, DRAWING_TOOLS, runDrawingTool, type Document, type DrawingHost, type ToolSpec } from '@opencalque/core'
 import { runRequest, systemPrompt, toolsFor, type AgentHost } from '../../../apps/web/src/ai/agent'
 import type { ChatSession, Provider, ToolResult, TurnInput } from '../../../apps/web/src/ai/types'
+import { runTeam, TEAM_TOOLS, type TeamEvents, type TeamSetup } from '../../../apps/web/src/ai/team'
+import { briefOf, speakerOf, type SpeakerId } from '../../../apps/web/src/ai/experts'
+import { noTeam, type TeamTrace } from './grade'
 import { mcpServer, type Backend } from '../../cli/src/mcp'
 import { renderPicture } from '../../cli/src/render'
 import { PAGE, registry } from './plans'
@@ -42,6 +45,8 @@ export interface RunResult {
   finished: boolean
   error?: string
   transcript: Entry[]
+  /** What the team did, for a task run with the experts. */
+  team?: TeamTrace
 }
 
 /** Longest text kept from one message or result in a transcript. */
@@ -96,21 +101,104 @@ const picture = async (svg: string, pixels: number) => renderPicture(svg, pixels
 /** The part of the drawing said to be on screen: the whole of every plan the tasks start from. */
 const VISIBLE = { minX: -1000, minY: -1000, maxX: 11000, maxY: 9000 }
 
-/** The assistant built into the app, as the app runs it. */
+/** The assistant built into the app, as the app runs it by default: its changes a proposal the person approves. */
 export async function runAssistant(task: Task, start: Document, provider: Provider, signal: AbortSignal): Promise<RunResult> {
+  if (task.team) return runWithTeam(task, start, provider, signal)
   const run = blank(start)
   const host: AgentHost = {
     registry,
     state: () => ({ doc: run.doc, scope: PAGE, selection: task.selection ?? [], activeLayer: Object.keys(run.doc.layers)[0], visible: VISIBLE }),
-    // As the store does (`applied`): the edit, and what follows from it.
+    // As the draft does (`ai/draft.ts`, the store's `applied`): the edit, and what follows from it.
+    // What the drawing ends as is the proposal, graded as if the person approved it.
     apply: (ops) => {
       run.doc = applyEdit(run.doc, ops, registry).doc
     },
     ...(provider.pictures ? { picture } : {}),
   }
-  const session = recorded(provider.createSession({ system: systemPrompt(registry, provider.pictures), tools: toolsFor(provider.pictures) }), run)
+  const session = recorded(provider.createSession({ system: systemPrompt(registry, provider.pictures, true), tools: toolsFor(provider.pictures) }), run)
   try {
     await runRequest(session, host, task.prompt, { onText: () => {}, onActivity: (kind, text) => kind === 'error' && run.transcript.push({ note: text }) }, signal)
+  } catch (error) {
+    run.error = provider.describeError(error) || 'stopped'
+    run.transcript.push({ error: run.error })
+  }
+  return run
+}
+
+/**
+ * The assistant with its experts, as the app runs it when they are in use (`ai/team.ts`): each
+ * speaker a session of its own, sharing one prompt and one list of tools, briefed once; every card
+ * approved as soon as it is made, in the order made, as a person approving them all would.
+ */
+async function runWithTeam(task: Task, start: Document, provider: Provider, signal: AbortSignal): Promise<RunResult> {
+  const run = blank(start)
+  const team = noTeam()
+  run.team = team
+  const editor: AgentHost = {
+    registry,
+    state: () => ({ doc: run.doc, scope: PAGE, selection: task.selection ?? [], activeLayer: Object.keys(run.doc.layers)[0], visible: VISIBLE }),
+    apply: (ops) => {
+      run.doc = applyEdit(run.doc, ops, registry).doc
+    },
+    ...(provider.pictures ? { picture } : {}),
+  }
+  const sessions = new Map<SpeakerId, ChatSession>()
+  const briefed = new Set<SpeakerId>()
+  const system = systemPrompt(registry, provider.pictures, true)
+  const tools = [...toolsFor(provider.pictures), ...TEAM_TOOLS]
+  let made = 0
+  const setup: TeamSetup = {
+    editor,
+    edit: (doc, ops) => applyEdit(doc, ops, registry),
+    experts: true,
+    session: (speaker) => {
+      const known = sessions.get(speaker)
+      if (known) return known
+      const session = recorded(provider.createSession({ system, tools }), run)
+      sessions.set(speaker, session)
+      return session
+    },
+    opening: (speaker) => {
+      if (briefed.has(speaker)) return ''
+      briefed.add(speaker)
+      const brief = briefOf(speaker, { doc: run.doc, language: task.language ?? 'en', experts: true })
+      return brief ? `<brief>\n${brief}\n</brief>\n\n` : ''
+    },
+    start: () => undefined,
+    // The layer of a trade by its English name, as the app names it in English.
+    layer: (speaker) => (speaker === 'assistant' ? undefined : speakerOf(speaker).layer),
+    propose: (speaker, slice, meta) => {
+      if (slice.ops.length === 0) return null
+      run.doc = applyEdit(run.doc, slice.ops, registry).doc
+      const added = slice.ops.flatMap((op) => (op.op === 'add_node' && op.node.id ? [op.node.id] : []))
+      const changed = slice.ops.flatMap((op) => (op.op === 'update_node' ? [op.id] : []))
+      const title = meta.title || meta.reply.slice(0, 60)
+      team.proposals.push({ speaker, title, added, changed })
+      return { id: `proposal_${++made}`, title, status: 'proposed' }
+    },
+    carried: () => undefined,
+    newId: (kind) => `${kind}_${++made}`,
+    pin: (doc, room, at) => {
+      const node = room ? doc.nodes[room] : undefined
+      return node?.type === 'room' ? { x: node.x, y: node.y } : (at ?? null)
+    },
+    page: PAGE,
+  }
+  const events: TeamEvents = {
+    text: () => {},
+    thinking: () => {},
+    activity: (_speaker, _within, kind, text) => kind === 'error' && run.transcript.push({ note: text }),
+    consultStart: (consult) => team.consulted.push(consult.expert),
+    consultEnd: () => {},
+    need: (need) => team.needs.push({ from: need.from, to: need.to, what: need.what }),
+    needsDone: () => {},
+    report: (report) => team.reports.push({ speaker: report.speaker, title: report.title }),
+    plan: () => {},
+    note: (note) => team.notes.push({ speaker: note.speaker, text: note.text, ...(note.room ? { room: note.room } : {}) }),
+    programme: () => {},
+  }
+  try {
+    await runTeam(setup, { needs: {} }, 'assistant', task.prompt, events, signal, [], { selection: true })
   } catch (error) {
     run.error = provider.describeError(error) || 'stopped'
     run.transcript.push({ error: run.error })
@@ -178,4 +266,4 @@ export async function runOutside(task: Task, start: Document, provider: Provider
 export const runOn = (surface: Surface) => (surface === 'assistant' ? runAssistant : runOutside)
 
 /** Whether a task can be run on a surface with a provider that can or cannot see pictures. */
-export const runs = (task: Task, surface: Surface, pictures: boolean) => (pictures || !task.pictures) && (surface === 'assistant' || !task.selection || !!task.outside)
+export const runs = (task: Task, surface: Surface, pictures: boolean) => (pictures || !task.pictures) && (surface === 'assistant' || (!task.team && (!task.selection || !!task.outside)))

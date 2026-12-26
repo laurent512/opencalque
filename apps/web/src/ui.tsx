@@ -97,6 +97,24 @@ export function TypeIcon({ node }: { node: Node }) {
 }
 
 /** The name shown for a node that the user has not named. */
+/**
+ * What kind of thing a node is, in the person's words, whatever it is called: "Wall", "Door", the
+ * name of a component for one of its placements. `also` holds nodes not in `doc` (those a
+ * proposal of the assistant adds), where a placement's component may be.
+ */
+export function kindOf(doc: Document, node: Node, also: Record<string, Node | null> = {}): string {
+  if (node.type === 'instance') {
+    if (node.of !== undefined) return t('Tag')
+    const component = doc.nodes[node.component] ?? also[node.component]
+    return component?.name ?? t(TYPE_LABELS.component)
+  }
+  if (node.type === 'parametric') return t(registry.parametric.get(node.kind)?.label ?? node.kind)
+  if (node.type === 'polyline' && node.closed) return t('Polygon')
+  if (node.type === 'slab' && node.hole) return t('Opening in the floor')
+  if (node.type === 'wall' && node.railing === true) return t('Railing')
+  return t(TYPE_LABELS[node.type])
+}
+
 export function labelOf(doc: Document, node: Node): string {
   if (node.name) return node.name
   // A sun by its moment, which tells two apart.

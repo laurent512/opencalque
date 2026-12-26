@@ -46,7 +46,7 @@ export interface Platform {
   /** Desktop only: stops a streamed request `request` was given, by its `id`. */
   cancelRequest?(id: number): void
   /** Desktop only: sends a prompt to the Claude Code CLI installed on this computer. */
-  claudeCli?(input: { prompt: string; session?: string; model?: string; pictures?: { mime: string; data: string }[] }): Promise<{ text: string; session: string }>
+  claudeCli?(input: { prompt: string; session?: string; model?: string; pictures?: { mime: string; data: string }[] }, onDelta?: (delta: { thinking?: string; text?: string }) => void): Promise<{ text: string; session: string; usage?: unknown }>
   /** Desktop only: stops the CLI request in progress. */
   cancelClaudeCli?(): void
   /** Desktop only: lets agents on this computer work on the open drawing (`opencalque mcp --live`). */
@@ -83,8 +83,8 @@ export interface Platform {
   /** Desktop only: closes the app, asking first about unsaved changes, installs the downloaded version and starts it. */
   installUpdate?(): void
   setDirty(dirty: boolean): void
-  /** Desktop, development builds only: appends to a log in the app's logs folder (`snap.log`, what moved objects lined up with). */
-  log?(name: 'snap', text: string): void
+  /** Desktop, development builds only: appends to a log in the app's logs folder (`snap.log`, what moved objects lined up with; `assistant.log`, what the Assistant does in the background, `ai/trace.ts`). */
+  log?(name: 'snap' | 'assistant', text: string): void
   /**
    * Desktop only: where the keys of the assistant's services are kept, encrypted by the system
    * (Electron's `safeStorage`: the keychain on macOS, DPAPI on Windows, the keyring on Linux), rather

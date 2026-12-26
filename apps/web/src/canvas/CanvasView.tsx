@@ -21,6 +21,7 @@ import { useTheme } from '../theme'
 import { formatLength, formatNumber, unitSuffix } from '../units'
 import { toWorld } from '../view'
 import { trackedLines, trackedPoints } from './aim'
+import { closePreview, useReview } from '../ai/review'
 import { DARK_AROUND_CANVAS, DARK_CANVAS, drawScene, LIGHT_CANVAS, MAX_LINKED_WALLS, onPictureReady, onRepaint, type Overlay, type SizeLabel, type WallLinks } from './draw'
 import { framesOf } from '../perspective/seen'
 import { drawing } from './drawing'
@@ -711,6 +712,8 @@ export function CanvasView() {
         // The connect tool goes from the switch selected: Esc lets it go.
         if (c.gesture.kind === 'connect') select([])
         if (c.gesture.kind !== 'idle') reset(c)
+        // A proposal of the assistant shown on the plan: closed first.
+        else if (useReview.getState().previewing) closePreview()
         else if (s.tool !== 'select') setTool('select')
         // Going through the placements of a component: Escape stops, leaving the one shown selected.
         // In a 3D view gone into: out of it, its viewpoint selected, as out of a group.

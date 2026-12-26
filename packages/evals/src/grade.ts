@@ -28,7 +28,22 @@ export interface Outcome {
   start: Document
   doc: Document
   reply: string
+  /** What the team did, for a task run with the experts (`team` on the task). */
+  team?: TeamTrace
 }
+
+/** What the Assistant and its experts did in a run, besides the drawing: whom it brought in, what they passed on, pinned and reported. */
+export interface TeamTrace {
+  /** The experts consulted, in order. */
+  consulted: string[]
+  needs: { from: string; to: string; what: string }[]
+  notes: { speaker: string; text: string; room?: string }[]
+  reports: { speaker: string; title: string }[]
+  /** Each proposal, approved as it was made: who made it, its title, and what it added and changed. */
+  proposals: { speaker: string; title: string; added: string[]; changed: string[] }[]
+}
+
+export const noTeam = (): TeamTrace => ({ consulted: [], needs: [], notes: [], reports: [], proposals: [] })
 
 /** One thing a task asks for. A soft check is reported but does not fail the task. */
 export interface Check {

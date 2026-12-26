@@ -162,7 +162,7 @@ export const arrayModifier: ModifierKind = {
 export const layersModifier: ModifierKind = {
   type: 'layers',
   label: 'Layers',
-  description: 'Shows or hides layers in this view only; the others are shown as on the plan.',
+  description: 'Shows, fades or hides layers in this view only; the others are shown as on the plan.',
   params: [],
   apply: (prims) => prims,
   views: true,
@@ -210,14 +210,36 @@ export const BUILT_IN_MODIFIERS: ReadonlyMap<string, ModifierKind> = new Map([
   [levelModifier.type, levelModifier],
 ])
 
-/** How each layer a view sets is shown there, by layer id: from its Layers modifier, switched on. None when it sets none: every layer as on the plan. */
-export function viewLayers(view: Pick<Node, 'modifiers'>): Readonly<Record<string, boolean>> | undefined {
+/** The layers a view's Layers modifier, switched on, sets, by id: true, false, or 'faded'. */
+function layersSet(view: Pick<Node, 'modifiers'>): Record<string, unknown> | undefined {
   const modifier = view.modifiers?.find((m) => m.type === layersModifier.type && m.enabled !== false)
   const set = modifier?.params?.layers
-  if (!set || typeof set !== 'object') return undefined
+  return set && typeof set === 'object' ? (set as Record<string, unknown>) : undefined
+}
+
+/**
+ * How each layer a view sets is shown there, by layer id: from its Layers modifier, switched on. None
+ * when it sets none: every layer as on the plan. A layer faded there (`'faded'`) is shown: only a plan
+ * view draws it faded (`viewFadedLayers`); elsewhere, as a version that does not know the value
+ * would, it is shown whole.
+ */
+export function viewLayers(view: Pick<Node, 'modifiers'>): Readonly<Record<string, boolean>> | undefined {
+  const set = layersSet(view)
+  if (!set) return undefined
   const out: Record<string, boolean> = {}
-  for (const [id, shown] of Object.entries(set as Record<string, unknown>)) if (typeof shown === 'boolean') out[id] = shown
+  for (const [id, shown] of Object.entries(set)) if (typeof shown === 'boolean') out[id] = shown
+  else if (shown === 'faded') out[id] = true
   return Object.keys(out).length > 0 ? out : undefined
+}
+
+/**
+ * The layers a plan view draws faded, light grey under what it shows whole (`'faded'` in its Layers
+ * modifier): the furniture on the plan of the lighting designer, read without hiding its symbols
+ * (spec of the experts, §9.4).
+ */
+export function viewFadedLayers(view: Pick<Node, 'modifiers'>): ReadonlySet<string> {
+  const set = layersSet(view)
+  return new Set(set ? Object.keys(set).filter((id) => set[id] === 'faded') : [])
 }
 
 /**

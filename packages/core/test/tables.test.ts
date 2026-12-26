@@ -269,3 +269,24 @@ describe('a table of quantities', () => {
     expect(moved.nodes.t).toMatchObject({ x: 100, y: 0 })
   })
 })
+
+describe('a table of objects counted by room', () => {
+  it('splits the count into a column for each named room, by name, and the total, what a component holds counted in its room', () => {
+    const c = content({ schedule: 'objects', by: 'room' })
+    expect(c.headings).toEqual(['Name', 'Kitchen', 'Living room', 'Total'])
+    expect(c.rows).toEqual([
+      ['Chair', '2', '4', '6'],
+      ['Dining table', '', '1', '1'],
+      ['Lamp', '', '1', '1'],
+      ['Total', '2', '6', '8'],
+    ])
+    expect(c.numeric).toEqual([false, true, true, true])
+  })
+
+  it('gives a column to what stands in no room, only when something does, named by its words', () => {
+    const outside = applyOps(house, [{ op: 'add_node', node: { type: 'parametric', id: 'lamp2', parent: 'page_1', layer: 'layer_1', kind: 'test.lamp', props: {}, x: 9000, y: 9000 } }])
+    const c = content({ schedule: 'objects', by: 'room', columns: ['name', 'count'], labels: { outside: 'Hors pièce' } }, outside)
+    expect(c.headings).toEqual(['Name', 'Kitchen', 'Living room', 'Hors pièce', 'Total'])
+    expect(c.rows.find((row) => row[0] === 'Lamp')).toEqual(['Lamp', '', '1', '1', '2'])
+  })
+})

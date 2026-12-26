@@ -1,11 +1,14 @@
-import { isPlan, isVisible, leavesAcross, levelsOn, pageOf, rootOf, settingsOf } from './document'
+import { childrenOf, isPlan, isVisible, leavesAcross, levelsOn, pageOf, rootOf, settingsOf } from './document'
+import { footprintsFor } from './derive/footprint'
+import { roomAt } from './rooms'
+import { listedAsModel, variantKey } from './variants'
 import { fixedOnWall, heightAboveFloor } from './walls/mount'
-import { unionBounds, type Bounds } from './geometry'
+import { unionBounds, type Bounds, type Vec2 } from './geometry'
 import { primitiveBounds, transformPrimitive, type Primitive } from './primitives'
 import { objectLabel, quantities, quantitiesIn, type Quantities } from './quantities'
 import type { Registry } from './registry'
 import { controlsOn } from './networks/electrical'
-import type { Document, NodeOf } from './schema'
+import type { Document, Node, NodeOf } from './schema'
 
 /*
  * Tables of quantities placed on the drawing (`table` nodes): what a page holds, counted and
@@ -122,6 +125,7 @@ export const TABLE_WORDS: Record<string, string> = {
   controls: 'Controls',
   total: 'Total',
   none: '—',
+  outside: 'Outside rooms',
 }
 
 /** The unit a field is measured in, as written in a system ("m²"), or undefined for a field of words, counts or symbols. */
@@ -358,6 +362,7 @@ export function tableContent(node: NodeOf<'table'>, doc: Document, registry: Reg
   const listed = !metric || !q ? [] : node.schedule === 'controls' ? controlRows(doc, registry, source!, name, words('none')) : node.schedule === 'breakthroughs' ? breakthroughRows(doc, registry, source!, system, name, words('none')) : rowsOf(node.schedule, metric, q, name, words('none'))
   const rows = (node.only ? listed.filter((row) => node.only!.includes(row.key)) : listed).slice(0, MAX_ROWS)
   const decimal = node.decimal ?? settingsOf(doc).decimal
+  if (node.schedule === 'objects' && node.by === 'room' && source && q) return byRoomContent(node, doc, registry, source, rows, columns, words, system, decimal, q)
   const cells = rows.map((row) => columns.map((field) => written(row[field] ?? null, fields[field].unit, system, decimal)))
   const total = node.totals !== false && rows.length > 0 && columns.some((field) => fields[field].total)
   if (total) {
@@ -381,6 +386,120 @@ export function tableContent(node: NodeOf<'table'>, doc: Document, registry: Reg
     total,
     ...(symbol >= 0 ? { symbols: { column: symbol, objects: symbolsOf(node.schedule, rows, doc, q!) } } : {}),
   }
+}
+
+/** Most rooms a table counted by room has a column for: the rest are counted with what is outside them. */
+const MOST_ROOM_COLUMNS = 40
+
+/**
+ * A table of objects counted room by room (`by: 'room'`, the quantities an installer is handed):
+ * its rows the objects as a table of objects lists them, its count split into a column for each
+ * named room of the page (the spaces the walls leave, `roomAt`, named by the room in them, by name),
+ * one for what stands in none when some does, and the total. An object is in the room its middle is
+ * in (`footprintsFor`; a component placed, at its point), and what a component holds in the room of
+ * the component.
+ */
+function byRoomContent(
+  node: NodeOf<'table'>,
+  doc: Document,
+  registry: Registry,
+  source: string,
+  rows: Row[],
+  columns: string[],
+  words: (field: string) => string,
+  system: 'metric' | 'imperial',
+  decimal: string,
+  q: Quantities,
+): TableContent {
+  const fields = SCHEDULE_FIELDS.objects
+  const { rooms, counts } = countsByRoom(doc, source, registry)
+  const outside = rows.some((row) => {
+    const c = counts.get(row.key)
+    return (row.count as number) - (c ? c.reduce((a, b) => a + b, 0) : 0) > 0
+  })
+  const before = columns.filter((field) => field !== 'count')
+  const perRow = rows.map((row) => {
+    const inRooms = counts.get(row.key) ?? rooms.map(() => 0)
+    const total = row.count as number
+    return [...inRooms, ...(outside ? [Math.max(0, total - inRooms.reduce((a, b) => a + b, 0))] : []), total]
+  })
+  const count = (n: number) => (n === 0 ? '' : written(n, 'count', system, decimal))
+  const cells = rows.map((row, i) => [...before.map((field) => written(row[field] ?? null, fields[field].unit, system, decimal)), ...perRow[i].map(count)])
+  const total = node.totals !== false && rows.length > 0
+  if (total) {
+    const sums = perRow[0]?.map((_, j) => perRow.reduce((sum, r) => sum + r[j], 0)) ?? []
+    cells.push([...before.map((field, i) => (i === before.findIndex((one) => fields[one].unit !== 'symbol') ? words('total') : '')), ...sums.map(count)])
+  }
+  const symbol = before.indexOf('symbol')
+  return {
+    title: node.title ?? '',
+    headings: [...before.map(words), ...rooms.map((r) => r.name || words('none')), ...(outside ? [words('outside')] : []), words('total')],
+    rows: cells,
+    numeric: [...before.map((field) => fields[field].unit !== 'text' && fields[field].unit !== 'symbol'), ...rooms.map(() => true), ...(outside ? [true] : []), true],
+    total,
+    ...(symbol >= 0 ? { symbols: { column: symbol, objects: symbolsOf('objects', rows, doc, q) } } : {}),
+  }
+}
+
+/**
+ * The named rooms of a page, by name, and how many of each row of a table of objects stand in each
+ * (by the row's key), the rest left for "outside rooms".
+ */
+function countsByRoom(doc: Document, source: string, registry: Registry): { rooms: { id: string; name: string }[]; counts: Map<string, number[]> } {
+  // A building counts the rooms of each of its levels, each found among the walls of its own floor.
+  const levels = doc.nodes[source]?.type === 'page' ? levelsOn(doc, source) : []
+  const plans = levels.length > 0 ? levels.map((level) => level.id) : [source]
+  const named = plans
+    .flatMap((plan) =>
+      childrenOf(doc, plan)
+        .filter((n): n is NodeOf<'room'> => n.type === 'room' && isVisible(doc, n))
+        .map((room) => ({ id: room.id, name: room.name ?? '', region: roomAt(doc, plan, { x: room.x, y: room.y }) })),
+    )
+    .filter((r) => r.region !== null)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+  // One column for each space: two room points in one space count it once.
+  const rooms: typeof named = []
+  for (const r of named) if (rooms.length < MOST_ROOM_COLUMNS && !rooms.some((o) => o.region === r.region)) rooms.push(r)
+  const counts = new Map<string, number[]>()
+  const footprint = footprintsFor(registry)
+  const roomOf = (plan: string, p: Vec2): number => {
+    const region = roomAt(doc, plan, p)
+    return region ? rooms.findIndex((r) => r.region === region) : -1
+  }
+  const add = (key: string, room: number) => {
+    if (room < 0) return
+    let row = counts.get(key)
+    if (!row) counts.set(key, (row = rooms.map(() => 0)))
+    row[room]++
+  }
+  const visit = (plan: string, list: Node[], room: number | null, depth: number) => {
+    for (const n of list) {
+      if (!isVisible(doc, n)) continue
+      if (n.type === 'group') {
+        if (depth < MAX_NESTING) visit(plan, childrenOf(doc, n.id), room, depth + 1)
+        continue
+      }
+      const here = room ?? roomOf(plan, middleOf(n, footprint))
+      if (n.type === 'parametric' && listedAsModel(n.kind, registry)) add(`parametric:${variantKey(n, registry)}`, here)
+      if (n.type !== 'instance' || n.of !== undefined) continue
+      const component = doc.nodes[n.component]
+      if (component?.type !== 'component') continue
+      add(`component:${component.id}`, here)
+      if (depth < MAX_NESTING) visit(plan, childrenOf(doc, component.id), here, depth + 1)
+    }
+  }
+  for (const plan of plans) visit(plan, childrenOf(doc, plan), null, 1)
+  return { rooms: rooms.map(({ id, name }) => ({ id, name })), counts }
+}
+
+/** How deep groups and components are opened to count what they hold. */
+const MAX_NESTING = 8
+
+/** Where an object stands, to know its room: the middle of what its numbers place, else its point. */
+function middleOf(n: Node, footprint: (node: Node) => Bounds | null): Vec2 {
+  const box = footprint(n)
+  if (box) return { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 }
+  return 'x' in n && 'y' in n && typeof n.x === 'number' && typeof n.y === 'number' ? { x: n.x, y: n.y } : { x: 0, y: 0 }
 }
 
 /** How wide a text is drawn, roughly: the renderers have the fonts, not the core. */

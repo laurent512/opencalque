@@ -10,7 +10,14 @@ import type { Plugin } from 'vite'
  * Model "thinker" thinks first (more the higher the effort it was sent), "quick" does not. Words in
  * the message change what it does: "long" (a reply long enough to scroll), "markdown" (a reply in
  * Markdown, a table in it), "slow" (written slowly, to try Stop), "tool" (calls describe_drawing,
- * then answers), "error" (the service fails).
+ * then answers), "draw" (draws a room of four walls, which the editor makes a proposal of, then
+ * answers), "sheet" or "hand over" (makes the sheet of a trade, the electrician's unless the
+ * message names heating, lighting, kitchen or plumbing), "error" (the service fails). With the experts in use, "kitchen" (or "cuisine") plays the
+ * team: the Assistant consults the kitchen designer, who plans its route, adds three base units,
+ * pins a note, passes a need to the electrician and submits its proposal; the Assistant passes the
+ * need on to the electrician, who adds the socket and answers it. With "together" (or "ensemble") too, the
+ * kitchen designer and the heating engineer are consulted side by side, two cursors at once, and
+ * the radiator stands where a unit goes: two cards in conflict.
  */
 
 /** Where the pretend service answers, under the dev server's own address. */
@@ -33,7 +40,7 @@ export function devModel(): Plugin {
 async function answer(req: IncomingMessage, res: ServerResponse) {
   if (req.method === 'GET' && req.url?.startsWith('/models')) return json(res, 200, { data: MODELS.map((id) => ({ id, object: 'model' })) })
   if (req.method !== 'POST' || !req.url?.startsWith('/chat/completions')) return json(res, 404, { error: { message: 'Not found' } })
-  let request: { model?: string; stream?: boolean; reasoning_effort?: string; messages?: { role: string; content?: unknown }[] }
+  let request: { model?: string; stream?: boolean; reasoning_effort?: string; messages?: { role: string; content?: unknown }[]; tools?: { function?: { name?: string } }[] }
   try {
     request = JSON.parse(await read(req))
   } catch {
@@ -41,31 +48,59 @@ async function answer(req: IncomingMessage, res: ServerResponse) {
   }
   const messages = request.messages ?? []
   const last = messages.at(-1)
-  // What the person typed: the editor puts the drawing's state before it.
-  const said = (last?.role === 'user' ? textOf(last.content) : textOf([...messages].reverse().find((m) => m.role === 'user')?.content)).split('</drawing_state>').at(-1)!.trim()
+  // What the person typed: the editor puts the drawing's state before it, and an expert's brief, the open cards… in blocks of their own.
+  const said = (last?.role === 'user' ? textOf(last.content) : textOf([...messages].reverse().find((m) => m.role === 'user')?.content))
+    .split('</drawing_state>')
+    .at(-1)!
+    .replace(/<([a-z_]+)>[\s\S]*?<\/\1>/g, '')
+    .trim()
   const words = said.toLowerCase()
   if (words.includes('error')) return json(res, 500, { error: { message: 'The test model failed on purpose (the message said "error").' } })
 
   const model = request.model || 'thinker'
   const effort = request.reasoning_effort ?? '(none sent)'
   const afterTool = last?.role === 'tool'
-  const callsTool = words.includes('tool') && !afterTool
+  // Where to draw: the page the person looks at, which the editor names in the drawing's state.
+  const page = /\(id "([^"]+)"\)/.exec(textOf([...messages].reverse().find((m) => m.role === 'user')?.content))?.[1] ?? 'page_1'
+  // A trade's sheet ("sheet", or "hand over" as the command words it): made with make_trade_sheet, then said.
+  if ((words.includes('sheet') || words.includes('hand over')) && !afterTool) {
+    const trade = ['heating', 'lighting', 'kitchen', 'plumb'].find((word) => words.includes(word)) ?? 'electrician'
+    return stream(res, request, model, '', [called('make_trade_sheet', { trade: trade === 'plumb' ? 'plumber' : trade })], 25, '')
+  }
+  if (afterTool && JSON.stringify(messages.at(-2) ?? '').includes('make_trade_sheet')) {
+    return stream(res, request, model, 'I prepared the sheet to hand the craftsman: the plan through its layers, the legend and the quantities by room. Preview it on its card.', [], 25, '')
+  }
+  const team = (request.tools ?? []).some((tool) => tool.function?.name === 'consult_expert') ? teamStep(messages, words, page) : null
+  if (team) return stream(res, request, model, team.reply, team.calls ?? (team.call ? [team.call] : []), words.includes('slow') ? 250 : 25, '')
+  const draws = words.includes('draw') && !afterTool
+  const callsTool = (words.includes('tool') || draws) && !afterTool
+  const call = draws ? roomCall(page, messages.length) : toolCall()
+  const drew = afterTool && JSON.stringify(messages.at(-2) ?? '').includes('apply_operations')
   const reasoning = model === 'quick' || request.reasoning_effort === 'none' || afterTool ? '' : thinking(effort, said)
   const reply = callsTool
     ? ''
-    : afterTool
+    : drew
+      ? 'I drew a room of 4 × 3 m, its four walls 200 mm thick. Approve or decline it, on the plan or on its card.'
+      : afterTool
       ? `The tool answered (${textOf(last?.content).length} characters). Its first line: ${textOf(last?.content).split('\n')[0].slice(0, 200)}`
       : replyTo(said, model, effort, words.includes('long'))
 
+  return stream(res, request, model, reply, callsTool ? [call] : [], words.includes('slow') ? 250 : 25, reasoning)
+}
+
+type Call = { id: string; type: string; function: { name: string; arguments: string } }
+
+/** Answers with `reply` and the tool calls, streamed when it was asked to be, after the thinking. */
+async function stream(res: ServerResponse, request: { stream?: boolean }, model: string, reply: string, calls: Call[], pause: number, reasoning: string) {
+  const callsTool = calls.length > 0
   if (!request.stream) {
-    const message = { role: 'assistant', content: reply, ...(reasoning ? { reasoning_content: reasoning } : {}), ...(callsTool ? { tool_calls: [toolCall()] } : {}) }
+    const message = { role: 'assistant', content: reply, ...(reasoning ? { reasoning_content: reasoning } : {}), ...(callsTool ? { tool_calls: calls } : {}) }
     return json(res, 200, { id: 'dev', object: 'chat.completion', model, choices: [{ index: 0, message, finish_reason: callsTool ? 'tool_calls' : 'stop' }] })
   }
 
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
   let stopped = false
   res.on('close', () => (stopped = true))
-  const pause = words.includes('slow') ? 250 : 25
   const send = (delta: Record<string, unknown>, finish: string | null = null) =>
     res.write(`data: ${JSON.stringify({ id: 'dev', object: 'chat.completion.chunk', model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`)
   for (const piece of pieces(reasoning)) {
@@ -78,9 +113,79 @@ async function answer(req: IncomingMessage, res: ServerResponse) {
     send({ content: piece })
     await wait(pause)
   }
-  if (callsTool) send({ tool_calls: [{ index: 0, ...toolCall() }] })
+  calls.forEach((call, index) => send({ tool_calls: [{ index, ...call }] }))
   send({}, callsTool ? 'tool_calls' : 'stop')
   res.end('data: [DONE]\n\n')
+}
+
+const called = (name: string, input: unknown): Call => ({ id: `call_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, type: 'function', function: { name, arguments: JSON.stringify(input) } })
+
+/** Who a session speaks as: the brief the editor sends once, at its start, says ("You are the kitchen designer of the Assistant"). */
+function speakerIn(messages: { role: string; content?: unknown }[]): string {
+  for (const m of messages) {
+    if (m.role !== 'user') continue
+    const found = /You are the (.+?) of the Assistant/.exec(textOf(m.content))
+    if (found) return found[1]
+  }
+  return 'assistant'
+}
+
+/**
+ * The team played out, one step a call: what is said, or the tool called, from how many tools were
+ * called since the person's (or the Assistant's) last message. Null for what the team does not play.
+ */
+function teamStep(messages: { role: string; content?: unknown }[], words: string, page: string): { reply: string; call?: Call; calls?: Call[] } | null {
+  const speaker = speakerIn(messages)
+  const since = messages.length - 1 - [...messages].reverse().findIndex((m) => m.role === 'user')
+  const step = messages.slice(since).filter((m) => m.role === 'tool').length
+  const asked = textOf(messages[since]?.content)
+  const x = 600
+  const y = 400
+  if (speaker === 'assistant') {
+    if (!words.includes('kitchen') && !words.includes('cuisine')) return null
+    // "together" (or "ensemble"): the kitchen designer and the heating engineer side by side, whose cards clash.
+    const together = words.includes('together') || words.includes('ensemble')
+    if (step === 0 && together)
+      return {
+        reply: 'I bring in the kitchen designer for the units and the heating engineer for the radiator, side by side.',
+        calls: [
+          called('consult_expert', { expert: 'kitchen', question: 'Lay out the kitchen: base units along the wall, room to work between them.' }),
+          called('consult_expert', { expert: 'heating', question: 'Put a radiator in the kitchen, under the window.' }),
+        ],
+      }
+    if (together) return { reply: 'The **kitchen designer** and the **heating engineer** each made a card; they clash where the radiator stands. **Ask for arbitration** on either card, or approve one anyway.' }
+    if (step === 0) return { reply: '', call: called('consult_expert', { expert: 'kitchen', question: 'Lay out the kitchen: base units along the wall, room to work between them.' }) }
+    // The need the kitchen designer sent, passed on in the same request (the owner's choice).
+    if (step === 1) return { reply: 'The kitchen designer needs a 32 A socket for the hob: I bring in the electrician.', call: called('consult_expert', { expert: 'electrician', question: 'A 32 A socket for the hob, under the middle unit of the kitchen.' }) }
+    return { reply: 'The **kitchen designer** laid out three base units, and the **electrician** added the 32 A socket for the hob.' }
+  }
+  if (speaker === 'kitchen designer') {
+    const steps = [
+      () => called('work_plan', { steps: [{ room: 'Kitchen', focus: 'units and appliances' }] }),
+      () =>
+        called('apply_operations', {
+          operations: [0, 1, 2].map((i) => ({ op: 'add_node', node: { type: 'parametric', kind: 'arch.baseunit', parent: page, x: x + i * 600, y, rotation: 0, props: {} } })),
+        }),
+      () => called('note', { at: { x: x + 900, y: y + 900 }, text: 'Kitchen: 3 base units of 60 cm, 1.80 m of worktop' }),
+      () => called('relay_need', { to: 'electrician', what: 'A 32 A socket for the hob, under the middle unit' }),
+      () => called('submit_proposal', { title: 'Kitchen units', summary: 'Three base units of 60 cm along the wall: 1.80 m of worktop.', rationale: 'A run of 1.80 m leaves room to prepare between the sink and the hob, as kitchens are usually laid out.' }),
+    ]
+    if (step < steps.length) return { reply: '', call: steps[step]() }
+    return { reply: 'I laid out three base units of 60 cm along the wall, and asked the electrician for a 32 A socket for the hob.' }
+  }
+  if (speaker === 'heating engineer') {
+    // Where the kitchen designer's middle unit goes: the two cards stand in each other's way.
+    if (step === 0) return { reply: '', call: called('apply_operations', { operations: [{ op: 'add_node', node: { type: 'parametric', kind: 'arch.radiator', parent: page, x: x + 600, y: y + 50, rotation: 0, props: {} } }] }) }
+    if (step === 1) return { reply: '', call: called('submit_proposal', { title: 'Kitchen radiator', summary: 'A radiator of 80 cm under the window.', rationale: 'Under the window, it warms the cold air that falls from the glass.' }) }
+    return { reply: 'I put a radiator of 80 cm under the window.' }
+  }
+  if (speaker === 'electrician') {
+    const needs = [...asked.matchAll(/- (need_[a-z0-9]+),/g)].map((m) => m[1])
+    if (step === 0) return { reply: '', call: called('apply_operations', { operations: [{ op: 'add_node', node: { type: 'parametric', kind: 'elec.socket32', parent: page, x: x + 600, y: y - 100, rotation: 0, props: {} } }] }) }
+    if (step === 1) return { reply: '', call: called('submit_proposal', { title: '32 A socket for the hob', summary: 'One 32 A socket under the middle unit.', rationale: 'A hob takes its own 32 A circuit (NF C 15-100).', answers: needs }) }
+    return { reply: 'I added the 32 A socket for the hob, on a circuit of its own.' }
+  }
+  return null
 }
 
 function thinking(effort: string, said: string): string {
@@ -94,7 +199,7 @@ function thinking(effort: string, said: string): string {
 
 function replyTo(said: string, model: string, effort: string, long: boolean): string {
   const head = `This is the test model "${model}" of the dev server. Thinking effort received: ${effort}. You wrote: "${said.slice(0, 200)}".`
-  const tips = 'Words that change what I do: long, slow, tool, markdown, error.'
+  const tips = 'Words that change what I do: long, slow, tool, draw, sheet, markdown, error; with the experts, kitchen (and kitchen together).'
   if (said.toLowerCase().includes('markdown')) return [head, MARKDOWN, tips].join('\n\n')
   if (!long) return `${head}\n\n${tips}`
   const paragraphs = Array.from({ length: 12 }, (_, i) => `Paragraph ${i + 1}. A reply long enough to scroll: scroll up while it is written, and the panel should stay where you put it rather than jump back to the bottom.`)
@@ -119,6 +224,19 @@ const MARKDOWN = [
 ].join('\n')
 
 const toolCall = () => ({ id: `call_${Date.now()}`, type: 'function', function: { name: 'describe_drawing', arguments: '{}' } })
+
+/** Four walls of a room of 4 × 3 m on `page`, moved along by each message so that two do not overlap. */
+function roomCall(page: string, step: number) {
+  const x = (step % 10) * 500
+  const corners = [
+    { x, y: 0 },
+    { x: x + 4000, y: 0 },
+    { x: x + 4000, y: 3000 },
+    { x, y: 3000 },
+  ]
+  const operations = corners.map((a, i) => ({ op: 'add_node', node: { type: 'wall', parent: page, a, b: corners[(i + 1) % 4], thickness: 200 } }))
+  return { id: `call_${Date.now()}`, type: 'function', function: { name: 'apply_operations', arguments: JSON.stringify({ operations }) } }
+}
 
 /** A text cut into pieces of a few words, as a service streams it. */
 function pieces(text: string): string[] {

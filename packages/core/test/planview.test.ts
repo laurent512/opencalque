@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { architecture } from '../../ext-architecture/src'
-import { applyEdit, applyOps, buildScene, copyNodes, pasteNodes, kindOf, pieceCell, planViewNotes, SMALLEST_PLAN_AREA, createDocument, FORMAT_VERSION, nodePrimitives, parseDocument, planViewFrame, primitiveBounds, Registry, serializeDocument, type Document, type NodeOf, type Op, type Primitive } from '../src'
+import { applyEdit, applyOps, buildScene, copyNodes, pasteNodes, kindOf, pieceCell, planViewNotes, SMALLEST_PLAN_AREA, createDocument, FORMAT_VERSION, nodePrimitives, parseDocument, planViewFrame, primitiveBounds, Registry, serializeDocument, type Document, type NodeOf, type Op, type Primitive, viewFadedLayers, viewLayers } from '../src'
 
 /*
  * A plan view (ARCHITECTURE §10, "Views: one way to work in them", step 3): part of a plan drawn
@@ -79,6 +79,23 @@ describe('a plan view', () => {
     const shownAgain = applyOps(hidden, [{ op: 'update_node', id: 'pv', patch: { modifiers: [{ type: 'layers', params: { layers: { furniture: true } } }] } }])
     expect(inFrame(hidden).length).toBeLessThan(inFrame(doc).length)
     expect(inFrame(shownAgain).length).toBe(inFrame(doc).length)
+  })
+
+  it('fades a layer its Layers modifier sets to "faded": drawn as before, its ink see-through, the other layers whole', () => {
+    const doc = plan()
+    const faded = applyOps(doc, [{ op: 'update_node', id: 'pv', patch: { modifiers: [{ type: 'layers', params: { layers: { furniture: 'faded' } } }] } }])
+    const before = inFrame(doc)
+    const after = inFrame(faded)
+    expect(after.length).toBe(before.length)
+    const alpha = (color: string | undefined) => (color && /^#[0-9a-f]{8}$/i.test(color) ? parseInt(color.slice(7), 16) / 255 : 1)
+    const changed = after.filter((p, i) => JSON.stringify(p) !== JSON.stringify(before[i]))
+    expect(changed.length).toBeGreaterThan(0)
+    for (const p of changed) expect(Math.min(alpha(p.stroke), p.fill ? alpha(p.fill) : 1, p.faded ?? 1)).toBeLessThan(0.5)
+    // The walls, on the layer the view does not set, are drawn as they were.
+    expect(after.filter((p) => p.kind === 'path' && p.union !== undefined)).toEqual(before.filter((p) => p.kind === 'path' && p.union !== undefined))
+    // A view that only shows does not tell other views to fade: an elevation reads it as shown.
+    expect(viewLayers(faded.nodes.pv)).toEqual({ furniture: true })
+    expect(viewFadedLayers(faded.nodes.pv)).toEqual(new Set(['furniture']))
   })
 
   it('outlines its area on the plan, on screen only, and is selected anywhere in its frame', () => {

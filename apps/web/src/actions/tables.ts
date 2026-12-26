@@ -58,6 +58,7 @@ const WORDS: Record<keyof typeof TABLE_WORDS, string> = {
   controls: msg('Controls'),
   total: msg('Total'),
   none: '—',
+  outside: msg('Outside rooms'),
 }
 
 /**
@@ -67,6 +68,11 @@ const WORDS: Record<keyof typeof TABLE_WORDS, string> = {
 export function tableLabels(schedule?: Schedule): Record<string, string> {
   const translated = Object.fromEntries(Object.entries(WORDS).map(([field, word]) => [field, word === '—' ? word : t(word, { unit: '{unit}' })]))
   return Object.fromEntries(Object.keys(WORDS).filter((field) => !field.includes('.')).map((field) => [field, (schedule ? translated[`${schedule}.${field}`] : undefined) ?? translated[field]]))
+}
+
+/** Every word of a table in the language in use, those a schedule has of its own under "<schedule>.<field>": for tables of several kinds made at once (a trade's sheet). */
+export function allTableLabels(): Record<string, string> {
+  return Object.fromEntries(Object.entries(WORDS).map(([field, word]) => [field, word === '—' ? word : t(word, { unit: '{unit}' })]))
 }
 
 /** A new table of one kind, to be placed: titled and worded as the user reads, its numbers written as the drawing writes them. */

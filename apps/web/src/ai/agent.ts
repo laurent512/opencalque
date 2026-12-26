@@ -46,6 +46,18 @@ export interface AgentHost {
   registry: Registry
   /** Draws an SVG as a picture, for the model to look at the drawing. */
   picture?: DrawingHost['picture']
+  /** The words of a trade's sheet in the person's language (`make_trade_sheet`). */
+  sheetWords?: DrawingHost['sheetWords']
+  /**
+   * Runs a tool that is not one of the drawing's (`DRAWING_TOOLS`): those of the conversation the
+   * experts work in (`team.ts`), which only make sense in the panel. Null for a tool it does not know.
+   */
+  extraTool?(call: ToolCall): Promise<Omit<ToolResult, 'id'> | null>
+  /**
+   * Whether a call may run at the same time as the calls next to it that may too: experts consulted
+   * in one step work side by side, each on a draft of its own. The others run one after the other.
+   */
+  concurrent?(call: ToolCall): boolean
 }
 
 /** What goes with one request besides the person's words. */
@@ -58,8 +70,8 @@ export interface AgentEvents {
   onText(delta: string): void
   /** What the model thinks, when its service gives it. */
   onThinking?(delta: string): void
-  /** A one-line note about something the assistant did or could not do. */
-  onActivity(kind: 'done' | 'error', text: string): void
+  /** A one-line note about something the assistant did or could not do; `note` says which tool's note it is, when it is one. */
+  onActivity(kind: 'done' | 'error', text: string, note?: ToolNote['kind']): void
 }
 
 /** Consecutive invalid edits allowed before stopping a model that cannot repair them. */
@@ -79,9 +91,19 @@ export const TOOLS = DRAWING_TOOLS
 /** The tools a provider can use: looking at the drawing is no use to one that cannot be shown pictures. */
 export const toolsFor = (pictures: boolean) => (pictures ? TOOLS : TOOLS.filter((tool) => tool.name !== 'view_drawing'))
 
-/** The fixed part of the prompt: what the app is, how drawings are stored, and how to edit them. */
-export function systemPrompt(registry: Registry, pictures = true): string {
-  return `You are the drawing assistant built into OpenCalque, a 2D drafting application for architectural plans and layouts. The person you are talking to has a drawing open in the app right now. When you change it, the result appears on their canvas immediately, and all the changes made for one request are undone together by a single Ctrl+Z, so it is fine to act on a clear request without asking for confirmation first.
+/** How the person gets what the assistant changes: at once, or as a proposal they approve. */
+const HOW_CHANGES_LAND = {
+  now: 'When you change it, the result appears on their canvas immediately, and all the changes made for one request are undone together by a single Ctrl+Z, or from under the request in the conversation, so it is fine to act on a clear request without asking for confirmation first. After the <drawing_state> block, a message may have a <proposals> block, also written by the app and not by the person, saying which of your earlier changes the person undid.',
+  proposals:
+    'What you change does not reach their drawing at once: it goes into a draft, which your tools read and show as the drawing, and when you finish it becomes one proposal that the person previews on their plan, then approves (one Ctrl+Z undoes it) or declines. So it is fine to act on a clear request without asking for confirmation first. After the <drawing_state> block, a message may have a <proposals> block, also written by the app and not by the person, saying what the person decided about your earlier proposals, or that the drawing you are given still holds one of yours they have not decided on: what you change then is added to it, and the person approves or declines the whole.',
+}
+
+/**
+ * The fixed part of the prompt: what the app is, how drawings are stored, and how to edit them.
+ * With `proposals`, what the assistant changes is a proposal the person approves (`draft.ts`).
+ */
+export function systemPrompt(registry: Registry, pictures = true, proposals = false): string {
+  return `You are the drawing assistant built into OpenCalque, a 2D drafting application for architectural plans and layouts. The person you are talking to has a drawing open in the app right now. ${proposals ? HOW_CHANGES_LAND.proposals : HOW_CHANGES_LAND.now}
 
 # What comes with each message
 
@@ -195,13 +217,14 @@ export const drawingHost = (host: AgentHost): DrawingHost => ({
   selection: () => host.state().selection,
   apply: (ops) => host.apply(ops),
   picture: host.picture,
+  sheetWords: host.sheetWords,
 })
 
 /** A short note for the person, in their language, about what a tool did; the model is told what went wrong in English. */
-function noteOf(note: ToolNote): { kind: 'done' | 'error'; text: string } {
+function noteOf(note: ToolNote, input?: unknown): { kind: 'done' | 'error'; text: string } {
   switch (note.kind) {
     case 'applied':
-      return { kind: 'done', text: tn(note.count, 'Applied {n} change to the drawing', 'Applied {n} changes to the drawing') }
+      return { kind: 'done', text: editsOf(input) ?? tn(note.count, 'Applied {n} change to the drawing', 'Applied {n} changes to the drawing') }
     case 'looked-at-image':
       return { kind: 'done', text: t('Looked at {name}', { name: note.name ?? t('the picture') }) }
     case 'looked-at-drawing':
@@ -216,11 +239,29 @@ function noteOf(note: ToolNote): { kind: 'done' | 'error'; text: string } {
   }
 }
 
+/** What an edit did, in the person's words, from the operations it was given: "Added 22 objects · Changed 3 objects". */
+function editsOf(input: unknown): string | null {
+  const ops = (input as { operations?: unknown } | undefined)?.operations
+  if (!Array.isArray(ops) || ops.length === 0) return null
+  const count = (op: string) => ops.filter((o) => (o as { op?: unknown })?.op === op).length
+  const added = count('add_node')
+  const removed = count('remove_node')
+  const changed = count('update_node')
+  const said = [
+    ...(added > 0 ? [tn(added, 'Added {n} object', 'Added {n} objects')] : []),
+    ...(changed > 0 ? [tn(changed, 'Changed {n} object', 'Changed {n} objects')] : []),
+    ...(removed > 0 ? [tn(removed, 'Removed {n} object', 'Removed {n} objects')] : []),
+  ]
+  return said.length > 0 ? said.join(' · ') : null
+}
+
 async function runTool(call: ToolCall, host: AgentHost, events: AgentEvents): Promise<ToolResult> {
+  const extra = await host.extraTool?.(call)
+  if (extra) return { id: call.id, ...extra }
   const { note, ...result } = await runDrawingTool(call.name, call.input, drawingHost(host))
   if (note) {
-    const { kind, text } = noteOf(note)
-    events.onActivity(kind, text)
+    const { kind, text } = noteOf(note, call.input)
+    events.onActivity(kind, text, note.kind)
   }
   return { id: call.id, ...result }
 }
@@ -247,13 +288,21 @@ export async function runRequest(
     if (output.stop === 'refused') return events.onActivity('error', t('The model declined this request.'))
     if (output.stop === 'truncated') return events.onActivity('error', t('The reply was cut off before it finished. Try asking for less at once.'))
     if (output.stop === 'done') return
-    // One after the other: each may change what the next one sees.
+    // One after the other, each may change what the next one sees; but calls side by side that may
+    // run together (experts consulted at once) do, their results kept in the order they were asked.
     const results: ToolResult[] = []
-    for (const call of output.calls) {
+    const calls = output.calls
+    for (let i = 0; i < calls.length; ) {
       signal.throwIfAborted()
-      const result = await runTool(call, host, events)
-      results.push(result)
-      if (call.name === 'apply_operations') invalidEdits = result.isError ? invalidEdits + 1 : 0
+      let end = i + 1
+      if (host.concurrent?.(calls[i])) while (end < calls.length && host.concurrent(calls[end])) end++
+      const batch = calls.slice(i, end)
+      const done = batch.length === 1 ? [await runTool(batch[0], host, events)] : await Promise.all(batch.map((call) => runTool(call, host, events)))
+      batch.forEach((call, k) => {
+        results.push(done[k])
+        if (call.name === 'apply_operations') invalidEdits = done[k].isError ? invalidEdits + 1 : 0
+      })
+      i = end
     }
     if (invalidEdits >= MAX_INVALID_EDITS) return events.onActivity('error', t('Stopped after {n} consecutive invalid edits.', { n: invalidEdits }))
     input = { results }

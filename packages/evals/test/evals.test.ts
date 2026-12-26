@@ -9,6 +9,7 @@ import { makeProvider } from '../src/providers'
 import { markdown, summarize } from '../src/report'
 import { runs, SURFACES } from '../src/surfaces'
 import { TASKS, type Task } from '../src/tasks'
+import { EXPERTS } from '../../../apps/web/src/ai/experts'
 
 /*
  * What can be known of the evals without a model: that each task is solved by its reference and
@@ -18,7 +19,7 @@ import { TASKS, type Task } from '../src/tasks'
 
 const solved = (task: Task, start: Document) => {
   const ops = task.reference.ops?.(start)
-  return { doc: ops ? applyEdit(start, ops, registry).doc : start, reply: task.reference.reply?.(start) ?? '' }
+  return { doc: ops ? applyEdit(start, ops, registry).doc : start, reply: task.reference.reply?.(start) ?? '', team: task.reference.team?.(start) }
 }
 
 describe('each task', () => {
@@ -29,8 +30,8 @@ describe('each task', () => {
   for (const task of TASKS) {
     it(`${task.id}: its reference passes every check, and the drawing it starts from does not`, () => {
       const start = task.start()
-      const { doc, reply } = solved(task, start)
-      const done = grade(task, start, doc, reply)
+      const { doc, reply, team } = solved(task, start)
+      const done = grade(task, start, doc, reply, team)
       expect(done.filter((c) => !c.pass), JSON.stringify(done.filter((c) => !c.pass))).toEqual([])
       expect(passedAll(grade(task, start, start, ''))).toBe(false)
     })
@@ -101,11 +102,62 @@ const replaying: Provider = {
   },
 }
 
+/**
+ * Models that play the team of a task's reference, each speaker found by the brief of its first
+ * message: the Assistant consults the experts of the reference in turn; each expert makes the
+ * changes of its proposals (on the layer of its trade, which its draft gives it), passes on its
+ * needs, pins its notes, reports, and submits.
+ */
+const teamReplaying: Provider = {
+  pictures: true,
+  describeError: (error) => String(error),
+  createSession: () => {
+    let task: Task | undefined
+    let speaker = ''
+    let queue: { name: string; input: unknown }[] = []
+    let n = 0
+    return {
+      snapshot: () => null,
+      async send(input, out) {
+        if ('text' in input && !speaker) {
+          const text = input.text
+          task = TASKS.find((t) => t.team && text.includes(t.prompt)) ?? task
+          speaker = /You are the ([^\n]+?) of the Assistant/.exec(text)?.[1] ?? 'assistant'
+          const start = task?.start()
+          const team = task && start ? task.reference.team?.(start) : undefined
+          const ops = task && start ? (task.reference.ops?.(start) ?? []) : []
+          if (speaker === 'assistant') queue = (team?.consulted ?? []).map((expert) => ({ name: 'consult_expert', input: { expert, question: task!.prompt } }))
+          else {
+            const id = (EXPERTS.find((e) => e.english === speaker)?.id ?? '') as string
+            const mine = (team?.proposals ?? []).filter((p) => p.speaker === id)
+            const ids = new Set(mine.flatMap((p) => [...p.added, ...p.changed]))
+            // Its things go on the layer of its trade, which its draft makes: the layer and the layer of each are left to it.
+            const changes = ops
+              .filter((op) => (op.op === 'add_node' && ids.has(op.node.id!)) || (op.op === 'update_node' && ids.has(op.id)))
+              .map((op) => (op.op === 'add_node' ? ({ ...op, node: { ...op.node, layer: undefined } } as Op) : op))
+            if (changes.length > 0) queue.push({ name: 'apply_operations', input: { operations: changes } })
+            for (const need of team?.needs.filter((x) => x.from === id) ?? []) queue.push({ name: 'relay_need', input: { to: need.to, what: need.what } })
+            for (const note of team?.notes.filter((x) => x.speaker === id) ?? []) queue.push({ name: 'note', input: { room: note.room, text: note.text } })
+            for (const report of team?.reports.filter((x) => x.speaker === id) ?? []) queue.push({ name: 'report_missing_feature', input: { title: report.title, what: 'It cannot be drawn yet.', why: 'To hand the plan over.' } })
+            for (const proposal of mine) queue.push({ name: 'submit_proposal', input: { title: proposal.title } })
+          }
+        }
+        if ('results' in input) expect(input.results.every((r) => !r.isError), JSON.stringify(input.results)).toBe(true)
+        const next = queue.shift()
+        if (next) return { calls: [{ id: `call_${++n}`, name: next.name, input: next.input }], stop: 'tools' }
+        const start = task?.start()
+        out.text(speaker === 'assistant' && task && start ? (task.reference.reply?.(start) ?? 'Done.') : 'Done.')
+        return { calls: [], stop: 'done' }
+      },
+    }
+  },
+}
+
 describe('the surfaces', () => {
   for (const surface of SURFACES) {
     for (const task of TASKS.filter((t) => runs(t, surface, true))) {
       it(`${surface}: carries ${task.id} from the model to the drawing and the graders`, async () => {
-        const { graded } = await evaluate(task, surface, replaying, 1, 60_000)
+        const { graded } = await evaluate(task, surface, task.team ? teamReplaying : replaying, 1, 60_000)
         expect(graded.checks.filter((c) => !c.pass)).toEqual([])
         expect(graded).toMatchObject({ passed: true, finished: true, toolErrors: 0 })
       })

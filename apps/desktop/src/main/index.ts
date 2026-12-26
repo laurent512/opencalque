@@ -39,7 +39,18 @@ let labels = {
   allow: 'Allow',
   deny: 'Do not allow',
 }
-let claude: ChildProcess | null = null
+/** The runs of the Claude CLI under way: the Assistant's, and an expert's beside it. */
+const claudes = new Set<ChildProcess>()
+
+/**
+ * A run of the CLI stopped. On Windows it is started through the shell, and killing the shell left
+ * the CLI thinking on, its output still open, so that a stop came only once it had finished: the
+ * whole tree goes.
+ */
+function stopClaude(child: ChildProcess): void {
+  if (process.platform === 'win32' && child.pid) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }).on('error', () => child.kill())
+  else child.kill()
+}
 
 // Closing a window with unsaved changes is asked in the page, in the app's own window (`confirmDiscard`):
 // the pages that listen for the question, those asked and not yet answered (whether they heard it),
@@ -203,48 +214,62 @@ function cliPictures(pictures: unknown): { mime: string; data: string }[] {
  * prompt goes through stdin, so nothing the user typed reaches a command line. The folder is the
  * same every time, because the CLI keeps its conversations by folder: `--resume` finds one only there.
  *
- * A message with pictures goes as the CLI's JSON messages instead of plain text (`stream-json`, one
- * user message with the text and each picture), and its reply is read from the `result` event that
- * ends its stream. Without pictures it goes as before.
+ * Its reply comes as a stream of events, one per line (`stream-json`): `onDelta` is given what the
+ * model thinks (the summaries the CLI shows when `showThinkingSummaries` is on, in a settings file of
+ * that folder) and writes, as it comes; the reply itself, its conversation and the tokens it took are
+ * read from the `result` event that ends the stream. A message with pictures goes as the CLI's JSON
+ * messages (one user message with the text and each picture) instead of plain text.
  */
-async function runClaude(input: { prompt: string; session?: string; model?: string; pictures?: unknown }): Promise<{ text: string; session: string }> {
+async function runClaude(input: { prompt: string; session?: string; model?: string; pictures?: unknown }, onDelta?: (delta: { thinking?: string; text?: string }) => void): Promise<{ text: string; session: string; usage?: unknown }> {
   const pictures = cliPictures(input.pictures)
-  const streamed = pictures.length > 0
-  const args = ['-p', ...(streamed ? ['--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'] : ['--output-format', 'json']), '--restricted', '--strict-mcp-config', '--disable-slash-commands']
-  if (input.session && /^[\w-]+$/.test(input.session)) args.push('--resume', input.session)
-  if (input.model && /^[\w.[\]-]+$/.test(input.model)) args.push('--model', input.model)
+  const withPictures = pictures.length > 0
   const cwd = join(app.getPath('userData'), 'assistant')
   await mkdir(cwd, { recursive: true })
+  // A path relative to the folder, so that no path of this computer goes on the command line the shell reads.
+  await writeFile(join(cwd, 'settings.json'), JSON.stringify({ showThinkingSummaries: true }))
+  const args = ['-p', ...(withPictures ? ['--input-format', 'stream-json'] : []), '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--settings', 'settings.json', '--restricted', '--strict-mcp-config', '--disable-slash-commands']
+  if (input.session && /^[\w-]+$/.test(input.session)) args.push('--resume', input.session)
+  if (input.model && /^[\w.[\]-]+$/.test(input.model)) args.push('--model', input.model)
   return new Promise((done, fail) => {
     // On Windows the CLI is a .cmd or .exe found through the shell's PATH lookup.
     const child = spawn('claude', args, { cwd, shell: process.platform === 'win32', windowsHide: true })
-    claude = child
-    let stdout = ''
+    claudes.add(child)
+    let pending = ''
+    let result: { is_error?: boolean; result?: unknown; session_id?: unknown; usage?: unknown } | null = null
     let stderr = ''
-    child.stdout.on('data', (chunk) => (stdout += chunk))
+    const line = (text: string) => {
+      if (!text.trim()) return
+      let event: { type?: string; event?: { type?: string; delta?: { type?: string; thinking?: string; text?: string } } }
+      try {
+        event = JSON.parse(text)
+      } catch {
+        return
+      }
+      if (event.type === 'result') result = event as typeof result
+      const delta = event.type === 'stream_event' && event.event?.type === 'content_block_delta' ? event.event.delta : undefined
+      if (delta?.type === 'thinking_delta' && delta.thinking) onDelta?.({ thinking: delta.thinking })
+      if (delta?.type === 'text_delta' && delta.text) onDelta?.({ text: delta.text })
+    }
+    child.stdout.on('data', (chunk) => {
+      pending += chunk
+      const lines = pending.split('\n')
+      pending = lines.pop() ?? ''
+      lines.forEach(line)
+    })
     child.stderr.on('data', (chunk) => (stderr += chunk))
     child.on('error', () => fail(new Error('The "claude" program was not found. Install Claude Code and sign in first.')))
     child.on('close', (code) => {
-      claude = null
-      try {
-        // Streamed, the reply is the last event, of type `result`, among one event per line.
-        const reply = streamed
-          ? stdout
-              .split('\n')
-              .filter((line) => line.trim())
-              .map((line) => JSON.parse(line))
-              .reverse()
-              .find((event) => event?.type === 'result')
-          : JSON.parse(stdout)
-        if (!reply) throw new Error('no result')
+      claudes.delete(child)
+      line(pending)
+      const reply = result as { is_error?: boolean; result?: unknown; session_id?: unknown; usage?: unknown } | null
+      if (reply) {
         if (reply.is_error) return fail(new Error(String(reply.result ?? 'The CLI reported an error.')))
-        done({ text: String(reply.result ?? ''), session: String(reply.session_id ?? '') })
-      } catch {
-        const missing = code !== 0 && /not recognized|not found|ENOENT/i.test(stderr)
-        fail(new Error(missing ? 'The "claude" program was not found. Install Claude Code and sign in first.' : stderr.trim().slice(0, 300) || `The CLI stopped with code ${code}.`))
+        return done({ text: String(reply.result ?? ''), session: String(reply.session_id ?? ''), usage: reply.usage })
       }
+      const missing = code !== 0 && /not recognized|not found|ENOENT/i.test(stderr)
+      fail(new Error(missing ? 'The "claude" program was not found. Install Claude Code and sign in first.' : stderr.trim().slice(0, 300) || `The CLI stopped with code ${code}.`))
     })
-    if (streamed) {
+    if (withPictures) {
       const content = [{ type: 'text', text: input.prompt }, ...pictures.map((picture) => ({ type: 'image', source: { type: 'base64', media_type: picture.mime, data: picture.data } }))]
       child.stdin.end(`${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`)
     } else child.stdin.end(input.prompt)
@@ -424,8 +449,13 @@ function createWindow(): void {
   win.webContents.on('will-navigate', (event, url) => {
     if (url !== win.webContents.getURL()) event.preventDefault()
   })
-  win.webContents.on('before-input-event', (_, input) => {
+  win.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && input.key === 'F12') win.webContents.toggleDevTools()
+    // While developing, Ctrl+R (Cmd+R) and F5 reload the window, as a browser does: the app has no menu that would.
+    if (!app.isPackaged && input.type === 'keyDown' && (input.key === 'F5' || ((input.control || input.meta) && !input.shift && !input.alt && input.key.toLowerCase() === 'r'))) {
+      event.preventDefault()
+      win.webContents.reload()
+    }
   })
   win.on('close', (event) => {
     if (!dirty || !askOnClose || leaving.has(win.webContents)) return
@@ -537,13 +567,18 @@ app.whenReady().then(() => {
     shell.openPath(backups)
   })
 
-  // Logs for development: what moved objects lined up with. Started over past a megabyte; never in the installed app.
+  // Logs for development: what moved objects lined up with (snap), what the Assistant does in the
+  // background (assistant, `ai/trace.ts`; `pnpm trace` sums it up). Started over past their size,
+  // the Assistant's kept once as .old.log; never in the installed app.
+  const logSizes: Record<string, number> = { snap: 1_000_000, assistant: 5_000_000 }
   ipcMain.on('log:write', async (_, name: unknown, text: unknown) => {
-    if (app.isPackaged || name !== 'snap' || typeof text !== 'string') return
+    if (app.isPackaged || typeof name !== 'string' || !Object.hasOwn(logSizes, name) || typeof text !== 'string') return
     const file = join(app.getPath('logs'), `${name}.log`)
     await mkdir(dirname(file), { recursive: true })
     const size = await stat(file).then((info) => info.size, () => 0)
-    await (size > 1_000_000 ? writeFile(file, text) : appendFile(file, text))
+    if (size <= logSizes[name]) await appendFile(file, text)
+    else if (name === 'assistant') await rename(file, join(app.getPath('logs'), `${name}.old.log`)).then(() => writeFile(file, text), () => writeFile(file, text))
+    else await writeFile(file, text)
   })
   ipcMain.on('doc:dirty', (_, value: boolean) => {
     dirty = value
@@ -615,8 +650,11 @@ app.whenReady().then(() => {
   ipcMain.handle('secret:get', (_, name: string) => secret(name))
   ipcMain.handle('secret:set', (_, name: string, value: string) => keepSecret(name, value))
 
-  ipcMain.handle('claude:run', (_, input: { prompt: string; session?: string; model?: string; pictures?: unknown }) => runClaude(input))
-  ipcMain.on('claude:cancel', () => claude?.kill())
+  // What the model thinks and writes goes back to the window as it comes, told apart by the number the window gave the call.
+  ipcMain.handle('claude:run', (event, input: { prompt: string; session?: string; model?: string; pictures?: unknown }, id?: unknown) =>
+    runClaude(input, typeof id === 'number' ? (delta) => !event.sender.isDestroyed() && event.sender.send('claude:delta', id, delta) : undefined),
+  )
+  ipcMain.on('claude:cancel', () => claudes.forEach(stopClaude))
 
   // Agents on this computer, while the person lets them (bridge.ts): what they ask runs in the window.
   ipcMain.on('bridge:set', (event, on: boolean) => void setBridge(on, event.sender))

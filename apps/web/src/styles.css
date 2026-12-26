@@ -725,6 +725,8 @@ body > .dv-tab-ghost-drag::after {
   gap: 7px;
   padding: 0 10px 0 4px;
   font-size: 13px;
+  /* Semi-bold rather than the bold of <strong>: the name stood out heavier than the menus (the owner's choice). */
+  font-weight: 600;
 }
 
 .menubar-item {
@@ -1165,6 +1167,11 @@ i.page-fold {
 
 /* Something that is not as it should be, and what to do about it. */
 .hint.warning {
+  color: var(--danger-text);
+}
+
+/* A service switched on that lacks what it needs (Preferences › AI). */
+.team-does.needs {
   color: var(--danger-text);
 }
 
@@ -4129,6 +4136,267 @@ button.feedback-thumb:focus-visible {
   color: var(--danger-text);
 }
 
+/* A proposal of the assistant (`ProposalCard`): a card while it waits, a line once decided. Its
+   colour is the assistant's (a pearl grey, with an ink dark enough to read on it); the blue and the
+   red stay the app's own (approve, decline, problems). */
+.proposal-card {
+  --who: #d5d8dd;
+  --who-ink: #3f444b;
+  margin: 10px 0;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--who);
+  border-radius: 8px;
+  background: var(--bg);
+  white-space: normal;
+  user-select: none;
+}
+
+:root[data-theme='dark'] .proposal-card {
+  --who: #6b7079;
+  --who-ink: #d5d8dd;
+}
+
+.proposal-card.previewing {
+  box-shadow: 0 0 0 2px var(--who);
+}
+
+.proposal-card.stale {
+  color: var(--muted);
+}
+
+.proposal-head {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 0;
+}
+
+.proposal-who {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--who-ink);
+  font-weight: 600;
+}
+
+.proposal-head > .proposal-state {
+  margin-left: auto;
+}
+
+/* On one row with its state and its eye, the name gives way first. */
+.proposal-head > .speaker-pill {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proposal-state {
+  padding: 1px 8px;
+  border-radius: 9px;
+  white-space: nowrap;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.proposal-title {
+  padding: 4px 10px 0;
+  font-weight: 600;
+}
+
+.proposal-summary,
+.proposal-problems {
+  margin: 6px 10px 0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+
+.proposal-problems {
+  border-top: 0;
+  padding-top: 0;
+  color: var(--danger-text);
+}
+
+.proposal-summary li,
+.proposal-problems li {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin: 2px 0;
+}
+
+.proposal-problems svg {
+  flex: none;
+  align-self: center;
+}
+
+.proposal-sign {
+  flex: none;
+  width: 10px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.proposal-sign.added {
+  color: var(--success-text);
+}
+
+.proposal-sign.changed {
+  color: var(--who-ink);
+}
+
+.proposal-sign.removed {
+  color: var(--danger-text);
+}
+
+.proposal-stale {
+  margin: 6px 10px 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--hover);
+  font-size: 11px;
+}
+
+.proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+}
+
+.proposal-actions .text-button {
+  margin: 0;
+}
+
+.proposal-gap {
+  flex: 1;
+}
+
+/* Whether a card is seen on the plan: an eye at the right of its head, open and in its ink while it is. */
+.proposal-eye {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.proposal-state + .proposal-eye {
+  margin-left: 0;
+}
+.proposal-eye:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.proposal-eye.on {
+  color: var(--who-ink);
+}
+
+.proposal-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--who, #d5d8dd);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.proposal-line .text-button {
+  margin: 0;
+  padding: 0 2px;
+  font-size: 11px;
+}
+
+.proposal-line .pill {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+.proposal-line-title {
+  flex: 1 1 auto;
+  min-width: 3em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+
+.proposal-line-state {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Decided: a quiet line, no frame; who first, in its colour. Green is no state here: it is a speaker's colour. */
+.turn-section .proposal-line,
+.expert-dossier .proposal-line {
+  margin: 0;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  gap: 8px;
+  font-size: 12px;
+}
+.proposal-line.applied {
+  cursor: pointer;
+}
+.proposal-line.applied:hover,
+.proposal-line.applied:focus-visible {
+  background: var(--hover);
+}
+.proposal-line-who {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--who-ink, var(--muted));
+  font-size: 11px;
+  font-weight: 600;
+}
+.proposal-line-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  visibility: hidden;
+}
+.proposal-line:hover .proposal-line-show,
+.proposal-line:focus-within .proposal-line-show {
+  visibility: visible;
+}
+
+.proposal-line.declined .proposal-line-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.proposal-line.failed {
+  border-color: var(--danger);
+  color: var(--danger-text);
+}
+
+.proposal-line.failed .proposal-line-title {
+  flex: 1;
+  color: var(--danger-text);
+}
+
 .assistant-entry.thinking {
   min-width: 0;
   max-width: 100%;
@@ -4137,6 +4405,8 @@ button.feedback-thumb:focus-visible {
 }
 
 .assistant-thinking-head {
+  /* A double click on it opens and folds it, and selects nothing. */
+  user-select: none;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -4166,15 +4436,6 @@ button.feedback-thumb:focus-visible {
   transform: rotate(90deg);
 }
 
-.assistant-thinking-latest {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-style: italic;
-}
-
 .assistant-thinking-text {
   margin: 4px 0 0 5px;
   padding-left: 10px;
@@ -4184,19 +4445,83 @@ button.feedback-thumb:focus-visible {
 }
 
 .assistant-example {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
-  margin: 6px 0;
-  padding: 8px 10px;
+  padding: 9px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   background: none;
+  color: var(--text);
   text-align: left;
   cursor: pointer;
 }
 
+.assistant-example > svg {
+  flex: none;
+  color: var(--muted);
+}
+
 .assistant-example:hover {
   border-color: var(--accent);
+  background: var(--hover);
+}
+
+.assistant-example:hover > svg {
+  color: var(--accent);
+}
+
+/* An empty conversation: a welcome, the team, requests to start from. */
+/* Alone in the log, the welcome stands in the middle of it, between the panel's head and the message field. */
+.assistant-log:has(> .assistant-welcome) {
+  display: flex;
+  flex-direction: column;
+}
+.assistant-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 460px;
+  margin: auto;
+  padding: 0 8px;
+  text-align: center;
+}
+.assistant-welcome h3 {
+  margin: 0 0 8px;
+  font-size: 21px;
+  font-weight: 600;
+}
+.assistant-welcome > p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.assistant-welcome-team {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 14px;
+}
+.assistant-welcome-team button {
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.assistant-welcome-team button:hover .speaker-dot {
+  outline: 2px solid var(--who-ink);
+  outline-offset: 1px;
+}
+.speaker-dot {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--who);
+  color: var(--who-on);
 }
 
 .assistant-composer {
@@ -4271,9 +4596,9 @@ button.feedback-thumb:focus-visible {
   z-index: 200;
   display: flex;
   flex-direction: column;
-  width: 280px;
+  width: 340px;
   max-width: calc(100vw - 16px);
-  max-height: 360px;
+  max-height: 420px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg);
@@ -4518,8 +4843,25 @@ button.feedback-thumb:focus-visible {
   white-space: nowrap;
 }
 
+.assistant-suggest-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .assistant-suggest button > .faint {
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The name whole, the description cut short when the panel is narrow. */
+.assistant-suggest button > .assistant-suggest-label {
+  flex: none;
+  max-width: 70%;
 }
 
 .assistant-suggest button.active {
@@ -4893,6 +5235,17 @@ button.feedback-thumb:focus-visible {
 
 .warehouse-card input {
   user-select: text;
+}
+
+/* A setting still being tried, said quietly beside its name */
+.pref-beta {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  vertical-align: 1px;
 }
 
 /* A parametric object, marked in the corner of its card */
@@ -10033,4 +10386,1814 @@ body.carrying * {
 
 .tip-card.tip-plain[hidden] {
   display: none;
+}
+
+/* The assistant's layer over the plan (`AssistantLayer.tsx`): no click reaches it. */
+.assistant-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The banner of a proposal previewed on the plan, to decide on it from there. */
+.assistant-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* Clear of the 2D / 3D switch at the top right. */
+  max-width: min(640px, calc(100% - 320px));
+  padding: 5px 6px 5px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--who, #d5d8dd);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%), 0 0 0 1px var(--ring);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.assistant-banner-who {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.assistant-banner-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.assistant-banner .pill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.assistant-banner-close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.assistant-banner-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Where the assistant works, at the edge of the canvas, when it is off the screen. */
+.assistant-marker {
+  position: absolute;
+  z-index: 4;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--who-ink, #3f444b);
+  border-radius: 11px;
+  background: var(--who, #d5d8dd);
+  color: var(--who-on, #3f444b);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.assistant-marker-arrow {
+  transform: rotate(var(--towards, 0rad));
+}
+
+/* Who added or changed an object through an approved proposal, at the bottom of Properties. */
+.provenance {
+  padding: 8px 12px 12px;
+}
+.origin-line {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.origin-title {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-style: italic;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+.origin-title:hover {
+  color: var(--text);
+}
+
+/* The Assistant and its experts in the conversation (panels/assistantEntries.tsx, speakers.tsx). */
+.speaker-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 1px 7px 1px 5px;
+  border-radius: 9px;
+  background: var(--who, #d5d8dd);
+  color: var(--who-on, #3f444b);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.speaker-pill svg {
+  flex: none;
+}
+.speaker-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 4px;
+  font-size: 11px;
+}
+.assistant-turn > .speaker-head {
+  justify-content: flex-end;
+}
+.speaker-run {
+  padding-left: 8px;
+  border-left: 2px solid var(--who);
+}
+.speaker-mention {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--who);
+  color: var(--who-on);
+  font-weight: 600;
+}
+
+.consult-block {
+  margin: 10px 0;
+  padding: 6px 8px 6px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--who);
+  border-radius: 8px;
+}
+.consult-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.consult-head > svg {
+  flex: none;
+  transition: transform 0.12s;
+}
+.consult-head > svg.open {
+  transform: rotate(90deg);
+}
+.consult-question {
+  margin: 4px 0 0 18px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.consult-body {
+  margin-left: 4px;
+}
+.consult-summary {
+  margin: 6px 0 0 14px;
+  color: var(--text);
+  white-space: normal;
+}
+
+.need-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin: 6px 0;
+  padding: 4px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  font-size: 11px;
+}
+.need-line > svg {
+  flex: none;
+}
+.need-who {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+}
+/* What is needed, on a line of its own under who asks whom. */
+.need-what {
+  flex-basis: 100%;
+  order: 1;
+  min-width: 0;
+  color: var(--text);
+}
+.need-state {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+}
+.need-line.done .need-state {
+  color: var(--success-text);
+}
+
+.plan-list {
+  margin: 6px 0;
+  font-size: 11px;
+}
+.plan-list ul {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 1px 0;
+}
+.plan-list li > svg {
+  flex: none;
+  align-self: center;
+  color: var(--muted);
+}
+.plan-list li.done > svg {
+  color: var(--success-text);
+}
+.plan-list li.doing > svg {
+  color: var(--who-ink, var(--accent));
+}
+.plan-room {
+  flex: none;
+  font-weight: 600;
+}
+.plan-note {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.report-card {
+  margin: 10px 0;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--who);
+  border-radius: 8px;
+  background: var(--bg);
+  white-space: normal;
+}
+.report-what,
+.report-why {
+  margin: 4px 10px;
+}
+
+/* Whom the next message goes to, at the start of the composer's buttons, as the model is at their
+   end: the speaker's icon in its colour and its name, the list above it. */
+.to-chip-who {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.to-chip-who > svg:first-child {
+  flex: none;
+  color: var(--who-ink);
+}
+.to-chip-who.expert {
+  background: color-mix(in srgb, var(--who) 45%, transparent);
+}
+.to-chip-who .select-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.to-chip-who .select-chevron {
+  flex: none;
+  color: var(--muted);
+}
+.to-chip-who:hover {
+  background: var(--hover);
+}
+.expert-picker {
+  position: fixed;
+  z-index: 1000;
+  width: 240px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 16%);
+}
+.expert-row {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+}
+.expert-row:hover {
+  background: var(--hover);
+}
+.expert-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.expert-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--who-ink);
+}
+.expert-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.expert-row.active .expert-name {
+  font-weight: 600;
+}
+.expert-chosen {
+  flex: none;
+  color: var(--muted);
+}
+.expert-taken {
+  flex: none;
+  font-size: 10px;
+}
+/* What the expert pointed at does, beside the list, level with its row, as the app's tooltips are
+   drawn; on the side of the list towards the middle of the window. */
+.expert-aside {
+  position: absolute;
+  left: calc(100% + 8px);
+  width: max-content;
+  max-width: 220px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 16%);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.expert-aside.before {
+  right: calc(100% + 8px);
+  left: auto;
+}
+.expert-invite {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 2px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.expert-invite:hover:not(:disabled) {
+  background: var(--pressed);
+  color: var(--text);
+}
+
+/* What an expert's card says besides what the app counts. */
+.proposal-said {
+  margin: 4px 10px;
+  white-space: normal;
+}
+.proposal-summary li,
+.proposal-rooms li {
+  cursor: default;
+}
+.proposal-summary li:hover,
+.proposal-rooms li:hover {
+  background: var(--hover);
+}
+.proposal-rooms {
+  margin: 4px 10px;
+  padding: 0;
+  font-size: 11px;
+  list-style: none;
+}
+.proposal-rooms li {
+  display: flex;
+  gap: 6px;
+  padding: 1px 2px;
+  border-radius: 3px;
+}
+.proposal-room {
+  flex: none;
+  font-weight: 600;
+}
+.proposal-rooms .faint {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.proposal-why {
+  margin: 2px 6px;
+  font-size: 11px;
+}
+.proposal-why p {
+  margin: 2px 0 4px 18px;
+  white-space: normal;
+}
+.proposal-depends {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.proposal-programme {
+  margin: 4px 10px 4px 26px;
+  padding: 0;
+}
+.proposal-programme-hint {
+  margin: 4px 10px;
+  font-size: 11px;
+}
+.proposal-reason {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.proposal-reason-field {
+  flex: 1;
+  min-width: 80px;
+  font-size: 11px;
+}
+
+/* The notes the experts pin on the plan (canvas/NotesLayer.tsx). */
+.notes-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+.note-stack {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transform: translate(-50%, -100%) translateY(-6px);
+}
+.note-stack.folded {
+  transform: translate(-50%, -50%);
+}
+.note-bubble {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 220px;
+  padding: 2px 7px 2px 5px;
+  border: 1px solid var(--who-ink);
+  border-radius: 9px;
+  background: var(--who);
+  color: var(--who-on);
+  font: inherit;
+  font-size: 11px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.note-bubble span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.note-bubble.warn {
+  border-style: dashed;
+}
+.note-bubble.ask {
+  border-width: 2px;
+}
+.note-dot {
+  display: grid;
+  place-items: center;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 3px;
+  border: 1px solid var(--who-ink);
+  border-radius: 6px;
+  background: var(--who);
+  color: var(--who-on);
+  font-size: 9px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.experts-history {
+  position: fixed;
+  z-index: 1000;
+  width: 340px;
+  max-height: 420px;
+  padding: 4px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 16%);
+}
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.history-row:hover {
+  background: var(--hover);
+}
+.history-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Where the Assistant or an expert works, on its page in the Pages panel. */
+.work-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border: 1px solid var(--who-ink);
+  border-radius: 50%;
+  background: var(--who);
+  animation: work-dot 1.4s ease-in-out infinite;
+}
+@keyframes work-dot {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .work-dot {
+    animation: none;
+  }
+}
+.expert-row:not(:hover) .expert-invite:not(:focus-visible) {
+  visibility: hidden;
+}
+
+/* The team in Preferences › AI: a row per speaker, opened to what it is told and may change. */
+.team-list {
+  display: flex;
+  flex-direction: column;
+  margin: 6px 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.team-row + .team-row {
+  border-top: 1px solid var(--border);
+}
+.team-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+}
+.team-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.team-name > svg:nth-child(2) {
+  flex: none;
+  color: var(--who-ink);
+}
+.team-chevron {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.12s;
+}
+.team-row.open .team-chevron {
+  transform: rotate(90deg);
+}
+.team-title {
+  flex: none;
+  font-weight: 600;
+}
+.team-does {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.team-row.off .team-name {
+  opacity: 0.5;
+}
+.team-own {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 10px;
+}
+.team-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 12px 12px 34px;
+}
+.team-part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.team-part p {
+  margin: 0;
+  line-height: 1.45;
+}
+.team-label {
+  color: var(--muted);
+  font-size: 11px;
+}
+.team-brief {
+  width: 100%;
+  min-height: 120px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.team-brief-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.team-brief-foot .hint {
+  margin: 0;
+}
+.team-english {
+  color: var(--muted);
+  font-size: 12px;
+}
+.team-rules summary {
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.team-rules pre {
+  margin: 6px 0 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--hover);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+/* The shield of the composer: how much the Assistant may change without asking, and its list. */
+.apply-mode {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.apply-mode:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.apply-modes {
+  position: fixed;
+  z-index: 1000;
+  width: 230px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 16%);
+}
+.apply-mode-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.apply-mode-row:hover {
+  background: var(--hover);
+}
+.apply-mode-row > svg {
+  flex: none;
+}
+.apply-mode-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.apply-mode-row.active .apply-mode-dot {
+  background: currentColor;
+}
+
+/* The model picker, after Claude's: a search along the top, the providers down the left. */
+.model-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+.model-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+.model-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.model-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border-right: 1px solid var(--border);
+}
+.model-rail button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.model-rail button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.model-rail button.active {
+  background: var(--hover);
+  color: var(--text);
+}
+.model-rail button.in-use {
+  color: var(--accent);
+}
+.model-body .assistant-model-list {
+  flex: 1;
+  min-width: 0;
+}
+.model-group + .model-group {
+  margin-top: 4px;
+}
+.model-provider {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+  padding: 0 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.model-provider .pill {
+  flex: none;
+}
+.model-missing,
+.model-none {
+  margin: 0 10px 4px;
+}
+.assistant-model-list button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.assistant-model-list button:disabled:hover {
+  background: none;
+}
+.assistant-model-provider {
+  flex: none;
+  color: var(--muted);
+}
+.assistant-model-list .model-provider button {
+  min-height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+}
+.apply-modes {
+  width: 280px;
+}
+.apply-mode-row {
+  align-items: flex-start;
+  padding: 6px 8px;
+}
+.apply-mode-row > svg {
+  margin-top: 1px;
+}
+.apply-mode-dot {
+  margin-top: 5px;
+}
+.apply-mode-words {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.apply-mode-does {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.model-group > button[role='option'] {
+  width: 100%;
+}
+/* Spaced between the first card and Claude's (the owner found the one too tight, the other too
+   loose): its content of a height of its own, scrolling inside. */
+.assistant-model-card {
+  width: 340px;
+  max-height: none;
+  border-radius: 10px;
+  font-size: 12px;
+}
+.assistant-model-card .model-search {
+  gap: 8px;
+  padding: 9px 12px;
+}
+.assistant-model-card .model-search input {
+  font-size: 12px;
+}
+.assistant-model-card .model-body {
+  flex: none;
+  height: 216px;
+}
+.assistant-model-card .model-rail {
+  gap: 2px;
+  padding: 4px;
+}
+.assistant-model-card .model-rail button {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+}
+.assistant-model-card .model-rail .model-rail-add {
+  margin-top: auto;
+}
+.assistant-model-card .assistant-model-list {
+  padding: 4px;
+  overflow-y: auto;
+}
+.assistant-model-card .model-provider {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+.assistant-model-card .model-group > button[role='option'] {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 6px;
+}
+.assistant-model-card .assistant-effort {
+  gap: 10px;
+  padding: 9px 12px;
+}
+.assistant-effort.off {
+  opacity: 0.45;
+}
+.assistant-effort.off * {
+  cursor: default;
+}
+
+/* A sheet to hand a craftsman, on its card (`SheetCard.tsx`): small, then large in a window. */
+.sheet-thumbnail {
+  display: block;
+  width: 100%;
+  margin: 6px 0 2px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #ffffff;
+  cursor: zoom-in;
+  overflow: hidden;
+}
+
+.sheet-thumbnail img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sheet-thumbnail:hover {
+  border-color: var(--accent);
+}
+
+.dialog.sheet-preview {
+  width: min(1100px, calc(100vw - 48px));
+  max-height: 90vh;
+}
+
+.sheet-preview-body {
+  margin: 4px 20px 0;
+  border: 1px solid var(--border);
+  background: #ffffff;
+}
+
+.sheet-preview-body img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.dialog.sheet-preview footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 14px 20px 16px;
+}
+
+.proposal-state svg {
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+
+/* A layer a plan view fades: its name and eye half there. */
+.view-layer.faded > span,
+.view-layer.faded > i.layer-mark,
+.view-layer .eye-faded {
+  opacity: 0.55;
+}
+
+/* A sheet approved: its line, then what can be done with it, on a row of its own. */
+.proposal-sheet-applied {
+  display: flex;
+  flex-direction: column;
+}
+
+.proposal-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 2px 10px 6px 28px;
+}
+
+.proposal-sheet-actions .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* A setting of Preferences that means something only with the one over it on, set in under it. */
+.pref-item.pref-nested {
+  margin-left: 14px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+  border-top: none;
+}
+
+/* A card in conflict with another waiting (§11 of the spec): a thin red band says with which, and what to do. */
+.proposal-card.in-conflict .proposal-state {
+  color: var(--danger-text);
+}
+.proposal-conflict {
+  margin: 6px 10px 0;
+  padding: 5px 8px;
+  border-left: 2px solid var(--danger);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--danger) 7%, transparent);
+  color: var(--danger-text);
+  font-size: 11px;
+}
+.proposal-conflict p {
+  display: flex;
+  gap: 5px;
+  align-items: flex-start;
+  margin: 0;
+}
+.proposal-conflict p svg {
+  flex: none;
+  margin-top: 2px;
+}
+.proposal-conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding-left: 16px;
+  margin-top: 2px;
+}
+.proposal-conflict-actions .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 2px 0;
+  color: inherit;
+  white-space: nowrap;
+}
+.proposal-conflict-actions .text-button.on {
+  font-weight: 600;
+}
+
+/* Who is in the conversation, at the head of the panel: a click shows only what one said. */
+.expert-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px 1px 5px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--who, #d5d8dd) 45%, transparent);
+  color: var(--who-ink, inherit);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.filter-pill:hover {
+  background: var(--who, #d5d8dd);
+  color: var(--who-on, inherit);
+}
+.filter-pill.on {
+  border-color: var(--who-ink);
+  background: var(--who, #d5d8dd);
+  color: var(--who-on, inherit);
+}
+/* At work: a dot that breathes before its name. */
+.filter-pill.working::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--who-ink);
+  content: '';
+  animation: work-breathe 1.4s ease-in-out infinite;
+}
+@keyframes work-breathe {
+  50% {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .filter-pill.working::before {
+    animation: none;
+  }
+}
+.filter-count {
+  min-width: 14px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--who-ink);
+  font-size: 10px;
+  text-align: center;
+}
+.assistant-unfilter {
+  display: block;
+  margin: 8px auto;
+}
+
+/* An expert's file, from a right-click on its pill. */
+.expert-dossier {
+  position: fixed;
+  z-index: 1000;
+  width: 320px;
+  max-height: 420px;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--who, var(--border));
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 16%);
+  font-size: 12px;
+}
+.dossier-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 4px;
+}
+.dossier-head .faint {
+  flex-basis: 100%;
+  font-size: 11px;
+}
+.expert-dossier .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0;
+  padding: 2px 0;
+}
+.expert-dossier section {
+  margin-top: 8px;
+}
+.expert-dossier h4 {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.dossier-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dossier-row:hover {
+  background: var(--hover);
+}
+.dossier-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dossier-need {
+  margin: 3px 0;
+  font-size: 11px;
+}
+.need-state {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.need-state.waiting {
+  color: var(--who-ink);
+}
+
+/* Over the composer while cards wait: how many, and Approve all. */
+.assistant-waiting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+}
+.assistant-waiting .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* What the models took, in tokens, in a card from the head of the panel. */
+.token-meter-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--muted);
+}
+.token-meter table {
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.token-meter th,
+.token-meter td {
+  padding: 2px 6px;
+  text-align: right;
+  white-space: nowrap;
+}
+.token-meter thead th {
+  color: var(--muted);
+  font-weight: 500;
+}
+.token-meter tbody th {
+  text-align: left;
+  font-weight: 500;
+}
+.token-meter tbody tr:last-child {
+  border-top: 1px solid var(--border);
+}
+.token-meter p {
+  max-width: 260px;
+  margin: 6px 6px 0;
+  font-size: 11px;
+}
+.token-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--who-ink);
+}
+
+/* The conversation by turns (assistantThread.tsx): one voice a turn, the experts its team, then what to do. */
+.assistant-turn {
+  margin: 0 0 16px;
+}
+.turn-ask > .speaker-head {
+  justify-content: flex-end;
+}
+.turn-action {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin: 6px 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.turn-action svg {
+  flex: none;
+  margin-top: 2px;
+}
+/* An expert brought in alone answers in the thread: a bubble of its colour, its name at its head. */
+.expert-answer {
+  margin: 6px 0;
+  padding: 6px 10px 7px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--who) 45%, var(--bg));
+}
+.expert-answer-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 2px;
+  font-size: 12px;
+}
+.expert-answer > .assistant-entry > :first-child {
+  margin-top: 0;
+}
+.expert-answer > .assistant-entry > :last-child {
+  margin-bottom: 0;
+}
+.expert-answer .need-line,
+.discussion-log .need-line {
+  margin: 4px 0;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+}
+.expert-answer-asked {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.expert-answer-asked.whole {
+  white-space: normal;
+}
+.expert-answer-asked:hover {
+  color: var(--text);
+}
+.expert-name {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: var(--who-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* An object of the drawing a text names by its id (objectText.tsx): a chip with its name, a click shows it. */
+.object-chip {
+  display: inline;
+  margin: 0 1px;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-style: normal;
+  line-height: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+button.object-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.object-chip.proposed {
+  border-style: dashed;
+  cursor: default;
+}
+/* Experts brought in together: one block, their rounds stacked at its head. */
+.discussion {
+  margin: 6px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 2.5%, var(--bg));
+}
+.discussion-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 5px 5px 8px;
+  font-size: 12px;
+}
+.speaker-stack {
+  display: inline-flex;
+  flex: none;
+}
+.speaker-stack > .speaker-dot {
+  box-shadow: 0 0 0 1.5px var(--bg);
+}
+.speaker-stack > .speaker-dot + .speaker-dot {
+  margin-left: -5px;
+}
+.discussion-title {
+  flex: 1;
+  font-weight: 600;
+}
+.discussion-outcomes {
+  padding: 0 10px 7px;
+}
+.discussion-outcome {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 2px 0;
+  font-size: 12px;
+}
+.discussion-outcome-what {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.discussion-outcome-what.live {
+  color: var(--muted);
+  font-style: italic;
+}
+.discussion-log {
+  padding: 6px 10px 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.discussion-said {
+  margin: 6px 0;
+}
+.discussion-said-who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.discussion-said.you .expert-name {
+  color: var(--text);
+}
+.discussion-said-to {
+  color: var(--muted);
+}
+.discussion-said-text {
+  margin-top: 2px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--who, var(--text)) 30%, var(--bg));
+}
+.discussion-said.you .discussion-said-text {
+  background: var(--hover);
+}
+.discussion-said-text > .assistant-entry,
+.expert-answer > .assistant-entry.assistant {
+  margin: 2px 0;
+}
+.discussion-said-text > .assistant-entry > :first-child {
+  margin-top: 0;
+}
+.discussion-said-text > .assistant-entry > :last-child {
+  margin-bottom: 0;
+}
+/* Whoever is at work, in its ink: an expert in its part, the voice of a turn below what it said. */
+.work-spinner {
+  flex: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid color-mix(in srgb, var(--who-ink) 25%, transparent);
+  border-top-color: var(--who-ink);
+  border-radius: 50%;
+  animation: work-spin 0.8s linear infinite;
+}
+@keyframes work-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .work-spinner {
+    animation-duration: 2.4s;
+  }
+}
+.turn-working-what {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-style: italic;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fold-toggle {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 65%, transparent);
+  color: var(--text);
+  cursor: pointer;
+}
+.fold-toggle:hover {
+  background: var(--bg);
+}
+.fold-toggle svg {
+  transition: transform 0.12s;
+}
+.fold-toggle svg.open {
+  transform: rotate(180deg);
+}
+.expert-answer .need-line .need-what,
+.discussion-log .need-line .need-what {
+  flex: 1 1 auto;
+  flex-basis: auto;
+  order: 0;
+}
+.turn-foot {
+  margin-top: 6px;
+}
+.turn-section-title {
+  margin: 10px 0 2px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.turn-changes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 2px 3px 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.turn-changes > .speaker-stack {
+  flex: none;
+}
+/* The line is what shows the turn's changes on a click, quietly: no link colour for a rare action (the owner's choice). */
+.turn-changes-show {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+button.turn-changes-show {
+  cursor: pointer;
+}
+button.turn-changes-show:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.turn-changes-what {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.turn-changes-count {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.turn-changes-count .proposal-sign {
+  width: auto;
+}
+.turn-changes-undo {
+  width: 24px;
+  height: 24px;
+}
+.turn-changes.undone .turn-changes-what,
+.turn-changes.undone .turn-changes-count {
+  color: var(--muted);
+}
+.turn-changes.undone .turn-changes-count {
+  text-decoration: line-through;
+}
+.turn-changes.undone .proposal-sign {
+  color: var(--muted);
+}
+/* ↺ beside a message, in the margin left of it, seen while the pointer is over the message. */
+.turn-ask-row {
+  position: relative;
+}
+.turn-rewind {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+}
+.turn-ask-row:hover .turn-rewind,
+.turn-rewind:focus-visible {
+  opacity: 1;
+}
+.turn-rewind:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* What the voice of the turn (the Assistant, or the expert written to) says in a row, as its
+   bubble: tinted with its colour, lighter than an expert's answer, outlined in it, its name at its
+   head; its thinking and the steps of its tools are quiet lines inside. The person's are grey. */
+.voice-bubble {
+  margin: 6px 0;
+  padding: 6px 10px 7px;
+  border: 1px solid color-mix(in srgb, var(--who) 75%, var(--bg));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--who) 20%, var(--bg));
+}
+.voice-bubble-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 2px;
+  font-size: 12px;
+}
+.voice-bubble > .assistant-entry {
+  margin: 4px 0;
+}
+.voice-bubble > .assistant-entry.assistant > :first-child,
+.expert-answer > .assistant-entry.assistant > :first-child {
+  margin-top: 0;
+}
+.voice-bubble > .assistant-entry.assistant > :last-child,
+.expert-answer > .assistant-entry.assistant > :last-child {
+  margin-bottom: 0;
+}
+/* What it wrote between the lines of its work, its words in line with theirs. */
+.voice-bubble > .assistant-step,
+.expert-answer > .assistant-step {
+  margin: 2px 0 4px 24px;
+}
+.assistant-step > .assistant-entry {
+  margin: 0;
+}
+.assistant-step > .assistant-entry > :first-child {
+  margin-top: 0;
+}
+.assistant-step > .assistant-entry > :last-child {
+  margin-bottom: 0;
+}
+/* A line of the work of a turn (after Orca, the owner's choice): quiet, an icon on its left, the chevron seen under the pointer. */
+.timeline-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: calc(100% + 8px);
+  min-height: 24px;
+  margin: 0 -4px;
+  padding: 4px;
+  line-height: 16px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  user-select: none;
+}
+button.timeline-row {
+  cursor: pointer;
+}
+button.timeline-row:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+}
+.timeline-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+.timeline-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.timeline-chevron {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+  opacity: 0;
+  transition: transform 0.1s, opacity 0.1s;
+}
+.timeline-chevron.open {
+  transform: rotate(90deg);
+}
+button.timeline-row:hover .timeline-chevron,
+button.timeline-row:focus-visible .timeline-chevron,
+.timeline-chevron.open {
+  opacity: 1;
+}
+/* At work: its words breathe. */
+.timeline-row.live .timeline-words {
+  animation: timeline-live 1.6s ease-in-out infinite;
+}
+@keyframes timeline-live {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .timeline-row.live .timeline-words {
+    animation: none;
+  }
+}
+.voice-bubble > .assistant-entry.thinking,
+.expert-answer > .assistant-entry.thinking {
+  margin: 0;
+  font-size: 12px;
+}
+.assistant-entry.thinking > .assistant-thinking-text {
+  max-height: 320px;
+  margin: 2px 0 6px 24px;
+  padding-left: 0;
+  border-left: 0;
+  overflow-y: auto;
+}
+/* How long the turn worked: ticking while it works, then the line that folds its work. */
+.turn-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  margin: 2px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+button.turn-status {
+  cursor: pointer;
+}
+button.turn-status:hover {
+  color: var(--text);
+}
+.turn-status .timeline-chevron {
+  margin-left: 0;
+  opacity: 1;
 }

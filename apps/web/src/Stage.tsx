@@ -32,6 +32,7 @@ import {
 import { canFlipSide, show3d, shows3d } from './actions'
 import { buttonOfMode, PLACE_MODES, pickButton, placeModeOf, type ModeButton, type PlaceMode } from './placeModes'
 import { CanvasView } from './canvas/CanvasView'
+import { AssistantLayer } from './canvas/AssistantLayer'
 import { executeById, formatKey, useShortcutLabel } from './commands'
 import { msg, t } from './i18n'
 import { QuickBar } from './QuickBar'
@@ -40,7 +41,7 @@ import { registry, useExtensions } from './extensions'
 import { leaveTo, returnTo, trailAhead } from './navigation'
 import { redo, selectionHere, setTool, undo, useStore } from './store'
 import { hintsFor, type Hint, type Tool } from './tools'
-import { buttonOf, ICONS, isTool, modeFor, SEPARATOR, shownTool, tidyToolbar, type ButtonTool } from './toolbar'
+import { buttonOf, ICONS, isPlacer, isTool, itemOf, modeFor, SEPARATOR, shownTool, tidyToolbar, type ButtonTool } from './toolbar'
 import { TextEditor } from './TextEditor'
 import { ViewFrames } from './perspective/ViewFrames'
 import { Stage3D } from './perspective/Stage3D'
@@ -226,6 +227,75 @@ function ModesButton({ button, icon: Icon, title }: { button: ModeButton; icon: 
     <CommandButton command={first.tool ? `tool.${first.tool}` : `place.${first.id}`} title={t(title)} active={active} onClick={() => pickButton(button)}>
       <Icon size={18} />
     </CommandButton>
+  )
+}
+
+/** Whether a placer (the door, the window, the roof) has something to place: an extension in use provides its objects. */
+const placerHere = (id: string): boolean => (id === 'door' ? registry.parametric.has('arch.door') : (PLACE_MODES[id as ModeButton] as PlaceMode[]).some((mode) => mode.tool || registry.parametric.has(mode.id)))
+/** The placer in use, if any. */
+const placerInUse = (tool: Tool, placing: Parameters<typeof placeModeOf>[1]): string | null => (tool === 'place' && placing?.type === 'parametric' && placing.kind === 'arch.door' ? 'door' : buttonOfMode(placeModeOf(tool, placing)))
+/** What a placer's button does. */
+const pickPlacer = (id: string) => (id === 'door' ? setTool('place', { type: 'parametric', kind: 'arch.door' }) : pickButton(id as ModeButton))
+/** The command whose shortcut a placer shows. */
+const placerCommand = (id: string) => (id === 'door' ? 'place.arch.door' : `place.${(PLACE_MODES[id as ModeButton] as PlaceMode[])[0].id}`)
+
+/** A placer's button, alone or shown by a group. */
+function PlacerButton({ id }: { id: string }) {
+  if (id === 'door') return <PlaceButton kind="arch.door" icon={DoorOpen} />
+  return <ModesButton button={id as ModeButton} icon={id === 'window' ? Grid2x2 : House} title={id === 'window' ? 'Window' : 'Roof'} />
+}
+
+function PlacerChoice({ id, current, onPick }: { id: string; current: boolean; onPick: () => void }) {
+  const shortcut = useShortcutLabel(placerCommand(id))
+  const { title, icon: Icon } = itemOf(id)!
+  return (
+    <button role="menuitem" className={current ? 'current' : undefined} aria-current={current || undefined} onClick={onPick}>
+      <Icon size={15} />
+      <span className="menu-title">{t(title)}</span>
+      <kbd>{shortcut}</kbd>
+    </button>
+  )
+}
+
+/**
+ * Door, Window and Roof on one button (the owner's choice, to keep the toolbar short): it shows the
+ * one in use, else the one used last, else the first, and the arrow beside it lists them all.
+ */
+function PlacerGroup({ ids }: { ids: string[] }) {
+  useExtensions((s) => s.version)
+  const inUse = useStore((s) => placerInUse(s.tool, s.placing))
+  const [last, setLast] = useState<string | null>(null)
+  useEffect(() => {
+    if (inUse && ids.includes(inUse)) setLast(inUse)
+  }, [inUse, ids])
+  const { open, setOpen, ref: group } = useMenu<HTMLDivElement>()
+  const here = ids.filter(placerHere)
+  if (here.length === 0) return null
+  if (here.length === 1) return <PlacerButton id={here[0]} />
+  const shown = [inUse, last].find((id): id is string => !!id && here.includes(id)) ?? here[0]
+  const more = here.map((id) => t(itemOf(id)!.title)).join(', ')
+  return (
+    <div className="tool-group" ref={group}>
+      <PlacerButton id={shown} />
+      <button className={`tool-more${open ? ' open' : ''}`} title={more} aria-label={more} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <ChevronUp size={12} />
+      </button>
+      {open && (
+        <div className="menu-list tool-menu" role="menu">
+          {here.map((id) => (
+            <PlacerChoice
+              key={id}
+              id={id}
+              current={id === inUse}
+              onPick={() => {
+                setOpen(false)
+                pickPlacer(id)
+              }}
+            />
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -421,6 +491,7 @@ function Toolbar() {
   }
   const button = (ids: string[]) => {
     const key = ids.join(' ')
+    if (ids.every(isPlacer)) return ids.length > 1 ? <PlacerGroup key={key} ids={ids} /> : <PlacerButton key={key} id={ids[0]} />
     if (ids.length > 1 || isTool(ids[0])) {
       const tools = ids as ButtonTool[]
       if (tools.length === 1) return <ToolButton key={key} id={tools[0]} />
@@ -430,12 +501,6 @@ function Toolbar() {
       return <ToolGroup key={key} tools={tools} current={shown} more={more} actions={tools.some((tool) => tool === 'rotate' || tool === 'move') ? FLIPS : []} />
     }
     switch (ids[0]) {
-      case 'door':
-        return <PlaceButton key={key} kind="arch.door" icon={DoorOpen} />
-      case 'window':
-        return <ModesButton key={key} button="window" icon={Grid2x2} title="Window" />
-      case 'roof':
-        return <ModesButton key={key} button="roof" icon={House} title="Roof" />
       case 'library':
         return (
           <CommandButton key={key} command="warehouse.components" title={t('Object library: stairs, furniture and every other object')} onClick={() => executeById('warehouse.components')}>
@@ -713,6 +778,7 @@ export function Stage() {
   return (
     <main ref={stage} className={`stage${in3d ? ' in-3d' : ''}`}>
       <CanvasView />
+      {!in3d && <AssistantLayer />}
       {(in3d || kept3d) && <Stage3D active={in3d} />}
       {!in3d && (
         <>

@@ -14,6 +14,9 @@ export default defineConfig({
   renderer: {
     root: web,
     plugins: [react(), csp(), devModel(), devNote()],
+    // A worktree's own port for the renderer (`OPENCALQUE_DEV_PORT`), electron-vite taking no
+    // `--port`: 5173 is the main folder's (docs/RECIPES.md, "The Assistant with the Claude CLI").
+    ...(process.env.OPENCALQUE_DEV_PORT ? { server: { port: Number(process.env.OPENCALQUE_DEV_PORT), strictPort: true } } : {}),
     build: {
       outDir: resolve(__dirname, 'out/renderer'),
       rollupOptions: { input: resolve(web, 'index.html') },

@@ -21,6 +21,8 @@ interface Windows {
   feedbackOpen: boolean
   /** The report sent from here that it shows, with its answers; null for a new report. */
   feedbackReport: number | null
+  /** What a new report starts with, written by an expert that met a limit of the app (`ReportCard`); taken by the window as it opens. */
+  feedbackDraft: { kind: 'bug' | 'idea'; title: string; description: string } | null
   /** Whether the object library is open. */
   warehouse: 'components' | null
   /** What is asked before it is done (`ask`), while its window is open. */
@@ -49,7 +51,7 @@ export interface Question {
   cancel?: () => void
 }
 
-const CLOSED: Windows = { welcomeOpen: false, preferencesOpen: false, preferencesPage: null, exportOpen: false, exportSelection: false, drawingSettingsOpen: false, aboutOpen: false, feedbackOpen: false, feedbackReport: null, warehouse: null, question: null, sendToPage: false, toast: null, browsing: null }
+const CLOSED: Windows = { welcomeOpen: false, preferencesOpen: false, preferencesPage: null, exportOpen: false, exportSelection: false, drawingSettingsOpen: false, aboutOpen: false, feedbackOpen: false, feedbackReport: null, feedbackDraft: null, warehouse: null, question: null, sendToPage: false, toast: null, browsing: null }
 
 export const useWindows = create<Windows>(() => CLOSED)
 

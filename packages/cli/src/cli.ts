@@ -22,6 +22,8 @@ import {
   toDXF,
   svgScale,
   toSVG,
+  TRADES,
+  tradeSheetOps,
   type Document,
   toPDF,
   pdfFontCharacters,
@@ -48,6 +50,11 @@ const USAGE = `opencalque <command>
   import <file> <drawing.dxf>...
                                Add each DXF as a page of the drawing, which is created when it does
                                not exist. A DXF laid out as a sheet comes in as its paper.
+  sheet <trade> <file> [--page <id>] [--format <A3>] [--scale <50>] [--title <text>] [--keep-layers]
+                               Add the sheet to hand a craftsman (electrician, lighting, heating, kitchen,
+                               plumber, interior, landscape, architect, client) as a page: the plan seen
+                               through its layers, a legend, the quantities by room. The trade's objects
+                               are first put on its layer, unless --keep-layers
   svg <file> [--page <id>] [--out <file.svg>]
                                Render a page (default: the first) to SVG
   png <file> [--page <id>] [--size <pixels>] [--out <file.png>]
@@ -111,6 +118,10 @@ async function main(): Promise<void> {
   const type = flag('type')
   const force = toggle('force')
   const live = toggle('live')
+  const format = flag('format')
+  const scaleAsked = flag('scale')
+  const title = flag('title')
+  const keepLayers = toggle('keep-layers')
   if (toggle('version')) return void console.log(VERSION)
   if (toggle('help') || toggle('h')) return void process.stdout.write(USAGE)
   const [command, file, extra] = args
@@ -178,6 +189,19 @@ async function main(): Promise<void> {
         console.log(`${source}: ${result.added} objects${result.sheet ? `, a sheet at 1:${result.sheet.scale}` : ''}${result.skipped ? `, ${result.skipped} left out` : ''}`)
       })
       writeFileSync(file, serializeDocument(doc))
+      return
+    }
+    case 'sheet': {
+      // opencalque sheet electrical plan.opencalque: the trade first, as it is said.
+      const [trade, drawing] = [file, extra]
+      if (!trade || !drawing) throw new Error(`Give the trade, then the drawing: opencalque sheet electrical plan.opencalque. Trades: ${TRADES.map((t) => t.id).join(', ')}.`)
+      const doc = read(drawing)
+      const sheet = tradeSheetOps(doc, registry, { trade, page, format, scale: scaleAsked === undefined ? undefined : Number(scaleAsked), title, tidy: keepLayers ? false : undefined })
+      writeFileSync(drawing, serializeDocument(applyEdit(doc, sheet.ops, registry).doc))
+      const { ops: _, ...made } = sheet
+      console.log(JSON.stringify(made, null, 2))
+      if (made.shared.length > 0) console.error(`warning: the sheet shows the layers ${made.shared.join(', ')}, which also hold objects of other trades.`)
+      if (made.overflows) console.error('warning: the plan does not fit on the sheet at the smallest scale tried: give a larger --format.')
       return
     }
     case 'svg': {

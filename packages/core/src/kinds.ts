@@ -12,7 +12,7 @@ import { applyModifiers, movedModifiers, HATCH_INK, HATCH_WEIGHT, patternStrokes
 import { patternPitch, type HatchLaid } from './patterns'
 import { fillDefinition, pictureOfFill } from './pattern-families'
 import { floorMaterialOf, wallMaterialOf } from './material-defaults'
-import { primitiveBounds, transformPrimitive, type Primitive, type TextRun } from './primitives'
+import { fadedPrimitive, primitiveBounds, transformPrimitive, type Primitive, type TextRun } from './primitives'
 import { span } from './perf'
 import { RAILING_UNION } from './merge'
 import { styledLines } from './richtext'
@@ -1097,12 +1097,6 @@ function placeholder(label: string): Primitive[] {
     { kind: 'path', closed: true, dash: [4, 4], points: [{ x: 0, y: 0 }, { x: s, y: 0 }, { x: s, y: s }, { x: 0, y: s }] },
     { kind: 'text', x: s / 2, y: s / 2, text: label, size: 80, align: 'center' },
   ]
-}
-
-/** A primitive drawn see-through by `by` (0 to 1): its stroke and fill, or a picture as a whole. */
-function fadedPrimitive(prim: Primitive, by: number): Primitive {
-  if (prim.kind === 'image') return { ...prim, opacity: (prim.opacity ?? 1) * by }
-  return { ...prim, ...(prim.stroke === undefined ? {} : { stroke: fadeColor(prim.stroke, by) }), ...(prim.fill === undefined ? { faded: (prim.faded ?? 1) * by } : { fill: fadeColor(prim.fill, by) }) }
 }
 
 /**

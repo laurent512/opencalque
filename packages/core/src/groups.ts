@@ -60,7 +60,8 @@ function cloneInto(doc: Document, id: string, offset: Vec2, into: string | undef
   if (!node) throw new OpError(`Unknown node "${id}"`)
   const copyId = newId(node.type === 'group' || node.type === 'level' ? node.type : 'n')
   copies.set(id, copyId)
-  const { order, ...rest } = node
+  // A copy is the person's own: who first added the original stays with it (`origin`).
+  const { order, origin: _origin, ...rest } = node
   const copy = { ...rest, ...movePatch(node, offset), id: copyId, parent: into ?? node.parent }
   // Inside a copied group the members keep their order; the top-level copy goes on top.
   ops.push({ op: 'add_node', node: (into ? { ...copy, order } : copy) as NodeInput })

@@ -28,6 +28,16 @@ export interface TurnOutput {
   calls: ToolCall[]
   /** 'done': nothing more to run. 'refused': the model declined. 'truncated': it ran out of output mid-call. */
   stop: 'done' | 'tools' | 'refused' | 'truncated'
+  /** The tokens the step took, when the service says. */
+  usage?: Usage
+}
+
+/** Tokens a model step took: read (of which from the prompt cache, and written to it) and written. */
+export interface Usage {
+  input: number
+  output: number
+  cacheRead?: number
+  cacheWrite?: number
 }
 
 /** Where a model step reports what it writes, as it arrives. */

@@ -1,6 +1,6 @@
 import type { Document } from '@opencalque/core'
 import type { Provider } from '../../../apps/web/src/ai/types'
-import { check, type Check } from './grade'
+import { check, type Check, type TeamTrace } from './grade'
 import { metered, type Usage } from './meter'
 import { runOn, type RunResult, type Surface } from './surfaces'
 import type { Task } from './tasks'
@@ -29,9 +29,9 @@ export interface Graded {
 }
 
 /** The checks of a task on what a run left. A grader that throws fails, rather than stopping the evals. */
-export function grade(task: Task, start: Document, doc: Document, reply: string): Check[] {
+export function grade(task: Task, start: Document, doc: Document, reply: string, team?: TeamTrace): Check[] {
   try {
-    return task.checks({ start, doc, reply })
+    return task.checks({ start, doc, reply, ...(team ? { team } : {}) })
   } catch (error) {
     return [check('the grader ran', false, (error as Error).stack?.split('\n').slice(0, 3).join(' ') ?? String(error))]
   }
@@ -49,7 +49,7 @@ export async function evaluate(task: Task, surface: Surface, provider: Provider,
   const { value: run, usage } = await metered(() => runOn(surface)(task, start, provider, stop.signal))
   clearTimeout(timer)
   if (stop.signal.aborted && !run.error) run.error = `timed out after ${Math.round(timeout / 1000)} s`
-  const checks = grade(task, start, run.doc, run.reply)
+  const checks = grade(task, start, run.doc, run.reply, run.team)
   return {
     start,
     run,

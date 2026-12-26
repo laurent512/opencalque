@@ -70,6 +70,14 @@ export function Feedback() {
   // What can be attached is taken as the window opens: the drawing as it is now.
   useEffect(() => {
     if (!open) return
+    // A report an expert prepared: written over what was there, which the person sees before sending.
+    const draft = useWindows.getState().feedbackDraft
+    if (draft) {
+      setKind(draft.kind)
+      setTitle(draft.title)
+      setDescription(draft.description)
+      useWindows.setState({ feedbackDraft: null, feedbackReport: null })
+    }
     setDrawing(drawingAsSaved())
     setErrors(recentErrors())
     setStatus((s) => (s.step === 'sent' ? { step: 'writing' } : s))

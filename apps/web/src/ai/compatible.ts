@@ -1,5 +1,13 @@
 import { t } from '../i18n'
-import { PICTURE_GONE, shorten, type Provider, type ToolCall, type TurnInput, type TurnStream } from './types'
+import { PICTURE_GONE, shorten, type Provider, type ToolCall, type TurnInput, type TurnStream, type Usage } from './types'
+
+/** The tokens a service says an answer took, in the protocol's words, or undefined when it does not say. */
+function usageOf(value: unknown): Usage | undefined {
+  const used = value as { prompt_tokens?: unknown; completion_tokens?: unknown; prompt_tokens_details?: { cached_tokens?: unknown } } | null | undefined
+  if (!used || typeof used.prompt_tokens !== 'number' || typeof used.completion_tokens !== 'number') return undefined
+  const cached = used.prompt_tokens_details?.cached_tokens
+  return { input: used.prompt_tokens, output: used.completion_tokens, ...(typeof cached === 'number' ? { cacheRead: cached } : {}) }
+}
 
 /**
  * Makes an HTTP request and returns the status and the body as text. Supplied by the caller so the
@@ -151,6 +159,8 @@ export class AnswerReader {
   private mode: 'unknown' | 'events' | 'json' = 'unknown'
   private buffer = ''
   private body = ''
+  /** The tokens the answer took, when the service says. */
+  usage: Usage | undefined
 
   constructor(readonly reply: Reply) {}
 
@@ -183,6 +193,7 @@ export class AnswerReader {
       if (!message) throw new ServiceError(t('The service returned no message.'))
       this.reply.add(message)
       this.reply.finish = choice.finish_reason ?? undefined
+      this.usage = usageOf(JSON.parse(this.body).usage) ?? this.usage
     } else {
       this.line(this.buffer)
       this.buffer = ''
@@ -201,6 +212,8 @@ export class AnswerReader {
       const reason = typeof event.error === 'string' ? event.error : String(event.error.message ?? JSON.stringify(event.error))
       throw new ServiceError(t('The service returned an error: {reason}', { reason: reason.slice(0, 400) }))
     }
+    // Some services end with the tokens the answer took, in a piece of its own or the last one.
+    this.usage = usageOf(event.usage) ?? this.usage
     const choice = event.choices?.[0]
     if (!choice) return
     this.reply.add(choice.delta ?? choice.message)
@@ -297,12 +310,13 @@ export function compatibleProvider(config: { apiKey: string; model: string; base
             ...(reply.reasoningKey ? { [reply.reasoningKey]: reply.reasoning } : {}),
             ...(listed.length > 0 ? { tool_calls: listed.map((call) => ({ id: call.id, type: 'function', function: { name: call.name, arguments: call.arguments } })) } : {}),
           }
-          if (reply.finish === 'length' && calls.length > 0) return { calls: [], stop: 'truncated' }
-          if (reply.finish === 'content_filter') return { calls: [], stop: 'refused' }
+          const usage = reader.usage
+          if (reply.finish === 'length' && calls.length > 0) return { calls: [], stop: 'truncated', usage }
+          if (reply.finish === 'content_filter') return { calls: [], stop: 'refused', usage }
 
           messages = [...next, message]
           unanswered = calls.map((call) => call.id)
-          return { calls, stop: calls.length > 0 ? 'tools' : 'done' }
+          return { calls, stop: calls.length > 0 ? 'tools' : 'done', usage }
         },
         snapshot: (): History => ({ messages: compact(messages.slice(1)), unanswered }),
       }

@@ -1,7 +1,8 @@
 import { searchable } from '../search'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { createPortal } from 'react-dom'
-import { ArrowUp, Check, ChevronDown, ChevronRight, MousePointer2, Paperclip, Plus, Square, X } from 'lucide-react'
+import { withObjects } from './objectText'
+import { ExpertFilter, TokenMeter, WaitingBar } from './ExpertDossier'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowUp, ChevronRight, MousePointer2, Paperclip, Plus, Square, SquarePen, X } from 'lucide-react'
 import {
   currentModel,
   deleteConversation,
@@ -15,23 +16,49 @@ import {
   stop,
   useChat,
   type Attachment,
+  type ChatEntry,
   type ModelChoice,
 } from '../ai/chat'
+import { useBoard, writeTo } from '../ai/board'
+import { speakerOf, type SpeakerId } from '../ai/experts'
+import { ApplyModeButton } from './ApplyModeButton'
+import { ModelCard } from './ModelPicker'
+import { ExpertsHistory, invite, MentionText, NeedLine, PlanList, ReportCard, ThoughtRow, ToChip } from './assistantEntries'
+import { thread } from './assistantThread'
+import { SpeakerDot, SpeakerIconOf, speakerNamed, speakersInTeam, speakersMatching, useWho } from './speakers'
 import { attachmentFrom, pictureFiles } from '../ai/pictures'
 import { msg, t, tn } from '../i18n'
-import { REASONING_EFFORTS, setAiPrefs, usePrefs, type Prefs, type ReasoningEffort } from '../prefs'
-import { FLOATING, useFloating } from '../floating'
+import { usePrefs } from '../prefs'
 import { useStore } from '../store'
 import { IconButton, labelOf } from '../ui'
 import { useWindows } from '../windows'
 import { Select } from '../Select'
 import { Markdown } from '../MarkdownText'
+import { useReview } from '../ai/review'
+import { ProposalCard } from './ProposalCard'
+import { PanelActions } from '../panelHead'
 
-const EXAMPLES = [
-  msg('Draw a 5 × 4 m room with a door on the bottom wall'),
-  msg('Add a window to each exterior wall'),
-  msg('Put the selected objects on a new layer called Furniture'),
-]
+/** What an empty conversation shows: a welcome, what the Assistant does, and its team to write to (the owner's choice: no examples, no icon over it). */
+function Welcome({ team, approving }: { team: boolean; approving: boolean }) {
+  const experts = team ? speakersInTeam().filter((s) => s.id !== 'assistant') : []
+  return (
+    <div className="assistant-welcome">
+      <h3>{t('What are we working on?')}</h3>
+      <p>
+        {team ? t('The Assistant draws and changes the plan with you, and brings in the experts it needs.') : t('The Assistant draws and changes the plan with you.')} {approving && t('Nothing goes into the drawing without your approval.')}
+      </p>
+      {experts.length > 0 && (
+        <div className="assistant-welcome-team" aria-label={t('Its team')}>
+          {experts.map((s) => (
+            <button key={s.id} type="button" title={`${t(s.name)} · ${t(s.does)}`} aria-label={t('Write to {expert}', { expert: t(s.name) })} onClick={() => writeTo(s.id)}>
+              <SpeakerDot id={s.id} size={26} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 /** Pictures one message can carry. */
 const MAX_PICTURES = 5
@@ -44,6 +71,15 @@ const SLASH: { name: string; hint: string; takes?: boolean }[] = [
   { name: 'clear', hint: msg('Delete this conversation') },
   { name: 'help', hint: msg('List these commands') },
 ]
+/** The commands of the experts, offered while they are in use. */
+const TEAM_SLASH: typeof SLASH = [
+  { name: 'experts', hint: msg('Choose whom to write to') },
+  { name: 'to', hint: msg('Write to an expert'), takes: true },
+  { name: 'invite', hint: msg('Have the Assistant bring in an expert'), takes: true },
+]
+
+/** What a message starts with when it is written to someone: `@kitchen ` and the rest. */
+const ADDRESSED = /^@([\p{L}\p{N}’'_-]+)\s+([\s\S]*)$/u
 
 /**
  * What the next message will tell the assistant is selected, in a few words, or null when nothing
@@ -61,147 +97,35 @@ function useSelectionLabel(): { label: string; detail: string } | null {
   return label ? { label, detail } : null
 }
 
-/** The most of the model's latest words shown on the folded line while it thinks. */
-const LATEST = 90
-
-/**
- * What the model thought before a reply or a tool call, folded to one line, which shows its latest
- * words while it is thinking. A click unfolds the whole of it.
- */
-function Thinking({ text, live }: { text: string; live: boolean }) {
-  const [open, setOpen] = useState(false)
-  const line = live ? (text.trimEnd().split('\n').at(-1) ?? '').trim() : ''
-  const latest = line.length > LATEST ? `…${line.slice(-LATEST)}` : line
-  return (
-    <div className="assistant-entry thinking">
-      <button type="button" className="assistant-thinking-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <ChevronRight size={12} className={open ? 'open' : undefined} />
-        <span>{live ? t('Thinking…') : t('Thinking')}</span>
-        {!open && latest && <span className="assistant-thinking-latest">{latest}</span>}
-      </button>
-      {open && <div className="assistant-thinking-text">{text}</div>}
-    </div>
-  )
-}
 
 /** One line of the list that opens above the message while a command is being typed. */
 interface Suggestion {
   key: string
   label: string
   hint?: string
+  /** A speaker offered: its icon on its colour before its name. */
+  speaker?: SpeakerId
   run(): void
 }
 
-/** How a thinking effort is named, on the button and on the card. 'default' sends none: the service decides. */
-const EFFORT_WORD: Record<ReasoningEffort, string> = {
-  default: msg('Auto'),
-  none: msg('Off'),
-  low: msg('Low'),
-  medium: msg('Medium'),
-  high: msg('High'),
-}
-/** The levels of the slider, least first; 'default' is the Auto button beside it. */
-const LEVELS: ReasoningEffort[] = REASONING_EFFORTS.filter((level) => level !== 'default')
-
-/**
- * The model button of the composer: the model and, for a service that takes one, its thinking
- * effort ("deepseek-v4.1-flash High"). A click opens a card: the models to choose from, and under
- * them, for those services, the effort as a slider of its levels with an Auto button (the service
- * decides). Each applies at once; the card stays open until a click elsewhere or Escape.
- */
-function ModelCard(props: { ai: Prefs['ai']; model: string; models: ModelChoice[]; busy: boolean }) {
-  const { ai, model, models, busy } = props
-  const [open, setOpen] = useState(false)
-  const button = useRef<HTMLButtonElement>(null)
-  const card = useRef<HTMLDivElement>(null)
-  // Thinking effort is a field of the OpenAI chat-completions protocol: only those services take it.
-  const thinking = ai.provider === 'compatible' || ai.provider === 'ollama' || ai.provider === 'test'
-  const effort = ai.reasoningEffort
-  const close = () => setOpen(false)
-  const { closing, style } = useFloating(open, close, button, card)
-  const list = models.some(([id]) => id === model) ? models : [...models, [model, model] as ModelChoice]
-  const setEffort = (level: ReasoningEffort) => level !== effort && setAiPrefs({ reasoningEffort: level })
-  return (
-    <>
-      <button
-        ref={button}
-        type="button"
-        className="assistant-model"
-        title={thinking ? t('Model and thinking effort') : t('Model')}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        disabled={busy}
-        onClick={() => {
-          if (closing.current) return
-          setOpen(!open)
-        }}
-      >
-        {/* The model's name is cut when the row is short, never the effort. */}
-        <span className="select-value">{model || t('Model')}</span>
-        {thinking && effort !== 'default' && <span className="assistant-model-effort">{t(EFFORT_WORD[effort])}</span>}
-        <ChevronDown className="select-chevron" size={12} aria-hidden />
-      </button>
-      {open &&
-        createPortal(
-          <div ref={card} className={`assistant-model-card ${FLOATING}`} role="dialog" aria-label={thinking ? t('Model and thinking effort') : t('Model')} style={style}>
-            <div className="assistant-model-list" role="listbox" aria-label={t('Model')}>
-              {list.map(([id, label]) => (
-                <button key={id} type="button" role="option" aria-selected={id === model} className={id === model ? 'active' : undefined} onClick={() => id !== model && setModel(id)}>
-                  <span className="assistant-model-name">{label || t('Model')}</span>
-                  {id === model && <Check size={14} aria-hidden />}
-                </button>
-              ))}
-            </div>
-            {thinking && (
-              <div className="assistant-effort">
-                {/* The level chosen; while it is Auto, which the button beside says, what the row is for. */}
-                <span className="assistant-effort-word">{effort === 'default' ? t('Thinking') : t(EFFORT_WORD[effort])}</span>
-                <EffortSlider value={effort} onChange={setEffort} />
-                <button type="button" className={`assistant-effort-auto${effort === 'default' ? ' active' : ''}`} aria-pressed={effort === 'default'} title={t('The model decides')} onClick={() => setEffort('default')}>
-                  {t('Auto')}
-                </button>
-              </div>
-            )}
-          </div>,
-          document.body,
-        )}
-    </>
-  )
+/** A reply of a model, in Markdown, the objects of the drawing it names by their ids as chips. */
+function Reply({ text }: { text: string }) {
+  const doc = useStore((s) => s.doc)
+  return <Markdown text={text} words={(words) => withObjects(words, doc)} />
 }
 
-/**
- * The thinking effort as a slider of its levels, from Off to High: a stop for each, the knob on the
- * one chosen, none while it is Auto (then a click or an arrow key picks a level). A range field, so
- * that dragging, the arrow keys and screen readers work as they do everywhere.
- */
-function EffortSlider(props: { value: ReasoningEffort; onChange: (level: ReasoningEffort) => void }) {
-  const at = LEVELS.indexOf(props.value)
-  const last = LEVELS.length - 1
-  const pick = (index: number) => props.onChange(LEVELS[Math.max(0, Math.min(last, index))])
+/** One entry of the conversation as it is drawn. */
+function entryOf(entry: ChatEntry, key: number, live: boolean): ReactNode {
+  if (entry.role === 'thinking') return <ThoughtRow key={key} entry={entry} live={live} />
+  if (entry.role === 'proposal') return <ProposalCard key={key} id={entry.text} />
+  if (entry.role === 'need') return <NeedLine key={key} id={entry.text} />
+  if (entry.role === 'report') return <ReportCard key={key} id={entry.text} />
+  if (entry.role === 'plan') return entry.steps ? <PlanList key={key} steps={entry.steps} /> : null
   return (
-    <div className={`assistant-effort-slider${at < 0 ? ' unset' : ''}`} style={{ '--at': Math.max(0, at) / last } as CSSProperties}>
-      <span className="assistant-effort-fill" />
-      {LEVELS.map((level, i) => (
-        <span key={level} className="assistant-effort-stop" style={{ '--stop': i / last } as CSSProperties} />
-      ))}
-      <input
-        type="range"
-        min={0}
-        max={last}
-        step={1}
-        value={Math.max(0, at)}
-        aria-label={t('Thinking effort')}
-        aria-valuetext={t(EFFORT_WORD[props.value])}
-        onChange={(e) => pick(Number(e.target.value))}
-        // While it is Auto, a click on the stop the hidden knob rests on changes nothing: it still picks it.
-        onPointerUp={(e) => at < 0 && pick(Number(e.currentTarget.value))}
-        onKeyDown={(e) => {
-          if (at < 0 && (e.key === 'ArrowLeft' || e.key === 'ArrowDown')) {
-            e.preventDefault()
-            pick(0)
-          }
-        }}
-      />
+    <div key={key} className={`assistant-entry ${entry.role}`}>
+      {entry.pictures?.map((src, n) => <img key={n} src={src} alt="" />)}
+      {/* A model writes Markdown (bold, lists, tables); what the person typed and the app's notes are shown as they are. */}
+      {entry.role === 'assistant' ? <Reply text={entry.text} /> : entry.role === 'user' ? <MentionText text={entry.text} /> : entry.text}
     </div>
   )
 }
@@ -213,6 +137,8 @@ export function AssistantPanel() {
   const conversations = useChat((s) => s.conversations)
   const current = useChat((s) => s.current)
   const ai = usePrefs((p) => p.ai)
+  const to = useBoard((s) => s.to)
+  const filter = useBoard((s) => s.filter)
   const configured = isConfigured(ai)
   const model = currentModel(ai)
   const [text, setText] = useState('')
@@ -226,6 +152,7 @@ export function AssistantPanel() {
   useEffect(() => setWithSelection(true), [selectionKey])
   const log = useRef<HTMLDivElement>(null)
   const filePicker = useRef<HTMLInputElement>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
   // Whether the log follows what comes in (a reply, thinking, a tool step): true while the person
   // is at the bottom, false once they scroll up to read what was said before: then the log stays
   // where they put it, until they go back down (or send another message).
@@ -259,20 +186,29 @@ export function AssistantPanel() {
     // A command is carried out here, never sent to the model.
     if (message === text && offered) return offered[pick]?.run()
     if (busy || (message.trim() === '' && attachments.length === 0)) return
+    // `@kitchen ` before the message writes it to that expert, as the chip does.
+    const addressed = ai.team ? ADDRESSED.exec(message.trim()) : null
+    const named = addressed ? speakerNamed(addressed[1], speakersInTeam()) : null
+    if (named) writeTo(named.id)
     setText('')
     setAttachments([])
     follow.current = true
-    sendMessage(message.trim(), attachments, { selection: withSelection })
+    sendMessage(named ? addressed![2].trim() : message.trim(), attachments, { selection: withSelection }, undefined, named?.id ?? (ai.team ? to : 'assistant'))
   }
 
   /** The choices for what is typed when it is a command, or null when it is an ordinary message. */
   const suggestions = (): Suggestion[] | null => {
+    // `@` and the start of a name, before a space: whom to write to.
+    const at = ai.team ? /^@(\S*)$/.exec(text) : null
+    if (at) {
+      return speakersMatching(at[1]).map((s) => ({ key: s.id, label: t(s.name), hint: t(s.does), speaker: s.id, run: () => (setText(''), writeTo(s.id)) }))
+    }
     if (!text.startsWith('/')) return null
     const [, name = '', rest] = /^\/(\S*)(?:\s+(.*))?$/s.exec(text) ?? []
     const query = searchable((rest ?? '').trim())
     const done = () => setText('')
     if (rest === undefined) {
-      return SLASH.filter((c) => c.name.startsWith(name.toLowerCase())).map((c) => ({
+      return [...SLASH, ...(ai.team ? TEAM_SLASH : [])].filter((c) => c.name.startsWith(name.toLowerCase())).map((c) => ({
         key: c.name,
         label: `/${c.name}`,
         hint: t(c.hint),
@@ -281,6 +217,7 @@ export function AssistantPanel() {
           done()
           if (c.name === 'new') newConversation()
           else if (c.name === 'clear') deleteConversation()
+          else if (c.name === 'experts') useBoard.setState({ picking: true })
           else note(SLASH.map((s) => `/${s.name}: ${t(s.hint)}`).join('\n'))
         },
       }))
@@ -289,6 +226,11 @@ export function AssistantPanel() {
       return conversations
         .filter((c) => c.id !== current && searchable(c.title).includes(query))
         .map((c) => ({ key: c.id, label: c.title, hint: new Date(c.updated).toLocaleDateString(), run: () => (done(), openConversation(c.id)) }))
+    }
+    if (ai.team && (name === 'to' || name === 'invite')) {
+      return speakersMatching(rest ?? '')
+        .filter((s) => name === 'to' || s.id !== 'assistant')
+        .map((s) => ({ key: s.id, label: t(s.name), hint: t(s.does), speaker: s.id, run: () => (done(), name === 'to' ? writeTo(s.id) : invite(s.id)) }))
     }
     if (name === 'model') {
       return models.filter(([id, label]) => searchable(`${id} ${label}`).includes(query)).map(([id, label]) => ({ key: id, label, hint: id === model ? t('in use') : undefined, run: () => (done(), setModel(id)) }))
@@ -303,7 +245,7 @@ export function AssistantPanel() {
       <div className="assistant-panel">
         <div className="assistant-log">
           <p className="hint">{t('No AI provider set up')}</p>
-          <button className="text-button" onClick={() => useWindows.setState({ preferencesOpen: true })}>
+          <button className="text-button" onClick={() => useWindows.setState({ preferencesOpen: true, preferencesPage: 'ai' })}>
             {t('Set it up in Preferences')}
           </button>
         </div>
@@ -315,6 +257,11 @@ export function AssistantPanel() {
 
   return (
     <div className="assistant-panel">
+      {/* Beside the panel's name, where every panel keeps what it does as a whole. */}
+      <PanelActions>
+        <TokenMeter />
+        <ExpertsHistory />
+      </PanelActions>
       <div className="assistant-head">
         <Select
           aria-label={t('Conversation')}
@@ -327,7 +274,12 @@ export function AssistantPanel() {
           }}
           options={[...(kept ? [] : [{ value: current, label: t('New conversation') }]), ...conversations.map((c) => ({ value: c.id, label: c.title }))]}
         />
+        {/* Beside the conversations, the one it begins. */}
+        <IconButton title={t('New conversation')} disabled={busy || entries.length === 0} onClick={newConversation}>
+          <SquarePen size={14} />
+        </IconButton>
       </div>
+      {ai.team && <ExpertFilter />}
 
       <div className="panel-scroll">
         <div
@@ -337,28 +289,17 @@ export function AssistantPanel() {
             follow.current = atBottom(e.currentTarget)
           }}
         >
-          {entries.length === 0 &&
-            EXAMPLES.map((example) => (
-              <button key={example} className="assistant-example" onClick={() => send(t(example))}>
-                {t(example)}
-              </button>
-            ))}
-          {entries.map((entry, i) =>
-            entry.role === 'thinking' ? (
-              <Thinking key={i} text={entry.text} live={busy && i === entries.length - 1} />
-            ) : (
-              <div key={i} className={`assistant-entry ${entry.role}`}>
-                {entry.pictures?.map((src, n) => <img key={n} src={src} alt="" />)}
-                {/* A model writes Markdown (bold, lists, tables); what the person typed and the app's notes are shown as they are. */}
-                {entry.role === 'assistant' ? <Markdown text={entry.text} /> : entry.text}
-              </div>
-            ),
+          {entries.length === 0 && <Welcome team={ai.team} approving={ai.apply === 'approve'} />}
+          {thread(entries, busy, filter, entryOf)}
+          {filter && (
+            <button type="button" className="text-button assistant-unfilter" onClick={() => useBoard.setState({ filter: null })}>
+              {t('Show the whole conversation')}
+            </button>
           )}
-          {/* While the model thinks, its folded thinking says so. */}
-          {busy && entries.at(-1)?.role !== 'thinking' && <div className="assistant-entry activity">{t('Working…')}</div>}
         </div>
       </div>
 
+      <WaitingBar />
       <form
         className="assistant-composer"
         onSubmit={(e) => {
@@ -379,7 +320,10 @@ export function AssistantPanel() {
             {offered.map((s, i) => (
               // Pressed, not clicked: the message field must keep the focus.
               <button key={s.key} type="button" role="option" aria-selected={i === pick} className={i === pick ? 'active' : ''} onMouseDown={(e) => (e.preventDefault(), s.run())} onMouseEnter={() => setHighlighted(i)}>
-                <span>{s.label}</span>
+                <span className="assistant-suggest-label">
+                  {s.speaker && <SpeakerDot id={s.speaker} />}
+                  <span>{s.label}</span>
+                </span>
                 <span className="faint">{s.hint}</span>
               </button>
             ))}
@@ -414,11 +358,19 @@ export function AssistantPanel() {
           </div>
         )}
         <textarea
+          ref={field}
           rows={3}
-          placeholder={t('Ask for a change, or type / for commands…')}
+          placeholder={ai.team && to !== 'assistant' ? t('Write to {expert}…', { expert: t(speakerOf(to).name) }) : ai.team ? t('Ask for a change, type @ for an expert or / for commands…') : t('Ask for a change, or type / for commands…')}
           value={text}
           onChange={(e) => {
-            setText(e.target.value)
+            // `@kitchen ` typed whole, a space after it, turns into the chip.
+            const typed = e.target.value
+            const head = ai.team ? /^@([\p{L}\p{N}’'_-]+)\s/u.exec(typed) : null
+            const named = head ? speakerNamed(head[1], speakersInTeam()) : null
+            if (named) {
+              writeTo(named.id)
+              setText(typed.slice(head![0].length))
+            } else setText(typed)
             setHighlighted(0)
           }}
           onPaste={(e) => {
@@ -444,6 +396,12 @@ export function AssistantPanel() {
               }
               return
             }
+            // Escape in the empty field writes to the Assistant again.
+            if (e.key === 'Escape' && text === '' && to !== 'assistant') {
+              e.stopPropagation()
+              writeTo('assistant')
+              return
+            }
             // Enter sends; Shift+Enter makes a new line.
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault()
@@ -466,6 +424,8 @@ export function AssistantPanel() {
           <IconButton title={t('Attach a picture (or paste one)')} onClick={() => filePicker.current?.click()} disabled={attachments.length >= MAX_PICTURES}>
             <Paperclip size={14} />
           </IconButton>
+          <ApplyModeButton />
+          {ai.team && <ToChip />}
           <ModelCard ai={ai} model={model} models={models} busy={busy} />
           {busy ? (
             <IconButton title={t('Stop')} onClick={stop} active>

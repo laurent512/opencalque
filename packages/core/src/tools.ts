@@ -9,6 +9,7 @@ import type { Bounds } from './geometry'
 import type { Document } from './schema'
 import { svgBox, toSVG } from './svg'
 import { unknownProperties } from './ops'
+import { TRADES, tradeNamed, tradeSheetOps, type TradeSheetWords } from './trades'
 
 /*
  * What a model can do to a drawing: the tools of the assistant, of the MCP server and of the bridge
@@ -66,6 +67,8 @@ export interface DrawingHost {
   apply(ops: Op[]): void
   /** Draws an SVG as a picture `pixels` long on its longer side. Without it, drawings cannot be looked at. */
   picture?(svg: string, pixels: number): Promise<DrawnPicture>
+  /** The words a trade's sheet is written with, in the person's language (`make_trade_sheet`); what it leaves out, the model's or English. */
+  sheetWords?(trade: string): TradeSheetWords
 }
 
 /** Pixels on the longer side of a picture of the drawing: as much as models take without scaling it down. */
@@ -141,6 +144,27 @@ export const DRAWING_TOOLS: ToolSpec[] = [
     description:
       'Says what controls what on a page, from its control links: each switch, dimmer or push button with the lights and sockets it controls, and through which of its ports; the objects that need control and have none (lights no switch turns on), under "uncontrolled"; and those that control nothing, under "idle". It describes the plan, it does not check an installation against any rule.',
     schema: schema({ page: pageInput }),
+  },
+  {
+    name: 'make_trade_sheet',
+    description: `Makes the sheet to hand a craftsman (an electrician, a heating engineer…): a new page named after the trade, holding a sheet with its title block, the plan of each level as a plan view showing the building and the trade's objects (and those it needs, as the kitchen units for the electrician; others faded or hidden through the view's Layers modifier), the legend of its objects with their symbols, their quantities room by room, what controls what for electricity, the mounting heights of what is fixed on walls, and a line saying the plan is indicative. Its views and tables are worked out from the plan each time they are drawn, so the sheet follows the plan. First puts the trade's objects on the trade's layer, and moves off the layers the plan shows the objects it should not show (the sofa on the layer of the walls), unless "tidy" is false: say so to the person. Returns the ids made, the scale, what was moved to which layer, and the layers still shared. Look at the page after with view_drawing, and write the remarks the craftsman needs (update the text of the remarks) when the mounting heights are not enough. Trades: ${TRADES.map((t) => `${t.id} (${t.name})`).join(', ')}.`,
+    schema: schema(
+      {
+        trade: { type: 'string', description: 'The trade, by its id.' },
+        page: { type: 'string', description: 'The page whose plan it shows. Leave it out for the first page with walls.' },
+        levels: { type: 'array', items: { type: 'string' }, description: 'For a building of several levels, the ids of those it shows. Leave it out for every level: one view each, on one sheet when they fit, else one sheet each.' },
+        format: { type: 'string', description: 'The paper: "A3" (the usual one, landscape), "A2", "A1", "ARCH D"… Leave it out for the trade\'s.' },
+        scale: { type: 'number', description: 'The scale as N of 1:N (50, 100). Leave it out for the largest the plan fits at.' },
+        title: { type: 'string', description: 'The title of the sheet, in the person\'s language. Leave it out for the trade\'s.' },
+        remarks: { type: 'string', description: 'The text of mounting heights and remarks, lines separated by newlines, without its heading. Leave it out for the mounting heights of what is fixed on walls.' },
+        tidy: { type: 'boolean', description: 'false leaves every object on its layer. Leave it out to put them on their trades\' layers.' },
+        words: {
+          type: 'object',
+          description: "The sheet's words in the person's language: page, sheet, legend, byRoom, controls, rooms, floors, walls, openings, remarks, mention (the line at its foot), labels (the tables' words, as a table's labels: name, count, symbol, total, outside…), language (a code such as \"fr\", for the objects' names), layers (the names of layers made, by trade id). Leave out what you have no word for.",
+        },
+      },
+      ['trade'],
+    ),
   },
 ]
 
@@ -281,6 +305,42 @@ export async function runDrawingTool(name: string, given: unknown, host: Drawing
     case 'read_controls': {
       const root = rootAsked()
       return root ? { content: JSON.stringify({ page: root, ...controlsOn(doc, registry, root) }) } : noPage()
+    }
+
+    case 'make_trade_sheet': {
+      const trade = typeof input.trade === 'string' ? tradeNamed(input.trade) : undefined
+      if (!trade) return missing(`There is no trade called ${JSON.stringify(input.trade)}. Trades: ${TRADES.map((t) => t.id).join(', ')}.`)
+      const given = typeof input.words === 'object' && input.words !== null ? (input.words as TradeSheetWords) : {}
+      const words = { ...host.sheetWords?.(trade.id), ...given }
+      const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
+      let sheet
+      try {
+        sheet = tradeSheetOps(doc, registry, {
+          trade: trade.id,
+          page: text(input.page),
+          levels: Array.isArray(input.levels) ? input.levels.filter((id): id is string => typeof id === 'string') : undefined,
+          format: text(input.format),
+          scale: typeof input.scale === 'number' ? input.scale : undefined,
+          title: text(input.title),
+          remarks: text(input.remarks),
+          tidy: input.tidy === false ? false : undefined,
+          words,
+        })
+        host.apply(sheet.ops)
+      } catch (error) {
+        const reason = (error as Error).message
+        return { content: `Nothing was changed. ${reason}`, isError: true, note: { kind: 'invalid-operations', reason } }
+      }
+      const { ops, ...made } = sheet
+      return {
+        content: JSON.stringify({
+          ...made,
+          ...(made.objects === 0 && trade.kinds.length > 0 ? { note: `The plan holds none of the ${trade.name.toLowerCase()}'s objects yet: the sheet has no legend nor quantities.` } : {}),
+          ...(made.shared.length > 0 ? { sharedNote: 'These layers are shown on the sheet and also hold objects of other trades, which it therefore shows too.' } : {}),
+          ...(made.overflows ? { overflowNote: 'The plan does not fit on the sheet at the smallest scale tried: pass a larger "format".' } : {}),
+        }),
+        note: { kind: 'applied', count: ops.length },
+      }
     }
 
     default:

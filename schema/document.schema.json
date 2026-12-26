@@ -658,6 +658,63 @@
                   "type": "string"
                 }
               },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
+              },
               "type": {
                 "type": "string",
                 "const": "page"
@@ -1062,6 +1119,63 @@
                   "type": "string"
                 }
               },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
+              },
               "type": {
                 "type": "string",
                 "const": "component"
@@ -1294,6 +1408,63 @@
                   "type": "string"
                 }
               },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
+              },
               "type": {
                 "type": "string",
                 "const": "group"
@@ -1504,6 +1675,63 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
               },
               "type": {
                 "type": "string",
@@ -1733,6 +1961,63 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
               },
               "type": {
                 "type": "string",
@@ -1999,6 +2284,63 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
               },
               "type": {
                 "type": "string",
@@ -2268,6 +2610,63 @@
                   "type": "string"
                 }
               },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
+              },
               "type": {
                 "type": "string",
                 "const": "rect"
@@ -2494,6 +2893,63 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
               },
               "type": {
                 "type": "string",
@@ -2764,6 +3220,63 @@
                   "type": "string"
                 }
               },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
+              },
               "type": {
                 "type": "string",
                 "const": "table"
@@ -2844,6 +3357,13 @@
               "language": {
                 "description": "The language code its rows are named in where they take a name from an extension, as \"fr\".",
                 "type": "string"
+              },
+              "by": {
+                "description": "'room', for a table of 'objects': its count split into a column for each named room of the page (by name), one for what stands in no room when some does, and the total: the quantities by room handed to an installer. Its words: 'outside' in labels names the column of what is in no room.",
+                "type": "string",
+                "enum": [
+                  "room"
+                ]
               }
             },
             "required": [
@@ -3048,6 +3568,63 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
               },
               "type": {
                 "type": "string",
@@ -3395,6 +3972,63 @@
                   "type": "string"
                 }
               },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
+              },
               "type": {
                 "type": "string",
                 "const": "sun"
@@ -3647,6 +4281,63 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
               },
               "type": {
                 "type": "string",
@@ -3960,6 +4651,63 @@
                   "type": "string"
                 }
               },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
+              },
               "type": {
                 "type": "string",
                 "const": "planview"
@@ -4058,7 +4806,7 @@
               "y"
             ],
             "additionalProperties": false,
-            "description": "A plan view: the part of a plan inside its area, drawn elsewhere with its top left corner at (x, y), scale times as large: an enlarged plan of a kitchen beside the whole plan, or the plan of another page on a sheet. It is drawn from the plan each time it is drawn (walls, rooms, doors, windows, objects, dimensions and notes, cut to the area; the views, papers and mosaics on that plan are left out), so it changes with the plan. It holds its own notes and dimensions (dimension, text, annotation, line, polyline, rect, ellipse), in the coordinates of the plan it shows, so that they stay on what they point at: drawn in it only, over what it shows, not on the plan. Its \"layers\" modifier ({ type: \"layers\", params: { layers: { <layer id>: true or false } } }) shows or hides layers in it only, the others shown as on the plan; elevations, sections and viewpoints take one too. The outline of its area is shown on the plan in the editor, to place it, and never printed."
+            "description": "A plan view: the part of a plan inside its area, drawn elsewhere with its top left corner at (x, y), scale times as large: an enlarged plan of a kitchen beside the whole plan, or the plan of another page on a sheet. It is drawn from the plan each time it is drawn (walls, rooms, doors, windows, objects, dimensions and notes, cut to the area; the views, papers and mosaics on that plan are left out), so it changes with the plan. It holds its own notes and dimensions (dimension, text, annotation, line, polyline, rect, ellipse), in the coordinates of the plan it shows, so that they stay on what they point at: drawn in it only, over what it shows, not on the plan. Its \"layers\" modifier ({ type: \"layers\", params: { layers: { <layer id>: true, false or \"faded\" } } }) shows, hides or fades (light grey, under what is shown whole) layers in it only, the others shown as on the plan; elevations, sections and viewpoints take one too. The outline of its area is shown on the plan in the editor, to place it, and never printed."
           },
           {
             "type": "object",
@@ -4250,6 +4998,63 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
               },
               "type": {
                 "type": "string",
@@ -4490,6 +5295,63 @@
                   "type": "string"
                 }
               },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
+              },
               "type": {
                 "type": "string",
                 "const": "link"
@@ -4726,6 +5588,63 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
               },
               "type": {
                 "type": "string",
@@ -4986,6 +5905,63 @@
                   "type": "string"
                 }
               },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
+              },
               "type": {
                 "type": "string",
                 "const": "slab"
@@ -5245,6 +6221,63 @@
                   "type": "string"
                 }
               },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
+              },
               "type": {
                 "type": "string",
                 "const": "mosaic"
@@ -5489,6 +6522,63 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
               },
               "type": {
                 "type": "string",
@@ -5754,6 +6844,63 @@
                   "type": "string"
                 }
               },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
+              },
               "type": {
                 "type": "string",
                 "const": "ellipse"
@@ -5987,6 +7134,63 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
               },
               "type": {
                 "type": "string",
@@ -6274,6 +7478,63 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
               },
               "type": {
                 "type": "string",
@@ -6570,6 +7831,63 @@
                   "type": "string"
                 }
               },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
+              },
               "type": {
                 "type": "string",
                 "const": "gridline"
@@ -6832,6 +8150,63 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
               },
               "type": {
                 "type": "string",
@@ -7255,6 +8630,63 @@
                   "type": "string"
                 }
               },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
+              },
               "type": {
                 "type": "string",
                 "const": "dimension"
@@ -7642,6 +9074,63 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
               },
               "type": {
                 "type": "string",
@@ -8031,6 +9520,63 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
               },
               "type": {
                 "type": "string",
@@ -8441,6 +9987,63 @@
                   "type": "string"
                 }
               },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
+              },
               "type": {
                 "type": "string",
                 "const": "construction"
@@ -8679,6 +10282,63 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
               },
               "type": {
                 "type": "string",
@@ -8992,6 +10652,63 @@
                   "type": "string"
                 }
               },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
+              },
               "type": {
                 "type": "string",
                 "const": "instance"
@@ -9301,6 +11018,63 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "origin": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "changed": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "Who proposed it: 'assistant' for the editor's assistant."
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "When the person approved it, as an ISO 8601 date and time."
+                      },
+                      "title": {
+                        "description": "The title of the proposal, as the person saw it.",
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out."
               },
               "type": {
                 "type": "string",

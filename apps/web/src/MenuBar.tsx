@@ -10,6 +10,7 @@ import { useUpdate } from './updates'
 import { Logo } from './Welcome'
 import { useWindows } from './windows'
 import { SNAP_COMMANDS, SnapList } from './SnapMenu'
+import { ADDED_BY_COMMANDS, AddedByList } from './AddedByMenu'
 import { platform } from './platform'
 import { showPanel } from './dock'
 import { useProblems } from './problems'
@@ -30,7 +31,7 @@ export interface Submenu {
  */
 export const MENUS: [string, (string | null | Submenu)[]][] = [
   [msg('File'), ['file.new', 'file.open', 'file.save', 'file.saveAs', 'file.autosave', 'file.backups', 'file.closeTab', null, 'file.import', 'file.export', null, 'file.drawingSettings', 'file.check', 'tool.calibrate']],
-  [msg('Edit'), ['edit.undo', 'edit.redo', null, 'edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.sendToPage', 'edit.delete', null, 'edit.selectAll', 'edit.selectSimilar', 'edit.selectSameType', 'edit.selectSameLayer', 'edit.selectSameMaterial', 'edit.deselect']],
+  [msg('Edit'), ['edit.undo', 'edit.redo', null, 'edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.sendToPage', 'edit.delete', null, 'edit.selectAll', 'edit.selectSimilar', 'edit.selectSameType', 'edit.selectSameLayer', 'edit.selectSameMaterial', { title: msg('Select what was added by'), list: AddedByList, commands: ADDED_BY_COMMANDS }, 'edit.deselect']],
   // What is done to the selection as an object, as against editing in general: arranging, transforming, modifying.
   // Not the stacking order, in the toolbar's Arrange list (and the right-click menu, and [ ]), nor
   // turning and mirroring, which are in the toolbar beside the Rotate tool (and on their keys),
@@ -40,7 +41,7 @@ export const MENUS: [string, (string | null | Submenu)[]][] = [
     msg('Object'),
     ['edit.group', 'edit.ungroup', 'mosaic.make', 'mosaic.arrange', null, 'shape.close', 'shape.open', 'shape.curve', 'shape.straighten', 'shape.join', 'shape.explode', null, 'wall.split', 'wall.extend', 'wall.trim', 'wall.dimension', 'wall.roof', 'opening.number', null, 'tool.connect', null, 'modifier.crop', 'modifier.array', null, 'component.create', 'component.vectorize'],
   ],
-  [msg('View'), ['view.zoomToFit', 'view.zoomIn', 'view.zoomOut', null, 'view.toggleGrid', 'view.toggleClearances', 'view.toggleToolbar', { title: msg('Snapping'), list: SnapList, commands: SNAP_COMMANDS }, null, '@Panels', null, 'view.toggleTheme', 'view.resetLayout', 'view.devNote']],
+  [msg('View'), ['view.zoomToFit', 'view.zoomIn', 'view.zoomOut', null, 'view.toggleGrid', 'view.toggleClearances', 'view.toggleToolbar', 'view.assistantWork', 'view.expertNotes', { title: msg('Snapping'), list: SnapList, commands: SNAP_COMMANDS }, null, '@Panels', null, 'view.toggleTheme', 'view.resetLayout', 'view.devNote']],
   // There is no Insert or Tools menu: the toolbar holds the tools and the object library, and pages
   // and layers are added from their panels. Every command stays in the command list (Ctrl+K). The
   // Connect tool, used now and then, is in the Object menu and the right-click menu of a switch or

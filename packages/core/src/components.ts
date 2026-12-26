@@ -229,6 +229,8 @@ export function transplantOps(
       const node = { ...child, id: newId(child.type === 'group' ? 'group' : 'n'), parent: into, layer }
       ids.set(child.id, node.id)
       if (node.layer === undefined) delete node.layer
+      // A copy is the person's own: who first added the original stays with it (`origin`).
+      delete (node as { origin?: unknown }).origin
       // Added without an order, each goes on top of the last: the children are taken bottom first.
       if (depth === 0 && options.onTop) delete (node as { order?: string }).order
       if (node.type === 'instance') {

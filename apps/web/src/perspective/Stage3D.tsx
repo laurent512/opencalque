@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { AssistantLayer3D, usePreviewed } from './AssistantLayer3D'
 import { Camera as ViewpointIcon } from 'lucide-react'
 import { cameraSun, fovOf, groundOf, isLocked, leavesOf, levelsShown, solidAt, span, type Camera, type Solid } from '@opencalque/core'
 import { msg, t } from '../i18n'
@@ -74,7 +75,10 @@ const NO_SHEETS: Sheet[] = []
 const accentColour = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2f80ed'
 
 export function Stage3D({ active }: { active: boolean }) {
-  const doc = useStore((s) => s.doc)
+  const stored = useStore((s) => s.doc)
+  // A card of the Assistant previewed: the building raised with it applied, what it puts lit (`usePreviewed`).
+  const previewed = usePreviewed(stored)
+  const doc = previewed?.doc ?? stored
   const level = useStore((s) => s.page)
   const page = pageWith(doc, level)
   const eye3 = useStore((s) => (page ? eyeOf(s, page.id) : null))
@@ -91,7 +95,7 @@ export function Stage3D({ active }: { active: boolean }) {
   // All the plan holds, as the plan shows it, raised once however it is turned, with every level:
   // those left out are not drawn, and are drawn again at once, the building not raised again.
   const [raising, setRaising] = useState(false)
-  const seen = useSeen(target, active, true, setRaising)
+  const seen = useSeen(target, active, true, setRaising, previewed?.doc)
   // The eye it is drawn from, on the level the building it has was raised for: until the building is
   // raised again for another level shown, the same eye stood on that one's floor, so that what it
   // draws meanwhile stays where it was (drawn from the new level, it jumped by the height between
@@ -256,8 +260,11 @@ export function Stage3D({ active }: { active: boolean }) {
     return selection.flatMap((id) => (now.nodes[id]?.type === 'group' || now.nodes[id]?.type === 'mosaic' ? leavesOf(now, id).map((n) => n.id) : [id])).sort().join(',')
   }, [selection])
   useEffect(() => {
-    if (active && ready) drawer.current?.setSelected(lit ? lit.split(',') : [], accentColour())
-  }, [active, ready, lit, put])
+    if (!active || !ready) return
+    // While a card is previewed, what it puts is lit in its speaker's colour, in place of the selection.
+    if (previewed) drawer.current?.setSelected(previewed.lit, previewed.color ?? accentColour())
+    else drawer.current?.setSelected(lit ? lit.split(',') : [], accentColour())
+  }, [active, ready, lit, put, previewed])
 
   // Moving, it is drawn as large as shown, to keep up; still a moment, twice as large, for smooth lines.
   const [moving, setMoving] = useState(false)
@@ -441,6 +448,8 @@ export function Stage3D({ active }: { active: boolean }) {
         />
       )}
       {active && gauge && !loading && !walk.walking && page && hits.length > 0 && <LevelLadder doc={doc} page={page.id} current={drawnLevel} spread={spread} box={shows} camera={camera} width={size.width} height={size.height} hidden={leftOut} />}
+      {/* The proposal previewed, the speakers at work and their notes, where the 3D shows them. */}
+      {active && !loading && size.width > 0 && <AssistantLayer3D project={(x, y, h) => drawer.current?.project(x, y, h) ?? null} width={size.width} height={size.height} camera={camera} />}
       <WalkEdge edge={walk.edge} />
       {walk.carried && <Carried carried={walk.carried} width={size.width} height={size.height} />}
     </div>

@@ -1,9 +1,15 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { canvas, choose, drawing, drawingOnScreen, failOnErrors, objectRows, openEditor, recordSaves, startWith } from './support'
 
 /** Roofs: one put over the selected walls from the right-click menu, drawn over the plan without hiding it. */
 
 failOnErrors()
+
+/** Door, Window or Roof chosen from the arrow of their button in the toolbar (the owner's choice: one button for the three). */
+async function placer(page: Page, name: 'Door' | 'Window' | 'Roof') {
+  await page.locator('.toolbar').getByRole('button', { name: 'Door, Window, Roof' }).click()
+  await page.locator('.tool-menu').getByRole('menuitem', { name: new RegExp(`^${name}`) }).click()
+}
 
 const wall = (id: string, order: string, a: [number, number], b: [number, number]) => ({ id, type: 'wall', parent: 'page_1', layer: 'layer_1', order, name: 'Wall', a: { x: a[0], y: a[1] }, b: { x: b[0], y: b[1] }, thickness: 200, height: 2700 })
 
@@ -54,7 +60,7 @@ test('a roof from the Window list fits itself over the building under the pointe
   await expect(objectRows(page)).toHaveCount(4)
   const at = await drawingOnScreen(page)
   // The Roof button, a roof in its first mode.
-  await page.locator('.toolbar').getByRole('button', { name: /^Roof( \(|$)/ }).click()
+  await placer(page, 'Roof')
   const [x, y] = at(3000, 2500)
   await page.mouse.move(x - 20, y)
   await page.mouse.move(x, y)
@@ -64,7 +70,7 @@ test('a roof from the Window list fits itself over the building under the pointe
   const [x2, y2] = at(1500, 1500)
   await page.mouse.click(x2, y2)
   // An opening in a roof is its other mode, in the bar above the tools.
-  await page.locator('.toolbar').getByRole('button', { name: /^Roof( \(|$)/ }).click()
+  await placer(page, 'Roof')
   await page.locator('.quickbar').getByRole('radio', { name: /^Roof opening/ }).click()
   const [a, b] = [at(5000, 1000), at(7000, 3000)]
   await page.mouse.click(a[0], a[1])
@@ -79,30 +85,36 @@ test('a roof from the Window list fits itself over the building under the pointe
   expect(nodes.filter((node) => node.kind === 'arch.roofopening')).toHaveLength(1)
 })
 
-test('the Window button places a window in a wall or in a roof, and the Roof button a roof or an opening in one, each in the mode chosen in the bar above the tools', async ({ page }) => {
+test('Window and Roof, under the arrow of Door, place a window in a wall or in a roof, and a roof or an opening in one, each in the mode chosen in the bar above the tools', async ({ page }) => {
   await startWith(page)
   await openEditor(page)
   const toolbar = page.locator('.toolbar')
   const modes = page.locator('.quickbar')
-  const windowButton = toolbar.getByRole('button', { name: /^Window( \(|$)/ })
-  const roofButton = toolbar.getByRole('button', { name: /^Roof( \(|$)/ })
+  const shown = (name: string) => toolbar.getByRole('button', { name: new RegExp(`^${name}( \\(|$)`) })
   const chosen = (name: string | RegExp) => expect(modes.getByRole('radio', { name, exact: typeof name === 'string' })).toHaveAttribute('aria-checked', 'true')
-  // A window in a wall at first; in a roof, the same button stays lit.
-  await windowButton.click()
+  // One button for the three, the door shown at first; Window and Roof have none of their own.
+  await expect(shown('Door')).toBeVisible()
+  await expect(shown('Window')).toHaveCount(0)
+  // A window in a wall at first; in a roof, the button, now Window's, stays lit.
+  await placer(page, 'Window')
   await chosen('Window')
   await modes.getByRole('radio', { name: 'Roof window' }).click()
   await chosen('Roof window')
-  await expect(windowButton).toHaveClass(/active/)
-  // The Roof button: a roof, or an opening in one.
-  await roofButton.click()
+  await expect(shown('Window')).toHaveClass(/active/)
+  // Roof: a roof, or an opening in one.
+  await placer(page, 'Roof')
   await chosen('Roof')
-  await expect(windowButton).not.toHaveClass(/active/)
+  await expect(shown('Window')).toHaveCount(0)
   await modes.getByRole('radio', { name: /^Roof opening/ }).click()
   await chosen(/^Roof opening/)
-  await expect(roofButton).toHaveClass(/active/)
-  // Each button takes up the mode it was last used in.
-  await windowButton.click()
+  await expect(shown('Roof')).toHaveClass(/active/)
+  // Each takes up the mode it was last used in, and the button shows the one used last.
+  await placer(page, 'Window')
   await chosen('Roof window')
-  await roofButton.click()
+  await placer(page, 'Roof')
+  await chosen(/^Roof opening/)
+  await page.keyboard.press('Escape')
+  await expect(shown('Roof')).not.toHaveClass(/active/)
+  await shown('Roof').click()
   await chosen(/^Roof opening/)
 })

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Locator } from '@playwright/test'
+import { building } from './build'
 import { canvas, choose, drawing, drawingOnScreen, drawWall, failOnErrors, librarySection, objectRows, openEditor, pickIn, recordSaves, startWith } from './support'
 
 /**
@@ -2485,8 +2486,63 @@ test('offers back unsaved work after the window crashed', async ({ page, context
   await later.close()
 })
 
-test('tells the assistant what is selected, and applies what it answers', async ({ page }) => {
-  await startWith(page, { ai: { provider: 'anthropic', anthropic: { apiKey: 'test-key', model: 'claude-opus-5-5' } } })
+test('a trade\'s sheet comes as a card with the sheet small, shown large, then opened as its page', async ({ page }) => {
+  await startWith(page, { ai: { provider: 'anthropic', team: false, apply: 'approve', anthropic: { apiKey: 'test-key', model: 'claude-opus-5-5' } } })
+  let requests = 0
+  await page.route('https://api.anthropic.com/**', async (route) => {
+    const request = route.request()
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' }
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    requests++
+    const events: unknown[] =
+      requests === 1
+        ? [
+            { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'toolu_1', name: 'make_trade_sheet', input: {} } },
+            { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify({ trade: 'electrician' }) } },
+            { type: 'content_block_stop', index: 0 },
+            { type: 'message_delta', delta: { stop_reason: 'tool_use', stop_sequence: null }, usage: { output_tokens: 20 } },
+          ]
+        : [
+            { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+            { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Here is the sheet for the electrician.' } },
+            { type: 'content_block_stop', index: 0 },
+            { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 10 } },
+          ]
+    const start = { type: 'message_start', message: { id: `msg_${requests}`, type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } }
+    const stream = [start, ...events, { type: 'message_stop' }].map((event) => `event: ${(event as { type: string }).type}\ndata: ${JSON.stringify(event)}\n\n`).join('')
+    await route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'text/event-stream' }, body: stream })
+  })
+  const d = building()
+  d.box(0, 0, 5000, 4000)
+  d.room('Kitchen', 2500, 2000)
+  d.node('parametric', { id: 'socket', kind: 'elec.socket', props: {}, x: 1000, y: 100 })
+  d.node('parametric', { id: 'bench', kind: 'arch.banquette', props: {}, x: 2500, y: 3900, rotation: 180 })
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'flat.opencalque', d.json())
+  await page.locator('.dv-tab:has(.rail-tab[title="Assistant"])').click()
+  await page.locator('.assistant-composer textarea').fill('the plan for the electrician')
+  await page.keyboard.press('Enter')
+  const card = page.locator('.proposal-card')
+  await expect(card.locator('.proposal-state')).toContainText('Sheet to hand over · Electrical')
+  await expect(card.locator('.sheet-thumbnail img')).toBeVisible()
+  // Nothing of it is shown on the plan: the sheet is on a page of its own.
+  await expect(page.locator('.assistant-banner')).toHaveCount(0)
+  await card.locator('.proposal-eye').click()
+  await expect(page.locator('.dialog.sheet-preview img')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.dialog.sheet-preview')).toHaveCount(0)
+  await card.getByRole('button', { name: 'Approve' }).click()
+  await page.locator('.proposal-sheet-actions').getByRole('button', { name: 'Open the page' }).click()
+  await page.locator('.rail-tab[title="Pages"]').click()
+  await expect(page.locator('[data-panel="pages"] .row.page-row', { hasText: 'Electrical' })).toHaveClass(/selected/)
+  // The socket went on the electrician's layer, the bench on the furniture's, which the sheet's plan hides.
+  await page.locator('.rail-tab[title="Layers"]').click()
+  await expect(page.locator('[data-panel="layers"]')).toContainText('Electrical')
+  await expect(page.locator('[data-panel="layers"]')).toContainText('Furniture')
+})
+
+test('tells the assistant what is selected, and applies what it answers once approved', async ({ page }) => {
+  await startWith(page, { ai: { provider: 'anthropic', anthropic: { apiKey: 'test-key', model: 'claude-opus-5-5' }, apply: 'approve' } })
   const requests: string[] = []
   await page.route('https://api.anthropic.com/**', async (route) => {
     const request = route.request()
@@ -2524,7 +2580,12 @@ test('tells the assistant what is selected, and applies what it answers', async 
   await page.locator('.assistant-composer textarea').fill('make this thicker')
   await page.keyboard.press('Enter')
   await expect(page.locator('.assistant-entry.assistant')).toContainText('300 mm thick')
-  await expect(page.locator('.assistant-entry.activity').first()).toContainText('Applied 1 change')
+  // What it changed is a proposal, counted by the app, applied once approved.
+  const card = page.locator('.proposal-card')
+  await expect(card).toContainText('The wall is now 300 mm thick.')
+  await expect(card.locator('.proposal-summary')).toContainText('Wall')
+  await card.getByRole('button', { name: 'Approve' }).click()
+  await expect(page.locator('.turn-changes')).toContainText('Changes made')
   expect(requests[0]).toContain('<selection>')
   expect(requests[0]).toContain('length ')
   expect(requests[0]).toContain('make this thicker')
@@ -2538,6 +2599,10 @@ test('tells the assistant what is selected, and applies what it answers', async 
   const newest = JSON.stringify(JSON.parse(requests[2]).messages.at(-1))
   expect(newest).toContain('thanks')
   expect(newest).toContain('chose not to send what is selected')
+  // Approved, it is in the drawing, marked as the assistant's, and the model is told so.
+  expect(newest).toContain('\\"thickness\\":300')
+  expect(newest).toContain('\\"by\\":\\"assistant\\"')
+  expect(newest).toContain('The person approved your proposal')
   expect(newest).not.toContain('<selection>')
 
   // A reply selected is what Ctrl+C copies, the wall still selected in the drawing (#110): the key is left to the browser.
@@ -2549,6 +2614,181 @@ test('tells the assistant what is selected, and applies what it answers', async 
   await objectRows(page).first().click()
   await page.keyboard.press('Control+c')
   expect(await page.evaluate(() => (window as any).copyLeft)).toBe(false)
+})
+
+test('the Assistant brings in the kitchen designer, whose units are applied at once on the Kitchen layer, the turn undone from under it', async ({ page }) => {
+  await startWith(page, { ai: { provider: 'anthropic', anthropic: { apiKey: 'test-key', model: 'claude-opus-5-5' }, team: true } })
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' }
+  // Each speaker is a session of its own: which one asks is in the brief of its first message, how far it is in what it said already.
+  const tool = (name: string, input: unknown) => [
+    { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: `toolu_${name}`, name, input: {} } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } },
+    { type: 'content_block_stop', index: 0 },
+    { type: 'message_delta', delta: { stop_reason: 'tool_use', stop_sequence: null }, usage: { output_tokens: 20 } },
+  ]
+  const say = (text: string) => [
+    { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
+    { type: 'content_block_stop', index: 0 },
+    { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 10 } },
+  ]
+  await page.route('https://api.anthropic.com/**', async (route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    const body = request.postData() ?? ''
+    const said = (JSON.parse(body).messages as { role: string }[]).filter((m) => m.role === 'assistant').length
+    const page_ = /\(id \\"([^\\"]+)\\"\)/.exec(body)?.[1] ?? 'page_1'
+    const events = body.includes('You are the kitchen designer')
+      ? [
+          tool('apply_operations', { operations: [{ op: 'add_node', node: { type: 'parametric', kind: 'arch.baseunit', parent: page_, x: 1000, y: 0, props: {} } }] }),
+          tool('relay_need', { to: 'electrician', what: 'A 32 A socket for the hob' }),
+          tool('submit_proposal', { title: 'Kitchen units', rationale: 'Room to work between the sink and the hob.' }),
+          say('I laid out the units.'),
+        ][said]
+      : [tool('consult_expert', { expert: 'kitchen', question: 'Lay out the kitchen.' }), say('The kitchen designer laid out the units.')][said]
+    const start = { type: 'message_start', message: { id: `msg_${said}`, type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } }
+    const stream = [start, ...(events ?? say('Done.')), { type: 'message_stop' }].map((event) => `event: ${(event as { type: string }).type}\ndata: ${JSON.stringify(event)}\n\n`).join('')
+    await route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'text/event-stream' }, body: stream })
+  })
+  await openEditor(page)
+  await page.locator('.dv-tab:has(.rail-tab[title="Assistant"])').click()
+  await page.locator('.assistant-composer textarea').fill('lay out the kitchen')
+  await page.keyboard.press('Enter')
+  // The kitchen designer, brought in alone, answers in the thread; at the foot of the turn, what it changed.
+  const part = page.locator('.expert-answer')
+  await expect(part.locator('.expert-name')).toHaveText('Kitchen designer')
+  await expect(part).toContainText('I laid out the units.')
+  // The Assistant's reply is its bubble, its name at its head.
+  const bubble = page.locator('.voice-bubble').last()
+  await expect(bubble.locator('.voice-bubble-head')).toHaveText('Assistant')
+  await expect(bubble).toContainText('The kitchen designer laid out the units.')
+  // Its need for the electrician is a line of its answer, for the Assistant to pass on: nothing to ask under the turn.
+  await expect(page.locator('.need-next')).toHaveCount(0)
+  await expect(part.locator('.expert-answer-asked')).toContainText('Lay out the kitchen.')
+  await expect(part.locator('.need-line')).toContainText('A 32 A socket for the hob')
+  // Full access, as it comes: applied at once, no card to decide on, one line of what the turn changed.
+  await expect(page.locator('.proposal-card')).toHaveCount(0)
+  const changes = page.locator('.turn-changes')
+  await expect(changes).toContainText('Changes made')
+  await expect(changes.locator('.proposal-sign.added')).toHaveText('+1')
+  // A click on the line selects what the turn added and shows it.
+  await changes.locator('.turn-changes-show').click()
+  await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveCount(1)
+  // On the layer of its trade, and said to be the kitchen designer's.
+  await expect(page.locator('[data-panel="layers"]')).toContainText('Kitchen')
+  await objectRows(page).first().click()
+  await page.locator('.dv-tab:has(.rail-tab[title="Properties"])').click()
+  await expect(page.locator('[data-panel="properties"] .origin-line')).toContainText('Added by Kitchen designer')
+  await page.locator('.dv-tab:has(.rail-tab[title="Assistant"])').click()
+  // Undo takes the whole turn back out, Ctrl+Z puts it back; ↺ beside the message does the same.
+  await changes.getByRole('button', { name: 'Undo' }).click()
+  await expect(changes).toContainText('Undone')
+  await expect(objectRows(page)).toHaveCount(0)
+  await canvas(page).click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press('Control+z')
+  await expect(changes).toContainText('Changes made')
+  await expect(objectRows(page)).toHaveCount(1)
+  await page.locator('.turn-ask-row').hover()
+  await page.locator('.turn-rewind').click()
+  await expect(changes).toContainText('Undone')
+  await expect(page.locator('.turn-rewind')).toHaveCount(0)
+  // The "To" chip writes to an expert; ✕ back to the Assistant.
+  await page.locator('.to-chip-who').click()
+  await page.locator('.expert-picker .expert-pick', { hasText: 'Electrician' }).click()
+  await expect(page.locator('.to-chip-who')).toHaveText('Electrician')
+  // Escape in the empty field writes to the Assistant again.
+  await page.locator('.assistant-composer textarea').press('Escape')
+  await expect(page.locator('.to-chip-who')).toHaveText('Assistant')
+})
+
+test('experts consulted side by side whose cards clash: the conflict, both seen, one approved anyway, then Approve all, a filter and a file by expert', async ({ page }) => {
+  await startWith(page, { ai: { provider: 'anthropic', anthropic: { apiKey: 'test-key', model: 'claude-opus-5-5' }, team: true, apply: 'approve' } })
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' }
+  // Calls in one reply, each its own block; then the reply ends asking for their results.
+  const tools = (...calls: [string, unknown][]) => [
+    ...calls.flatMap(([name, input], index) => [
+      { type: 'content_block_start', index, content_block: { type: 'tool_use', id: `toolu_${name}_${index}`, name, input: {} } },
+      { type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } },
+      { type: 'content_block_stop', index },
+    ]),
+    { type: 'message_delta', delta: { stop_reason: 'tool_use', stop_sequence: null }, usage: { output_tokens: 20 } },
+  ]
+  const say = (text: string) => [
+    { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
+    { type: 'content_block_stop', index: 0 },
+    { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 10 } },
+  ]
+  await page.route('https://api.anthropic.com/**', async (route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    const body = request.postData() ?? ''
+    const said = (JSON.parse(body).messages as { role: string }[]).filter((m) => m.role === 'assistant').length
+    const page_ = /\(id \\"([^\\"]+)\\"\)/.exec(body)?.[1] ?? 'page_1'
+    const events = body.includes('You are the kitchen designer')
+      ? [tools(['apply_operations', { operations: [{ op: 'add_node', node: { type: 'parametric', kind: 'arch.baseunit', parent: page_, x: 1000, y: 0, props: {} } }] }]), tools(['submit_proposal', { title: 'Kitchen units', rationale: 'Room to work.' }]), say('I laid out the units.')][said]
+      : body.includes('You are the heating engineer')
+        ? [
+            // Where the unit stands: the two cards are in each other's way.
+            tools(['apply_operations', { operations: [{ op: 'add_node', node: { type: 'parametric', kind: 'arch.radiator', parent: page_, x: 1000, y: 50, rotation: 0, props: {} } }] }]),
+            tools(['submit_proposal', { title: 'Kitchen radiator', rationale: 'Under the window.' }]),
+            say('I put a radiator under the window.'),
+          ][said]
+        : [tools(['consult_expert', { expert: 'kitchen', question: 'Lay out the kitchen.' }], ['consult_expert', { expert: 'heating', question: 'Put a radiator in the kitchen.' }]), say('Both made a card; they clash.')][said]
+    const start = { type: 'message_start', message: { id: `msg_${said}`, type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1000, output_tokens: 1, cache_read_input_tokens: 600 } } }
+    const stream = [start, ...(events ?? say('Done.')), { type: 'message_stop' }].map((event) => `event: ${(event as { type: string }).type}\ndata: ${JSON.stringify(event)}\n\n`).join('')
+    await route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'text/event-stream' }, body: stream })
+  })
+  await openEditor(page)
+  await page.locator('.dv-tab:has(.rail-tab[title="Assistant"])').click()
+  await page.locator('.assistant-composer textarea').fill('lay out the kitchen with its heating')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.assistant-entry.assistant').last()).toContainText('Both made a card; they clash.')
+  // Two experts brought in are a discussion: their rounds at its head, a line of each; unfolded, who asked whom what.
+  const discussion = page.locator('.discussion')
+  await expect(discussion.locator('.speaker-stack .speaker-dot')).toHaveCount(2)
+  await expect(discussion.locator('.discussion-outcome')).toHaveCount(2)
+  await discussion.locator('.fold-toggle').click()
+  await expect(discussion.locator('.discussion-said', { hasText: 'Put a radiator in the kitchen.' })).toContainText('Heating engineer')
+  await discussion.locator('.fold-toggle').click()
+  // Both consulted from one step, each with its card, which the app finds in conflict.
+  const kitchen = page.locator('.proposal-card[data-proposal]').filter({ has: page.locator('.proposal-title', { hasText: 'Kitchen units' }) })
+  const radiator = page.locator('.proposal-card[data-proposal]').filter({ has: page.locator('.proposal-title', { hasText: 'Kitchen radiator' }) })
+  await expect(kitchen.locator('.proposal-conflict')).toContainText('Kitchen radiator')
+  await expect(radiator.locator('.proposal-conflict')).toContainText('Kitchen units')
+  await expect(page.locator('.assistant-waiting')).toContainText('2 cards waiting · 2 in conflict')
+  // Both on the plan at once.
+  await kitchen.locator('.proposal-conflict .text-button', { hasText: 'See both' }).click()
+  await expect(page.locator('.assistant-banner')).toContainText('↔')
+  await page.locator('.assistant-banner-close').click()
+  // Only what the heating engineer said, then its file.
+  const heating = page.locator('.filter-pill', { hasText: 'Heating engineer' })
+  await heating.click()
+  await expect(page.locator('.proposal-card[data-proposal]')).toHaveCount(1)
+  await heating.click({ button: 'right' })
+  await expect(page.locator('.expert-dossier')).toContainText('Kitchen radiator')
+  await page.keyboard.press('Escape')
+  await page.locator('.assistant-unfilter').click()
+  await expect(page.locator('.proposal-card[data-proposal]')).toHaveCount(2)
+  // Approve all stops at the first in conflict: nothing goes in.
+  await page.locator('.assistant-waiting').getByRole('button', { name: 'Approve all' }).click()
+  await expect(page.locator('.turn-changes')).toHaveCount(0)
+  // One approved anyway: the other is out of date while it is applied, back once it is undone.
+  await kitchen.getByRole('button', { name: 'Approve anyway' }).click()
+  await expect(radiator).toContainText('“Kitchen units”, in conflict with it, was approved anyway.')
+  // Ctrl+Z puts the approved card back among those to decide on, the two in conflict again; Ctrl+Y applies it again.
+  await page.keyboard.press('Control+z')
+  await expect(kitchen.getByRole('button', { name: 'Approve anyway' })).toBeVisible()
+  await expect(radiator.getByRole('button', { name: 'Approve anyway' })).toBeVisible()
+  await page.keyboard.press('Control+y')
+  await expect(page.locator('.turn-changes .turn-changes-show')).toHaveAttribute('title', /^Kitchen units\n/)
+  await expect(radiator).toContainText('“Kitchen units”, in conflict with it, was approved anyway.')
+  // The tokens each spoke, counted: three speakers, and what came from the cache.
+  await page.locator('.token-meter-button').hover()
+  const meter = page.locator('.token-meter')
+  await expect(meter.locator('tbody tr')).toHaveCount(4)
+  await expect(meter.locator('tbody tr').last()).toContainText('This conversation')
+  await expect(meter.locator('tbody tr').last().locator('td').nth(1)).toHaveText(/^[\d,.\s]+k?$/)
 })
 
 test('shows the thinking of the model folded above its reply, to unfold with a click (#121)', async ({ page }) => {
@@ -2567,12 +2807,17 @@ test('shows the thinking of the model folded above its reply, to unfold with a c
   await page.locator('.assistant-composer textarea').fill('hello')
   await page.keyboard.press('Enter')
   await expect(page.locator('.assistant-entry.assistant')).toHaveText('Hello!')
-  // Folded once the reply has come: one line, the thinking itself out of sight.
+  // Once done, its work folds under how long it took (after Orca): the answer shows, the thinking does not.
+  const status = page.locator('.turn-status')
+  await expect(status).toHaveText('Worked for 1 s')
   const thinking = page.locator('.assistant-entry.thinking')
+  await expect(thinking).toHaveCount(0)
+  await status.click()
+  // Opened, its thinking is one line that says how long, the thinking itself out of sight until a click.
   await expect(thinking).toHaveCount(1)
-  await expect(thinking.locator('.assistant-thinking-head')).toHaveText('Thinking')
+  await expect(thinking.locator('.timeline-row')).toHaveText('Thought for 1 s')
   await expect(thinking.locator('.assistant-thinking-text')).toHaveCount(0)
-  await thinking.locator('.assistant-thinking-head').click()
+  await thinking.locator('.timeline-row').click()
   await expect(thinking.locator('.assistant-thinking-text')).toHaveText('The person greets me.\nA short answer will do.')
   // Kept with the conversation, and never sent back as what was said.
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('opencalque.chats') ?? '[]')[0]?.entries.map((e: { role: string }) => e.role))).toEqual(['user', 'thinking', 'assistant'])
@@ -2865,8 +3110,28 @@ test('the AI preferences of the web app hold the assistant, and no door for agen
   await page.keyboard.press('Control+,')
   await page.locator('.prefs-nav button', { hasText: 'AI' }).click()
   await expect(page.locator('.pref-heading')).toHaveText(['Assistant'])
-  await expect(page.locator('.pref-field', { hasText: 'Provider' })).toBeVisible()
+  await expect(page.locator('.pref-field', { hasText: 'Services' })).toBeVisible()
   await expect(page.getByLabel('Let agents on this computer work on the open drawing')).toHaveCount(0)
+})
+
+test('the shield of the composer sets what the Assistant may change without asking, as Preferences does', async ({ page }) => {
+  await startWith(page, { ai: { provider: 'anthropic', anthropic: { apiKey: 'test-key', model: 'claude-opus-5-5' } } })
+  await openEditor(page)
+  await page.getByRole('tab', { name: 'Assistant' }).click()
+  await page.locator('.apply-mode').click()
+  // Two modes (the owner's choice): everything applied, as it comes, or every change asked for.
+  await expect(page.locator('.apply-mode-name')).toHaveText(['Full access', 'Ask for approval'])
+  await expect(page.locator('.apply-mode-row.active')).toContainText('Full access')
+  await page.locator('.apply-mode-row', { hasText: 'Ask for approval' }).click()
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('opencalque.prefs')!).ai.apply)).toBe('approve')
+})
+
+test('the Assistant with no provider opens Preferences on the AI page', async ({ page }) => {
+  await startWith(page)
+  await openEditor(page)
+  await page.getByRole('tab', { name: 'Assistant' }).click()
+  await page.getByRole('button', { name: 'Set it up in Preferences' }).click()
+  await expect(page.locator('.pref-field', { hasText: 'Services' })).toBeVisible()
 })
 
 test('lists the models an OpenAI-compatible service has, and tests the connection to it', async ({ page }) => {
@@ -2885,7 +3150,8 @@ test('lists the models an OpenAI-compatible service has, and tests the connectio
   await page.keyboard.press('Control+,')
   await page.locator('.prefs-nav button', { hasText: 'AI' }).click()
 
-  // The model is chosen among those the service lists, sorted.
+  // The service in use that cannot answer yet is opened to its settings; the model is chosen among those it lists, sorted.
+  await expect(page.locator('.team-row.open .team-name')).toContainText('Other (OpenAI-compatible)')
   const model = page.locator('.pref-field', { hasText: 'Model' }).locator('.select')
   await model.click()
   await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['alpha', 'zeta'])

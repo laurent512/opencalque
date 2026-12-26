@@ -465,6 +465,12 @@ function applied(doc: Document, ops: Op[], previewing = false): { doc: Document;
   return span('editor: edit', () => withLayerShown(appliedNow(doc, ops, previewing)))
 }
 
+/**
+ * `ops` applied to `doc` as an edit of the editor is (`applied`), without touching the drawing open:
+ * the draft of the assistant (`ai/draft.ts`) is made this way, so that approving it gives what was seen.
+ */
+export const editedWith = (doc: Document, ops: Op[]): { doc: Document; ops: Op[] } => applied(doc, ops)
+
 /** The operations `withLayerShown` added, for `record` to say so once the step is kept. */
 const shownAgain = new WeakSet<Op>()
 
@@ -588,11 +594,13 @@ export function preview(ops: Op[]): boolean {
  * Merges every undo step taken since the history was `mark` entries long into one, so that a
  * request carried out in several edits (as the assistant does) is undone in one go.
  */
-export function collapseHistory(mark: number): void {
+export function collapseHistory(mark: number): Step | null {
   const { past } = get()
-  if (past.length <= mark + 1) return
+  if (past.length <= mark + 1) return null
   const merged = past.slice(mark)
-  set({ past: [...past.slice(0, mark), { doc: merged[0].doc, ops: merged.flatMap((step) => step.ops) }] })
+  const step = { doc: merged[0].doc, ops: merged.flatMap((one) => one.ops) }
+  set({ past: [...past.slice(0, mark), step] })
+  return step
 }
 
 export function commit(): void {

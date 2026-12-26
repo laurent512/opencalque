@@ -3,7 +3,7 @@ import { applyOps, childrenOf, createDocument, OpSchema, Registry, type Document
 import { architecture } from '@opencalque/ext-architecture'
 import { describeState, runRequest, systemPrompt, toolsFor, TOOLS, type AgentHost } from './agent'
 import { modelOptions } from './anthropic'
-import { parseReply } from './claudecli'
+import { claudeCliProvider, parseReply, shownSoFar } from './claudecli'
 import type { ChatSession, TurnInput, TurnOutput } from './types'
 
 const registry = new Registry().use(architecture)
@@ -54,7 +54,7 @@ describe('assistant', () => {
     expect(walls).toHaveLength(1)
     const [result] = (received[1] as { results: { content: string; isError?: boolean }[] }).results
     expect(JSON.parse(result.content)).toEqual({ applied: 1, addedNodeIds: [walls[0].id] })
-    expect(log.notes).toEqual(['done: Applied 1 change to the drawing'])
+    expect(log.notes).toEqual(['done: Added 1 object'])
   })
 
   it('returns invalid operations to the model as an error and leaves the drawing alone', async () => {
@@ -163,7 +163,7 @@ describe('assistant', () => {
     await runRequest(session, host, 'name this room', log, new AbortController().signal)
     const [result] = (received[1] as { results: { content: string }[] }).results
     expect(JSON.parse(result.content).problems[0]).toMatchObject({ kind: 'room-not-enclosed', nodes: ['r'] })
-    expect(log.notes).toEqual(['done: Applied 1 change to the drawing'])
+    expect(log.notes).toEqual(['done: Added 1 object'])
   })
 
   it('shows the model the drawing through the host, and runs the calls of one step in turn', async () => {
@@ -190,7 +190,7 @@ describe('assistant', () => {
     expect(results.map((r) => r.id)).toEqual(['c1', 'c2'])
     expect(results[1].image).toEqual({ mime: 'image/png', data: 'eA==' })
     expect(results[1].content).toContain('800 × 600 pixels')
-    expect(log.notes).toEqual(['done: Applied 1 change to the drawing', 'done: Looked at the drawing'])
+    expect(log.notes).toEqual(['done: Added 1 object', 'done: Looked at the drawing'])
   })
 
   it('offers looking at the drawing only to a provider that can be shown it', () => {
@@ -212,11 +212,27 @@ describe('assistant', () => {
     expect(parseReply('Just an answer.')).toEqual({ text: 'Just an answer.', calls: [] })
   })
 
+  it('shows a reply of the Claude CLI as it is written, never its tool blocks nor the start of one', () => {
+    expect(shownSoFar('Adding it.')).toBe('Adding it.')
+    expect(shownSoFar('Adding it.\n<opencal')).toBe('Adding it.\n')
+    expect(shownSoFar('Adding it.\n<opencalque-tool>{"name"')).toBe('Adding it.\n')
+    expect(shownSoFar('A wall 2 < 3 m long')).toBe('A wall 2 < 3 m long')
+  })
+
+  it('stops a turn of the Claude CLI at once, without waiting for the CLI to finish what it thinks', async () => {
+    const thinking = new Promise<never>(() => {})
+    const session = claudeCliProvider({ model: '' }, () => thinking, String).createSession({ system: '', tools: [] })
+    const abort = new AbortController()
+    const turn = session.send({ text: 'Draw a flat' }, { text: () => {} }, abort.signal)
+    abort.abort()
+    await expect(turn).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
   it('describes every tool and parametric object to the model', () => {
     const prompt = systemPrompt(registry)
     for (const kind of registry.parametric.keys()) expect(prompt).toContain(kind)
     expect(prompt).toContain('"wall"')
-    expect(TOOLS.map((t) => t.name)).toEqual(['apply_operations', 'read_document', 'describe_drawing', 'view_image', 'view_drawing', 'measure_drawing', 'check_drawing', 'read_controls'])
+    expect(TOOLS.map((t) => t.name)).toEqual(['apply_operations', 'read_document', 'describe_drawing', 'view_image', 'view_drawing', 'measure_drawing', 'check_drawing', 'read_controls', 'make_trade_sheet'])
     expect(JSON.stringify(TOOLS[0].schema)).toContain('add_node')
   })
 

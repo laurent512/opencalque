@@ -25,6 +25,8 @@ pnpm test:derived # the same, every result of the core's queries checked against
 pnpm typecheck
 pnpm e2e          # builds the web app and drives it in Chromium (Playwright, e2e/*.e2e.ts); runs in CI
 pnpm probe -e "opencalque.summary()"   # the editor in a headless Chromium: an expression or a script (scripts/probes/), screenshots (docs/RECIPES.md)
+pnpm trace       # what the Assistant did in the background, request by request (the desktop app's log in development; --last N, --raw)
+pnpm assistant:run "<request>"  # a real request through the Claude CLI in the desktop app off the screen (dev server on 6900, pnpm build first); prints the folder of its log, conversation, drawing and screenshots (--alone, --approve, --model, --minutes)
 pnpm build && pnpm smoke   # scripted interaction test; fails if a step left the wrong objects, prints a folder of screenshots to inspect
 pnpm dist         # package the installer for this system (apps/desktop/dist)
 pnpm bench        # drags replayed on plans made for it and on drawings in packages/bench/drawings (left out of git): time and work a step (docs/INCREMENTAL.md)
@@ -33,7 +35,7 @@ pnpm rooms:gallery # draw the plans rooms are tested on, to look them over
 pnpm warehouse && pnpm warehouse:gallery # regenerate the bundled component libraries, then draw every symbol on one page
 pnpm objects <kind> # an object's plan, elevations and 3D side by side at several sizes, as PNGs to look at (--props, --all)
 pnpm package:npm  # the CLI and MCP server as the npm package `opencalque`, in packages/cli/npm (a version tag publishes it)
-pnpm evals        # requests run through the assistant and the MCP server against a real model, graded (ANTHROPIC_API_KEY; costs tokens; --list, --repeat, --surface both)
+pnpm evals        # requests run through the assistant and the MCP server against a real model, graded (ANTHROPIC_API_KEY, or `--provider claude-cli --model ""` through the Claude CLI; costs tokens; --list, --repeat, --surface both)
 ```
 
 Agent terminals have `ELECTRON_RUN_AS_NODE=1`, which breaks Electron. Prefix Electron commands with `env -u ELECTRON_RUN_AS_NODE`.

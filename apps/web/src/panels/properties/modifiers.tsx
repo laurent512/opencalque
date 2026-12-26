@@ -83,29 +83,35 @@ function ViewLevels({ node, modifier, change }: { node: Node; modifier: Modifier
 
 /**
  * The layers of a view (a Layers modifier): each with the eye of how the view shows it, as on the
- * plan until it is set otherwise here. Set back to what the plan does, it is no longer stored.
+ * plan until it is set otherwise here. A plan view also fades one (light grey under what it shows
+ * whole): its eye goes from shown to faded to hidden. Set back to what the plan does, it is no
+ * longer stored.
  */
-function ViewLayers({ modifier, change }: { modifier: Modifier; change: (patch: Partial<Modifier>) => void }) {
+function ViewLayers({ modifier, change, fades }: { modifier: Modifier; change: (patch: Partial<Modifier>) => void; fades: boolean }) {
   const doc = useStore((s) => s.doc)
   const set = (modifier.params?.layers ?? {}) as Record<string, unknown>
   return (
     <div className="view-layers">
       {layersOf(doc).map((layer) => {
         const onPlan = layer.visible !== false
-        const own = typeof set[layer.id] === 'boolean' ? (set[layer.id] as boolean) : undefined
-        const shown = own ?? onPlan
+        const value = set[layer.id]
+        const own = typeof value === 'boolean' || (value === 'faded' && fades) ? value : undefined
+        const state = own === 'faded' ? 'faded' : (own ?? onPlan) ? 'shown' : 'hidden'
+        const next = state === 'shown' ? (fades ? 'faded' : 'hidden') : state === 'faded' ? 'hidden' : 'shown'
         const toggle = () => {
           const { [layer.id]: _, ...rest } = set
           // Only what differs from the plan is kept.
-          const layers = !shown === onPlan ? rest : { ...rest, [layer.id]: !shown }
+          const stored = next === 'faded' ? 'faded' : next === 'shown'
+          const layers = stored === onPlan ? rest : { ...rest, [layer.id]: stored }
           change({ params: { ...modifier.params, layers } })
         }
+        const title = next === 'faded' ? t('Fade in this view') : next === 'hidden' ? t('Hide in this view') : t('Show in this view')
         return (
-          <div key={layer.id} className={`field view-layer${own === undefined ? '' : ' own'}${shown ? '' : ' off'}`} onClick={besideEye(toggle)}>
+          <div key={layer.id} className={`field view-layer${own === undefined ? '' : ' own'}${state === 'hidden' ? ' off' : ''}${state === 'faded' ? ' faded' : ''}`} onClick={besideEye(toggle)}>
             <LayerMark color={resolveColor(doc, layer.color)} />
-            <span title={own === undefined ? t('As on the plan') : t('Set in this view')}>{layer.name}</span>
-            <IconButton title={shown ? t('Hide in this view') : t('Show in this view')} onClick={toggle}>
-              {shown ? <Eye size={13} /> : <EyeOff size={13} />}
+            <span title={own === undefined ? t('As on the plan') : state === 'faded' ? t('Faded in this view') : t('Set in this view')}>{layer.name}</span>
+            <IconButton title={title} onClick={toggle}>
+              {state === 'hidden' ? <EyeOff size={13} /> : <Eye size={13} className={state === 'faded' ? 'eye-faded' : undefined} />}
             </IconButton>
           </div>
         )
@@ -210,7 +216,7 @@ export function ModifierStack({ node }: { node: Node }) {
                 {!kind && <p className="hint">{t('This kind of modifier is not installed, so it is skipped. It stays in the drawing.')}</p>}
                 {kind?.type === levelModifier.type && node.type === 'camera' && <CurrentLevelVisibility camera={node} modifier={modifier} index={index} />}
                 {kind?.type === levelsModifier.type && (node.type === 'camera' ? <OtherLevelsVisibility camera={node} modifier={modifier} index={index} /> : <ViewLevels node={node} modifier={modifier} change={(patch) => change(index, patch)} />)}
-                {kind?.views && kind.type !== levelsModifier.type && kind.type !== levelModifier.type && <ViewLayers modifier={modifier} change={(patch) => change(index, patch)} />}
+                {kind?.views && kind.type !== levelsModifier.type && kind.type !== levelModifier.type && <ViewLayers modifier={modifier} fades={node.type === 'planview'} change={(patch) => change(index, patch)} />}
                 {kind && !kind.views && (
                   <>
                     <FieldPair label={t('X, Y')}>

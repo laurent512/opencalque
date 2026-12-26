@@ -1,7 +1,10 @@
-import type { Provider, ToolCall, ToolSpec, TurnInput } from './types'
+import type { Provider, ToolCall, ToolSpec, TurnInput, Usage } from './types'
 
 /** Runs one prompt through the Claude Code CLI and returns its reply and conversation id. */
-export type RunClaudeCli = (input: { prompt: string; session?: string; model?: string; pictures?: { mime: string; data: string }[] }) => Promise<{ text: string; session: string }>
+export type RunClaudeCli = (
+  input: { prompt: string; session?: string; model?: string; pictures?: { mime: string; data: string }[] },
+  onDelta?: (delta: { thinking?: string; text?: string }) => void,
+) => Promise<{ text: string; session: string; usage?: unknown }>
 
 const BLOCK = /<opencalque-tool>([\s\S]*?)<\/opencalque-tool>/g
 
@@ -19,6 +22,26 @@ The content of a block is a single JSON object with "name" and "input". After wr
 The tools:
 
 ${JSON.stringify(tools.map((t) => ({ name: t.name, description: t.description, input: t.schema })))}`
+}
+
+const OPEN = '<opencalque-tool>'
+
+/**
+ * What of a reply being written can be shown already: all before its first tool block, less a
+ * last few characters that may be the start of one.
+ */
+export function shownSoFar(written: string): string {
+  const block = written.indexOf(OPEN)
+  if (block >= 0) return written.slice(0, block)
+  const last = written.lastIndexOf('<')
+  return last >= 0 && OPEN.startsWith(written.slice(last)) ? written.slice(0, last) : written
+}
+
+/** The tokens of a step as the CLI's `result` event gives them, as the other providers count them (read including the cache). */
+function usageOf(used: unknown): Usage | undefined {
+  if (!used || typeof used !== 'object') return undefined
+  const n = (key: string) => (typeof (used as Record<string, unknown>)[key] === 'number' ? ((used as Record<string, number>)[key] as number) : 0)
+  return { input: n('input_tokens') + n('cache_read_input_tokens') + n('cache_creation_input_tokens'), output: n('output_tokens'), cacheRead: n('cache_read_input_tokens'), cacheWrite: n('cache_creation_input_tokens') }
 }
 
 /** Splits a reply into the text meant for the user and the tool calls it asks for. */
@@ -61,12 +84,33 @@ export function claudeCliProvider(config: { model: string }, run: RunClaudeCli, 
             // The CLI keeps the conversation, so the instructions go in once, with the first message.
             prompt = session ? input.text : `${system}\n\n${protocol(tools)}\n\n${input.text}`
           }
-          const reply = await run({ prompt, session, model: config.model || undefined, pictures: pictures.length > 0 ? pictures : undefined })
+          // What it thinks and writes is shown as it comes; its tool blocks never are.
+          let written = ''
+          let shown = ''
+          // A stop ends the turn at once, not when the CLI has finished what it was thinking.
+          if (signal.aborted) throw new DOMException('Stopped', 'AbortError')
+          const stopped = new Promise<never>((_, fail) => signal.addEventListener('abort', () => fail(new DOMException('Stopped', 'AbortError')), { once: true }))
+          const running = run({ prompt, session, model: config.model || undefined, pictures: pictures.length > 0 ? pictures : undefined }, (delta) => {
+            if (signal.aborted) return
+            if (delta.thinking) out.thinking?.(delta.thinking)
+            if (!delta.text) return
+            written += delta.text
+            const now = shownSoFar(written)
+            if (now.length > shown.length) {
+              out.text(now.slice(shown.length))
+              shown = now
+            }
+          })
+          const reply = await Promise.race([running, stopped])
           if (signal.aborted) throw new DOMException('Stopped', 'AbortError')
           session = reply.session
           const { text, calls } = parseReply(reply.text)
-          if (text) out.text(text)
-          return { calls, stop: calls.length > 0 ? 'tools' : 'done' }
+          // What was not streamed (all of it from a CLI that streams nothing, or what came after a block) comes now.
+          const before = shown.trim()
+          if (!before) {
+            if (text) out.text(text)
+          } else if (text.startsWith(before) && text.length > before.length) out.text(text.slice(before.length))
+          return { calls, stop: calls.length > 0 ? 'tools' : 'done', usage: usageOf(reply.usage) }
         },
         snapshot: () => ({ session }),
       }

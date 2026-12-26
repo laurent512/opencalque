@@ -1,3 +1,4 @@
+import { fadeColor } from './colors'
 import type { HatchLaid } from './patterns'
 
 /**
@@ -526,4 +527,10 @@ export function distToPrimitive(p: Primitive, pt: Vec2): number {
       return best
     }
   }
+}
+
+/** A primitive drawn see-through by `by` (0 to 1): its stroke and fill, or a picture as a whole (a see-through group, a layer faded in a plan view). */
+export function fadedPrimitive(prim: Primitive, by: number): Primitive {
+  if (prim.kind === 'image') return { ...prim, opacity: (prim.opacity ?? 1) * by }
+  return { ...prim, ...(prim.stroke === undefined ? {} : { stroke: fadeColor(prim.stroke, by) }), ...(prim.fill === undefined ? { faded: (prim.faded ?? 1) * by } : { fill: fadeColor(prim.fill, by) }) }
 }

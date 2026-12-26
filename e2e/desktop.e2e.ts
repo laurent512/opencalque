@@ -40,7 +40,7 @@ test('desktop: opens the file it is started with, saves over it with a backup an
     const page = await app.firstWindow()
     const rows = page.locator('[data-panel="objects"] .row')
     await expect(rows).toHaveCount(1)
-    const box = (await page.locator('.stage canvas').boundingBox())!
+    const box = (await page.locator('.stage canvas.canvas').boundingBox())!
     const walls = () => readFileSync(file, 'utf8').match(/"type": "wall"/g)?.length ?? 0
     const drawAndSave = async (y: number) => {
       await page.keyboard.press('w')
@@ -78,7 +78,7 @@ test('desktop: closing with unsaved changes is asked in the app, not in a dialog
   try {
     const page = await app.firstWindow()
     await reloadWith(page, {})
-    const box = (await page.locator('.stage canvas').boundingBox())!
+    const box = (await page.locator('.stage canvas.canvas').boundingBox())!
     await page.keyboard.press('w')
     await page.mouse.click(box.x + 300, box.y + 400)
     await page.mouse.click(box.x + 700, box.y + 400)
@@ -132,6 +132,7 @@ test('desktop: keeps the key of the assistant encrypted in the profile, moving t
     await page.keyboard.type('Preferences')
     await page.keyboard.press('Enter')
     await page.locator('.prefs-nav button', { hasText: 'AI' }).click()
+    await page.locator('.team-name', { hasText: 'Claude, with an API key' }).click()
     await expect(page.locator('.pref-field', { hasText: 'API key' }).locator('input')).toHaveValue('sk-ant-e2e-secret')
     await expect(page.getByText('encrypted by the system')).toBeVisible()
     await app.close()
@@ -212,7 +213,7 @@ test('desktop: an agent works on the open drawing only when let in, each edit a 
   try {
     const page = await app.firstWindow()
     await reloadWith(page, {})
-    await expect(page.locator('.stage canvas')).toBeVisible()
+    await expect(page.locator('.stage canvas.canvas')).toBeVisible()
     await agent.start()
 
     // Off the screen, the page still runs as it does for a person: seen, and painting.
@@ -251,7 +252,7 @@ test('desktop: an agent works on the open drawing only when let in, each edit a 
     expect(Buffer.from(picture.data!, 'base64').subarray(1, 4).toString()).toBe('PNG')
 
     // The whole edit is one step of the undo.
-    await page.locator('.stage canvas').click({ position: { x: 5, y: 5 } })
+    await page.locator('.stage canvas.canvas').click({ position: { x: 5, y: 5 } })
     await page.keyboard.press('Control+z')
     await expect(rows).toHaveCount(0)
 
@@ -279,7 +280,7 @@ test('desktop: the app gives the command that makes it a server, and that comman
     const page = await app.firstWindow()
     await reloadWith(page, { agentBridge: true })
     await expect.poll(() => existsSync(bridgeFile)).toBe(true)
-    await expect(page.locator('.stage canvas')).toBeVisible()
+    await expect(page.locator('.stage canvas.canvas')).toBeVisible()
 
     // Exactly what Preferences shows, as a terminal would split it.
     await openAiPreferences(page)

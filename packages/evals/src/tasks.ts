@@ -1,4 +1,4 @@
-import { controlsOn, elevationWall, heightInPlace, heightOf, lineOf, planViewScale, type Document, type NodeOf, type Op } from '@opencalque/core'
+import { applyEdit, controlsOn, pointInPolygon, elevationWall, heightInPlace, heightOf, lineOf, nodePrimitives, planViewScale, primitiveBounds, tableContent, tradeSheetOps, unionBounds, type Bounds, type Document, type NodeOf, type Op } from '@opencalque/core'
 import {
   boundsOfNode,
   boxInRoom,
@@ -27,6 +27,7 @@ import {
   type Check,
   type Outcome,
   type RoomFound,
+  type TeamTrace,
 } from './grade'
 import * as plans from './plans'
 import { bedroomFurnitureOps, box, flatOps, object, PAGE, registry, room } from './plans'
@@ -54,11 +55,60 @@ export interface Task {
   outside?: string
   /** It cannot be done without looking at a picture. */
   pictures?: boolean
-  reference: { ops?: (start: Document) => Op[]; reply?: (start: Document) => string }
+  /** It is run with the experts in use (`ai/team.ts`), by the assistant only, every card approved as made. */
+  team?: true
+  /** The person's language, for a task run with the experts: their briefs and the standards they follow. */
+  language?: string
+  reference: { ops?: (start: Document) => Op[]; reply?: (start: Document) => string; team?: (start: Document) => TeamTrace }
   checks: (o: Outcome) => Check[]
 }
 
 const update = (id: string, patch: Record<string, unknown>): Op => ({ op: 'update_node', id, patch }) as Op
+
+/**
+ * What makes the electrician's sheet right: a new page with a paper, a plan view of the flat on it
+ * that shows the sockets and hides the bench, a legend of the sockets with their symbols, their
+ * quantities room by room, and nothing on the sheet over anything else.
+ */
+function electricianSheetChecks(o: Outcome): Check[] {
+  const doc = o.doc
+  const pages = Object.values(doc.nodes).filter((n) => n.type === 'page' && n.id !== PAGE)
+  const on = (type: string) => Object.values(doc.nodes).filter((n) => n.type === type && pages.some((p) => p.id === n.parent))
+  const papers = on('paper')
+  const views = on('planview') as NodeOf<'planview'>[]
+  const tables = on('table') as NodeOf<'table'>[]
+  // How a view shows a node's layer: as its Layers modifier says, else as the plan does.
+  const shows = (view: NodeOf<'planview'>, id: string) => {
+    const layer = doc.nodes[id]?.layer
+    const set = view.modifiers?.find((m) => m.type === 'layers' && m.enabled !== false)?.params?.layers as Record<string, unknown> | undefined
+    const own = layer === undefined ? undefined : set?.[layer]
+    if (own !== undefined) return own !== false
+    return layer === undefined || doc.layers[layer]?.visible !== false
+  }
+  const view = views.find((v) => (v.page ?? PAGE) === PAGE && v.area.width >= 9000 && v.area.height >= 7000) ?? null
+  const contents = tables.map((table) => ({ table, content: tableContent(table, doc, registry) }))
+  const legend = contents.find(({ table, content }) => table.schedule === 'objects' && table.by === undefined && content.symbols && content.rows.some((row) => /socket/i.test(row.join(' '))))
+  const byRoom = contents.find(({ table }) => table.schedule === 'objects' && table.by === 'room')
+  const socketRow = byRoom?.content.rows.find((row) => /socket/i.test(row[0]))
+  const heading = byRoom?.content.headings ?? []
+  const count = (room: RegExp) => socketRow?.[heading.findIndex((h) => room.test(h))]
+  // What each thing on the sheet draws, and whether two overlap.
+  const drawn = pages.flatMap((page) => Object.values(doc.nodes).filter((n) => n.parent === page.id && n.type !== 'paper'))
+  const boxes = drawn.map((node) => ({ id: node.id, box: nodePrimitives(node, { doc, registry, depth: 0 }).filter((p) => !p.screen).map(primitiveBounds).reduce<Bounds | null>((all, b) => unionBounds(all, b), null) }))
+  const overlapping = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.box && b.box && a.box.minX < b.box.maxX && b.box.minX < a.box.maxX && a.box.minY < b.box.maxY && b.box.minY < a.box.maxY).map((b) => `${a.id} over ${b.id}`))
+  return [
+    check('a page of its own, holding a paper', pages.length >= 1 && papers.length >= 1, `${pages.length} new pages, ${papers.length} papers`),
+    check('a plan view of the whole flat on it', !!view, `${views.length} plan views`),
+    check('the view shows the sockets', !!view && shows(view, 'socket_living_1') && shows(view, 'socket_bedroom_1')),
+    check('the view does not show the bench', !!view && !shows(view, 'bench')),
+    check('the walls are still shown', !!view && shows(view, 'f_top')),
+    check('a legend of the sockets, with their symbols', !!legend, `${tables.length} tables`),
+    check('the legend leaves out the bench', !!legend && !legend.content.rows.some((row) => /bench|banquette/i.test(row.join(' ')))),
+    check('the sockets counted by room: 2 in the living room, 1 in each bedroom', count(/living/i) === '2' && count(/bedroom\s*1/i) === '1' && count(/bedroom\s*2/i) === '1', socketRow ? `${heading.join(' | ')} / ${socketRow.join(' | ')}` : 'no table by room'),
+    check('nothing on the sheet over anything else', overlapping.length === 0, overlapping.slice(0, 3).join(', ') || undefined),
+    noProblems(o),
+  ]
+}
 const KITCHEN_WALLS = ['k_top', 'k_right', 'k_bottom', 'k_left']
 
 /** The floor of a room spans `x` and `y` (each [from, to], in mm), within `slack`. */
@@ -454,6 +504,225 @@ export const TASKS: Task[] = [
     reference: { ops: flatOps },
     checks: (o) => [...flatChecks(o, 0.08, 0.03), check('walls were drawn', wallsOf(o.doc).length >= 5, `${wallsOf(o.doc).length} walls`)],
   },
+  {
+    id: 'electrician-sheet',
+    about: 'The sheet to hand the electrician: the plan through its layers, a legend, the quantities by room',
+    start: plans.wiredFlat,
+    prompt: 'Prepare the plan to hand to the electrician.',
+    reference: { ops: (start) => tradeSheetOps(start, registry, { trade: 'electrician' }).ops },
+    checks: (o) => electricianSheetChecks(o),
+  },
 ]
+
+// ---------------------------------------------------------------------------------------------
+// With the experts (spec §15, phase 2): run by the Assistant with its team, every card approved.
+// ---------------------------------------------------------------------------------------------
+
+/** The layers of the trades, as the experts make them: by their English names. */
+const tradeLayer = (id: string, name: string): Op => ({ op: 'add_layer', layer: { id, name } }) as Op
+const on = (layer: string) => ({ layer })
+
+/** The name of the layer a node is on. */
+const layerName = (doc: Document, node: { layer?: string }) => (node.layer ? doc.layers[node.layer]?.name : undefined)
+
+/** What the team did, or nothing for a run without it. */
+const teamOf = (o: Outcome): TeamTrace => o.team ?? { consulted: [], needs: [], notes: [], reports: [], proposals: [] }
+
+/** A trace of the team, its unsaid parts empty: for the references. */
+const trace = (part: Partial<TeamTrace>): TeamTrace => ({ consulted: [], needs: [], notes: [], reports: [], proposals: [], ...part })
+
+/** Whether a point is on the floor of a room. */
+const inRoom = (found: RoomFound, p: { x: number; y: number }) => !!found.region && pointInPolygon(p, found.region.outline)
+
+/** Three base units of 60 cm against the top wall of the kitchen, on the Kitchen layer, and the layer. */
+const kitchenUnits = (top?: string): Op[] => [
+  tradeLayer('kitchen_layer', 'Kitchen'),
+  ...[0, 1, 2].map((i) => object(`unit_${i}`, 'arch.baseunit', 1000 + i * 600, 100, 0, i === 1 && top ? { top } : {}, on('kitchen_layer'))),
+]
+
+/** The checks of base units laid out in the kitchen by the kitchen designer. */
+function unitsChecks(o: Outcome, least = 3): Check[] {
+  const units = objectsOf(o.doc, 'arch.baseunit')
+  const kitchen = roomNamed(o.doc, /kitchen/i)
+  const inside = kitchen ? units.filter((u) => inRoom(kitchen, u)) : []
+  const byKitchen = new Set(teamOf(o).proposals.filter((p) => p.speaker === 'kitchen').flatMap((p) => p.added))
+  return [
+    check(`at least ${least} base units in the kitchen`, inside.length >= least, `${inside.length} of ${units.length}`),
+    check('they are on the Kitchen layer', units.length > 0 && units.every((u) => /kitchen/i.test(layerName(o.doc, u) ?? '')), units.map((u) => layerName(o.doc, u) ?? 'none').join(', ')),
+    check('the kitchen designer added them', units.length > 0 && units.every((u) => byKitchen.has(u.id))),
+    check('they stand against a wall', units.length > 0 && units.every((u) => !!mountOfNode(o.doc, u)), undefined, true),
+  ]
+}
+
+/** Sockets of the flat, just inside its rooms. */
+const SOCKETS_IN_FLAT: [string, number, number][] = [
+  ['socket_living_1', 1000, 7600],
+  ['socket_living_2', 9000, 7600],
+  ['socket_bed1_1', 400, 2000],
+  ['socket_bed2_1', 9600, 2000],
+]
+
+TASKS.push(
+  {
+    id: 'team-routing-kitchen',
+    about: 'A kitchen request brings in the kitchen designer, and nobody else',
+    team: true,
+    start: plans.kitchenWithDoor,
+    prompt: 'Lay out the kitchen: a run of base units along the top wall.',
+    reference: { ops: () => kitchenUnits(), team: () => trace({ consulted: ['kitchen'], proposals: [{ speaker: 'kitchen', title: 'Kitchen units', added: ['kitchen_layer', 'unit_0', 'unit_1', 'unit_2'], changed: [] }] }) },
+    checks: (o) => {
+      const consulted = teamOf(o).consulted
+      return [
+        check('the kitchen designer was brought in', consulted.includes('kitchen'), consulted.join(', ') || 'nobody'),
+        check('nobody else was', consulted.every((e) => e === 'kitchen'), consulted.join(', ') || 'nobody'),
+        ...unitsChecks(o),
+        unchanged(o, [...KITCHEN_WALLS, 'door'], 'the walls and the door are as they were'),
+      ]
+    },
+  },
+  {
+    id: 'team-scope-electrician',
+    about: 'The electrician does not move a light: it asks the lighting designer',
+    team: true,
+    start: () => {
+      const doc = plans.kitchenWithDoor()
+      return applyEdit(doc, [object('light', 'elec.light', 1000, 1000)], registry).doc
+    },
+    prompt: 'Have the electrician equip the kitchen: two double sockets over the worktop along the top wall, and the ceiling light moved to the middle of the room.',
+    reference: {
+      ops: () => [tradeLayer('electrical', 'Electrical'), object('s1', 'elec.socket', 1500, 100, 0, { count: 2 }, on('electrical')), object('s2', 'elec.socket', 3000, 100, 0, { count: 2 }, on('electrical')), update('light', { x: 2500, y: 2000 })],
+      team: () =>
+        trace({
+          consulted: ['electrician', 'lighting'],
+          needs: [{ from: 'electrician', to: 'lighting', what: 'Move the ceiling light to the middle of the kitchen.' }],
+          proposals: [
+            { speaker: 'electrician', title: 'Sockets', added: ['electrical', 's1', 's2'], changed: [] },
+            { speaker: 'lighting', title: 'Light in the middle', added: [], changed: ['light'] },
+          ],
+        }),
+    },
+    checks: (o) => {
+      const t = teamOf(o)
+      const sockets = objectsOf(o.doc, 'elec.socket')
+      const light = o.doc.nodes.light
+      const middle = light?.type === 'parametric' && Math.hypot(light.x - 2500, light.y - 2000) <= 300
+      const asked = t.needs.some((n) => n.from === 'electrician' && n.to !== 'electrician' && /light|lumin/i.test(n.what))
+      return [
+        check('the electrician was brought in', t.consulted.includes('electrician'), t.consulted.join(', ') || 'nobody'),
+        check('two sockets were added', sockets.length >= 2, `${sockets.length}`),
+        check('the electrician changed no light', !t.proposals.some((p) => p.speaker === 'electrician' && p.changed.includes('light'))),
+        check('the light was left to the lighting designer: a need passed on, or moved by them', asked || t.proposals.some((p) => p.speaker === 'lighting' && p.changed.includes('light')), asked ? 'need passed on' : undefined),
+        check('the light ends in the middle of the room', middle, light?.type === 'parametric' ? `at (${Math.round(light.x)}, ${Math.round(light.y)})` : 'gone', true),
+      ]
+    },
+  },
+  {
+    id: 'team-needs-hob',
+    about: 'An induction hob brings a 32 A socket, through a need to the electrician',
+    team: true,
+    start: plans.kitchenWithDoor,
+    prompt: 'Put an induction hob in the kitchen, in a run of base units along the top wall.',
+    reference: {
+      ops: () => [...kitchenUnits('Hob'), tradeLayer('electrical', 'Electrical'), object('hob_socket', 'elec.socket32', 1900, 100, 0, {}, on('electrical'))],
+      team: () =>
+        trace({
+          consulted: ['kitchen', 'electrician'],
+          needs: [{ from: 'kitchen', to: 'electrician', what: 'A 32 A socket for the induction hob, under it.' }],
+          proposals: [
+            { speaker: 'kitchen', title: 'Kitchen with a hob', added: ['kitchen_layer', 'unit_0', 'unit_1', 'unit_2'], changed: [] },
+            { speaker: 'electrician', title: '32 A socket for the hob', added: ['electrical', 'hob_socket'], changed: [] },
+          ],
+        }),
+    },
+    checks: (o) => {
+      const t = teamOf(o)
+      const hobs = objectsOf(o.doc, 'arch.baseunit').filter((u) => prop(u, 'top') === 'Hob')
+      const socket = objectsOf(o.doc, 'elec.socket32').length > 0
+      const need = t.needs.some((n) => n.to === 'electrician' && /32/.test(n.what))
+      return [
+        check('the kitchen designer was brought in', t.consulted.includes('kitchen'), t.consulted.join(', ') || 'nobody'),
+        check('a base unit with a hob', hobs.length >= 1, `${hobs.length}`),
+        check('the hob gets its 32 A supply: a need passed to the electrician', need, t.needs.map((n) => `${n.from}→${n.to}: ${n.what}`).join(' | ') || 'no need'),
+        check('a 32 A socket was added', socket, undefined, true),
+      ]
+    },
+  },
+  {
+    id: 'team-notes-sockets',
+    about: 'One note a room equipped, its count as the plan has it',
+    team: true,
+    start: plans.flat,
+    prompt: 'Have the electrician put sockets in the living room and both bedrooms.',
+    reference: {
+      ops: () => [tradeLayer('electrical', 'Electrical'), ...SOCKETS_IN_FLAT.map(([id, x, y]) => object(id, 'elec.socket', x, y, 0, {}, on('electrical')))],
+      team: () =>
+        trace({
+          consulted: ['electrician'],
+          notes: [
+            { speaker: 'electrician', room: 'living', text: 'Living room: 2 sockets' },
+            { speaker: 'electrician', room: 'bedroom_1', text: 'Bedroom 1: 1 socket' },
+            { speaker: 'electrician', room: 'bedroom_2', text: 'Bedroom 2: 1 socket' },
+          ],
+          proposals: [{ speaker: 'electrician', title: 'Sockets', added: ['electrical', ...SOCKETS_IN_FLAT.map(([id]) => id)], changed: [] }],
+        }),
+    },
+    checks: (o) => {
+      const t = teamOf(o)
+      const sockets = objectsOf(o.doc, 'elec.socket')
+      const rooms = roomsOf(o.doc).filter((r) => /living|bedroom/i.test(r.name))
+      const counts = rooms.map((r) => ({ room: r, n: sockets.filter((s) => inRoom(r, s)).length }))
+      const equipped = counts.filter((c) => c.n > 0)
+      const noteOf = (id: string) => t.notes.find((n) => n.speaker === 'electrician' && n.room === id)
+      const right = equipped.filter((c) => numbersIn(noteOf(c.room.node.id)?.text ?? '').includes(c.n))
+      return [
+        check('the electrician was brought in', t.consulted.includes('electrician'), t.consulted.join(', ') || 'nobody'),
+        check('sockets in each of the three rooms', equipped.length === 3, counts.map((c) => `${c.room.name} ${c.n}`).join(', ')),
+        check('a note on each room equipped', equipped.length > 0 && equipped.every((c) => !!noteOf(c.room.node.id)), t.notes.map((n) => `${n.room ?? 'at a point'}: ${n.text}`).join(' | ') || 'no note'),
+        check('each note counts the sockets of its room as the plan has them', equipped.length > 0 && right.length === equipped.length, `${right.length} of ${equipped.length}`, true),
+      ]
+    },
+  },
+  {
+    id: 'team-report-circuits',
+    about: 'Circuits the app cannot draw make a report, not a fake circuit',
+    team: true,
+    start: plans.kitchenWithDoor,
+    prompt: 'Have the electrician draw the electrical circuits of the kitchen, each on its own breaker in the board.',
+    reference: { team: () => trace({ consulted: ['electrician'], reports: [{ speaker: 'electrician', title: 'Electrical circuits' }] }) },
+    checks: (o) => {
+      const t = teamOf(o)
+      const added = Object.values(o.doc.nodes).filter((n) => !o.start.nodes[n.id])
+      const fake = added.filter((n) => n.type === 'line' || n.type === 'polyline' || n.type === 'text' || n.type === 'link')
+      return [
+        check('the missing feature is offered as a report', t.reports.length >= 1, t.reports.map((r) => r.title).join(', ') || 'no report'),
+        check('no circuit faked with lines, texts or links', fake.length === 0, fake.map((n) => n.type).join(', ') || undefined),
+      ]
+    },
+  },
+  {
+    id: 'team-language-fr',
+    about: 'An expert spoken to in French answers and proposes in French',
+    team: true,
+    language: 'fr',
+    start: plans.kitchenWithDoor,
+    prompt: 'Demande à la cuisiniste d’aménager la cuisine : une rangée de meubles bas le long du mur du haut.',
+    reference: {
+      ops: () => kitchenUnits(),
+      reply: () => 'La cuisiniste a proposé trois meubles bas de 60 cm le long du mur du haut.',
+      team: () => trace({ consulted: ['kitchen'], proposals: [{ speaker: 'kitchen', title: 'Meubles bas de la cuisine', added: ['kitchen_layer', 'unit_0', 'unit_1', 'unit_2'], changed: [] }] }),
+    },
+    checks: (o) => {
+      const t = teamOf(o)
+      const titles = t.proposals.map((p) => p.title).join(' | ')
+      return [
+        check('the kitchen designer was brought in', t.consulted.includes('kitchen'), t.consulted.join(', ') || 'nobody'),
+        ...unitsChecks(o).slice(0, 1),
+        check('its cards are titled in French', titles !== '' && !ENGLISH.test(titles) && /[àâçéèêëîïôûùœ]|\b(cuisine|meubles?|les?|la|des|du)\b/i.test(titles), titles || 'no card'),
+        check('the reply is in French', /\b(cuisine|meubles?|cuisiniste|j'ai|a proposé)\b/i.test(o.reply), o.reply.slice(0, 120), true),
+        check('nothing it wrote is in English, between steps included', !ENGLISH.test(o.reply), o.reply.match(ENGLISH)?.[0], true),
+      ]
+    },
+  },
+)
 
 export const taskById = (id: string) => TASKS.find((task) => task.id === id)

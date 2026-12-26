@@ -133,13 +133,15 @@ export function anthropicProvider(config: { apiKey: string; model: string }): Pr
           const calls = message.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use')
           // A refusal can cut a tool call off mid-input, and so can running out of output: the
           // step is dropped rather than run or remembered.
-          if (message.stop_reason === 'refusal') return { calls: [], stop: 'refused' }
-          if (message.stop_reason === 'max_tokens' && calls.length > 0) return { calls: [], stop: 'truncated' }
+          const used = message.usage
+          const usage = used ? { input: (used.input_tokens ?? 0) + (used.cache_read_input_tokens ?? 0) + (used.cache_creation_input_tokens ?? 0), output: used.output_tokens ?? 0, cacheRead: used.cache_read_input_tokens ?? 0, cacheWrite: used.cache_creation_input_tokens ?? 0 } : undefined
+          if (message.stop_reason === 'refusal') return { calls: [], stop: 'refused', usage }
+          if (message.stop_reason === 'max_tokens' && calls.length > 0) return { calls: [], stop: 'truncated', usage }
 
           // The reply is stored exactly as received; the API needs its reasoning blocks back unchanged.
           messages = [...next, { role: 'assistant', content: message.content }]
           unanswered = calls.map((call) => call.id)
-          return { calls: calls.map(({ id, name, input }) => ({ id, name, input })), stop: calls.length > 0 ? 'tools' : 'done' }
+          return { calls: calls.map(({ id, name, input }) => ({ id, name, input })), stop: calls.length > 0 ? 'tools' : 'done', usage }
         },
         snapshot: (): History => ({ messages: compact(messages), unanswered }),
       }

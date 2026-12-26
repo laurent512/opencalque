@@ -2,14 +2,20 @@ import { Modal } from './Modal'
 import { searchable } from './search'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { PAPER_SERIES, type PaperSeries } from '@opencalque/core'
-import { Bot, ChevronUp, GripVertical, Keyboard, PanelBottom, PencilRuler, Plus, Puzzle, Settings2, X, type LucideIcon } from 'lucide-react'
+import { Bot, ChevronRight, ChevronUp, GripVertical, Keyboard, PanelBottom, PencilRuler, Plus, Puzzle, Settings2, X, type LucideIcon } from 'lucide-react'
 import { allCommands, executeById, formatKey, isCustomised, keysOf, resetShortcut, useCommands, type Command } from './commands'
 import { ShortcutKeys } from './ShortcutKeys'
 import { resetLayout } from './dock'
-import { LANGUAGES, msg, t } from './i18n'
+import { language, LANGUAGES, msg, t } from './i18n'
 import { platform } from './platform'
-import { CLAUDE_MODELS, setAiPrefs, setPrefs, usePrefs } from './prefs'
-import { serviceModels, testConnection } from './ai/chat'
+import { BRIEF_LENGTH, setAiPrefs, setPrefs, usePrefs, type AiProvider } from './prefs'
+import { isConfigured, isOn, reachable, serviceModels, switchService, testConnection, THRIFTY_MODELS } from './ai/chat'
+import { nameOf, providerIcon, providersHere } from './panels/ModelPicker'
+import { APPLY_MODE, APPLY_MODES } from './ai/applyMode'
+import { ALSO_CHANGES, EXPERT_RULES, kindsOf, speakerOf, SPEAKERS, standardsOf, tradeBrief, type SpeakerId } from './ai/experts'
+import { SpeakerIconOf, useWho } from './panels/speakers'
+import { registry } from './extensions'
+import { ColorChoice } from './ColorChoice'
 import { REPOSITORY } from './release'
 import { Select } from './Select'
 import { useStore } from './store'
@@ -59,11 +65,15 @@ function Setting(props: { label: string; hint?: React.ReactNode; children: React
   )
 }
 
-function Toggle(props: { label: string; checked: boolean; onChange: (checked: boolean) => void; hint?: React.ReactNode }) {
+function Toggle(props: { label: string; checked: boolean; onChange: (checked: boolean) => void; hint?: React.ReactNode; nested?: boolean; beta?: boolean }) {
   return (
-    <div className="pref-item">
+    // A setting that means something only with the one over it on is set in under it.
+    <div className={props.nested ? 'pref-item pref-nested' : 'pref-item'}>
       <label className="pref-row">
-        <span>{props.label}</span>
+        <span>
+          {props.label}
+          {props.beta && <span className="pref-beta">{t('Beta')}</span>}
+        </span>
         <input type="checkbox" role="switch" className="pref-switch" checked={props.checked} onChange={(e) => props.onChange(e.target.checked)} />
       </label>
       <Hint hint={props.hint} />
@@ -110,107 +120,286 @@ function AiSettings() {
 
 function AssistantSettings() {
   const ai = usePrefs((p) => p.ai)
-  const custom = !CLAUDE_MODELS.some(([id]) => id === ai.anthropic.model)
   return (
     <>
-      <Setting label={t('Provider')} hint={t('When you use the assistant, your drawing is sent to the provider you chose. Imported pictures are left out unless the assistant asks to look at one.')}>
-        <Select
-          value={ai.provider}
-          onChange={(provider) => setAiPrefs({ provider: provider as typeof ai.provider })}
-          options={[
-            { value: 'anthropic', label: t('Claude, with an API key') },
-            // Starting a program is something only the desktop app can do.
-            { value: 'claude-cli', label: platform.claudeCli ? t('Claude, through the Claude Code CLI on this computer') : t('Claude Code CLI (desktop app only)'), disabled: !platform.claudeCli },
-            { value: 'ollama', label: t('Local model, through Ollama') },
-            { value: 'compatible', label: t('Other (OpenAI-compatible)') },
-            // Dev only, never seen by a user: not translated.
-            ...(import.meta.env.DEV ? [{ value: 'test', label: 'Test model (dev only)' }] : []),
-          ]}
-        />
+      <ServiceList />
+      <Setting label={t('Apply its changes')} hint={t(APPLY_MODE[ai.apply].does)}>
+        <Select value={ai.apply} onChange={(apply) => setAiPrefs({ apply: apply as typeof ai.apply })} options={APPLY_MODES.map((mode) => ({ value: mode, label: t(APPLY_MODE[mode].name) }))} />
       </Setting>
-
-      {ai.provider === 'anthropic' && (
-        <>
-          <TextSetting
-            label={t('API key')}
-            secret
-            placeholder="sk-ant-…"
-            value={ai.anthropic.apiKey}
-            onCommit={(apiKey) => setAiPrefs({ anthropic: { ...ai.anthropic, apiKey } })}
-            hint={
-              <>
-                <p className="hint">{t('Create a key at console.anthropic.com. Usage is billed to your Anthropic account.')}</p>
-                <KeyNote encrypted={t('The key is stored on this computer, encrypted by the system, and is sent only to Anthropic.')} plain={t('The key is stored on this computer, unencrypted, and is sent only to Anthropic.')} />
-              </>
-            }
-          />
-          <Setting label={t('Model')}>
-            <Select
-              value={custom ? '' : ai.anthropic.model}
-              onChange={(model) => model && setAiPrefs({ anthropic: { ...ai.anthropic, model } })}
-              options={[...CLAUDE_MODELS.map(([id, label]) => ({ value: id, label: t(label) })), ...(custom ? [{ value: '', label: ai.anthropic.model }] : [])]}
-            />
-          </Setting>
-        </>
+      <Toggle
+        label={t('Call on experts')}
+        beta
+        checked={ai.team}
+        onChange={(team) => setAiPrefs({ team })}
+        hint={t('The Assistant brings in a kitchen designer, an electrician… for what is of their trade, and you can write to one of them with @. Each works on the layer of its trade.')}
+      />
+      {ai.team && THRIFTY_MODELS[ai.provider] && (
+        <Toggle
+          nested
+          label={t('Economical coordinator')}
+          checked={ai.thrifty}
+          onChange={(thrifty) => setAiPrefs({ thrifty })}
+          hint={t('The Assistant brings the experts in and sums up with a smaller model, Claude Haiku; the experts keep the model you chose. Fewer tokens, but it may bring in the wrong expert more often.')}
+        />
       )}
+      {ai.team && <TeamSettings />}
+    </>
+  )
+}
 
-      {ai.provider === 'claude-cli' && (
+/**
+ * The services the Assistant may go through, each switched on or off, its own settings under it
+ * (the owner's choice: here services are switched on; the model is chosen in the composer's picker,
+ * among those of every service on).
+ */
+function ServiceList() {
+  // The service in use opens to its settings while it cannot answer (a first start, a key missing).
+  const [open, setOpen] = useState<AiProvider | null>(() => (isConfigured(usePrefs.getState().ai) ? null : usePrefs.getState().ai.provider))
+  return (
+    <div className="pref-item">
+      <div className="pref-field">
+        <span>{t('Services')}</span>
+      </div>
+      <p className="hint">{t('Switch on the services you want to use; choose among their models beside the message. When you use the assistant, your drawing is sent to the service in use. Imported pictures are left out unless the assistant asks to look at one.')}</p>
+      <div className="team-list">
+        {providersHere().map(({ id }) => (
+          <ServiceRow key={id} id={id} open={open === id} onToggle={() => setOpen(open === id ? null : id)} onSwitchedOn={() => setOpen(id)} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** One service: its icon, its name, what it needs or that it is in use, its switch; opened, its settings and a test. */
+function ServiceRow(props: { id: AiProvider; open: boolean; onToggle: () => void; onSwitchedOn: () => void }) {
+  const { id, open } = props
+  const ai = usePrefs((p) => p.ai)
+  const on = isOn(id, ai)
+  const ready = reachable(id, ai)
+  const Icon = providerIcon(id)
+  // Starting a program is something only the desktop app can do.
+  const unavailable = id === 'claude-cli' && !platform.claudeCli
+  const last = on && ai.on.length === 0
+  const state = unavailable ? t('Desktop app only') : !on ? '' : !ready ? t('Needs setting up') : id === ai.provider ? t('The one in use') : t('On')
+  return (
+    <div className={`team-row${open ? ' open' : ''}${on ? '' : ' off'}`}>
+      <div className="team-head">
+        <button type="button" className="team-name" aria-expanded={open} onClick={props.onToggle}>
+          <ChevronRight className="team-chevron" size={12} aria-hidden />
+          <Icon size={14} aria-hidden />
+          <span className="team-title">{nameOf(id)}</span>
+          {state && <span className={`team-does ${on && !ready ? 'needs' : 'faint'}`}>{state}</span>}
+        </button>
+        <input
+          type="checkbox"
+          role="switch"
+          className="pref-switch"
+          checked={on}
+          disabled={unavailable || last}
+          title={last ? t('The only service on: switch another one on first') : on ? t('Switch {service} off', { service: nameOf(id) }) : t('Switch {service} on', { service: nameOf(id) })}
+          aria-label={t('{service} on', { service: nameOf(id) })}
+          onChange={(e) => {
+            switchService(id, e.target.checked)
+            if (e.target.checked && !reachable(id, usePrefs.getState().ai)) props.onSwitchedOn()
+          }}
+        />
+      </div>
+      {open && (
+        <div className="team-detail">
+          <ServiceSettings id={id} />
+          {!unavailable && <ConnectionTest provider={id} />}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** What a service needs to be reached: Claude its key, a service its address (and key), Ollama the model to try; the CLI nothing. */
+function ServiceSettings({ id }: { id: AiProvider }) {
+  const ai = usePrefs((p) => p.ai)
+  if (id === 'anthropic')
+    return (
+      <TextSetting
+        label={t('API key')}
+        secret
+        placeholder="sk-ant-…"
+        value={ai.anthropic.apiKey}
+        onCommit={(apiKey) => setAiPrefs({ anthropic: { ...ai.anthropic, apiKey } })}
+        hint={
+          <>
+            <p className="hint">{t('Create a key at console.anthropic.com. Usage is billed to your Anthropic account.')}</p>
+            <KeyNote encrypted={t('The key is stored on this computer, encrypted by the system, and is sent only to Anthropic.')} plain={t('The key is stored on this computer, unencrypted, and is sent only to Anthropic.')} />
+          </>
+        }
+      />
+    )
+  if (id === 'claude-cli')
+    return (
+      <>
+        <p className="hint">{t('Uses the Claude Code command-line program installed on this computer, with the account it is signed in to, so no API key is needed here. It must be installed and signed in (run “claude” in a terminal once).')}</p>
+        <p className="hint">{t('It runs with its command and file tools switched off, in an empty folder. It cannot look at imported pictures.')}</p>
+      </>
+    )
+  if (id === 'ollama')
+    return (
+      <>
         <TextSetting
-          label={t('Model')}
-          placeholder={t('Leave empty to use the CLI’s default')}
-          value={ai.claudeCli.model}
-          onCommit={(model) => setAiPrefs({ claudeCli: { model } })}
+          label={t('Address')}
+          value={ai.ollama.baseUrl}
+          onCommit={(baseUrl) => setAiPrefs({ ollama: { ...ai.ollama, baseUrl } })}
           hint={
             <>
-              <p className="hint">{t('Uses the Claude Code command-line program installed on this computer, with the account it is signed in to, so no API key is needed here. It must be installed and signed in (run “claude” in a terminal once).')}</p>
-              <p className="hint">{t('It runs with its command and file tools switched off, in an empty folder. It cannot look at imported pictures.')}</p>
+              <p className="hint">{t('Runs entirely on this computer: nothing is sent over the internet. The model must support tool calling.')}</p>
+              {!platform.desktop && <p className="hint">{t('In a browser, Ollama must be told to accept requests from this page (its OLLAMA_ORIGINS setting). The desktop app does not need that.')}</p>}
             </>
           }
         />
-      )}
+        <ServiceModel service={{ ...ai.ollama, apiKey: '' }} placeholder={t('A model you have pulled, as listed by “ollama list”')} value={ai.ollama.model} onChange={(model) => setAiPrefs({ ollama: { ...ai.ollama, model } })} />
+      </>
+    )
+  if (id === 'compatible')
+    return (
+      <>
+        <TextSetting label={t('Address')} placeholder="https://api.openai.com/v1" value={ai.compatible.baseUrl} onCommit={(baseUrl) => setAiPrefs({ compatible: { ...ai.compatible, baseUrl } })} />
+        <TextSetting
+          label={t('API key')}
+          secret
+          value={ai.compatible.apiKey}
+          onCommit={(apiKey) => setAiPrefs({ compatible: { ...ai.compatible, apiKey } })}
+          hint={
+            <>
+              <p className="hint">{t('Works with any service that accepts the OpenAI chat-completions format and supports tool calling.')}</p>
+              <KeyNote encrypted={t('The key is stored on this computer, encrypted by the system, and is sent only to the address above.')} plain={t('The key is stored on this computer, unencrypted, and is sent only to the address above.')} />
+            </>
+          }
+        />
+        <ServiceModel service={ai.compatible} placeholder={t('The model name your service expects')} value={ai.compatible.model} onChange={(model) => setAiPrefs({ compatible: { ...ai.compatible, model } })} />
+      </>
+    )
+  return (
+    <p className="hint">
+      The dev server's pretend model (apps/web/devModel.ts): no key, no tokens. Pick “thinker” or “quick” in the Assistant panel. Words in a message change what it does: long, slow, tool, draw, error; with the experts, kitchen plays the team.
+    </p>
+  )
+}
 
-      {ai.provider === 'ollama' && (
-        <>
-          <ServiceModel service={{ ...ai.ollama, apiKey: '' }} placeholder={t('A model you have pulled, as listed by “ollama list”')} value={ai.ollama.model} onChange={(model) => setAiPrefs({ ollama: { ...ai.ollama, model } })} />
-          <TextSetting
-            label={t('Address')}
-            value={ai.ollama.baseUrl}
-            onCommit={(baseUrl) => setAiPrefs({ ollama: { ...ai.ollama, baseUrl } })}
-            hint={
-              <>
-                <p className="hint">{t('Runs entirely on this computer: nothing is sent over the internet. The model must support tool calling.')}</p>
-                {!platform.desktop && <p className="hint">{t('In a browser, Ollama must be told to accept requests from this page (its OLLAMA_ORIGINS setting). The desktop app does not need that.')}</p>}
-              </>
-            }
-          />
-        </>
+/**
+ * The team, as the person may see and set it: for each speaker its colour, whether it is in the
+ * team, and, opened, the instructions it is given of its trade (which the person may rewrite, in
+ * any language), what it may change and the standards it goes by where the drawing stands; then
+ * what every expert is told of how to work in the app (the owner's wish: to understand and to set
+ * what each trade is told).
+ */
+function TeamSettings() {
+  const colors = usePrefs((p) => p.ai.colors)
+  const [open, setOpen] = useState<SpeakerId | null>(null)
+  return (
+    <div className="pref-item">
+      <div className="pref-field">
+        <span>{t('The team')}</span>
+      </div>
+      <p className="hint">{t('Open one to read what it is told of its trade, and to change it. Its colour is its cursor’s and its cards’.')}</p>
+      <div className="team-list">
+        {SPEAKERS.map((s) => (
+          <TeamRow key={s.id} id={s.id} open={open === s.id} onToggle={() => setOpen(open === s.id ? null : s.id)} />
+        ))}
+      </div>
+      {Object.keys(colors).length > 0 && (
+        <button type="button" className="text-button" onClick={() => setAiPrefs({ colors: {} })}>
+          {t('Reset the colours')}
+        </button>
       )}
+      <details className="team-rules">
+        <summary>{t('What every expert is told of how to work in OpenCalque')}</summary>
+        <pre>{EXPERT_RULES}</pre>
+      </details>
+    </div>
+  )
+}
 
-      {ai.provider === 'compatible' && (
-        <>
-          <TextSetting label={t('Address')} placeholder="https://api.openai.com/v1" value={ai.compatible.baseUrl} onCommit={(baseUrl) => setAiPrefs({ compatible: { ...ai.compatible, baseUrl } })} />
-          <ServiceModel service={ai.compatible} placeholder={t('The model name your service expects')} value={ai.compatible.model} onChange={(model) => setAiPrefs({ compatible: { ...ai.compatible, model } })} />
-          <TextSetting
-            label={t('API key')}
-            secret
-            value={ai.compatible.apiKey}
-            onCommit={(apiKey) => setAiPrefs({ compatible: { ...ai.compatible, apiKey } })}
-            hint={
-              <>
-                <p className="hint">{t('Works with any service that accepts the OpenAI chat-completions format and supports tool calling.')}</p>
-                <KeyNote encrypted={t('The key is stored on this computer, encrypted by the system, and is sent only to the address above.')} plain={t('The key is stored on this computer, unencrypted, and is sent only to the address above.')} />
-              </>
-            }
-          />
-        </>
+/** One speaker of the team: its colour, its name, whether it is in the team; opened, what it is told and may do. */
+function TeamRow(props: { id: SpeakerId; open: boolean; onToggle: () => void }) {
+  const { id, open } = props
+  const color = usePrefs((p) => p.ai.colors[id])
+  const off = usePrefs((p) => p.ai.expertsOff.includes(id))
+  const own = usePrefs((p) => p.ai.briefs[id])
+  const doc = useStore((s) => s.doc)
+  const speaker = speakerOf(id)
+  const who = useWho(id)
+  const setColor = (value: unknown) => {
+    const next = { ...usePrefs.getState().ai.colors }
+    if (typeof value === 'string' && /^#[0-9a-f]{6}/i.test(value)) next[id] = value.slice(0, 7).toLowerCase()
+    else delete next[id]
+    setAiPrefs({ colors: next })
+  }
+  const setOn = (on: boolean) => {
+    const rest = usePrefs.getState().ai.expertsOff.filter((e) => e !== id)
+    setAiPrefs({ expertsOff: on ? rest : [...rest, id] })
+  }
+  const changes = id === 'assistant' ? [] : [...new Set(kindsOf(id, registry).map((kind) => t(registry.parametric.get(kind)?.label ?? kind)))]
+  const also = ALSO_CHANGES[id]
+  return (
+    <div className={`team-row${open ? ' open' : ''}${off ? ' off' : ''}`} style={who}>
+      <div className="team-head">
+        <ColorChoice stored={color} fallback={speaker.color} plain compact title={t('Colour of {expert}', { expert: t(speaker.name) })} commit={setColor} />
+        <button type="button" className="team-name" aria-expanded={open} onClick={props.onToggle}>
+          <ChevronRight className="team-chevron" size={12} aria-hidden />
+          <SpeakerIconOf id={id} size={14} />
+          <span className="team-title">{t(speaker.name)}</span>
+          <span className="team-does faint">{t(speaker.does)}</span>
+          {own && <span className="team-own">{t('Your instructions')}</span>}
+        </button>
+        {id !== 'assistant' && (
+          <input type="checkbox" role="switch" className="pref-switch" checked={!off} title={off ? t('Bring {expert} back into the team', { expert: t(speaker.name) }) : t('Leave {expert} out of the team', { expert: t(speaker.name) })} aria-label={t('{expert} in the team', { expert: t(speaker.name) })} onChange={(e) => setOn(e.target.checked)} />
+        )}
+      </div>
+      {open && (
+        <div className="team-detail">
+          <BriefField id={id} />
+          {(changes.length > 0 || also) && (
+            <div className="team-part">
+              <span className="team-label">{t('What it may change')}</span>
+              <p>{[also ? t(also) : null, ...changes].filter(Boolean).join(', ')}</p>
+            </div>
+          )}
+          {id !== 'assistant' && (
+            <div className="team-part">
+              <span className="team-label">{t('The rules it goes by, where this drawing stands')}</span>
+              <p className="team-english">{standardsOf(id, doc, language())}</p>
+            </div>
+          )}
+        </div>
       )}
-      {ai.provider === 'test' && (
-        <p className="hint">
-          The dev server's pretend model (apps/web/devModel.ts): no key, no tokens. Pick “thinker” or “quick” in the Assistant panel. Words in a message change what it does: long, slow, tool, error.
-        </p>
-      )}
-      <ConnectionTest />
-    </>
+    </div>
+  )
+}
+
+/** What a speaker is told of its trade: the person's own words, or the app's, which Reset brings back. Saved when the field is left. */
+function BriefField({ id }: { id: SpeakerId }) {
+  const own = usePrefs((p) => p.ai.briefs[id])
+  const shipped = tradeBrief(id)
+  const [text, setText] = useState(own ?? shipped)
+  useEffect(() => setText(own ?? shipped), [own, shipped])
+  const commit = (value: string) => {
+    const next = { ...usePrefs.getState().ai.briefs }
+    const kept = value.trim().slice(0, BRIEF_LENGTH)
+    if (kept === '' || kept === shipped.trim()) delete next[id]
+    else next[id] = kept
+    setAiPrefs({ briefs: next })
+  }
+  return (
+    <div className="team-part">
+      <span className="team-label">{id === 'assistant' ? t('How it brings the experts in') : t('What it knows of its trade')}</span>
+      <textarea className="team-brief" rows={7} spellCheck={false} value={text} maxLength={BRIEF_LENGTH} onChange={(e) => setText(e.target.value)} onBlur={() => commit(text)} />
+      <div className="team-brief-foot">
+        <span className="hint">{t('Sent to the model at the start of each conversation, in English as it ships; you may write it in your language.')}</span>
+        {own !== undefined && (
+          <button type="button" className="text-button" onClick={() => commit('')}>
+            {t('Reset')}
+          </button>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -249,7 +438,7 @@ function ServiceModel(props: { service: { baseUrl: string; apiKey: string }; val
  * Sends one short message to the chosen model and says whether it answered, so that settings can be
  * checked before the assistant is used. What it said is cleared when the settings change.
  */
-function ConnectionTest() {
+function ConnectionTest({ provider }: { provider: AiProvider }) {
   const ai = usePrefs((p) => p.ai)
   const [result, setResult] = useState<{ ok: boolean; message: string } | 'testing'>()
   const settings = JSON.stringify(ai)
@@ -258,7 +447,7 @@ function ConnectionTest() {
     setResult('testing')
     // Read as they are now: leaving a field to press the button has just saved it.
     const now = usePrefs.getState().ai
-    void testConnection(now).then((outcome) => JSON.stringify(usePrefs.getState().ai) === JSON.stringify(now) && setResult(outcome))
+    void testConnection({ ...now, provider }).then((outcome) => JSON.stringify(usePrefs.getState().ai) === JSON.stringify(now) && setResult(outcome))
   }
   return (
     <div className="pref-item">

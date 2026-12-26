@@ -21,6 +21,8 @@
     "e2e": "pnpm build:web && playwright test",
     "evals": "tsx packages/evals/src/cli.ts",
     "probe": "tsx scripts/probe.ts",
+    "trace": "tsx scripts/trace.ts",
+    "assistant:run": "tsx scripts/assistant-run.ts",
     "bench": "tsx packages/bench/src/cli.ts",
     "warehouse": "tsx packages/cli/src/build-warehouse.ts",
     "warehouse:gallery": "tsx packages/cli/src/warehouse-gallery.ts",

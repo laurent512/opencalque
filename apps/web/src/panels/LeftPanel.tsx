@@ -1,3 +1,6 @@
+import { useWork } from '../ai/work'
+import { speakerOf, type SpeakerId } from '../ai/experts'
+import { useWho } from './speakers'
 import { objectWords, searchable } from '../search'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowDownToLine, ArrowUpToLine, Camera, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Funnel, Eye, EyeOff, FilePlus, Image, MoveHorizontal, LayoutGrid, List, Lock, LockOpen, Pencil, Plus, Replace, ScanEye, Trash2, Copy } from 'lucide-react'
@@ -125,6 +128,7 @@ function PageRow({ id, count }: { id: string; count: number }) {
         <PageIcon doc={doc} node={page} />
         <EditableText value={labelOf(doc, page)} onChange={rename(id)} start={naming} onStart={() => renamed(id)} />
         {folded && <span className="page-levels faint">{tn(levels.length, '{n} level', '{n} levels')}</span>}
+        <WorkDot page={id} levels={levels.map((level) => level.id)} />
         <PageMenu id={id} count={count} levels={levels.length} />
       </div>
       {!folded &&
@@ -206,6 +210,21 @@ function LevelRow({ level }: { level: NodeOf<'level'> }) {
  * on top of the page shown (or the page of the level shown), which it names, so that levels are found
  * without the "···" menu of a page; the first makes the page a building.
  */
+/** A dot of the colour of who works, on the page the Assistant or one of its experts is working on (spec §8.1). */
+function WorkDot({ page, levels }: { page: string; levels: string[] }) {
+  const cursors = useWork((s) => s.cursors)
+  const show = usePrefs((p) => p.assistantWork)
+  if (!show) return null
+  // One dot for each speaker at work here: experts consulted together each have theirs.
+  const here = (Object.keys(cursors) as SpeakerId[]).filter((id) => cursors[id]?.active && (cursors[id]!.page === page || levels.includes(cursors[id]!.page)))
+  return here.map((id) => <SpeakerDot key={id} id={id} />)
+}
+
+function SpeakerDot({ id }: { id: SpeakerId }) {
+  const style = useWho(id)
+  return <span className="work-dot" style={style} title={t('{who} is working here', { who: t(speakerOf(id).name) })} />
+}
+
 export function Pages() {
   const doc = useSettledDoc()
   const shown = useStore((s) => s.page)

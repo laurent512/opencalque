@@ -87,6 +87,22 @@ export const flatOps = (): Op[] => [
 ]
 export const flat = () => drawing(flatOps(), 'Flat')
 
+/**
+ * The flat wired, everything on the layer it was drawn on: two sockets on the bottom wall of the
+ * living room, one on the top wall of each bedroom, a light in the living room, and a bench against
+ * its bottom wall: what an electrician's sheet shows, and what it does not.
+ */
+export const wiredFlatOps = (): Op[] => [
+  ...flatOps(),
+  object('socket_living_1', 'elec.socket', 2500, 7750, 180),
+  object('socket_living_2', 'elec.socket', 7500, 7750, 180),
+  object('socket_bedroom_1', 'elec.socket', 2600, 250),
+  object('socket_bedroom_2', 'elec.socket', 7400, 250),
+  object('light_living', 'elec.light', 5000, 5900),
+  object('bench', 'arch.banquette', 5000, 7750, 180),
+]
+export const wiredFlat = () => drawing(wiredFlatOps(), 'Flat')
+
 /** The flat drawn as a picture at its real size, as a scan to trace, and nothing else. */
 export function scannedFlat(): Document {
   const svg = toSVG(flat(), PAGE, registry)

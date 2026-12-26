@@ -47,8 +47,9 @@ import { CUT_TOOLS, MEASURE_TOOLS, ROOM_TOOLS, SHAPE_TOOLS, TEXT_TOOLS, TRANSFOR
  * What the floating toolbar holds, a preference (`toolbar`) set on the Toolbar page of Preferences,
  * by dragging, which `Toolbar` in Stage.tsx draws. From left to right: buttons and separators. A
  * button is one tool, or a list of tools, which shows the one of them used last and lists them all
- * from the arrow beside it, or one of the others (the door, the window, the object library, the
- * arrange list, undo with redo beside it), always alone. Toolbars can be saved under a name
+ * from the arrow beside it, or one of the others (the door, the window, the roof, the object library,
+ * the arrange list, undo with redo beside it). Those that place objects (`PLACERS`: the door, the
+ * window, the roof) share a button as tools do, never with tools; the rest are always alone. Toolbars can be saved under a name
  * (`savedToolbars`) and switched between.
  */
 
@@ -105,7 +106,7 @@ export const ICONS: Record<Exclude<Tool, 'calibrate' | 'place'>, [title: string,
 /** The tools that can have a button. */
 export type ButtonTool = keyof typeof ICONS
 
-/** What is not a tool: placing a door or a window, the object library, the arrange list, undo with redo beside it. Each is a button alone. */
+/** What is not a tool: placing a door, a window or a roof, the object library, the arrange list, undo with redo beside it. */
 export const OTHERS = {
   door: { title: msg('Door'), icon: DoorOpen },
   window: { title: msg('Window'), icon: Grid2x2 },
@@ -131,9 +132,8 @@ export const TOOLBAR_DEFAULT: ToolbarLayout = [
   [...SHAPE_TOOLS],
   ['wall', 'lintel', 'railing', 'column', 'slab', 'breakthrough', 'slot'],
   [...ROOM_TOOLS],
-  ['door'],
-  ['window'],
-  ['roof'],
+  // One button for what goes into walls and over them, Window and Roof under the arrow of Door (the owner's choice), to keep the toolbar short.
+  ['door', 'window', 'roof'],
   ['library'],
   SEPARATOR,
   [...CUT_TOOLS],
@@ -147,6 +147,13 @@ export const TOOLBAR_DEFAULT: ToolbarLayout = [
 
 export const isTool = (id: string): id is ButtonTool => Object.hasOwn(ICONS, id)
 const isOther = (id: string) => Object.hasOwn(OTHERS, id)
+/** The others that place objects: they can share a button with one another, as tools do with tools. */
+export const PLACERS: readonly string[] = ['door', 'window', 'roof']
+export const isPlacer = (id: string): boolean => PLACERS.includes(id)
+/** What can share a button: tools with tools, placers with placers; anything else is alone. */
+const sortOf = (id: string): 'tool' | 'placer' | null => (isTool(id) ? 'tool' : isPlacer(id) ? 'placer' : null)
+/** Whether a button's items are all of one sort that can share a button. */
+const listable = (ids: readonly string[]) => ids.length > 0 && sortOf(ids[0]) !== null && ids.every((id) => sortOf(id) === sortOf(ids[0]))
 
 /** What an item is called and pictured as; null for one this version does not know. */
 export function itemOf(id: string): { title: string; icon: LucideIcon } | null {
@@ -164,7 +171,8 @@ export const itemsIn = (layout: ToolbarLayout): Set<string> => new Set(layout.fl
 /**
  * A toolbar as a stored value makes it: what is not a toolbar of this version gives the one that
  * comes; what this version does not know is left out (a toolbar saved by a later one), each item
- * once, one of the others alone on its button (one in a list comes out of it, after it), empty
+ * once, tools on a button of their own, placers on one of theirs, any other of the others alone on its
+ * button (what does not belong in a list comes out of it, after it), empty
  * buttons gone. For the toolbar itself (`editing` false), no separator at an end or beside another;
  * while it is set up, separators stay where they are put, to be moved on.
  */
@@ -177,7 +185,8 @@ export function tidyToolbar(stored: unknown, editing = false): ToolbarLayout {
     const known = (entry as string[]).filter((id) => itemOf(id) !== null && !seen.has(id))
     known.forEach((id) => seen.add(id))
     const tools = known.filter(isTool)
-    return [...(tools.length > 0 ? [tools] : []), ...known.filter(isOther).map((id) => [id])]
+    const placers = known.filter(isPlacer)
+    return [...(tools.length > 0 ? [tools] : []), ...(placers.length > 0 ? [placers] : []), ...known.filter((id) => isOther(id) && !isPlacer(id)).map((id) => [id])]
   })
   if (editing) return layout
   return layout.filter((entry, i) => entry !== SEPARATOR || (i > 0 && layout[i - 1] !== SEPARATOR && layout.slice(i + 1).some((next) => next !== SEPARATOR)))
@@ -205,17 +214,19 @@ export type DragSource = { kind: 'entry'; at: number } | { kind: 'tool'; at: num
 
 /**
  * Where it is let go: before an entry (`at` the length of the toolbar for its end), onto a button to
- * join its list, before a tool of a list (`index` its length for the list's end), or out of the toolbar.
+ * join its list, before a tool of a list (`index` its length for the list's end; before the list itself
+ * for what cannot share it), or out of the toolbar.
  */
 export type DropTarget = { kind: 'before'; at: number } | { kind: 'join'; at: number } | { kind: 'list'; at: number; index: number } | { kind: 'remove' }
 
-/** Whether what is dragged can join the list of the button at `at`: tools only, onto tools only, and not onto itself. */
+/** Whether what is dragged can join the list of the button at `at`: tools onto tools, placers onto placers, and not onto itself. */
 export function canJoin(layout: ToolbarLayout, source: DragSource, at: number): boolean {
   const target = layout[at]
-  if (!target || target === SEPARATOR || !target.every(isTool)) return false
-  if (source.kind === 'entry') return source.at !== at && layout[source.at] !== SEPARATOR && (layout[source.at] as ToolbarButton).every(isTool)
-  if (source.kind === 'tool') return source.at !== at
-  return isTool(source.id)
+  if (!target || target === SEPARATOR || !listable(target)) return false
+  const sort = sortOf(target[0])
+  if (source.kind === 'entry') return source.at !== at && layout[source.at] !== SEPARATOR && listable(layout[source.at] as ToolbarButton) && sortOf((layout[source.at] as ToolbarButton)[0]) === sort
+  if (source.kind === 'tool') return source.at !== at && sortOf((layout[source.at] as ToolbarButton)[source.index]) === sort
+  return sortOf(source.id) === sort
 }
 
 /**
@@ -251,8 +262,9 @@ export function dropOn(layout: ToolbarLayout, source: DragSource, target: DropTa
   } else if (target.kind === 'list') {
     const list = aim!.entry as ToolbarButton
     const index = source.kind === 'tool' && source.at === target.at && source.index < target.index ? target.index - 1 : target.index
-    if (moving === SEPARATOR || !moving.every(isTool) || !list.every(isTool)) return layout
-    list.splice(index, 0, ...moving)
+    // What cannot share the list (a tool among placers, a separator) goes before the list, on a button of its own.
+    if (moving === SEPARATOR || !listable([...list, ...moving])) entries.splice(entries.indexOf(aim!), 0, { entry: moving })
+    else list.splice(index, 0, ...moving)
   }
   return entries.map(({ entry }) => entry).filter((entry) => entry === SEPARATOR || entry.length > 0)
 }

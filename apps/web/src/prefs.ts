@@ -7,6 +7,10 @@ import type { Surroundings } from './surroundings'
 import { readScrollPref, readWheelSpeed, type ScrollPref } from './canvas/wheel'
 import { TOOLBAR_DEFAULT, type SavedToolbar, type ToolbarLayout } from './toolbar'
 
+/** How much the Assistant may change without asking (`ai/applyMode.ts`): kept here, which loads without the core. */
+export type ApplyMode = 'now' | 'approve'
+export const APPLY_MODES: readonly ApplyMode[] = ['now', 'approve']
+
 /**
  * Settings that belong to the person using the app, not to a drawing. They are kept in the
  * browser's local storage (per browser profile, or per desktop install).
@@ -112,9 +116,13 @@ export interface Prefs {
   }
   /** Address of an extra warehouse catalog on the web, or '' for none. */
   catalogUrl: string
+  /** Whether the assistant's cursor shows on the drawing while it works, with what it drafts appearing as it reaches it (View menu). */
+  assistantWork: boolean
   ai: {
-    /** 'test' is the pretend model of the dev server (`apps/web/devModel.ts`), offered in dev only. */
-    provider: 'anthropic' | 'claude-cli' | 'ollama' | 'compatible' | 'test'
+    /** The service in use, whose model the composer's picker chose. 'test' is the pretend model of the dev server (`apps/web/devModel.ts`), offered in dev only. */
+    provider: AiProvider
+    /** The services switched on besides it (Preferences › AI), whose models the picker offers (the owner's choice: Preferences turn services on, the picker chooses). */
+    on: AiProvider[]
     /** Each provider keeps its own settings, so switching never sends one provider's key to another. */
     anthropic: { apiKey: string; model: string }
     /** The Claude Code CLI installed on this computer (desktop app only). An empty model means the CLI's default. */
@@ -131,8 +139,31 @@ export interface Prefs {
      * and compatible services; Anthropic uses its own effort (CLAUDE_FEATURES).
      */
     reasoningEffort: ReasoningEffort
+    /**
+     * When what the assistant and its experts change reaches the drawing (`ai/applyMode.ts`): at
+     * once ('now', the owner's choice for the default: each turn is undone from its foot), or once
+     * the person approves its proposal ('approve'). 'auto', approving the safe ones, was taken out:
+     * read from an older store, it gives the default.
+     */
+    apply: ApplyMode
+    /** Whether the Assistant brings in its experts (`ai/experts.ts`); without them it works alone, as before. */
+    team: boolean
+    /** The colour of each speaker the person changed, by its id: the pastels of `ai/experts.ts` otherwise. */
+    colors: Record<string, string>
+    /** What the person wrote in place of a speaker's instructions (`tradeBrief` in `ai/experts.ts`), by its id. */
+    briefs: Record<string, string>
+    /** The experts the person left out of the team: the Assistant does not bring them in, and they are not offered. */
+    expertsOff: string[]
+    /** "Economical coordinator": the Assistant routes and sums up with a smaller model of the same provider, the experts keeping the one chosen (Claude only). */
+    thrifty: boolean
   }
+  /** Whether the notes the experts leave on the plan stay shown after their cards are decided. */
+  expertNotes: boolean
 }
+
+/** The services the Assistant can go through. */
+export type AiProvider = 'anthropic' | 'claude-cli' | 'ollama' | 'compatible' | 'test'
+export const AI_PROVIDERS: AiProvider[] = ['anthropic', 'claude-cli', 'ollama', 'compatible', 'test']
 
 /** The thinking levels an OpenAI-compatible service can be asked for (`reasoning_effort`). 'default' sends nothing. */
 export type ReasoningEffort = 'default' | 'none' | 'low' | 'medium' | 'high'
@@ -203,18 +234,30 @@ const DEFAULTS: Prefs = {
   savedToolbars: [],
   extensions: { installed: {}, disabled: [] },
   catalogUrl: '',
+  assistantWork: true,
   ai: {
     provider: 'anthropic',
+    on: [],
     anthropic: { apiKey: '', model: 'claude-opus-5-5' },
     claudeCli: { model: '' },
     ollama: { model: '', baseUrl: 'http://localhost:11434/v1' },
     compatible: { apiKey: '', model: '', baseUrl: 'https://api.openai.com/v1' },
     test: { model: 'thinker' },
     reasoningEffort: 'default',
+    apply: 'now',
+    team: true,
+    colors: {},
+    briefs: {},
+    expertsOff: [],
+    thrifty: false,
   },
+  expertNotes: false,
 }
 
 const STORAGE_KEY = 'opencalque.prefs'
+
+/** Longest instructions the person may give a speaker, in characters. */
+export const BRIEF_LENGTH = 8000
 /** The providers whose settings hold a key, kept in the system's keychain where there is one (`keepKeysIn`). */
 const KEYED = ['anthropic', 'compatible'] as const
 
@@ -238,8 +281,18 @@ function load(): Prefs {
     for (const key of PROVIDERS) ai[key] = { ...DEFAULTS.ai[key], ...ai[key] }
     // The dev server's pretend model is not there in a build.
     if (ai.provider === 'test' && !import.meta.env.DEV) ai.provider = DEFAULTS.ai.provider
+    if (!AI_PROVIDERS.includes(ai.provider)) ai.provider = DEFAULTS.ai.provider
+    ai.on = Array.isArray(ai.on) ? [...new Set(ai.on.filter((id: unknown): id is AiProvider => AI_PROVIDERS.includes(id as AiProvider) && id !== ai.provider && (id !== 'test' || import.meta.env.DEV)))] : []
     // Sent to the service as it is: only a level it can be asked for.
     if (!REASONING_EFFORTS.includes(ai.reasoningEffort)) ai.reasoningEffort = DEFAULTS.ai.reasoningEffort
+    if (!APPLY_MODES.includes(ai.apply)) ai.apply = DEFAULTS.ai.apply
+    if (typeof ai.team !== 'boolean') ai.team = DEFAULTS.ai.team
+    if (typeof ai.thrifty !== 'boolean') ai.thrifty = DEFAULTS.ai.thrifty
+    // Colours as `#rrggbb`, nothing else: they are painted as they are.
+    ai.colors = Object.fromEntries(Object.entries(ai.colors && typeof ai.colors === 'object' ? ai.colors : {}).filter(([, c]) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)))
+    // Texts, capped: they are sent to the model at the start of each conversation.
+    ai.briefs = Object.fromEntries(Object.entries(ai.briefs && typeof ai.briefs === 'object' ? ai.briefs : {}).filter(([, b]) => typeof b === 'string' && b.trim() !== '').map(([id, b]) => [id, (b as string).slice(0, BRIEF_LENGTH)]))
+    ai.expertsOff = Array.isArray(ai.expertsOff) ? [...new Set(ai.expertsOff.filter((id: unknown): id is string => typeof id === 'string'))] : []
     return { ...DEFAULTS, ...stored, ai, extensions: { ...DEFAULTS.extensions, ...stored.extensions }, perspective: { ...DEFAULTS.perspective, ...stored.perspective }, scroll: readScrollPref(stored.scroll), wheelSpeed: readWheelSpeed(stored.wheelSpeed), snapsOff: readSnapsOff(stored.snapsOff) }
   } catch {
     return DEFAULTS
@@ -272,6 +325,13 @@ export function storedPrefs(prefs: Prefs): Record<string, unknown> {
   const ai: Record<string, unknown> = {
     ...(prefs.ai.provider === DEFAULTS.ai.provider ? {} : { provider: prefs.ai.provider }),
     ...(prefs.ai.reasoningEffort === DEFAULTS.ai.reasoningEffort ? {} : { reasoningEffort: prefs.ai.reasoningEffort }),
+    ...(prefs.ai.apply === DEFAULTS.ai.apply ? {} : { apply: prefs.ai.apply }),
+    ...(prefs.ai.team === DEFAULTS.ai.team ? {} : { team: prefs.ai.team }),
+    ...(Object.keys(prefs.ai.colors).length === 0 ? {} : { colors: prefs.ai.colors }),
+    ...(Object.keys(prefs.ai.briefs).length === 0 ? {} : { briefs: prefs.ai.briefs }),
+    ...(prefs.ai.expertsOff.length === 0 ? {} : { expertsOff: prefs.ai.expertsOff }),
+    ...(prefs.ai.on.length === 0 ? {} : { on: prefs.ai.on }),
+    ...(prefs.ai.thrifty === DEFAULTS.ai.thrifty ? {} : { thrifty: prefs.ai.thrifty }),
   }
   for (const key of PROVIDERS) {
     const own = differing(prefs.ai[key], DEFAULTS.ai[key])
