@@ -46,6 +46,7 @@ const desktop: Platform = {
   },
   setTheme: (dark, followsSystem) => ipcRenderer.send('app:theme', dark, followsSystem),
   setDialogLabels: (labels) => ipcRenderer.send('app:labels', labels),
+  setProxy: (address) => ipcRenderer.invoke('app:proxy', address).then((result: { ok: boolean }) => result.ok),
   open: (extensions) => ipcRenderer.invoke('file:open', extensions),
   openBytes: (extensions) => ipcRenderer.invoke('file:openBytes', extensions),
   save: (content, suggestedName, token) => ipcRenderer.invoke('file:save', content, suggestedName, token),

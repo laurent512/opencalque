@@ -55,6 +55,11 @@ export interface Platform {
   setTheme?(dark: boolean, followsSystem: boolean): void
   /** The words of the questions the desktop app asks itself: before closing with unsaved changes, before reaching a new service. */
   setDialogLabels(labels: DialogLabels): void
+  /**
+   * Desktop only: the proxy the app's network goes through, as typed in Preferences › AI (`''`
+   * follows the system). Resolves to false when the address is not understood.
+   */
+  setProxy?(address: string): Promise<boolean>
   open(extensions: string[]): Promise<OpenedFile | null>
   /** Like `open`, for files that are not text (pictures, PDFs). */
   openBytes(extensions: string[]): Promise<{ name: string; bytes: Uint8Array } | null>

@@ -5,6 +5,7 @@ import { appendFile, copyFile, mkdir, readdir, readFile, realpath, rename, stat,
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { agentCommand, startBridge, type Bridge } from './bridge'
 import { FIELD_EDITS, FIRST_MENUS, menuTemplate } from './menu'
+import { proxyConfig } from './proxy'
 import { withExtension } from './savePath'
 import { checkForUpdate, installOnClose, installUpdate, keptOpen, listen } from './updates'
 
@@ -616,6 +617,19 @@ app.whenReady().then(() => {
 
   ipcMain.on('app:labels', (_, given: Partial<typeof labels>) => {
     for (const key of Object.keys(labels) as (keyof typeof labels)[]) if (typeof given[key] === 'string') labels[key] = given[key]
+  })
+
+  // The proxy of the app's network, from Preferences › AI (`proxy.ts`): everything the app reaches
+  // goes through it, the assistant and the check for a new version alike. An address that is not
+  // understood leaves the network as it was and says so to the window.
+  ipcMain.handle('app:proxy', async (_event, address: string) => {
+    try {
+      await session.defaultSession.setProxy(proxyConfig(address))
+      await session.defaultSession.closeAllConnections()
+      return { ok: true }
+    } catch {
+      return { ok: false }
+    }
   })
 
   // Lets the assistant reach a model server on this computer without that server having to

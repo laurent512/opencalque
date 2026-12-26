@@ -156,6 +156,11 @@ export interface Prefs {
     expertsOff: string[]
     /** "Economical coordinator": the Assistant routes and sums up with a smaller model of the same provider, the experts keeping the one chosen (Claude only). */
     thrifty: boolean
+    /**
+     * Desktop only: the proxy the app's network goes through, as typed (`http://127.0.0.1:7890`,
+     * `socks5://127.0.0.1:1080`). Empty follows the proxy of the system.
+     */
+    proxy: string
   }
   /** Whether the notes the experts leave on the plan stay shown after their cards are decided. */
   expertNotes: boolean
@@ -250,6 +255,7 @@ const DEFAULTS: Prefs = {
     briefs: {},
     expertsOff: [],
     thrifty: false,
+    proxy: '',
   },
   expertNotes: false,
 }
@@ -332,6 +338,7 @@ export function storedPrefs(prefs: Prefs): Record<string, unknown> {
     ...(prefs.ai.expertsOff.length === 0 ? {} : { expertsOff: prefs.ai.expertsOff }),
     ...(prefs.ai.on.length === 0 ? {} : { on: prefs.ai.on }),
     ...(prefs.ai.thrifty === DEFAULTS.ai.thrifty ? {} : { thrifty: prefs.ai.thrifty }),
+    ...(prefs.ai.proxy === DEFAULTS.ai.proxy ? {} : { proxy: prefs.ai.proxy }),
   }
   for (const key of PROVIDERS) {
     const own = differing(prefs.ai[key], DEFAULTS.ai[key])

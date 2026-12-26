@@ -10,6 +10,7 @@ import { keepKeysIn, usePrefs } from './prefs'
 import { loadExtensions, registry, useExtensions } from './extensions'
 import { loadDocument } from './store'
 import { startTheme } from './theme'
+import { startProxy } from './proxy'
 import { startScrollbars } from './scrollbars'
 import { startAgentBridge } from './ai/bridge'
 import { startUpdates } from './updates'
@@ -23,6 +24,7 @@ noteUncaughtErrors()
 loadExtensions()
 setLanguage(usePrefs.getState().language, registry.translations)
 startTheme()
+startProxy()
 // Before the app, so that the thumbs hear a press before the menus do (`scrollbars.ts`).
 startScrollbars()
 startUpdates()

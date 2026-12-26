@@ -2,7 +2,7 @@ import { Modal } from './Modal'
 import { searchable } from './search'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { PAPER_SERIES, type PaperSeries } from '@opencalque/core'
-import { Bot, ChevronRight, ChevronUp, GripVertical, Keyboard, PanelBottom, PencilRuler, Plus, Puzzle, Settings2, X, type LucideIcon } from 'lucide-react'
+import { Bot, ChevronRight, ChevronUp, GripVertical, Keyboard, PanelBottom, PencilRuler, Plus, Puzzle, RefreshCw, Settings2, X, type LucideIcon } from 'lucide-react'
 import { allCommands, executeById, formatKey, isCustomised, keysOf, resetShortcut, useCommands, type Command } from './commands'
 import { ShortcutKeys } from './ShortcutKeys'
 import { resetLayout } from './dock'
@@ -18,6 +18,7 @@ import { registry } from './extensions'
 import { ColorChoice } from './ColorChoice'
 import { REPOSITORY } from './release'
 import { Select } from './Select'
+import { IconButton } from './ui'
 import { useStore } from './store'
 import { toast, useWindows } from './windows'
 import { FRACTIONS, UNITS } from './units'
@@ -123,6 +124,15 @@ function AssistantSettings() {
   return (
     <>
       <ServiceList />
+      {platform.setProxy && (
+        <TextSetting
+          label={t('Proxy')}
+          placeholder="http://127.0.0.1:7890"
+          value={ai.proxy}
+          onCommit={(proxy) => setAiPrefs({ proxy })}
+          hint={t('The proxy through which the app reaches the network (the assistant and updates): http:// or socks5://, as in http://127.0.0.1:7890. Leave empty to follow the proxy of the system.')}
+        />
+      )}
       <Setting label={t('Apply its changes')} hint={t(APPLY_MODE[ai.apply].does)}>
         <Select value={ai.apply} onChange={(apply) => setAiPrefs({ apply: apply as typeof ai.apply })} options={APPLY_MODES.map((mode) => ({ value: mode, label: t(APPLY_MODE[mode].name) }))} />
       </Setting>
@@ -409,27 +419,66 @@ function BriefField({ id }: { id: SpeakerId }) {
  */
 function ServiceModel(props: { service: { baseUrl: string; apiKey: string }; value: string; placeholder: string; onChange: (model: string) => void }) {
   const { baseUrl, apiKey } = props.service
-  const [models, setModels] = useState<string[] | null>(null)
+  const [models, setModels] = useState<string[] | null | 'loading'>(null)
+  // Tells whether the last fetch found nothing, so a service that cannot be reached says so.
+  const [failed, setFailed] = useState(false)
+  // The number of the last fetch asked for: an older answer (or a changed address) is left out.
+  const asked = useRef(0)
+  const fetchModels = () => {
+    const id = ++asked.current
+    setModels('loading')
+    setFailed(false)
+    void serviceModels({ baseUrl, apiKey }).then((list) => {
+      if (id !== asked.current) return
+      setModels(list)
+      setFailed(list === null)
+    })
+  }
   useEffect(() => {
-    let stale = false
-    setModels(null)
-    void serviceModels({ baseUrl, apiKey }).then((list) => !stale && setModels(list))
+    fetchModels()
     return () => {
-      stale = true
+      asked.current++
     }
+    // Fetched again when the address or the key changes: `fetchModels` reads the ones of that render.
   }, [baseUrl, apiKey])
-  if (!models) return <TextSetting label={t('Model')} placeholder={props.placeholder} value={props.value} onCommit={props.onChange} />
-  // One set before, or typed, that the service does not list is kept, and shown as it is.
-  const listed = props.value === '' || models.includes(props.value) ? models : [...models, props.value]
+  // Typed while the list is not known yet or could not be fetched: saved when the field is left.
+  const [text, setText] = useState(props.value)
+  useEffect(() => setText(props.value), [props.value])
+  const loading = models === 'loading'
+  const listed = models === null || loading ? null : props.value === '' || models.includes(props.value) ? models : [...models, props.value]
   return (
-    <Setting label={t('Model')} hint={t('The models the service at this address says it has.')}>
-      <Select
-        value={props.value}
-        placeholder={t('Choose a model')}
-        search={listed.length > 12 ? t('Find a model') : undefined}
-        options={listed.map((id) => ({ value: id, label: id }))}
-        onChange={props.onChange}
-      />
+    <Setting
+      label={t('Model')}
+      hint={
+        listed === null && !loading && failed
+          ? t('The service did not list its models. Type the model name, or try again.')
+          : loading
+            ? t('Fetching the models…')
+            : t('The models the service at this address says it has.')
+      }
+    >
+      <IconButton title={t('Fetch the list of models again')} onClick={fetchModels} disabled={loading}>
+        <RefreshCw size={14} />
+      </IconButton>
+      {listed === null ? (
+        <input
+          type="text"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={props.placeholder}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={() => text.trim() !== props.value && props.onChange(text.trim())}
+        />
+      ) : (
+        <Select
+          value={props.value}
+          placeholder={t('Choose a model')}
+          search={listed.length > 12 ? t('Find a model') : undefined}
+          options={listed.map((id) => ({ value: id, label: id }))}
+          onChange={props.onChange}
+        />
+      )}
     </Setting>
   )
 }
