@@ -68,6 +68,8 @@ export function Select(props: {
   title?: string
   disabled?: boolean
   'aria-label'?: string
+  /** The button's id, for a `<label htmlFor>` that names it. */
+  id?: string
   style?: CSSProperties
   /** A box at the top of the list to find an option by what is typed in it, this its hint: for a long list. */
   search?: string
@@ -188,6 +190,7 @@ export function Select(props: {
         type="button"
         className={`${SELECT_BUTTON}${props.className ? ` ${props.className}` : ''}`}
         style={props.style}
+        id={props.id}
         title={props.title}
         aria-label={props['aria-label']}
         role="combobox"

@@ -54,7 +54,8 @@ const openSetUp = () => useWindows.setState({ preferencesOpen: true, preferences
  * choice): a search over every provider's models along the top, the providers set up down the
  * left with a + to set up another (in Preferences), the models of the one shown, scrolling in a
  * height of their own, and under them, for those services, the effort as a slider of its levels with an Auto button.
- * Each applies at once; the card stays open until a click elsewhere or Escape.
+ * Each applies at once. Choosing a model closes the card; the effort leaves it open, to be tried
+ * level by level, until a click elsewhere or Escape.
  */
 export function ModelCard(props: { ai: Prefs['ai']; model: string; models: ModelChoice[]; busy: boolean }) {
   const { ai, model, models, busy } = props
@@ -181,7 +182,10 @@ export function ModelCard(props: { ai: Prefs['ai']; model: string; models: Model
                             role="option"
                             aria-selected={chosen}
                             className={chosen ? 'active' : undefined}
-                            onClick={() => !chosen && chooseModel(group.id, id)}
+                            onClick={() => {
+                              if (!chosen) chooseModel(group.id, id)
+                              close()
+                            }}
                           >
                             <span className="assistant-model-name">{name || t('Model')}</span>
                             {chosen && <Check size={14} aria-hidden />}

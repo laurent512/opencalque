@@ -34,14 +34,14 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Preferences › AI switches on the services you want (Claude, the Claude CLI, Ollama, another service), each with its settings; the model is chosen beside the message among those of every service on.
 - Window and Roof are under the arrow of the Door button in the toolbar, which shows the one used last: one button instead of three.
 - The name OpenCalque at the top left of the window is set a little less bold.
-- Preferences → AI: a button beside the model list fetches the list of models from the service again, and says when the service did not list them.
-- Desktop app: Preferences → AI has a Proxy field (HTTP or SOCKS5, `http://127.0.0.1:7890` by default shown) through which the app reaches the network: the assistant and the check for a new version. Left empty, it follows the proxy of the system; local addresses never go through it.
+- Preferences › AI: a button beside the model list of Ollama or another service fetches its models again, and says when the service did not list them.
+- Desktop app: Preferences › AI has a Proxy field (HTTP or SOCKS5) through which the app reaches the network, the assistant and the check for a new version alike. Left empty, it follows the system's proxy; local addresses never go through it.
 
 ### Fixed
 - Two walls of different thickness meeting nearly in line now step from one thickness to the other at the joint, whichever way they turn, instead of sometimes being drawn as a long taper.
 - Stopping the Assistant while it thinks with the Claude CLI stops it at once; on Windows the CLI went on until it had finished.
-- In the Assistant, picking a model in the model card closes the card.
-- Preferences → AI: the model list shows what was typed while it could not be fetched from the service, and reports that the list could not be fetched.
+- In the Assistant, choosing a model in the model picker closes it.
+- Preferences › AI: while the models of a service cannot be fetched, the model is typed in a field, which says the service did not list them.
 
 ## 2.30.0 — 2026-12-23
 

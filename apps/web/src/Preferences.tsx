@@ -1,6 +1,6 @@
 import { Modal } from './Modal'
 import { searchable } from './search'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { PAPER_SERIES, type PaperSeries } from '@opencalque/core'
 import { Bot, ChevronRight, ChevronUp, GripVertical, Keyboard, PanelBottom, PencilRuler, Plus, Puzzle, RefreshCw, Settings2, X, type LucideIcon } from 'lucide-react'
 import { allCommands, executeById, formatKey, isCustomised, keysOf, resetShortcut, useCommands, type Command } from './commands'
@@ -54,10 +54,11 @@ function Section(props: { title: string; children: React.ReactNode }) {
 }
 
 /** One setting: its name on the left, what sets it on the right, what it does under both. */
-function Setting(props: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
+/** `control`, when given, is the id of the field the label names, where it is not the first control inside it. */
+function Setting(props: { label: string; hint?: React.ReactNode; control?: string; children: React.ReactNode }) {
   return (
     <div className="pref-item">
-      <label className="pref-field">
+      <label className="pref-field" htmlFor={props.control}>
         <span>{props.label}</span>
         {props.children}
       </label>
@@ -445,10 +446,13 @@ function ServiceModel(props: { service: { baseUrl: string; apiKey: string }; val
   const [text, setText] = useState(props.value)
   useEffect(() => setText(props.value), [props.value])
   const loading = models === 'loading'
+  // The label names the field, not the refresh button before it: a click on "Model" does not fetch again.
+  const field = useId()
   const listed = models === null || loading ? null : props.value === '' || models.includes(props.value) ? models : [...models, props.value]
   return (
     <Setting
       label={t('Model')}
+      control={field}
       hint={
         listed === null && !loading && failed
           ? t('The service did not list its models. Type the model name, or try again.')
@@ -462,6 +466,7 @@ function ServiceModel(props: { service: { baseUrl: string; apiKey: string }; val
       </IconButton>
       {listed === null ? (
         <input
+          id={field}
           type="text"
           autoComplete="off"
           spellCheck={false}
@@ -472,6 +477,7 @@ function ServiceModel(props: { service: { baseUrl: string; apiKey: string }; val
         />
       ) : (
         <Select
+          id={field}
           value={props.value}
           placeholder={t('Choose a model')}
           search={listed.length > 12 ? t('Find a model') : undefined}
