@@ -483,6 +483,23 @@ describe('wall corners', () => {
     }
   })
 
+  it('step from one thickness to the other where walls of two thicknesses meet nearly in line, whichever way they turn', () => {
+    // Their faces cross far off, ahead along one wall and behind along the other: a taper metres long, one way only (#142).
+    for (const turn of [1, -1, 5, -5, 10, -10]) {
+      const r = (turn * Math.PI) / 180
+      const doc = applyOps(createDocument(), [wall('one', -4000, 0, 0, 0), wall('two', 0, 0, 4000 * Math.cos(r), 4000 * Math.sin(r), { thickness: 300 })])
+      const one = reach(doc, 'one')
+      expect(one.maxX, `${turn}°`).toBeLessThan(30)
+    }
+    // The same corner asked for as a sharp point keeps it, mirrored or not.
+    for (const turn of [10, -10]) {
+      const r = (turn * Math.PI) / 180
+      const doc = applyOps(createDocument(), [wall('one', -4000, 0, 0, 0, { joins: { b: 'miter' } }), wall('two', 0, 0, 4000 * Math.cos(r), 4000 * Math.sin(r), { thickness: 300 })])
+      const one = reach(doc, 'one')
+      expect(one.maxX, `${turn}°`).toBeCloseTo((150 - 100 * Math.cos(Math.PI / 18)) / Math.sin(Math.PI / 18), 0)
+    }
+  })
+
   it('do not change the rooms: those are found from the centerlines', () => {
     const room = (doc: Document) => roomAt(applyOps(doc, [wall('w3', 4000, 3000, 0, 3000), wall('w4', 0, 3000, 0, 0)]), 'page_1', { x: 2000, y: 1500 })!.area
     expect(room(joined('round'))).toBe(room(ell))

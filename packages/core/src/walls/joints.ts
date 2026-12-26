@@ -171,8 +171,10 @@ function meet(p: Vec2, a: Ray, b: Ray, style: 'auto' | 'miter' | 'round' | 'beve
   // Left to itself, cut off when the point would stick out too far. A sharp point asked for by name
   // is drawn whatever its length, short of what no drawing could hold.
   // Measured against the faces that meet there, which for a wall drawn by a face may be its whole thickness from the joint.
+  // Behind either wall, not only `a`: walls of two thicknesses nearly in line have faces crossing far
+  // off, ahead along one and behind along the other, and a mirrored corner swaps which (#142).
   const tip = dist(c, p) / Math.max(a.plus, b.minus, 1e-9)
-  if (s < 0 && ((style === 'auto' && tip > MITER_LIMIT) || tip > FORCED_MITER_LIMIT)) {
+  if ((s < 0 || u < 0) && ((style === 'auto' && tip > MITER_LIMIT) || tip > FORCED_MITER_LIMIT)) {
     const m = mid(qa, qb)
     return { a: [qa, m], b: [qb, m] }
   }
