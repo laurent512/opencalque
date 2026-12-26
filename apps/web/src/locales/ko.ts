@@ -1399,6 +1399,7 @@ export const ko: Record<string, string> = {
   "Divided into": "분할 수",
   "Finer lines every {length}. Drawing, moving and snapping go by them; zoomed out, only the main lines show.": "보조선은 {length}마다. 그리기, 이동, 스냅은 보조선을 따릅니다. 축소하면 주선만 보입니다.",
   "Drawing, moving and snapping go by the main lines.": "그리기, 이동, 스냅은 주선을 따릅니다.",
+  "Type *2 in any length for two main lines ({length}).": "길이 칸에 *2를 입력하면 주선 두 칸({length})이 됩니다.",
   "The lines get finer as you zoom in, every tenth one darker.": "확대할수록 선이 촘촘해지고, 열 번째 선마다 진하게 표시됩니다.",
   "Shaded": "음영",
   "The picture could not be made.": "이미지를 만들 수 없습니다.",

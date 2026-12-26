@@ -1399,6 +1399,7 @@ export const zh: Record<string, string> = {
   "Divided into": "细分为",
   "Finer lines every {length}. Drawing, moving and snapping go by them; zoomed out, only the main lines show.": "细线每 {length} 一条。绘制、移动和捕捉都按细线进行；缩小时只显示主线。",
   "Drawing, moving and snapping go by the main lines.": "绘制、移动和捕捉都按主线进行。",
+  "Type *2 in any length for two main lines ({length}).": "在任意长度中输入 *2 即为两格主线（{length}）。",
   "The lines get finer as you zoom in, every tenth one darker.": "放大时线条变密，每第十条颜色较深。",
   "Shaded": "着色",
   "The picture could not be made.": "无法生成图片。",

@@ -1399,6 +1399,7 @@ export const tr: Record<string, string> = {
   "Divided into": "Bölme sayısı",
   "Finer lines every {length}. Drawing, moving and snapping go by them; zoomed out, only the main lines show.": "İnce çizgiler {length} arayla. Çizim, taşıma ve yakalama bunlara göre yapılır; uzaklaştırınca yalnızca ana çizgiler görünür.",
   "Drawing, moving and snapping go by the main lines.": "Çizim, taşıma ve yakalama ana çizgilere göre yapılır.",
+  "Type *2 in any length for two main lines ({length}).": "Herhangi bir uzunluğa *2 yazın: iki ana çizgi ({length}).",
   "The lines get finer as you zoom in, every tenth one darker.": "Yakınlaştırdıkça çizgiler sıklaşır, her onuncusu daha koyu.",
   "Shaded": "Gölgeli",
   "The picture could not be made.": "Resim oluşturulamadı.",

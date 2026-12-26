@@ -700,8 +700,9 @@ export function CanvasView() {
         c.space = true
         if (!e.repeat) c.spaceTap = { at: performance.now(), used: false }
         e.preventDefault()
-      } else if (/^[0-9]$/.test(e.key) && !e.shiftKey && document.querySelector('.quickbar .quick-size')) {
-        // Typing a number while drawing goes to the first size field; the digit lands in it.
+      } else if (((/^[0-9]$/.test(e.key) && !e.shiftKey) || (e.key === '*' && !commandFor(e))) && document.querySelector('.quickbar .quick-size')) {
+        // Typing a number while drawing goes to the first size field; the digit lands in it. So does
+        // a star, which starts a number of the grid's main lines ("*2", `parseLength`).
         document.querySelector<HTMLInputElement>('.quickbar .quick-size input')?.focus()
       } else if ((e.key === 'Escape' || e.key === 'Enter') && c.gesture.kind === 'poly') {
         // A polyline is finished, not thrown away, by Esc or Enter.

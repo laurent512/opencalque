@@ -5,7 +5,7 @@ import { t } from './i18n'
 import { usePrefs } from './prefs'
 import type { StoredFile } from './platform'
 import type { Tool } from './tools'
-import { readNumbers } from './units'
+import { readModuleFrom, readNumbers } from './units'
 import { LOOK, planFor, showable } from './plans'
 import type { Category } from './categories'
 import type { View } from './view'
@@ -379,6 +379,8 @@ const SETTINGS: ToolSettings = {
 }
 
 export const useStore = create<State>(() => ({ ...session(createDocument(), null), ...IDLE, ...SETTINGS, viewport: { width: 0, height: 0 } }))
+// "*2" typed in a length is two main lines of the open drawing's grid (`parseLength`).
+readModuleFrom(() => useStore.getState().doc.settings?.grid?.spacing)
 
 /**
  * The drawing as it stands outside the preview under way (a drag, a text being typed): `base` while

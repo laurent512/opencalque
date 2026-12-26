@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { usePrefs } from './prefs'
-import { formatAngle, formatLength, formatNumber, parseLength } from './units'
+import { formatAngle, formatLength, formatNumber, parseLength, readModuleFrom } from './units'
 
 const use = (unit: 'mm' | 'cm' | 'm' | 'in' | 'ft') => usePrefs.setState({ unit, language: 'en' })
 
@@ -55,5 +55,16 @@ describe('units', () => {
       use(unit)
       expect(parseLength(formatNumber(2540))).toBeCloseTo(2540, 0)
     }
+  })
+
+  it('reads a star and a number as that many main lines of the grid, and nothing without a grid', () => {
+    readModuleFrom(() => 910)
+    use('m')
+    expect(parseLength('*2')).toBe(1820)
+    expect(parseLength(' * 3 ')).toBe(2730)
+    expect(parseLength('*1,5')).toBe(1365)
+    for (const text of ['*', '*-2', '2*', '*2 m', '**2']) expect(parseLength(text)).toBeNull()
+    readModuleFrom(() => undefined)
+    expect(parseLength('*2')).toBeNull()
   })
 })

@@ -1399,6 +1399,7 @@ export const ja: Record<string, string> = {
   "Divided into": "分割数",
   "Finer lines every {length}. Drawing, moving and snapping go by them; zoomed out, only the main lines show.": "補助線は {length} ごと。作図・移動・スナップは補助線に従います。縮小すると主線だけが表示されます。",
   "Drawing, moving and snapping go by the main lines.": "作図・移動・スナップは主線に従います。",
+  "Type *2 in any length for two main lines ({length}).": "長さの欄に *2 と入力すると主線 2 本分（{length}）になります。",
   "The lines get finer as you zoom in, every tenth one darker.": "拡大するほど線が細かくなり、10 本ごとに濃く表示されます。",
   "Shaded": "陰影",
   "The picture could not be made.": "画像を作成できませんでした。",

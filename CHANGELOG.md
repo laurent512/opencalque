@@ -6,6 +6,9 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ## Unreleased
 
+### New
+- A star and a number typed in a length is that many main lines of the drawing's grid: with a grid of 910 mm, `*2` is 1820 mm (Drawing settings › Grid › Always the same).
+
 ### Fixed
 - Two walls of different thickness meeting nearly in line now step from one thickness to the other at the joint, whichever way they turn, instead of sometimes being drawn as a long taper.
 

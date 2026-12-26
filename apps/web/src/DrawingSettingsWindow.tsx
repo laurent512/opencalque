@@ -102,6 +102,7 @@ function GridSettings({ grid }: { grid: GridSetting | undefined }) {
             ? t('Drawing, moving and snapping go by the main lines.')
             : t('The lines get finer as you zoom in, every tenth one darker.')}
       </p>
+      {grid && <p className="hint">{t('Type *2 in any length for two main lines ({length}).', { length: formatLength(grid.spacing * 2) })}</p>}
     </section>
   )
 }

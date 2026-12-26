@@ -1399,6 +1399,7 @@ export const es: Record<string, string> = {
   "Divided into": "Dividida en",
   "Finer lines every {length}. Drawing, moving and snapping go by them; zoomed out, only the main lines show.": "Líneas finas cada {length}. El dibujo, los movimientos y el ajuste las siguen; al alejar el zoom, solo se ven las líneas principales.",
   "Drawing, moving and snapping go by the main lines.": "El dibujo, los movimientos y el ajuste siguen las líneas principales.",
+  "Type *2 in any length for two main lines ({length}).": "Escriba *2 en cualquier longitud para dos líneas principales ({length}).",
   "The lines get finer as you zoom in, every tenth one darker.": "Las líneas se hacen más finas al acercar el zoom, una de cada diez más oscura.",
   "Shaded": "Sombreado",
   "The picture could not be made.": "No se pudo crear la imagen.",

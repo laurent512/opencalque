@@ -82,14 +82,32 @@ export function parseNumber(text: string): number {
   return trimmed === '' ? NaN : Number(trimmed)
 }
 
+/**
+ * The open drawing's module, what "*2" is two of: the spacing of its grid's main lines, when the
+ * drawing has a grid of its own; nothing when its grid changes with the zoom. The store says which
+ * drawing is open (`readModuleFrom`), so that this module needs no import of it.
+ */
+let gridModule: () => number | undefined = () => undefined
+export const readModuleFrom = (module: () => number | undefined) => {
+  gridModule = module
+}
+
 const SUFFIX: Record<string, Unit> = { mm: 'mm', cm: 'cm', m: 'm', in: 'in', '"': 'in', ft: 'ft', "'": 'ft' }
 
 /**
  * A length typed by the user, in millimetres, or null when it is not one. A bare number is in the
  * current unit; a unit can be written after it to override that ("350 cm", "3.5m", "12 ft"), and
- * feet and inches are read however they are written (7'6", 7' 6 1/2").
+ * feet and inches are read however they are written (7'6", 7' 6 1/2"). A star before a number is
+ * that many main lines of the drawing's grid ("*2" with a grid of 910 mm is 1820 mm), and no length
+ * when the grid changes with the zoom.
  */
 export function parseLength(text: string): number | null {
+  const multiple = /^\s*\*\s*(\d+(?:[.,]\d*)?|[.,]\d+)\s*$/.exec(text)
+  if (multiple) {
+    const module = gridModule()
+    const value = Number(multiple[1].replace(',', '.')) * (module ?? NaN)
+    return module !== undefined && module > 0 && Number.isFinite(value) ? value : null
+  }
   // Feet and inches in any of the ways they are written, whatever the unit in use; when that unit
   // is feet and inches, "7 6" and "7-6" too. A bare number falls through, and is in the unit in use.
   const imperial = parseFeetInches(text, unit() === 'ft-in')
