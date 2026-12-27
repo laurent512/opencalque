@@ -53,8 +53,10 @@ export interface ChatSession {
   send(input: TurnInput, out: TurnStream, signal: AbortSignal): Promise<TurnOutput>
   /**
    * The conversation so far, as plain JSON in the provider's own format, to keep and hand back to
-   * `createSession` later. It is made small enough to store: pictures and old copies of the drawing
-   * are left out.
+   * `createSession` later. It is made small enough to store: old copies of the drawing are left
+   * out, and so is the data of pictures: one the person attached is named by its key
+   * (`pictureRef`), kept apart by the app (`kept.ts`) and put back by `createSession`'s `pictures`;
+   * one a tool returned, a view of the drawing as it was then, becomes a note (`PICTURE_GONE`).
    */
   snapshot(): unknown
 }
@@ -63,7 +65,7 @@ export interface Provider {
   /** Whether pictures attached to a message reach the model. */
   pictures: boolean
   /** `history` is a snapshot taken from a session of this same provider, to carry a conversation on. */
-  createSession(setup: { system: string; tools: ToolSpec[]; history?: unknown }): ChatSession
+  createSession(setup: { system: string; tools: ToolSpec[]; history?: unknown; pictures?: PictureLookup }): ChatSession
   /** A message for the user explaining a failed request, or '' when they cancelled it. */
   describeError(error: unknown): string
 }
@@ -83,3 +85,38 @@ export function shorten(text: string): string {
 }
 
 export const PICTURE_GONE = '(A picture was here; it is no longer available.)'
+
+/** Finds a picture a stored conversation names by its key; undefined when it is no longer kept. */
+export type PictureLookup = (key: string) => Picture | undefined
+
+/** What a stored conversation holds in place of a picture's data: this, then its key. */
+const REF = 'opencalque-picture:'
+const REFERENCE = /opencalque-picture:([a-z0-9]+)/g
+
+/** A short fingerprint of a picture's data, the same each time: the key it is kept under. */
+export function pictureKey(picture: Picture): string {
+  const { data } = picture
+  // cyrb53: two 32-bit hashes, fast over a megabyte of text.
+  let h1 = 0xdeadbeef
+  let h2 = 0x41c6ce57
+  for (let i = 0; i < data.length; i++) {
+    const c = data.charCodeAt(i)
+    h1 = Math.imul(h1 ^ c, 2654435761)
+    h2 = Math.imul(h2 ^ c, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return `${(h2 >>> 0).toString(36)}${(h1 >>> 0).toString(36)}${data.length.toString(36)}`
+}
+
+/** What a stored conversation holds in place of a picture's data. */
+export const pictureRef = (picture: Picture) => `${REF}${pictureKey(picture)}`
+
+/** The key a stored picture's data names, or null when it is the data itself. */
+export const refKey = (data: string): string | null => (data.startsWith(REF) ? data.slice(REF.length) : null)
+
+/** The keys of the pictures a stored conversation names, wherever they are in it. */
+export function pictureKeys(history: unknown): string[] {
+  if (history === undefined) return []
+  return [...new Set([...JSON.stringify(history).matchAll(REFERENCE)].map((m) => m[1]))]
+}

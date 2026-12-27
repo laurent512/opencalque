@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { compatibleProvider, type Http } from './compatible'
-import { PICTURE_GONE, shorten } from './types'
+import { compact, restore } from './anthropic'
+import { PICTURE_GONE, pictureKey, pictureKeys, shorten } from './types'
 
 /** A service that answers every request with the same words and records what it was sent. */
 function fakeService() {
@@ -23,15 +24,47 @@ describe('conversation history', () => {
     expect(shorten('y'.repeat(10_000)).length).toBeLessThan(4100)
   })
 
-  it('sends attached pictures to the model but does not keep them', async () => {
+  it('stores attached pictures by their key, and a session made again is given them back (#139)', async () => {
+    const picture = { mime: 'image/jpeg', data: 'QUJD' }
     const { http, bodies } = fakeService()
     const session = compatibleProvider(config, http).createSession({ system: 'S', tools: [] })
-    await session.send({ text: 'what is this', images: [{ mime: 'image/jpeg', data: 'QUJD' }] }, { text: () => {} }, signal)
+    await session.send({ text: 'what is this', images: [picture] }, { text: () => {} }, signal)
     expect(JSON.stringify(bodies[0].messages)).toContain('data:image/jpeg;base64,QUJD')
-    const kept = JSON.stringify(session.snapshot())
-    expect(kept).not.toContain('QUJD')
-    expect(kept).toContain(PICTURE_GONE)
-    expect(kept).toContain('what is this')
+    const kept = JSON.parse(JSON.stringify(session.snapshot()))
+    expect(JSON.stringify(kept)).not.toContain('QUJD')
+    expect(JSON.stringify(kept)).toContain('what is this')
+    expect(pictureKeys(kept)).toEqual([pictureKey(picture)])
+
+    // Another model, another effort, the app started again: the picture is sent again where it was.
+    const again = fakeService()
+    const resumed = compatibleProvider({ ...config, model: 'beta' }, again.http).createSession({ system: 'S', tools: [], history: kept, pictures: (key) => (key === pictureKey(picture) ? picture : undefined) })
+    await resumed.send({ text: 'and the top left room?' }, { text: () => {} }, signal)
+    expect(again.bodies[0].messages[1].content).toEqual([{ type: 'text', text: 'what is this' }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,QUJD' } }])
+    // Snapshotted again, it is still named, not lost.
+    expect(pictureKeys(resumed.snapshot())).toEqual([pictureKey(picture)])
+
+    // A picture no longer kept becomes a note.
+    const lost = fakeService()
+    await compatibleProvider(config, lost.http).createSession({ system: 'S', tools: [], history: kept, pictures: () => undefined }).send({ text: 'hi' }, { text: () => {} }, signal)
+    expect(JSON.stringify(lost.bodies[0].messages)).toContain(PICTURE_GONE)
+  })
+
+  it('stores Claude conversations the same way, a tool result picture left out', () => {
+    const picture = { mime: 'image/png', data: 'WFla' }
+    const messages = [
+      { role: 'user' as const, content: [{ type: 'image' as const, source: { type: 'base64' as const, media_type: 'image/png' as const, data: 'WFla' } }, { type: 'text' as const, text: 'trace this' }] },
+      { role: 'assistant' as const, content: [{ type: 'tool_use' as const, id: 't1', name: 'view_image', input: {} }] },
+      { role: 'user' as const, content: [{ type: 'tool_result' as const, tool_use_id: 't1', content: [{ type: 'text' as const, text: 'the plan' }, { type: 'image' as const, source: { type: 'base64' as const, media_type: 'image/png' as const, data: 'VVZX' } }] }] },
+    ]
+    const kept = JSON.parse(JSON.stringify(compact(messages)))
+    const text = JSON.stringify(kept)
+    expect(text).not.toContain('WFla')
+    expect(text).not.toContain('VVZX')
+    expect(pictureKeys(kept)).toEqual([pictureKey(picture)])
+    const back = restore(kept, (key) => (key === pictureKey(picture) ? picture : undefined))
+    expect(back[0].content).toEqual(messages[0].content)
+    expect(JSON.stringify(back[2])).toContain(PICTURE_GONE)
+    expect(JSON.stringify(restore(kept, () => undefined)[0])).toContain(PICTURE_GONE)
   })
 
   it('carries a conversation on from a snapshot, with another model too', async () => {

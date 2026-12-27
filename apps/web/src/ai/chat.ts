@@ -24,7 +24,8 @@ import { anthropicProvider } from './anthropic'
 import { claudeCliProvider } from './claudecli'
 import Anthropic from '@anthropic-ai/sdk'
 import { compatibleProvider, HttpError, type Http } from './compatible'
-import type { ChatSession, Picture, Provider, TurnInput, TurnStream, Usage } from './types'
+import { pictureKeys, type ChatSession, type Picture, type Provider, type TurnInput, type TurnStream, type Usage } from './types'
+import { forgetPicturesBut, keepPictures, keptPicture, loadPictures } from './keptPictures'
 
 export interface ChatEntry {
   /**
@@ -115,6 +116,15 @@ function storeConversations(conversations: Conversation[]): void {
     }
   }
 }
+
+/** The keys of the pictures a stored conversation names, the Assistant's and its experts'. */
+const picturesOf = (c: Conversation): string[] => [...pictureKeys(c.history), ...Object.values(c.experts ?? {}).flatMap((e) => pictureKeys(e?.history))]
+
+// The pictures no kept conversation names any more (forgotten, or given up when storage was full) go, once the app has started.
+setTimeout(() => void forgetPicturesBut(new Set(loadConversations().flatMap(picturesOf))), 10_000)
+
+/** The pictures of the conversation reopened, being read back: a message waits for them, so that its sessions are made with them. */
+let reading: Promise<void> | null = null
 
 const newId = () => `chat_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 const shortId = (kind: string) => `${kind}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
@@ -317,7 +327,7 @@ function sessionFor(speaker: SpeakerId): Live {
   const provider = createProvider(settingsFor(speaker, ai))
   // Every change is a proposal (`team.ts`); the model is told it waits for the person only when it does.
   const proposals = ai.apply === 'approve'
-  const session = provider.createSession({ system: systemPrompt(registry, provider.pictures, proposals), tools: toolsOf(ai, provider.pictures), history })
+  const session = provider.createSession({ system: systemPrompt(registry, provider.pictures, proposals), tools: toolsOf(ai, provider.pictures), history, pictures: keptPicture })
   const made: Live = { provider, session: traced(speaker, session), kind: ai.provider, settings }
   trace('session', { speaker, provider: ai.provider, resumed: history !== undefined, carried: carry[speaker] !== undefined })
   lives[speaker] = made
@@ -542,6 +552,10 @@ function stepDone(steps: PlanStep[], room: string, words: string): PlanStep[] | 
  */
 export async function sendMessage(text: string, attachments: Attachment[] = [], context: RequestContext & { quiet?: boolean } = { selection: true }, replaces?: string, to?: SpeakerId): Promise<void> {
   if (useChat.getState().busy || (text.trim() === '' && attachments.length === 0)) return
+  if (reading) {
+    await reading
+    if (useChat.getState().busy) return
+  }
   const { ai, assistantWork } = usePrefs.getState()
   const asked = ai.team ? (to ?? useBoard.getState().to) : 'assistant'
   // An expert the person has since left out of the team: the Assistant answers.
@@ -552,6 +566,8 @@ export async function sendMessage(text: string, attachments: Attachment[] = [], 
   add({ role: 'user', text, pictures: attachments.length > 0 ? attachments.map((a) => a.preview) : undefined, ...by(target), ...(context.quiet ? { quiet: true } : {}) })
   const seen = top.provider.pictures ? attachments.map((a) => a.picture) : []
   if (attachments.length > seen.length) note(t('This provider cannot be shown pictures, so they were left out.'), 'error')
+  // Kept apart, so that a session made again later is given them back.
+  keepPictures(seen)
   // What a speaker carries on and is told of its proposals: in full access, which of its changes the person undid.
   const proposing = true
   // What each speaker carries on: its proposal still waiting, or the stale one Update replaces.
@@ -764,6 +780,13 @@ export function openConversation(id: string): void {
   const conversation = conversations.find((c) => c.id === id)
   if (busy || !conversation || id === current) return
   leave(conversation)
+  const keys = picturesOf(conversation)
+  if (keys.length > 0) {
+    const read: Promise<void> = loadPictures(keys).finally(() => {
+      if (reading === read) reading = null
+    })
+    reading = read
+  }
   useChat.setState({ current: id, entries: conversation.entries, meter: emptyMeter() })
   // Its cards are checked against the drawing as it is now: many will be stale.
   setProposals(conversation.proposals ?? {})

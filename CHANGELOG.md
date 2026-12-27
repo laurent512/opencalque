@@ -14,6 +14,9 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - The Trim tool cuts rectangles and polygons too, leaving them open; clicked where nothing crosses them, they lose the side clicked, as does a polyline nothing crosses.
 - A DXF export lists the drawing's layers to tick, hidden ones too; furniture and components are written as blocks, one for each model, inserted wherever they are placed.
 
+### Fixed
+- The Assistant still sees a picture attached earlier in a conversation after the model or the thinking effort is changed, the conversation reopened or the app started again.
+
 ## 2.31.0 — 2026-12-26
 
 ### New

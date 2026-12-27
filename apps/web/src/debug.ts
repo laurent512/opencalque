@@ -9,7 +9,7 @@ import { usePrefs } from './prefs'
 import * as store from './store'
 import { labelOf } from './ui'
 import { useWindows } from './windows'
-import { useChat, stop } from './ai/chat'
+import { useChat, stop, sendMessage, openConversation, newConversation } from './ai/chat'
 import { approve, decline, preview, useReview } from './ai/review'
 import { useWork, workAs } from './ai/work'
 import { useBoard } from './ai/board'
@@ -51,8 +51,8 @@ const handle = {
   registry,
   windows: useWindows,
   prefs: usePrefs,
-  /** The Assistant's stores: the conversation (`chat`), its cards and their conflicts (`review`, with `preview`, `approve`, `decline` by id), `stop` the request under way, the cursors at work (`work`; `cursor` starts one, as `workAs`), needs and notes (`board`). */
-  assistant: { chat: useChat, review: useReview, work: useWork, cursor: workAs, board: useBoard, preview, approve, decline, stop },
+  /** The Assistant's stores: the conversation (`chat`), its cards and their conflicts (`review`, with `preview`, `approve`, `decline` by id), `stop` the request under way, `send(text, attachments)` a message as the composer does, `open(id)` a stored conversation and `fresh()` a new one, the cursors at work (`work`; `cursor` starts one, as `workAs`), needs and notes (`board`). */
+  assistant: { chat: useChat, review: useReview, work: useWork, cursor: workAs, board: useBoard, preview, approve, decline, stop, send: sendMessage, open: openConversation, fresh: newConversation },
   /** The Assistant's log in a development build (`ai/trace.ts`): one line a step of each request, the newest last. */
   trace: traceLines,
   /** The store's state now: the drawing (`doc`), the page shown, the selection, the tool, the view. */

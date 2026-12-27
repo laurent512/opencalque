@@ -10,7 +10,8 @@ import type { Plugin } from 'vite'
  * Model "thinker" thinks first (more the higher the effort it was sent), "quick" does not. Words in
  * the message change what it does: "long" (a reply long enough to scroll), "markdown" (a reply in
  * Markdown, a table in it), "slow" (written slowly, to try Stop), "tool" (calls describe_drawing,
- * then answers), "draw" (draws a room of four walls, which the editor makes a proposal of, then
+ * then answers), "picture", "image" or "photo" (says how many pictures of the conversation it is sent, and how many
+ * it is told are no longer there), "draw" (draws a room of four walls, which the editor makes a proposal of, then
  * answers), "sheet" or "hand over" (makes the sheet of a trade, the electrician's unless the
  * message names heating, lighting, kitchen or plumbing), "error" (the service fails). With the experts in use, "kitchen" (or "cuisine") plays the
  * team: the Assistant consults the kitchen designer, who plans its route, adds three base units,
@@ -62,6 +63,13 @@ async function answer(req: IncomingMessage, res: ServerResponse) {
   const afterTool = last?.role === 'tool'
   // Where to draw: the page the person looks at, which the editor names in the drawing's state.
   const page = /\(id "([^"]+)"\)/.exec(textOf([...messages].reverse().find((m) => m.role === 'user')?.content))?.[1] ?? 'page_1'
+  // The pictures of the conversation it is sent: those attached earlier must still be there after the session is made again (#139).
+  if (/picture|image|photo/.test(words) && !afterTool) {
+    const parts = messages.flatMap((m) => (m.role === 'user' && Array.isArray(m.content) ? (m.content as { type?: string; text?: string }[]) : []))
+    const seen = parts.filter((part) => part.type === 'image_url').length
+    const gone = parts.filter((part) => part.type === 'text' && part.text?.includes('no longer available')).length
+    return stream(res, request, model, `I am sent ${seen} picture${seen === 1 ? '' : 's'} in this conversation${gone > 0 ? `, and told that ${gone} more ${gone === 1 ? 'is' : 'are'} no longer available` : ''}.`, [], 25, '')
+  }
   // A trade's sheet ("sheet", or "hand over" as the command words it): made with make_trade_sheet, then said.
   if ((words.includes('sheet') || words.includes('hand over')) && !afterTool) {
     const trade = ['heating', 'lighting', 'kitchen', 'plumb'].find((word) => words.includes(word)) ?? 'electrician'

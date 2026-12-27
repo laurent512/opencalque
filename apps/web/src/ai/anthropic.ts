@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { t } from '../i18n'
-import { PICTURE_GONE, shorten, type Picture, type Provider, type ToolResult, type TurnInput } from './types'
+import { PICTURE_GONE, pictureRef, refKey, shorten, type Picture, type PictureLookup, type Provider, type ToolResult, type TurnInput } from './types'
 
 type Message = Anthropic.Beta.BetaMessageParam
 type Block = Anthropic.Beta.BetaContentBlockParam
@@ -24,13 +24,18 @@ interface History {
 
 /**
  * A copy of the conversation that is small enough to store and can be continued later, possibly
- * by another Claude model: no pictures, no old copies of the drawing, and no reasoning blocks,
- * which are only valid in the unchanged conversation that produced them.
+ * by another Claude model: the pictures attached named by their key (`restore` puts them back),
+ * those of tool results left out, no old copies of the drawing, and no reasoning blocks, which are
+ * only valid in the unchanged conversation that produced them.
  */
-function compact(messages: Message[]): Message[] {
+export function compact(messages: Message[]): Message[] {
   const slim = (block: Block): Block[] => {
     if (block.type === 'thinking' || block.type === 'redacted_thinking') return []
-    if (block.type === 'image') return [{ type: 'text', text: PICTURE_GONE }]
+    if (block.type === 'image') {
+      const { source } = block
+      if (source.type !== 'base64') return [{ type: 'text', text: PICTURE_GONE }]
+      return [{ ...block, source: { ...source, data: refKey(source.data) ? source.data : pictureRef({ mime: source.media_type, data: source.data }) } }]
+    }
     if (block.type === 'text') return [{ ...block, text: shorten(block.text) }]
     if (block.type === 'tool_result' && Array.isArray(block.content)) {
       const content = block.content.map((part) => (part.type === 'text' ? { ...part, text: shorten(part.text) } : { type: 'text' as const, text: PICTURE_GONE }))
@@ -44,6 +49,18 @@ function compact(messages: Message[]): Message[] {
     // A reply that was nothing but reasoning still needs something in it to be a valid message.
     return { ...message, content: content.length > 0 ? content : [{ type: 'text', text: '(No reply.)' }] }
   })
+}
+
+/** A stored conversation with its pictures back, or a note where one is no longer kept. */
+export function restore(messages: Message[], pictures: PictureLookup | undefined): Message[] {
+  const back = (block: Block): Block => {
+    if (block.type !== 'image' || block.source.type !== 'base64') return block
+    const key = refKey(block.source.data)
+    if (key === null) return block
+    const picture = pictures?.(key)
+    return picture ? imageBlock(picture) : { type: 'text', text: PICTURE_GONE }
+  }
+  return messages.map((message) => (typeof message.content === 'string' ? message : { ...message, content: message.content.map(back) }))
 }
 
 /**
@@ -80,9 +97,9 @@ export function anthropicProvider(config: { apiKey: string; model: string }): Pr
 
   return {
     pictures: true,
-    createSession({ system, tools, history }) {
+    createSession({ system, tools, history, pictures }) {
       const earlier = history as History | undefined
-      let messages: Message[] = earlier?.messages ?? []
+      let messages: Message[] = restore(earlier?.messages ?? [], pictures)
       /** Tool calls the model made that have not been answered yet. */
       let unanswered: string[] = earlier?.unanswered ?? []
 
