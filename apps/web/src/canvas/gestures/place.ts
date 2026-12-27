@@ -394,7 +394,7 @@ export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
       const held: Op[] = s.placing.type === 'elevation' ? [{ op: 'add_node', node: { type: 'autodimensions', id: `${c.placed}_dimensions`, parent: c.placed, unit: unit(), ...layerHere(s) } as NodeInput }] : []
       out.previewed = preview([...(library?.ops ?? []), { op: 'add_node', node }, ...held])
     }
-  } else if (TWO_POINT.includes(s.tool) || byCorners() || s.tool === 'measure' || s.tool === 'angle' || ((s.tool === 'rotate' || s.tool === 'move' || s.tool === 'copy') && s.selection.length > 0)) {
+  } else if (TWO_POINT.includes(s.tool) || byCorners() || s.tool === 'measure' || s.tool === 'angle' || ((s.tool === 'rotate' || s.tool === 'move' || s.tool === 'copy' || s.tool === 'mirror') && s.selection.length > 0)) {
     out.marker = snap(c, world, e, []).marker
   } else if (s.tool === 'connect') {
     connectHover(c, e, _at, world, out)

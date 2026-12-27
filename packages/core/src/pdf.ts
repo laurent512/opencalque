@@ -4,6 +4,7 @@ import { span } from './perf'
 import { boundsTouch, rotate, type Vec2 } from './geometry'
 import { decodePng } from './png'
 import { isVisible, leavesOf, rootOf } from './document'
+import { papersInOrder } from './papers'
 import { nodePrimitives } from './kinds'
 import { HELVETICA_WIDTHS, PRINT_MM_PER_PIXEL, pictureTiles, primitiveBounds, printedPrims, runLook, textRuns, type Primitive } from './primitives'
 import type { Registry } from './registry'
@@ -418,10 +419,10 @@ export function drawnOnSheet(doc: Document, paper: Paper, registry: Registry, ma
     })
 }
 
-/** The papers to export: those given, in that order, or every paper of the document, page by page. */
+/** The papers to export: those given, in that order, or every paper of the document in the order its sheets are printed (`papersInOrder`). */
 function papersOf(doc: Document, paperIds?: string[]): Paper[] {
-  const all = Object.values(doc.nodes).filter((node): node is Paper => node.type === 'paper')
-  return paperIds ? paperIds.flatMap((id) => all.filter((paper) => paper.id === id)) : all.sort((a, b) => (a.parent === b.parent ? (a.order < b.order ? -1 : 1) : 0))
+  if (!paperIds) return papersInOrder(doc)
+  return paperIds.flatMap((id) => (doc.nodes[id]?.type === 'paper' ? [doc.nodes[id] as Paper] : []))
 }
 
 /**

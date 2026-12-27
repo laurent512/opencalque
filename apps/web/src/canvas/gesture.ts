@@ -98,6 +98,8 @@ export type Gesture =
    * they are moved by, which goes where the pointer says.
    */
   | { kind: 'displace'; ids: string[]; copies: string[]; from: Vec2 }
+  /** The mirror tool: what it mirrors, what a copy takes (a paper takes what is on it), and the first point of the axis, the pointer giving the second. */
+  | { kind: 'mirror'; ids: string[]; copies: string[]; from: Vec2 }
   /**
    * A long face of the selected wall being dragged: the wall gets thicker or thinner from that
    * side, the other face staying where it is. `moving` is what moves with it, which the face does

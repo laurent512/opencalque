@@ -21,6 +21,7 @@ Before changing what the editor does, look at it doing it; after, look again.
     with Playwright's `page` for clicks and keys. Copy the example to start.
   - With no `--url` it serves the editor itself and stops it after; `--url http://localhost:<port>/`
     uses a dev server already up (an issue's, in its Orca worktree).
+  - A click at `onScreen(x, y)` lands on whatever is there: off the canvas, under the toolbar, a panel or the What to try window, it does nothing on the drawing and says nothing. Keep the points of a click near what the drawing holds, and look at the first screenshot when a click seems lost.
 - **What the owner drew in the Orca browser tab** of an issue's server: `orca eval --worktree "path:$(git rev-parse --show-toplevel)" --expression "JSON.stringify(opencalque.state().doc.nodes)"` (read only; `$(pwd)` gives a path Orca does not match).
 - **`window.opencalque`** (`apps/web/src/debug.ts`) is there in the dev server, and in any build
   once `localStorage['opencalque.debug']` is `'1'`: `state()`, `run('edit.copy')` (a command by its

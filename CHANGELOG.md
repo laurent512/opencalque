@@ -4,6 +4,16 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- A Mirror tool (N, with Rotate, Move and Copy): click two points of an axis, and a mirrored copy goes on the other side, the original kept; with Alt, the selection itself is mirrored.
+- Sheets can be dragged into the order they print in, at the Sheets step of a PDF export; the order is kept with the drawing.
+
+### Improved
+- The Trim tool cuts rectangles and polygons too, leaving them open; clicked where nothing crosses them, they lose the side clicked, as does a polyline nothing crosses.
+- A DXF export lists the drawing's layers to tick, hidden ones too; furniture and components are written as blocks, one for each model, inserted wherever they are placed.
+
 ## 2.31.0 — 2026-12-26
 
 ### New

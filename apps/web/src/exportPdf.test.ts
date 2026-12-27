@@ -17,7 +17,7 @@ vi.mock('./pdfFonts', () => ({ pdfFonts: vi.fn() }))
 vi.mock('./platform', () => ({ platform: { save: vi.fn() } }))
 vi.mock('./store', () => ({
   useStore: {
-    getState: () => ({ doc: { name: 'Drawing', nodes: { sheet: { id: 'sheet', type: 'paper' } } }, selection: [] }),
+    getState: () => ({ doc: { name: 'Drawing', nodes: { page_1: { id: 'page_1', type: 'page', parent: null, order: 'a0' }, sheet: { id: 'sheet', type: 'paper', parent: 'page_1', order: 'a0' } } }, selection: [] }),
     subscribe: vi.fn(),
   },
 }))

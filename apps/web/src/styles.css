@@ -6683,6 +6683,30 @@ svg.lucide.icon-bold {
   box-shadow: 0 0 0 1px var(--accent);
 }
 
+/* A sheet dragged to another place in the PDF, and the side of the one under it where it goes. */
+.export-sheet.dragged {
+  opacity: 0.45;
+}
+
+.export-sheet.drop-before::before,
+.export-sheet.drop-after::after {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  content: '';
+}
+
+.export-sheet.drop-before::before {
+  left: -8px;
+}
+
+.export-sheet.drop-after::after {
+  right: -8px;
+}
+
 .export-sheet input[type='checkbox'] {
   position: absolute;
   top: 14px;
@@ -12196,4 +12220,16 @@ button.turn-status:hover {
 .turn-status .timeline-chevron {
   margin-left: 0;
   opacity: 1;
+}
+
+/* The layers a DXF is written with, each with its colour. */
+.export-layers .pref-row {
+  gap: 8px;
+}
+
+.export-layer-swatch {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 3px;
 }

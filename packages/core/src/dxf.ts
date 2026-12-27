@@ -8,8 +8,10 @@ import { segmentsInside } from './modifiers'
 import { PATTERNS, patternAsLines, type HatchLaid, type PatternDefinition, type PatternLines } from './patterns'
 import { PRINT_MM_PER_PIXEL, type PathPrim, type Primitive, type TextPrim } from './primitives'
 import type { Registry } from './registry'
+import { span } from './perf'
 import { buildScene, printedScene } from './scene'
 import type { Document, Node, NodeOf } from './schema'
+import { listedAsModel, variantKey, variantLabel, variantsOf } from './variants'
 
 const n = (value: number) => String(Math.round(value * 1000) / 1000)
 /** The height a DXF gives a text is that of a capital letter, as a part of the size of the font, which is what a text has here. */
@@ -85,7 +87,7 @@ const dxfWeight = (pixels: number) => {
 }
 
 
-/** What a DXF writes: an entity of model space, or of the block its `owner` numbers (the picture of a dimension). */
+/** What a DXF writes: an entity of model space, or of the block its `owner` numbers (the picture of a dimension, or an object's). */
 interface Entity {
   type: string
   layer: string
@@ -159,10 +161,42 @@ function piecesOf(node: Node, prims: Primitive[], ctx: KindContext, keep: (p: Pr
  * colour or weight says so (as AutoCAD's nearest colour index and as the colour itself), the
  * others are ByLayer. Plain fills and pictures are not carried over.
  */
-export function toDXF(doc: Document, containerId: string, registry: Registry, options: { marks?: boolean; only?: string[] } = {}): string {
+export function toDXF(doc: Document, containerId: string, registry: Registry, options: DxfExport = {}): string {
+  return span('export: dxf', () => writeDXF(options.layers ? withLayersShown(doc, options.layers) : doc, containerId, registry, options))
+}
+
+/** What a DXF is written with. */
+export interface DxfExport {
+  /** The eye of each viewpoint and the lines views are taken from, drawn on the plan to work with. */
+  marks?: boolean
+  /** Only these objects. */
+  only?: string[]
+  /** The ids of the drawing's layers written, hidden or not; the others are left out. Left out, the layers shown. */
+  layers?: string[]
+  /** The words of the names given to blocks (the kind of an object, what tells its models apart), in a language. English when left out. */
+  translate?: (text: string) => string
+}
+
+/** The drawing with only the layers given shown, the others hidden: what is written of it when layers are chosen. */
+export function withLayersShown(doc: Document, layers: readonly string[]): Document {
+  const shown = new Set(layers)
+  return { ...doc, layers: Object.fromEntries(Object.entries(doc.layers).map(([id, layer]) => [id, { ...layer, visible: shown.has(id) }])) }
+}
+
+/**
+ * Whether an object is written once as a block, then inserted wherever it is placed, as CAD
+ * programs place furniture: a component's placement, or a parametric object listed as a model (a
+ * bed, a sink), not a door, a window, a stair or an annotation, which are drawn from what is round
+ * them. A tag, an object of a kind not known here (drawn as a placeholder), or one changed as a whole by a modifier, is written as lines.
+ */
+const insertedAsBlock = (node: Node, registry: Registry): node is NodeOf<'instance'> | NodeOf<'parametric'> =>
+  ((node.type === 'instance' && node.of === undefined) || (node.type === 'parametric' && registry.parametric.has(node.kind) && listedAsModel(node.kind, registry))) && !(node.modifiers?.length ?? 0)
+
+function writeDXF(doc: Document, containerId: string, registry: Registry, options: DxfExport): string {
   const entities: Entity[] = []
-  // The pictures of the dimensions, each an anonymous block, and while one is written, its number.
+  // The blocks: the pictures of the dimensions, each anonymous, and the objects inserted, each named; while one is written, its number.
   const blocks: string[] = []
+  const anonymous: boolean[] = []
   let owner = -1
   const entity = (type: string, layer: string, look: Look | null, subclass: string, codes: (string | number)[], after?: (string | number)[]) => entities.push({ type, layer, look, codes, subclass, after, owner })
   const point = (code: number, p: Vec2) => [code, n(p.x), code + 10, n(-p.y), code + 20, 0]
@@ -269,11 +303,12 @@ export function toDXF(doc: Document, containerId: string, registry: Registry, op
   const outlines = new Map<string, { layer: string; look: Look; at: number; runs: { points: Vec2[]; closed: boolean }[] }>()
 
   /** Everything a piece draws, on its layer. */
-  const write = (layer: string, prims: Primitive[]) => {
+  const write = (layer: string, prims: Primitive[], byBlock?: string) => {
     // The strokes of each hatch, by what makes them one: written as a hatch where the first of them comes.
     const written = new Set<string>()
     for (const prim of prims) {
-      const look = { ...dxfColour(prim.stroke), weight: dxfWeight(prim.strokeWidth ?? 1) }
+      // In an object's block, what is of the colour of its layer is of the colour of the layer it is inserted on.
+      const look = { ...(byBlock !== undefined && prim.stroke === byBlock ? { index: 0, rgb: null } : dxfColour(prim.stroke)), weight: dxfWeight(prim.strokeWidth ?? 1) }
       if (prim.kind === 'path') {
         const key = prim.hatch && prim.texture ? hatchKey(prim) : null
         if (key !== null && written.has(key)) continue
@@ -285,7 +320,7 @@ export function toDXF(doc: Document, containerId: string, registry: Registry, op
           continue
         }
         // A filled arrow of a dimension, filled as CAD programs fill their own.
-        if (owner >= 0 && prim.closed && prim.fill && prim.fill !== 'none' && (prim.points.length === 3 || prim.points.length === 4) && !prim.clip?.length) {
+        if (owner >= 0 && anonymous[owner] && prim.closed && prim.fill && prim.fill !== 'none' && (prim.points.length === 3 || prim.points.length === 4) && !prim.clip?.length) {
           const [a, b, c, d] = prim.points
           entity('SOLID', layer, look, 'AcDbTrace', [...point(10, a), ...point(11, b), ...point(12, d ?? c), ...point(13, c)])
           continue
@@ -325,7 +360,7 @@ export function toDXF(doc: Document, containerId: string, registry: Registry, op
         const codes: (string | number)[] = [...point(10, prim), 40, n(prim.size * DXF_CAP), 1, dxfText(prim.text), 50, n(-(prim.rotation ?? 0))]
         // Centred text needs its alignment point repeated in the second point.
         if (prim.align === 'center' || prim.align === 'right') codes.push(72, prim.align === 'center' ? 1 : 2, ...point(11, prim))
-        entity('TEXT', layer, { ...dxfColour(prim.stroke), weight: -1 }, 'AcDbText', codes, [100, 'AcDbText'])
+        entity('TEXT', layer, { ...(byBlock !== undefined && prim.stroke === byBlock ? { index: 0, rgb: null } : dxfColour(prim.stroke)), weight: -1 }, 'AcDbText', codes, [100, 'AcDbText'])
       }
     }
   }
@@ -375,8 +410,9 @@ export function toDXF(doc: Document, containerId: string, registry: Registry, op
     const texts = prims.filter((p): p is TextPrim => p.kind === 'text')
     const drawn = prims.find((p) => p.kind !== 'text') ?? texts[0]
     if (!drawn) return
-    const block = `*D${blocks.length + 1}`
+    const block = `*D${blocks.filter((_, i) => anonymous[i]).length + 1}`
     blocks.push(block)
+    anonymous.push(true)
     owner = blocks.length - 1
     write(layer, prims)
     owner = -1
@@ -398,9 +434,49 @@ export function toDXF(doc: Document, containerId: string, registry: Registry, op
     }
   }
 
+  // The objects written as blocks: each block by what it draws, and the names given, each once.
+  // A model of a parametric object is named as the drawing lists it (its kind, and what tells it
+  // from the others of its kind), a component's placement after the component.
+  const models = variantsOf(pieces.flatMap((piece) => (piece.node.type === 'parametric' && insertedAsBlock(piece.node, registry) ? [piece.node] : [])), registry)
+  const modelNames = new Map(models.map((model) => [model.key, variantLabel(model.label, model.detail, options.translate)]))
+  const drawnBlocks = new Map<string, string>()
+  const blockNames = new Set<string>()
+  const shape = (prims: Primitive[]) => prims.map((p) => `${p.kind}${p.kind === 'path' ? p.points.length : ''}`).join(' ')
+  /** The block an object is inserted as, written the first time: what it draws placed at the origin, upright and the right way round; null when it cannot be one. */
+  const blockOf = (node: NodeOf<'instance'> | NodeOf<'parametric'>, placed: Primitive[]): string | null => {
+    const { x: _, y: __, rotation: ___, flipX: ____, ...rest } = node
+    const upright = (node.type === 'instance' ? { ...rest, x: 0, y: 0, scale: undefined, scaleX: undefined, scaleY: undefined } : { ...rest, x: 0, y: 0 }) as Node
+    const own = nodePrimitives(upright, ctx).filter(keep)
+    // What would not draw the same once placed again (walls' outlines, a shape drawn from where it stands) stays lines.
+    if (own.length === 0 || own.some((p) => p.kind === 'path' && p.union !== undefined) || shape(own) !== shape(placed)) return null
+    const ink = resolveColor(doc, node.layer === undefined ? undefined : doc.layers[node.layer]?.color)
+    const key = JSON.stringify(own.map((p) => ({ ...p, stroke: p.stroke === ink ? null : p.stroke, fill: p.fill === ink ? null : p.fill })))
+    const known = drawnBlocks.get(key)
+    if (known) return known
+    const base = tableName(node.type === 'instance' ? labelOfComponent(doc, node.component) : (modelNames.get(variantKey(node, registry)) ?? node.kind), 'Object')
+    let name = base
+    for (let i = 2; blockNames.has(name.toLowerCase()); i++) name = `${base} ${i}`
+    blockNames.add(name.toLowerCase())
+    drawnBlocks.set(key, name)
+    blocks.push(name)
+    anonymous.push(false)
+    owner = blocks.length - 1
+    write('0', own, ink)
+    owner = -1
+    return name
+  }
+
   for (const piece of pieces) {
     const layer = layerOf(piece.node)
-    if (DIMENSIONS.has(piece.node.type) && piece.prims.length > 0) dimension(piece.node as AnyDimension, layer, piece.prims)
+    const node = piece.node
+    const block = piece.prims.length > 0 && insertedAsBlock(node, registry) ? blockOf(node, piece.prims) : null
+    if (block !== null && (node.type === 'instance' || node.type === 'parametric')) {
+      const size = node.type === 'instance' ? (node.scale ?? 1) : 1
+      const across = node.type === 'instance' ? size * (node.scaleX ?? 1) : 1
+      const down = node.type === 'instance' ? size * (node.scaleY ?? 1) : 1
+      // Mirrored left to right as its own X turns over, then turned: anticlockwise once Y points up.
+      entity('INSERT', layer, null, 'AcDbBlockReference', [2, block, ...point(10, node), 41, fine(node.flipX ? -across : across), 42, fine(down), 43, 1, 50, fine(degrees(-(node.rotation ?? 0)))])
+    } else if (DIMENSIONS.has(node.type) && piece.prims.length > 0) dimension(node as AnyDimension, layer, piece.prims)
     else write(layer, piece.prims)
   }
 
@@ -413,8 +489,8 @@ export function toDXF(doc: Document, containerId: string, registry: Registry, op
 
   // Each layer's weight is the one most of its lines have; theirs is then ByLayer, as is the colour of those of the layer's colour.
   const weights = new Map<string, Map<number, number>>()
-  for (const { layer, look } of entities) {
-    if (!look || look.weight < 0) continue
+  for (const { layer, look, owner: of } of entities) {
+    if (!look || look.weight < 0 || (of >= 0 && !anonymous[of])) continue
     const counts = weights.get(layer) ?? new Map<number, number>()
     counts.set(look.weight, (counts.get(look.weight) ?? 0) + 1)
     weights.set(layer, counts)
@@ -474,8 +550,10 @@ export function toDXF(doc: Document, containerId: string, registry: Registry, op
 
   const writeEntity = ({ type, layer, look, subclass, codes, after, owner }: Entity) => {
     const shown = layers.get(layer)!
-    const ownColour = look && (look.index !== shown.index || look.rgb !== shown.rgb)
-    const ownWeight = look && look.weight >= 0 && look.weight !== weightOf(layer)
+    // In an object's block, on layer 0, what is ByLayer takes after the layer it is inserted on: its colour when it is of that colour, else its own, and its weight always.
+    const inObject = owner >= 0 && !anonymous[owner]
+    const ownColour = look && (inObject ? look.index !== 0 : look.index !== shown.index || look.rgb !== shown.rgb)
+    const ownWeight = look && look.weight >= 0 && (inObject || look.weight !== weightOf(layer))
     body.push(0, type, 5, handle(), 330, ownerOf(owner), 100, 'AcDbEntity', 8, layer)
     if (ownColour) body.push(62, look.index)
     if (ownWeight) body.push(370, look.weight)
@@ -484,7 +562,7 @@ export function toDXF(doc: Document, containerId: string, registry: Registry, op
   }
   named.forEach(([own, name], i) => {
     // An anonymous block (a dimension's picture) says so.
-    const flags = i < 2 ? 0 : 1
+    const flags = i >= 2 && anonymous[i - 2] ? 1 : 0
     body.push(0, 'BLOCK', 5, handle(), 330, own, 100, 'AcDbEntity', 8, 0, 100, 'AcDbBlockBegin', 2, name, 70, flags, 10, 0, 20, 0, 30, 0, 3, name, 1, '')
     if (i >= 2) for (const one of entities) if (one.owner === i - 2) writeEntity(one)
     body.push(0, 'ENDBLK', 5, handle(), 330, own, 100, 'AcDbEntity', 8, 0, 100, 'AcDbBlockEnd')
@@ -503,4 +581,10 @@ export function toDXF(doc: Document, containerId: string, registry: Registry, op
   // Line weights are shown ($LWDISPLAY); the next handle free is $HANDSEED.
   const header = [0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1018', 9, '$DWGCODEPAGE', 3, 'ANSI_1252', 9, '$INSUNITS', 70, 4, 9, '$MEASUREMENT', 70, 1, 9, '$LWDISPLAY', 290, 1, 9, '$HANDSEED', 5, handle(), 0, 'ENDSEC']
   return [...header, ...body].join('\n') + '\n'
+}
+
+/** What a component is called in a block's name: its name, else what it is. */
+function labelOfComponent(doc: Document, id: string): string {
+  const component = doc.nodes[id]
+  return component?.name ?? 'Component'
 }

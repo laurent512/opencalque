@@ -16,6 +16,7 @@ import { fillDown } from './fill'
 import { edgeMove } from './edge'
 import { angularDown, angularMove, radialDown, radialMove } from './arcdims'
 import { rotateDown, turnMove } from './turn'
+import { mirrorDown, mirrorMove } from './mirror'
 
 /*
  * What the canvas does, by tool and by gesture: `CanvasView` only dispatches. A new tool adds its
@@ -52,6 +53,7 @@ export const PRESSES: Partial<Record<Tool, Press>> = {
   rotate: rotateDown,
   move: moveToolDown,
   copy: moveToolDown,
+  mirror: mirrorDown,
   measure: measureDown,
   calibrate: measureDown,
   line: lineDown,
@@ -101,6 +103,7 @@ export const MOVES: { [K in Gesture['kind']]: Move<K> } = {
   poly: polyMove,
   turn: turnMove,
   displace: displaceMove,
+  mirror: mirrorMove,
   face: faceMove,
   end: endMove,
   stretch: stretchMove,

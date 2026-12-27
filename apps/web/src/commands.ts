@@ -658,6 +658,8 @@ const STATIC: Command[] = [
   tool('move', msg('Move'), 'Shift+E'),
   // Move with Ctrl held, without holding it: each click leaves a copy (Shift+D duplicates and moves, as in Blender).
   tool('copy', msg('Copy'), 'Shift+D', 'duplicate copies'),
+  // A copy mirrored across an axis of two points, the original kept, as CAD's mirror does; Shift+H and Shift+V flip the selection on itself.
+  tool('mirror', msg('Mirror'), 'N', 'mirror symmetry symmetrical reflect flip copy axis'),
   tool('eyedropper', msg('Eyedropper: copy the look of an object'), 'I'),
   tool('text', msg('Text'), 'T'),
   tool('annotation', msg('Annotation'), 'Shift+T'),

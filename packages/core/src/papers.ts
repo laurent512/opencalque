@@ -1,7 +1,9 @@
 import { boundsContain, type Vec2 } from './geometry'
 import type { SceneItem } from './scene'
-import { rootOf } from './document'
-import type { Document } from './schema'
+import { childrenOf, pagesOf, rootOf } from './document'
+import { placeInOps, reorderOps } from './groups'
+import type { Op } from './ops'
+import type { Document, Node, NodeOf } from './schema'
 
 /**
  * A paper is a sheet laid on the drawing: a rectangle in world millimetres that stands for a real
@@ -147,4 +149,36 @@ export function paperContents(scene: SceneItem[], paperId: string): string[] {
   if (paper?.type !== 'paper') return []
   const sheet = { minX: paper.x, minY: paper.y, maxX: paper.x + paper.width, maxY: paper.y + paper.height }
   return scene.filter((item) => item.id !== paperId && item.bounds && boundsContain(sheet, item.bounds)).map((item) => item.id)
+}
+
+/**
+ * Every paper of the drawing in the order its sheets are printed: page by page, and on a page in
+ * the order the tree holds them, through groups and levels (the first made first, unless they were
+ * put in another order: `movePaperOps`). Papers are painted under everything, so the order they
+ * stand in changes nothing else.
+ */
+export function papersInOrder(doc: Document): NodeOf<'paper'>[] {
+  const found: NodeOf<'paper'>[] = []
+  const walk = (id: string, depth: number) => {
+    for (const node of childrenOf(doc, id)) {
+      if (node.type === 'paper') found.push(node)
+      // A paper holds nothing; the guard stops a malformed document from looping.
+      else if (depth < 64) walk(node.id, depth + 1)
+    }
+  }
+  for (const page of pagesOf(doc)) walk(page.id, 0)
+  return found
+}
+
+/**
+ * The operations that put paper `id` just before or just after paper `target` in the order sheets
+ * are printed (`papersInOrder`). Only within the plan it lies on, where what it shows is worked
+ * out: none when the two are on different pages or levels.
+ */
+export function movePaperOps(doc: Document, id: string, target: string, after: boolean): Op[] {
+  const paper: Node | undefined = doc.nodes[id]
+  const other: Node | undefined = doc.nodes[target]
+  if (paper?.type !== 'paper' || other?.type !== 'paper' || id === target || other.parent === null) return []
+  if (rootOf(doc, paper.parent)?.id !== rootOf(doc, other.parent)?.id) return []
+  return paper.parent === other.parent ? reorderOps(doc, [id], target, after) : placeInOps(doc, [id], other.parent, { id: target, after })
 }

@@ -78,3 +78,43 @@ test('doors and windows are numbered from the right-click menu, each kind apart,
   expect([undone.d1.name, undone.d2.name, undone.win.name]).toEqual([undefined, undefined, undefined])
   expect(Object.values(undone).filter((node: any) => node.type === 'instance')).toEqual([])
 })
+
+test('the mirror tool leaves a mirrored copy across an axis of two points, or with Alt mirrors the selection itself', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+  const plan = drawing({
+    l: { id: 'l', type: 'line', parent: 'page_1', layer: 'layer_1', order: 'a1', name: 'Line', a: { x: 0, y: 0 }, b: { x: 1500, y: 500 } },
+  })
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
+  const at = await drawingOnScreen(page)
+  await objectRows(page).filter({ hasText: 'Line' }).click()
+  await page.keyboard.press('n')
+  // An upright axis at x 1600: the copy runs from 3200 back to 1700.
+  await page.mouse.click(...at(1600, 0))
+  await page.mouse.move(...at(1600, 500), { steps: 3 })
+  await expect(page.locator('.status')).toContainText('Mirrored copy')
+  await page.mouse.click(...at(1600, 500))
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(1)
+  const lines = (doc: any) => Object.values(doc.nodes).filter((n: any) => n.type === 'line') as any[]
+  const first = JSON.parse(await page.evaluate(() => (window as any).saves[0]))
+  expect(lines(first).map((n) => [n.a, n.b])).toEqual([
+    [{ x: 0, y: 0 }, { x: 1500, y: 500 }],
+    [{ x: 3200, y: 0 }, { x: 1700, y: 500 }],
+  ])
+  // The copy is selected; with Alt it goes back across a level axis at y 600, with no copy.
+  await page.keyboard.press('n')
+  await page.mouse.click(...at(0, 600))
+  await page.keyboard.down('Alt')
+  await page.mouse.move(...at(1000, 600), { steps: 3 })
+  await page.mouse.click(...at(1000, 600))
+  await page.keyboard.up('Alt')
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBe(2)
+  const second = JSON.parse(await page.evaluate(() => (window as any).saves[1]))
+  expect(lines(second).map((n) => [n.a, n.b])).toEqual([
+    [{ x: 0, y: 0 }, { x: 1500, y: 500 }],
+    [{ x: 3200, y: 1200 }, { x: 1700, y: 700 }],
+  ])
+})

@@ -47,6 +47,52 @@ describe('trimming', () => {
     expect((trimmed(doc, 'p', 1000, 1000)!.nodes.p as any).points).toEqual([{ x: -1000, y: 500 }, { x: 500, y: 500 }])
   })
 
+  it('takes the side of a rectangle that nothing crosses away, leaving it open', () => {
+    const doc = applyOps(createDocument(), [add({ type: 'rect', id: 'r', x: 0, y: 0, width: 4000, height: 2000, style: { stroke: '#ff0000' } })])
+    const place = trimPlace(doc, doc.nodes.r, { x: 0, y: 1000 })!
+    expect(place.piece).toEqual([{ x: 0, y: 2000 }, { x: 0, y: 0 }])
+    const open = applyOps(doc, trimOps(doc.nodes.r, place, 'new')!)
+    expect(open.nodes.r).toBeUndefined()
+    // A U, of the rectangle's look, from the top left corner round to the bottom left one.
+    expect(open.nodes.new).toMatchObject({ type: 'polyline', style: { stroke: '#ff0000' }, points: [{ x: 0, y: 0 }, { x: 4000, y: 0 }, { x: 4000, y: 2000 }, { x: 0, y: 2000 }] })
+    expect((open.nodes.new as any).closed).toBeUndefined()
+    // The U loses another side the same way: one at an end, or the middle one, which leaves two.
+    const less = trimmed(open, 'new', 2000, 2000)!
+    expect((less.nodes.new as any).points).toEqual([{ x: 0, y: 0 }, { x: 4000, y: 0 }, { x: 4000, y: 2000 }])
+    const apart = applyOps(open, trimOps(open.nodes.new, trimPlace(open, open.nodes.new, { x: 4000, y: 1000 })!, 'other')!)
+    expect((apart.nodes.new as any).points).toEqual([{ x: 0, y: 0 }, { x: 4000, y: 0 }])
+    expect((apart.nodes.other as any).points).toEqual([{ x: 4000, y: 2000 }, { x: 0, y: 2000 }])
+  })
+
+  it('trims a rectangle and a polygon between the things that cross them, round their corners', () => {
+    const doc = applyOps(createDocument(), [
+      add({ type: 'rect', id: 'r', x: 0, y: 0, width: 4000, height: 2000 }),
+      add({ type: 'polyline', id: 'p', closed: true, points: [{ x: 0, y: 3000 }, { x: 4000, y: 3000 }, { x: 4000, y: 5000 }, { x: 0, y: 5000 }] }),
+      add({ type: 'line', id: 'cut', a: { x: 1000, y: -500 }, b: { x: 1000, y: 5500 } }),
+    ])
+    // The line crosses the top and the bottom of each: the left of them goes, round two corners.
+    const rect = trimmed(doc, 'r', 0, 1000)!
+    expect(rect.nodes.new).toMatchObject({ type: 'polyline', points: [{ x: 1000, y: 0 }, { x: 4000, y: 0 }, { x: 4000, y: 2000 }, { x: 1000, y: 2000 }] })
+    const polygon = trimmed(doc, 'p', 0, 4000)!
+    expect(polygon.nodes.p).toMatchObject({ closed: false, points: [{ x: 1000, y: 3000 }, { x: 4000, y: 3000 }, { x: 4000, y: 5000 }, { x: 1000, y: 5000 }] })
+    // Crossed once, a side goes from the crossing to the corner, the corners stopping it.
+    const once = applyOps(createDocument(), [add({ type: 'rect', id: 'r', x: 0, y: 0, width: 4000, height: 2000 }), add({ type: 'line', id: 'cut', a: { x: 1000, y: -500 }, b: { x: 1000, y: 500 } })])
+    expect(trimPlace(once, once.nodes.r, { x: 500, y: 0 })!.piece).toEqual([{ x: 0, y: 0 }, { x: 1000, y: 0 }])
+  })
+
+  it('opens a closed curve crossed twice, and leaves one nothing crosses', () => {
+    const blob = add({ type: 'polyline', id: 'c', closed: true, smooth: true, points: [{ x: 0, y: 0 }, { x: 2000, y: -500 }, { x: 4000, y: 0 }, { x: 2000, y: 2000 }] })
+    expect(trimPlace(applyOps(createDocument(), [blob]), applyOps(createDocument(), [blob]).nodes.c, { x: 2000, y: -500 })).toBeNull()
+    const doc = applyOps(createDocument(), [blob, add({ type: 'line', id: 'cut', a: { x: 1000, y: -2000 }, b: { x: 1000, y: 3000 } })])
+    const open = trimmed(doc, 'c', 0, 0)!
+    const curve = open.nodes.c as any
+    expect(curve).toMatchObject({ closed: false, smooth: true })
+    // It runs from the crossing at the top, through the points on the right, to the crossing at the bottom.
+    expect(curve.points.slice(1, -1)).toEqual([{ x: 2000, y: -500 }, { x: 4000, y: 0 }, { x: 2000, y: 2000 }])
+    expect(curve.points[0].x).toBeCloseTo(1000, 0)
+    expect(curve.points.at(-1).x).toBeCloseTo(1000, 0)
+  })
+
   it('leaves alone what nothing crosses', () => {
     const doc = applyOps(createDocument(), [wall('alone', 0, 0, 4000, 0)])
     expect(trimPlace(doc, doc.nodes.alone, { x: 2000, y: 0 })).toBeNull()
