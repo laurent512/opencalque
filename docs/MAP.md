@@ -29,7 +29,7 @@ person can point at, none for internals.
 
 Each panel's frame is `[data-panel="<id>"]`, the ids of `PANELS` in `dock.ts`: `pages`, `layers`,
 `components`, `objects` (Structure), `colors`, `materials`, `dimensionStyles`, `properties`,
-`assistant`, `problems`. Their place, rails and dragging are `Layout.tsx`; showing one is `dock.ts`.
+`assistant`, `problems`, `circuits`. Their place, rails and dragging are `Layout.tsx`; showing one is `dock.ts`.
 
 | Panel | Where it is |
 | --- | --- |
@@ -40,6 +40,7 @@ Each panel's frame is `[data-panel="<id>"]`, the ids of `PANELS` in `dock.ts`: `
 | Colours | `panels/LeftPanel.tsx`: `Colors` |
 | Materials | `panels/MaterialsPanel.tsx`; dragging one onto the plan: `materialDrag.tsx` |
 | Dimension styles | `panels/DimensionStylesPanel.tsx` |
+| Circuits (the consumer unit) | `panels/CircuitsPanel.tsx`, its actions `actions/circuits.ts`; what it counts `panelOf` in `core/src/networks/circuits.ts`; the colours on the plan `canvas/circuitMarks.ts`; the Circuit field `CircuitChoice` in `panels/properties/FieldRow.tsx` (probe `circuits`) |
 | Properties | `panels/properties/Properties.tsx`, one file per kind of section (`walls.tsx`, `paper.tsx`, `modifiers.tsx`, `building.tsx` (levels), `viewpoint.tsx`, `sun.tsx`, `tables.tsx`…); the rows `FieldRow.tsx` |
 | Fields tied by a calculation (a stair's): what a field changes outlined and said, what is said beside a heading (`Aside`), a number marked as not right (`Warned`) | `LinkedRow` in `panels/properties/FieldRow.tsx`; which, in the kind's data (`LinkedDef`) |
 | The ⓘ beside Selection, for a stair: what its sizes measure, drawn | `panels/properties/stairMeasures.tsx` |

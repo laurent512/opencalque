@@ -58,6 +58,14 @@ function sample(): Document {
     const link = (from: string, to: string): Op => ({ op: 'add_node', node: { type: 'link', parent: 'page_1', layer: 'layer_1', from, to } })
     ops.push(device('switch', 'elec.switch', 300, 3850), device('dimmer', 'elec.dimmer', 3800, 3850), device('light1', 'elec.light', 1000, 2700), device('light2', 'elec.light', 2500, 2700), device('spot', 'elec.spot', 4700, 3000))
     ops.push(link('switch', 'light1'), link('switch', 'light2'), link('dimmer', 'spot'))
+    // Their circuits, under one RCD, for the table of circuits and the single-line diagram.
+    ops.push(
+      { op: 'add_network', network: { id: 'rcd', domain: 'electrical', kind: 'rcd' } },
+      { op: 'add_network', network: { id: 'lights', domain: 'electrical', use: 'lighting', parent: 'rcd' } },
+      { op: 'add_network', network: { id: 'sockets', domain: 'electrical', use: 'sockets', parent: 'rcd' } },
+      { op: 'add_network', network: { id: 'kitchen', domain: 'electrical', use: 'kitchen', parent: 'rcd' } },
+      ...['light1', 'light2', 'spot'].map((id): Op => ({ op: 'update_node', id, patch: { networks: ['lights'] } })),
+    )
   }
   return (sampleHouse = applyOps(createDocument(), ops))
 }

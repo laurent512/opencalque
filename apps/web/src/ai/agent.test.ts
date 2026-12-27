@@ -232,7 +232,7 @@ describe('assistant', () => {
     const prompt = systemPrompt(registry)
     for (const kind of registry.parametric.keys()) expect(prompt).toContain(kind)
     expect(prompt).toContain('"wall"')
-    expect(TOOLS.map((t) => t.name)).toEqual(['apply_operations', 'read_document', 'describe_drawing', 'view_image', 'view_drawing', 'measure_drawing', 'check_drawing', 'read_controls', 'make_trade_sheet'])
+    expect(TOOLS.map((t) => t.name)).toEqual(['apply_operations', 'read_document', 'describe_drawing', 'view_image', 'view_drawing', 'measure_drawing', 'check_drawing', 'read_controls', 'read_circuits', 'make_trade_sheet'])
     expect(JSON.stringify(TOOLS[0].schema)).toContain('add_node')
   })
 

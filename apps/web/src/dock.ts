@@ -19,6 +19,7 @@ export const PANELS = {
   properties: msg('Properties'),
   assistant: msg('Assistant'),
   problems: msg('Problems'),
+  circuits: msg('Circuits'),
 } as const
 
 export type PanelId = keyof typeof PANELS
@@ -26,9 +27,10 @@ export type PanelId = keyof typeof PANELS
 /**
  * The panels not opened by themselves in an arrangement saved before they were added to the app
  * (Problems: it is in the first arrangement, behind the Assistant, and otherwise opened from File ›
- * Check the drawing or the note in the menu bar).
+ * Check the drawing or the note in the menu bar; Circuits, from the View menu or an object's
+ * Circuit in Properties).
  */
-export const ON_DEMAND: ReadonlySet<PanelId> = new Set(['problems'])
+export const ON_DEMAND: ReadonlySet<PanelId> = new Set(['problems', 'circuits'])
 
 /**
  * Which panels are currently open, for menus and buttons that reflect it, and which of them are
@@ -38,7 +40,7 @@ export const ON_DEMAND: ReadonlySet<PanelId> = new Set(['problems'])
 export const useDock = create(() => ({ open: [] as string[], alone: [] as string[] }))
 
 interface Dock {
-  show(id: PanelId): void
+  show(id: PanelId, keep?: PanelId): void
   toggle(id: PanelId): void
   reset(): void
 }
@@ -50,8 +52,11 @@ export function registerDock(next: Dock | null): void {
   dock = next
 }
 
-/** Opens a panel if it was closed and brings it to the front of its group. */
-export const showPanel = (id: PanelId) => dock?.show(id)
+/**
+ * Opens a panel if it was closed and brings it to the front of its group; with `keep`, a panel the
+ * person is working in, it goes behind that one instead when they share a group, so as not to hide it.
+ */
+export const showPanel = (id: PanelId, keep?: PanelId) => dock?.show(id, keep)
 export const togglePanel = (id: PanelId) => dock?.toggle(id)
 /** Puts every panel back where it is in a fresh install. */
 export const resetLayout = () => dock?.reset()

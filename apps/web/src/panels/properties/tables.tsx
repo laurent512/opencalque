@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { pagesOf, SCHEDULES, settingsOf, TABLE_WORDS, tableItems, tableWord, unitless, withUnit, type NodeOf, type Schedule } from '@opencalque/core'
-import { SCHEDULE_NAMES, scheduleFields, tableColumns } from '../../actions'
+import { SCHEDULE_NAMES, scheduleFields, tableColumns, tableLabels } from '../../actions'
 import { registry } from '../../extensions'
 import { t } from '../../i18n'
 import { apply, useStore } from '../../store'
 import { YesNo } from '../../ui'
 import { Select } from '../../Select'
+
+/** The kinds of table that count the whole drawing rather than a page. */
+const DRAWING_WIDE = new Set(['circuits', 'diagram'])
 
 /*
  * What the Properties panel shows of a table of quantities, besides how it is written: what it
@@ -25,7 +28,8 @@ export function TableSettings({ node }: { node: NodeOf<'table'> }) {
   /** Another kind of table: its usual columns, all its rows, and its usual title when the table had the usual one of its kind. */
   const schedule = (next: Schedule) => {
     const usual = (SCHEDULES as readonly string[]).includes(node.schedule) && node.title === t(SCHEDULE_NAMES[node.schedule as Schedule])
-    set({ schedule: next, columns: null, only: null, ...(usual || !node.title ? { title: t(SCHEDULE_NAMES[next]) } : {}) })
+    // The words of the new kind it has none of yet (the uses of circuits) in the language in use.
+    set({ schedule: next, columns: null, only: null, labels: { ...tableLabels(next), ...node.labels }, ...(usual || !node.title ? { title: t(SCHEDULE_NAMES[next]) } : {}) })
   }
   // What it could list, and which of those it does: choosing starts from every one, to be taken away from.
   const items = tableItems(node, doc, registry)
@@ -44,7 +48,8 @@ export function TableSettings({ node }: { node: NodeOf<'table'> }) {
           options={SCHEDULES.map((one) => ({ value: one, label: t(SCHEDULE_NAMES[one]) }))}
         />
       </label>
-      {pages.length > 1 && (
+      {/* The consumer unit is the whole drawing's, whatever page. */}
+      {pages.length > 1 && !DRAWING_WIDE.has(node.schedule) && (
         <label className="field">
           <span>{t('On the page')}</span>
           <Select

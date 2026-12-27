@@ -1,7 +1,8 @@
-import { add, ceilingKind, CONTROL, DEFAULT_WALL_HEIGHT, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, type LinkedDef, frameGrips, heightInPlace, heightOf, levelCeiling, planWallHeight, rootOf, slabThickness, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, propsInPlace, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern, type Remark, type WorkedDef } from '@opencalque/core'
+import { add, ceilingKind, circuitOf, CONTROL, DEFAULT_WALL_HEIGHT, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, type LinkedDef, frameGrips, heightInPlace, heightOf, levelCeiling, planWallHeight, rootOf, slabThickness, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, propsInPlace, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern, type Remark, type WorkedDef } from '@opencalque/core'
 import { msg, t } from '../../i18n'
 import { registry } from '../../extensions'
 import { frameShown } from '../../perspective/seen'
+import { takesCircuit } from '../../actions/circuits'
 
 /* The fields of the Properties panel, by type of object: which properties are shown, under which heading, as what kind of field. */
 
@@ -66,6 +67,8 @@ export interface FieldSpec {
   ends?: 'start' | 'end'
   /** The choice is of one of the drawing's materials, picked from a list showing each with its swatch (`MaterialChoice`). */
   material?: boolean
+  /** The choice is of one of the drawing's circuits, or a new one (`CircuitChoice`). */
+  circuit?: boolean
   /** Said when the pointer rests on the field: what the number is measured to. */
   note?: string
   /** Written faint after the number in its box: its unit when it is not a length nor an angle, as "%". */
@@ -104,6 +107,8 @@ export interface FieldSpec {
 }
 
 export const GEOMETRY = msg('Geometry')
+/** Whether a table lists rows: a single-line diagram is drawn, with no rows nor total. */
+const listsRows = (node: Node) => !(node.type === 'table' && node.schedule === 'diagram')
 /** What is worked out of the rest, never typed (an area, a perimeter): a section of its own, last, apart from what is set (the owner's choice). */
 export const MEASUREMENTS = msg('Measurements')
 /** A sun's shade on the plan: whether it is drawn, and its colours. */
@@ -677,9 +682,9 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
     len('x', msg('X')),
     len('y', msg('Y')),
     len('size', msg('Text size'), 200),
-    { path: 'totals', label: msg('Total row'), type: 'boolean', fallback: true },
+    { path: 'totals', label: msg('Total row'), type: 'boolean', fallback: true, when: listsRows },
     // Past this many, its rows go on in a block beside it: a long legend stays on the sheet.
-    { ...num('rowsPerBlock', msg('Rows per block')), optional: true },
+    { ...num('rowsPerBlock', msg('Rows per block')), optional: true, when: listsRows },
     stroke(LOOK),
     fill('#ffffff', msg('default'), { filled: true }),
   ],
@@ -1100,5 +1105,15 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
     // A stair's are named in full, over two lines: which height, and which depth, is what is asked.
     .map((field) => (kind?.climbs ? { ...field, label: field.link?.short ?? field.label, twoLines: true } : field))
   // One made of a material, as a wall is (a column), has its material's fill and none of its own to set.
-  return [x, y, ...z, rotation, ...shown, ...sized, ...own, ...(kind?.material ? [stroke(LOOK)] : STYLE)]
+  return [x, y, ...z, rotation, ...shown, ...sized, ...own, ...circuitFields(node, doc), ...(kind?.material ? [stroke(LOOK)] : STYLE)]
+}
+
+/** The circuit of the consumer unit a socket, a light or an appliance is on, and whether its number is written beside it on the plan. */
+const ELECTRICAL_SECTION = msg('Electrical')
+function circuitFields(node: Node, doc: Document): FieldSpec[] {
+  if (!takesCircuit(doc, node)) return []
+  return [
+    { path: 'networks', label: msg('Circuit'), type: 'string', section: ELECTRICAL_SECTION, circuit: true, get: (n, d) => circuitOf(d, n)?.id ?? '' },
+    { path: 'showCircuit', label: msg('Circuit on plan'), type: 'boolean', fallback: false, section: ELECTRICAL_SECTION, nested: true, when: (n, d) => circuitOf(d, n) !== null },
+  ]
 }

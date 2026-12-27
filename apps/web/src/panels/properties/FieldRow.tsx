@@ -1,8 +1,8 @@
-import { applyOps, depthPatch, rootOf, dividerLength, floorMaterialOf, type Document, lengthOf, newId, type Node, type NodeOf, resolveColor, DEFAULT_INK, type Op, type Pattern, type Remark, wallEndsOf, wallLength, turnToOps } from '@opencalque/core'
+import { applyOps, circuitsOf, depthPatch, rootOf, dividerLength, floorMaterialOf, type Document, lengthOf, newId, type Node, type NodeOf, resolveColor, DEFAULT_INK, type Op, type Pattern, type Remark, wallEndsOf, wallLength, turnToOps } from '@opencalque/core'
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Pipette, Link2, Undo2, SquareSplitHorizontal, TriangleAlert } from 'lucide-react'
-import { editLevelHeight, pickMaterialTool } from '../../actions'
+import { circuitTitle, editLevelHeight, newCircuitFor, onCircuitOps, pickMaterialTool } from '../../actions'
 import { Tip } from '../../Tip'
 import { msg, t } from '../../i18n'
 import { registry } from '../../extensions'
@@ -27,6 +27,9 @@ import { Select } from '../../Select'
 import { FontChoice } from '../../FontChoice'
 
 /* One field of the Properties panel, for one object or several, and the sections fields are shown in. */
+
+/** The choice of the Circuit field that makes a new circuit rather than picking one. */
+const NEW_CIRCUIT = '+new'
 
 export function read(node: object, path: string): unknown {
   return path.split('.').reduce<any>((value, key) => value?.[key], node)
@@ -118,7 +121,7 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
   if (field.type === 'number' && field.percent) {
     return <PercentField label={t(field.label)} value={typeof value === 'number' ? value : mixed ? undefined : Number(value) || 0} onChange={commit} />
   }
-  if (field.type === 'number' || (field.type === 'string' && !field.options && !field.material)) {
+  if (field.type === 'number' || (field.type === 'string' && !field.options && !field.material && !field.circuit)) {
     // What an empty field stands for, when every object selected takes the same (walls of one level).
     const implied = field.implied && !mixed ? field.implied(node, doc) : undefined
     const same = implied !== undefined && nodes.every((n) => field.implied!(n, doc) === implied)
@@ -208,6 +211,7 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
       </div>
     )
   }
+  if (field.circuit) return <CircuitChoice label={t(field.label)} ids={nodes.map((n) => n.id)} value={mixed ? undefined : ((value as string | undefined) ?? '')} />
   if (field.ends) {
     // Not a label: a label would hand every click to the first button in it.
     return (
@@ -256,6 +260,25 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
         />
       )}
     </Row>
+  )
+}
+
+/**
+ * The circuit of the consumer unit an object is on: the drawing's circuits by their numbers, none,
+ * or a new one made for what is selected (its use from what it is: lights, sockets, an appliance).
+ */
+function CircuitChoice({ label, ids, value }: { label: string; ids: string[]; value: string | undefined }) {
+  const networks = useStore((s) => s.doc.networks)
+  const choices = useMemo(() => circuitsOf({ networks } as Document).map((circuit, i) => ({ value: circuit.id, label: circuitTitle(i + 1, circuit) })), [networks])
+  const pick = (chosen: string) => {
+    if (chosen === NEW_CIRCUIT) return void newCircuitFor(ids)
+    apply(onCircuitOps(useStore.getState().doc, ids, chosen || null))
+  }
+  return (
+    <div className="field">
+      <span>{label}</span>
+      <Select aria-label={label} value={value ?? 'mixed'} placeholder={value === undefined ? t('Mixed') : undefined} onChange={pick} options={[{ value: '', label: t('None') }, ...choices, { value: NEW_CIRCUIT, label: t('New circuit') }]} />
+    </div>
   )
 }
 

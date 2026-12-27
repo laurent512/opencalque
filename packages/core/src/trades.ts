@@ -20,8 +20,8 @@ import { roomAt } from './rooms'
  * the MCP server and the experts of the editor know them alike.
  */
 
-/** A table a trade's sheet holds: its objects with their symbols, the same counted room by room, what controls what, the rooms, the floors, the walls, the openings. */
-export type TradeTable = 'legend' | 'byRoom' | 'controls' | 'rooms' | 'floors' | 'walls' | 'openings'
+/** A table a trade's sheet holds: its objects with their symbols, the same counted room by room, what controls what, the circuits and their diagram, the rooms, the floors, the walls, the openings. */
+export type TradeTable = 'legend' | 'byRoom' | 'controls' | 'circuits' | 'diagram' | 'rooms' | 'floors' | 'walls' | 'openings'
 
 export interface Trade {
   /** Also the id of the expert of the trade in the editor. */
@@ -58,7 +58,7 @@ export const TRADES: readonly Trade[] = [
     kinds: ['elec.socket', 'elec.socket32', 'elec.switch', 'elec.pushbutton', 'elec.dimmer', 'elec.motion', 'elec.shutterswitch', 'elec.shutter', 'elec.board', 'elec.junction', 'elec.smoke', 'elec.network', 'elec.tv', 'elec.intercom', 'elec.remote', 'elec.fan'],
     // The electrician wires the lights too, and places the sockets of the worktop over the kitchen units.
     shows: ['lighting', 'kitchen'],
-    tables: ['legend', 'byRoom', 'controls'],
+    tables: ['legend', 'byRoom', 'controls', 'circuits', 'diagram'],
     view: 'plan',
     scales: PLAN_SCALES,
     paper: A3,
@@ -201,6 +201,9 @@ export interface TradeSheetWords {
   legend?: string
   byRoom?: string
   controls?: string
+  /** The table of circuits (the power balance) and the single-line diagram. */
+  circuits?: string
+  diagram?: string
   rooms?: string
   floors?: string
   walls?: string
@@ -225,6 +228,8 @@ export const TRADE_SHEET_WORDS: Required<Omit<TradeSheetWords, 'page' | 'sheet' 
   legend: 'Legend',
   byRoom: 'Quantities by room',
   controls: 'What controls what',
+  circuits: 'Circuits and power balance',
+  diagram: 'Single-line diagram',
   rooms: 'Rooms',
   floors: 'Floors',
   walls: 'Walls',
@@ -628,6 +633,9 @@ function tableNodes(doc: Document, registry: Registry, trade: Trade, source: str
     if (table === 'legend' && own.length > 0) out.push({ ...common, schedule: 'objects', title: words.legend, columns: ['symbol', 'name', 'count'], only: own })
     if (table === 'byRoom' && own.length > 0) out.push({ ...common, schedule: 'objects', by: 'room', title: words.byRoom, columns: ['name', 'count'], only: own })
     if (table === 'controls' && probe({ ...common, schedule: 'controls' }).length > 0) out.push({ ...common, schedule: 'controls', title: words.controls })
+    // The consumer unit, once the drawing has circuits: the whole drawing's, whatever page.
+    if (table === 'circuits' && probe({ ...common, schedule: 'circuits' }).length > 0) out.push({ ...common, schedule: 'circuits', title: words.circuits })
+    if (table === 'diagram' && probe({ ...common, schedule: 'circuits' }).length > 0) out.push({ ...common, schedule: 'diagram', title: words.diagram })
     if (table === 'rooms' && probe({ ...common, schedule: 'rooms' }).length > 0) out.push({ ...common, schedule: 'rooms', title: words.rooms })
     if (table === 'floors' && probe({ ...common, schedule: 'floors' }).length > 0) out.push({ ...common, schedule: 'floors', title: words.floors })
     if (table === 'walls' && probe({ ...common, schedule: 'walls' }).length > 0) out.push({ ...common, schedule: 'walls', title: words.walls })

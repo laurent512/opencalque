@@ -30,6 +30,8 @@ export function tradeSheetWords(trade: string): TradeSheetWords {
     legend: t('Legend'),
     byRoom: t('Quantities by room'),
     controls: t('What controls what'),
+    circuits: t('Circuits and power balance'),
+    diagram: t('Single-line diagram'),
     rooms: t('Rooms'),
     floors: t('Floor areas by material'),
     walls: t('Walls by material'),

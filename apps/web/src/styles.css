@@ -12233,3 +12233,77 @@ button.turn-status:hover {
   flex: none;
   border-radius: 3px;
 }
+
+/* The consumer unit (`CircuitsPanel`): its RCDs, each over its circuits, a circuit's settings under it when open. */
+.circuit-group {
+  margin-bottom: 4px;
+}
+
+.circuits-place {
+  margin: 10px 16px 2px var(--inset);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.circuit-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 26px;
+  padding: 3px 10px 3px var(--inset);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.circuit-row:hover,
+.circuit-row.open {
+  background: var(--hover);
+}
+
+.circuit-row .circuit-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.circuit-row .faint,
+.circuit-rcd .faint {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.circuit-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.circuit-warn {
+  flex: none;
+  color: #d97706;
+}
+
+.circuit-loose .problem-go svg {
+  color: #d97706;
+}
+
+.circuit-settings {
+  padding: 4px 0 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--hover);
+}
+
+.circuit-said {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
