@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- Fifteen objects for offices in the object library: a reception counter, a waiting bench, an L-shaped desk, a window counter and a high table with stools, a table with benches, a meeting booth, a phone booth, a filing cabinet, a cabinet, lockers, a copier, a water cooler, a whiteboard and a projection screen, each drawn on the plan, in elevations and in 3D (#84).
+
 ## 2.31.0 — 2026-12-26
 
 ### New
