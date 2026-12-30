@@ -1,3 +1,4 @@
+import { KEPT_TURN } from '../doorWays'
 import { alignables, applyOps, boundsOf, nextCaptionNumber, canSplit, canTrim, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, nodePrimitives, rootOf, outerFaces, outerSide, placeAgainstWall, placeBeside, buildingWallsAt, ROOF_KIND, roofOverWalls, roofTurnAt, roomAt, roomFaces, roomViews, snapOpeningToWall, type Alignable, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
 import { libraryOps, paintLook, pickMaterial, pickStyle } from '../../actions'
 import { floorAt, showEyedropped } from '../../materialDrag'
@@ -361,7 +362,7 @@ export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
       const placed = s.placing.type === 'parametric' ? { kind: s.placing.kind, props: s.placing.props ?? {} } : null
       const onWall =
         placed && !e.altKey
-          ? (snapOpeningToWall(s.base ?? s.doc, s.scope, registry, placed, world, 10 / s.view.zoom, gridStep(s.view.zoom, s.doc.settings?.grid)) ??
+          ? (snapOpeningToWall(s.base ?? s.doc, s.scope, registry, placed, world, 10 / s.view.zoom, gridStep(s.view.zoom, s.doc.settings?.grid), s.placingKept ? KEPT_TURN : undefined) ??
             placeAgainstWall(s.base ?? s.doc, s.scope, registry, { ...placed, rotation: s.placingRotation }, world, aroundPlaced(c), MOUNT_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom, gridStep(s.view.zoom, s.doc.settings?.grid)))
           : null
       if (onWall) out.marker = null

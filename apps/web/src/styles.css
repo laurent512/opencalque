@@ -6913,6 +6913,18 @@ svg.lucide.icon-bold {
   color: var(--text);
 }
 
+/* The ways a door can open, each a picture of it, no higher than the words beside them. */
+.door-ways .yes-no > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.door-ways svg {
+  width: 24px;
+  height: 18px;
+}
+
 .yes-no > button.active {
   background: var(--bg);
   box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 8%);

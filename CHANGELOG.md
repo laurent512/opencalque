@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- The Door tool shows the ways a door can open as pictures in the bar above the tools: the one chosen is kept from either side of a wall, and for the next doors, until another tool is taken. By the pointer, the first choice, opens it to the side of the wall the pointer is on, as before (#102).
+
 ## 2.31.0 — 2026-12-26
 
 ### New

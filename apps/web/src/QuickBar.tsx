@@ -16,6 +16,7 @@ import { type Tool } from './tools'
 import { WallToolMaterial } from './panels/properties/walls'
 import { WallToolPresets } from './panels/properties/presets'
 import { chooseOpeningMode, openingModeOf } from './panels/properties/breakthrough'
+import { DoorWays, useWaysToOpen } from './DoorWays'
 import { DashPicker, JustifyPicker, OneOf, scrub, YesNo } from './ui'
 import { formatNumber, parseLength, parseNumber, unit, unitSuffix } from './units'
 import { Select } from './Select'
@@ -302,6 +303,7 @@ export function QuickBar() {
   const sizes = bending ? bend : tool === 'divider' && dividerShape === 'curved' ? span : SIZES[tool]
   // A wall opening about to be placed has its sizes in the bar: width, height, underside height.
   const opening = placingKind === 'arch.wallopening'
+  const door = useWaysToOpen()
   // The choice of modes of a tool that has some, first in the bar, in a group of its own (#131), its
   // widest mode first and the one it starts in (the owner's choice). The bar always takes the width
   // of that mode, centred so, and the choice stays where it is
@@ -388,7 +390,7 @@ export function QuickBar() {
     </>
   )
   const slabs = tool === 'slab' || tool === 'hole'
-  if (!sizes && !opening && !hasModes) return null
+  if (!sizes && !opening && !hasModes && !door) return null
   // A length or an angle means nothing before there is a point to measure it from. A
   // width and a height do: typed first, they make a box that one click places. So does the
   // distance of an offset, which a click then places a copy at, the radius of a circle, which a
@@ -412,6 +414,7 @@ export function QuickBar() {
       )}
       <div className="quick-row">
         {hasModes && <div className="quick-group">{modes}</div>}
+        {door && <DoorWays {...door} />}
         {(opening || tool === 'breakthrough') && (
           <div className={opening ? 'quick-group' : 'quick-group reserved'} aria-hidden={!opening || undefined}>
             <PlacingLength field="width" label={t('Width')} least={1} />
