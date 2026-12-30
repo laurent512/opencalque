@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- A table of areas added and taken away, for a permit: each closed shape or room marked under Area in Properties (Add it, Take it away) is listed by its name, with how it is worked out (5.80 × 0.75) and its area, and the total is what is left (Object library › Tables of quantities, #88).
+
 ## 2.31.0 — 2026-12-26
 
 ### New

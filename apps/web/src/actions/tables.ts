@@ -18,6 +18,7 @@ export const SCHEDULE_NAMES: Record<Schedule, string> = {
   walls: msg('Walls by material'),
   openings: msg('Doors and windows'),
   breakthroughs: msg('Openings'),
+  areas: msg('Areas added and taken away'),
   controls: msg('What controls what'),
 }
 
@@ -29,6 +30,7 @@ export const SCHEDULE_ABOUT: Record<Schedule, string> = {
   walls: msg('Length, faces and volume of the walls of each material and thickness'),
   openings: msg('Doors and windows by kind and size'),
   breakthroughs: msg('Each opening through a wall, a ceiling or a floor, and each slot, by number'),
+  areas: msg('The shapes and rooms you mark in Properties as added or taken away, with their total'),
   controls: msg('Each switch, with the lights and sockets it controls'),
 }
 
@@ -55,6 +57,7 @@ const WORDS: Record<keyof typeof TABLE_WORDS, string> = {
   depth: msg('Depth ({unit})'),
   underside: msg('Underside ({unit})'),
   level: msg('Level'),
+  calculation: msg('Calculation'),
   controls: msg('Controls'),
   total: msg('Total'),
   none: '—',

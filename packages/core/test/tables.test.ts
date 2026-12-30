@@ -270,6 +270,31 @@ describe('a table of quantities', () => {
   })
 })
 
+describe('a table of areas', () => {
+  const marked = applyOps(house, [
+    { op: 'add_node', node: { type: 'rect', id: 'outline', name: 'Building', parent: 'page_1', layer: 'layer_1', x: -165, y: -165, width: 5330, height: 4330, counted: 'add' } },
+    { op: 'add_node', node: { type: 'ellipse', id: 'light', parent: 'page_1', layer: 'layer_1', cx: 1000, cy: 1000, rx: 500, ry: 500, counted: 'less' } },
+    { op: 'update_node', id: 'kitchen', patch: { counted: 'less' } },
+  ] as Op[])
+
+  it('adds up the shapes and rooms marked, less those taken away, and says how each is worked out', () => {
+    const { doc, node } = table({ schedule: 'areas' }, marked)
+    const shown = tableContent(node, doc, registry)
+    expect(shown.headings).toEqual(['Name', 'Calculation', 'Area (m²)'])
+    expect(shown.rows).toEqual([['Kitchen', '—', '-8.34'], ['Building', '5.33 × 4.33', '23.08'], ['—', 'π × 0.50²', '-0.79'], ['Total', '', '13.95']])
+    expect(tableItems(node, doc, registry).map((item) => item.key)).toEqual(['area:kitchen', 'area:outline', 'area:light'])
+  })
+
+  it('is written with the decimal separator and in the units of the drawing', () => {
+    expect(content({ schedule: 'areas', decimal: ',', only: ['area:outline'], totals: false }, marked).rows).toEqual([['Building', '5,33 × 4,33', '23,08']])
+    expect(content({ schedule: 'areas', system: 'imperial', only: ['area:outline'], totals: false }, marked).rows).toEqual([['Building', '17.49 × 14.21', '248.43']])
+  })
+
+  it('lists nothing on a page with nothing marked', () => {
+    expect(content({ schedule: 'areas' }).rows).toEqual([])
+  })
+})
+
 describe('a table of objects counted by room', () => {
   it('splits the count into a column for each named room, by name, and the total, what a component holds counted in its room', () => {
     const c = content({ schedule: 'objects', by: 'room' })
