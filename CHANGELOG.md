@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- Shift held while dragging what is selected moves it level or upright only, whichever way the pointer has gone further, pressed before the drag or during it (#145). A click with Shift on something selected still takes it out of the selection, now when the button is let go.
+
 ## 2.31.0 — 2026-12-26
 
 ### New
