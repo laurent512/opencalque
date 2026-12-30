@@ -20,4 +20,10 @@ describe('the choice of counting an area', () => {
     expect(has({ type: 'ellipse', cx: 0, cy: 0, rx: 10, ry: 10, from: 0, to: 90 })).toBe(false)
     expect(has({ type: 'line', a: points[0], b: points[1] })).toBe(false)
   })
+  it('leaves nothing behind when it is no longer counted', () => {
+    const rect = { id: 'n', parent: 'page_1', order: 'a0', type: 'rect', x: 0, y: 0, width: 10, height: 10, counted: 'less' } as Node
+    const field = fieldsOf(rect, doc).find((one) => one.path === 'counted')!
+    expect(field.set!(rect, '', doc)).toEqual([{ op: 'update_node', id: 'n', patch: { counted: null } }])
+    expect(field.set!(rect, 'add', doc)).toEqual([{ op: 'update_node', id: 'n', patch: { counted: 'add' } }])
+  })
 })

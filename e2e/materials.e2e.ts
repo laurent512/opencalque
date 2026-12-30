@@ -125,6 +125,50 @@ test('gives walls a material picked from the list, those that ship among them, e
   expect(Object.values<any>(doc.materials).find((material) => material.name === 'Float glass')).toMatchObject({ pattern: { kind: 'Glass' } })
 })
 
+test('lists the shapes marked in a table of areas, added or taken away, with what is left', async ({ page }) => {
+  await startWith(page, { snapToGrid: false, snapToObjects: false })
+  await recordSaves(page)
+  await openEditor(page)
+  const shape = (id: string, name: string, order: string, more: object) => ({ id, name, order, parent: 'page_1', layer: 'layer_1', ...more })
+  const plan = drawing({
+    a: shape('a', 'Building', 'a1', { type: 'rect', x: 0, y: 0, width: 5800, height: 3500 }),
+    b: shape('b', 'Shaft', 'a2', { type: 'rect', x: 1000, y: 1000, width: 1200, height: 750 }),
+    c: shape('c', 'Edge', 'a3', { type: 'line', a: { x: 0, y: 4000 }, b: { x: 5800, y: 4000 } }),
+  })
+  await choose(page, () => page.keyboard.press('Control+o'), 'plan.opencalque', plan)
+  await expect(objectRows(page)).toHaveCount(3)
+  const counted = page.locator('[data-panel="properties"] .field', { has: page.locator('span:text-is("Area table")') })
+  const count = async (row: string, how: string) => {
+    await objectRows(page).filter({ hasText: row }).click()
+    await counted.getByRole('combobox').click()
+    await page.getByRole('option', { name: how }).click()
+    await expect(counted).toContainText(how)
+  }
+  // A line closes nothing: there is no area of it to count.
+  await objectRows(page).filter({ hasText: 'Edge' }).click()
+  await expect(counted).toHaveCount(0)
+  await count('Building', 'Add it')
+  await count('Shaft', 'Take it away')
+  await page.screenshot({ path: test.info().outputPath('area-marked.png') })
+
+  await page.getByTitle('Object library: stairs, furniture and every other object').click()
+  await librarySection(page, 'Tables of quantities').click()
+  await page.screenshot({ path: test.info().outputPath('area-library.png') })
+  await page.locator('.warehouse-card', { has: page.locator('strong', { hasText: 'Areas added and taken away' }) }).click()
+  const box = (await canvas(page).boundingBox())!
+  await page.mouse.move(box.x + 450, box.y + 120, { steps: 4 })
+  await page.mouse.click(box.x + 450, box.y + 120)
+  await expect(page.locator('[data-panel="objects"] .row.selected')).toHaveText(/Table of quantities/)
+  await page.screenshot({ path: test.info().outputPath('area-table.png') })
+  const doc = await saved(page)
+  expect([doc.nodes.a.counted, doc.nodes.b.counted, doc.nodes.c.counted]).toEqual(['add', 'less', undefined])
+  const table = Object.values<any>(doc.nodes).find((n) => n.type === 'table')
+  expect(table).toMatchObject({ schedule: 'areas', title: 'Areas added and taken away' })
+  // Not counted again, it is no longer said to be anything.
+  await count('Shaft', 'Not counted')
+  expect((await saved(page)).nodes.b.counted).toBeUndefined()
+})
+
 test('gives a floor a material, and places a table of quantities that counts the floors and follows the drawing', async ({ page }) => {
   await startWith(page)
   await recordSaves(page)
@@ -153,7 +197,7 @@ test('gives a floor a material, and places a table of quantities that counts the
 
   await page.getByTitle('Object library: stairs, furniture and every other object').click()
   await librarySection(page, 'Tables of quantities').click()
-  await expect(page.locator('.warehouse-card strong')).toHaveText(['Objects placed', 'Floor areas by material', 'Rooms', 'Walls by material', 'Doors and windows', 'Openings', 'What controls what'])
+  await expect(page.locator('.warehouse-card strong')).toHaveText(['Objects placed', 'Floor areas by material', 'Rooms', 'Walls by material', 'Doors and windows', 'Openings', 'Areas added and taken away', 'What controls what'])
   await page.locator('.warehouse-card', { has: page.locator('strong', { hasText: 'Floor areas by material' }) }).click()
   const box = (await canvas(page).boundingBox())!
   await page.mouse.move(box.x + 650, box.y + 150, { steps: 4 })

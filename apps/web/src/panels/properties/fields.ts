@@ -251,7 +251,7 @@ const SHAPE_STYLE: FieldSpec[] = [stroke(LOOK), fill('none', msg('none'))]
 /** Whether a closed shape or a room is listed in the tables of areas, and added or taken away there. */
 const COUNTED: FieldSpec = {
   path: 'counted',
-  label: msg('In the area table'),
+  label: msg('Area table'),
   type: 'string',
   section: msg('Area'),
   fallback: '',
@@ -260,7 +260,7 @@ const COUNTED: FieldSpec = {
     { value: 'add', label: msg('Add it') },
     { value: 'less', label: msg('Take it away') },
   ],
-  segmented: true,
+  set: (node, value) => [{ op: 'update_node', id: node.id, patch: { counted: value || null } }],
   note: msg('Listed by its name in the table of areas (Object library › Tables of quantities): draw round the building and add it, then take away shafts and voids.'),
   when: (node) => node.type === 'room' || shapeMeasure(node) !== null,
 }

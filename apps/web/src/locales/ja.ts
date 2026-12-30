@@ -1313,7 +1313,7 @@ export const ja: Record<string, string> = {
   "Areas added and taken away": "加算・減算する面積",
   "The shapes and rooms you mark in Properties as added or taken away, with their total": "プロパティで加算または減算とした図形と部屋、およびその合計",
   "Calculation": "計算式",
-  "In the area table": "面積表での扱い",
+  "Area table": "面積表",
   "Not counted": "数えない",
   "Add it": "加算",
   "Take it away": "減算",

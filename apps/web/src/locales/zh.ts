@@ -1313,7 +1313,7 @@ export const zh: Record<string, string> = {
   "Areas added and taken away": "加上和减去的面积",
   "The shapes and rooms you mark in Properties as added or taken away, with their total": "在属性中标记为加上或减去的图形和房间，及其合计",
   "Calculation": "计算式",
-  "In the area table": "在面积表中",
+  "Area table": "面积表",
   "Not counted": "不计入",
   "Add it": "加上",
   "Take it away": "减去",

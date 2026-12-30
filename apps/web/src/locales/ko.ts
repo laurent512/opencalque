@@ -1313,7 +1313,7 @@ export const ko: Record<string, string> = {
   "Areas added and taken away": "더하고 뺀 면적",
   "The shapes and rooms you mark in Properties as added or taken away, with their total": "속성에서 더하거나 빼도록 표시한 도형과 방, 그리고 합계",
   "Calculation": "계산식",
-  "In the area table": "면적표에서",
+  "Area table": "면적표",
   "Not counted": "세지 않음",
   "Add it": "더하기",
   "Take it away": "빼기",

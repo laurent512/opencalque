@@ -1313,7 +1313,7 @@ export const tr: Record<string, string> = {
   "Areas added and taken away": "Eklenen ve çıkarılan alanlar",
   "The shapes and rooms you mark in Properties as added or taken away, with their total": "Özellikler’de eklenen ya da çıkarılan olarak işaretlediğiniz şekiller ve odalar, toplamlarıyla",
   "Calculation": "Hesap",
-  "In the area table": "Alan tablosunda",
+  "Area table": "Alan tablosu",
   "Not counted": "Sayılmaz",
   "Add it": "Ekle",
   "Take it away": "Çıkar",

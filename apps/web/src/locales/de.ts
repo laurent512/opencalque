@@ -1313,7 +1313,7 @@ export const de: Record<string, string> = {
   "Areas added and taken away": "Addierte und abgezogene Flächen",
   "The shapes and rooms you mark in Properties as added or taken away, with their total": "Die Formen und Räume, die Sie in den Eigenschaften als addiert oder abgezogen markieren, mit ihrer Summe",
   "Calculation": "Berechnung",
-  "In the area table": "In der Flächentabelle",
+  "Area table": "Flächentabelle",
   "Not counted": "Nicht gezählt",
   "Add it": "Addieren",
   "Take it away": "Abziehen",
