@@ -1925,6 +1925,8 @@ export const ja: Record<string, string> = {
   "ten at a time": "10 ずつ",
   "Show height ladder": "高さスケールを表示",
   "The ceiling of {room} is {ceiling} high, above the slab over it at {slab}": "{room} の天井は {ceiling} で、上の床版 {slab} より高い位置にあります",
+  "{object} crosses a wall": "{object} が壁を横切っています",
+  "{object} overlaps another stair or a floor opening": "{object} が別の階段や床の開口と重なっています",
   "Between the ceiling and the slab of the level above": "天井と上の階の床版の間",
   "The slab it stands on, under its floor; under the lowest level, it is under the ground. Slabs with no thickness of their own are as thick.": "この階が載る床版（床の下）。最下階では地盤の下にあります。独自の厚さを持たない床版はこの厚さになります。",
   "Walls with no height of their own go up to the slab above.": "高さを持たない壁は上のスラブまで立ち上がります。",

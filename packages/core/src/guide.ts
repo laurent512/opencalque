@@ -9,7 +9,7 @@ import { MOST_ROWS, type ParamDef, type ParametricKind, type Registry } from './
 
 const CHECKING = `# Checking your work
 
-The result of apply_operations lists under "problems" what the edit got wrong that the drawing can tell: a room whose walls do not close and the wall end that may be why, walls drawn over each other, a door or window outside its wall. Put right those you caused. check_drawing lists every such problem of a page, those that were there before you included.
+The result of apply_operations lists under "problems" what the edit got wrong that the drawing can tell: a room whose walls do not close and the wall end that may be why, walls drawn over each other, a door or window outside its wall, a stair through a wall or over an opening. Put right those you caused. check_drawing lists every such problem of a page, those that were there before you included.
 
 A room's area is not stored: it comes from the walls each time. Use measure_drawing for floor areas, wall lengths and counts rather than working them out, and to confirm what you report.`
 

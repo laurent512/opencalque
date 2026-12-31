@@ -8,6 +8,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ### Fixed
 - Assistant: a picture attached to a message is no longer lost when the session is made again (changing the model, the thinking effort or other settings) or when a conversation is reopened or the app restarts: the history kept in the browser stores a reference to each picture and the picture itself in IndexedDB, and a session made again in the same run keeps the pictures. A setting that does not change what the session is given (the proxy, the colours, which experts are left out) no longer makes the session anew.
+- The drawing check now looks at stairs: a stair whose flight goes through a wall, or that overlaps another stair or a floor opening on its plan (unless both are the same stairwell), is reported by `apply_operations`, `check_drawing` and the Problems panel (#153).
 
 ## 2.31.0 — 2026-12-26
 
