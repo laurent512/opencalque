@@ -37,7 +37,7 @@ function team(sessions: Partial<Record<SpeakerId, ChatSession>>, experts = true)
     editor,
     edit,
     experts,
-    session: (speaker) => sessions[speaker] ?? scripted([]).session,
+    session: async (speaker) => sessions[speaker] ?? scripted([]).session,
     opening: () => '',
     start: () => undefined,
     layer: (speaker) => (speaker === 'kitchen' ? 'Kitchen' : speaker === 'heating' ? 'Heating' : undefined),

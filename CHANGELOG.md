@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Fixed
+- Assistant: a picture attached to a message is no longer lost when the session is made again (changing the model, the thinking effort or other settings) or when a conversation is reopened or the app restarts: the history kept in the browser stores a reference to each picture and the picture itself in IndexedDB, and a session made again in the same run keeps the pictures. A setting that does not change what the session is given (the proxy, the colours, which experts are left out) no longer makes the session anew.
+
 ## 2.31.0 — 2026-12-26
 
 ### New

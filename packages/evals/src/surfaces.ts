@@ -151,7 +151,7 @@ async function runWithTeam(task: Task, start: Document, provider: Provider, sign
     editor,
     edit: (doc, ops) => applyEdit(doc, ops, registry),
     experts: true,
-    session: (speaker) => {
+    session: async (speaker) => {
       const known = sessions.get(speaker)
       if (known) return known
       const session = recorded(provider.createSession({ system, tools }), run)

@@ -56,7 +56,21 @@ export interface ChatSession {
    * `createSession` later. It is made small enough to store: pictures and old copies of the drawing
    * are left out.
    */
-  snapshot(): unknown
+  snapshot(options?: SnapshotOptions): unknown
+}
+
+/** How `snapshot` gives the conversation back: compacted for storage, or as it was sent. */
+export interface SnapshotOptions {
+  /**
+   * The history as it was sent, pictures and reasoning included: for a session made again in this
+   * run of the app (the model or a setting changed). Never stored as it is.
+   */
+  full?: boolean
+  /**
+   * While compacting (not `full`), what stands in the place of a picture: a reference to read it
+   * back from later. Absent, a note that it is gone (`PICTURE_GONE`) is written.
+   */
+  picture?: (picture: Picture, part: Record<string, unknown>) => unknown
 }
 
 export interface Provider {

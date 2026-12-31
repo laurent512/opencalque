@@ -79,7 +79,7 @@ export function traced(speaker: string, session: ChatSession): ChatSession {
   if (!tracing) return session
   const names = new Map<string, string>()
   return {
-    snapshot: () => session.snapshot(),
+    snapshot: (options) => session.snapshot(options),
     async send(input, out, signal) {
       if ('results' in input)
         trace('tool results', {

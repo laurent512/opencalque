@@ -1,5 +1,5 @@
 import { t } from '../i18n'
-import { PICTURE_GONE, shorten, type Provider, type ToolCall, type TurnInput, type TurnStream, type Usage } from './types'
+import { PICTURE_GONE, shorten, type Provider, type SnapshotOptions, type ToolCall, type TurnInput, type TurnStream, type Usage } from './types'
 
 /** The tokens a service says an answer took, in the protocol's words, or undefined when it does not say. */
 function usageOf(value: unknown): Usage | undefined {
@@ -235,8 +235,14 @@ export function compatibleProvider(config: { apiKey: string; model: string; base
     unanswered: string[]
   }
   const imagePart = (picture: { mime: string; data: string }) => ({ type: 'image_url', image_url: { url: `data:${picture.mime};base64,${picture.data}` } })
-  /** A copy of the conversation small enough to store: no pictures and no old copies of the drawing. */
-  const compact = (messages: Message[]): Message[] =>
+  /** The picture a part of a message holds, or null for any other part. */
+  const pictureOf = (part: Record<string, any>): { mime: string; data: string } | null => {
+    if (part?.type !== 'image_url' || typeof part.image_url?.url !== 'string') return null
+    const match = /^data:([^;]+);base64,(.+)$/.exec(part.image_url.url)
+    return match ? { mime: match[1], data: match[2] } : null
+  }
+  /** A copy of the conversation small enough to store: no old copies of the drawing, no reasoning, and a picture is put away (`picture` gives what stands in its place) or noted gone. */
+  const compact = (messages: Message[], keep?: (picture: { mime: string; data: string }, part: Record<string, unknown>) => unknown): Message[] =>
     messages.map((full) => {
       // The model's reasoning is long, and no service needs it back in a later request.
       const message = { ...full }
@@ -244,7 +250,14 @@ export function compatibleProvider(config: { apiKey: string; model: string; base
       const { content } = message
       if (typeof content === 'string') return { ...message, content: shorten(content) }
       if (!Array.isArray(content)) return message
-      return { ...message, content: content.map((part) => (part.type === 'text' ? { ...part, text: shorten(part.text) } : { type: 'text', text: PICTURE_GONE })) }
+      return {
+        ...message,
+        content: content.map((part) => {
+          if (part.type === 'text') return { ...part, text: shorten(part.text) }
+          const picture = keep && pictureOf(part)
+          return picture ? (keep(picture, part) as Message) : { type: 'text', text: PICTURE_GONE }
+        }),
+      }
     })
 
   return {
@@ -318,7 +331,9 @@ export function compatibleProvider(config: { apiKey: string; model: string; base
           unanswered = calls.map((call) => call.id)
           return { calls, stop: calls.length > 0 ? 'tools' : 'done', usage }
         },
-        snapshot: (): History => ({ messages: compact(messages.slice(1)), unanswered }),
+        // `full`: the history as it was sent (the model's reasoning and the pictures included), for
+        // a session made again in this run. Otherwise a compact one, a picture put away by `picture`.
+        snapshot: (options?: SnapshotOptions): History => ({ messages: options?.full ? messages.slice(1) : compact(messages.slice(1), options?.picture), unanswered }),
       }
     },
 

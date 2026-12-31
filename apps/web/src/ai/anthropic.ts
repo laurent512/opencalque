@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { t } from '../i18n'
-import { PICTURE_GONE, shorten, type Picture, type Provider, type ToolResult, type TurnInput } from './types'
+import { PICTURE_GONE, shorten, type Picture, type Provider, type SnapshotOptions, type ToolResult, type TurnInput } from './types'
 
 type Message = Anthropic.Beta.BetaMessageParam
 type Block = Anthropic.Beta.BetaContentBlockParam
@@ -27,13 +27,18 @@ interface History {
  * by another Claude model: no pictures, no old copies of the drawing, and no reasoning blocks,
  * which are only valid in the unchanged conversation that produced them.
  */
-function compact(messages: Message[]): Message[] {
+function compact(messages: Message[], keep?: (picture: { mime: string; data: string }, block: Record<string, unknown>) => unknown): Message[] {
+  // A picture kept away (a reference in its place) or noted gone, when the history is stored.
+  const away = (block: Block): Block => {
+    if (!keep || block.type !== 'image' || block.source.type !== 'base64') return { type: 'text', text: PICTURE_GONE }
+    return keep({ mime: block.source.media_type, data: block.source.data }, block as unknown as Record<string, unknown>) as Block
+  }
   const slim = (block: Block): Block[] => {
     if (block.type === 'thinking' || block.type === 'redacted_thinking') return []
-    if (block.type === 'image') return [{ type: 'text', text: PICTURE_GONE }]
+    if (block.type === 'image') return [away(block)]
     if (block.type === 'text') return [{ ...block, text: shorten(block.text) }]
     if (block.type === 'tool_result' && Array.isArray(block.content)) {
-      const content = block.content.map((part) => (part.type === 'text' ? { ...part, text: shorten(part.text) } : { type: 'text' as const, text: PICTURE_GONE }))
+      const content = block.content.map((part) => (part.type === 'text' ? { ...part, text: shorten(part.text) } : part.type === 'image' ? away(part) : { type: 'text' as const, text: PICTURE_GONE })) as typeof block.content
       return [{ ...block, content }]
     }
     return [block]
@@ -143,7 +148,9 @@ export function anthropicProvider(config: { apiKey: string; model: string }): Pr
           unanswered = calls.map((call) => call.id)
           return { calls: calls.map(({ id, name, input }) => ({ id, name, input })), stop: calls.length > 0 ? 'tools' : 'done', usage }
         },
-        snapshot: (): History => ({ messages: compact(messages), unanswered }),
+        // `full`: the history as it was sent (reasoning and pictures included), for a session made
+        // again in this run. Otherwise a compact one, a picture put away by `picture`.
+        snapshot: (options?: SnapshotOptions): History => ({ messages: options?.full ? messages : compact(messages, options?.picture), unanswered }),
       }
     },
 
