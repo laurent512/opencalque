@@ -229,6 +229,11 @@ const http: Http = async (url, init, signal, onChunk) => {
     signal.addEventListener('abort', stop)
     try {
       return await platform.request(url, init, { onChunk, id })
+    } catch (error) {
+      // Stopping aborts the fetch in the main process, whose failure comes back as a plain error:
+      // it is a stop, not a service that cannot be reached.
+      if (signal.aborted) throw new DOMException('Stopped', 'AbortError')
+      throw error
     } finally {
       signal.removeEventListener('abort', stop)
     }
