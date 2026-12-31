@@ -6,7 +6,7 @@ import { parseOps, type Op } from './ops'
 import { quantities, type Quantities } from './quantities'
 import type { Registry } from './registry'
 import type { Bounds } from './geometry'
-import type { Document } from './schema'
+import type { Asset, Document } from './schema'
 import { svgBox, toSVG } from './svg'
 import { unknownProperties } from './ops'
 import { TRADES, tradeNamed, tradeSheetOps, type TradeSheetWords } from './trades'
@@ -67,6 +67,13 @@ export interface DrawingHost {
   apply(ops: Op[]): void
   /** Draws an SVG as a picture `pixels` long on its longer side. Without it, drawings cannot be looked at. */
   picture?(svg: string, pixels: number): Promise<DrawnPicture>
+  /**
+   * Crops a placed picture (an `image` node's asset, placed over `frame` in drawing millimetres)
+   * to the part in `area`, in drawing millimetres, at `pixels` along its longer side: the same
+   * picture, larger, to read a number or a wall's thickness the whole view made too small. The
+   * picture's `crop`, when it has one, is already given by `frame`. Null where it cannot.
+   */
+  cropPicture?(asset: Asset, frame: { x: number; y: number; width: number; height: number }, area: { minX: number; minY: number; maxX: number; maxY: number }, pixels: number): Promise<DrawnPicture | null>
   /** The words a trade's sheet is written with, in the person's language (`make_trade_sheet`); what it leaves out, the model's or English. */
   sheetWords?(trade: string): TradeSheetWords
 }
@@ -108,8 +115,20 @@ export const DRAWING_TOOLS: ToolSpec[] = [
   {
     name: 'view_image',
     description:
-      'Shows you a picture placed in the drawing, such as an imported floor plan, together with where it sits so you can convert positions in the picture to drawing coordinates.',
-    schema: schema({ node: { type: 'string', description: 'Id of the image node.' } }, ['node']),
+      'Shows you a picture placed in the drawing, such as an imported floor plan, together with where it sits so you can convert positions in the picture to drawing coordinates. Give "area" to see just that part of it, larger: the whole plan at once is often too small to read its numbers, dimensions and wall thicknesses.',
+    schema: schema(
+      {
+        node: { type: 'string', description: 'Id of the image node.' },
+        area: {
+          type: 'object',
+          description: 'The part of the picture to show, in drawing millimetres (its place on the plan). Leave it out for the whole picture.',
+          properties: { minX: { type: 'number' }, minY: { type: 'number' }, maxX: { type: 'number' }, maxY: { type: 'number' } },
+          required: ['minX', 'minY', 'maxX', 'maxY'],
+          additionalProperties: false,
+        },
+      },
+      ['node'],
+    ),
   },
   {
     name: 'view_drawing',
@@ -261,8 +280,27 @@ export async function runDrawingTool(name: string, given: unknown, host: Drawing
       const asset = node?.type === 'image' ? doc.assets?.[node.asset] : undefined
       if (node?.type !== 'image' || !asset) return missing(`There is no image node with id ${JSON.stringify(input.node)}.`)
       const size = asset.width && asset.height ? `It is ${asset.width} × ${asset.height} pixels, so pixel (px, py) is at x = ${node.x} + px × ${node.width / asset.width}, y = ${node.y} + py × ${node.height / asset.height}.` : ''
+      const covers = `The picture covers x from ${node.x} to ${node.x + node.width} and y from ${node.y} to ${node.y + node.height} mm${node.rotation ? `, rotated ${node.rotation}° around its top-left corner` : ''}.`
+      // A part of it, larger: the whole plan at once is often too small to read numbers and
+      // thicknesses. The rectangle is in drawing millimetres, over the same place on the plan.
+      if (input.area !== undefined) {
+        const area = areaOf(input.area)
+        if (!area) return missing('"area" must give numbers with maxX above minX and maxY above minY.')
+        if (!host.cropPicture) return fail('Pictures of a part of the drawing cannot be made here.', 'no-picture')
+        if (node.rotation) return missing('A picture that is turned cannot be cropped by area: read its numbers from the whole picture, or with its crop.')
+        const inside = { minX: Math.max(area.minX, node.x), minY: Math.max(area.minY, node.y), maxX: Math.min(area.maxX, node.x + node.width), maxY: Math.min(area.maxY, node.y + node.height) }
+        if (inside.maxX <= inside.minX || inside.maxY <= inside.minY) return missing(`The area asked for does not overlap the picture, which covers x from ${node.x} to ${node.x + node.width} and y from ${node.y} to ${node.y + node.height} mm.`)
+        const shown = await host.cropPicture(asset, { x: node.x, y: node.y, width: node.width, height: node.height }, inside, PICTURE_PIXELS).catch(() => null)
+        if (!shown) return missing('The picture could not be cut to that area.')
+        const per = ((inside.maxX - inside.minX) / shown.width).toFixed(1)
+        return {
+          content: `This is the part of the picture over x from ${Math.round(inside.minX)} to ${Math.round(inside.maxX)} and y from ${Math.round(inside.minY)} to ${Math.round(inside.maxY)} mm (the picture covers x from ${node.x} to ${node.x + node.width} and y from ${node.y} to ${node.y + node.height} mm). The picture is ${shown.width} × ${shown.height} pixels, so one pixel is ${per} mm across. Positions read off a picture are approximate; say so when you trace from it.`,
+          image: { mime: shown.mime, data: shown.data },
+          note: { kind: 'looked-at-image', name: node.name },
+        }
+      }
       return {
-        content: `The picture covers x from ${node.x} to ${node.x + node.width} and y from ${node.y} to ${node.y + node.height} mm${node.rotation ? `, rotated ${node.rotation}° around its top-left corner` : ''}. ${size} Positions read off a picture are approximate; say so when you trace from it.`,
+        content: `${covers} ${size} Positions read off a picture are approximate; say so when you trace from it. Give "area" to see a part larger.`,
         image: { mime: asset.mime, data: asset.data },
         note: { kind: 'looked-at-image', name: node.name },
       }

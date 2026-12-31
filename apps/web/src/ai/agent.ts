@@ -46,6 +46,8 @@ export interface AgentHost {
   registry: Registry
   /** Draws an SVG as a picture, for the model to look at the drawing. */
   picture?: DrawingHost['picture']
+  /** Cuts a placed picture to a part of the drawing, larger, for the model to read it. */
+  cropPicture?: DrawingHost['cropPicture']
   /** The words of a trade's sheet in the person's language (`make_trade_sheet`). */
   sheetWords?: DrawingHost['sheetWords']
   /**
@@ -217,6 +219,7 @@ export const drawingHost = (host: AgentHost): DrawingHost => ({
   selection: () => host.state().selection,
   apply: (ops) => host.apply(ops),
   picture: host.picture,
+  cropPicture: host.cropPicture,
   sheetWords: host.sheetWords,
 })
 

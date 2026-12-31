@@ -171,6 +171,36 @@ const host: AgentHost = {
     const canvas = await svgToCanvas(svg, pixels)
     return { mime: 'image/png', data: canvas.toDataURL('image/png').split(',')[1], width: canvas.width, height: canvas.height }
   },
+  // A part of a placed picture, larger: cut from the asset's pixels, `area` in drawing mm over the
+  // node's frame (x, y, width, height, with its crop already applied). A JPEG of reading quality,
+  // for its numbers and thin lines.
+  cropPicture: async (asset, frame, area, pixels) => {
+    try {
+      const image = await createImageBitmap(await (await fetch(`data:${asset.mime};base64,${asset.data}`)).blob())
+      try {
+        const [iw, ih] = [image.width, image.height]
+        const u = (x: number) => (x - frame.x) / frame.width
+        const v = (y: number) => (y - frame.y) / frame.height
+        const sx = Math.max(0, Math.floor(u(area.minX) * iw))
+        const sy = Math.max(0, Math.floor(v(area.minY) * ih))
+        const sw = Math.max(1, Math.min(iw - sx, Math.ceil((u(area.maxX) - u(area.minX)) * iw)))
+        const sh = Math.max(1, Math.min(ih - sy, Math.ceil((v(area.maxY) - v(area.minY)) * ih)))
+        const scale = Math.min(1, pixels / Math.max(sw, sh))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(sw * scale))
+        canvas.height = Math.max(1, Math.round(sh * scale))
+        const ctx = canvas.getContext('2d')!
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(0, 0, canvas.width, canvas.height)
+        ctx.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height)
+        return { mime: 'image/jpeg', data: canvas.toDataURL('image/jpeg', 0.9).split(',')[1], width: canvas.width, height: canvas.height }
+      } finally {
+        image.close()
+      }
+    } catch {
+      return null
+    }
+  },
 }
 
 /** The drawing open in the editor, for the tools. */

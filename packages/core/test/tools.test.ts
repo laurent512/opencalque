@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyEdit, DRAWING_TOOLS, drawingGuide, nodeTypes, nodeTypeSchema, runDrawingTool, svgBox, toSVG, type Document, type DrawingHost } from '../src'
+import { applyEdit, applyOps, createDocument, DRAWING_TOOLS, drawingGuide, nodeTypes, nodeTypeSchema, runDrawingTool, svgBox, toSVG, type Document, type DrawingHost } from '../src'
 import { houseDoc, registry, wall } from './support/house'
 
 /** The four walls of a room 4 m by 3 m, measured on their lines. */
@@ -112,6 +112,40 @@ describe('the tools every agent has', () => {
     await runDrawingTool('view_drawing', { area: { minX: 100, minY: 200, maxX: 1100, maxY: 700 } }, host)
     expect(svgBox(drawn[0].svg)).toEqual({ minX: 100, minY: 200, maxX: 1100, maxY: 700 })
     for (const area of [{ minX: 5, minY: 5, maxX: 5, maxY: 9 }, { minX: 0 }, 'all']) expect((await runDrawingTool('view_drawing', { area }, host)).isError).toBe(true)
+  })
+
+  it('shows a placed picture, and a part of it larger with "area"', async () => {
+    const doc = applyOps(createDocument(), [
+      { op: 'add_asset', asset: { id: 'plan', mime: 'image/png', data: 'AAAA', width: 200, height: 100 } },
+      { op: 'add_node', node: { type: 'image', id: 'i', parent: 'page_1', asset: 'plan', x: 0, y: 0, width: 2000, height: 1000 } },
+    ])
+    const { host } = hostOf(doc)
+    const seed = hostOf(doc)
+    const cropped: any[] = []
+    const withCrop: DrawingHost = {
+      ...seed.host,
+      cropPicture: async (asset, frame, area, pixels) => {
+        cropped.push({ asset: asset.id, frame, area, pixels })
+        return { mime: 'image/jpeg', data: 'Y3JvcA==', width: 800, height: 400 }
+      },
+    }
+    const whole = await runDrawingTool('view_image', { node: 'i' }, host)
+    expect(whole.image).toEqual({ mime: 'image/png', data: 'AAAA' })
+    expect(whole.content).toContain('x from 0 to 2000')
+    expect(whole.content).toContain('pixel (px, py) is at x = 0 + px × 10')
+    // A part of it, larger: the frame of the node and the area asked for, clipped to the picture.
+    const part = await runDrawingTool('view_image', { node: 'i', area: { minX: 500, minY: 200, maxX: 1500, maxY: 800 } }, withCrop)
+    expect(part.image).toEqual({ mime: 'image/jpeg', data: 'Y3JvcA==' })
+    expect(cropped).toEqual([{ asset: 'plan', frame: { x: 0, y: 0, width: 2000, height: 1000 }, area: { minX: 500, minY: 200, maxX: 1500, maxY: 800 }, pixels: 1568 }])
+    expect(part.content).toContain('one pixel is 1.3 mm across')
+    // An area past the edge of the picture is clipped to what it covers; one wholly outside is refused.
+    await runDrawingTool('view_image', { node: 'i', area: { minX: -500, minY: -500, maxX: 500, maxY: 500 } }, withCrop)
+    expect(cropped[1].area).toEqual({ minX: 0, minY: 0, maxX: 500, maxY: 500 })
+    expect((await runDrawingTool('view_image', { node: 'i', area: { minX: 5000, minY: 5000, maxX: 6000, maxY: 6000 } }, withCrop)).isError).toBe(true)
+    // A host that cannot crop says so; a turned picture refuses an area.
+    expect((await runDrawingTool('view_image', { node: 'i', area: { minX: 0, minY: 0, maxX: 500, maxY: 500 } }, host)).isError).toBe(true)
+    const turned = hostOf(applyOps(doc, [{ op: 'update_node', id: 'i', patch: { rotation: 45 } }])).host
+    expect((await runDrawingTool('view_image', { node: 'i', area: { minX: 0, minY: 0, maxX: 500, maxY: 500 } }, { ...turned, cropPicture: async () => ({ mime: 'image/jpeg', data: 'Y3JvcA==', width: 800, height: 400 }) })).isError).toBe(true)
   })
 
   it('says so where the drawing cannot be shown, or the page is not there', async () => {
