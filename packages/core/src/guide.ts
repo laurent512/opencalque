@@ -31,7 +31,7 @@ function portsOfKind(kind: ParametricKind) {
   }
 }
 
-const LOOKING = `Before you hand a drawing back to the person, look at it with view_drawing: call it on the page (or the area you changed) and check the picture — walls that should close do, doors and windows sit in their walls, furniture and stairs stand clear of walls and of each other, and the plan looks like what was asked. After any big edit too: rooms that close can still be the wrong shape, and furniture can stand in a doorway.`
+const LOOKING = `Before you hand a drawing back to the person, look at it with view_drawing: call it on the page (or the area changed) and check the picture — walls close, doors and windows sit in their walls, furniture and stairs stand clear, the plan is what was asked. After any big edit too.`
 
 /** The JSON Schema of each type of node, by type. */
 function schemasByType(): Map<string, unknown> {
