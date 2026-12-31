@@ -52,3 +52,23 @@ describe('conversation history', () => {
     expect(messages[3].content).toBe('make it bigger')
   })
 })
+
+describe('stopping a request', () => {
+  it('reports a stop as a stop, not as a service that could not be reached, when the request bridge fails on abort', async () => {
+    // The browser platform: `http` uses fetch, which rejects with AbortError.
+    const { compatibleProvider } = await import('./compatible')
+    const { describeError } = compatibleProvider(config, async (_url, _init, signal) => {
+      await new Promise((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))
+      throw new Error('unreachable')
+    })
+    const controller = new AbortController()
+    const session = compatibleProvider(config, async (_url, _init, signal) => {
+      return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))
+    }).createSession({ system: 'S', tools: [] })
+    const sending = session.send({ text: 'hi' }, { text: () => {} }, controller.signal)
+    controller.abort()
+    const error = await sending.catch((e) => e)
+    expect(error.name).toBe('AbortError')
+    expect(describeError(error)).toBe('')
+  })
+})
