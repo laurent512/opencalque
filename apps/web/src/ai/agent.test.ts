@@ -197,8 +197,8 @@ describe('assistant', () => {
     expect(toolsFor(true).map((tool) => tool.name)).toContain('view_drawing')
     expect(toolsFor(false).map((tool) => tool.name)).not.toContain('view_drawing')
     expect(toolsFor(false).map((tool) => tool.name)).toContain('view_image')
-    expect(systemPrompt(registry, true)).toContain('Use view_drawing')
-    expect(systemPrompt(registry, false)).not.toContain('Use view_drawing')
+    expect(systemPrompt(registry, true)).toContain('view_drawing')
+    expect(systemPrompt(registry, false)).not.toContain('view_drawing')
   })
 
   it('reads tool calls out of a text-only reply, as the Claude CLI gives', () => {
