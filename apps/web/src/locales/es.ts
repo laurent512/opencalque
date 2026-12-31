@@ -1925,6 +1925,8 @@ export const es: Record<string, string> = {
   "ten at a time": "de diez en diez",
   "Show height ladder": "Mostrar la escala de alturas",
   "The ceiling of {room} is {ceiling} high, above the slab over it at {slab}": "El techo de {room} está a {ceiling}, por encima del forjado que lo cubre a {slab}",
+  "{object} crosses a wall": "{object} cruza una pared",
+  "{object} overlaps another stair or a floor opening": "{object} se solapa con otra escalera o un hueco en el forjado",
   "Between the ceiling and the slab of the level above": "Entre el techo y el forjado del nivel de encima",
   "The slab it stands on, under its floor; under the lowest level, it is under the ground. Slabs with no thickness of their own are as thick.": "El forjado sobre el que se apoya, bajo su suelo; bajo el nivel más bajo, está bajo el terreno. Los forjados sin espesor propio tienen este espesor.",
   "Walls with no height of their own go up to the slab above.": "Los muros sin altura propia suben hasta la losa de arriba.",

@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Fixed
+- The drawing check now looks at stairs: a stair whose flight goes through a wall, or that overlaps another stair or a floor opening on its plan (unless both are the same stairwell), is reported by `apply_operations`, `check_drawing` and the Problems panel (#153).
+
 ## 2.31.0 — 2026-12-26
 
 ### New

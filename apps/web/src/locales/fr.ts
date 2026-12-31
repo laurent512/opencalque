@@ -1925,6 +1925,8 @@ export const fr: Record<string, string> = {
   "ten at a time": "dix à la fois",
   "Show height ladder": "Afficher l'échelle des hauteurs",
   "The ceiling of {room} is {ceiling} high, above the slab over it at {slab}": "Le plafond de {room} est à {ceiling}, au-dessus de la dalle qui le couvre à {slab}",
+  "{object} crosses a wall": "{object} traverse un mur",
+  "{object} overlaps another stair or a floor opening": "{object} chevauche un autre escalier ou une ouverture dans le plancher",
   "Between the ceiling and the slab of the level above": "Entre le plafond et la dalle du niveau du dessus",
   "The slab it stands on, under its floor; under the lowest level, it is under the ground. Slabs with no thickness of their own are as thick.": "La dalle sur laquelle il repose, sous son sol ; sous le niveau le plus bas, elle est sous le terrain. Les dalles sans épaisseur propre ont cette épaisseur.",
   "Walls with no height of their own go up to the slab above.": "Les murs sans hauteur propre montent jusqu'à la dalle supérieure.",
