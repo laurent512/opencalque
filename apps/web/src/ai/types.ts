@@ -26,8 +26,10 @@ export type TurnInput = { text: string; images?: Picture[] } | { results: ToolRe
 
 export interface TurnOutput {
   calls: ToolCall[]
-  /** 'done': nothing more to run. 'refused': the model declined. 'truncated': it ran out of output mid-call. */
+  /** 'done': nothing more to run. 'refused': the model declined. 'truncated': it ran out of output before finishing. */
   stop: 'done' | 'tools' | 'refused' | 'truncated'
+  /** With 'truncated': the model spent the whole output on its thinking and wrote no reply or call. */
+  truncatedByThinking?: boolean
   /** The tokens the step took, when the service says. */
   usage?: Usage
 }

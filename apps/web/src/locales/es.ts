@@ -152,6 +152,7 @@ export const es: Record<string, string> = {
   "The assistant tried something it cannot do here.": "El asistente intentó algo que no puede hacer aquí.",
   "The model declined this request.": "El modelo rechazó esta petición.",
   "The reply was cut off before it finished. Try asking for less at once.": "La respuesta se cortó antes de terminar. Pruebe a pedir menos de una vez.",
+  "The model spent its whole answer thinking and wrote nothing to do. Try a lower thinking effort, or ask for less at once.": "El modelo dedicó toda su respuesta a pensar y no escribió nada que hacer. Pruebe un nivel de pensamiento más bajo o pida menos de una vez.",
   "Stopped after {n} consecutive invalid edits.": "Se detuvo tras {n} cambios no válidos consecutivos.",
   "Stopped after {n} steps without finishing.": "Se detuvo tras {n} pasos sin terminar.",
   "Applied {n} change to the drawing": "Se aplicó {n} cambio al dibujo",

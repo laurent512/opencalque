@@ -52,3 +52,24 @@ describe('conversation history', () => {
     expect(messages[3].content).toBe('make it bigger')
   })
 })
+
+describe('a reply that runs out of output', () => {
+  it('is a truncation even when no tool call was cut off: thinking that used the whole budget is not a finished turn', async () => {
+    const { compatibleProvider } = await import('./compatible')
+    const body = JSON.stringify({ choices: [{ index: 0, message: { role: 'assistant', content: '', reasoning_content: 'thinking for ever' }, finish_reason: 'length' }] })
+    const session = compatibleProvider(config, async () => ({ status: 200, body })).createSession({ system: 'S', tools: [] })
+    const result = await session.send({ text: 'trace this plan' }, { text: () => {} }, signal)
+    expect(result.stop).toBe('truncated')
+    expect(result.truncatedByThinking).toBe(true)
+    expect(result.calls).toEqual([])
+  })
+
+  it('is a truncation when a reply text was cut off, even without a call', async () => {
+    const { compatibleProvider } = await import('./compatible')
+    const body = JSON.stringify({ choices: [{ index: 0, message: { role: 'assistant', content: 'Some long answer that was cut' }, finish_reason: 'length' }] })
+    const session = compatibleProvider(config, async () => ({ status: 200, body })).createSession({ system: 'S', tools: [] })
+    const result = await session.send({ text: 'hi' }, { text: () => {} }, signal)
+    expect(result.stop).toBe('truncated')
+    expect(result.truncatedByThinking).toBeUndefined()
+  })
+})

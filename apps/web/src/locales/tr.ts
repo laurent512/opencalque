@@ -152,6 +152,7 @@ export const tr: Record<string, string> = {
   "The assistant tried something it cannot do here.": "Asistan burada yapamayacağı bir şey denedi.",
   "The model declined this request.": "Model bu isteği reddetti.",
   "The reply was cut off before it finished. Try asking for less at once.": "Yanıt bitmeden kesildi. Tek seferde daha azını istemeyi deneyin.",
+  "The model spent its whole answer thinking and wrote nothing to do. Try a lower thinking effort, or ask for less at once.": "Model tüm yanıtını düşünerek geçirdi ve yapılacak bir şey yazmadı. Daha düşük bir düşünme seviyesi deneyin ya da tek seferde daha azını isteyin.",
   "Stopped after {n} consecutive invalid edits.": "Art arda {n} geçersiz değişiklikten sonra durduruldu.",
   "Stopped after {n} steps without finishing.": "{n} adımdan sonra bitirmeden durdu.",
   "Applied {n} change to the drawing": "Çizime {n} değişiklik uygulandı",

@@ -136,7 +136,11 @@ export function anthropicProvider(config: { apiKey: string; model: string }): Pr
           const used = message.usage
           const usage = used ? { input: (used.input_tokens ?? 0) + (used.cache_read_input_tokens ?? 0) + (used.cache_creation_input_tokens ?? 0), output: used.output_tokens ?? 0, cacheRead: used.cache_read_input_tokens ?? 0, cacheWrite: used.cache_creation_input_tokens ?? 0 } : undefined
           if (message.stop_reason === 'refusal') return { calls: [], stop: 'refused', usage }
-          if (message.stop_reason === 'max_tokens' && calls.length > 0) return { calls: [], stop: 'truncated', usage }
+          // Out of output: a call cut off mid-input is dropped, and so is a step that only thought.
+          if (message.stop_reason === 'max_tokens') {
+            const wrote = message.content.some((block) => block.type === 'text' && block.text.trim() !== '')
+            return { calls: [], stop: 'truncated', usage, ...(!wrote && message.content.some((block) => block.type === 'thinking') ? { truncatedByThinking: true } : {}) }
+          }
 
           // The reply is stored exactly as received; the API needs its reasoning blocks back unchanged.
           messages = [...next, { role: 'assistant', content: message.content }]
