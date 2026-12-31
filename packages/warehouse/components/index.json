@@ -43,6 +43,11 @@
         "Furniture": "Mobilya",
         "Beds, seating, tables and storage for furnishing a plan.": "Bir planı döşemek için yataklar, oturma elemanları, masalar ve dolaplar.",
         "Coffee table, round": "Sehpa, yuvarlak"
+      },
+      "th": {
+        "Furniture": "เฟอร์นิเจอร์",
+        "Beds, seating, tables and storage for furnishing a plan.": "เตียง ที่นั่ง โต๊ะ และตู้เก็บของ สำหรับจัดเฟอร์นิเจอร์ให้ผัง",
+        "Coffee table, round": "โต๊ะกลางทรงกลม"
       }
     }
   },
@@ -80,6 +85,10 @@
       "tr": {
         "Bathroom": "Banyo",
         "Sanitary fittings.": "Vitrifiye ve armatürler."
+      },
+      "th": {
+        "Bathroom": "ห้องน้ำ",
+        "Sanitary fittings.": "อุปกรณ์สุขาภิบาล"
       }
     }
   },
@@ -117,6 +126,10 @@
       "tr": {
         "Kitchen": "Mutfak",
         "Units and appliances on a 600 mm module.": "600 mm modülde dolaplar ve cihazlar."
+      },
+      "th": {
+        "Kitchen": "ครัว",
+        "Units and appliances on a 600 mm module.": "ตู้และอุปกรณ์โมดูล 600 mm"
       }
     }
   }

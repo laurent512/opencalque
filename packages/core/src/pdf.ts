@@ -10,6 +10,7 @@ import type { Registry } from './registry'
 import { buildScene, paintOrder, printedScene, type PaintStep } from './scene'
 import type { Document, NodeOf } from './schema'
 import { hasRtl, visualRuns } from './rtl'
+import { hasThaiMarks, placeThai } from './thai'
 import { readTrueType, type TrueTypeFont } from './truetype'
 
 /**
@@ -127,13 +128,20 @@ interface Embedded {
 /**
  * A text cut into runs, each drawn by the first of the fonts that has its characters: the font's
  * place in the list and the numbers its glyphs have in the PDF, which are added to those embedded
- * the first time. A character none of them has is the first font's "missing" glyph.
+ * the first time. A character none of them has is the first font's "missing" glyph. A Thai vowel or
+ * tone mark that has to move (`placeThai`) is a run of its own, `dx` and `dy` saying how far, in
+ * shares of the size.
  */
-function runsOf(fonts: Embedded[], text: string): { font: number; numbers: number[] }[] {
-  const runs: { font: number; numbers: number[] }[] = []
-  for (const char of text) {
+function runsOf(fonts: Embedded[], text: string): { font: number; numbers: number[]; dx: number; dy: number }[] {
+  const runs: { font: number; numbers: number[]; dx: number; dy: number }[] = []
+  const owner = (char: string) => Math.max(0, fonts.findIndex((embedded) => embedded.font.glyph(char.codePointAt(0)!) !== 0))
+  const box = (char: string) => {
+    const { font } = fonts[owner(char)]
+    return (font.box(font.glyph(char.codePointAt(0)!))?.map((value) => value / font.unitsPerEm) ?? null) as [number, number, number, number] | null
+  }
+  for (const { char, dx, dy } of hasThaiMarks(text) ? placeThai(text, box) : [...text].map((char) => ({ char, dx: 0, dy: 0 }))) {
     const code = char.codePointAt(0)!
-    const font = Math.max(0, fonts.findIndex((embedded) => embedded.font.glyph(code) !== 0))
+    const font = owner(char)
     const embedded = fonts[font]
     const glyph = embedded.font.glyph(code)
     let number = embedded.numbers.get(glyph)
@@ -143,8 +151,8 @@ function runsOf(fonts: Embedded[], text: string): { font: number; numbers: numbe
       embedded.characters.push(char)
     }
     const last = runs[runs.length - 1]
-    if (last?.font === font) last.numbers.push(number)
-    else runs.push({ font, numbers: [number] })
+    if (last?.font === font && ![dx, dy, last.dx, last.dy].some(Boolean)) last.numbers.push(number)
+    else runs.push({ font, numbers: [number], dx, dy })
   }
   return runs
 }
@@ -257,7 +265,13 @@ function pageContent(doc: Document, paper: Paper, registry: Registry, resources:
           }, 0)
           wide = advance * size * (narrow ? 0.82 : 1)
           setting = look.bold ? ` 2 Tr ${n(size * 0.035)} w ${n(ink.r)} ${n(ink.g)} ${n(ink.b)} RG` : prim.runs ? ' 0 Tr' : ''
-          shown = runs.map(({ font, numbers }) => `/F${FONTS.length + font + 1} ${n(size)} Tf <${numbers.map((number) => number.toString(16).padStart(4, '0')).join('')}> Tj`).join(' ')
+          shown = runs
+            .map(({ font, numbers, dx, dy }) => {
+              const letters = `<${numbers.map((number) => number.toString(16).padStart(4, '0')).join('')}>`
+              // Raised by `Ts`, and moved along by numbers of a `TJ` that take back what they gave: the pen is then where it would have been.
+              return `/F${FONTS.length + font + 1} ${n(size)} Tf${dy ? ` ${n(dy * size)} Ts` : ''} ${dx ? `[${n(-dx * 1000)} ${letters} ${n(dx * 1000)}] TJ` : `${letters} Tj`}${dy ? ' 0 Ts' : ''}`
+            })
+            .join(' ')
         } else {
           const bytes = encode(run.text)
           const font = fontFor(prim.font, look.bold, look.italic)
@@ -436,7 +450,7 @@ export function pdfFontCharacters(doc: Document, registry: Registry, paperIds?: 
 
 /**
  * The fonts the app ships (`fonts/<name>-Regular.ttf`) that a PDF of these characters tries, in
- * order: Arabic and Hebrew each in a font of its own, loaded only for a text that has them. Chinese, Japanese and Korean share many characters but draw them differently, so the
+ * order: Thai, Arabic and Hebrew each in a font of its own, loaded only for a text that has them. Chinese, Japanese and Korean share many characters but draw them differently, so the
  * text's language decides which comes first: Japanese when it has kana or the interface is in
  * Japanese, Korean when it has Hangul or the interface is in Korean, Chinese otherwise.
  */
@@ -445,7 +459,8 @@ export function pdfFontNames(characters: string[], language?: string): string[] 
   const korean = language === 'ko' || characters.some((char) => /[ᄀ-ᇿ㄰-㆏ꥠ-꥿가-퟿]/.test(char))
   const arabic = characters.some((char) => /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻾]/.test(char))
   const hebrew = characters.some((char) => /[֐-׿יִ-ﭏ]/.test(char))
-  return ['NotoSans', ...(arabic ? ['NotoSansArabic'] : []), ...(hebrew ? ['NotoSansHebrew'] : []), ...(japanese ? ['NotoSansJP'] : []), ...(korean ? ['NotoSansKR'] : []), 'NotoSansSC']
+  const thai = characters.some((char) => /[\u0e00-\u0e7f]/.test(char))
+  return ['NotoSans', ...(thai ? ['NotoSansThai'] : []), ...(arabic ? ['NotoSansArabic'] : []), ...(hebrew ? ['NotoSansHebrew'] : []), ...(japanese ? ['NotoSansJP'] : []), ...(korean ? ['NotoSansKR'] : []), 'NotoSansSC']
 }
 
 export interface PdfOptions {

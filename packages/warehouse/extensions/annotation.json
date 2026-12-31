@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "id": "opencalque.annotation",
   "name": "Plan annotations",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": "OpenCalque",
   "description": "North arrow, scale bar and level markers.",
   "translations": {
@@ -118,6 +118,22 @@
       "Text size": "Metin boyutu",
       "orientation compass": "kuzey pusula",
       "elevation height datum": "kot seviye"
+    },
+    "th": {
+      "Plan annotations": "หมายเหตุบนผัง",
+      "North arrow, scale bar and level markers.": "ลูกศรทิศเหนือ มาตราส่วนกราฟิก และเครื่องหมายระดับ",
+      "North arrow": "ลูกศรทิศเหนือ",
+      "Scale bar": "มาตราส่วนกราฟิก",
+      "Level marker": "สัญลักษณ์ระดับ",
+      "Level marker, plan": "สัญลักษณ์ระดับ (ผัง)",
+      "The height of the floor where it is put, as plans write it.": "ความสูงของพื้นตรงจุดที่วาง ตามที่เขียนในผัง",
+      "Size": "ขนาด",
+      "Length": "ความยาว",
+      "Divisions": "ช่องแบ่ง",
+      "Level": "ระดับ",
+      "Text size": "ขนาดตัวอักษร",
+      "orientation compass": "ทิศ เข็มทิศ",
+      "elevation height datum": "ระดับ ความสูง ค่าระดับอ้างอิง"
     }
   },
   "objects": [

@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "id": "opencalque.outdoor",
   "name": "Outdoor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "OpenCalque",
   "description": "Trees and cars, for the garden, the street and the parking.",
   "translations": {
@@ -153,6 +153,27 @@
       "pine fir spruce evergreen": "çam köknar",
       "bush hedge plant": "çalı çit",
       "vehicle parking automobile": "araba otomobil araç otopark"
+    },
+    "th": {
+      "Outdoor": "ภายนอก",
+      "Trees and cars, for the garden, the street and the parking.": "ต้นไม้และรถยนต์ สำหรับสวน ถนน และที่จอดรถ",
+      "Tree": "ต้นไม้",
+      "Car": "รถยนต์",
+      "Diameter": "เส้นผ่านศูนย์กลาง",
+      "Height": "ความสูง",
+      "Length": "ความยาว",
+      "Width": "ความกว้าง",
+      "Seen from above, its front to the right.": "มองจากด้านบน ด้านหน้าทางขวา",
+      "Columnar tree": "ต้นไม้ทรงสูงแคบ",
+      "Conifer": "ต้นสน",
+      "Shrub": "พุ่มไม้",
+      "Its diameter is the width of its crown, its height to its top.": "เส้นผ่านศูนย์กลางคือความกว้างของทรงพุ่ม ความสูงวัดถึงยอด",
+      "Its diameter is its width, its height to its top.": "เส้นผ่านศูนย์กลางคือความกว้าง ความสูงวัดถึงด้านบน",
+      "plant": "ต้นไม้",
+      "poplar plant": "ต้นปอปลาร์ ต้นไม้",
+      "pine fir spruce evergreen": "สน เฟอร์ สปรูซ ไม้ไม่ผลัดใบ",
+      "bush hedge plant": "พุ่มไม้ รั้วต้นไม้ ต้นไม้",
+      "vehicle parking automobile": "รถ ที่จอดรถ รถยนต์"
     }
   },
   "objects": [

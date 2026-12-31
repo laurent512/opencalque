@@ -143,25 +143,25 @@ const LIBRARIES: Library[] = [
 ]
 
 
-/** Names and descriptions in French, Spanish, German, Chinese, Japanese, Korean and Turkish, in that order, by the English text. Sizes need none. */
-const TRANSLATIONS: Record<string, [fr: string, es: string, de: string, zh: string, ja: string, ko: string, tr: string]> = {
-  Furniture: ['Mobilier', 'Mobiliario', 'Möbel', '家具', '家具', '가구', 'Mobilya'],
-  'Beds, seating, tables and storage for furnishing a plan.': ['Lits, sièges, tables et rangements pour meubler un plan.', 'Camas, asientos, mesas y almacenaje para amueblar un plano.', 'Betten, Sitzmöbel, Tische und Stauraum zum Möblieren eines Plans.', '床、座椅、桌子和储物家具，用于平面布置。', 'ベッド、いす、テーブル、収納で図面に家具を配置します。', '평면도에 가구를 배치하기 위한 침대, 의자, 테이블, 수납가구.', 'Bir planı döşemek için yataklar, oturma elemanları, masalar ve dolaplar.'],
-  'Coffee table, round': ['Table basse ronde', 'Mesa de centro redonda', 'Couchtisch, rund', '圆形茶几', '丸いローテーブル', '원형 커피 테이블', 'Sehpa, yuvarlak'],
-  Bathroom: ['Salle de bain', 'Baño', 'Bad', '卫生间', '浴室・トイレ', '욕실', 'Banyo'],
-  'Sanitary fittings.': ['Appareils sanitaires.', 'Aparatos sanitarios.', 'Sanitärobjekte.', '卫生洁具。', '衛生器具。', '위생 기구.', 'Vitrifiye ve armatürler.'],
-  Kitchen: ['Cuisine', 'Cocina', 'Küche', '厨房', 'キッチン', '주방', 'Mutfak'],
-  'Units and appliances on a 600 mm module.': ['Meubles et appareils sur un module de 600 mm.', 'Muebles y electrodomésticos en módulo de 600 mm.', 'Schränke und Geräte im 600-mm-Raster.', '按 600 mm 模数排布的橱柜和电器。', '600 mm モジュールのキャビネットと家電。', '600 mm 모듈의 수납장과 가전.', '600 mm modülde dolaplar ve cihazlar.'],
+/** Names and descriptions in French, Spanish, German, Chinese, Japanese, Korean, Turkish and Thai, in that order, by the English text. Sizes need none. */
+const TRANSLATIONS: Record<string, [fr: string, es: string, de: string, zh: string, ja: string, ko: string, tr: string, th: string]> = {
+  Furniture: ['Mobilier', 'Mobiliario', 'Möbel', '家具', '家具', '가구', 'Mobilya', 'เฟอร์นิเจอร์'],
+  'Beds, seating, tables and storage for furnishing a plan.': ['Lits, sièges, tables et rangements pour meubler un plan.', 'Camas, asientos, mesas y almacenaje para amueblar un plano.', 'Betten, Sitzmöbel, Tische und Stauraum zum Möblieren eines Plans.', '床、座椅、桌子和储物家具，用于平面布置。', 'ベッド、いす、テーブル、収納で図面に家具を配置します。', '평면도에 가구를 배치하기 위한 침대, 의자, 테이블, 수납가구.', 'Bir planı döşemek için yataklar, oturma elemanları, masalar ve dolaplar.', 'เตียง ที่นั่ง โต๊ะ และตู้เก็บของ สำหรับจัดเฟอร์นิเจอร์ให้ผัง'],
+  'Coffee table, round': ['Table basse ronde', 'Mesa de centro redonda', 'Couchtisch, rund', '圆形茶几', '丸いローテーブル', '원형 커피 테이블', 'Sehpa, yuvarlak', 'โต๊ะกลางทรงกลม'],
+  Bathroom: ['Salle de bain', 'Baño', 'Bad', '卫生间', '浴室・トイレ', '욕실', 'Banyo', 'ห้องน้ำ'],
+  'Sanitary fittings.': ['Appareils sanitaires.', 'Aparatos sanitarios.', 'Sanitärobjekte.', '卫生洁具。', '衛生器具。', '위생 기구.', 'Vitrifiye ve armatürler.', 'อุปกรณ์สุขาภิบาล'],
+  Kitchen: ['Cuisine', 'Cocina', 'Küche', '厨房', 'キッチン', '주방', 'Mutfak', 'ครัว'],
+  'Units and appliances on a 600 mm module.': ['Meubles et appareils sur un module de 600 mm.', 'Muebles y electrodomésticos en módulo de 600 mm.', 'Schränke und Geräte im 600-mm-Raster.', '按 600 mm 模数排布的橱柜和电器。', '600 mm モジュールのキャビネットと家電。', '600 mm 모듈의 수납장과 가전.', '600 mm modülde dolaplar ve cihazlar.', 'ตู้และอุปกรณ์โมดูล 600 mm'],
 }
 
 /** The translations of the texts one library shows, by language code and then by the English text. */
 function translationsOf(library: Library): Record<string, Record<string, string>> {
   const texts = [library.name, library.description, ...library.components.flatMap((component) => (component ? [component[0], component[1]] : []))]
-  const out: Record<string, Record<string, string>> = { fr: {}, es: {}, de: {}, zh: {}, ja: {}, ko: {}, tr: {} }
+  const out: Record<string, Record<string, string>> = { fr: {}, es: {}, de: {}, zh: {}, ja: {}, ko: {}, tr: {}, th: {} }
   for (const english of texts) {
     const found = TRANSLATIONS[english]
     if (!found) continue
-    ;(['fr', 'es', 'de', 'zh', 'ja', 'ko', 'tr'] as const).forEach((language, i) => (out[language][english] = found[i]))
+    ;(['fr', 'es', 'de', 'zh', 'ja', 'ko', 'tr', 'th'] as const).forEach((language, i) => (out[language][english] = found[i]))
   }
   return out
 }
