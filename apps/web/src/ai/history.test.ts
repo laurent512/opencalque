@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { compatibleProvider, type Http } from './compatible'
+import { internalizePictures } from './pictureHistory'
 import { PICTURE_GONE, shorten } from './types'
 
 /** A service that answers every request with the same words and records what it was sent. */
@@ -50,5 +51,59 @@ describe('conversation history', () => {
     expect(messages[0].content).toBe('S2')
     expect(messages[1].content).toBe('draw a room')
     expect(messages[3].content).toBe('make it bigger')
+  })
+})
+
+describe('pictures in stored conversation history', () => {
+  const picture = { mime: 'image/jpeg', data: 'QUJD' }
+
+  it('keeps the picture in the full snapshot, for a session made again in this run', async () => {
+    const { http } = fakeService()
+    const session = compatibleProvider(config, http).createSession({ system: 'S', tools: [] })
+    await session.send({ text: 'what is this', images: [picture] }, { text: () => {} }, signal)
+    const full = JSON.stringify(session.snapshot({ full: true }))
+    expect(full).toContain('data:image/jpeg;base64,QUJD')
+    // A session made again in this run from that history still sends the picture.
+    const second = fakeService()
+    const resumed = compatibleProvider({ ...config, model: 'beta' }, second.http).createSession({ system: 'S2', tools: [], history: JSON.parse(full) })
+    await resumed.send({ text: 'and now?' }, { text: () => {} }, signal)
+    expect(JSON.stringify(second.bodies[0].messages)).toContain('data:image/jpeg;base64,QUJD')
+  })
+
+  it('puts a reference in the place of a stored picture and brings it back on resume', async () => {
+    const { http } = fakeService()
+    const session = compatibleProvider(config, http).createSession({ system: 'S', tools: [] })
+    await session.send({ text: 'what is this', images: [picture] }, { text: () => {} }, signal)
+    const found: { id: string; picture: typeof picture }[] = []
+    const stored = JSON.parse(
+      JSON.stringify(
+        session.snapshot({
+          picture: (p, part) => {
+            const id = `owner:${found.length}`
+            found.push({ id, picture: p })
+            return { ...part, image_url: { ...(part.image_url as object), url: `opencalque-picture:${id}` } }
+          },
+        }),
+      ),
+    )
+    expect(found).toHaveLength(1)
+    const kept = JSON.stringify(stored)
+    expect(kept).not.toContain('QUJD')
+    expect(kept).toContain('opencalque-picture:owner:0')
+
+    const restored = await internalizePictures(stored, async (id) => found.find((f) => f.id === id)?.picture ?? null)
+    const second = fakeService()
+    const resumed = compatibleProvider({ ...config, model: 'beta' }, second.http).createSession({ system: 'S2', tools: [], history: restored })
+    await resumed.send({ text: 'and now?' }, { text: () => {} }, signal)
+    expect(JSON.stringify(second.bodies[0].messages)).toContain('data:image/jpeg;base64,QUJD')
+  })
+
+  it('notes a picture that cannot be read back, rather than failing', async () => {
+    const { http } = fakeService()
+    const session = compatibleProvider(config, http).createSession({ system: 'S', tools: [] })
+    await session.send({ text: 'what is this', images: [picture] }, { text: () => {} }, signal)
+    const stored = JSON.parse(JSON.stringify(session.snapshot({ picture: (_p, part) => ({ ...part, image_url: { ...(part.image_url as object), url: 'opencalque-picture:missing' } }) })))
+    const restored = await internalizePictures(stored, async () => null)
+    expect(JSON.stringify(restored)).toContain(PICTURE_GONE)
   })
 })

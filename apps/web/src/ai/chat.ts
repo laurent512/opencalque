@@ -14,6 +14,8 @@ import { briefOf, speakerOf, type SpeakerId } from './experts'
 import { appliedAtOnce } from './applyMode'
 import { clip, endTurn, startTurn, trace, traced, writeTraceTo } from './trace'
 import { nodesOf, proposalOf, sheetOf, slimmed, titleFrom, type Proposal } from './proposals'
+import { hasPictureRefs, internalizePictures, withPictureRef } from './pictureHistory'
+import { getPicture, prunePictures } from './pictureStore'
 import { addProposal, approve, collapseTurn, conflictsOf, preview, setProposal, setProposals, speakerOfProposal, turnMark, useReview, waiting } from './review'
 import { addNote, setNeed, useBoard } from './board'
 import { runTeam, TEAM_TOOLS, type Need, type PlanNote, type PlanStep, type Report, type TeamEvents, type TeamSetup } from './team'
@@ -293,26 +295,65 @@ export function settingsFor(speaker: SpeakerId, ai: Prefs['ai']): Prefs['ai'] {
   return ai.provider === 'anthropic' ? { ...ai, anthropic: { ...ai.anthropic, model: small } } : { ...ai, claudeCli: { model: small } }
 }
 
-/** What the sessions are made with: a change of any of it makes them anew (colours do not count). */
-const settingsOf = (ai: Prefs['ai']) => JSON.stringify({ ...ai, colors: undefined })
+/**
+ * The settings a session is made with: a change of any of them makes the session anew. Only what
+ * the session is given — the provider, its model and address, the effort, the tools, how changes
+ * land, the brief of the speaker — counts: the proxy, the colours or which experts are left out do
+ * not make it anew (what they change is said or read on each message).
+ */
+export function settingsOf(ai: Prefs['ai'], speaker: SpeakerId = 'assistant'): string {
+  const own = settingsFor(speaker, ai)
+  const { provider } = own
+  // What names the session's service: its model and address, and the key it is called with.
+  const service =
+    provider === 'anthropic'
+      ? { model: own.anthropic.model, key: own.anthropic.apiKey }
+      : provider === 'claude-cli'
+        ? { model: own.claudeCli.model, installed: platform.claudeCli !== undefined }
+        : provider === 'ollama'
+          ? { model: own.ollama.model, baseUrl: own.ollama.baseUrl }
+          : provider === 'compatible'
+            ? { model: own.compatible.model, baseUrl: own.compatible.baseUrl, key: own.compatible.apiKey }
+            : { model: own.test.model }
+  return JSON.stringify({
+    provider,
+    ...service,
+    reasoningEffort: own.reasoningEffort,
+    // The system prompt tells the person's choices of how changes land and who is in the team.
+    apply: own.apply,
+    team: own.team,
+    thrifty: own.thrifty,
+    // A brief is given again by `opening` when it changed; which expert is left out, what the tool
+    // refuses. Neither needs a new session, so they are not here.
+  })
+}
 
 /** The tools a session is given: the drawing's, and the team's when the experts are in use, the same for every speaker so that they share one prompt cache. */
 const toolsOf = (ai: Prefs['ai'], pictures: boolean) => (ai.team ? [...toolsFor(pictures), ...TEAM_TOOLS] : toolsFor(pictures))
+
+/** Restores the pictures of a stored history (their base64 kept in `pictureStore`), one missing becoming a note. */
+async function withPictures(history: unknown): Promise<unknown> {
+  return hasPictureRefs(history) ? internalizePictures(history, (id) => getPicture(id)) : history
+}
 
 /**
  * The session to send a speaker's next message through. A conversation outlives its sessions:
  * when the model or provider changed, or the conversation was reopened, a new session is made and
  * given what came before, in the provider's own format when it has it and as a transcript otherwise.
+ * Made again in the same run of the app, the session is given the history with its pictures; one
+ * reopened or after a restart, the stored history with the pictures read back from storage.
  */
-function sessionFor(speaker: SpeakerId): Live {
+async function sessionFor(speaker: SpeakerId): Promise<Live> {
   const { ai } = usePrefs.getState()
-  const settings = settingsOf(ai)
+  const settings = settingsOf(ai, speaker)
   const live = lives[speaker]
   if (live?.settings === settings) return live
   const { conversations, current, entries } = useChat.getState()
   const stored = conversations.find((c) => c.id === current)
   const kept = speaker === 'assistant' ? (stored?.provider === ai.provider ? stored.history : undefined) : stored?.experts?.[speaker]?.provider === ai.provider ? stored.experts[speaker]!.history : undefined
-  const history = live ? (live.kind === ai.provider ? live.session.snapshot() : undefined) : kept
+  // In the same run, the live session still holds the pictures (and the reasoning) it was sent: the
+  // stored snapshot leaves them out, so it would lose them on a rebuild.
+  const history = live ? (live.kind === ai.provider ? live.session.snapshot({ full: true }) : undefined) : await withPictures(kept)
   if (history === undefined && entries.length > 0) carry[speaker] = transcript(entries)
   const provider = createProvider(settingsFor(speaker, ai))
   // Every change is a proposal (`team.ts`); the model is told it waits for the person only when it does.
@@ -363,6 +404,14 @@ const write = (role: 'assistant' | 'thinking', speaker: SpeakerId, within: strin
 const kept = (entries: ChatEntry[]): ChatEntry[] =>
   entries.map((e) => (e.role === 'thinking' && e.text.length > THINKING_KEPT ? { ...e, text: `${e.text.slice(0, THINKING_KEPT)}…` } : e))
 
+/** The snapshot of a stored conversation: the pictures are kept in `pictureStore` (by the
+ * conversation and the picture's content) and a reference stands in their place, so the small
+ * localStorage quota is not filled by base64 and the pictures can be read back when the
+ * conversation is reopened or the app restarts. */
+function rememberSnapshot(owner: string, session: ChatSession): unknown {
+  return session.snapshot({ picture: (picture, part) => withPictureRef(owner, picture, part) })
+}
+
 /** Puts the current conversation, as it stands, at the top of the kept ones. */
 function remember(): void {
   const { conversations, current, entries } = useChat.getState()
@@ -373,7 +422,7 @@ function remember(): void {
   const { needs, reports, notes } = useBoard.getState()
   const stored = conversations.find((c) => c.id === current)
   const experts = { ...stored?.experts }
-  for (const [speaker, live] of Object.entries(lives)) if (speaker !== 'assistant' && live) experts[speaker as SpeakerId] = { provider: live.kind, history: live.session.snapshot() }
+  for (const [speaker, live] of Object.entries(lives)) if (speaker !== 'assistant' && live) experts[speaker as SpeakerId] = { provider: live.kind, history: rememberSnapshot(current, live.session) }
   const assistant = lives.assistant
   const record: Conversation = {
     id: current,
@@ -381,7 +430,7 @@ function remember(): void {
     updated: Date.now(),
     entries: kept(entries),
     provider: assistant?.kind ?? stored?.provider,
-    history: assistant ? assistant.session.snapshot() : stored?.history,
+    history: assistant ? rememberSnapshot(current, assistant.session) : stored?.history,
     ...(Object.keys(experts).length > 0 ? { experts } : {}),
     briefed: [...briefed],
     proposals,
@@ -393,6 +442,7 @@ function remember(): void {
   const next = [record, ...conversations.filter((c) => c.id !== current).map((c) => ({ ...c, proposals: slimmedAll(c.proposals) }))].slice(0, KEPT)
   useChat.setState({ conversations: next })
   storeConversations(next)
+  prunePictures(new Set(next.map((c) => c.id)))
 }
 
 /** What the app tells a speaker of one of its proposals, in the state it is in; null when there is nothing to tell. */
@@ -449,7 +499,7 @@ function programmeNow(): string[] | null {
  */
 function watched(speaker: SpeakerId, session: ChatSession): ChatSession {
   return {
-    snapshot: () => session.snapshot(),
+    snapshot: (options) => session.snapshot(options),
     async send(input: TurnInput, out: TurnStream, signal: AbortSignal) {
       const told = { text: false, thinking: false }
       const stream: TurnStream = {
@@ -546,7 +596,7 @@ export async function sendMessage(text: string, attachments: Attachment[] = [], 
   const asked = ai.team ? (to ?? useBoard.getState().to) : 'assistant'
   // An expert the person has since left out of the team: the Assistant answers.
   const target: SpeakerId = ai.expertsOff.includes(asked) ? 'assistant' : asked
-  const top = sessionFor(target)
+  const top = await sessionFor(target)
   // The message starts the turn: how long it worked is written on it at its end.
   const opened = useChat.getState().entries.length
   add({ role: 'user', text, pictures: attachments.length > 0 ? attachments.map((a) => a.preview) : undefined, ...by(target), ...(context.quiet ? { quiet: true } : {}) })
@@ -610,7 +660,7 @@ export async function sendMessage(text: string, attachments: Attachment[] = [], 
     off: ai.expertsOff,
     // The Claude CLI and Ollama run one model at a time: there, experts take turns.
     parallel: ai.provider === 'anthropic' || ai.provider === 'compatible' || ai.provider === 'test',
-    session: (speaker) => sessionFor(speaker).session,
+    session: async (speaker) => (await sessionFor(speaker)).session,
     opening,
     start: (speaker, over) => {
       const carrying = carriedOf(speaker)
@@ -823,6 +873,7 @@ export function deleteConversation(): void {
   const next = conversations.filter((c) => c.id !== current)
   useChat.setState({ conversations: next })
   storeConversations(next)
+  prunePictures(new Set(next.map((c) => c.id)))
   newConversation()
 }
 

@@ -203,8 +203,8 @@ export interface TeamSetup {
   off?: readonly string[]
   /** Whether experts consulted in one step work at the same time: not with a provider that runs one model at once (the Claude CLI, Ollama). */
   parallel?: boolean
-  /** The session of a speaker in this conversation, made the first time. */
-  session(speaker: SpeakerId): ChatSession
+  /** The session of a speaker in this conversation, made the first time (asynchronous: its pictures may be read back from storage). */
+  session(speaker: SpeakerId): Promise<ChatSession>
   /** What goes before a speaker's words: its brief the first time, the programme, its open proposals, what was decided of its earlier ones. */
   opening(speaker: SpeakerId): string
   /** The draft a speaker carries on: its proposal still waiting, if one, applied to the drawing or to `over` (the Assistant's draft, for an expert it consults). */
@@ -444,11 +444,11 @@ export async function runTeam(
         events.activity(speaker, within, kind, words, note)
       },
     }
-    const own = setup.session(speaker)
+    const own = await setup.session(speaker)
     const watched = setup.watch ? setup.watch(speaker, own) : own
     // What each step took is counted, and its first step answered (or begun to be), the next expert consulted may start.
     const session: ChatSession = {
-      snapshot: () => watched.snapshot(),
+      snapshot: (options) => watched.snapshot(options),
       send: async (input, out, abort) => {
         lately = ''
         events.step?.(speaker, within)
