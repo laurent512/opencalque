@@ -337,7 +337,10 @@ export function compatibleProvider(config: { apiKey: string; model: string; base
             ...(listed.length > 0 ? { tool_calls: listed.map((call) => ({ id: call.id, type: 'function', function: { name: call.name, arguments: call.arguments } })) } : {}),
           }
           const usage = reader.usage
-          if (reply.finish === 'length' && calls.length > 0) return { calls: [], stop: 'truncated', usage }
+          // Running out of output is a truncation whether a call was cut off or the model only
+          // thought: a reply whose content is empty and whose reasoning filled the budget has done
+          // nothing, and must not look like a finished turn.
+          if (reply.finish === 'length') return { calls: [], stop: 'truncated', usage, ...(reply.content.trim() === '' && reply.reasoning.trim() !== '' ? { truncatedByThinking: true } : {}) }
           if (reply.finish === 'content_filter') return { calls: [], stop: 'refused', usage }
 
           messages = [...next, message]

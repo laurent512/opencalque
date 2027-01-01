@@ -152,6 +152,7 @@ export const ko: Record<string, string> = {
   "The assistant tried something it cannot do here.": "어시스턴트가 여기서 할 수 없는 작업을 시도했습니다.",
   "The model declined this request.": "모델이 이 요청을 거절했습니다.",
   "The reply was cut off before it finished. Try asking for less at once.": "답변이 끝나기 전에 잘렸습니다. 한 번에 요청하는 양을 줄여 보세요.",
+  "The model spent its whole answer thinking and wrote nothing to do. Try a lower thinking effort, or ask for less at once.": "모델이 답변 전체를 생각에 쓰고 실행할 내용을 쓰지 않았습니다. 생각 수준을 낮추거나 한 번에 요청하는 양을 줄여 보세요.",
   "Stopped after {n} consecutive invalid edits.": "유효하지 않은 변경이 {n}회 연속 발생하여 멈췄습니다.",
   "Stopped after {n} steps without finishing.": "{n}단계를 실행했지만 끝내지 못하고 멈췄습니다.",
   "Applied {n} change to the drawing": "도면에 변경 {n}건을 적용했습니다",

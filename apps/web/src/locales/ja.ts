@@ -152,6 +152,7 @@ export const ja: Record<string, string> = {
   "The assistant tried something it cannot do here.": "アシスタントがここではできない操作を試みました。",
   "The model declined this request.": "モデルがこのリクエストを断りました。",
   "The reply was cut off before it finished. Try asking for less at once.": "返答が途中で切れました。一度に頼む内容を減らしてみてください。",
+  "The model spent its whole answer thinking and wrote nothing to do. Try a lower thinking effort, or ask for less at once.": "モデルは返答全体を思考に使い、実行する内容を書きませんでした。思考レベルを下げるか、一度に頼む内容を減らしてみてください。",
   "Stopped after {n} consecutive invalid edits.": "無効な変更が {n} 回続いたため停止しました。",
   "Stopped after {n} steps without finishing.": "{n} ステップ実行しましたが完了せずに停止しました。",
   "Applied {n} change to the drawing": "図面に {n} 件の変更を適用しました",
