@@ -2395,4 +2395,8 @@ export const tr: Record<string, string> = {
   "New circuit": "Yeni devre",
   "Circuit on plan": "Planda devre",
   "Protected by": "Kaçak akım rölesi",
+  "Stair": "Merdiven",
+  "L-shaped": "L biçimli",
+  "U-shaped": "U biçimli",
+  "Spiral": "Döner",
 }

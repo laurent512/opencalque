@@ -2395,4 +2395,8 @@ export const ja: Record<string, string> = {
   "New circuit": "新しい回路",
   "Circuit on plan": "平面図に回路を表示",
   "Protected by": "漏電遮断器",
+  "Stair": "階段",
+  "L-shaped": "L 字",
+  "U-shaped": "折り返し",
+  "Spiral": "らせん",
 }

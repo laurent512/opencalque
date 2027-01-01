@@ -5,10 +5,17 @@ import { canvas, choose, drawing, drawingOnScreen, failOnErrors, objectRows, ope
 
 failOnErrors()
 
-/** Door, Window or Roof chosen from the arrow of their button in the toolbar (the owner's choice: one button for the three). */
-async function placer(page: Page, name: 'Door' | 'Window' | 'Roof') {
-  await page.locator('.toolbar').getByRole('button', { name: 'Door, Window, Roof' }).click()
+/** Door, Window, Roof or Stair chosen from the arrow of their button in the toolbar (the owner's choice: one button for the four). */
+async function placer(page: Page, name: 'Door' | 'Window' | 'Roof' | 'Stair') {
+  await page.locator('.toolbar').getByRole('button', { name: 'Door, Window, Roof, Stair' }).click()
   await page.locator('.tool-menu').getByRole('menuitem', { name: new RegExp(`^${name}`) }).click()
+}
+
+/** The drawing as it was saved last. */
+async function saved(page: Page) {
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => page.evaluate(() => (window as any).saves.length)).toBeGreaterThan(0)
+  return JSON.parse(await page.evaluate(() => (window as any).saves.at(-1)))
 }
 
 const wall = (id: string, order: string, a: [number, number], b: [number, number]) => ({ id, type: 'wall', parent: 'page_1', layer: 'layer_1', order, name: 'Wall', a: { x: a[0], y: a[1] }, b: { x: b[0], y: b[1] }, thickness: 200, height: 2700 })
@@ -92,7 +99,7 @@ test('Window and Roof, under the arrow of Door, place a window in a wall or in a
   const modes = page.locator('.quickbar')
   const shown = (name: string) => toolbar.getByRole('button', { name: new RegExp(`^${name}( \\(|$)`) })
   const chosen = (name: string | RegExp) => expect(modes.getByRole('radio', { name, exact: typeof name === 'string' })).toHaveAttribute('aria-checked', 'true')
-  // One button for the three, the door shown at first; Window and Roof have none of their own.
+  // One button for the four, the door shown at first; Window and Roof have none of their own.
   await expect(shown('Door')).toBeVisible()
   await expect(shown('Window')).toHaveCount(0)
   // A window in a wall at first; in a roof, the button, now Window's, stays lit.
@@ -117,4 +124,38 @@ test('Window and Roof, under the arrow of Door, place a window in a wall or in a
   await expect(shown('Roof')).not.toHaveClass(/active/)
   await shown('Roof').click()
   await chosen(/^Roof opening/)
+})
+
+test('Stair, under the arrow of Door, places a stair of the shape chosen in the bar above the tools, its width, turn and way set there', async ({ page }) => {
+  await startWith(page, { snapToGrid: false, snapToObjects: false })
+  await recordSaves(page)
+  await openEditor(page)
+  const modes = page.locator('.quickbar')
+  const chosen = (name: string) => expect(modes.getByRole('radio', { name, exact: true })).toHaveAttribute('aria-checked', 'true')
+  // Straight at first; it does not turn, and the place of the turn is kept unseen.
+  await placer(page, 'Stair')
+  await chosen('Stair, straight')
+  await expect(modes.getByRole('radiogroup', { name: 'Turn' })).toBeHidden()
+  // An L, a metre wide, turning left, going down: its settings under its shape.
+  await modes.getByRole('radio', { name: 'Stair, L-shaped', exact: true }).click()
+  await chosen('Stair, L-shaped')
+  await modes.getByRole('radio', { name: 'Goes: Down' }).click()
+  await modes.getByRole('radio', { name: 'Turn: Left' }).click()
+  const width = modes.locator('.quick-field', { hasText: 'Width' }).locator('input')
+  await width.fill('1000')
+  await width.press('Enter')
+  const box = (await canvas(page).boundingBox())!
+  await page.mouse.move(box.x + 500, box.y + 400, { steps: 4 })
+  await page.mouse.click(box.x + 500, box.y + 400)
+  // A U keeps the way it goes; a spiral is set by its radius and whether it turns clockwise.
+  await modes.getByRole('radio', { name: 'Stair, U-shaped', exact: true }).click()
+  await expect(modes.getByRole('radio', { name: 'Goes: Down' })).toHaveAttribute('aria-checked', 'true')
+  await modes.getByRole('radio', { name: 'Stair, spiral', exact: true }).click()
+  await expect(modes.locator('.quick-field', { hasText: 'Radius' })).toBeVisible()
+  // Clockwise, said as a turn to the right, as one climbs.
+  await expect(modes.getByRole('radio', { name: 'Turn: Right' })).toHaveAttribute('aria-checked', 'true')
+  const doc = await saved(page)
+  const stairs = Object.values<any>(doc.nodes).filter((node) => node.type === 'parametric' && node.kind.startsWith('arch.stair'))
+  expect(stairs).toHaveLength(1)
+  expect(stairs[0]).toMatchObject({ kind: 'arch.stair.l', props: { goes: 'Down', turn: 'Left', width: 1000 } })
 })

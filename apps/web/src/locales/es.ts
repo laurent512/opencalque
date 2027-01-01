@@ -2395,4 +2395,8 @@ export const es: Record<string, string> = {
   "New circuit": "Nuevo circuito",
   "Circuit on plan": "Circuito en el plano",
   "Protected by": "Diferencial",
+  "Stair": "Escalera",
+  "L-shaped": "En L",
+  "U-shaped": "En U",
+  "Spiral": "De caracol",
 }

@@ -2395,4 +2395,8 @@ export const zh: Record<string, string> = {
   "New circuit": "新回路",
   "Circuit on plan": "在平面图上标注回路",
   "Protected by": "漏电保护器",
+  "Stair": "楼梯",
+  "L-shaped": "L 形",
+  "U-shaped": "U 形",
+  "Spiral": "螺旋",
 }

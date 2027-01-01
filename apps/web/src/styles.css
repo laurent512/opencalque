@@ -5443,7 +5443,8 @@ button.feedback-thumb:focus-visible {
 
 /* The fields of another mode of the tool, unseen and out of reach, keeping their place: the bar keeps
    the width of the widest mode and the choice of modes stays where it is (#131, the owner's choice). */
-.quick-group.reserved {
+.quick-group.reserved,
+.quick-choice.reserved {
   visibility: hidden;
 }
 
@@ -5474,6 +5475,23 @@ button.feedback-thumb:focus-visible {
   border: 1px solid transparent;
   border-radius: 6px;
   background: var(--hover);
+}
+
+/* A choice named in the bar (which way a stair turns, goes): its name, then its options, with no box
+   of its own to light as a field where one types does (the owner's choice: nothing lit in it). */
+.quick-choice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 6px;
+}
+
+.quick-choice > span {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 /* A field's name stays on one line: a narrow row wraps the field whole rather than breaking it. */

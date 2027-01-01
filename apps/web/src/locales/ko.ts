@@ -2395,4 +2395,8 @@ export const ko: Record<string, string> = {
   "New circuit": "새 회로",
   "Circuit on plan": "평면도에 회로 표시",
   "Protected by": "누전차단기",
+  "Stair": "계단",
+  "L-shaped": "ㄱ자형",
+  "U-shaped": "ㄷ자형",
+  "Spiral": "나선형",
 }

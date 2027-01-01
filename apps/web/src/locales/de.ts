@@ -2395,4 +2395,8 @@ export const de: Record<string, string> = {
   "New circuit": "Neuer Stromkreis",
   "Circuit on plan": "Stromkreis im Grundriss",
   "Protected by": "FI-Schutzschalter",
+  "Stair": "Treppe",
+  "L-shaped": "L-förmig",
+  "U-shaped": "U-förmig",
+  "Spiral": "Wendel",
 }

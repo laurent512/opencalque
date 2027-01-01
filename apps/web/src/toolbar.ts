@@ -40,7 +40,7 @@ import {
   Undo2,
   type LucideIcon,
 } from 'lucide-react'
-import { AngleDimension, Arc, Breakthrough, Chase, Column, FloorOpening, Slab, ConstructionLine, GridLine, Lintel, Offset, RadiusDimension, Railing, RoofOpening } from './icons'
+import { AngleDimension, Arc, Breakthrough, Chase, Column, FloorOpening, Slab, ConstructionLine, GridLine, Lintel, Offset, RadiusDimension, Railing, RoofOpening, Stairs } from './icons'
 import { msg } from './i18n'
 import { CUT_TOOLS, MEASURE_TOOLS, ROOM_TOOLS, SHAPE_TOOLS, TEXT_TOOLS, TRANSFORM_TOOLS, type Tool } from './tools'
 
@@ -48,9 +48,9 @@ import { CUT_TOOLS, MEASURE_TOOLS, ROOM_TOOLS, SHAPE_TOOLS, TEXT_TOOLS, TRANSFOR
  * What the floating toolbar holds, a preference (`toolbar`) set on the Toolbar page of Preferences,
  * by dragging, which `Toolbar` in Stage.tsx draws. From left to right: buttons and separators. A
  * button is one tool, or a list of tools, which shows the one of them used last and lists them all
- * from the arrow beside it, or one of the others (the door, the window, the roof, the object library,
+ * from the arrow beside it, or one of the others (the door, the window, the roof, the stair, the object library,
  * the arrange list, undo with redo beside it). Those that place objects (`PLACERS`: the door, the
- * window, the roof) share a button as tools do, never with tools; the rest are always alone. Toolbars can be saved under a name
+ * window, the roof, the stair) share a button as tools do, never with tools; the rest are always alone. Toolbars can be saved under a name
  * (`savedToolbars`) and switched between.
  */
 
@@ -108,11 +108,12 @@ export const ICONS: Record<Exclude<Tool, 'calibrate' | 'place'>, [title: string,
 /** The tools that can have a button. */
 export type ButtonTool = keyof typeof ICONS
 
-/** What is not a tool: placing a door, a window or a roof, the object library, the arrange list, undo with redo beside it. */
+/** What is not a tool: placing a door, a window, a roof or a stair, the object library, the arrange list, undo with redo beside it. */
 export const OTHERS = {
   door: { title: msg('Door'), icon: DoorOpen },
   window: { title: msg('Window'), icon: Grid2x2 },
   roof: { title: msg('Roof'), icon: House },
+  stair: { title: msg('Stair'), icon: Stairs },
   library: { title: msg('Object library: stairs, furniture and every other object'), icon: LibraryBig },
   arrange: { title: msg('Arrange: stacking order, align, space evenly'), icon: BringToFront },
   undo: { title: msg('Undo and redo'), icon: Undo2 },
@@ -134,8 +135,8 @@ export const TOOLBAR_DEFAULT: ToolbarLayout = [
   [...SHAPE_TOOLS],
   ['wall', 'lintel', 'railing', 'column', 'slab', 'breakthrough', 'slot'],
   [...ROOM_TOOLS],
-  // One button for what goes into walls and over them, Window and Roof under the arrow of Door (the owner's choice), to keep the toolbar short.
-  ['door', 'window', 'roof'],
+  // One button for what goes into walls and over them and from one floor to the next, Window, Roof and Stair under the arrow of Door (the owner's choice), to keep the toolbar short.
+  ['door', 'window', 'roof', 'stair'],
   ['library'],
   SEPARATOR,
   [...CUT_TOOLS],
@@ -150,7 +151,7 @@ export const TOOLBAR_DEFAULT: ToolbarLayout = [
 export const isTool = (id: string): id is ButtonTool => Object.hasOwn(ICONS, id)
 const isOther = (id: string) => Object.hasOwn(OTHERS, id)
 /** The others that place objects: they can share a button with one another, as tools do with tools. */
-export const PLACERS: readonly string[] = ['door', 'window', 'roof']
+export const PLACERS: readonly string[] = ['door', 'window', 'roof', 'stair']
 export const isPlacer = (id: string): boolean => PLACERS.includes(id)
 /** What can share a button: tools with tools, placers with placers; anything else is alone. */
 const sortOf = (id: string): 'tool' | 'placer' | null => (isTool(id) ? 'tool' : isPlacer(id) ? 'placer' : null)
