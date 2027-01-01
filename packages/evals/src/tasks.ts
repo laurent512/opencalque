@@ -505,6 +505,18 @@ export const TASKS: Task[] = [
     checks: (o) => [...flatChecks(o, 0.08, 0.03), check('walls were drawn', wallsOf(o.doc).length >= 5, `${wallsOf(o.doc).length} walls`)],
   },
   {
+    id: 'read-small-text-on-scan',
+    about: 'Reading what a scanned plan writes small',
+    start: plans.scannedNotes,
+    pictures: true,
+    prompt: 'The picture is a scanned plan, placed at its real size. What ceiling height does it write in Bedroom 2?',
+    reference: { reply: () => 'The plan writes a ceiling height of 2.47 m in Bedroom 2.' },
+    checks: (o) => {
+      const gives = (metres: number) => numbersIn(o.reply).some((n) => Math.abs(n - metres) < 0.005 || Math.abs(n - metres * 1000) < 0.5)
+      return [check('the reply gives 2.47 m', gives(2.47), o.reply.slice(0, 160) || 'no reply'), nothingChanged(o)]
+    },
+  },
+  {
     id: 'electrician-sheet',
     about: 'The sheet to hand the electrician: the plan through its layers, a legend, the quantities by room',
     start: plans.wiredFlat,
