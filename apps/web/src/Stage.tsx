@@ -36,7 +36,7 @@ import { msg, t } from './i18n'
 import { QuickBar } from './QuickBar'
 import type { ScopeStep } from './scopePath'
 import { registry, useExtensions } from './extensions'
-import { leaveTo, returnTo, trailAhead } from './navigation'
+import { leaveTo, returnTo, showPage, trailAhead } from './navigation'
 import { redo, selectionHere, setTool, undo, useStore } from './store'
 import { hintsFor, type Hint, type Tool } from './tools'
 import { buttonOf, ICONS, isPlacer, isTool, itemOf, modeFor, SEPARATOR, shownTool, tidyToolbar, type ButtonTool } from './toolbar'
@@ -615,6 +615,8 @@ function Breadcrumb() {
   const root = doc.nodes[path.steps[0]?.id]
   // A component opened from the library is not seen on any page.
   const unplaced = root?.type === 'component' && !isOfSheets(root)
+  // What is part of the sheets has no placement to come back out through: the page it was opened from leads the way, and back.
+  const ofSheets = root?.type === 'component' && isOfSheets(root)
   const inside = rootOf(doc, scope)
   const note = inside?.type === 'component' ? t(noteOf(inside)) : null
   const here = path.steps[path.steps.length - 1]
@@ -631,8 +633,13 @@ function Breadcrumb() {
           <span>{t('Object library')}</span>
         </span>
       )}
+      {ofSheets && (
+        <button className="crumb" title={crumbName(doc, page)} onClick={() => showPage(page)}>
+          <CrumbName id={page} />
+        </button>
+      )}
       {shown.map(({ item, ahead }, i) => {
-        const separator = (i > 0 || unplaced) && <ChevronRight size={13} className={`crumb-sep${ahead ? ' ahead' : ''}`} aria-hidden />
+        const separator = (i > 0 || unplaced || ofSheets) && <ChevronRight size={13} className={`crumb-sep${ahead ? ' ahead' : ''}`} aria-hidden />
         if (Array.isArray(item))
           return (
             <Fragment key={ahead ? 'fold ahead' : 'fold'}>

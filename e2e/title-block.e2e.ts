@@ -55,9 +55,18 @@ test("draws a title block of the drawing's own on its sheets, edited from the se
   await page.keyboard.press('Control+k')
   await page.getByPlaceholder('Type a command…').fill('Edit the title block')
   await page.keyboard.press('Enter')
-  await expect(page.locator('.breadcrumb')).toContainText('Title block')
-  await page.keyboard.press('Escape')
+  // The page leads the way there, and a click on it goes back, the sheet selected as it was.
+  await expect(page.locator('.breadcrumb .crumb')).toHaveText(['Page 1', 'Title block'])
+  await page.locator('.breadcrumb button.crumb', { hasText: 'Page 1' }).click()
   await expect(page.locator('.breadcrumb')).toHaveCount(0)
+  await expect(page.locator('[data-panel="properties"]').getByRole('button', { name: 'Edit the title block' })).toBeVisible()
+
+  // So it does from what is on every sheet.
+  await page.locator('[data-panel="properties"]').getByRole('button', { name: 'Draw something for every sheet' }).click()
+  await expect(page.locator('.breadcrumb .crumb')).toHaveText(['Page 1', 'On every sheet'])
+  await page.locator('.breadcrumb button.crumb', { hasText: 'Page 1' }).click()
+  await expect(page.locator('.breadcrumb')).toHaveCount(0)
+  await page.keyboard.press('Control+z')
 
   // Back in the corner, it is kept aside, and found again as it was.
   const again = await settings(page)
