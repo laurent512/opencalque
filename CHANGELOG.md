@@ -4,7 +4,7 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 2.32.0 — 2027-01-01
 
 ### New
 - A Mirror tool (N, with Rotate, Move and Copy): click two points of an axis, and a mirrored copy goes on the other side, the original kept; with Alt, the selection itself is mirrored.
