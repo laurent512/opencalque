@@ -358,6 +358,12 @@ export const NodeSchema = z
           .describe(
             'Makes the component what is on every sheet of the drawing: a title, a logo, a north arrow. It is the size, in millimetres of real paper, of the sheet its children are drawn on (297 × 210 for an A4 lying), from that sheet\'s top-left corner. Every paper draws them over itself at its own scale, each kept at its distance from the corner of the sheet it is nearest to, so a sheet of another size has them in its own corners. In their texts, {sheet}, {scale}, {format}, {page}, {project} and the other fields are filled in for each sheet. A drawing has one such component; a paper that is "plain" leaves it out.',
           ),
+        titleBlock: z
+          .boolean()
+          .optional()
+          .describe(
+            "Makes the component the drawing's own title block. true: every paper that has a \"titleBlock\" draws what it holds, in millimetres of real paper, in the bottom right corner inside its border, in place of the block the app lays out. false: kept, but not in use. In its texts, {project}, {client}, {address}, {author}, {sheet}, {page}, {scale}, {format}, {date}, {number} and {revisions} say the entries of each sheet. A drawing has one such component.",
+          ),
       })
       .describe('A reusable definition. Its children are drawn wherever an instance references it.'),
     z

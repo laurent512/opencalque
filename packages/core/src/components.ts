@@ -7,6 +7,7 @@ import { pictureOfFill } from './pattern-families'
 import type { Registry } from './registry'
 import { boundsOf } from './scene'
 import type { Document, Node } from './schema'
+import { isOfSheets } from './templates'
 import { transformOps } from './transform'
 import { placedShapes, primitiveNodes } from './vectorize'
 
@@ -71,7 +72,7 @@ export function createComponent(
 
 /**
  * How many placements each component has where the drawing shows them: on a page, or inside a
- * component that is itself placed so (what is on every sheet counting as shown). Each placement
+ * component that is itself placed so (what is on every sheet and the drawing's own title block counting as shown). Each placement
  * counts once: placed twice in a table, a chair counts two however many tables there are. A
  * component placed only inside unused ones counts none: deleting those would leave it unused too.
  */
@@ -83,7 +84,7 @@ export function componentPlacements(doc: Document): Map<string, number> {
     if (root) inside.set(root.id, [...(inside.get(root.id) ?? []), node.component])
   }
   const counts = new Map<string, number>()
-  const shown = Object.values(doc.nodes).filter((n) => n.parent === null && (n.type === 'page' || (n.type === 'component' && n.sheet !== undefined))).map((n) => n.id)
+  const shown = Object.values(doc.nodes).filter((n) => n.parent === null && (n.type === 'page' || (n.type === 'component' && isOfSheets(n)))).map((n) => n.id)
   // Each root once: a component reached again only adds to its count, not to what it reaches.
   const seen = new Set(shown)
   for (let i = 0; i < shown.length; i++) {
@@ -98,11 +99,11 @@ export function componentPlacements(doc: Document): Map<string, number> {
   return counts
 }
 
-/** The components the drawing does not show anywhere (`componentPlacements`), what is on every sheet aside. */
+/** The components the drawing does not show anywhere (`componentPlacements`), what is on every sheet and its own title block aside. */
 export function unusedComponents(doc: Document): string[] {
   const counts = componentPlacements(doc)
   return componentsOf(doc)
-    .filter((c) => c.sheet === undefined && !counts.get(c.id))
+    .filter((c) => !isOfSheets(c) && !counts.get(c.id))
     .map((c) => c.id)
 }
 
@@ -334,7 +335,8 @@ export function importComponents(
     imported[sourceId] = id
     // Nested components first, so the instances copied below have something to point at.
     for (const leaf of leavesOf(source, sourceId)) if (leaf.type === 'instance') copy(leaf.component)
-    const { id: _, order: __, parent: ___, meta, ...definition } = component
+    // The title block of another drawing comes in as a component like any other: the document has its own, or none.
+    const { id: _, order: __, parent: ___, meta, titleBlock: _____, ...definition } = component
     const { source: ____, ...own } = meta ?? {}
     const where = options.fresh ? (Object.keys(own).length > 0 ? { meta: own } : {}) : { meta: { ...meta, source: origin(component, sourceId) } }
     const added: Op[] = [{ op: 'add_node', node: { ...definition, id, ...where } }]

@@ -1,8 +1,10 @@
 import { Modal } from './Modal'
-import { drawingSettingsOps, GRID_DIVISIONS, TITLE_FIELDS, type DrawingSettings, type TitleField } from '@opencalque/core'
+import { drawingSettingsOps, GRID_DIVISIONS, ownTitleBlockOf, ownTitleBlockSize, startTitleBlockOps, TITLE_FIELDS, type TitleField, useOwnTitleBlockOps } from '@opencalque/core'
+import { importTitleBlock, openComponent } from './actions'
 import { msg, t, tn } from './i18n'
 import { useMemo } from 'react'
 import { clearOriginOps } from './ai/proposals'
+import { registry } from './extensions'
 import { usePrefs } from './prefs'
 import { apply, useStore } from './store'
 import { formatLength, imperialUnit, parseLength, parseNumber } from './units'
@@ -110,6 +112,58 @@ function GridSettings({ grid }: { grid: GridSetting | undefined }) {
 }
 
 /**
+ * How the title blocks of all the sheets are laid out: one of the two the app lays out, or the
+ * drawing's own (`ownTitleBlockOf`), which starts from one to change and may be taken from a file.
+ * Going back to one of the app's keeps the drawing's own aside, to come back to.
+ */
+function TitleBlockLayout() {
+  const doc = useStore((s) => s.doc)
+  const own = ownTitleBlockOf(doc)
+  const size = useMemo(() => ownTitleBlockSize(doc, registry), [doc])
+  const layout = own?.titleBlock ? 'own' : (doc.settings?.titleBlock?.layout ?? 'corner')
+  const choose = (next: string) => {
+    if (next === 'own') return apply(own ? useOwnTitleBlockOps(doc, true) : startTitleBlockOps(t('Title block'), stripLabels()).ops)
+    return apply([...useOwnTitleBlockOps(doc, false), ...drawingSettingsOps(doc, { titleBlock: next === 'strip' ? { layout: 'strip', labels: stripLabels() } : {} })])
+  }
+  return (
+    <>
+      <label className="pref-field">
+        <span>{t('Title block')}</span>
+        <Select
+          value={layout}
+          onChange={choose}
+          options={[
+            { value: 'corner', label: t('In the bottom right corner') },
+            { value: 'strip', label: t('Down the right edge, with captions') },
+            { value: 'own', label: t('One of your own') },
+          ]}
+        />
+      </label>
+      {own?.titleBlock && (
+        <div className="own-title-block">
+          <div className="own-title-block-actions">
+            <button
+              className="text-button"
+              onClick={() => {
+                close()
+                openComponent(own.id)
+              }}
+            >
+              {t('Edit the title block')}
+            </button>
+            <button className="text-button" title={t('From an OpenCalque drawing with a title block of its own, or from a DXF drawn in millimetres of paper. It replaces this one.')} onClick={() => void importTitleBlock()}>
+              {t('Take one from a file…')}
+            </button>
+            {size && <span>{t('{width} × {height} mm', { width: Math.round(size.width), height: Math.round(size.height) })}</span>}
+          </div>
+          <p className="hint">{t('Drawn once, in millimetres of paper, and set in the bottom right corner of every sheet, inside its border. In its texts, fields such as {project}, {sheet}, {scale} or {number} say each sheet’s own.')}</p>
+        </div>
+      )}
+    </>
+  )
+}
+
+/**
  * Who added or changed what, written on objects when the person approves a proposal of the
  * Assistant (`origin`), and taken out of the whole drawing at once, for whoever wants to hand the
  * file over without it: one step of the undo history.
@@ -143,7 +197,6 @@ export function DrawingSettingsWindow() {
   const open = useWindows((s) => s.drawingSettingsOpen)
   const doc = useStore((s) => s.doc)
   if (!open) return null
-  const set = (next: DrawingSettings) => apply(drawingSettingsOps(doc, next))
   const info = (field: (typeof INFO)[number][0]) => doc.info?.[field] ?? ''
   const write = (field: (typeof INFO)[number][0], text: string) => text.trim() !== info(field) && apply([{ op: 'set_document', info: { [field]: text.trim() || null } }])
   return (
@@ -172,17 +225,7 @@ export function DrawingSettingsWindow() {
             )}
           </label>
         ))}
-        <label className="pref-field">
-          <span>{t('Title block')}</span>
-          <Select
-            value={doc.settings?.titleBlock?.layout ?? 'corner'}
-            onChange={(layout) => set({ titleBlock: layout === 'strip' ? { layout: 'strip', labels: stripLabels() } : {} })}
-            options={[
-              { value: 'corner', label: t('In the bottom right corner') },
-              { value: 'strip', label: t('Down the right edge, with captions') },
-            ]}
-          />
-        </label>
+        <TitleBlockLayout />
         <p className="hint">{t('Shown in the title block of every sheet, and where a text says {project}, {client}, {address} or {author}.')}</p>
       </section>
       <GridSettings key={doc.id} grid={doc.settings?.grid} />

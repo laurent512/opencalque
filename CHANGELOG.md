@@ -4,6 +4,14 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- A title block of your own: File › Drawing settings › Title block › One of your own starts from one to change (Edit the title block), drawn once in millimetres of paper and set in the bottom right corner of every sheet, inside its border. Take one from a file… brings in that of another drawing, or one drawn in a DXF. In its texts, fields say each sheet's own: {project}, {client}, {address}, {author}, {sheet}, {page}, {scale}, {format}, {date}, and two new ones, {number} and {revisions}. Older versions draw their own block in its place, and keep yours in the file.
+
+### Improved
+- While what is on every sheet, or the title block, is being edited, the path in the top left corner starts with the page, and a click on it goes back.
+
 ## 2.32.0 — 2027-01-01
 
 ### New

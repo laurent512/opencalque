@@ -1,4 +1,4 @@
-import { applyOps, componentsOf, createDocument, dxfOps, freeComponentName, importComponents, NewerFormatError, numbersOps, papersInOrder, parseDocument, pdfDraft, pdfFontCharacters, pdfFromDraft, pdfPictures, quantities, quantitiesCsv, readDocument, serializeDocument, rootOf, settingsOf, sheetSVG, svgBox, svgScale, toDXF, toSVG, type Document, type Op, type PdfPicture, type QuantityLabels } from '@opencalque/core'
+import { applyOps, componentsOf, createDocument, dxfOps, freeComponentName, importComponents, NewerFormatError, newId, numbersOps, ownTitleBlockOf, ownTitleBlockSize, papersInOrder, parseDocument, pdfDraft, pdfFontCharacters, pdfFromDraft, pdfPictures, quantities, quantitiesCsv, readDocument, replaceTitleBlockOps, serializeDocument, rootOf, settingsOf, sheetSVG, svgBox, svgScale, toDXF, toSVG, type Document, type Op, type PdfPicture, type QuantityLabels } from '@opencalque/core'
 import { abortable } from '../abortable'
 import { showPanel } from '../dock'
 import { registry } from '../extensions'
@@ -554,6 +554,42 @@ export function libraryOps(doc: Document, library: Document, ids: string[], name
   })
   return { ops: [...result.ops, ...named], imported: result.imported }
 }
+
+/**
+ * Makes the title block a file holds the drawing's own, in place of the one it had, in one step to
+ * undo: that of another drawing (`ownTitleBlockOf`), or what a DXF draws, in millimetres of paper.
+ */
+export function takeTitleBlock(name: string, content: string): void {
+  const { doc } = get()
+  const taken = /\.dxf$/i.test(name) ? titleBlockOfDxf(doc, content) : titleBlockOfDrawing(doc, content)
+  if (!taken) {
+    return toast(/\.dxf$/i.test(name) ? t('{file} holds nothing that can be imported: no lines, circles, arcs or text.', { file: name }) : t('{file} has no title block of its own. Open it and choose one under File › Drawing settings, then take it from there.', { file: name }))
+  }
+  if (!apply(replaceTitleBlockOps(doc, taken.ops, taken.id))) return
+  const size = ownTitleBlockSize(get().doc, registry)
+  toast(t('Title block taken from {file}: {width} × {height} mm.', { file: name, width: Math.round(size?.width ?? 0), height: Math.round(size?.height ?? 0) }))
+}
+
+function titleBlockOfDrawing(doc: Document, content: string): { ops: Op[]; id: string } | null {
+  const source = parseDocument(JSON.parse(content))
+  const own = ownTitleBlockOf(source)
+  if (!own) return null
+  const { ops, imported } = importComponents(doc, source, [own.id], { fresh: true })
+  return { ops, id: imported[own.id] }
+}
+
+function titleBlockOfDxf(doc: Document, content: string): { ops: Op[]; id: string } | null {
+  const id = newId('component')
+  const start: Op[] = [{ op: 'add_node', node: { type: 'component', id, name: t('Title block') } }]
+  const { ops, added } = dxfOps(applyOps(doc, start), id, content)
+  return added > 0 ? { ops: [...start, ...ops], id } : null
+}
+
+export const importTitleBlock = () =>
+  guarded(async () => {
+    const file = await platform.open([...DRAWING_EXTENSIONS, 'dxf'])
+    if (file) takeTitleBlock(file.name, file.content)
+  })
 
 /** Any OpenCalque document can be used as a library: this copies all of its components in. */
 export const importLibrary = () =>

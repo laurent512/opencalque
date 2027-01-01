@@ -1,4 +1,4 @@
-import { add, ceilingKind, circuitOf, CONTROL, DEFAULT_WALL_HEIGHT, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, type LinkedDef, frameGrips, heightInPlace, heightOf, levelCeiling, planWallHeight, rootOf, shapeMeasure, slabThickness, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, propsInPlace, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern, type Remark, type WorkedDef } from '@opencalque/core'
+import { add, ceilingKind, circuitOf, CONTROL, DEFAULT_WALL_HEIGHT, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, type LinkedDef, frameGrips, heightInPlace, heightOf, isOfSheets, levelCeiling, planWallHeight, rootOf, shapeMeasure, slabThickness, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, propsInPlace, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern, type Remark, type WorkedDef } from '@opencalque/core'
 import { msg, t } from '../../i18n'
 import { registry } from '../../extensions'
 import { frameShown } from '../../perspective/seen'
@@ -745,6 +745,17 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
 
 /** The fields only a sheet can fill in: offered for the texts of what is on every sheet, and not elsewhere, where they would stay as written. */
 export const SHEET_FIELDS: string[] = ['sheet', 'scale', 'format']
+/** The fields only a title block can fill in, from what is typed for each sheet: offered for the texts of the drawing's own. */
+export const TITLE_ONLY: string[] = ['number', 'revisions']
+
+/** Whether a field of a text means something in the component `inside`, or on a page when it is none. */
+export function fieldOffered(field: string, inside: Node | undefined): boolean {
+  const component = inside?.type === 'component' ? inside : undefined
+  if (TITLE_ONLY.includes(field)) return component?.titleBlock !== undefined
+  if (SHEET_FIELDS.includes(field)) return component !== undefined && isOfSheets(component)
+  return !TAG_ONLY.includes(field) || (component !== undefined && component.titleBlock === undefined)
+}
+
 /** The fields only a tag can fill in, from the object it is the tag of: offered for the texts of components, any of which may be placed as a tag. */
 export const TAG_ONLY: string[] = [...TAG_FIELDS]
 
@@ -762,6 +773,8 @@ export const FIELD_NAMES: Record<(typeof TEXT_FIELDS)[number], string> = {
   sheet: msg('Name of the sheet'),
   scale: msg('Scale of the sheet'),
   format: msg('Format of the sheet'),
+  number: msg('Sheet number'),
+  revisions: msg('Revisions'),
   width: msg('Width of the object tagged'),
   height: msg('Height of the object tagged'),
   sill: msg('Sill height of the object tagged'),

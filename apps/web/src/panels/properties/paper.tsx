@@ -1,6 +1,8 @@
-import { paperRescaled, sheetContentOf, sheetContentOps, DEFAULT_PAPER_SCALE, PAPER_FORMATS, PAPER_SERIES, paperFormat, paperSize, type Node, type Op, titleBlockHidden, titleBlockValues, type TitleField } from '@opencalque/core'
+import { ownTitleBlockOf, ownTitleBlockSize, titleBlockFits, paperRescaled, sheetContentOf, sheetContentOps, DEFAULT_PAPER_SCALE, PAPER_FORMATS, PAPER_SERIES, paperFormat, paperSize, type Node, type Op, titleBlockHidden, titleBlockValues, type TitleField } from '@opencalque/core'
 import { openComponent } from '../../actions'
+import { registry } from '../../extensions'
 import { msg, t } from '../../i18n'
+import { useMemo } from 'react'
 import { apply, useStore } from '../../store'
 import { Field, YesNo } from '../../ui'
 import type { Update } from './FieldRow'
@@ -55,13 +57,15 @@ function TitleBlockEntries({ node }: { node: Extract<Node, { type: 'paper' }> })
   // What is typed, as against what is shown: fields such as {date} stay as written here.
   const written = (field: TitleField) => ((block as Record<string, unknown>)[field] as string | undefined) ?? (doc.info as Record<string, string> | undefined)?.[field] ?? ''
   const typed = (field: TitleField) => DRAWING_ENTRIES.includes(field) || field === 'date' || field === 'number' || field === 'revisions'
-  // Only the strip lists revisions; the drawing says whether its sheets have it.
+  // Only the strip, and a title block of the drawing's own, list revisions; the drawing says whether its sheets have it.
   const strip = doc.settings?.titleBlock?.layout === 'strip'
+  // The drawing's own title block shows what it was drawn with, on every sheet: nothing to tick.
+  const own = ownTitleBlockOf(doc)?.titleBlock === true
   const placeholder: Partial<Record<TitleField, string>> = { project: doc.name, date: '{date}', number: '{page-number} / {pages}' }
 
   const row = (field: TitleField) => (
-    <div key={field} className={`title-entry${hidden.includes(field) ? ' off' : ''}`}>
-      <YesNo value={!hidden.includes(field)} title={t('Show it on this sheet')} label={t(TITLE_NAMES[field])} onChange={(on) => show(field, on)} />
+    <div key={field} className={`title-entry${!own && hidden.includes(field) ? ' off' : ''}`}>
+      {!own && <YesNo value={!hidden.includes(field)} title={t('Show it on this sheet')} label={t(TITLE_NAMES[field])} onChange={(on) => show(field, on)} />}
       <span>{t(TITLE_NAMES[field])}</span>
       {typed(field) ? (
         field === 'address' || field === 'revisions' ? (
@@ -86,7 +90,7 @@ function TitleBlockEntries({ node }: { node: Extract<Node, { type: 'paper' }> })
       <h4 className="title-heading">{t('For the whole drawing')}</h4>
       {DRAWING_ENTRIES.map(row)}
       <h4 className="title-heading">{t('For this sheet')}</h4>
-      {SHEET_ENTRIES.filter((field) => strip || field !== 'revisions').map(row)}
+      {SHEET_ENTRIES.filter((field) => own || strip || field !== 'revisions').map(row)}
     </>
   )
 }
@@ -134,13 +138,23 @@ export function PaperFormat({ node, update }: { node: Extract<Node, { type: 'pap
 
 /** Whether this sheet has a title block, and what it says: its own section. */
 export function PaperTitleBlock({ node, update }: { node: Extract<Node, { type: 'paper' }>; update: Update }) {
+  const doc = useStore((s) => s.doc)
+  const own = ownTitleBlockOf(doc)
+  const shown = own?.titleBlock === true && node.titleBlock !== undefined
+  const size = useMemo(() => (shown ? ownTitleBlockSize(doc, registry) : null), [doc, shown])
   return (
     <>
       <div className="field">
         <span>{t('On this sheet')}</span>
         <YesNo value={node.titleBlock !== undefined} label={t('Title block')} onChange={(on) => update(() => ({ titleBlock: on ? {} : null }))} />
       </div>
+      {size && !titleBlockFits(node, size) && <p className="hint">{t('The title block, {width} × {height} mm, does not fit inside the border of this sheet, which goes without it.', { width: Math.round(size.width), height: Math.round(size.height) })}</p>}
       {node.titleBlock && <TitleBlockEntries node={node} />}
+      {shown && (
+        <button className="text-button" onClick={() => openComponent(own.id)}>
+          {t('Edit the title block')}
+        </button>
+      )}
     </>
   )
 }

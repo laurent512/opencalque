@@ -7,7 +7,7 @@ import { useShortcutLabel } from './commands'
 import { FLOATING, useFloating } from './floating'
 import { t } from './i18n'
 import { FontChoice } from './FontChoice'
-import { FIELD_NAMES, SHEET_FIELDS, TAG_ONLY } from './panels/properties/fields'
+import { FIELD_NAMES, fieldOffered } from './panels/properties/fields'
 import { Select } from './Select'
 import { useStore } from './store'
 import { SIZE_STEP, useTextFormat, type TextToggle } from './textFormat'
@@ -165,13 +165,8 @@ export function TextFormatBar({ node, box }: { node: NodeOf<'text'>; box: RefObj
   const align = node.align ?? 'left'
   // Every word selected, or none written yet: the colour is the text's own.
   const whole = from === 0 && to === node.text.length ? { stored: node.style?.stroke, layer: layerColor ?? '#1f1f1f' } : undefined
-  // The fields of a sheet ({scale}…) mean something only in what is drawn on every sheet.
-  const onSheets = useStore((s) => {
-    const inside = rootOf(s.doc, s.scope)
-    return inside?.type === 'component' && inside.sheet !== undefined
-  })
-  // The fields of a tag ({name}, {width}…) in any component, which may be placed as a tag.
-  const inComponent = useStore((s) => rootOf(s.doc, s.scope)?.type === 'component')
+  // Which fields mean something here goes by the component being edited, if any (`fieldOffered`).
+  const inside = useStore((s) => rootOf(s.doc, s.scope))
   if (!editor) return null
 
   return (
@@ -229,7 +224,7 @@ export function TextFormatBar({ node, box }: { node: NodeOf<'text'>; box: RefObj
         icon={<Braces size={16} />}
         aria-label={t('Insert a field')}
         title={`${t('Insert a field')}. ${t('A field is filled in by the drawing: written {page} in the text, it shows the name of the page it is on.')}`}
-        options={TEXT_FIELDS.filter((field) => (onSheets || !SHEET_FIELDS.includes(field)) && (inComponent || !TAG_ONLY.includes(field))).map((field) => ({ value: field, label: t(FIELD_NAMES[field]) }))}
+        options={TEXT_FIELDS.filter((field) => fieldOffered(field, inside)).map((field) => ({ value: field, label: t(FIELD_NAMES[field]) }))}
         onChange={(field) => editor.write(`{${field}}`)}
       />
       <span className="text-format-gap" />
