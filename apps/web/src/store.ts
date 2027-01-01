@@ -184,6 +184,8 @@ interface Interaction {
   lastTool: { tool: Tool; placing: Placing | null } | null
   /** Rotation, in degrees, of the object following the cursor in the place tool. */
   placingRotation: number
+  /** Whether the door being placed keeps the way chosen for it (`chooseWay`), rather than opening to the side the pointer is on. */
+  placingKept: boolean
   /**
    * Sizes typed in the quick bar for the shape being drawn; they win over the pointer. For a
    * rectangle or ellipse `a` is the width and `b` the height; for a line, wall or polyline segment
@@ -335,6 +337,7 @@ const IDLE: Interaction = {
   placing: null,
   lastTool: null,
   placingRotation: 0,
+  placingKept: false,
   drawLocks: {},
   axisLock: null,
   drawLive: null,
@@ -722,7 +725,7 @@ export const placesObject = (tool: Tool): boolean => tool === 'place' || tool in
 export function setTool(tool: Tool, placing: Placing | null = PLACING_TOOLS[tool] ?? null): void {
   const recentTools = [tool, ...get().recentTools.filter((one) => one !== tool)]
   const lastTool = repeatable(tool, placing) ? { tool, placing: placing && { ...placing, carried: false } } : get().lastTool
-  set({ tool, placing, lastTool, recentTools, eyedropMaterial: false, brush: null, corner: null, placingRotation: 0, calibration: null, measuring: null, drawLocks: {}, axisLock: null, drawLive: null, drawStep: 0, status: '' })
+  set({ tool, placing, lastTool, recentTools, eyedropMaterial: false, brush: null, corner: null, placingRotation: 0, placingKept: false, calibration: null, measuring: null, drawLocks: {}, axisLock: null, drawLive: null, drawStep: 0, status: '' })
 }
 
 /**

@@ -15,6 +15,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Fifteen objects for offices in the object library: a reception counter, a waiting bench, an L-shaped desk, a window counter and a high table with stools, a table with benches, a meeting booth, a phone booth, a filing cabinet, a cabinet, lockers, a copier, a water cooler, a whiteboard and a projection screen, each drawn on the plan, in elevations and in 3D (#84).
 - Shift held while dragging what is selected moves it level or upright only, whichever way the pointer has gone further, pressed before the drag or during it. A click with Shift on something selected still takes it out of the selection, now when the button is let go.
 - A table of areas added and taken away, for a permit: each closed shape or room marked under Area in Properties (Add it, Take it away) is listed by its name, with how it is worked out (5.80 × 0.75) and its area, and the total is what is left (Object library › Tables of quantities, #88).
+- The Door tool shows the ways a door can open as pictures in the bar above the tools: the one chosen is kept from either side of a wall, and for the next doors, until another tool is taken. By the pointer, the first choice, opens it to the side of the wall the pointer is on, as before.
 
 ### Improved
 - The Trim tool cuts rectangles and polygons too, leaving them open; clicked where nothing crosses them, they lose the side clicked, as does a polyline nothing crosses.
