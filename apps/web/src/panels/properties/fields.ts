@@ -1,4 +1,4 @@
-import { add, ceilingKind, circuitOf, CONTROL, DEFAULT_WALL_HEIGHT, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, type LinkedDef, frameGrips, heightInPlace, heightOf, levelCeiling, planWallHeight, rootOf, slabThickness, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, propsInPlace, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern, type Remark, type WorkedDef } from '@opencalque/core'
+import { add, ceilingKind, circuitOf, CONTROL, DEFAULT_WALL_HEIGHT, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, type LinkedDef, frameGrips, heightInPlace, heightOf, levelCeiling, planWallHeight, rootOf, shapeMeasure, slabThickness, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, propsInPlace, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern, type Remark, type WorkedDef } from '@opencalque/core'
 import { msg, t } from '../../i18n'
 import { registry } from '../../extensions'
 import { frameShown } from '../../perspective/seen'
@@ -253,6 +253,23 @@ const fill = (fallback: string, unset: string, more: Partial<FieldSpec> = {}): F
 /** A plain shape is filled with nothing until it is given a fill. */
 const SHAPE_STYLE: FieldSpec[] = [stroke(LOOK), fill('none', msg('none'))]
 
+/** Whether a closed shape or a room is listed in the tables of areas, and added or taken away there. */
+const COUNTED: FieldSpec = {
+  path: 'counted',
+  label: msg('Area table'),
+  type: 'string',
+  section: msg('Area'),
+  fallback: '',
+  options: [
+    { value: '', label: msg('Not counted') },
+    { value: 'add', label: msg('Add it') },
+    { value: 'less', label: msg('Take it away') },
+  ],
+  set: (node, value) => [{ op: 'update_node', id: node.id, patch: { counted: value || null } }],
+  note: msg('Listed by its name in the table of areas (Object library › Tables of quantities): draw round the building and add it, then take away shafts and voids.'),
+  when: (node) => node.type === 'room' || shapeMeasure(node) !== null,
+}
+
 /** A parametric object draws its own fills, white unless its style says. */
 const STYLE: FieldSpec[] = [stroke(LOOK), fill('#ffffff', msg('default'))]
 
@@ -494,7 +511,7 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
   construction: [...AB, stroke(LOOK)],
   annotation: ANNOTATION,
   gridline: GRIDLINE,
-  rect: [len('x', msg('X')), len('y', msg('Y')), len('width', msg('W')), len('height', msg('H')), num('rotation', msg('Rotation'), 0), ...SHAPE_STYLE],
+  rect: [len('x', msg('X')), len('y', msg('Y')), len('width', msg('W')), len('height', msg('H')), num('rotation', msg('Rotation'), 0), ...SHAPE_STYLE, COUNTED],
   // A paper's size is its format and scale, set under Sheet: here only where it lies.
   paper: [{ ...len('x', msg('X')), row: { id: 'at', name: 'X', label: msg('Position') } }, { ...len('y', msg('Y')), row: { id: 'at', name: 'Y', label: msg('Position') } }],
   // Where the name is written is where the room is: its X and Y are the name's.
@@ -542,6 +559,7 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
         return level?.type === 'level' ? levelCeiling(level) : undefined
       },
     },
+    COUNTED,
   ],
   divider: AB,
   // Its outline is dragged by its corners; its material is chosen as a wall's is, under Appearance.
@@ -698,6 +716,7 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
     { ...num('from', msg('Arc from (°)')), optional: true },
     { ...num('to', msg('Arc to (°)')), optional: true },
     ...SHAPE_STYLE,
+    COUNTED,
   ],
   text: [
     // Its words are typed on the drawing, where they are seen (a double-click on it), not here.
@@ -713,6 +732,7 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
     ...LINE_ENDS.map((field) => ({ ...field, when: (node: Node) => !(node.type === 'polyline' && node.closed) })),
     stroke(LOOK),
     fill('none', msg('none'), { when: (node) => node.type === 'polyline' && !!node.closed }),
+    COUNTED,
   ],
   image: [len('x', msg('X')), len('y', msg('Y')), len('width', msg('W')), len('height', msg('H')), num('rotation', msg('Rotation'), 0), { path: 'opacity', label: msg('Opacity'), type: 'opacity', fallback: 1 }],
   // Of everything in it, on top of the opacity of each thing. Not under Style, whose eyedropper takes a stroke and a fill.

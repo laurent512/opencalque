@@ -136,6 +136,9 @@ export const OriginSchema = z
   .describe('Written by the editor when the person approves a proposal of its assistant: who added the node and who last changed it. Never write it: it is set by the app alone, and copies leave it out.')
 export type Origin = z.infer<typeof OriginSchema>
 
+/** How a closed shape or a room counts in a table of areas (`countedAreas`). */
+const counted = z.enum(['add', 'less']).optional().describe("Lists its area in the tables of 'areas': 'add' adds it, 'less' takes it away. Left out, it is not listed.")
+
 const base = {
   id: Id,
   name: z.string().optional(),
@@ -406,6 +409,7 @@ export const NodeSchema = z
       .object({
         ...base,
         type: z.literal('polyline'),
+        counted,
         points: z.array(Vec2Schema).min(2),
         closed: z.boolean().optional(),
         smooth: z
@@ -421,6 +425,7 @@ export const NodeSchema = z
       .object({
         ...base,
         type: z.literal('rect'),
+        counted,
         x: z.number(),
         y: z.number(),
         width: z.number().nonnegative(),
@@ -432,6 +437,7 @@ export const NodeSchema = z
       .object({
         ...base,
         type: z.literal('room'),
+        counted,
         x: z.number(),
         y: z.number(),
         size: z.number().positive().optional().describe('Size of the name and area written at (x, y), in mm. Defaults to 250.'),
@@ -459,13 +465,13 @@ export const NodeSchema = z
         schedule: z
           .string()
           .describe(
-            "What it counts, which is worked out again each time it is drawn: 'objects' (each component and each kind of parametric object, with how many are placed), 'floors' (the floor area of each material), 'rooms' (each room and its area), 'walls' (the walls by material and thickness: how many, length, face and volume), 'openings' (doors and windows by kind and size), 'breakthroughs' (each opening and slot through a wall, a ceiling or a floor, by its number: its type, sizes, depth, underside height and level), 'controls' (each switch, dimmer, push button, detector or thermostat with what its control links say it controls), 'circuits' (each circuit of the consumer unit, from the drawing's \"networks\": its use, breaker, cable, RCD, points, power and what NF C 15-100 finds wrong; the power balance in its total) or 'diagram' (the single-line diagram of the consumer unit: its RCDs and the circuits under each, drawn rather than listed). An unknown one draws an empty table.",
+            "What it counts, which is worked out again each time it is drawn: 'objects' (each component and each kind of parametric object, with how many are placed), 'floors' (the floor area of each material), 'rooms' (each room and its area), 'walls' (the walls by material and thickness: how many, length, face and volume), 'openings' (doors and windows by kind and size), 'breakthroughs' (each opening and slot through a wall, a ceiling or a floor, by its number: its type, sizes, depth, underside height and level), 'areas' (each shape and room marked by its \"counted\", added or taken away, with their total), 'controls' (each switch, dimmer, push button, detector or thermostat with what its control links say it controls), 'circuits' (each circuit of the consumer unit, from the drawing's \"networks\": its use, breaker, cable, RCD, points, power and what NF C 15-100 finds wrong; the power balance in its total) or 'diagram' (the single-line diagram of the consumer unit: its RCDs and the circuits under each, drawn rather than listed). An unknown one draws an empty table.",
           ),
         title: z.string().optional().describe('Written above the table.'),
         columns: z
           .array(z.string())
           .optional()
-          .describe("The fields shown, in order. Left out, the schedule's usual ones. Fields: objects: symbol (each drawn as it is on the plan), name, count; floors: material, rooms, area; rooms: name, material, area; walls: material, thickness, count, length, area, volume; openings: kind, width, height, count; controls: symbol, name, controls; circuits: circuit, name, use, rcd, rating, cable, points, power, remarks."),
+          .describe("The fields shown, in order. Left out, the schedule's usual ones. Fields: objects: symbol (each drawn as it is on the plan), name, count; floors: material, rooms, area; rooms: name, material, area; walls: material, thickness, count, length, area, volume; openings: kind, width, height, count; areas: name, calculation (the sides of a rectangle, the radius of a circle), area; controls: symbol, name, controls; circuits: circuit, name, use, rcd, rating, cable, points, power, remarks."),
         labels: z
           .record(z.string(), z.string())
           .optional()
@@ -482,7 +488,7 @@ export const NodeSchema = z
           .array(z.string())
           .optional()
           .describe(
-            "The rows shown, by their keys; the others are left out of the table and its total, and what comes on the plan later is not shown. Keys: objects 'component:<id>', or for a parametric object 'parametric:' then its kind and every one of its parameters, defaults filled in, as JSON with its keys in order ('parametric:arch.radiator {\"length\":800,...}': a model with other parameters is another row); floors 'material:<id>' ('material:' for the floors of no material); rooms 'room:<id>'; walls 'material:<id>' and the thickness in mm, as 'material:brick 200' ('material: 200' for the default material); openings the kind, then width and height in metres, as 'arch.door 0.9 2.1', whatever the table's units; breakthroughs 'breakthrough:<id>' of the object; controls 'control:<id>' of the switch; circuits 'circuit:<id>' of the network. Left out, every row.",
+            "The rows shown, by their keys; the others are left out of the table and its total, and what comes on the plan later is not shown. Keys: objects 'component:<id>', or for a parametric object 'parametric:' then its kind and every one of its parameters, defaults filled in, as JSON with its keys in order ('parametric:arch.radiator {\"length\":800,...}': a model with other parameters is another row); floors 'material:<id>' ('material:' for the floors of no material); rooms 'room:<id>'; walls 'material:<id>' and the thickness in mm, as 'material:brick 200' ('material: 200' for the default material); openings the kind, then width and height in metres, as 'arch.door 0.9 2.1', whatever the table's units; breakthroughs 'breakthrough:<id>' of the object; areas 'area:<id>' of the shape or room; controls 'control:<id>' of the switch; circuits 'circuit:<id>' of the network. Left out, every row.",
           ),
         decimal: z.enum(['.', ',']).optional().describe("The decimal separator of its numbers, in place of the drawing's \"settings\". Left out (as it should be), the drawing's."),
         system: z.enum(['metric', 'imperial']).optional().describe("'imperial' gives lengths in feet, areas in square feet, volumes in cubic feet and thicknesses in inches, in place of the drawing's \"settings\". Left out (as it should be), the drawing's."),
@@ -685,6 +691,7 @@ export const NodeSchema = z
     z.object({
       ...base,
       type: z.literal('ellipse'),
+      counted,
       cx: z.number(),
       cy: z.number(),
       rx: z.number().nonnegative(),

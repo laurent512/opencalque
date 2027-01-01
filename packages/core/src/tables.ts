@@ -20,7 +20,7 @@ import type { Document, Node, NodeOf } from './schema'
  */
 
 /** What a table can count. */
-export const SCHEDULES = ['objects', 'floors', 'rooms', 'walls', 'openings', 'breakthroughs', 'controls', 'circuits', 'diagram'] as const
+export const SCHEDULES = ['objects', 'floors', 'rooms', 'walls', 'openings', 'breakthroughs', 'areas', 'controls', 'circuits', 'diagram'] as const
 export type Schedule = (typeof SCHEDULES)[number]
 
 /**
@@ -71,6 +71,7 @@ export const SCHEDULE_FIELDS: Record<Schedule, Record<string, { unit: Unit; tota
   walls: { material: { unit: 'text' }, thickness: { unit: 'thickness' }, count: { unit: 'count', total: true }, length: { unit: 'length', total: true }, area: { unit: 'area', total: true }, volume: { unit: 'volume', total: true } },
   openings: { mark: { unit: 'text' }, kind: { unit: 'text' }, width: { unit: 'length' }, height: { unit: 'length' }, count: { unit: 'count', total: true } },
   breakthroughs: { mark: { unit: 'text' }, type: { unit: 'text' }, width: { unit: 'length' }, height: { unit: 'length' }, depth: { unit: 'length' }, underside: { unit: 'length' }, level: { unit: 'text' } },
+  areas: { name: { unit: 'text' }, calculation: { unit: 'text' }, area: { unit: 'area', total: true } },
   controls: { symbol: { unit: 'symbol' }, name: { unit: 'text' }, controls: { unit: 'text' } },
   circuits: { circuit: { unit: 'text' }, name: { unit: 'text' }, use: { unit: 'text' }, rcd: { unit: 'text' }, rating: { unit: 'count' }, cable: { unit: 'text' }, points: { unit: 'text' }, power: { unit: 'count', total: true }, remarks: { unit: 'text' } },
   // Drawn, not listed: it has no columns.
@@ -85,6 +86,7 @@ export const SCHEDULE_COLUMNS: Record<Schedule, string[]> = {
   walls: ['material', 'thickness', 'length', 'area'],
   openings: ['kind', 'width', 'height', 'count'],
   breakthroughs: ['mark', 'type', 'width', 'height', 'depth', 'underside', 'level'],
+  areas: ['name', 'calculation', 'area'],
   controls: ['symbol', 'name', 'controls'],
   circuits: ['circuit', 'name', 'rcd', 'rating', 'cable', 'points', 'power', 'remarks'],
   diagram: [],
@@ -165,6 +167,7 @@ export const TABLE_WORDS: Record<string, string> = {
   depth: 'Depth ({unit})',
   underside: 'Underside ({unit})',
   level: 'Level',
+  calculation: 'Calculation',
   controls: 'Controls',
   circuit: 'Circuit',
   use: 'Use',
@@ -228,13 +231,20 @@ export interface TableSymbol {
 /** A row of a table: its cells by field, and its `key`, by which a table chooses the rows it shows (`only`). */
 type Row = Record<string, string | number | null> & { key: string }
 
+/** How an area is worked out, as written in a permit's table of areas: "5.80 × 0.75", "π × 1.20²"; null for one no such product gives. */
+function calculationOf({ from }: Quantities['areas'][number], decimal: string): string | null {
+  if (!from) return null
+  const [a, b] = [from.a, from.b].map((side) => side.toFixed(2).replace('.', decimal))
+  return from.shape === 'rect' ? `${a} × ${b}` : from.a === from.b ? `π × ${a}²` : `π × ${a} × ${b}`
+}
+
 /**
  * The rows a schedule lists for what a page holds, before they are written out: their numbers from
  * `q`, in the unit system of the table, and their keys from `metric`, the same quantities measured
  * in metres, so that a table keeps the rows chosen whatever its units. A key holds ids where it can
  * (of a room, of a material), so that renaming one keeps it chosen.
  */
-function rowsOf(schedule: Schedule, metric: Quantities, q: Quantities, name: (label: string) => string, none: string): Row[] {
+function rowsOf(schedule: Schedule, metric: Quantities, q: Quantities, name: (label: string) => string, none: string, decimal = '.'): Row[] {
   switch (schedule) {
     // What controls what is read from the links, the circuits from the networks, not from the quantities (`ownRows`).
     case 'controls':
@@ -254,6 +264,8 @@ function rowsOf(schedule: Schedule, metric: Quantities, q: Quantities, name: (la
         // A row of no mark keeps the key it had before marks, so that a table keeps the rows chosen.
         return { key: `${m.kind} ${m.width} ${m.height ?? ''}`.trim() + (m.mark === undefined ? '' : ` mark:${m.mark}`), mark: o.mark ?? none, kind: name(o.label), width: o.width, height: o.height, count: o.count }
       })
+    case 'areas':
+      return q.areas.map((one) => ({ key: `area:${one.id}`, name: one.name || none, calculation: calculationOf(one, decimal) ?? none, area: one.area }))
     case 'walls': {
       // One row per material and thickness: an insulation of 100 mm apart from one of 160.
       const groups = new Map<string, Row>()
@@ -503,9 +515,9 @@ export function tableContent(node: NodeOf<'table'>, doc: Document, registry: Reg
   const translations = node.language ? registry.translations[node.language] : undefined
   const name = (label: string) => translations?.[label] ?? label
   if (node.schedule === 'diagram') return { title, headings: [], rows: [], numeric: [], total: false, diagram: diagramContent(doc, registry, words, node.decimal ?? settingsOf(doc).decimal ?? '.') }
-  const listed = !metric || !q ? [] : (ownRows(node, doc, registry, source!, system, name, words('none'), words) ?? rowsOf(node.schedule, metric, q, name, words('none')))
-  const rows = (node.only ? listed.filter((row) => node.only!.includes(row.key)) : listed).slice(0, MAX_ROWS)
   const decimal = node.decimal ?? settingsOf(doc).decimal
+  const listed = !metric || !q ? [] : (ownRows(node, doc, registry, source!, system, name, words('none'), words) ?? rowsOf(node.schedule, metric, q, name, words('none'), decimal))
+  const rows = (node.only ? listed.filter((row) => node.only!.includes(row.key)) : listed).slice(0, MAX_ROWS)
   if (node.schedule === 'objects' && node.by === 'room' && source && q) return byRoomContent(node, doc, registry, source, rows, columns, words, system, decimal, q)
   const cells = rows.map((row) => columns.map((field) => written(row[field] ?? null, fields[field].unit, system, decimal)))
   const total = node.totals !== false && rows.length > 0 && columns.some((field) => fields[field].total)
