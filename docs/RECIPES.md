@@ -120,6 +120,7 @@ helper returns `{ doc, ops }` and the ops are what is applied. Never write to `d
   test on Linux here, WSL's Ubuntu runs Playwright's Chromium with its libraries unpacked from
   `apt-get download` into a folder on `LD_LIBRARY_PATH` (no root), against `apps/web/dist` served statically.
 - **The 3D is drawn without a graphics card** in the tests and probes (SwiftShader): a picture costs a quarter of a second here, a second or more on CI, so a test is slow by the number of times it draws the 3D again; a save of a drawing with a 3D view waits for its picture (`saved()` in `levels.e2e.ts`, 30 s, not the 5 s of a bare `expect.poll`). A drag needs few `page.mouse.move` steps: each may draw the 3D again. `scripts/probes/scrub-3d.ts` times the steps of a value scrubbed in the 3D, with a CPU profile.
+- **An effect that runs too late hides from key presses**: React runs the effects of a render a key caused at once, mostly, so a test pressing keys passes 9 times in 10. Cause the render from a script instead (`opencalque.run(id)` in `page.evaluate`, with `localStorage` `opencalque.debug` set by `addInitScript`), and read the DOM in a `MutationObserver` as it comes in (the palette's test in `editor.e2e.ts`).
 - **Nothing to wait for but time**: prefer `expect(...).toHaveText/toHaveCount` and
   `expect.poll`; a `waitForTimeout` is only for an animation with nothing to see at its end.
 - **A model's answer in pieces**: `route.fulfill` hands a whole body at once, so an answer streamed
