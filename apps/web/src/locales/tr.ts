@@ -1944,6 +1944,8 @@ export const tr: Record<string, string> = {
   "ten at a time": "onar onar",
   "Show height ladder": "Yükseklik cetvelini göster",
   "The ceiling of {room} is {ceiling} high, above the slab over it at {slab}": "{room} tavanı {ceiling} yüksekliğinde, üstündeki {slab} döşemesinin üzerinde",
+  "{object} crosses a wall": "{object} bir duvarı geçiyor",
+  "{object} overlaps another stair or a floor opening": "{object} başka bir merdiven veya döşeme açıklığıyla çakışıyor",
   "Between the ceiling and the slab of the level above": "Tavan ile üst katın döşemesi arasında",
   "The slab it stands on, under its floor; under the lowest level, it is under the ground. Slabs with no thickness of their own are as thick.": "Üzerinde durduğu döşeme, zemininin altında; en alt katta zeminin altındadır. Kendi kalınlığı olmayan döşemeler bu kalınlıktadır.",
   "Walls with no height of their own go up to the slab above.": "Kendi yüksekliği olmayan duvarlar üstteki döşemeye kadar çıkar.",

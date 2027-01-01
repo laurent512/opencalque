@@ -22,6 +22,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - A DXF export lists the drawing's layers to tick, hidden ones too; furniture and components are written as blocks, one for each model, inserted wherever they are placed.
 
 ### Fixed
+- The drawing check now looks at stairs: a stair whose flight goes through a wall, or that overlaps another stair or a floor opening on its plan (unless both are the same stairwell), is reported by `apply_operations`, `check_drawing` and the Problems panel (#153).
 - Stopping the Assistant in the desktop app says Stopped, no longer that the service could not be reached (Ollama and other services).
 - The Assistant still sees a picture attached earlier in a conversation after the model or the thinking effort is changed, the conversation reopened or the app started again.
 - When a model spends its whole answer thinking and writes nothing, the Assistant says so and suggests a lower thinking effort, instead of ending as if it had finished; a reply cut off for running out of room is said to be cut off, and kept in the conversation.

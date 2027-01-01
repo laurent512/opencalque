@@ -1944,6 +1944,8 @@ export const zh: Record<string, string> = {
   "ten at a time": "一次十毫米",
   "Show height ladder": "显示高度标尺",
   "The ceiling of {room} is {ceiling} high, above the slab over it at {slab}": "{room} 的吊顶高 {ceiling}，高于其上方 {slab} 处的楼板",
+  "{object} crosses a wall": "{object} 穿过了墙",
+  "{object} overlaps another stair or a floor opening": "{object} 与另一段楼梯或楼板洞口重叠",
   "Between the ceiling and the slab of the level above": "吊顶与上一层楼板之间",
   "The slab it stands on, under its floor; under the lowest level, it is under the ground. Slabs with no thickness of their own are as thick.": "其所在的楼板，位于地面之下；最低一层的楼板位于地坪之下。没有自身厚度的楼板取此厚度。",
   "Walls with no height of their own go up to the slab above.": "没有自身高度的墙一直到上层楼板。",

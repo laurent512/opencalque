@@ -1944,6 +1944,8 @@ export const ko: Record<string, string> = {
   "ten at a time": "한 번에 10씩",
   "Show height ladder": "높이 눈금 표시",
   "The ceiling of {room} is {ceiling} high, above the slab over it at {slab}": "{room}의 천장 높이 {ceiling}가 위쪽 슬래브 {slab}보다 높습니다",
+  "{object} crosses a wall": "{object}이(가) 벽을 가로지릅니다",
+  "{object} overlaps another stair or a floor opening": "{object}이(가) 다른 계단 또는 바닥 개구부와 겹칩니다",
   "Between the ceiling and the slab of the level above": "천장과 위층 슬래브 사이",
   "The slab it stands on, under its floor; under the lowest level, it is under the ground. Slabs with no thickness of their own are as thick.": "이 층이 놓인 슬래브(바닥 아래). 가장 낮은 층에서는 지반 아래에 있습니다. 자체 두께가 없는 슬래브는 이 두께가 됩니다.",
   "Walls with no height of their own go up to the slab above.": "자체 높이가 없는 벽은 위 슬래브까지 올라갑니다.",

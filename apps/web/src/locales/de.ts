@@ -1944,6 +1944,8 @@ export const de: Record<string, string> = {
   "ten at a time": "zehn auf einmal",
   "Show height ladder": "Höhenleiter anzeigen",
   "The ceiling of {room} is {ceiling} high, above the slab over it at {slab}": "Die Decke von {room} liegt auf {ceiling}, über der Rohdecke darüber auf {slab}",
+  "{object} crosses a wall": "{object} durchquert eine Wand",
+  "{object} overlaps another stair or a floor opening": "{object} überschneidet sich mit einer anderen Treppe oder einer Bodenöffnung",
   "Between the ceiling and the slab of the level above": "Zwischen der Decke und der Rohdecke des Geschosses darüber",
   "The slab it stands on, under its floor; under the lowest level, it is under the ground. Slabs with no thickness of their own are as thick.": "Die Rohdecke, auf der es steht, unter seinem Fußboden; unter dem untersten Geschoss liegt sie unter dem Gelände. Decken ohne eigene Dicke sind so dick.",
   "Walls with no height of their own go up to the slab above.": "Wände ohne eigene Höhe reichen bis zur Decke darüber.",
