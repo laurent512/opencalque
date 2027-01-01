@@ -105,4 +105,24 @@ describe('a reply that runs out of output', () => {
     expect(result.stop).toBe('truncated')
     expect(result.truncatedByThinking).toBeUndefined()
   })
+
+  it('keeps what was asked when the reply ran out, and the words of one cut off, for the next request', async () => {
+    const { compatibleProvider } = await import('./compatible')
+    const bodies: any[] = []
+    const answers = [
+      { message: { role: 'assistant', content: 'Some long answer that was cut' }, finish_reason: 'length' },
+      { message: { role: 'assistant', content: '', reasoning_content: 'thinking for ever' }, finish_reason: 'length' },
+      { message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' },
+    ]
+    const session = compatibleProvider(config, async (_url, init) => {
+      bodies.push(JSON.parse(init.body))
+      return { status: 200, body: JSON.stringify({ choices: [{ index: 0, ...answers[bodies.length - 1] }] }) }
+    }).createSession({ system: 'S', tools: [] })
+    await session.send({ text: 'explain the plan' }, { text: () => {} }, signal)
+    await session.send({ text: 'trace this plan' }, { text: () => {} }, signal)
+    await session.send({ text: 'go on' }, { text: () => {} }, signal)
+    const said = bodies[2].messages.map((m: { content: string }) => m.content)
+    // The words cut off are kept, and what was asked of the step that only thought.
+    expect(said).toEqual(['S', 'explain the plan', 'Some long answer that was cut', 'trace this plan', 'go on'])
+  })
 })

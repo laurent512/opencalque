@@ -156,6 +156,12 @@ export function anthropicProvider(config: { apiKey: string; model: string }): Pr
           // Out of output: a call cut off mid-input is dropped, and so is a step that only thought.
           if (message.stop_reason === 'max_tokens') {
             const wrote = message.content.some((block) => block.type === 'text' && block.text.trim() !== '')
+            // Without a call cut off, what was asked is kept, and the words of a reply cut off, so that
+            // the model still knows them at the next message; a step that only thought leaves no reply.
+            if (calls.length === 0) {
+              messages = wrote ? [...next, { role: 'assistant', content: message.content }] : next
+              unanswered = []
+            }
             return { calls: [], stop: 'truncated', usage, ...(!wrote && message.content.some((block) => block.type === 'thinking') ? { truncatedByThinking: true } : {}) }
           }
 

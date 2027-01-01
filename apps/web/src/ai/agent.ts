@@ -289,7 +289,7 @@ export async function runRequest(
     if (output.stop === 'truncated') {
       // Thinking that used the whole output left nothing to act on: said plainly, so it is not
       // taken for a finished turn.
-      if (output.truncatedByThinking) return events.onActivity('error', t('The model spent its whole answer thinking and wrote nothing to do. Try a lower thinking effort, or ask for less at once.'))
+      if (output.truncatedByThinking) return events.onActivity('error', t('The model spent its whole answer thinking and wrote nothing. Lower the thinking effort, or ask for less at once.'))
       return events.onActivity('error', t('The reply was cut off before it finished. Try asking for less at once.'))
     }
     if (output.stop === 'done') return

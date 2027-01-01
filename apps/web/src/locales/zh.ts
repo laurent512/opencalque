@@ -152,7 +152,7 @@ export const zh: Record<string, string> = {
   "The assistant tried something it cannot do here.": "助手尝试了此处无法执行的操作。",
   "The model declined this request.": "模型拒绝了此请求。",
   "The reply was cut off before it finished. Try asking for less at once.": "回复在完成前被截断。请尝试一次少请求一些内容。",
-  "The model spent its whole answer thinking and wrote nothing to do. Try a lower thinking effort, or ask for less at once.": "模型把整个回复都用在了思考上，没有写出要执行的内容。请调低思考强度，或一次少请求一些内容。",
+  "The model spent its whole answer thinking and wrote nothing. Lower the thinking effort, or ask for less at once.": "模型把整个回复都用在了思考上，什么也没写。请调低思考强度，或一次少请求一些内容。",
   "Stopped after {n} consecutive invalid edits.": "连续 {n} 次更改无效，已停止。",
   "Stopped after {n} steps without finishing.": "执行 {n} 步后停止，未能完成。",
   "Applied {n} change to the drawing": "已对图纸应用 {n} 项更改",

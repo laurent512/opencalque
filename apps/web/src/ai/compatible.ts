@@ -340,7 +340,15 @@ export function compatibleProvider(config: { apiKey: string; model: string; base
           // Running out of output is a truncation whether a call was cut off or the model only
           // thought: a reply whose content is empty and whose reasoning filled the budget has done
           // nothing, and must not look like a finished turn.
-          if (reply.finish === 'length') return { calls: [], stop: 'truncated', usage, ...(reply.content.trim() === '' && reply.reasoning.trim() !== '' ? { truncatedByThinking: true } : {}) }
+          if (reply.finish === 'length') {
+            // Without a call cut off, what was asked is kept, and the words of a reply cut off, so
+            // that the model still knows them at the next message; a step that only thought leaves no reply.
+            if (listed.length === 0) {
+              messages = reply.content.trim() !== '' ? [...next, message] : next
+              unanswered = []
+            }
+            return { calls: [], stop: 'truncated', usage, ...(reply.content.trim() === '' && reply.reasoning.trim() !== '' ? { truncatedByThinking: true } : {}) }
+          }
           if (reply.finish === 'content_filter') return { calls: [], stop: 'refused', usage }
 
           messages = [...next, message]

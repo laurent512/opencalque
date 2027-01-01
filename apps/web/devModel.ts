@@ -13,7 +13,8 @@ import type { Plugin } from 'vite'
  * then answers), "picture", "image" or "photo" (says how many pictures of the conversation it is sent, and how many
  * it is told are no longer there), "draw" (draws a room of four walls, which the editor makes a proposal of, then
  * answers), "sheet" or "hand over" (makes the sheet of a trade, the electrician's unless the
- * message names heating, lighting, kitchen or plumbing), "error" (the service fails). With the experts in use, "kitchen" (or "cuisine") plays the
+ * message names heating, lighting, kitchen or plumbing), "error" (the service fails), "cut" (thinks,
+ * then runs out of output before writing anything; with "long", cut off in the middle of its reply). With the experts in use, "kitchen" (or "cuisine") plays the
  * team: the Assistant consults the kitchen designer, who plans its route, adds three base units,
  * pins a note, passes a need to the electrician and submits its proposal; the Assistant passes the
  * need on to the electrician, who adds the socket and answers it. With "together" (or "ensemble") too, the
@@ -78,6 +79,11 @@ async function answer(req: IncomingMessage, res: ServerResponse) {
   if (afterTool && JSON.stringify(messages.at(-2) ?? '').includes('make_trade_sheet')) {
     return stream(res, request, model, 'I prepared the sheet to hand the craftsman: the plan through its layers, the legend and the quantities by room. Preview it on its card.', [], 25, '')
   }
+  // Out of output: only thought ("cut"), or cut off in the middle of a long reply ("cut long").
+  if (words.includes('cut') && !afterTool) {
+    const cut = words.includes('long') ? replyTo(said, model, effort, true).slice(0, 600) : ''
+    return stream(res, request, model, cut, [], 25, thinking(effort, said) || 'Working out where everything goes.', 'length')
+  }
   const team = (request.tools ?? []).some((tool) => tool.function?.name === 'consult_expert') ? teamStep(messages, words, page) : null
   if (team) return stream(res, request, model, team.reply, team.calls ?? (team.call ? [team.call] : []), words.includes('slow') ? 250 : 25, '')
   const draws = words.includes('draw') && !afterTool
@@ -99,11 +105,12 @@ async function answer(req: IncomingMessage, res: ServerResponse) {
 type Call = { id: string; type: string; function: { name: string; arguments: string } }
 
 /** Answers with `reply` and the tool calls, streamed when it was asked to be, after the thinking. */
-async function stream(res: ServerResponse, request: { stream?: boolean }, model: string, reply: string, calls: Call[], pause: number, reasoning: string) {
+async function stream(res: ServerResponse, request: { stream?: boolean }, model: string, reply: string, calls: Call[], pause: number, reasoning: string, ends?: 'length') {
   const callsTool = calls.length > 0
+  const finish = ends ?? (callsTool ? 'tool_calls' : 'stop')
   if (!request.stream) {
     const message = { role: 'assistant', content: reply, ...(reasoning ? { reasoning_content: reasoning } : {}), ...(callsTool ? { tool_calls: calls } : {}) }
-    return json(res, 200, { id: 'dev', object: 'chat.completion', model, choices: [{ index: 0, message, finish_reason: callsTool ? 'tool_calls' : 'stop' }] })
+    return json(res, 200, { id: 'dev', object: 'chat.completion', model, choices: [{ index: 0, message, finish_reason: finish }] })
   }
 
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
@@ -122,7 +129,7 @@ async function stream(res: ServerResponse, request: { stream?: boolean }, model:
     await wait(pause)
   }
   calls.forEach((call, index) => send({ tool_calls: [{ index, ...call }] }))
-  send({}, callsTool ? 'tool_calls' : 'stop')
+  send({}, finish)
   res.end('data: [DONE]\n\n')
 }
 

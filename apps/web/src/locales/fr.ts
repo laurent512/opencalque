@@ -152,7 +152,7 @@ export const fr: Record<string, string> = {
   "The assistant tried something it cannot do here.": "L’assistant a tenté une action qu’il ne peut pas faire ici.",
   "The model declined this request.": "Le modèle a refusé cette demande.",
   "The reply was cut off before it finished. Try asking for less at once.": "La réponse a été coupée avant la fin. Essayez de demander moins à la fois.",
-  "The model spent its whole answer thinking and wrote nothing to do. Try a lower thinking effort, or ask for less at once.": "Le modèle a passé toute sa réponse à réfléchir et n’a rien écrit à faire. Essayez un niveau de réflexion plus bas, ou demandez moins à la fois.",
+  "The model spent its whole answer thinking and wrote nothing. Lower the thinking effort, or ask for less at once.": "Le modèle a passé toute sa réponse à réfléchir sans rien écrire. Baissez l’effort de réflexion, ou demandez moins à la fois.",
   "Stopped after {n} consecutive invalid edits.": "Arrêt après {n} modifications invalides consécutives.",
   "Stopped after {n} steps without finishing.": "Arrêt après {n} étapes sans avoir terminé.",
   "Applied {n} change to the drawing": "{n} modification appliquée au dessin",
