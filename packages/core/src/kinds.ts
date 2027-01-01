@@ -17,7 +17,7 @@ import { span } from './perf'
 import { RAILING_UNION } from './merge'
 import { styledLines } from './richtext'
 import { tidy, turned, type Placing } from './similarity'
-import { sheetContentOf } from './templates'
+import { ownTitleBlockOf, sheetContentOf } from './templates'
 import type { Op } from './ops'
 import type { Round } from './round'
 import type { Registry } from './registry'
@@ -128,7 +128,7 @@ export interface KindContext {
   /** Drawing what stands under a floor opening, seen through it (`seenBelow`): an opening in there draws none of its own. */
   through?: boolean
   /** The paper being drawn on, for what the drawing puts on every sheet: text fields are filled in for that sheet and the page it lies on. */
-  sheet?: { name: string; scale: number; format: string; page: string | null }
+  sheet?: { name: string; scale: number; format: string; page: string | null; block?: Record<TitleField, string> }
   /** Inside a tag (an instance with `of`): what the object it is the tag of says, for its texts' fields (`tagValues`). */
   tagged?: Record<TagField, string>
   /**
@@ -499,12 +499,16 @@ export function titleBlockValues(node: NodeOf<'paper'>, doc: Document): Record<T
  * The block is built from the entries that are shown and have something to say, so it is only as
  * tall as it needs to be: a heading of the project, client and address, a line with the names of
  * the sheet and its page and the author, and a row of cells for scale, format, date and number.
- * It has no captions, only values, so it reads the same in any language.
+ * It has no captions, only values, so it reads the same in any language. A drawing with a title
+ * block of its own in use has that one in its place (`ownTitleBlock`).
  */
-function titleBlock(node: NodeOf<'paper'>, doc: Document): Primitive[] {
+function titleBlock(node: NodeOf<'paper'>, ctx: KindContext): Primitive[] {
+  const { doc } = ctx
   const s = node.scale ?? DEFAULT_PAPER_SCALE
-  // A sheet too small to hold it goes without.
-  if (!node.titleBlock || node.width < 130 * s || node.height < 60 * s) return []
+  const own = ownTitleBlockOf(doc)
+  // A sheet too small to hold it goes without; the drawing's own has a size of its own, and needs only room for the border.
+  const [least, lowest] = own?.titleBlock ? [30, 30] : [130, 60]
+  if (!node.titleBlock || node.width < least * s || node.height < lowest * s) return []
   const values = titleBlockValues(node, doc)
   const hidden = new Set<string>(titleBlockHidden(node))
   const shown = (field: TitleField) => (hidden.has(field) ? '' : values[field])
@@ -542,6 +546,7 @@ function titleBlock(node: NodeOf<'paper'>, doc: Document): Primitive[] {
   const cellsHeight = cells.length > 0 ? 9 : 0
 
   const frame: Primitive = { kind: 'path', closed: true, ...ink, strokeWidth: 1.2, points: boxCorners({ x: node.x + margin, y: node.y + margin, width: node.width - 2 * margin, height: node.height - 2 * margin }) }
+  if (own?.titleBlock) return [frame, ...ownTitleBlock(node, own, ctx)]
   if (doc.settings?.titleBlock?.layout === 'strip') return [frame, ...titleStrip(node, shown, doc.settings.titleBlock.labels ?? {}, { ink, line, words })]
   const height = (headingHeight + namesHeight + cellsHeight) * s
   if (height === 0) return [frame]
@@ -576,6 +581,47 @@ function titleBlock(node: NodeOf<'paper'>, doc: Document): Primitive[] {
     })
   }
   return out
+}
+
+/** What the drawing's own title block holds, as drawn: in millimetres of paper, where it was drawn. */
+const ownTitlePrims = (component: NodeOf<'component'>, ctx: KindContext): Primitive[] =>
+  childrenOf(ctx.doc, component.id)
+    .filter((child) => child.type !== 'paper' && isVisible(ctx.doc, child))
+    .flatMap((child) => nodePrimitives(child, ctx))
+
+/** How far a title block reaches: by its lines and pictures, not its texts, whose length changes from sheet to sheet. */
+function titleReach(prims: Primitive[]): Bounds | null {
+  const drawn = prims.filter((prim) => prim.kind !== 'text')
+  return (drawn.length > 0 ? drawn : prims).map(primitiveBounds).reduce<Bounds | null>(unionBounds, null)
+}
+
+/** The size of the drawing's own title block, in millimetres of paper; null when it has none, or one with nothing in it. */
+export function ownTitleBlockSize(doc: Document, registry: Registry): { width: number; height: number } | null {
+  const own = ownTitleBlockOf(doc)
+  const reach = own && titleReach(ownTitlePrims(own, { doc, registry, depth: 1 }))
+  return reach ? { width: reach.maxX - reach.minX, height: reach.maxY - reach.minY } : null
+}
+
+/** Whether a title block of this size, in millimetres of paper, fits inside the border of a paper; within a hundredth of a millimetre, so that one as wide as the border does. */
+export function titleBlockFits(node: NodeOf<'paper'>, size: { width: number; height: number }): boolean {
+  const scale = node.scale ?? DEFAULT_PAPER_SCALE
+  return size.width <= node.width / scale - 20 + 0.01 && size.height <= node.height / scale - 20 + 0.01
+}
+
+/**
+ * The drawing's own title block as this paper shows it: what the component holds, multiplied by the
+ * paper's scale, its bottom right corner in that of the border, its fields filled in for this
+ * sheet. A sheet too small to hold it inside its border goes without.
+ */
+function ownTitleBlock(node: NodeOf<'paper'>, component: NodeOf<'component'>, ctx: KindContext): Primitive[] {
+  // A sheet lying inside that component would draw itself.
+  if (ctx.depth >= MAX_INSTANCE_DEPTH || rootOf(ctx.doc, node.parent)?.id === component.id) return []
+  const scale = node.scale ?? DEFAULT_PAPER_SCALE
+  const prims = ownTitlePrims(component, { ...ctx, depth: ctx.depth + 1, sheet: { ...paperSheet(node), page: node.parent, block: titleBlockValues(node, ctx.doc) } })
+  const reach = titleReach(prims)
+  if (!reach || !titleBlockFits(node, { width: reach.maxX - reach.minX, height: reach.maxY - reach.minY })) return []
+  const at = { x: node.x + node.width - (10 + reach.maxX) * scale, y: node.y + node.height - (10 + reach.maxY) * scale, scale }
+  return prims.map((prim) => transformPrimitive(prim, at))
 }
 
 /** At most this many revisions are listed in a strip, from the first; the others are not drawn. */
@@ -1509,7 +1555,7 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
     },
   },
   paper: {
-    primitives: (node, ctx) => [{ kind: 'path', points: boxCorners(node), closed: true, fill: PAPER_FILL, stroke: PAPER_EDGE, backdrop: true }, ...titleBlock(node, ctx.doc), ...sheetContent(node, ctx)],
+    primitives: (node, ctx) => [{ kind: 'path', points: boxCorners(node), closed: true, fill: PAPER_FILL, stroke: PAPER_EDGE, backdrop: true }, ...titleBlock(node, ctx), ...sheetContent(node, ctx)],
     move: moveXY,
     handles: boxCorners,
     moveHandle: (node, index, p) => {

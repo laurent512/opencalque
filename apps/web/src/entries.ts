@@ -1,4 +1,4 @@
-import { componentsOf, listedAsModel, variantKey, variantLabel, variantsOf, type Document, type Node, type NodeOf, type PlacedModel, type Variant } from '@opencalque/core'
+import { componentsOf, isOfSheets, listedAsModel, variantKey, variantLabel, variantsOf, type Document, type Node, type NodeOf, type PlacedModel, type Variant } from '@opencalque/core'
 import { registry } from './extensions'
 import { t } from './i18n'
 
@@ -59,9 +59,9 @@ export function entryTarget(doc: Document, entry: string): PlacedModel | null {
   return doc.nodes[entry]?.type === 'component' ? { kind: 'component', id: entry } : null
 }
 
-/** Every entry of the drawing: its components (but what is on every sheet) and its models. */
+/** Every entry of the drawing: its components (but what is on every sheet and its own title block) and its models. */
 export function entriesOf(doc: Document): string[] {
-  return [...componentsOf(doc).flatMap((c) => (c.sheet === undefined ? [c.id] : [])), ...modelsOf(doc).map(modelEntry)]
+  return [...componentsOf(doc).flatMap((c) => (isOfSheets(c) ? [] : [c.id])), ...modelsOf(doc).map(modelEntry)]
 }
 
 /** The placements of an entry anywhere in the drawing: instances of a component, objects of a model. */

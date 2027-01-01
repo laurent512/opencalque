@@ -3385,6 +3385,24 @@ button.crumb.ahead:hover {
   width: 110px;
 }
 
+/* The drawing's own title block, set in under the choice it goes with. */
+.own-title-block {
+  margin: 2px 0 6px 118px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+
+.own-title-block-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.own-title-block-actions > span {
+  color: var(--muted);
+}
+
 .pref-field > textarea {
   height: auto;
   padding: 4px 8px;

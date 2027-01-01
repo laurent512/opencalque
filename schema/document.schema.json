@@ -1278,6 +1278,10 @@
                   "height"
                 ],
                 "additionalProperties": false
+              },
+              "titleBlock": {
+                "description": "Makes the component the drawing's own title block. true: every paper that has a \"titleBlock\" draws what it holds, in millimetres of real paper, in the bottom right corner inside its border, in place of the block the app lays out. false: kept, but not in use. In its texts, {project}, {client}, {address}, {author}, {sheet}, {page}, {scale}, {format}, {date}, {number} and {revisions} say the entries of each sheet. A drawing has one such component.",
+                "type": "boolean"
               }
             },
             "required": [

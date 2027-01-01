@@ -1,6 +1,6 @@
 import { InstanceBar } from './InstanceBar'
 import { Component, Fragment, useEffect, useRef, useState, type RefObject } from 'react'
-import { ROOF_KIND, rootOf, type Document } from '@opencalque/core'
+import { isOfSheets, type NodeOf, ROOF_KIND, rootOf, type Document } from '@opencalque/core'
 import {
   ChevronDown,
   ChevronRight,
@@ -365,6 +365,10 @@ function ArrangeMenu() {
 /** What is worth knowing about the space drawn in, once inside a component. */
 const COMPONENT_NOTE = msg('The red and green axes cross at the insertion point of the component')
 const SHEET_NOTE = msg('Drawn on a sheet as it prints, in millimetres of paper')
+const TITLE_NOTE = msg('The title block of every sheet, in millimetres of paper')
+
+/** What is said of the component being edited. */
+const noteOf = (component: NodeOf<'component'>) => (component.titleBlock !== undefined ? TITLE_NOTE : component.sheet !== undefined ? SHEET_NOTE : COMPONENT_NOTE)
 
 function Hints() {
   // Going through the placements of a component, its bar takes their place.
@@ -388,7 +392,7 @@ function Hints() {
   const face = useStore((s) => s.wallFace)
   const inside = useStore((s) => {
     const root = rootOf(s.doc, s.scope)
-    return root?.type !== 'component' ? null : root.sheet === undefined ? COMPONENT_NOTE : SHEET_NOTE
+    return root?.type === 'component' ? noteOf(root) : null
   })
   // A rectangle or an ellipse alone is resized by the frame around it (resize.ts).
   // A placed component is stretched by such a frame too, Shift keeping its proportions.
@@ -537,6 +541,7 @@ const CRUMBS = 5
 /** What a place on the way to the scope is called. */
 function crumbName(doc: Document, id: string): string {
   const node = doc.nodes[id]
+  if (node.type === 'component' && node.titleBlock !== undefined) return t('Title block')
   return node.type === 'component' && node.sheet !== undefined ? t('On every sheet') : labelOf(doc, node)
 }
 
@@ -546,7 +551,7 @@ function CrumbName({ id }: { id: string }) {
   const node = doc.nodes[id]
   return (
     <>
-      {node.type === 'component' && node.sheet !== undefined ? (
+      {node.type === 'component' && isOfSheets(node) ? (
         <i className="type-icon">
           <StickyNote size={13} />
         </i>
@@ -609,9 +614,9 @@ function Breadcrumb() {
   if (scope === page && left.length === 0) return null
   const root = doc.nodes[path.steps[0]?.id]
   // A component opened from the library is not seen on any page.
-  const unplaced = root?.type === 'component' && root.sheet === undefined
+  const unplaced = root?.type === 'component' && !isOfSheets(root)
   const inside = rootOf(doc, scope)
-  const note = inside?.type === 'component' ? t(inside.sheet === undefined ? COMPONENT_NOTE : SHEET_NOTE) : null
+  const note = inside?.type === 'component' ? t(noteOf(inside)) : null
   const here = path.steps[path.steps.length - 1]
   // A long way keeps where it starts and the last places, the ones gone back to most; a long
   // trail, the place next in and the one left last.

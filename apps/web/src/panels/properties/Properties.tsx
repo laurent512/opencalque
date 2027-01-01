@@ -17,7 +17,7 @@ import { Field, FieldPair, FocusedSections, FoldingSections, labelOf, Proportion
 import { formatArea, formatLength, parseLength, unit, unitSuffix } from '../../units'
 import { Sections, type SectionExtra, type Update } from './FieldRow'
 import { AnnotationTool, DimensionTool, GridlineTool, SelectedDimensionStyle } from './dimensions'
-import { CAMERA, commonFields, FIELD_NAMES, fieldsOf, FINISHES, GEOMETRY, LOOK, MEASUREMENTS, MOSAIC, REPRESENTATION, PLAN_SHOWN, SHEET_FIELDS, TAG, TAG_ONLY, VIEW_SEES } from './fields'
+import { CAMERA, commonFields, FIELD_NAMES, fieldsOf, FINISHES, GEOMETRY, LOOK, MEASUREMENTS, MOSAIC, REPRESENTATION, PLAN_SHOWN, fieldOffered, TAG, VIEW_SEES } from './fields'
 import { ModifierStack } from './modifiers'
 import { EverySheet, PaperFormat, PaperTitleBlock } from './paper'
 import { CornerPanel, WallCurve, WallEnds, WallLine, WallMaterial, WallToolMaterial } from './walls'
@@ -244,9 +244,8 @@ function SelectionStatus({ nodes }: { nodes: Node[] }) {
  * in Selection.
  */
 function Selection({ nodes }: { nodes: Node[] }) {
-  const inTemplate = useStore((state) => { const inside = rootOf(state.doc, state.scope); return inside?.type === 'component' && inside.sheet !== undefined })
-  // Any component may be placed as a tag, whose texts then write what the object tagged says.
-  const inComponent = useStore((state) => rootOf(state.doc, state.scope)?.type === 'component')
+  // Which fields a text may have goes by the component being edited, if any (`fieldOffered`).
+  const inside = useStore((state) => rootOf(state.doc, state.scope))
   const doc = useStore((s) => s.doc)
   const update: Update = (patch) => apply(nodes.map((node): Op => ({ op: 'update_node', id: node.id, patch: patch(node) })))
   const node = nodes[0]
@@ -376,7 +375,7 @@ function Selection({ nodes }: { nodes: Node[] }) {
                 value=""
                 placeholder={t('A field…')}
                 onChange={(field) => update((n) => ({ text: `${'text' in n ? n.text : ''}{${field}}` }))}
-                options={TEXT_FIELDS.filter((field) => (inTemplate || !SHEET_FIELDS.includes(field)) && (inComponent || !TAG_ONLY.includes(field))).map((field) => ({ value: field, label: t(FIELD_NAMES[field]) }))}
+                options={TEXT_FIELDS.filter((field) => fieldOffered(field, inside)).map((field) => ({ value: field, label: t(FIELD_NAMES[field]) }))}
               />
             </label>
             <p className="hint">{t('A field is filled in by the drawing: written {page} in the text, it shows the name of the page it is on.')}</p>

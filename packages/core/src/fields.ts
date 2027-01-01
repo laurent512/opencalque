@@ -1,6 +1,7 @@
 import { pageOf, pagesOf } from './document'
 import type { Document } from './schema'
 import type { TagField } from './tags'
+import type { TitleField } from './kinds'
 
 /**
  * Fields are words in a text that the drawing fills in: `{page}` becomes the name of the page the
@@ -8,22 +9,26 @@ import type { TagField } from './tags'
  * them in it. A text shows the same on screen and in every export, since they are filled in where
  * primitives are made.
  */
-export const TEXT_FIELDS = ['date', 'page', 'page-number', 'pages', 'document', 'project', 'client', 'address', 'author', 'sheet', 'scale', 'format', 'name', 'width', 'height', 'sill'] as const
+export const TEXT_FIELDS = ['date', 'page', 'page-number', 'pages', 'document', 'project', 'client', 'address', 'author', 'sheet', 'scale', 'format', 'number', 'revisions', 'name', 'width', 'height', 'sill'] as const
 
-const FIELD = /\{(date|page|page-number|pages|document|project|client|address|author|sheet|scale|format|name|width|height|sill|mark)\}/g
+const FIELD = /\{(date|page|page-number|pages|document|project|client|address|author|sheet|scale|format|number|revisions|name|width|height|sill|mark)\}/g
 
 /**
  * A text with its fields filled in for the node that holds it; `parentId` is that node's parent.
  * `sheet` is the paper the text is drawn on, as part of what is on every sheet: only there do {sheet},
  * {scale} and {format} have something to say, and elsewhere they stay as written. `tagged` is what the
  * object a tag is of says (`tagValues`), for the texts of a tag's component: only there do {name},
- * {width}, {height} and {sill} have something to say.
+ * {width}, {height} and {sill} have something to say. In a title block of the drawing's own, `sheet.block`
+ * is what that sheet's entries say (`titleBlockValues`): {number} and {revisions} have something to say
+ * only there, and {date} is the date typed for the sheet, today's when it has none.
  */
-export function fillFields(text: string, doc: Document, parentId: string | null, sheet?: { name: string; scale: number; format: string }, tagged?: Record<TagField, string>): string {
+export function fillFields(text: string, doc: Document, parentId: string | null, sheet?: { name: string; scale: number; format: string; block?: Record<TitleField, string> }, tagged?: Record<TagField, string>): string {
   if (!text.includes('{')) return text
   return text.replace(FIELD, (_, written: (typeof TEXT_FIELDS)[number] | 'mark') => {
     // {mark}, which tags wrote before a mark was a name, says the name.
     const field = written === 'mark' ? 'name' : written
+    const block = sheet?.block
+    if (block && field in block && (field !== 'date' || block.date)) return block[field as TitleField]
     const pages = pagesOf(doc)
     const page = pageOf(doc, parentId)
     switch (field) {
@@ -53,6 +58,9 @@ export function fillFields(text: string, doc: Document, parentId: string | null,
         return sheet ? `1:${sheet.scale}` : '{scale}'
       case 'format':
         return sheet ? sheet.format : '{format}'
+      case 'number':
+      case 'revisions':
+        return `{${field}}`
       case 'width':
       case 'height':
       case 'sill':

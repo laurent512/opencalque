@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { askTradeSheet, canAskTradeSheet } from './actions/tradeSheet'
 import { platform } from './platform'
 import { stepTab, useTabs } from './tabs'
-import { buildScene, childrenOf, componentsOf, levelsOn, pagesOf, rootOf, SNAP_KINDS, unusedComponents } from '@opencalque/core'
+import { buildScene, childrenOf, componentsOf, isOfSheets, levelsOn, ownTitleBlockOf, pagesOf, rootOf, SNAP_KINDS, unusedComponents } from '@opencalque/core'
 import {
   addLevel,
   addLevelUnder,
@@ -19,6 +19,8 @@ import {
   groupSelection,
   exportSvg,
   importLibrary,
+  importTitleBlock,
+  openComponent,
   makeComponent,
   canSendToPage,
   vectorizeSelection,
@@ -354,6 +356,9 @@ const STATIC: Command[] = [
   { id: 'file.importPlan', title: msg('Import floor plan (PDF or picture)…'), category: 'File', interrupts: true, run: importFloorPlan },
   { id: 'file.importDxf', title: msg('Import DXF (from other CAD programs)…'), category: 'File', interrupts: true, run: importDxf },
   { id: 'file.importLibrary', title: msg('Import component library…'), category: 'File', interrupts: true, run: importLibrary },
+  // What Drawing settings offers for a title block of the drawing's own.
+  { id: 'file.editTitleBlock', title: msg('Edit the title block'), category: 'File', interrupts: true, keywords: 'sheet paper cartouche own', when: () => ownTitleBlockOf(get().doc)?.titleBlock === true, run: () => openComponent(ownTitleBlockOf(get().doc)!.id) },
+  { id: 'file.importTitleBlock', title: msg('Take a title block from a file…'), category: 'File', interrupts: true, keywords: 'sheet paper cartouche own dxf import', run: importTitleBlock },
   { id: 'file.exportDxf', title: msg('Export DXF (for other CAD programs)…'), category: 'File', run: () => exportDxf() },
   { id: 'file.exportPdf', title: msg('Export PDF (sheets, to scale)…'), category: 'File', run: () => exportPdf() },
   { id: 'file.exportSvg', title: msg('Export SVG…'), category: 'File', run: () => exportSvg() },
@@ -755,7 +760,7 @@ export function allCommands(): Command[] {
       when: selected,
       run: () => addModifier(kind.type),
     })),
-    ...componentsOf(doc).map((component): Command => ({
+    ...componentsOf(doc).filter((component) => !isOfSheets(component)).map((component): Command => ({
       id: `place.component.${component.id}`,
       title: t('Place component: {name}', { name: labelOf(doc, component) }),
       keywords: 'Place component',

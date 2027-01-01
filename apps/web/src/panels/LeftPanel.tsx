@@ -4,7 +4,7 @@ import { useWho } from './speakers'
 import { objectWords, searchable } from '../search'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowDownToLine, ArrowUpToLine, Camera, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Funnel, Eye, EyeOff, FilePlus, Image, MoveHorizontal, LayoutGrid, List, Lock, LockOpen, Pencil, Plus, Replace, ScanEye, Trash2, Copy } from 'lucide-react'
-import { childrenOf, componentPlacements, componentsOf, isLocked, isPlan, isVisible, layersOf, levelsOn, lookedAt, ordersAt, pageOf, pagesOf, pickedIn, rootOf, viewsLookingAt, toSVG, type Document, type Layer, type Node, type NodeOf, type Op, type Variant, colorsOf, colorUses } from '@opencalque/core'
+import { childrenOf, componentPlacements, componentsOf, isLocked, isOfSheets, isPlan, isVisible, layersOf, levelsOn, lookedAt, ordersAt, pageOf, pagesOf, pickedIn, rootOf, viewsLookingAt, toSVG, type Document, type Layer, type Node, type NodeOf, type Op, type Variant, colorsOf, colorUses } from '@opencalque/core'
 import { addLevel, addLevelBelow, addLevelUnder, addPage, dropAmongLevels, dropAmongPages, duplicateLevel, browseInstances, deleteEntry, deleteUnusedComponents, editModel, moveInOrder, duplicatePage, openComponent, placeIn, replaceInstances, stopBrowsing, zoomToViewMark, zoomToViewPicture } from '../actions'
 import { create } from 'zustand'
 import { EntryChoice } from '../EntryChoice'
@@ -400,7 +400,7 @@ export function Components() {
     setSearchingState(open)
     if (!open) setSearch('')
   }
-  const components = componentsOf(doc).filter((c) => !c.sheet)
+  const components = componentsOf(doc).filter((c) => !isOfSheets(c))
   const models = modelsOf(doc)
   const words = searchable(search).split(/\s+/).filter(Boolean)
   const pictures = useMemo(() => new Map(componentsOf(doc).map((c) => [c.id, svgUrl(toSVG(doc, c.id, registry))])), [doc, version])
