@@ -1315,7 +1315,7 @@ export const fr: Record<string, string> = {
   "Areas added and taken away": "Surfaces ajoutées et retranchées",
   "The shapes and rooms you mark in Properties as added or taken away, with their total": "Les formes et les pièces marquées dans les Propriétés comme ajoutées ou retranchées, avec leur total",
   "Calculation": "Calcul",
-  "Area table": "Au tableau",
+  "Area table": "Tableau des surfaces",
   "Not counted": "Non comptée",
   "Add it": "Ajouter",
   "Take it away": "Retrancher",
