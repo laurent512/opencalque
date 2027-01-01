@@ -152,8 +152,8 @@ const DRAWN_FROM: Record<string, string[]> = {
   paper: ['page', 'paper', 'component'],
   text: ['page'],
   link: ['parametric', 'instance'],
-  // What it counts: walls, floors, doors and windows, objects placed, what controls what, and what holds or hides them.
-  table: ['wall', 'divider', 'room', 'slab', 'parametric', 'instance', 'group', 'component', 'page', 'paper', 'link'],
+  // What it counts: walls, floors, doors and windows, objects placed, what controls what, the shapes a table of areas lists, and what holds or hides them.
+  table: ['wall', 'divider', 'room', 'slab', 'parametric', 'instance', 'group', 'component', 'page', 'paper', 'link', 'rect', 'ellipse', 'polyline'],
   // The shade it casts, of everything raised; neither the other suns nor the viewpoints change it.
   sun: NODE_TYPES.filter((type) => type !== 'sun' && type !== 'camera'),
 }
