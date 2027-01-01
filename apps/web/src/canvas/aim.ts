@@ -377,11 +377,11 @@ export function heldNearest(c: Canvas, world: Vec2, lines: Held[], exclude: stri
 
 /**
  * The axis what goes from `from` to `to` is held to: the one an arrow key chose, else with Ortho
- * (F8) on, level or upright, whichever way the pointer has gone further.
+ * (F8) on, or `held` (Shift, moving things), level or upright, whichever way the pointer has gone further.
  */
-export function heldAxis(from: Vec2, to: Vec2): 'x' | 'y' | null {
+export function heldAxis(from: Vec2, to: Vec2, held = false): 'x' | 'y' | null {
   const lock = get().axisLock
-  if (lock || !usePrefs.getState().ortho) return lock
+  if (lock || !(held || usePrefs.getState().ortho)) return lock
   return Math.abs(to.x - from.x) >= Math.abs(to.y - from.y) ? 'x' : 'y'
 }
 

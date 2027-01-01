@@ -331,6 +331,11 @@ export const selectDown: Press = (c, e, at, world) => {
     c.gesture = { kind: 'press', at, start: world, nodes: [holder], picks: hit.id }
     return
   }
+  // Shift on something selected: a click takes it out of the selection, a drag moves them all, held level or upright.
+  if (e.shiftKey && !e.ctrlKey && !e.metaKey && s.selection.includes(hit.id)) {
+    c.gesture = { kind: 'press', at, start: world, nodes: s.selection.map((id) => s.doc.nodes[id]), drops: hit.id }
+    return
+  }
   let ids = s.selection
   if (adding) ids = ids.includes(hit.id) ? ids.filter((id) => id !== hit.id) : [...ids, hit.id]
   else if (!ids.includes(hit.id)) ids = [hit.id]
@@ -424,8 +429,8 @@ export const moveMove: Move<'move'> = (c, g, e, _at, world, out) => {
   const refusedNote = refusals.refused.size > 0 ? `; refused: ${[...refusals.refused].join(', ')}` : ''
   // Something fixed on walls, or standing against them, goes against the wall its box comes near,
   // whichever way it faced and wherever it was taken, and along the wall against the units and the
-  // walls beside it, nothing else (`moveAgainstWall`).
-  if (only?.type === 'parametric' && !e.altKey && g.moving) {
+  // walls beside it, nothing else (`moveAgainstWall`). Shift, which holds it to its line, leaves walls be.
+  if (only?.type === 'parametric' && !e.altKey && !e.shiftKey && g.moving) {
     const lining = usePrefs.getState().snapToObjects
     const before = base
     const against = moveAgainstWall(before, s.scope, registry, only, g.moving, lining ? g.others : [], sub(world, g.start), MOUNT_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom, step, refusals.againstWall(0))
@@ -454,8 +459,8 @@ export const moveMove: Move<'move'> = (c, g, e, _at, world, out) => {
     d = { x: fit.x ? round(fit.d.x) : d.x, y: fit.y ? round(fit.d.y) : d.y }
     refusals.caught(([fit.why.x, fit.why.y].filter(Boolean) as AlignCandidate[]).map((c) => ({ key: candidateKey(c, g.others[c.other], lo[c.axis]), axis: AXES[c.axis] })), world, now)
   } else refusals.caught([], world, now)
-  // Held level or upright by an arrow key or Ortho, it only moves that way; lining up still decides how far.
-  const lock = heldAxis(g.start, world)
+  // Held level or upright by an arrow key, Ortho or Shift, it only moves that way; lining up still decides how far.
+  const lock = heldAxis(g.start, world, e.shiftKey)
   if (lock) {
     d = lock === 'x' ? { x: d.x, y: 0 } : { x: 0, y: d.y }
     out.guide = { at: g.start, angle: lock === 'x' ? 0 : Math.PI / 2 }
@@ -464,7 +469,7 @@ export const moveMove: Move<'move'> = (c, g, e, _at, world, out) => {
   if (g.moving && !e.altKey && usePrefs.getState().snapToObjects) out.smart = moveGuides(g.moving, g.others, d, fit?.why ?? { x: null, y: null })
   const before = base
   const how = e.altKey ? 'Alt held: no lining up' : !usePrefs.getState().snapToObjects ? 'snapping to objects is off' : !g.moving ? 'nothing to line up by' : `lined up${step >= 1 ? `, else by grid steps of ${step} mm` : ', else free'}`
-  logMoveStep(before, g.others, sub(world, g.start), d, (lock ? `${how}; held along ${lock} by ${s.axisLock ? 'an arrow key' : 'Ortho'}` : how) + refusedNote, fit)
+  logMoveStep(before, g.others, sub(world, g.start), d, (lock ? `${how}; held along ${lock} by ${s.axisLock ? 'an arrow key' : e.shiftKey ? 'Shift' : 'Ortho'}` : how) + refusedNote, fit)
   // Walls joined to the ones being moved stretch to stay joined, and openings follow their wall. Alt moves only what was picked.
   out.previewed = preview(carried([...g.nodes.flatMap((n) => moveOps(before, n, d)), ...(e.altKey ? [] : wallFollowOps(before, g.nodes, d, registry))]))
 }
@@ -1088,6 +1093,7 @@ export const hover: Move<'idle'> = (c, _g, e, at, world, out) => {
 export const pressUp: Release<'press'> = (c, g) => {
   if (g.beside) select([])
   if (g.picks) select([g.picks])
+  if (g.drops) select(get().selection.filter((id) => id !== g.drops))
   c.gesture = { kind: 'idle' }
   if (g.enters) {
     enteredAt = performance.now()

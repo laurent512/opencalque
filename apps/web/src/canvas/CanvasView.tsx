@@ -695,7 +695,14 @@ export function CanvasView() {
   // it puts the drawing down and goes back to selecting, which is what usually follows, and in the
   // Select tool goes back to the last tool, as Enter does (`tool.repeat`).
   useEffect(() => {
+    // Shift pressed or let go while something is moved holds it level or upright, or no longer, at once.
+    const onShift = (e: KeyboardEvent) => {
+      if (e.key !== 'Shift' || e.repeat || c.gesture.kind !== 'move' || !c.lastPointer) return
+      c.lastPointer = { ...c.lastPointer, shiftKey: e.type === 'keydown' }
+      drawing.refresh?.()
+    }
     const onKeyDown = (e: KeyboardEvent) => {
+      onShift(e)
       if ((e.target as HTMLElement).closest('input, textarea, select, .select') && !keysPassedOn.has(e)) return
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const s = get()
@@ -738,6 +745,7 @@ export function CanvasView() {
       }
     }
     const onKeyUp = (e: KeyboardEvent) => {
+      onShift(e)
       if (e.key !== ' ') return
       c.space = false
       const tap = c.spaceTap

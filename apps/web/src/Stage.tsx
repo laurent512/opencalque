@@ -435,7 +435,7 @@ function Hints() {
   else if (stretchy) hints = [['', t('Drag a side to make it longer or wider, a corner for both')], ['', t('the knob above turns it')]]
   else if (dragging && boxed) hints = [['Shift', keepProportions ? t('changes width and height apart') : t('keeps its proportions, from a corner')], ['Alt', t('ignores the grid and snapping')]]
   else if (boxed) hints = [['', t('Drag the middle of a side to change one size, a corner to change both')], ['', t('the knob above turns it')]]
-  else if (dragging) hints = walls ? [['', t('Joined walls stretch to stay joined')], ['↑ ←', t('holds it upright or level')], ['Alt', t('moves it alone, off the grid')]] : [['Shift', t('keeps an end on its own line, or level, upright or at 45° with its other end')], ['↑ ←', t('holds it upright or level')], ['Alt', t('ignores the grid and snapping')]]
+  else if (dragging) hints = walls ? [['', t('Joined walls stretch to stay joined')], ['Shift', t('moves it level or upright')], ['↑ ←', t('holds it upright or level')], ['Alt', t('moves it alone, off the grid')]] : [['Shift', t('moves it level or upright; keeps an end on its own line, or level, upright or at 45° with its other end')], ['↑ ←', t('holds it upright or level')], ['Alt', t('ignores the grid and snapping')]]
   // A roof fits itself over the building under the pointer (#94).
   else if (roofing) hints = [['', t('In a building or on its walls: the roof fits over them')], ['Alt', t('placed as it is')]]
   else hints = hintsFor(tool, step, opening, selected, flips, mounted, view, dimensionsInLine, curvedDivider, pulledCurve)
