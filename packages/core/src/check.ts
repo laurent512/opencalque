@@ -1,6 +1,7 @@
 import { childrenOf, componentsOf, leavesOf, levelsOn, pagesOf, rootOf } from './document'
 import { add, applyTransform, boundsOfPoints, dist, scale, type Vec2 } from './geometry'
 import type { Registry } from './registry'
+import { span } from './perf'
 import { GAP, floorOpenings, roomAt } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
 import { stairwellOf } from './stairwells'
@@ -357,7 +358,7 @@ export function checkDrawing(doc: Document, registry: Registry, roots?: Iterable
     }
     const openings = leaves.filter((node): node is NodeOf<'parametric'> => openingSpan(node, registry) !== null)
     openingProblems(doc, openings, index.walls, registry).forEach(keep)
-    stairProblems(doc, id, leaves, index.walls, registry).forEach(keep)
+    span('check: stairs', () => stairProblems(doc, id, leaves, index.walls, registry)).forEach(keep)
     for (const node of leaves) keep(fixedOffWall(doc, node, registry))
     outOfScale(doc, leaves).forEach(keep)
     ceilingsAboveSlab(doc, id, leaves).forEach(keep)
@@ -404,9 +405,10 @@ function stairProblems(doc: Document, rootId: string, leaves: Node[], walls: Wal
   for (const stair of stairs) {
     const outline = wells.get(stair.id)
     if (!outline) continue
+    const box = boundsOfPoints(outline)!
     // 1) A stair through a wall: its opening meets the body of a wall (a wall of the building, a railing left alone).
     for (const wall of walls) {
-      if (isRailing(wall) || dist(wall.a, wall.b) < 1e-6) continue
+      if (isRailing(wall) || dist(wall.a, wall.b) < 1e-6 || !mayReach(wall, box)) continue
       const shared = overlapArea(outline, wallPolygons(wall, doc, registry))
       if (shared > LEAST_STAIR_OVERLAP) {
         problems.push({
@@ -419,6 +421,7 @@ function stairProblems(doc: Document, rootId: string, leaves: Node[], walls: Wal
       }
     }
   }
+  const holes = floorOpenings(doc, rootId)
   // 2) Two stairs of the same plan overlapping each other only in part (a stair of the same opening on both floors is meant).
   for (let i = 0; i < stairs.length; i++) {
     const a = stairs[i]
@@ -445,7 +448,7 @@ function stairProblems(doc: Document, rootId: string, leaves: Node[], walls: Wal
       }
     }
     // 3) A stair and a floor opening (a slab marked `hole`): the opening may be larger than the stair, but must cover it.
-    for (const hole of floorOpenings(doc, rootId)) {
+    for (const hole of holes) {
       const shared = overlapArea(outlineA, [hole])
       if (shared > LEAST_STAIR_OVERLAP && shared < 0.98 * areaOfRing(outlineA)) {
         problems.push({
@@ -459,6 +462,18 @@ function stairProblems(doc: Document, rootId: string, leaves: Node[], walls: Wal
     }
   }
   return problems
+}
+
+/**
+ * Whether a wall's body may reach into `box`: its line is somewhere between its faces, so a
+ * thickness all round covers it whichever face it is (as `wallsOver`); a curved one may, always.
+ * Working out the outline of every wall of a plan for every stair made a plan of two thousand
+ * walls and thirty stairs thirty times slower to check.
+ */
+function mayReach(wall: Wall, box: { minX: number; minY: number; maxX: number; maxY: number }): boolean {
+  if (wall.bulge) return true
+  const pad = wall.thickness + 1
+  return Math.min(wall.a.x, wall.b.x) - pad <= box.maxX && Math.max(wall.a.x, wall.b.x) + pad >= box.minX && Math.min(wall.a.y, wall.b.y) - pad <= box.maxY && Math.max(wall.a.y, wall.b.y) + pad >= box.minY
 }
 
 /** Least area shared by a stair's opening and a wall's body, in mm², that counts: 20 cm², a corner touching is nothing. */
