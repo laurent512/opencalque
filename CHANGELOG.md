@@ -12,6 +12,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 - Circuits: a Circuits panel (View › Panels) lists the circuits C1, C2… under their residual current devices, with use, breaker, cable, the points on each out of what NF C 15-100 allows, its power and a warning in amber (too many points, a cable too small for its breaker, an appliance that needs a circuit of its own, an RCD of the wrong type, more than 8 circuits under one); a click selects its objects.
 - Every electrical object and appliance has a Circuit in Properties, for several at once, with New circuit, and Circuit on plan writes "C3" beside its symbol; while the Circuits panel is open the plan is coloured by circuit, and what is on no circuit is marked.
 - Two new tables to put on a sheet: the circuits with the power balance, and the single-line diagram of the consumer unit; the electrician's trade sheet has both, and the electrician expert can put objects on circuits.
+- Fifteen objects for offices in the object library: a reception counter, a waiting bench, an L-shaped desk, a window counter and a high table with stools, a table with benches, a meeting booth, a phone booth, a filing cabinet, a cabinet, lockers, a copier, a water cooler, a whiteboard and a projection screen, each drawn on the plan, in elevations and in 3D (#84).
 
 ### Improved
 - The Trim tool cuts rectangles and polygons too, leaving them open; clicked where nothing crosses them, they lose the side clicked, as does a polyline nothing crosses.

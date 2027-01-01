@@ -1,0 +1,3288 @@
+{
+  "format": "opencalque-extension",
+  "formatVersion": 1,
+  "id": "opencalque.office",
+  "name": "Office furniture",
+  "version": "1.0.0",
+  "author": "OpenCalque",
+  "description": "Desks, tables to share, storage and equipment for an office.",
+  "translations": {
+    "fr": {
+      "Office furniture": "Mobilier de bureau",
+      "Desks, tables to share, storage and equipment for an office.": "Bureaux, tables à partager, rangements et équipement pour un bureau.",
+      "Reception counter": "Comptoir d’accueil",
+      "A desk with a raised counter on the visitors’ side; the height is to the top of the counter.": "Un bureau avec un comptoir surélevé côté visiteurs ; la hauteur est celle du dessus du comptoir.",
+      "reception front desk lobby": "accueil réception hall",
+      "Waiting bench": "Banc d’attente",
+      "Seats on a beam, for a lobby or a waiting room.": "Des sièges sur poutre, pour un hall ou une salle d’attente.",
+      "beam seating waiting room lobby": "sièges poutre salle d’attente hall",
+      "L-shaped desk": "Bureau en L",
+      "A corner desk against the wall, with a return on its left.": "Un bureau d’angle contre le mur, avec un retour à sa gauche.",
+      "corner desk workstation": "bureau d’angle poste de travail",
+      "Window counter with stools": "Comptoir de fenêtre avec tabourets",
+      "A high counter along a wall or a window, with stools.": "Un comptoir haut le long d’un mur ou d’une fenêtre, avec des tabourets.",
+      "bar counter stool": "bar comptoir tabouret",
+      "High table with stools": "Table haute avec tabourets",
+      "A high table with stools on both sides.": "Une table haute avec des tabourets des deux côtés.",
+      "bar table standing stool": "mange-debout bar tabouret",
+      "Table with benches": "Table avec bancs",
+      "A long table with a bench on each side.": "Une longue table avec un banc de chaque côté.",
+      "canteen cafeteria lunch bench": "cantine cafétéria réfectoire banc",
+      "Meeting booth": "Box de réunion",
+      "A table between two sofas facing each other; the height is that of their backs.": "Une table entre deux canapés face à face ; la hauteur est celle de leurs dossiers.",
+      "booth sofa alcove meeting": "box alcôve canapé réunion",
+      "Phone booth": "Cabine téléphonique",
+      "A closed booth where one person makes calls.": "Une cabine fermée où une personne téléphone.",
+      "phone pod cabin quiet": "cabine téléphone isolée silence",
+      "Filing cabinet": "Caisson à dossiers",
+      "Four drawers, against the wall.": "Quatre tiroirs, contre le mur.",
+      "drawers files archive": "classeur tiroirs dossiers archives",
+      "Office cabinet": "Armoire de bureau",
+      "A tall cupboard with doors, against the wall.": "Une armoire haute à portes, contre le mur.",
+      "cupboard storage binders": "armoire rangement classeurs",
+      "Lockers": "Casiers",
+      "A row of tall lockers, against the wall.": "Une rangée de casiers hauts, contre le mur.",
+      "locker changing room staff": "casier vestiaire personnel",
+      "Copier": "Photocopieur",
+      "A printer and copier standing on the floor.": "Une imprimante et photocopieur posé au sol.",
+      "printer photocopier multifunction": "imprimante photocopieuse multifonction",
+      "Water cooler": "Fontaine à eau",
+      "A cooler standing on the floor, its bottle on top.": "Une fontaine posée au sol, sa bonbonne sur le dessus.",
+      "water dispenser fountain bottle": "fontaine distributeur eau bonbonne",
+      "Whiteboard": "Tableau blanc",
+      "A board on the wall, with a tray for its markers.": "Un tableau au mur, avec une tablette pour ses feutres.",
+      "board markers meeting classroom": "tableau feutres réunion classe",
+      "Projection screen": "Écran de projection",
+      "A screen that comes down from a case on the wall.": "Un écran qui descend d’un caisson fixé au mur.",
+      "projector screen meeting cinema": "projecteur vidéoprojecteur écran réunion cinéma",
+      "Length": "Longueur",
+      "Depth": "Profondeur",
+      "Height": "Hauteur",
+      "Seats": "Places",
+      "Return length": "Longueur du retour",
+      "Width": "Largeur",
+      "Doors": "Portes",
+      "Locker width": "Largeur d’un casier"
+    },
+    "es": {
+      "Office furniture": "Mobiliario de oficina",
+      "Desks, tables to share, storage and equipment for an office.": "Escritorios, mesas para compartir, almacenaje y equipamiento para una oficina.",
+      "Reception counter": "Mostrador de recepción",
+      "A desk with a raised counter on the visitors’ side; the height is to the top of the counter.": "Un escritorio con un mostrador elevado del lado de las visitas; la altura es la de la parte superior del mostrador.",
+      "reception front desk lobby": "recepción mostrador vestíbulo",
+      "Waiting bench": "Bancada de espera",
+      "Seats on a beam, for a lobby or a waiting room.": "Asientos sobre una viga, para un vestíbulo o una sala de espera.",
+      "beam seating waiting room lobby": "asientos bancada sala de espera",
+      "L-shaped desk": "Escritorio en L",
+      "A corner desk against the wall, with a return on its left.": "Un escritorio de esquina contra la pared, con un ala a su izquierda.",
+      "corner desk workstation": "escritorio esquina puesto de trabajo",
+      "Window counter with stools": "Barra de ventana con taburetes",
+      "A high counter along a wall or a window, with stools.": "Una barra alta a lo largo de una pared o una ventana, con taburetes.",
+      "bar counter stool": "barra mostrador taburete",
+      "High table with stools": "Mesa alta con taburetes",
+      "A high table with stools on both sides.": "Una mesa alta con taburetes a ambos lados.",
+      "bar table standing stool": "mesa bar de pie taburete",
+      "Table with benches": "Mesa con bancos",
+      "A long table with a bench on each side.": "Una mesa larga con un banco a cada lado.",
+      "canteen cafeteria lunch bench": "comedor cafetería cantina banco",
+      "Meeting booth": "Reservado para reuniones",
+      "A table between two sofas facing each other; the height is that of their backs.": "Una mesa entre dos sofás enfrentados; la altura es la de sus respaldos.",
+      "booth sofa alcove meeting": "reservado sofá reunión",
+      "Phone booth": "Cabina telefónica",
+      "A closed booth where one person makes calls.": "Una cabina cerrada donde una persona hace llamadas.",
+      "phone pod cabin quiet": "cabina teléfono silencio",
+      "Filing cabinet": "Archivador",
+      "Four drawers, against the wall.": "Cuatro cajones, contra la pared.",
+      "drawers files archive": "cajones carpetas archivo",
+      "Office cabinet": "Armario de oficina",
+      "A tall cupboard with doors, against the wall.": "Un armario alto con puertas, contra la pared.",
+      "cupboard storage binders": "armario almacenaje carpetas",
+      "Lockers": "Taquillas",
+      "A row of tall lockers, against the wall.": "Una fila de taquillas altas, contra la pared.",
+      "locker changing room staff": "taquilla vestuario personal",
+      "Copier": "Fotocopiadora",
+      "A printer and copier standing on the floor.": "Una impresora y fotocopiadora de pie.",
+      "printer photocopier multifunction": "impresora copiadora multifunción",
+      "Water cooler": "Dispensador de agua",
+      "A cooler standing on the floor, its bottle on top.": "Un dispensador de pie, con la garrafa encima.",
+      "water dispenser fountain bottle": "fuente agua garrafa",
+      "Whiteboard": "Pizarra blanca",
+      "A board on the wall, with a tray for its markers.": "Una pizarra en la pared, con una bandeja para los rotuladores.",
+      "board markers meeting classroom": "pizarra rotuladores reunión aula",
+      "Projection screen": "Pantalla de proyección",
+      "A screen that comes down from a case on the wall.": "Una pantalla que baja de una caja fijada a la pared.",
+      "projector screen meeting cinema": "proyector pantalla reunión cine",
+      "Length": "Longitud",
+      "Depth": "Fondo",
+      "Height": "Altura",
+      "Seats": "Plazas",
+      "Return length": "Longitud del ala",
+      "Width": "Anchura",
+      "Doors": "Puertas",
+      "Locker width": "Anchura de una taquilla"
+    },
+    "de": {
+      "Office furniture": "Büromöbel",
+      "Desks, tables to share, storage and equipment for an office.": "Schreibtische, gemeinsame Tische, Stauraum und Ausstattung für ein Büro.",
+      "Reception counter": "Empfangstheke",
+      "A desk with a raised counter on the visitors’ side; the height is to the top of the counter.": "Ein Schreibtisch mit erhöhter Theke auf der Besucherseite; die Höhe reicht bis zur Oberkante der Theke.",
+      "reception front desk lobby": "Empfang Rezeption Foyer",
+      "Waiting bench": "Wartebank",
+      "Seats on a beam, for a lobby or a waiting room.": "Sitze auf einem Träger, für ein Foyer oder ein Wartezimmer.",
+      "beam seating waiting room lobby": "Traversenbank Wartezimmer Foyer",
+      "L-shaped desk": "L-förmiger Schreibtisch",
+      "A corner desk against the wall, with a return on its left.": "Ein Eckschreibtisch an der Wand, mit einem Anbau auf der linken Seite.",
+      "corner desk workstation": "Eckschreibtisch Arbeitsplatz Winkel",
+      "Window counter with stools": "Fenstertheke mit Hockern",
+      "A high counter along a wall or a window, with stools.": "Eine hohe Theke an einer Wand oder einem Fenster, mit Hockern.",
+      "bar counter stool": "Bar Theke Hocker",
+      "High table with stools": "Hochtisch mit Hockern",
+      "A high table with stools on both sides.": "Ein hoher Tisch mit Hockern auf beiden Seiten.",
+      "bar table standing stool": "Stehtisch Bartisch Hocker",
+      "Table with benches": "Tisch mit Bänken",
+      "A long table with a bench on each side.": "Ein langer Tisch mit einer Bank auf jeder Seite.",
+      "canteen cafeteria lunch bench": "Kantine Cafeteria Mensa Bank",
+      "Meeting booth": "Besprechungsnische",
+      "A table between two sofas facing each other; the height is that of their backs.": "Ein Tisch zwischen zwei gegenüberstehenden Sofas; die Höhe ist die ihrer Rückenlehnen.",
+      "booth sofa alcove meeting": "Nische Sofa Besprechung",
+      "Phone booth": "Telefonkabine",
+      "A closed booth where one person makes calls.": "Eine geschlossene Kabine, in der eine Person telefoniert.",
+      "phone pod cabin quiet": "Telefonzelle Kabine Ruhe",
+      "Filing cabinet": "Aktenschrank mit Schubladen",
+      "Four drawers, against the wall.": "Vier Schubladen, an der Wand.",
+      "drawers files archive": "Hängeregister Akten Archiv",
+      "Office cabinet": "Büroschrank",
+      "A tall cupboard with doors, against the wall.": "Ein hoher Schrank mit Türen, an der Wand.",
+      "cupboard storage binders": "Schrank Stauraum Ordner",
+      "Lockers": "Spinde",
+      "A row of tall lockers, against the wall.": "Eine Reihe hoher Spinde, an der Wand.",
+      "locker changing room staff": "Spind Umkleide Personal",
+      "Copier": "Kopierer",
+      "A printer and copier standing on the floor.": "Ein Drucker und Kopierer, der auf dem Boden steht.",
+      "printer photocopier multifunction": "Drucker Fotokopierer Multifunktion",
+      "Water cooler": "Wasserspender",
+      "A cooler standing on the floor, its bottle on top.": "Ein Spender, der auf dem Boden steht, mit der Flasche obenauf.",
+      "water dispenser fountain bottle": "Wasser Spender Flasche",
+      "Whiteboard": "Whiteboard",
+      "A board on the wall, with a tray for its markers.": "Eine Tafel an der Wand, mit einer Ablage für die Stifte.",
+      "board markers meeting classroom": "Tafel Stifte Besprechung Klassenzimmer",
+      "Projection screen": "Projektionsleinwand",
+      "A screen that comes down from a case on the wall.": "Eine Leinwand, die aus einem Kasten an der Wand herunterfährt.",
+      "projector screen meeting cinema": "Beamer Leinwand Besprechung Kino",
+      "Length": "Länge",
+      "Depth": "Tiefe",
+      "Height": "Höhe",
+      "Seats": "Plätze",
+      "Return length": "Länge des Anbaus",
+      "Width": "Breite",
+      "Doors": "Türen",
+      "Locker width": "Spindbreite"
+    },
+    "zh": {
+      "Office furniture": "办公家具",
+      "Desks, tables to share, storage and equipment for an office.": "办公室用的办公桌、共用桌、储物柜和设备。",
+      "Reception counter": "接待台",
+      "A desk with a raised counter on the visitors’ side; the height is to the top of the counter.": "访客一侧带有高台面的桌子；高度量到高台面顶部。",
+      "reception front desk lobby": "接待 前台 大堂",
+      "Waiting bench": "等候排椅",
+      "Seats on a beam, for a lobby or a waiting room.": "装在横梁上的座椅，用于大堂或等候室。",
+      "beam seating waiting room lobby": "排椅 等候室 大堂",
+      "L-shaped desk": "L形办公桌",
+      "A corner desk against the wall, with a return on its left.": "靠墙的转角办公桌，左侧带侧桌。",
+      "corner desk workstation": "转角桌 工位",
+      "Window counter with stools": "靠窗吧台带高凳",
+      "A high counter along a wall or a window, with stools.": "沿墙或沿窗的高台面，配高凳。",
+      "bar counter stool": "吧台 高凳",
+      "High table with stools": "高桌带高凳",
+      "A high table with stools on both sides.": "两侧配高凳的高桌。",
+      "bar table standing stool": "吧桌 站立 高凳",
+      "Table with benches": "长桌带长凳",
+      "A long table with a bench on each side.": "两侧各有一条长凳的长桌。",
+      "canteen cafeteria lunch bench": "食堂 餐厅 长凳",
+      "Meeting booth": "会谈卡座",
+      "A table between two sofas facing each other; the height is that of their backs.": "两张相对沙发之间的桌子；高度为沙发靠背的高度。",
+      "booth sofa alcove meeting": "卡座 沙发 会议",
+      "Phone booth": "电话间",
+      "A closed booth where one person makes calls.": "供一人打电话的封闭小间。",
+      "phone pod cabin quiet": "电话亭 隔音 安静",
+      "Filing cabinet": "文件柜",
+      "Four drawers, against the wall.": "四个抽屉，靠墙放置。",
+      "drawers files archive": "抽屉 文件 档案",
+      "Office cabinet": "办公储物柜",
+      "A tall cupboard with doors, against the wall.": "带门的高柜，靠墙放置。",
+      "cupboard storage binders": "柜子 储物 文件夹",
+      "Lockers": "更衣储物柜",
+      "A row of tall lockers, against the wall.": "一排高储物柜，靠墙放置。",
+      "locker changing room staff": "储物柜 更衣室 员工",
+      "Copier": "复印机",
+      "A printer and copier standing on the floor.": "落地式打印复印一体机。",
+      "printer photocopier multifunction": "打印机 复印 一体机",
+      "Water cooler": "饮水机",
+      "A cooler standing on the floor, its bottle on top.": "落地式饮水机，水桶在顶部。",
+      "water dispenser fountain bottle": "饮水 水桶",
+      "Whiteboard": "白板",
+      "A board on the wall, with a tray for its markers.": "墙上的白板，带笔槽。",
+      "board markers meeting classroom": "白板 白板笔 会议 教室",
+      "Projection screen": "投影幕",
+      "A screen that comes down from a case on the wall.": "从墙上的幕盒中放下的幕布。",
+      "projector screen meeting cinema": "投影仪 幕布 会议 影院",
+      "Length": "长度",
+      "Depth": "深度",
+      "Height": "高度",
+      "Seats": "座位数",
+      "Return length": "侧桌长度",
+      "Width": "宽度",
+      "Doors": "门数",
+      "Locker width": "单柜宽度"
+    },
+    "ja": {
+      "Office furniture": "オフィス家具",
+      "Desks, tables to share, storage and equipment for an office.": "オフィスのデスク、共用テーブル、収納、備品。",
+      "Reception counter": "受付カウンター",
+      "A desk with a raised counter on the visitors’ side; the height is to the top of the counter.": "来客側に一段高いカウンターが付いたデスク。高さはカウンターの上端までです。",
+      "reception front desk lobby": "受付 フロント ロビー",
+      "Waiting bench": "待合ベンチ",
+      "Seats on a beam, for a lobby or a waiting room.": "ロビーや待合室に置く、梁に座席が並んだベンチ。",
+      "beam seating waiting room lobby": "待合室 ロビー 連結いす",
+      "L-shaped desk": "L字型デスク",
+      "A corner desk against the wall, with a return on its left.": "壁付けのコーナーデスク。左側に袖デスクが付きます。",
+      "corner desk workstation": "コーナーデスク ワークステーション",
+      "Window counter with stools": "窓際カウンターとスツール",
+      "A high counter along a wall or a window, with stools.": "壁や窓に沿った高いカウンターとスツール。",
+      "bar counter stool": "バー カウンター スツール",
+      "High table with stools": "ハイテーブルとスツール",
+      "A high table with stools on both sides.": "両側にスツールを置いた高いテーブル。",
+      "bar table standing stool": "バーテーブル スタンディング スツール",
+      "Table with benches": "ベンチ付きテーブル",
+      "A long table with a bench on each side.": "両側にベンチを置いた長いテーブル。",
+      "canteen cafeteria lunch bench": "食堂 社員食堂 カフェテリア ベンチ",
+      "Meeting booth": "ミーティングブース",
+      "A table between two sofas facing each other; the height is that of their backs.": "向かい合う二つのソファの間にテーブルを置いたブース。高さは背もたれの高さです。",
+      "booth sofa alcove meeting": "ブース ソファ 打ち合わせ",
+      "Phone booth": "電話ブース",
+      "A closed booth where one person makes calls.": "一人で通話するための閉じたブース。",
+      "phone pod cabin quiet": "電話 個室 静か",
+      "Filing cabinet": "ファイルキャビネット",
+      "Four drawers, against the wall.": "壁付けの4段引き出し。",
+      "drawers files archive": "引き出し 書類 保管",
+      "Office cabinet": "オフィスキャビネット",
+      "A tall cupboard with doors, against the wall.": "壁付けの扉付き背高収納。",
+      "cupboard storage binders": "書庫 収納 バインダー",
+      "Lockers": "ロッカー",
+      "A row of tall lockers, against the wall.": "壁付けの背の高いロッカーの列。",
+      "locker changing room staff": "ロッカー 更衣室 従業員",
+      "Copier": "複合機",
+      "A printer and copier standing on the floor.": "床置きのプリンター兼コピー機。",
+      "printer photocopier multifunction": "プリンター コピー機",
+      "Water cooler": "ウォーターサーバー",
+      "A cooler standing on the floor, its bottle on top.": "床置きのサーバー。ボトルは上に載ります。",
+      "water dispenser fountain bottle": "給水 水 ボトル",
+      "Whiteboard": "ホワイトボード",
+      "A board on the wall, with a tray for its markers.": "壁掛けのボード。マーカー用のトレイ付き。",
+      "board markers meeting classroom": "ボード マーカー 会議 教室",
+      "Projection screen": "プロジェクタースクリーン",
+      "A screen that comes down from a case on the wall.": "壁に付けたケースから下りるスクリーン。",
+      "projector screen meeting cinema": "プロジェクター スクリーン 会議 映画",
+      "Length": "長さ",
+      "Depth": "奥行き",
+      "Height": "高さ",
+      "Seats": "席数",
+      "Return length": "袖デスクの長さ",
+      "Width": "幅",
+      "Doors": "扉の数",
+      "Locker width": "1台の幅"
+    },
+    "ko": {
+      "Office furniture": "사무용 가구",
+      "Desks, tables to share, storage and equipment for an office.": "사무실용 책상, 공용 테이블, 수납장과 비품.",
+      "Reception counter": "안내 데스크",
+      "A desk with a raised counter on the visitors’ side; the height is to the top of the counter.": "방문객 쪽에 높은 카운터가 있는 책상. 높이는 카운터 윗면까지입니다.",
+      "reception front desk lobby": "리셉션 안내 로비",
+      "Waiting bench": "대기용 의자",
+      "Seats on a beam, for a lobby or a waiting room.": "로비나 대기실에 두는, 긴 보에 좌석을 단 의자.",
+      "beam seating waiting room lobby": "대기실 로비 연결 의자",
+      "L-shaped desk": "L자형 책상",
+      "A corner desk against the wall, with a return on its left.": "벽에 붙이는 코너 책상. 왼쪽에 보조 책상이 있습니다.",
+      "corner desk workstation": "코너 책상 업무 공간",
+      "Window counter with stools": "창가 카운터와 스툴",
+      "A high counter along a wall or a window, with stools.": "벽이나 창을 따라 놓는 높은 카운터와 스툴.",
+      "bar counter stool": "바 카운터 스툴",
+      "High table with stools": "높은 테이블과 스툴",
+      "A high table with stools on both sides.": "양쪽에 스툴을 둔 높은 테이블.",
+      "bar table standing stool": "바 테이블 스탠딩 스툴",
+      "Table with benches": "벤치 테이블",
+      "A long table with a bench on each side.": "양쪽에 벤치를 둔 긴 테이블.",
+      "canteen cafeteria lunch bench": "구내식당 카페테리아 벤치",
+      "Meeting booth": "회의 부스",
+      "A table between two sofas facing each other; the height is that of their backs.": "마주 보는 두 소파 사이에 테이블을 둔 부스. 높이는 등받이 높이입니다.",
+      "booth sofa alcove meeting": "부스 소파 회의",
+      "Phone booth": "전화 부스",
+      "A closed booth where one person makes calls.": "한 사람이 통화하는 닫힌 부스.",
+      "phone pod cabin quiet": "전화 부스 조용한",
+      "Filing cabinet": "서류함",
+      "Four drawers, against the wall.": "벽에 붙이는 4단 서랍.",
+      "drawers files archive": "서랍 서류 보관",
+      "Office cabinet": "사무용 캐비닛",
+      "A tall cupboard with doors, against the wall.": "벽에 붙이는 문 달린 높은 수납장.",
+      "cupboard storage binders": "수납장 보관 바인더",
+      "Lockers": "사물함",
+      "A row of tall lockers, against the wall.": "벽에 붙이는 높은 사물함 한 줄.",
+      "locker changing room staff": "로커 탈의실 직원",
+      "Copier": "복합기",
+      "A printer and copier standing on the floor.": "바닥에 놓는 프린터 겸 복사기.",
+      "printer photocopier multifunction": "프린터 복사기",
+      "Water cooler": "정수기",
+      "A cooler standing on the floor, its bottle on top.": "바닥에 놓는 정수기. 물통은 위에 있습니다.",
+      "water dispenser fountain bottle": "생수기 물 물통",
+      "Whiteboard": "화이트보드",
+      "A board on the wall, with a tray for its markers.": "벽에 거는 보드. 마커 받침이 있습니다.",
+      "board markers meeting classroom": "보드 마커 회의 교실",
+      "Projection screen": "프로젝터 스크린",
+      "A screen that comes down from a case on the wall.": "벽에 단 케이스에서 내려오는 스크린.",
+      "projector screen meeting cinema": "프로젝터 스크린 회의 영화",
+      "Length": "길이",
+      "Depth": "깊이",
+      "Height": "높이",
+      "Seats": "좌석 수",
+      "Return length": "보조 책상 길이",
+      "Width": "너비",
+      "Doors": "문 수",
+      "Locker width": "한 칸 너비"
+    },
+    "tr": {
+      "Office furniture": "Ofis mobilyası",
+      "Desks, tables to share, storage and equipment for an office.": "Bir ofis için çalışma masaları, ortak masalar, depolama ve donanım.",
+      "Reception counter": "Resepsiyon bankosu",
+      "A desk with a raised counter on the visitors’ side; the height is to the top of the counter.": "Ziyaretçi tarafında yükseltilmiş bankosu olan bir masa; yükseklik bankonun üstüne kadardır.",
+      "reception front desk lobby": "resepsiyon karşılama lobi",
+      "Waiting bench": "Bekleme bankı",
+      "Seats on a beam, for a lobby or a waiting room.": "Lobi veya bekleme odası için kiriş üzerinde koltuklar.",
+      "beam seating waiting room lobby": "bekleme odası lobi sıra koltuk",
+      "L-shaped desk": "L şeklinde çalışma masası",
+      "A corner desk against the wall, with a return on its left.": "Duvara dayalı, solunda yan masası olan bir köşe masası.",
+      "corner desk workstation": "köşe masası çalışma alanı",
+      "Window counter with stools": "Tabureli pencere bankosu",
+      "A high counter along a wall or a window, with stools.": "Duvar veya pencere boyunca, tabureli yüksek bir banko.",
+      "bar counter stool": "bar banko tabure",
+      "High table with stools": "Tabureli yüksek masa",
+      "A high table with stools on both sides.": "İki yanında tabureler olan yüksek bir masa.",
+      "bar table standing stool": "bar masası ayakta tabure",
+      "Table with benches": "Banklı masa",
+      "A long table with a bench on each side.": "Her iki yanında birer bank olan uzun bir masa.",
+      "canteen cafeteria lunch bench": "yemekhane kafeterya kantin bank",
+      "Meeting booth": "Toplantı locası",
+      "A table between two sofas facing each other; the height is that of their backs.": "Karşılıklı iki kanepe arasında bir masa; yükseklik, kanepe arkalıklarının yüksekliğidir.",
+      "booth sofa alcove meeting": "loca kanepe toplantı",
+      "Phone booth": "Telefon kabini",
+      "A closed booth where one person makes calls.": "Bir kişinin görüşme yaptığı kapalı bir kabin.",
+      "phone pod cabin quiet": "telefon kabin sessiz",
+      "Filing cabinet": "Dosya dolabı",
+      "Four drawers, against the wall.": "Duvara dayalı dört çekmece.",
+      "drawers files archive": "çekmece dosya arşiv",
+      "Office cabinet": "Ofis dolabı",
+      "A tall cupboard with doors, against the wall.": "Duvara dayalı, kapaklı yüksek bir dolap.",
+      "cupboard storage binders": "dolap depolama klasör",
+      "Lockers": "Soyunma dolapları",
+      "A row of tall lockers, against the wall.": "Duvara dayalı bir sıra yüksek dolap.",
+      "locker changing room staff": "kilitli dolap soyunma odası personel",
+      "Copier": "Fotokopi makinesi",
+      "A printer and copier standing on the floor.": "Yerde duran bir yazıcı ve fotokopi makinesi.",
+      "printer photocopier multifunction": "yazıcı fotokopi çok işlevli",
+      "Water cooler": "Su sebili",
+      "A cooler standing on the floor, its bottle on top.": "Yerde duran, damacanası üstte bir sebil.",
+      "water dispenser fountain bottle": "su sebil damacana",
+      "Whiteboard": "Beyaz tahta",
+      "A board on the wall, with a tray for its markers.": "Duvarda, kalemleri için rafı olan bir tahta.",
+      "board markers meeting classroom": "tahta kalem toplantı sınıf",
+      "Projection screen": "Projeksiyon perdesi",
+      "A screen that comes down from a case on the wall.": "Duvardaki bir kasadan inen perde.",
+      "projector screen meeting cinema": "projektör perde toplantı sinema",
+      "Length": "Uzunluk",
+      "Depth": "Derinlik",
+      "Height": "Yükseklik",
+      "Seats": "Oturma yerleri",
+      "Return length": "Yan masa uzunluğu",
+      "Width": "Genişlik",
+      "Doors": "Kapaklar",
+      "Locker width": "Bir dolabın genişliği"
+    }
+  },
+  "objects": [
+    {
+      "kind": "office.reception",
+      "height": "height",
+      "category": "office",
+      "label": "Reception counter",
+      "description": "A desk with a raised counter on the visitors’ side; the height is to the top of the counter.",
+      "keywords": "reception front desk lobby",
+      "params": [
+        { "key": "length", "label": "Length", "type": "number", "default": 2400, "unit": "length" },
+        { "key": "depth", "label": "Depth", "type": "number", "default": 850, "unit": "length" },
+        { "key": "height", "label": "Height", "type": "number", "default": 1100, "unit": "length" }
+      ],
+      "box": { "width": "length", "height": "depth" },
+      "draw": [
+        {
+          "closed": true,
+          "radius": "min(40, min(length, depth) * 0.06)",
+          "path": [[0, 0], ["length", 0], ["length", "depth"], [0, "depth"]]
+        },
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [[0, "depth * 0.62"], ["length", "depth * 0.62"], ["length", "depth"], [0, "depth"]]
+        },
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [
+            ["length * 0.35", "depth * 0.35"],
+            ["length * 0.65", "depth * 0.35"],
+            ["length * 0.65", "depth * 0.5"],
+            ["length * 0.35", "depth * 0.5"]
+          ]
+        }
+      ],
+      "front": [
+        { "closed": true, "path": [[0, 0], ["length", 0], ["length", "-height"], [0, "-height"]] },
+        { "strokeWidth": 0.5, "path": [[0, "-min(100, height * 0.1)"], ["length", "-min(100, height * 0.1)"]] },
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [
+            ["length * 0.15", "-height * 0.82"],
+            ["length * 0.85", "-height * 0.82"],
+            ["length * 0.85", "-height * 0.92"],
+            ["length * 0.15", "-height * 0.92"]
+          ]
+        }
+      ],
+      "side": [
+        {
+          "closed": true,
+          "path": [[0, 0], ["depth", 0], ["depth", "-min(750, height * 0.72)"], [0, "-min(750, height * 0.72)"]]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["depth * 0.62", "-min(750, height * 0.72)"],
+            ["depth", "-min(750, height * 0.72)"],
+            ["depth", "-height"],
+            ["depth * 0.62", "-height"]
+          ]
+        }
+      ],
+      "back": [
+        { "closed": true, "path": [[0, 0], ["length", 0], ["length", "-height"], [0, "-height"]] },
+        { "strokeWidth": 0.5, "path": [[0, "-min(750, height * 0.72)"], ["length", "-min(750, height * 0.72)"]] },
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [[0, 0], ["length * 0.22", 0], ["length * 0.22", "-min(750, height * 0.72)"], [0, "-min(750, height * 0.72)"]]
+        },
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [
+            ["length * 0.78", 0],
+            ["length", 0],
+            ["length", "-min(750, height * 0.72)"],
+            ["length * 0.78", "-min(750, height * 0.72)"]
+          ]
+        }
+      ],
+      "solids": [
+        {
+          "path": [[0, 0], ["length", 0], ["length", "depth"], [0, "depth"]],
+          "bottom": 0,
+          "top": "min(750, height * 0.72)"
+        },
+        {
+          "path": [[0, "depth * 0.62"], ["length", "depth * 0.62"], ["length", "depth"], [0, "depth"]],
+          "bottom": "min(750, height * 0.72)",
+          "top": "height"
+        }
+      ]
+    },
+    {
+      "kind": "office.waiting",
+      "height": "820",
+      "category": "office",
+      "label": "Waiting bench",
+      "description": "Seats on a beam, for a lobby or a waiting room.",
+      "keywords": "beam seating waiting room lobby",
+      "params": [
+        { "key": "seats", "label": "Seats", "type": "number", "default": 3 },
+        { "key": "depth", "label": "Depth", "type": "number", "default": 620, "unit": "length" }
+      ],
+      "draw": [
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [
+            [0, "depth * 0.42"],
+            ["max(2, min(8, round(seats))) * 560", "depth * 0.42"],
+            ["max(2, min(8, round(seats))) * 560", "depth * 0.56"],
+            [0, "depth * 0.56"]
+          ]
+        },
+        {
+          "repeat": { "count": "max(2, min(8, round(seats)))" },
+          "closed": true,
+          "radius": 35,
+          "path": [
+            ["i * 560 + 25", "depth * 0.24"],
+            ["(i + 1) * 560 - 25", "depth * 0.24"],
+            ["(i + 1) * 560 - 25", "depth"],
+            ["i * 560 + 25", "depth"]
+          ]
+        },
+        {
+          "repeat": { "count": "max(2, min(8, round(seats)))" },
+          "closed": true,
+          "radius": 20,
+          "path": [
+            ["i * 560 + 25", 0],
+            ["(i + 1) * 560 - 25", 0],
+            ["(i + 1) * 560 - 25", "depth * 0.22"],
+            ["i * 560 + 25", "depth * 0.22"]
+          ]
+        }
+      ],
+      "front": [
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [
+            [0, -340],
+            ["max(2, min(8, round(seats))) * 560", -340],
+            ["max(2, min(8, round(seats))) * 560", -380],
+            [0, -380]
+          ]
+        },
+        { "closed": true, "strokeWidth": 0.5, "path": [[60, 0], [110, 0], [110, -340], [60, -340]] },
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [
+            ["max(2, min(8, round(seats))) * 560 - 110", 0],
+            ["max(2, min(8, round(seats))) * 560 - 60", 0],
+            ["max(2, min(8, round(seats))) * 560 - 60", -340],
+            ["max(2, min(8, round(seats))) * 560 - 110", -340]
+          ]
+        },
+        {
+          "repeat": { "count": "max(2, min(8, round(seats)))" },
+          "closed": true,
+          "radius": 15,
+          "path": [["i * 560 + 25", -380], ["(i + 1) * 560 - 25", -380], ["(i + 1) * 560 - 25", -450], ["i * 560 + 25", -450]]
+        },
+        {
+          "repeat": { "count": "max(2, min(8, round(seats)))" },
+          "closed": true,
+          "radius": 20,
+          "path": [["i * 560 + 25", -460], ["(i + 1) * 560 - 25", -460], ["(i + 1) * 560 - 25", -820], ["i * 560 + 25", -820]]
+        }
+      ],
+      "side": [
+        { "closed": true, "path": [[0, -450], ["depth * 0.22", -450], ["depth * 0.22", -820], [0, -820]] },
+        { "closed": true, "path": [["depth * 0.22", -380], ["depth", -380], ["depth", -450], ["depth * 0.22", -450]] },
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [["depth * 0.15", 0], ["depth * 0.85", 0], ["depth * 0.85", -380], ["depth * 0.15", -380]]
+        }
+      ],
+      "back": [
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [
+            [0, -340],
+            ["max(2, min(8, round(seats))) * 560", -340],
+            ["max(2, min(8, round(seats))) * 560", -380],
+            [0, -380]
+          ]
+        },
+        { "closed": true, "strokeWidth": 0.5, "path": [[60, 0], [110, 0], [110, -340], [60, -340]] },
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [
+            ["max(2, min(8, round(seats))) * 560 - 110", 0],
+            ["max(2, min(8, round(seats))) * 560 - 60", 0],
+            ["max(2, min(8, round(seats))) * 560 - 60", -340],
+            ["max(2, min(8, round(seats))) * 560 - 110", -340]
+          ]
+        },
+        {
+          "repeat": { "count": "max(2, min(8, round(seats)))" },
+          "closed": true,
+          "radius": 20,
+          "path": [["i * 560 + 25", -460], ["(i + 1) * 560 - 25", -460], ["(i + 1) * 560 - 25", -820], ["i * 560 + 25", -820]]
+        },
+        {
+          "repeat": { "count": "max(2, min(8, round(seats)))" },
+          "closed": true,
+          "radius": 15,
+          "path": [["i * 560 + 25", -380], ["(i + 1) * 560 - 25", -380], ["(i + 1) * 560 - 25", -450], ["i * 560 + 25", -450]]
+        }
+      ],
+      "solids": [
+        {
+          "path": [
+            [0, "depth * 0.42"],
+            ["max(2, min(8, round(seats))) * 560", "depth * 0.42"],
+            ["max(2, min(8, round(seats))) * 560", "depth * 0.56"],
+            [0, "depth * 0.56"]
+          ],
+          "bottom": 320,
+          "top": 380
+        },
+        {
+          "path": [[60, "depth * 0.15"], [110, "depth * 0.15"], [110, "depth * 0.85"], [60, "depth * 0.85"]],
+          "bottom": 0,
+          "top": 320
+        },
+        {
+          "path": [
+            ["max(2, min(8, round(seats))) * 560 - 110", "depth * 0.15"],
+            ["max(2, min(8, round(seats))) * 560 - 60", "depth * 0.15"],
+            ["max(2, min(8, round(seats))) * 560 - 60", "depth * 0.85"],
+            ["max(2, min(8, round(seats))) * 560 - 110", "depth * 0.85"]
+          ],
+          "bottom": 0,
+          "top": 320
+        },
+        {
+          "repeat": { "count": "max(2, min(8, round(seats)))" },
+          "bottom": 380,
+          "top": 450,
+          "path": [
+            ["i * 560 + 25", "depth * 0.24"],
+            ["(i + 1) * 560 - 25", "depth * 0.24"],
+            ["(i + 1) * 560 - 25", "depth"],
+            ["i * 560 + 25", "depth"]
+          ]
+        },
+        {
+          "repeat": { "count": "max(2, min(8, round(seats)))" },
+          "bottom": 450,
+          "top": 820,
+          "path": [
+            ["i * 560 + 25", 0],
+            ["(i + 1) * 560 - 25", 0],
+            ["(i + 1) * 560 - 25", "depth * 0.22"],
+            ["i * 560 + 25", "depth * 0.22"]
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "office.desk.l",
+      "height": "750",
+      "mount": { "on": "floor" },
+      "category": "office",
+      "label": "L-shaped desk",
+      "description": "A corner desk against the wall, with a return on its left.",
+      "keywords": "corner desk workstation",
+      "params": [
+        { "key": "length", "label": "Length", "type": "number", "default": 1800, "unit": "length" },
+        { "key": "returnLength", "label": "Return length", "type": "number", "default": 1500, "unit": "length" },
+        { "key": "depth", "label": "Depth", "type": "number", "default": 700, "unit": "length" }
+      ],
+      "box": { "width": "length", "height": "returnLength" },
+      "draw": [
+        {
+          "closed": true,
+          "path": [
+            [0, 0],
+            ["length", 0],
+            ["length", "min(depth, returnLength * 0.8)"],
+            ["min(depth, length * 0.8)", "min(depth, returnLength * 0.8)"],
+            ["min(depth, length * 0.8)", "returnLength"],
+            [0, "returnLength"]
+          ]
+        },
+        {
+          "strokeWidth": 0.5,
+          "path": [[0, "min(depth, returnLength * 0.8)"], ["min(depth, length * 0.8)", "min(depth, returnLength * 0.8)"]]
+        }
+      ],
+      "front": [
+        { "closed": true, "path": [[0, -720], ["length", -720], ["length", -750], [0, -750]] },
+        {
+          "closed": true,
+          "path": [[0, 0], ["min(depth, length * 0.8)", 0], ["min(depth, length * 0.8)", -720], [0, -720]]
+        },
+        { "closed": true, "path": [["length - 35", 0], ["length", 0], ["length", -720], ["length - 35", -720]] }
+      ],
+      "side": [
+        { "closed": true, "path": [[0, -720], ["returnLength", -720], ["returnLength", -750], [0, -750]] },
+        {
+          "closed": true,
+          "path": [[0, 0], ["min(depth, returnLength * 0.8)", 0], ["min(depth, returnLength * 0.8)", -720], [0, -720]]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["min(depth, returnLength * 0.8)", 0],
+            ["returnLength", 0],
+            ["returnLength", -720],
+            ["min(depth, returnLength * 0.8)", -720]
+          ]
+        },
+        { "strokeWidth": 0.5, "path": [["returnLength - 35", 0], ["returnLength - 35", -720]] }
+      ],
+      "solids": [
+        {
+          "bottom": 720,
+          "top": 750,
+          "path": [
+            [0, 0],
+            ["length", 0],
+            ["length", "min(depth, returnLength * 0.8)"],
+            ["min(depth, length * 0.8)", "min(depth, returnLength * 0.8)"],
+            ["min(depth, length * 0.8)", "returnLength"],
+            [0, "returnLength"]
+          ]
+        },
+        { "path": [[0, 0], [35, 0], [35, "returnLength"], [0, "returnLength"]], "bottom": 0, "top": 720 },
+        {
+          "path": [
+            ["length - 35", 0],
+            ["length", 0],
+            ["length", "min(depth, returnLength * 0.8)"],
+            ["length - 35", "min(depth, returnLength * 0.8)"]
+          ],
+          "bottom": 0,
+          "top": 720
+        },
+        {
+          "path": [
+            [0, "returnLength - 35"],
+            ["min(depth, length * 0.8)", "returnLength - 35"],
+            ["min(depth, length * 0.8)", "returnLength"],
+            [0, "returnLength"]
+          ],
+          "bottom": 0,
+          "top": 720
+        }
+      ]
+    },
+    {
+      "kind": "office.table.window",
+      "height": "height",
+      "mount": { "on": "floor" },
+      "category": "office",
+      "label": "Window counter with stools",
+      "description": "A high counter along a wall or a window, with stools.",
+      "keywords": "bar counter stool",
+      "params": [
+        { "key": "length", "label": "Length", "type": "number", "default": 2400, "unit": "length" },
+        { "key": "depth", "label": "Depth", "type": "number", "default": 850, "unit": "length" },
+        { "key": "height", "label": "Height", "type": "number", "default": 1050, "unit": "length" },
+        { "key": "seats", "label": "Seats", "type": "number", "default": 4 }
+      ],
+      "box": { "width": "length", "height": "depth" },
+      "draw": [
+        { "closed": true, "path": [[0, 0], ["length", 0], ["length", "depth * 0.55"], [0, "depth * 0.55"]] },
+        { "strokeWidth": 0.5, "path": [[0, "min(60, depth * 0.07)"], ["length", "min(60, depth * 0.07)"]] },
+        {
+          "strokeWidth": 0.5,
+          "ellipse": {
+            "cx": "length / max(1, min(8, round(seats))) * (i + 0.5)",
+            "cy": "depth - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) / 2",
+            "rx": "min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.5",
+            "ry": "min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.5"
+          },
+          "repeat": { "count": "max(1, min(8, round(seats)))", "as": "i" }
+        },
+        {
+          "strokeWidth": 0.5,
+          "ellipse": {
+            "cx": "length / max(1, min(8, round(seats))) * (i + 0.5)",
+            "cy": "depth - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) / 2",
+            "rx": "min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.36",
+            "ry": "min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.36"
+          },
+          "repeat": { "count": "max(1, min(8, round(seats)))", "as": "i" }
+        }
+      ],
+      "front": [
+        {
+          "closed": true,
+          "path": [[0, "-(height - 40)"], ["min(40, length * 0.03)", "-(height - 40)"], ["min(40, length * 0.03)", 0], [0, 0]]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length - min(40, length * 0.03)", "-(height - 40)"],
+            ["length", "-(height - 40)"],
+            ["length", 0],
+            ["length - min(40, length * 0.03)", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [[0, "-height"], ["length", "-height"], ["length", "-height + 40"], [0, "-height + 40"]]
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "length / max(1, min(8, round(seats))) * (i + 0.5) - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.07",
+              "-(height - min(300, height * 0.3) - 50)"
+            ],
+            [
+              "length / max(1, min(8, round(seats))) * (i + 0.5) - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.07 + min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.14",
+              "-(height - min(300, height * 0.3) - 50)"
+            ],
+            [
+              "length / max(1, min(8, round(seats))) * (i + 0.5) - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.07 + min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.14",
+              0
+            ],
+            [
+              "length / max(1, min(8, round(seats))) * (i + 0.5) - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.07",
+              0
+            ]
+          ],
+          "repeat": { "count": "max(1, min(8, round(seats)))", "as": "i" }
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "length / max(1, min(8, round(seats))) * (i + 0.5) - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.5",
+              "-(height - min(300, height * 0.3))"
+            ],
+            [
+              "length / max(1, min(8, round(seats))) * (i + 0.5) - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.5 + min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4)",
+              "-(height - min(300, height * 0.3))"
+            ],
+            [
+              "length / max(1, min(8, round(seats))) * (i + 0.5) - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.5 + min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4)",
+              "-(height - min(300, height * 0.3)) + 50"
+            ],
+            [
+              "length / max(1, min(8, round(seats))) * (i + 0.5) - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.5",
+              "-(height - min(300, height * 0.3)) + 50"
+            ]
+          ],
+          "radius": 15,
+          "repeat": { "count": "max(1, min(8, round(seats)))", "as": "i" }
+        },
+        {
+          "path": [
+            [
+              "length / max(1, min(8, round(seats))) * (i + 0.5) - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.35",
+              "-((height - min(300, height * 0.3)) * 0.3)"
+            ],
+            [
+              "length / max(1, min(8, round(seats))) * (i + 0.5) + min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.35",
+              "-((height - min(300, height * 0.3)) * 0.3)"
+            ]
+          ],
+          "repeat": { "count": "max(1, min(8, round(seats)))", "as": "i" }
+        }
+      ],
+      "side": [
+        {
+          "closed": true,
+          "path": [[0, "-(height - 40)"], ["depth * 0.55", "-(height - 40)"], ["depth * 0.55", 0], [0, 0]]
+        },
+        {
+          "closed": true,
+          "path": [[0, "-height"], ["depth * 0.55", "-height"], ["depth * 0.55", "-height + 40"], [0, "-height + 40"]]
+        },
+        {
+          "strokeWidth": 0.5,
+          "path": [["depth * 0.55 * 0.15", "-(height * 0.2)"], ["depth * 0.55 * 0.85", "-(height * 0.2)"]]
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "depth - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) / 2 - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.07",
+              "-(height - min(300, height * 0.3) - 50)"
+            ],
+            [
+              "depth - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) / 2 - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.07 + min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.14",
+              "-(height - min(300, height * 0.3) - 50)"
+            ],
+            [
+              "depth - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) / 2 - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.07 + min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.14",
+              0
+            ],
+            [
+              "depth - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) / 2 - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.07",
+              0
+            ]
+          ],
+          "repeat": { "count": "max(1, min(8, round(seats)))", "as": "i" }
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "depth - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) / 2 - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.5",
+              "-(height - min(300, height * 0.3))"
+            ],
+            [
+              "depth - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) / 2 - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.5 + min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4)",
+              "-(height - min(300, height * 0.3))"
+            ],
+            [
+              "depth - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) / 2 - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.5 + min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4)",
+              "-(height - min(300, height * 0.3)) + 50"
+            ],
+            [
+              "depth - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) / 2 - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.5",
+              "-(height - min(300, height * 0.3)) + 50"
+            ]
+          ],
+          "radius": 15,
+          "repeat": { "count": "max(1, min(8, round(seats)))", "as": "i" }
+        },
+        {
+          "path": [
+            [
+              "depth - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) / 2 - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.35",
+              "-((height - min(300, height * 0.3)) * 0.3)"
+            ],
+            [
+              "depth - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) / 2 + min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.35",
+              "-((height - min(300, height * 0.3)) * 0.3)"
+            ]
+          ],
+          "repeat": { "count": "max(1, min(8, round(seats)))", "as": "i" }
+        }
+      ],
+      "solids": [
+        {
+          "bottom": "height - 40",
+          "top": "height",
+          "path": [[0, 0], ["length", 0], ["length", "depth * 0.55"], [0, "depth * 0.55"]]
+        },
+        {
+          "bottom": 0,
+          "top": "height - 40",
+          "path": [[0, 0], ["min(40, length * 0.03)", 0], ["min(40, length * 0.03)", "depth * 0.55"], [0, "depth * 0.55"]]
+        },
+        {
+          "bottom": 0,
+          "top": "height - 40",
+          "path": [
+            ["length - min(40, length * 0.03)", 0],
+            ["length", 0],
+            ["length", "depth * 0.55"],
+            ["length - min(40, length * 0.03)", "depth * 0.55"]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "height - min(300, height * 0.3) - 50",
+          "ellipse": {
+            "cx": "length / max(1, min(8, round(seats))) * (i + 0.5)",
+            "cy": "depth - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) / 2",
+            "rx": "min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.07",
+            "ry": "min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.07"
+          },
+          "repeat": { "count": "max(1, min(8, round(seats)))", "as": "i" }
+        },
+        {
+          "bottom": "height - min(300, height * 0.3) - 50",
+          "top": "height - min(300, height * 0.3)",
+          "ellipse": {
+            "cx": "length / max(1, min(8, round(seats))) * (i + 0.5)",
+            "cy": "depth - min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) / 2",
+            "rx": "min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.5",
+            "ry": "min(350, length / max(1, min(8, round(seats))) * 0.7, depth * 0.4) * 0.5"
+          },
+          "repeat": { "count": "max(1, min(8, round(seats)))", "as": "i" }
+        }
+      ]
+    },
+    {
+      "kind": "office.table.high",
+      "height": "height",
+      "category": "office",
+      "label": "High table with stools",
+      "description": "A high table with stools on both sides.",
+      "keywords": "bar table standing stool",
+      "params": [
+        { "key": "length", "label": "Length", "type": "number", "default": 2400, "unit": "length" },
+        { "key": "depth", "label": "Depth", "type": "number", "default": 1700, "unit": "length" },
+        { "key": "height", "label": "Height", "type": "number", "default": 1050, "unit": "length" },
+        { "key": "seats", "label": "Seats", "type": "number", "default": 6 }
+      ],
+      "box": { "width": "length", "height": "depth" },
+      "draw": [
+        {
+          "closed": true,
+          "path": [
+            [0, "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)"],
+            [
+              "length",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)"
+            ],
+            [
+              "length",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2)"
+            ],
+            [
+              0,
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2)"
+            ]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "length * 0.05",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15"
+            ],
+            [
+              "length * 0.05 + min(60, length * 0.04)",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15"
+            ],
+            [
+              "length * 0.05 + min(60, length * 0.04)",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15 + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.7"
+            ],
+            [
+              "length * 0.05",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15 + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.7"
+            ]
+          ],
+          "strokeWidth": 0.5,
+          "dash": [40, 30]
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "length - (length * 0.05 + min(60, length * 0.04))",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15"
+            ],
+            [
+              "length - (length * 0.05 + min(60, length * 0.04)) + min(60, length * 0.04)",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15"
+            ],
+            [
+              "length - (length * 0.05 + min(60, length * 0.04)) + min(60, length * 0.04)",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15 + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.7"
+            ],
+            [
+              "length - (length * 0.05 + min(60, length * 0.04))",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15 + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.7"
+            ]
+          ],
+          "strokeWidth": 0.5,
+          "dash": [40, 30]
+        },
+        {
+          "strokeWidth": 0.5,
+          "ellipse": {
+            "cx": "length / max(1, min(8, round(seats / 2))) * (i + 0.5)",
+            "cy": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2",
+            "rx": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5",
+            "ry": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5"
+          },
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "strokeWidth": 0.5,
+          "ellipse": {
+            "cx": "length / max(1, min(8, round(seats / 2))) * (i + 0.5)",
+            "cy": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2",
+            "rx": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.36",
+            "ry": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.36"
+          },
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "strokeWidth": 0.5,
+          "ellipse": {
+            "cx": "length / max(1, min(8, round(seats / 2))) * (i + 0.5)",
+            "cy": "depth - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2",
+            "rx": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5",
+            "ry": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5"
+          },
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "strokeWidth": 0.5,
+          "ellipse": {
+            "cx": "length / max(1, min(8, round(seats / 2))) * (i + 0.5)",
+            "cy": "depth - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2",
+            "rx": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.36",
+            "ry": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.36"
+          },
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        }
+      ],
+      "front": [
+        {
+          "closed": true,
+          "path": [
+            ["length * 0.05", "-(height - 40)"],
+            ["length * 0.05 + min(60, length * 0.04)", "-(height - 40)"],
+            ["length * 0.05 + min(60, length * 0.04)", 0],
+            ["length * 0.05", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length - (length * 0.05 + min(60, length * 0.04))", "-(height - 40)"],
+            ["length - (length * 0.05 + min(60, length * 0.04)) + min(60, length * 0.04)", "-(height - 40)"],
+            ["length - (length * 0.05 + min(60, length * 0.04)) + min(60, length * 0.04)", 0],
+            ["length - (length * 0.05 + min(60, length * 0.04))", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length * 0.05 + min(60, length * 0.04)", "-(height * 0.18 + 30)"],
+            [
+              "length * 0.05 + min(60, length * 0.04) + (length - (length * 0.05 + min(60, length * 0.04)) * 2)",
+              "-(height * 0.18 + 30)"
+            ],
+            [
+              "length * 0.05 + min(60, length * 0.04) + (length - (length * 0.05 + min(60, length * 0.04)) * 2)",
+              "-(height * 0.18)"
+            ],
+            ["length * 0.05 + min(60, length * 0.04)", "-(height * 0.18)"]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [[0, "-height"], ["length", "-height"], ["length", "-height + 40"], [0, "-height + 40"]]
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07",
+              "-(height - min(300, height * 0.3) - 50)"
+            ],
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.14",
+              "-(height - min(300, height * 0.3) - 50)"
+            ],
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.14",
+              0
+            ],
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07",
+              0
+            ]
+          ],
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5",
+              "-(height - min(300, height * 0.3))"
+            ],
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21)",
+              "-(height - min(300, height * 0.3))"
+            ],
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21)",
+              "-(height - min(300, height * 0.3)) + 50"
+            ],
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5",
+              "-(height - min(300, height * 0.3)) + 50"
+            ]
+          ],
+          "radius": 15,
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "path": [
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.35",
+              "-((height - min(300, height * 0.3)) * 0.3)"
+            ],
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.35",
+              "-((height - min(300, height * 0.3)) * 0.3)"
+            ]
+          ],
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07",
+              "-(height - min(300, height * 0.3) - 50)"
+            ],
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.14",
+              "-(height - min(300, height * 0.3) - 50)"
+            ],
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.14",
+              0
+            ],
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07",
+              0
+            ]
+          ],
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5",
+              "-(height - min(300, height * 0.3))"
+            ],
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21)",
+              "-(height - min(300, height * 0.3))"
+            ],
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21)",
+              "-(height - min(300, height * 0.3)) + 50"
+            ],
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5",
+              "-(height - min(300, height * 0.3)) + 50"
+            ]
+          ],
+          "radius": 15,
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "path": [
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.35",
+              "-((height - min(300, height * 0.3)) * 0.3)"
+            ],
+            [
+              "length / max(1, min(8, round(seats / 2))) * (i + 0.5) + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.35",
+              "-((height - min(300, height * 0.3)) * 0.3)"
+            ]
+          ],
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        }
+      ],
+      "side": [
+        {
+          "closed": true,
+          "path": [
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15",
+              "-(height - 40)"
+            ],
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15 + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.7",
+              "-(height - 40)"
+            ],
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15 + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.7",
+              0
+            ],
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15",
+              0
+            ]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)",
+              "-height"
+            ],
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2)",
+              "-height"
+            ],
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2)",
+              "-height + 40"
+            ],
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)",
+              "-height + 40"
+            ]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07",
+              "-(height - min(300, height * 0.3) - 50)"
+            ],
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.14",
+              "-(height - min(300, height * 0.3) - 50)"
+            ],
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.14",
+              0
+            ],
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07",
+              0
+            ]
+          ],
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5",
+              "-(height - min(300, height * 0.3))"
+            ],
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21)",
+              "-(height - min(300, height * 0.3))"
+            ],
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21)",
+              "-(height - min(300, height * 0.3)) + 50"
+            ],
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5",
+              "-(height - min(300, height * 0.3)) + 50"
+            ]
+          ],
+          "radius": 15,
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "path": [
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.35",
+              "-((height - min(300, height * 0.3)) * 0.3)"
+            ],
+            [
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.35",
+              "-((height - min(300, height * 0.3)) * 0.3)"
+            ]
+          ],
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "depth - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07",
+              "-(height - min(300, height * 0.3) - 50)"
+            ],
+            [
+              "depth - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.14",
+              "-(height - min(300, height * 0.3) - 50)"
+            ],
+            [
+              "depth - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.14",
+              0
+            ],
+            [
+              "depth - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07",
+              0
+            ]
+          ],
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "depth - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5",
+              "-(height - min(300, height * 0.3))"
+            ],
+            [
+              "depth - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21)",
+              "-(height - min(300, height * 0.3))"
+            ],
+            [
+              "depth - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21)",
+              "-(height - min(300, height * 0.3)) + 50"
+            ],
+            [
+              "depth - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5",
+              "-(height - min(300, height * 0.3)) + 50"
+            ]
+          ],
+          "radius": 15,
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "path": [
+            [
+              "depth - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.35",
+              "-((height - min(300, height * 0.3)) * 0.3)"
+            ],
+            [
+              "depth - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.35",
+              "-((height - min(300, height * 0.3)) * 0.3)"
+            ]
+          ],
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        }
+      ],
+      "back": [
+        {
+          "closed": true,
+          "path": [
+            ["length - length * 0.05", "-(height - 40)"],
+            ["length - (length * 0.05 + min(60, length * 0.04))", "-(height - 40)"],
+            ["length - (length * 0.05 + min(60, length * 0.04))", 0],
+            ["length - length * 0.05", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length - (length - (length * 0.05 + min(60, length * 0.04)))", "-(height - 40)"],
+            ["length - (length - (length * 0.05 + min(60, length * 0.04)) + min(60, length * 0.04))", "-(height - 40)"],
+            ["length - (length - (length * 0.05 + min(60, length * 0.04)) + min(60, length * 0.04))", 0],
+            ["length - (length - (length * 0.05 + min(60, length * 0.04)))", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length - (length * 0.05 + min(60, length * 0.04))", "-(height * 0.18 + 30)"],
+            [
+              "length - (length * 0.05 + min(60, length * 0.04) + (length - (length * 0.05 + min(60, length * 0.04)) * 2))",
+              "-(height * 0.18 + 30)"
+            ],
+            [
+              "length - (length * 0.05 + min(60, length * 0.04) + (length - (length * 0.05 + min(60, length * 0.04)) * 2))",
+              "-(height * 0.18)"
+            ],
+            ["length - (length * 0.05 + min(60, length * 0.04))", "-(height * 0.18)"]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length", "-height"],
+            ["length - length", "-height"],
+            ["length - length", "-height + 40"],
+            ["length", "-height + 40"]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07)",
+              "-(height - min(300, height * 0.3) - 50)"
+            ],
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.14)",
+              "-(height - min(300, height * 0.3) - 50)"
+            ],
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.14)",
+              0
+            ],
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07)",
+              0
+            ]
+          ],
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5)",
+              "-(height - min(300, height * 0.3))"
+            ],
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21))",
+              "-(height - min(300, height * 0.3))"
+            ],
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21))",
+              "-(height - min(300, height * 0.3)) + 50"
+            ],
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5)",
+              "-(height - min(300, height * 0.3)) + 50"
+            ]
+          ],
+          "radius": 15,
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "path": [
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.35)",
+              "-((height - min(300, height * 0.3)) * 0.3)"
+            ],
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.35)",
+              "-((height - min(300, height * 0.3)) * 0.3)"
+            ]
+          ],
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07)",
+              "-(height - min(300, height * 0.3) - 50)"
+            ],
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.14)",
+              "-(height - min(300, height * 0.3) - 50)"
+            ],
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.14)",
+              0
+            ],
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07)",
+              0
+            ]
+          ],
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5)",
+              "-(height - min(300, height * 0.3))"
+            ],
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21))",
+              "-(height - min(300, height * 0.3))"
+            ],
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5 + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21))",
+              "-(height - min(300, height * 0.3)) + 50"
+            ],
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5)",
+              "-(height - min(300, height * 0.3)) + 50"
+            ]
+          ],
+          "radius": 15,
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "path": [
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.35)",
+              "-((height - min(300, height * 0.3)) * 0.3)"
+            ],
+            [
+              "length - (length / max(1, min(8, round(seats / 2))) * (i + 0.5) + min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.35)",
+              "-((height - min(300, height * 0.3)) * 0.3)"
+            ]
+          ],
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        }
+      ],
+      "solids": [
+        {
+          "bottom": "height - 40",
+          "top": "height",
+          "path": [
+            [0, "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)"],
+            [
+              "length",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)"
+            ],
+            [
+              "length",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2)"
+            ],
+            [
+              0,
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2)"
+            ]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "height - 40",
+          "path": [
+            [
+              "length * 0.05",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15"
+            ],
+            [
+              "length * 0.05 + min(60, length * 0.04)",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15"
+            ],
+            [
+              "length * 0.05 + min(60, length * 0.04)",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15 + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.7"
+            ],
+            [
+              "length * 0.05",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15 + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.7"
+            ]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "height - 40",
+          "path": [
+            [
+              "length - (length * 0.05 + min(60, length * 0.04))",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15"
+            ],
+            [
+              "length - (length * 0.05 + min(60, length * 0.04)) + min(60, length * 0.04)",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15"
+            ],
+            [
+              "length - (length * 0.05 + min(60, length * 0.04)) + min(60, length * 0.04)",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15 + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.7"
+            ],
+            [
+              "length - (length * 0.05 + min(60, length * 0.04))",
+              "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02) + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.15 + (depth - (min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) + min(40, depth * 0.02)) * 2) * 0.7"
+            ]
+          ]
+        },
+        {
+          "bottom": "height * 0.18",
+          "top": "height * 0.18 + 30",
+          "path": [
+            ["length * 0.05 + min(60, length * 0.04)", "depth * 0.5 - 20"],
+            [
+              "length * 0.05 + min(60, length * 0.04) + (length - (length * 0.05 + min(60, length * 0.04)) * 2)",
+              "depth * 0.5 - 20"
+            ],
+            [
+              "length * 0.05 + min(60, length * 0.04) + (length - (length * 0.05 + min(60, length * 0.04)) * 2)",
+              "depth * 0.5 - 20 + 40"
+            ],
+            ["length * 0.05 + min(60, length * 0.04)", "depth * 0.5 - 20 + 40"]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "height - min(300, height * 0.3) - 50",
+          "ellipse": {
+            "cx": "length / max(1, min(8, round(seats / 2))) * (i + 0.5)",
+            "cy": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2",
+            "rx": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07",
+            "ry": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07"
+          },
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "bottom": "height - min(300, height * 0.3) - 50",
+          "top": "height - min(300, height * 0.3)",
+          "ellipse": {
+            "cx": "length / max(1, min(8, round(seats / 2))) * (i + 0.5)",
+            "cy": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2",
+            "rx": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5",
+            "ry": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5"
+          },
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "bottom": 0,
+          "top": "height - min(300, height * 0.3) - 50",
+          "ellipse": {
+            "cx": "length / max(1, min(8, round(seats / 2))) * (i + 0.5)",
+            "cy": "depth - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2",
+            "rx": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07",
+            "ry": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.07"
+          },
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        },
+        {
+          "bottom": "height - min(300, height * 0.3) - 50",
+          "top": "height - min(300, height * 0.3)",
+          "ellipse": {
+            "cx": "length / max(1, min(8, round(seats / 2))) * (i + 0.5)",
+            "cy": "depth - min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) / 2",
+            "rx": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5",
+            "ry": "min(360, length / max(1, min(8, round(seats / 2))) * 0.7, depth * 0.21) * 0.5"
+          },
+          "repeat": { "count": "max(1, min(8, round(seats / 2)))", "as": "i" }
+        }
+      ]
+    },
+    {
+      "kind": "office.table.canteen",
+      "height": "height",
+      "category": "office",
+      "label": "Table with benches",
+      "description": "A long table with a bench on each side.",
+      "keywords": "canteen cafeteria lunch bench",
+      "params": [
+        { "key": "length", "label": "Length", "type": "number", "default": 1800, "unit": "length" },
+        { "key": "depth", "label": "Depth", "type": "number", "default": 1500, "unit": "length" },
+        { "key": "height", "label": "Height", "type": "number", "default": 750, "unit": "length" }
+      ],
+      "box": { "width": "length", "height": "depth" },
+      "draw": [
+        {
+          "closed": true,
+          "path": [
+            ["length * 0.02", 0],
+            ["length * 0.02 + length * 0.96", 0],
+            ["length * 0.02 + length * 0.96", "depth * 0.2"],
+            ["length * 0.02", "depth * 0.2"]
+          ],
+          "strokeWidth": 0.5
+        },
+        {
+          "strokeWidth": 0.5,
+          "path": [["length * 0.02", "depth * 0.2 * 0.33"], ["length * 0.02 + length * 0.96", "depth * 0.2 * 0.33"]]
+        },
+        {
+          "strokeWidth": 0.5,
+          "path": [["length * 0.02", "depth * 0.2 * 0.67"], ["length * 0.02 + length * 0.96", "depth * 0.2 * 0.67"]]
+        },
+        {
+          "closed": true,
+          "path": [
+            [0, "depth * 0.25"],
+            ["length", "depth * 0.25"],
+            ["length", "depth * 0.25 + depth * 0.5"],
+            [0, "depth * 0.25 + depth * 0.5"]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length * 0.02", "depth - depth * 0.2"],
+            ["length * 0.02 + length * 0.96", "depth - depth * 0.2"],
+            ["length * 0.02 + length * 0.96", "depth"],
+            ["length * 0.02", "depth"]
+          ],
+          "strokeWidth": 0.5
+        },
+        {
+          "strokeWidth": 0.5,
+          "path": [
+            ["length * 0.02", "depth - depth * 0.2 + depth * 0.2 * 0.33"],
+            ["length * 0.02 + length * 0.96", "depth - depth * 0.2 + depth * 0.2 * 0.33"]
+          ]
+        },
+        {
+          "strokeWidth": 0.5,
+          "path": [
+            ["length * 0.02", "depth - depth * 0.2 + depth * 0.2 * 0.67"],
+            ["length * 0.02 + length * 0.96", "depth - depth * 0.2 + depth * 0.2 * 0.67"]
+          ]
+        }
+      ],
+      "front": [
+        {
+          "closed": true,
+          "path": [
+            ["min(120, length * 0.08, depth * 0.5 * 0.1)", "-(height - 30)"],
+            [
+              "min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)",
+              "-(height - 30)"
+            ],
+            ["min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)", 0],
+            ["min(120, length * 0.08, depth * 0.5 * 0.1)", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "length - (min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08))",
+              "-(height - 30)"
+            ],
+            [
+              "length - (min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)) + min(50, length * 0.05, depth * 0.5 * 0.08)",
+              "-(height - 30)"
+            ],
+            [
+              "length - (min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)) + min(50, length * 0.05, depth * 0.5 * 0.08)",
+              0
+            ],
+            ["length - (min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08))", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [[0, "-height"], ["length", "-height"], ["length", "-height + 30"], [0, "-height + 30"]]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length * 0.02 + length * 0.05", "-(min(450, height * 0.6) - 40)"],
+            ["length * 0.02 + length * 0.05 + min(40, length * 0.03)", "-(min(450, height * 0.6) - 40)"],
+            ["length * 0.02 + length * 0.05 + min(40, length * 0.03)", 0],
+            ["length * 0.02 + length * 0.05", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "length * 0.02 + length * 0.96 - (length * 0.05 + min(40, length * 0.03))",
+              "-(min(450, height * 0.6) - 40)"
+            ],
+            [
+              "length * 0.02 + length * 0.96 - (length * 0.05 + min(40, length * 0.03)) + min(40, length * 0.03)",
+              "-(min(450, height * 0.6) - 40)"
+            ],
+            ["length * 0.02 + length * 0.96 - (length * 0.05 + min(40, length * 0.03)) + min(40, length * 0.03)", 0],
+            ["length * 0.02 + length * 0.96 - (length * 0.05 + min(40, length * 0.03))", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length * 0.02", "-min(450, height * 0.6)"],
+            ["length * 0.02 + length * 0.96", "-min(450, height * 0.6)"],
+            ["length * 0.02 + length * 0.96", "-min(450, height * 0.6) + 40"],
+            ["length * 0.02", "-min(450, height * 0.6) + 40"]
+          ]
+        }
+      ],
+      "side": [
+        {
+          "closed": true,
+          "path": [
+            ["depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1)", "-(height - 30)"],
+            [
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)",
+              "-(height - 30)"
+            ],
+            [
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)",
+              0
+            ],
+            ["depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1)", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "depth * 0.25 + depth * 0.5 - (min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08))",
+              "-(height - 30)"
+            ],
+            [
+              "depth * 0.25 + depth * 0.5 - (min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)) + min(50, length * 0.05, depth * 0.5 * 0.08)",
+              "-(height - 30)"
+            ],
+            [
+              "depth * 0.25 + depth * 0.5 - (min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)) + min(50, length * 0.05, depth * 0.5 * 0.08)",
+              0
+            ],
+            [
+              "depth * 0.25 + depth * 0.5 - (min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08))",
+              0
+            ]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["depth * 0.25", "-height"],
+            ["depth * 0.25 + depth * 0.5", "-height"],
+            ["depth * 0.25 + depth * 0.5", "-height + 30"],
+            ["depth * 0.25", "-height + 30"]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["depth * 0.2 * 0.3", "-(min(450, height * 0.6) - 40)"],
+            ["depth * 0.2 * 0.3 + depth * 0.2 * 0.4", "-(min(450, height * 0.6) - 40)"],
+            ["depth * 0.2 * 0.3 + depth * 0.2 * 0.4", 0],
+            ["depth * 0.2 * 0.3", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            [0, "-min(450, height * 0.6)"],
+            ["depth * 0.2", "-min(450, height * 0.6)"],
+            ["depth * 0.2", "-min(450, height * 0.6) + 40"],
+            [0, "-min(450, height * 0.6) + 40"]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["depth - depth * 0.2 + depth * 0.2 * 0.3", "-(min(450, height * 0.6) - 40)"],
+            ["depth - depth * 0.2 + depth * 0.2 * 0.3 + depth * 0.2 * 0.4", "-(min(450, height * 0.6) - 40)"],
+            ["depth - depth * 0.2 + depth * 0.2 * 0.3 + depth * 0.2 * 0.4", 0],
+            ["depth - depth * 0.2 + depth * 0.2 * 0.3", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["depth - depth * 0.2", "-min(450, height * 0.6)"],
+            ["depth", "-min(450, height * 0.6)"],
+            ["depth", "-min(450, height * 0.6) + 40"],
+            ["depth - depth * 0.2", "-min(450, height * 0.6) + 40"]
+          ]
+        }
+      ],
+      "back": [
+        {
+          "closed": true,
+          "path": [
+            ["length - min(120, length * 0.08, depth * 0.5 * 0.1)", "-(height - 30)"],
+            [
+              "length - (min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08))",
+              "-(height - 30)"
+            ],
+            ["length - (min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08))", 0],
+            ["length - min(120, length * 0.08, depth * 0.5 * 0.1)", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "length - (length - (min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)))",
+              "-(height - 30)"
+            ],
+            [
+              "length - (length - (min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)) + min(50, length * 0.05, depth * 0.5 * 0.08))",
+              "-(height - 30)"
+            ],
+            [
+              "length - (length - (min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)) + min(50, length * 0.05, depth * 0.5 * 0.08))",
+              0
+            ],
+            [
+              "length - (length - (min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)))",
+              0
+            ]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length", "-height"],
+            ["length - length", "-height"],
+            ["length - length", "-height + 30"],
+            ["length", "-height + 30"]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length - (length * 0.02 + length * 0.05)", "-(min(450, height * 0.6) - 40)"],
+            ["length - (length * 0.02 + length * 0.05 + min(40, length * 0.03))", "-(min(450, height * 0.6) - 40)"],
+            ["length - (length * 0.02 + length * 0.05 + min(40, length * 0.03))", 0],
+            ["length - (length * 0.02 + length * 0.05)", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            [
+              "length - (length * 0.02 + length * 0.96 - (length * 0.05 + min(40, length * 0.03)))",
+              "-(min(450, height * 0.6) - 40)"
+            ],
+            [
+              "length - (length * 0.02 + length * 0.96 - (length * 0.05 + min(40, length * 0.03)) + min(40, length * 0.03))",
+              "-(min(450, height * 0.6) - 40)"
+            ],
+            [
+              "length - (length * 0.02 + length * 0.96 - (length * 0.05 + min(40, length * 0.03)) + min(40, length * 0.03))",
+              0
+            ],
+            ["length - (length * 0.02 + length * 0.96 - (length * 0.05 + min(40, length * 0.03)))", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length - length * 0.02", "-min(450, height * 0.6)"],
+            ["length - (length * 0.02 + length * 0.96)", "-min(450, height * 0.6)"],
+            ["length - (length * 0.02 + length * 0.96)", "-min(450, height * 0.6) + 40"],
+            ["length - length * 0.02", "-min(450, height * 0.6) + 40"]
+          ]
+        }
+      ],
+      "solids": [
+        {
+          "bottom": "min(450, height * 0.6) - 40",
+          "top": "min(450, height * 0.6)",
+          "path": [
+            ["length * 0.02", 0],
+            ["length * 0.02 + length * 0.96", 0],
+            ["length * 0.02 + length * 0.96", "depth * 0.2"],
+            ["length * 0.02", "depth * 0.2"]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "min(450, height * 0.6) - 40",
+          "path": [
+            ["length * 0.02 + length * 0.05", "depth * 0.2 * 0.2"],
+            ["length * 0.02 + length * 0.05 + min(40, length * 0.03)", "depth * 0.2 * 0.2"],
+            ["length * 0.02 + length * 0.05 + min(40, length * 0.03)", "depth * 0.2 * 0.2 + min(40, length * 0.03)"],
+            ["length * 0.02 + length * 0.05", "depth * 0.2 * 0.2 + min(40, length * 0.03)"]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "min(450, height * 0.6) - 40",
+          "path": [
+            [
+              "length * 0.02 + length * 0.05 + (length * 0.96 - length * 0.1) - min(40, length * 0.03)",
+              "depth * 0.2 * 0.2"
+            ],
+            ["length * 0.02 + length * 0.05 + (length * 0.96 - length * 0.1)", "depth * 0.2 * 0.2"],
+            [
+              "length * 0.02 + length * 0.05 + (length * 0.96 - length * 0.1)",
+              "depth * 0.2 * 0.2 + min(40, length * 0.03)"
+            ],
+            [
+              "length * 0.02 + length * 0.05 + (length * 0.96 - length * 0.1) - min(40, length * 0.03)",
+              "depth * 0.2 * 0.2 + min(40, length * 0.03)"
+            ]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "min(450, height * 0.6) - 40",
+          "path": [
+            ["length * 0.02 + length * 0.05", "depth * 0.2 * 0.2 + depth * 0.2 * 0.6 - min(40, length * 0.03)"],
+            [
+              "length * 0.02 + length * 0.05 + min(40, length * 0.03)",
+              "depth * 0.2 * 0.2 + depth * 0.2 * 0.6 - min(40, length * 0.03)"
+            ],
+            ["length * 0.02 + length * 0.05 + min(40, length * 0.03)", "depth * 0.2 * 0.2 + depth * 0.2 * 0.6"],
+            ["length * 0.02 + length * 0.05", "depth * 0.2 * 0.2 + depth * 0.2 * 0.6"]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "min(450, height * 0.6) - 40",
+          "path": [
+            [
+              "length * 0.02 + length * 0.05 + (length * 0.96 - length * 0.1) - min(40, length * 0.03)",
+              "depth * 0.2 * 0.2 + depth * 0.2 * 0.6 - min(40, length * 0.03)"
+            ],
+            [
+              "length * 0.02 + length * 0.05 + (length * 0.96 - length * 0.1)",
+              "depth * 0.2 * 0.2 + depth * 0.2 * 0.6 - min(40, length * 0.03)"
+            ],
+            ["length * 0.02 + length * 0.05 + (length * 0.96 - length * 0.1)", "depth * 0.2 * 0.2 + depth * 0.2 * 0.6"],
+            [
+              "length * 0.02 + length * 0.05 + (length * 0.96 - length * 0.1) - min(40, length * 0.03)",
+              "depth * 0.2 * 0.2 + depth * 0.2 * 0.6"
+            ]
+          ]
+        },
+        {
+          "bottom": "height - 30",
+          "top": "height",
+          "path": [
+            [0, "depth * 0.25"],
+            ["length", "depth * 0.25"],
+            ["length", "depth * 0.25 + depth * 0.5"],
+            [0, "depth * 0.25 + depth * 0.5"]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "height - 30",
+          "path": [
+            ["min(120, length * 0.08, depth * 0.5 * 0.1)", "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1)"],
+            [
+              "min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)",
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1)"
+            ],
+            [
+              "min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)",
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)"
+            ],
+            [
+              "min(120, length * 0.08, depth * 0.5 * 0.1)",
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)"
+            ]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "height - 30",
+          "path": [
+            [
+              "min(120, length * 0.08, depth * 0.5 * 0.1) + (length - min(120, length * 0.08, depth * 0.5 * 0.1) * 2) - min(50, length * 0.05, depth * 0.5 * 0.08)",
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1)"
+            ],
+            [
+              "min(120, length * 0.08, depth * 0.5 * 0.1) + (length - min(120, length * 0.08, depth * 0.5 * 0.1) * 2)",
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1)"
+            ],
+            [
+              "min(120, length * 0.08, depth * 0.5 * 0.1) + (length - min(120, length * 0.08, depth * 0.5 * 0.1) * 2)",
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)"
+            ],
+            [
+              "min(120, length * 0.08, depth * 0.5 * 0.1) + (length - min(120, length * 0.08, depth * 0.5 * 0.1) * 2) - min(50, length * 0.05, depth * 0.5 * 0.08)",
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)"
+            ]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "height - 30",
+          "path": [
+            [
+              "min(120, length * 0.08, depth * 0.5 * 0.1)",
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1) + (depth * 0.5 - min(120, length * 0.08, depth * 0.5 * 0.1) * 2) - min(50, length * 0.05, depth * 0.5 * 0.08)"
+            ],
+            [
+              "min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)",
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1) + (depth * 0.5 - min(120, length * 0.08, depth * 0.5 * 0.1) * 2) - min(50, length * 0.05, depth * 0.5 * 0.08)"
+            ],
+            [
+              "min(120, length * 0.08, depth * 0.5 * 0.1) + min(50, length * 0.05, depth * 0.5 * 0.08)",
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1) + (depth * 0.5 - min(120, length * 0.08, depth * 0.5 * 0.1) * 2)"
+            ],
+            [
+              "min(120, length * 0.08, depth * 0.5 * 0.1)",
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1) + (depth * 0.5 - min(120, length * 0.08, depth * 0.5 * 0.1) * 2)"
+            ]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "height - 30",
+          "path": [
+            [
+              "min(120, length * 0.08, depth * 0.5 * 0.1) + (length - min(120, length * 0.08, depth * 0.5 * 0.1) * 2) - min(50, length * 0.05, depth * 0.5 * 0.08)",
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1) + (depth * 0.5 - min(120, length * 0.08, depth * 0.5 * 0.1) * 2) - min(50, length * 0.05, depth * 0.5 * 0.08)"
+            ],
+            [
+              "min(120, length * 0.08, depth * 0.5 * 0.1) + (length - min(120, length * 0.08, depth * 0.5 * 0.1) * 2)",
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1) + (depth * 0.5 - min(120, length * 0.08, depth * 0.5 * 0.1) * 2) - min(50, length * 0.05, depth * 0.5 * 0.08)"
+            ],
+            [
+              "min(120, length * 0.08, depth * 0.5 * 0.1) + (length - min(120, length * 0.08, depth * 0.5 * 0.1) * 2)",
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1) + (depth * 0.5 - min(120, length * 0.08, depth * 0.5 * 0.1) * 2)"
+            ],
+            [
+              "min(120, length * 0.08, depth * 0.5 * 0.1) + (length - min(120, length * 0.08, depth * 0.5 * 0.1) * 2) - min(50, length * 0.05, depth * 0.5 * 0.08)",
+              "depth * 0.25 + min(120, length * 0.08, depth * 0.5 * 0.1) + (depth * 0.5 - min(120, length * 0.08, depth * 0.5 * 0.1) * 2)"
+            ]
+          ]
+        },
+        {
+          "bottom": "min(450, height * 0.6) - 40",
+          "top": "min(450, height * 0.6)",
+          "path": [
+            ["length * 0.02", "depth - depth * 0.2"],
+            ["length * 0.02 + length * 0.96", "depth - depth * 0.2"],
+            ["length * 0.02 + length * 0.96", "depth"],
+            ["length * 0.02", "depth"]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "min(450, height * 0.6) - 40",
+          "path": [
+            ["length * 0.02 + length * 0.05", "depth - depth * 0.2 + depth * 0.2 * 0.2"],
+            ["length * 0.02 + length * 0.05 + min(40, length * 0.03)", "depth - depth * 0.2 + depth * 0.2 * 0.2"],
+            [
+              "length * 0.02 + length * 0.05 + min(40, length * 0.03)",
+              "depth - depth * 0.2 + depth * 0.2 * 0.2 + min(40, length * 0.03)"
+            ],
+            ["length * 0.02 + length * 0.05", "depth - depth * 0.2 + depth * 0.2 * 0.2 + min(40, length * 0.03)"]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "min(450, height * 0.6) - 40",
+          "path": [
+            [
+              "length * 0.02 + length * 0.05 + (length * 0.96 - length * 0.1) - min(40, length * 0.03)",
+              "depth - depth * 0.2 + depth * 0.2 * 0.2"
+            ],
+            [
+              "length * 0.02 + length * 0.05 + (length * 0.96 - length * 0.1)",
+              "depth - depth * 0.2 + depth * 0.2 * 0.2"
+            ],
+            [
+              "length * 0.02 + length * 0.05 + (length * 0.96 - length * 0.1)",
+              "depth - depth * 0.2 + depth * 0.2 * 0.2 + min(40, length * 0.03)"
+            ],
+            [
+              "length * 0.02 + length * 0.05 + (length * 0.96 - length * 0.1) - min(40, length * 0.03)",
+              "depth - depth * 0.2 + depth * 0.2 * 0.2 + min(40, length * 0.03)"
+            ]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "min(450, height * 0.6) - 40",
+          "path": [
+            [
+              "length * 0.02 + length * 0.05",
+              "depth - depth * 0.2 + depth * 0.2 * 0.2 + depth * 0.2 * 0.6 - min(40, length * 0.03)"
+            ],
+            [
+              "length * 0.02 + length * 0.05 + min(40, length * 0.03)",
+              "depth - depth * 0.2 + depth * 0.2 * 0.2 + depth * 0.2 * 0.6 - min(40, length * 0.03)"
+            ],
+            [
+              "length * 0.02 + length * 0.05 + min(40, length * 0.03)",
+              "depth - depth * 0.2 + depth * 0.2 * 0.2 + depth * 0.2 * 0.6"
+            ],
+            ["length * 0.02 + length * 0.05", "depth - depth * 0.2 + depth * 0.2 * 0.2 + depth * 0.2 * 0.6"]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "min(450, height * 0.6) - 40",
+          "path": [
+            [
+              "length * 0.02 + length * 0.05 + (length * 0.96 - length * 0.1) - min(40, length * 0.03)",
+              "depth - depth * 0.2 + depth * 0.2 * 0.2 + depth * 0.2 * 0.6 - min(40, length * 0.03)"
+            ],
+            [
+              "length * 0.02 + length * 0.05 + (length * 0.96 - length * 0.1)",
+              "depth - depth * 0.2 + depth * 0.2 * 0.2 + depth * 0.2 * 0.6 - min(40, length * 0.03)"
+            ],
+            [
+              "length * 0.02 + length * 0.05 + (length * 0.96 - length * 0.1)",
+              "depth - depth * 0.2 + depth * 0.2 * 0.2 + depth * 0.2 * 0.6"
+            ],
+            [
+              "length * 0.02 + length * 0.05 + (length * 0.96 - length * 0.1) - min(40, length * 0.03)",
+              "depth - depth * 0.2 + depth * 0.2 * 0.2 + depth * 0.2 * 0.6"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "office.booth",
+      "height": "height",
+      "category": "office",
+      "label": "Meeting booth",
+      "description": "A table between two sofas facing each other; the height is that of their backs.",
+      "keywords": "booth sofa alcove meeting",
+      "params": [
+        { "key": "length", "label": "Length", "type": "number", "default": 1800, "unit": "length" },
+        { "key": "depth", "label": "Depth", "type": "number", "default": 1500, "unit": "length" },
+        { "key": "height", "label": "Height", "type": "number", "default": 1350, "unit": "length" }
+      ],
+      "box": { "width": "length", "height": "depth" },
+      "draw": [
+        {
+          "closed": true,
+          "path": [[0, 0], ["length", 0], ["length", "depth * 0.33"], [0, "depth * 0.33"]],
+          "strokeWidth": 0.5,
+          "radius": "min(60, depth * 0.33 * 0.15)"
+        },
+        { "closed": true, "path": [[0, 0], ["length", 0], ["length", "depth * 0.33 * 0.3"], [0, "depth * 0.33 * 0.3"]] },
+        {
+          "closed": true,
+          "path": [
+            [0, "depth * 0.33 * 0.3"],
+            ["min(70, length * 0.05)", "depth * 0.33 * 0.3"],
+            ["min(70, length * 0.05)", "depth * 0.33 * 0.3 + (depth * 0.33 - depth * 0.33 * 0.3)"],
+            [0, "depth * 0.33 * 0.3 + (depth * 0.33 - depth * 0.33 * 0.3)"]
+          ],
+          "strokeWidth": 0.5
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length - min(70, length * 0.05)", "depth * 0.33 * 0.3"],
+            ["length", "depth * 0.33 * 0.3"],
+            ["length", "depth * 0.33 * 0.3 + (depth * 0.33 - depth * 0.33 * 0.3)"],
+            ["length - min(70, length * 0.05)", "depth * 0.33 * 0.3 + (depth * 0.33 - depth * 0.33 * 0.3)"]
+          ],
+          "strokeWidth": 0.5
+        },
+        {
+          "strokeWidth": 0.5,
+          "path": [
+            ["length * 0.5", "depth * 0.33 * 0.3"],
+            ["length * 0.5", "depth * 0.33 * 0.3 + (depth * 0.33 - depth * 0.33 * 0.3)"]
+          ]
+        },
+        {
+          "strokeWidth": 0.5,
+          "path": [
+            ["min(70, length * 0.05)", "depth * 0.33 * 0.3 + depth * 0.33 * 0.12"],
+            ["length - min(70, length * 0.05)", "depth * 0.33 * 0.3 + depth * 0.33 * 0.12"]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [[0, "depth - depth * 0.33"], ["length", "depth - depth * 0.33"], ["length", "depth"], [0, "depth"]],
+          "strokeWidth": 0.5,
+          "radius": "min(60, depth * 0.33 * 0.15)"
+        },
+        {
+          "closed": true,
+          "path": [
+            [0, "depth - depth * 0.33 * 0.3"],
+            ["length", "depth - depth * 0.33 * 0.3"],
+            ["length", "depth"],
+            [0, "depth"]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            [0, "depth - depth * 0.33"],
+            ["min(70, length * 0.05)", "depth - depth * 0.33"],
+            ["min(70, length * 0.05)", "depth - depth * 0.33 + (depth * 0.33 - depth * 0.33 * 0.3)"],
+            [0, "depth - depth * 0.33 + (depth * 0.33 - depth * 0.33 * 0.3)"]
+          ],
+          "strokeWidth": 0.5
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length - min(70, length * 0.05)", "depth - depth * 0.33"],
+            ["length", "depth - depth * 0.33"],
+            ["length", "depth - depth * 0.33 + (depth * 0.33 - depth * 0.33 * 0.3)"],
+            ["length - min(70, length * 0.05)", "depth - depth * 0.33 + (depth * 0.33 - depth * 0.33 * 0.3)"]
+          ],
+          "strokeWidth": 0.5
+        },
+        {
+          "strokeWidth": 0.5,
+          "path": [
+            ["length * 0.5", "depth - depth * 0.33"],
+            ["length * 0.5", "depth - depth * 0.33 + (depth * 0.33 - depth * 0.33 * 0.3)"]
+          ]
+        },
+        {
+          "strokeWidth": 0.5,
+          "path": [
+            ["min(70, length * 0.05)", "depth - (depth * 0.33 * 0.3 + depth * 0.33 * 0.12)"],
+            ["length - min(70, length * 0.05)", "depth - (depth * 0.33 * 0.3 + depth * 0.33 * 0.12)"]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length * 0.18", "depth * 0.38"],
+            ["length * 0.18 + length * 0.64", "depth * 0.38"],
+            ["length * 0.18 + length * 0.64", "depth * 0.38 + depth * 0.24"],
+            ["length * 0.18", "depth * 0.38 + depth * 0.24"]
+          ],
+          "radius": "min(50, depth * 0.24 * 0.15)"
+        }
+      ],
+      "front": [
+        {
+          "closed": true,
+          "path": [[0, "-height"], ["length", "-height"], ["length", 0], [0, 0]],
+          "radius": "min(60, height * 0.05)"
+        },
+        {
+          "strokeWidth": 0.5,
+          "path": [["length * ((i + 1) * 0.25)", "-(height * 0.08)"], ["length * ((i + 1) * 0.25)", "-(height * 0.92)"]],
+          "repeat": { "count": 3, "as": "i" }
+        },
+        { "strokeWidth": 0.5, "path": [[0, "-(height * 0.08)"], ["length", "-(height * 0.08)"]] }
+      ],
+      "side": [
+        {
+          "closed": true,
+          "path": [
+            [0, 0],
+            [0, "-height"],
+            ["depth * 0.33 * 0.3", "-height"],
+            ["depth * 0.33 * 0.3", "-(min(450, height * 0.33))"],
+            ["depth * 0.33", "-(min(450, height * 0.33))"],
+            ["depth * 0.33", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["depth", 0],
+            ["depth", "-height"],
+            ["depth - depth * 0.33 * 0.3", "-height"],
+            ["depth - depth * 0.33 * 0.3", "-(min(450, height * 0.33))"],
+            ["depth - depth * 0.33", "-(min(450, height * 0.33))"],
+            ["depth - depth * 0.33", 0]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["depth * 0.38", "-(min(750, height * 0.55))"],
+            ["depth * 0.38 + depth * 0.24", "-(min(750, height * 0.55))"],
+            ["depth * 0.38 + depth * 0.24", "-(min(750, height * 0.55)) + 30"],
+            ["depth * 0.38", "-(min(750, height * 0.55)) + 30"]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["depth * 0.5 - 30", "-(min(750, height * 0.55) - 30)"],
+            ["depth * 0.5 - 30 + 60", "-(min(750, height * 0.55) - 30)"],
+            ["depth * 0.5 - 30 + 60", 0],
+            ["depth * 0.5 - 30", 0]
+          ]
+        }
+      ],
+      "back": [
+        {
+          "closed": true,
+          "path": [["length", "-height"], ["length - length", "-height"], ["length - length", 0], ["length", 0]],
+          "radius": "min(60, height * 0.05)"
+        },
+        {
+          "strokeWidth": 0.5,
+          "path": [
+            ["length - length * ((i + 1) * 0.25)", "-(height * 0.08)"],
+            ["length - length * ((i + 1) * 0.25)", "-(height * 0.92)"]
+          ],
+          "repeat": { "count": 3, "as": "i" }
+        },
+        { "strokeWidth": 0.5, "path": [["length", "-(height * 0.08)"], ["length - length", "-(height * 0.08)"]] }
+      ],
+      "solids": [
+        {
+          "bottom": 0,
+          "top": "height",
+          "path": [[0, 0], ["length", 0], ["length", "depth * 0.33 * 0.3"], [0, "depth * 0.33 * 0.3"]]
+        },
+        {
+          "bottom": 0,
+          "top": "min(450, height * 0.33)",
+          "path": [
+            [0, "depth * 0.33 * 0.3"],
+            ["length", "depth * 0.33 * 0.3"],
+            ["length", "depth * 0.33 * 0.3 + (depth * 0.33 - depth * 0.33 * 0.3)"],
+            [0, "depth * 0.33 * 0.3 + (depth * 0.33 - depth * 0.33 * 0.3)"]
+          ]
+        },
+        {
+          "bottom": "min(450, height * 0.33)",
+          "top": "min(650, height * 0.48)",
+          "path": [
+            [0, "depth * 0.33 * 0.3"],
+            ["min(70, length * 0.05)", "depth * 0.33 * 0.3"],
+            ["min(70, length * 0.05)", "depth * 0.33 * 0.3 + (depth * 0.33 - depth * 0.33 * 0.3)"],
+            [0, "depth * 0.33 * 0.3 + (depth * 0.33 - depth * 0.33 * 0.3)"]
+          ]
+        },
+        {
+          "bottom": "min(450, height * 0.33)",
+          "top": "min(650, height * 0.48)",
+          "path": [
+            ["length - min(70, length * 0.05)", "depth * 0.33 * 0.3"],
+            ["length", "depth * 0.33 * 0.3"],
+            ["length", "depth * 0.33 * 0.3 + (depth * 0.33 - depth * 0.33 * 0.3)"],
+            ["length - min(70, length * 0.05)", "depth * 0.33 * 0.3 + (depth * 0.33 - depth * 0.33 * 0.3)"]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "height",
+          "path": [
+            [0, "depth - depth * 0.33 * 0.3"],
+            ["length", "depth - depth * 0.33 * 0.3"],
+            ["length", "depth"],
+            [0, "depth"]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "min(450, height * 0.33)",
+          "path": [
+            [0, "depth - depth * 0.33"],
+            ["length", "depth - depth * 0.33"],
+            ["length", "depth - depth * 0.33 + (depth * 0.33 - depth * 0.33 * 0.3)"],
+            [0, "depth - depth * 0.33 + (depth * 0.33 - depth * 0.33 * 0.3)"]
+          ]
+        },
+        {
+          "bottom": "min(450, height * 0.33)",
+          "top": "min(650, height * 0.48)",
+          "path": [
+            [0, "depth - depth * 0.33"],
+            ["min(70, length * 0.05)", "depth - depth * 0.33"],
+            ["min(70, length * 0.05)", "depth - depth * 0.33 + (depth * 0.33 - depth * 0.33 * 0.3)"],
+            [0, "depth - depth * 0.33 + (depth * 0.33 - depth * 0.33 * 0.3)"]
+          ]
+        },
+        {
+          "bottom": "min(450, height * 0.33)",
+          "top": "min(650, height * 0.48)",
+          "path": [
+            ["length - min(70, length * 0.05)", "depth - depth * 0.33"],
+            ["length", "depth - depth * 0.33"],
+            ["length", "depth - depth * 0.33 + (depth * 0.33 - depth * 0.33 * 0.3)"],
+            ["length - min(70, length * 0.05)", "depth - depth * 0.33 + (depth * 0.33 - depth * 0.33 * 0.3)"]
+          ]
+        },
+        {
+          "bottom": "min(750, height * 0.55) - 30",
+          "top": "min(750, height * 0.55)",
+          "path": [
+            ["length * 0.18", "depth * 0.38"],
+            ["length * 0.18 + length * 0.64", "depth * 0.38"],
+            ["length * 0.18 + length * 0.64", "depth * 0.38 + depth * 0.24"],
+            ["length * 0.18", "depth * 0.38 + depth * 0.24"]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "min(750, height * 0.55) - 30",
+          "path": [
+            ["length * 0.5 - 30", "depth * 0.5 - 30"],
+            ["length * 0.5 - 30 + 60", "depth * 0.5 - 30"],
+            ["length * 0.5 - 30 + 60", "depth * 0.5 - 30 + 60"],
+            ["length * 0.5 - 30", "depth * 0.5 - 30 + 60"]
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "office.phonebooth",
+      "height": "height",
+      "category": "office",
+      "label": "Phone booth",
+      "description": "A closed booth where one person makes calls.",
+      "keywords": "phone pod cabin quiet",
+      "params": [
+        { "key": "length", "label": "Length", "type": "number", "default": 1000, "unit": "length" },
+        { "key": "depth", "label": "Depth", "type": "number", "default": 1000, "unit": "length" },
+        { "key": "height", "label": "Height", "type": "number", "default": 2200, "unit": "length" }
+      ],
+      "box": { "width": "length", "height": "depth" },
+      "draw": [
+        {
+          "closed": true,
+          "path": [
+            [0, 0],
+            ["length", 0],
+            ["length", "depth"],
+            ["length - min(50, min(length, depth) * 0.05)", "depth"],
+            ["length - min(50, min(length, depth) * 0.05)", "min(50, min(length, depth) * 0.05)"],
+            ["min(50, min(length, depth) * 0.05)", "min(50, min(length, depth) * 0.05)"],
+            ["min(50, min(length, depth) * 0.05)", "depth"],
+            [0, "depth"]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["min(50, min(length, depth) * 0.05)", "depth - min(50, min(length, depth) * 0.05) * 0.7"],
+            [
+              "min(50, min(length, depth) * 0.05) + (length - min(50, min(length, depth) * 0.05) * 2)",
+              "depth - min(50, min(length, depth) * 0.05) * 0.7"
+            ],
+            [
+              "min(50, min(length, depth) * 0.05) + (length - min(50, min(length, depth) * 0.05) * 2)",
+              "depth - min(50, min(length, depth) * 0.05) * 0.7 + min(50, min(length, depth) * 0.05) * 0.4"
+            ],
+            [
+              "min(50, min(length, depth) * 0.05)",
+              "depth - min(50, min(length, depth) * 0.05) * 0.7 + min(50, min(length, depth) * 0.05) * 0.4"
+            ]
+          ],
+          "strokeWidth": 0.5
+        },
+        {
+          "path": [
+            ["length - min(50, min(length, depth) * 0.05) * 3", "depth"],
+            ["length - min(50, min(length, depth) * 0.05) * 6", "depth"]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["min(50, min(length, depth) * 0.05)", "min(50, min(length, depth) * 0.05)"],
+            [
+              "min(50, min(length, depth) * 0.05) + (length - min(50, min(length, depth) * 0.05) * 2)",
+              "min(50, min(length, depth) * 0.05)"
+            ],
+            [
+              "min(50, min(length, depth) * 0.05) + (length - min(50, min(length, depth) * 0.05) * 2)",
+              "min(50, min(length, depth) * 0.05) + depth * 0.2"
+            ],
+            ["min(50, min(length, depth) * 0.05)", "min(50, min(length, depth) * 0.05) + depth * 0.2"]
+          ],
+          "strokeWidth": 0.5
+        },
+        {
+          "strokeWidth": 0.5,
+          "ellipse": {
+            "cx": "length * 0.5",
+            "cy": "depth * 0.52",
+            "rx": "min(170, min(length, depth) * 0.15)",
+            "ry": "min(170, min(length, depth) * 0.15)"
+          }
+        },
+        {
+          "strokeWidth": 0.5,
+          "ellipse": {
+            "cx": "length * 0.5",
+            "cy": "depth * 0.52",
+            "rx": "min(170, min(length, depth) * 0.15) * 0.4",
+            "ry": "min(170, min(length, depth) * 0.15) * 0.4"
+          }
+        }
+      ],
+      "front": [
+        { "closed": true, "path": [[0, "-height"], ["length", "-height"], ["length", 0], [0, 0]] },
+        {
+          "closed": true,
+          "path": [
+            ["min(50, min(length, depth) * 0.05)", "-(min(80, height * 0.04) + height * 0.86)"],
+            [
+              "min(50, min(length, depth) * 0.05) + (length - min(50, min(length, depth) * 0.05) * 2)",
+              "-(min(80, height * 0.04) + height * 0.86)"
+            ],
+            [
+              "min(50, min(length, depth) * 0.05) + (length - min(50, min(length, depth) * 0.05) * 2)",
+              "-min(80, height * 0.04)"
+            ],
+            ["min(50, min(length, depth) * 0.05)", "-min(80, height * 0.04)"]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length - min(50, min(length, depth) * 0.05) * 3", "-(height * 0.42 + height * 0.12)"],
+            [
+              "length - min(50, min(length, depth) * 0.05) * 3 + min(50, min(length, depth) * 0.05) * 0.5",
+              "-(height * 0.42 + height * 0.12)"
+            ],
+            [
+              "length - min(50, min(length, depth) * 0.05) * 3 + min(50, min(length, depth) * 0.05) * 0.5",
+              "-(height * 0.42)"
+            ],
+            ["length - min(50, min(length, depth) * 0.05) * 3", "-(height * 0.42)"]
+          ]
+        },
+        { "strokeWidth": 0.5, "path": [["length * 0.2", "-(height * 0.68)"], ["length * 0.4", "-(height * 0.82)"]] },
+        { "strokeWidth": 0.5, "path": [["length * 0.25", "-(height * 0.62)"], ["length * 0.5", "-(height * 0.8)"]] },
+        {
+          "closed": true,
+          "path": [
+            ["min(50, min(length, depth) * 0.05)", "-(min(740, height * 0.34) + 30)"],
+            [
+              "min(50, min(length, depth) * 0.05) + (length - min(50, min(length, depth) * 0.05) * 2)",
+              "-(min(740, height * 0.34) + 30)"
+            ],
+            [
+              "min(50, min(length, depth) * 0.05) + (length - min(50, min(length, depth) * 0.05) * 2)",
+              "-(min(740, height * 0.34))"
+            ],
+            ["min(50, min(length, depth) * 0.05)", "-(min(740, height * 0.34))"]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length * 0.5 - min(170, min(length, depth) * 0.15)", "-(min(470, height * 0.21))"],
+            [
+              "length * 0.5 - min(170, min(length, depth) * 0.15) + min(170, min(length, depth) * 0.15) * 2",
+              "-(min(470, height * 0.21))"
+            ],
+            [
+              "length * 0.5 - min(170, min(length, depth) * 0.15) + min(170, min(length, depth) * 0.15) * 2",
+              "-(min(470, height * 0.21)) + 40"
+            ],
+            ["length * 0.5 - min(170, min(length, depth) * 0.15)", "-(min(470, height * 0.21)) + 40"]
+          ]
+        },
+        {
+          "closed": true,
+          "path": [
+            ["length * 0.5 - 25", "-(min(80, height * 0.04) + (min(470, height * 0.21) - 40 - min(80, height * 0.04)))"],
+            [
+              "length * 0.5 - 25 + 50",
+              "-(min(80, height * 0.04) + (min(470, height * 0.21) - 40 - min(80, height * 0.04)))"
+            ],
+            ["length * 0.5 - 25 + 50", "-min(80, height * 0.04)"],
+            ["length * 0.5 - 25", "-min(80, height * 0.04)"]
+          ]
+        }
+      ],
+      "side": [
+        { "closed": true, "path": [[0, "-height"], ["depth", "-height"], ["depth", 0], [0, 0]] },
+        {
+          "closed": true,
+          "path": [[0, "-height"], ["depth", "-height"], ["depth", "-height + height * 0.07"], [0, "-height + height * 0.07"]]
+        },
+        {
+          "strokeWidth": 0.5,
+          "path": [
+            ["depth * 0.25 + i * (depth * 0.5)", "-(height * 0.15)"],
+            ["depth * 0.25 + i * (depth * 0.5)", "-(height * 0.82)"]
+          ],
+          "repeat": { "count": 2, "as": "i" }
+        }
+      ],
+      "back": [
+        { "closed": true, "path": [[0, "-height"], ["length", "-height"], ["length", 0], [0, 0]] },
+        {
+          "closed": true,
+          "path": [[0, "-height"], ["length", "-height"], ["length", "-height + height * 0.07"], [0, "-height + height * 0.07"]]
+        },
+        {
+          "strokeWidth": 0.5,
+          "path": [
+            ["length * 0.25 + i * (length * 0.5)", "-(height * 0.15)"],
+            ["length * 0.25 + i * (length * 0.5)", "-(height * 0.82)"]
+          ],
+          "repeat": { "count": 2, "as": "i" }
+        }
+      ],
+      "solids": [
+        {
+          "bottom": 0,
+          "top": "height",
+          "path": [
+            [0, 0],
+            ["length", 0],
+            ["length", "min(50, min(length, depth) * 0.05)"],
+            [0, "min(50, min(length, depth) * 0.05)"]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "height",
+          "path": [
+            [0, "min(50, min(length, depth) * 0.05)"],
+            ["min(50, min(length, depth) * 0.05)", "min(50, min(length, depth) * 0.05)"],
+            [
+              "min(50, min(length, depth) * 0.05)",
+              "min(50, min(length, depth) * 0.05) + (depth - min(50, min(length, depth) * 0.05))"
+            ],
+            [0, "min(50, min(length, depth) * 0.05) + (depth - min(50, min(length, depth) * 0.05))"]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "height",
+          "path": [
+            ["length - min(50, min(length, depth) * 0.05)", "min(50, min(length, depth) * 0.05)"],
+            ["length", "min(50, min(length, depth) * 0.05)"],
+            ["length", "min(50, min(length, depth) * 0.05) + (depth - min(50, min(length, depth) * 0.05))"],
+            [
+              "length - min(50, min(length, depth) * 0.05)",
+              "min(50, min(length, depth) * 0.05) + (depth - min(50, min(length, depth) * 0.05))"
+            ]
+          ]
+        },
+        {
+          "bottom": 0,
+          "top": "height * 0.9",
+          "path": [
+            ["min(50, min(length, depth) * 0.05)", "depth - min(50, min(length, depth) * 0.05) * 0.7"],
+            [
+              "min(50, min(length, depth) * 0.05) + (length - min(50, min(length, depth) * 0.05) * 2)",
+              "depth - min(50, min(length, depth) * 0.05) * 0.7"
+            ],
+            [
+              "min(50, min(length, depth) * 0.05) + (length - min(50, min(length, depth) * 0.05) * 2)",
+              "depth - min(50, min(length, depth) * 0.05) * 0.7 + min(50, min(length, depth) * 0.05) * 0.4"
+            ],
+            [
+              "min(50, min(length, depth) * 0.05)",
+              "depth - min(50, min(length, depth) * 0.05) * 0.7 + min(50, min(length, depth) * 0.05) * 0.4"
+            ]
+          ],
+          "finish": "glass"
+        },
+        {
+          "bottom": "height - height * 0.05",
+          "top": "height",
+          "path": [[0, 0], ["length", 0], ["length", "depth"], [0, "depth"]]
+        },
+        {
+          "bottom": "min(740, height * 0.34)",
+          "top": "min(740, height * 0.34) + 30",
+          "path": [
+            ["min(50, min(length, depth) * 0.05)", "min(50, min(length, depth) * 0.05)"],
+            [
+              "min(50, min(length, depth) * 0.05) + (length - min(50, min(length, depth) * 0.05) * 2)",
+              "min(50, min(length, depth) * 0.05)"
+            ],
+            [
+              "min(50, min(length, depth) * 0.05) + (length - min(50, min(length, depth) * 0.05) * 2)",
+              "min(50, min(length, depth) * 0.05) + depth * 0.2"
+            ],
+            ["min(50, min(length, depth) * 0.05)", "min(50, min(length, depth) * 0.05) + depth * 0.2"]
+          ]
+        },
+        {
+          "bottom": "min(470, height * 0.21) - 40",
+          "top": "min(470, height * 0.21)",
+          "ellipse": {
+            "cx": "length * 0.5",
+            "cy": "depth * 0.52",
+            "rx": "min(170, min(length, depth) * 0.15)",
+            "ry": "min(170, min(length, depth) * 0.15)"
+          }
+        },
+        {
+          "bottom": 0,
+          "top": "min(470, height * 0.21) - 40",
+          "ellipse": { "cx": "length * 0.5", "cy": "depth * 0.52", "rx": 25, "ry": 25 }
+        }
+      ]
+    },
+    {
+      "kind": "office.filing",
+      "height": "height",
+      "mount": { "on": "floor" },
+      "category": "office",
+      "label": "Filing cabinet",
+      "description": "Four drawers, against the wall.",
+      "keywords": "drawers files archive",
+      "params": [
+        { "key": "width", "label": "Width", "type": "number", "default": 470, "unit": "length" },
+        { "key": "depth", "label": "Depth", "type": "number", "default": 620, "unit": "length" },
+        { "key": "height", "label": "Height", "type": "number", "default": 1320, "unit": "length" }
+      ],
+      "box": { "width": "width", "height": "depth" },
+      "draw": [
+        { "closed": true, "path": [[0, 0], ["width", 0], ["width", "depth"], [0, "depth"]] },
+        { "strokeWidth": 0.5, "path": [[0, "depth - 20"], ["width", "depth - 20"]] },
+        { "path": [["width * 0.35", "depth"], ["width * 0.65", "depth"]] }
+      ],
+      "front": [
+        { "closed": true, "path": [[0, 0], ["width", 0], ["width", "-height"], [0, "-height"]] },
+        {
+          "repeat": { "count": 4 },
+          "strokeWidth": 0.5,
+          "closed": true,
+          "path": [
+            [14, "-i * height / 4 - 8"],
+            ["width - 14", "-i * height / 4 - 8"],
+            ["width - 14", "-(i + 1) * height / 4 + 8"],
+            [14, "-(i + 1) * height / 4 + 8"]
+          ]
+        },
+        {
+          "repeat": { "count": 4 },
+          "path": [["width * 0.35", "-(i + 0.5) * height / 4"], ["width * 0.65", "-(i + 0.5) * height / 4"]]
+        }
+      ],
+      "side": [
+        { "closed": true, "path": [[0, 0], ["depth", 0], ["depth", "-height"], [0, "-height"]] },
+        { "strokeWidth": 0.5, "path": [["depth - 20", 0], ["depth - 20", "-height"]] }
+      ],
+      "solids": [
+        { "path": [[0, 0], ["width", 0], ["width", "depth"], [0, "depth"]], "bottom": 0, "top": "height" }
+      ]
+    },
+    {
+      "kind": "office.cabinet",
+      "height": "height",
+      "mount": { "on": "floor" },
+      "category": "office",
+      "label": "Office cabinet",
+      "description": "A tall cupboard with doors, against the wall.",
+      "keywords": "cupboard storage binders",
+      "params": [
+        { "key": "width", "label": "Width", "type": "number", "default": 900, "unit": "length" },
+        { "key": "depth", "label": "Depth", "type": "number", "default": 450, "unit": "length" },
+        { "key": "height", "label": "Height", "type": "number", "default": 1850, "unit": "length" },
+        { "key": "doors", "label": "Doors", "type": "number", "default": 2 }
+      ],
+      "box": { "width": "width", "height": "depth" },
+      "draw": [
+        { "closed": true, "path": [[0, 0], ["width", 0], ["width", "depth"], [0, "depth"]] },
+        { "strokeWidth": 0.5, "path": [[0, "depth - 20"], ["width", "depth - 20"]] },
+        { "dash": [6, 4], "strokeWidth": 0.5, "path": [[0, 0], ["width", "depth"]] }
+      ],
+      "front": [
+        { "closed": true, "path": [[0, 0], ["width", 0], ["width", "-height"], [0, "-height"]] },
+        { "strokeWidth": 0.5, "path": [[0, "-min(80, height * 0.1)"], ["width", "-min(80, height * 0.1)"]] },
+        {
+          "repeat": { "count": "max(1, min(8, round(doors)))" },
+          "strokeWidth": 0.5,
+          "closed": true,
+          "path": [
+            ["i * width / max(1, min(8, round(doors))) + 4", "-min(80, height * 0.1) - 4"],
+            ["(i + 1) * width / max(1, min(8, round(doors))) - 4", "-min(80, height * 0.1) - 4"],
+            ["(i + 1) * width / max(1, min(8, round(doors))) - 4", "-height + 4"],
+            ["i * width / max(1, min(8, round(doors))) + 4", "-height + 4"]
+          ]
+        },
+        {
+          "repeat": { "count": "max(1, min(8, round(doors)))" },
+          "path": [
+            ["(i + 0.5) * width / max(1, min(8, round(doors)))", "-height * 0.55"],
+            ["(i + 0.5) * width / max(1, min(8, round(doors)))", "-height * 0.42"]
+          ]
+        }
+      ],
+      "side": [
+        { "closed": true, "path": [[0, 0], ["depth", 0], ["depth", "-height"], [0, "-height"]] },
+        { "strokeWidth": 0.5, "path": [["depth - 20", 0], ["depth - 20", "-height"]] }
+      ],
+      "solids": [
+        { "path": [[0, 0], ["width", 0], ["width", "depth"], [0, "depth"]], "bottom": 0, "top": "height" }
+      ]
+    },
+    {
+      "kind": "office.lockers",
+      "height": "height",
+      "mount": { "on": "floor" },
+      "category": "office",
+      "label": "Lockers",
+      "description": "A row of tall lockers, against the wall.",
+      "keywords": "locker changing room staff",
+      "params": [
+        { "key": "bays", "label": "Lockers", "type": "number", "default": 4 },
+        { "key": "bayWidth", "label": "Locker width", "type": "number", "default": 350, "unit": "length" },
+        { "key": "depth", "label": "Depth", "type": "number", "default": 480, "unit": "length" },
+        { "key": "height", "label": "Height", "type": "number", "default": 1850, "unit": "length" }
+      ],
+      "draw": [
+        {
+          "closed": true,
+          "path": [
+            [0, 0],
+            ["max(1, min(12, round(bays))) * bayWidth", 0],
+            ["max(1, min(12, round(bays))) * bayWidth", "depth"],
+            [0, "depth"]
+          ]
+        },
+        { "strokeWidth": 0.5, "path": [[0, "depth - 18"], ["max(1, min(12, round(bays))) * bayWidth", "depth - 18"]] },
+        {
+          "repeat": { "count": "max(0, min(12, round(bays)) - 1)" },
+          "strokeWidth": 0.5,
+          "path": [["(i + 1) * bayWidth", 0], ["(i + 1) * bayWidth", "depth"]]
+        }
+      ],
+      "front": [
+        {
+          "closed": true,
+          "path": [
+            [0, 0],
+            ["max(1, min(12, round(bays))) * bayWidth", 0],
+            ["max(1, min(12, round(bays))) * bayWidth", "-height"],
+            [0, "-height"]
+          ]
+        },
+        {
+          "strokeWidth": 0.5,
+          "path": [[0, "-min(80, height * 0.1)"], ["max(1, min(12, round(bays))) * bayWidth", "-min(80, height * 0.1)"]]
+        },
+        {
+          "repeat": { "count": "max(1, min(8, round(max(1, min(12, round(bays))))))" },
+          "strokeWidth": 0.5,
+          "closed": true,
+          "path": [
+            [
+              "i * (max(1, min(12, round(bays))) * bayWidth) / max(1, min(8, round(max(1, min(12, round(bays)))))) + 4",
+              "-min(80, height * 0.1) - 4"
+            ],
+            [
+              "(i + 1) * (max(1, min(12, round(bays))) * bayWidth) / max(1, min(8, round(max(1, min(12, round(bays)))))) - 4",
+              "-min(80, height * 0.1) - 4"
+            ],
+            [
+              "(i + 1) * (max(1, min(12, round(bays))) * bayWidth) / max(1, min(8, round(max(1, min(12, round(bays)))))) - 4",
+              "-height + 4"
+            ],
+            [
+              "i * (max(1, min(12, round(bays))) * bayWidth) / max(1, min(8, round(max(1, min(12, round(bays)))))) + 4",
+              "-height + 4"
+            ]
+          ]
+        },
+        {
+          "repeat": { "count": "max(1, min(8, round(max(1, min(12, round(bays))))))" },
+          "path": [
+            [
+              "(i + 0.5) * (max(1, min(12, round(bays))) * bayWidth) / max(1, min(8, round(max(1, min(12, round(bays))))))",
+              "-height * 0.55"
+            ],
+            [
+              "(i + 0.5) * (max(1, min(12, round(bays))) * bayWidth) / max(1, min(8, round(max(1, min(12, round(bays))))))",
+              "-height * 0.42"
+            ]
+          ]
+        }
+      ],
+      "side": [
+        { "closed": true, "path": [[0, 0], ["depth", 0], ["depth", "-height"], [0, "-height"]] },
+        { "strokeWidth": 0.5, "path": [["depth - 18", 0], ["depth - 18", "-height"]] }
+      ],
+      "solids": [
+        {
+          "path": [
+            [0, 0],
+            ["max(1, min(12, round(bays))) * bayWidth", 0],
+            ["max(1, min(12, round(bays))) * bayWidth", "depth"],
+            [0, "depth"]
+          ],
+          "bottom": 0,
+          "top": "height"
+        }
+      ]
+    },
+    {
+      "kind": "office.printer",
+      "height": "height",
+      "mount": { "on": "floor" },
+      "category": "office",
+      "label": "Copier",
+      "description": "A printer and copier standing on the floor.",
+      "keywords": "printer photocopier multifunction",
+      "params": [
+        { "key": "width", "label": "Width", "type": "number", "default": 650, "unit": "length" },
+        { "key": "depth", "label": "Depth", "type": "number", "default": 680, "unit": "length" },
+        { "key": "height", "label": "Height", "type": "number", "default": 1120, "unit": "length" }
+      ],
+      "box": { "width": "width", "height": "depth" },
+      "draw": [
+        { "closed": true, "radius": 20, "path": [[0, 0], ["width", 0], ["width", "depth"], [0, "depth"]] },
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [
+            ["width * 0.1", "depth * 0.12"],
+            ["width * 0.72", "depth * 0.12"],
+            ["width * 0.72", "depth * 0.78"],
+            ["width * 0.1", "depth * 0.78"]
+          ]
+        },
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [
+            ["width * 0.76", "depth * 0.2"],
+            ["width * 0.92", "depth * 0.2"],
+            ["width * 0.92", "depth * 0.55"],
+            ["width * 0.76", "depth * 0.55"]
+          ]
+        },
+        { "strokeWidth": 0.5, "path": [["width * 0.1", "depth * 0.88"], ["width * 0.9", "depth * 0.88"]] }
+      ],
+      "front": [
+        { "closed": true, "path": [[0, 0], ["width", 0], ["width", "-height * 0.72"], [0, "-height * 0.72"]] },
+        {
+          "closed": true,
+          "path": [
+            ["width * 0.05", "-height * 0.72"],
+            ["width * 0.95", "-height * 0.72"],
+            ["width * 0.95", "-height"],
+            ["width * 0.05", "-height"]
+          ]
+        },
+        { "strokeWidth": 0.5, "path": [[0, "-height * 0.24"], ["width", "-height * 0.24"]] },
+        { "strokeWidth": 0.5, "path": [[0, "-height * 0.48"], ["width", "-height * 0.48"]] }
+      ],
+      "side": [
+        { "closed": true, "path": [[0, 0], ["depth", 0], ["depth", "-height * 0.72"], [0, "-height * 0.72"]] },
+        {
+          "closed": true,
+          "path": [
+            ["depth * 0.05", "-height * 0.72"],
+            ["depth * 0.95", "-height * 0.72"],
+            ["depth * 0.95", "-height"],
+            ["depth * 0.05", "-height"]
+          ]
+        }
+      ],
+      "solids": [
+        { "path": [[0, 0], ["width", 0], ["width", "depth"], [0, "depth"]], "bottom": 0, "top": "height * 0.72" },
+        {
+          "path": [
+            ["width * 0.05", "depth * 0.05"],
+            ["width * 0.95", "depth * 0.05"],
+            ["width * 0.95", "depth * 0.95"],
+            ["width * 0.05", "depth * 0.95"]
+          ],
+          "bottom": "height * 0.72",
+          "top": "height"
+        }
+      ]
+    },
+    {
+      "kind": "office.watercooler",
+      "height": "1320",
+      "mount": { "on": "floor" },
+      "category": "office",
+      "label": "Water cooler",
+      "description": "A cooler standing on the floor, its bottle on top.",
+      "keywords": "water dispenser fountain bottle",
+      "params": [
+        { "key": "width", "label": "Width", "type": "number", "default": 340, "unit": "length" },
+        { "key": "depth", "label": "Depth", "type": "number", "default": 360, "unit": "length" }
+      ],
+      "box": { "width": "width", "height": "depth" },
+      "draw": [
+        { "closed": true, "radius": 20, "path": [[0, 0], ["width", 0], ["width", "depth"], [0, "depth"]] },
+        {
+          "strokeWidth": 0.5,
+          "ellipse": {
+            "cx": "width / 2",
+            "cy": "depth * 0.48",
+            "rx": "min(width, depth) * 0.36",
+            "ry": "min(width, depth) * 0.36"
+          }
+        },
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [
+            ["width * 0.2", "depth * 0.82"],
+            ["width * 0.8", "depth * 0.82"],
+            ["width * 0.8", "depth"],
+            ["width * 0.2", "depth"]
+          ]
+        }
+      ],
+      "front": [
+        { "closed": true, "path": [[0, 0], ["width", 0], ["width", -960], [0, -960]] },
+        {
+          "closed": true,
+          "path": [
+            ["width / 2 - min(width, depth) * 0.36", -960],
+            ["width / 2 + min(width, depth) * 0.36", -960],
+            ["width / 2 + min(width, depth) * 0.36", -1320],
+            ["width / 2 - min(width, depth) * 0.36", -1320]
+          ]
+        },
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [["width * 0.2", -640], ["width * 0.8", -640], ["width * 0.8", -840], ["width * 0.2", -840]]
+        }
+      ],
+      "side": [
+        { "closed": true, "path": [[0, 0], ["depth", 0], ["depth", -960], [0, -960]] },
+        {
+          "closed": true,
+          "path": [
+            ["depth * 0.48 - min(width, depth) * 0.36", -960],
+            ["depth * 0.48 + min(width, depth) * 0.36", -960],
+            ["depth * 0.48 + min(width, depth) * 0.36", -1320],
+            ["depth * 0.48 - min(width, depth) * 0.36", -1320]
+          ]
+        }
+      ],
+      "solids": [
+        { "path": [[0, 0], ["width", 0], ["width", "depth"], [0, "depth"]], "bottom": 0, "top": 960 },
+        {
+          "finish": "glass",
+          "ellipse": {
+            "cx": "width / 2",
+            "cy": "depth * 0.48",
+            "rx": "min(width, depth) * 0.36",
+            "ry": "min(width, depth) * 0.36"
+          },
+          "bottom": 960,
+          "top": 1320
+        }
+      ]
+    },
+    {
+      "kind": "office.whiteboard",
+      "height": "height",
+      "mount": { "on": "wall", "height": 950, "measured": "bottom" },
+      "category": "office",
+      "label": "Whiteboard",
+      "description": "A board on the wall, with a tray for its markers.",
+      "keywords": "board markers meeting classroom",
+      "params": [
+        { "key": "length", "label": "Length", "type": "number", "default": 1800, "unit": "length" },
+        { "key": "height", "label": "Height", "type": "number", "default": 1200, "unit": "length" }
+      ],
+      "draw": [
+        { "closed": true, "path": [[0, 0], ["length", 0], ["length", 35], [0, 35]] },
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [["length * 0.1", 35], ["length * 0.9", 35], ["length * 0.9", 80], ["length * 0.1", 80]]
+        }
+      ],
+      "front": [
+        { "closed": true, "path": [[0, 0], ["length", 0], ["length", "-height"], [0, "-height"]] },
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [[25, -25], ["length - 25", -25], ["length - 25", "-height + 25"], [25, "-height + 25"]]
+        },
+        {
+          "closed": true,
+          "path": [["length * 0.1", 0], ["length * 0.9", 0], ["length * 0.9", -22], ["length * 0.1", -22]]
+        }
+      ],
+      "side": [
+        { "closed": true, "path": [[0, 0], [35, 0], [35, "-height"], [0, "-height"]] },
+        { "closed": true, "strokeWidth": 0.5, "path": [[35, 0], [80, 0], [80, -22], [35, -22]] }
+      ],
+      "solids": [
+        { "path": [[0, 0], ["length", 0], ["length", 35], [0, 35]], "bottom": 0, "top": "height" },
+        {
+          "path": [["length * 0.1", 35], ["length * 0.9", 35], ["length * 0.9", 80], ["length * 0.1", 80]],
+          "bottom": 0,
+          "top": 22
+        }
+      ],
+      "size": { "x": "length" }
+    },
+    {
+      "kind": "office.screen",
+      "height": "height",
+      "mount": { "on": "wall", "height": 1100, "measured": "bottom" },
+      "category": "office",
+      "label": "Projection screen",
+      "description": "A screen that comes down from a case on the wall.",
+      "keywords": "projector screen meeting cinema",
+      "params": [
+        { "key": "length", "label": "Length", "type": "number", "default": 2200, "unit": "length" },
+        { "key": "height", "label": "Height", "type": "number", "default": 1350, "unit": "length" }
+      ],
+      "draw": [
+        { "closed": true, "path": [[0, 0], ["length", 0], ["length", 90], [0, 90]] },
+        { "dash": [6, 4], "strokeWidth": 0.5, "path": [[40, 45], ["length - 40", 45]] }
+      ],
+      "front": [
+        {
+          "closed": true,
+          "path": [[0, "-height + 80"], ["length", "-height + 80"], ["length", "-height"], [0, "-height"]]
+        },
+        {
+          "closed": true,
+          "strokeWidth": 0.5,
+          "path": [[40, 0], ["length - 40", 0], ["length - 40", "-height + 80"], [40, "-height + 80"]]
+        }
+      ],
+      "side": [
+        { "closed": true, "path": [[0, "-height + 80"], [90, "-height + 80"], [90, "-height"], [0, "-height"]] },
+        { "closed": true, "strokeWidth": 0.5, "path": [[40, 0], [52, 0], [52, "-height + 80"], [40, "-height + 80"]] }
+      ],
+      "solids": [
+        { "path": [[0, 0], ["length", 0], ["length", 90], [0, 90]], "bottom": "height - 80", "top": "height" },
+        { "path": [[40, 40], ["length - 40", 40], ["length - 40", 52], [40, 52]], "bottom": 0, "top": "height - 80" }
+      ],
+      "size": { "x": "length" }
+    }
+  ]
+}
