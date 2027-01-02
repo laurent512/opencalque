@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### New
+- OpenCalque speaks Thai: the interface, the objects and the bundled libraries. It follows a system set to Thai, or is chosen in Preferences › General. Thai text is in the PDFs too, each tone mark clear of the vowel under it.
+
 ## 2.32.0 — 2027-01-01
 
 ### New

@@ -16,6 +16,8 @@ export interface TrueTypeFont {
   capHeight: number
   /** The box every glyph fits in: left, bottom, right, top, in font units. */
   bbox: [number, number, number, number]
+  /** The box of one glyph: left, bottom, right, top, in font units; null when it draws nothing. */
+  box(glyph: number): [number, number, number, number] | null
   /** The glyph that draws a character, given as a code point; 0, the "missing" glyph, when there is none or the font maps no characters. */
   glyph(codePoint: number): number
   /** How far a glyph moves the pen on, in font units. */
@@ -70,6 +72,13 @@ export function readTrueType(bytes: Uint8Array): TrueTypeFont {
   const outline = (glyph: number) => {
     const at = (i: number) => (longLoca ? data.getUint32(loca + 4 * i) : data.getUint16(loca + 2 * i) * 2)
     return glyph < glyphCount ? bytes.subarray(glyf + at(glyph), glyf + at(glyph + 1)) : new Uint8Array(0)
+  }
+
+  const box = (glyph: number): [number, number, number, number] | null => {
+    const own = outline(glyph)
+    if (own.length < 10) return null
+    const view = new DataView(own.buffer, own.byteOffset)
+    return [view.getInt16(2), view.getInt16(4), view.getInt16(6), view.getInt16(8)]
   }
 
   // A font cut down for a PDF maps no characters: the PDF says which glyph to draw.
@@ -154,7 +163,7 @@ export function readTrueType(bytes: Uint8Array): TrueTypeFont {
     return writeFont(out)
   }
 
-  return { name, unitsPerEm, glyphCount, ascent, descent, capHeight, bbox, glyph, advance, subset }
+  return { name, unitsPerEm, glyphCount, ascent, descent, capHeight, bbox, glyph, advance, box, subset }
 }
 
 /** Which glyph draws a code point, read from the font's Unicode character map (format 12, or else format 4). */
