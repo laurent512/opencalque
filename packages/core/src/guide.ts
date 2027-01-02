@@ -19,6 +19,12 @@ function paramSaid(p: ParamDef): string {
   return `${p.options ? `one of ${p.options.join(' | ')}` : p.type}${p.unit === 'length' ? ' in mm' : p.unit === 'angle' ? ' in degrees' : ''} (default ${p.default})${p.said ? `: ${p.said}` : ''}`
 }
 
+/** The same in few characters, for the list of every kind: a default with its unit says its type. A text and a list are said in full. */
+function paramShort(p: ParamDef): string {
+  if (p.type === 'list' || (p.type === 'string' && !p.options)) return paramSaid(p)
+  return `${p.default}${p.unit === 'length' ? ' mm' : p.unit === 'angle' ? '°' : ''}${p.options ? `, of ${p.options.join(' | ')}` : ''}${p.said ? `: ${p.said}` : ''}`
+}
+
 /** The ports a kind has with its defaults, as the guide lists them; none when it has none. */
 function portsOfKind(kind: ParametricKind) {
   if (!kind.ports) return undefined
@@ -56,7 +62,7 @@ export function drawingGuide(registry: Registry, { pictures = true, schema = tru
   const kinds = [...registry.parametric.values()].map((k) => ({
     kind: k.kind,
     what: k.description ? `${k.label}. ${k.description}` : k.label,
-    props: Object.fromEntries(k.params.map((p) => [p.key, paramSaid(p)])),
+    props: Object.fromEntries(k.params.map((p) => [p.key, paramShort(p)])),
     // Ready configurations of it, each the props it is placed with: a sink is a base unit with these.
     models: k.models ? Object.fromEntries(k.models.map((model) => [model.label, model.props])) : undefined,
     // Only what is not the usual, so that sixty kinds stay well within what a client takes from a tool.
@@ -89,7 +95,7 @@ A material (the document's "materials", managed with add_material, update_materi
 
 A "table" node shows quantities measured on a page, kept up to date: put it at "x", "y" with a "schedule" ("objects", "floors", "rooms", "walls", "materials" or "openings") and a "title". It counts the page it is on unless "source" names another page.
 
-A "parametric" node is an object drawn from parameters. These kinds are available:
+A "parametric" node is an object drawn from parameters. These kinds are available, each of its "props" described by its default: "900 mm" is the number 900, in millimetres; "90°" the number 90, in degrees; "2" a number; "false" a boolean; "Left, of Left | Right" one of the values listed. Give numbers as numbers, without the unit:
 
 ${JSON.stringify(kinds)}
 

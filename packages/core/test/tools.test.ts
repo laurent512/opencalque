@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyEdit, DRAWING_TOOLS, drawingGuide, nodeTypes, nodeTypeSchema, runDrawingTool, svgBox, toSVG, type Document, type DrawingHost } from '../src'
+import { standardRegistry } from '../../warehouse/src'
 import { houseDoc, registry, wall } from './support/house'
 
 /** The four walls of a room 4 m by 3 m, measured on their lines. */
@@ -155,6 +156,18 @@ describe('what agents are told of the format', () => {
     expect(short.length).toBeLessThan(drawingGuide(registry).length / 4)
     expect(nodeTypeSchema('wall')).toMatchObject({ properties: { thickness: {} } })
     expect(nodeTypeSchema('sofa')).toBeUndefined()
+  })
+
+  it('says each parameter by its default, with its unit and its options, and still what its name does not', () => {
+    const guide = drawingGuide(standardRegistry(), { schema: false })
+    const kinds = JSON.parse(/"900 mm" is the number 900[^\n]*\n\n(\[.*\])\n/.exec(guide)![1]) as { kind: string; props: Record<string, string> }[]
+    const props = (kind: string) => kinds.find((one) => one.kind === kind)!.props
+    expect(props('arch.door')).toMatchObject({ width: '900 mm', hinge: 'Left, of Left | Right', angle: '90°', leaves: '2', flip: 'false' })
+    expect(props('arch.compass').letter).toBe('string (default N)')
+    expect(props('arch.stair').steps).toBe('12: treads, so 12 for 13 steps')
+    // Every number, choice and boolean there is, said this way.
+    const long = kinds.flatMap((one) => Object.entries(one.props).filter(([, said]) => /^(number|boolean|one of)/.test(said)).map(([key]) => `${one.kind} ${key}`))
+    expect(long).toEqual([])
   })
 
   it('does not offer pictures to who cannot be shown them', () => {

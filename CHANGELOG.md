@@ -4,6 +4,11 @@ What changed in each version of OpenCalque. The app shows this list under About,
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Improved
+- The guide that AI clients read (the Assistant, the MCP server, `opencalque guide`) is an eighth shorter: each parameter of an object is said by its default with its unit, which leaves room for more objects (#84).
+
 ## 2.32.0 — 2027-01-01
 
 ### New
