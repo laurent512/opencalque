@@ -2,6 +2,7 @@ import { checkDrawing, problemsMadeBy, type DrawingProblem } from './check'
 import { childrenOf, componentsOf, layersOf, leavesOf, levelFloors, levelsOn, pagesOf, rootOf, withoutAssets } from './document'
 import { opsJsonSchema } from './jsonschema'
 import { controlsOn } from './networks/electrical'
+import { panelOf } from './networks/circuits'
 import { parseOps, type Op } from './ops'
 import { quantities, type Quantities } from './quantities'
 import type { Registry } from './registry'
@@ -146,8 +147,14 @@ export const DRAWING_TOOLS: ToolSpec[] = [
     schema: schema({ page: pageInput }),
   },
   {
+    name: 'read_circuits',
+    description:
+      'Says what the consumer unit of the drawing holds, from its "networks": each circuit (C1, C2… in order) with its use, breaker, cable, RCD, the objects on it, its light points, sockets (each socket of a double one) and appliances, the points it may have, its power (its own, else estimated) and what NF C 15-100 (2024) finds wrong with it ("problems": points over the most, a breaker too large for the cable, a dedicated circuit with more than one appliance, an appliance that needs a circuit of its own on a general one, a light on a socket circuit, a socket on a lighting one, too much heating power, no RCD, an RCD of the wrong type); each RCD with its circuits (at most 8); the objects that go on a circuit and are on none, under "unassigned"; the total power. An aid for drawing the panel, not a certification of the installation.',
+    schema: schema({}),
+  },
+  {
     name: 'make_trade_sheet',
-    description: `Makes the sheet to hand a craftsman (an electrician, a heating engineer…): a new page named after the trade, holding a sheet with its title block, the plan of each level as a plan view showing the building and the trade's objects (and those it needs, as the kitchen units for the electrician; others faded or hidden through the view's Layers modifier), the legend of its objects with their symbols, their quantities room by room, what controls what for electricity, the mounting heights of what is fixed on walls, and a line saying the plan is indicative. Its views and tables are worked out from the plan each time they are drawn, so the sheet follows the plan. First puts the trade's objects on the trade's layer, and moves off the layers the plan shows the objects it should not show (the sofa on the layer of the walls), unless "tidy" is false: say so to the person. Returns the ids made, the scale, what was moved to which layer, and the layers still shared. Look at the page after with view_drawing, and write the remarks the craftsman needs (update the text of the remarks) when the mounting heights are not enough. Trades: ${TRADES.map((t) => `${t.id} (${t.name})`).join(', ')}.`,
+    description: `Makes the sheet to hand a craftsman (an electrician, a heating engineer…): a new page named after the trade, holding a sheet with its title block, the plan of each level as a plan view showing the building and the trade's objects (and those it needs, as the kitchen units for the electrician; others faded or hidden through the view's Layers modifier), the legend of its objects with their symbols, their quantities room by room, what controls what and, once the drawing has circuits, the table of circuits with its power balance and the single-line diagram for electricity, the mounting heights of what is fixed on walls, and a line saying the plan is indicative. Its views and tables are worked out from the plan each time they are drawn, so the sheet follows the plan. First puts the trade's objects on the trade's layer, and moves off the layers the plan shows the objects it should not show (the sofa on the layer of the walls), unless "tidy" is false: say so to the person. Returns the ids made, the scale, what was moved to which layer, and the layers still shared. Look at the page after with view_drawing, and write the remarks the craftsman needs (update the text of the remarks) when the mounting heights are not enough. Trades: ${TRADES.map((t) => `${t.id} (${t.name})`).join(', ')}.`,
     schema: schema(
       {
         trade: { type: 'string', description: 'The trade, by its id.' },
@@ -160,7 +167,7 @@ export const DRAWING_TOOLS: ToolSpec[] = [
         tidy: { type: 'boolean', description: 'false leaves every object on its layer. Leave it out to put them on their trades\' layers.' },
         words: {
           type: 'object',
-          description: "The sheet's words in the person's language: page, sheet, legend, byRoom, controls, rooms, floors, walls, openings, remarks, mention (the line at its foot), labels (the tables' words, as a table's labels: name, count, symbol, total, outside…), language (a code such as \"fr\", for the objects' names), layers (the names of layers made, by trade id). Leave out what you have no word for.",
+          description: "The sheet's words in the person's language: page, sheet, legend, byRoom, controls, circuits, diagram, rooms, floors, walls, openings, remarks, mention (the line at its foot), labels (the tables' words, as a table's labels: name, count, symbol, total, outside…), language (a code such as \"fr\", for the objects' names), layers (the names of layers made, by trade id). Leave out what you have no word for.",
         },
       },
       ['trade'],
@@ -306,6 +313,9 @@ export async function runDrawingTool(name: string, given: unknown, host: Drawing
       const root = rootAsked()
       return root ? { content: JSON.stringify({ page: root, ...controlsOn(doc, registry, root) }) } : noPage()
     }
+
+    case 'read_circuits':
+      return { content: JSON.stringify(panelOf(doc, registry)) }
 
     case 'make_trade_sheet': {
       const trade = typeof input.trade === 'string' ? tradeNamed(input.trade) : undefined

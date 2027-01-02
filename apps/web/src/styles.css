@@ -5446,7 +5446,8 @@ button.feedback-thumb:focus-visible {
 
 /* The fields of another mode of the tool, unseen and out of reach, keeping their place: the bar keeps
    the width of the widest mode and the choice of modes stays where it is (#131, the owner's choice). */
-.quick-group.reserved {
+.quick-group.reserved,
+.quick-choice.reserved {
   visibility: hidden;
 }
 
@@ -5477,6 +5478,23 @@ button.feedback-thumb:focus-visible {
   border: 1px solid transparent;
   border-radius: 6px;
   background: var(--hover);
+}
+
+/* A choice named in the bar (which way a stair turns, goes): its name, then its options, with no box
+   of its own to light as a field where one types does (the owner's choice: nothing lit in it). */
+.quick-choice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 6px;
+}
+
+.quick-choice > span {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 /* A field's name stays on one line: a narrow row wraps the field whole rather than breaking it. */
@@ -6686,6 +6704,30 @@ svg.lucide.icon-bold {
   box-shadow: 0 0 0 1px var(--accent);
 }
 
+/* A sheet dragged to another place in the PDF, and the side of the one under it where it goes. */
+.export-sheet.dragged {
+  opacity: 0.45;
+}
+
+.export-sheet.drop-before::before,
+.export-sheet.drop-after::after {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  content: '';
+}
+
+.export-sheet.drop-before::before {
+  left: -8px;
+}
+
+.export-sheet.drop-after::after {
+  right: -8px;
+}
+
 .export-sheet input[type='checkbox'] {
   position: absolute;
   top: 14px;
@@ -6914,6 +6956,18 @@ svg.lucide.icon-bold {
 
 .yes-no > button:hover {
   color: var(--text);
+}
+
+/* The ways a door can open, each a picture of it, no higher than the words beside them. */
+.door-ways .yes-no > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.door-ways svg {
+  width: 24px;
+  height: 18px;
 }
 
 .yes-no > button.active {
@@ -12199,4 +12253,90 @@ button.turn-status:hover {
 .turn-status .timeline-chevron {
   margin-left: 0;
   opacity: 1;
+}
+
+/* The layers a DXF is written with, each with its colour. */
+.export-layers .pref-row {
+  gap: 8px;
+}
+
+.export-layer-swatch {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 3px;
+}
+
+/* The consumer unit (`CircuitsPanel`): its RCDs, each over its circuits, a circuit's settings under it when open. */
+.circuit-group {
+  margin-bottom: 4px;
+}
+
+.circuits-place {
+  margin: 10px 16px 2px var(--inset);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.circuit-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 26px;
+  padding: 3px 10px 3px var(--inset);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.circuit-row:hover,
+.circuit-row.open {
+  background: var(--hover);
+}
+
+.circuit-row .circuit-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.circuit-row .faint,
+.circuit-rcd .faint {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.circuit-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.circuit-warn {
+  flex: none;
+  color: #d97706;
+}
+
+.circuit-loose .problem-go svg {
+  color: #d97706;
+}
+
+.circuit-settings {
+  padding: 4px 0 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--hover);
+}
+
+.circuit-said {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
 }

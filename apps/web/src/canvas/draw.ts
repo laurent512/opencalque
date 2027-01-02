@@ -201,6 +201,11 @@ export interface Overlay {
   /** What the connect tool marks as left unconnected: the boxes of the lights that nothing controls. */
   loose?: Bounds[]
   /**
+   * While the Circuits panel is open: each socket, light and appliance in the colour of its circuit,
+   * or, dashed in amber, one on no circuit (`circuitMarks`).
+   */
+  circuits?: { box: Bounds; color: string | null }[]
+  /**
    * Pictures and views dragged over a mosaic or out of one (`useMosaicDrop`): the cells of the mosaic
    * as it would be laid out, theirs lit, and the boxes of those taken out of their cells, where the
    * drag has them. Nothing of the mosaic moves until they are let go.
@@ -1843,6 +1848,21 @@ export function drawScene(
     ctx.lineWidth = 1.5
     ctx.setLineDash([6, 4])
     for (const box of overlay.mosaicDrop.ghosts) ctx.strokeRect(...rect({ x: box.minX, y: box.minY, width: box.maxX - box.minX, height: box.maxY - box.minY }))
+    ctx.setLineDash([])
+  }
+  if (overlay.circuits) {
+    ctx.lineWidth = 2
+    for (const { box, color } of overlay.circuits) {
+      const [p, q] = [toScreen({ x: box.minX, y: box.minY }), toScreen({ x: box.maxX, y: box.maxY })]
+      const [x, y, w, h] = [p.x - 4, p.y - 4, q.x - p.x + 8, q.y - p.y + 8]
+      ctx.setLineDash(color ? [] : [4, 3])
+      ctx.strokeStyle = color ?? LOOSE
+      if (color) {
+        ctx.fillStyle = `${color}26`
+        ctx.fillRect(x, y, w, h)
+      }
+      ctx.strokeRect(x, y, w, h)
+    }
     ctx.setLineDash([])
   }
   if (overlay.loose) {

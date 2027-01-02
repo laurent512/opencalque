@@ -14,7 +14,9 @@ import {
   type Material,
   NodeSchema,
   PresetSchema,
+  NetworkSchema,
   type Preset,
+  type Network,
   type Asset,
   type ContainerNode,
   type Document,
@@ -67,6 +69,9 @@ export type Op =
   | { op: 'add_preset'; preset: Omit<Preset, 'id'> & { id?: string } }
   | { op: 'update_preset'; id: string; patch: Record<string, unknown> }
   | { op: 'remove_preset'; id: string }
+  | { op: 'add_network'; network: Omit<Network, 'id'> & { id?: string } }
+  | { op: 'update_network'; id: string; patch: Record<string, unknown> }
+  | { op: 'remove_network'; id: string }
   | { op: 'add_asset'; asset: Omit<Asset, 'id'> & { id?: string } }
   | { op: 'set_document'; name?: string; info?: Record<string, string | null>; settings?: { system?: 'metric' | 'imperial' | null; decimal?: '.' | ',' | null; titleBlock?: { layout?: 'corner' | 'strip'; labels?: Record<string, string> } | null; grid?: { spacing: number; divisions?: number } | null; site?: { latitude: number; longitude: number; timeZone?: string } | null } }
 
@@ -113,6 +118,11 @@ export const OpSchema = z.discriminatedUnion('op', [
     .describe("Saves settings for one of the editor's tools under a name, picked there before drawing: for 'wall', its thickness, material and layer; for a parametric kind ('arch.door', 'arch.window'), its props. Nothing drawn refers to them."),
   z.object({ op: z.literal('update_preset'), id: z.string(), patch }).describe('Changes saved settings. A null in the patch removes that property.'),
   z.object({ op: z.literal('remove_preset'), id: z.string() }).describe('Removes saved settings. Nothing drawn changes.'),
+  z
+    .object({ op: z.literal('add_network'), network: z.looseObject({ domain: z.string() }) })
+    .describe('Adds a network to the drawing: an electrical circuit of the consumer unit (domain "electrical", its use, rating and cable, under an RCD by "parent"), or an RCD (kind "rcd"). Objects go on it with "networks": ["<id>"]. Circuits are numbered C1, C2… in the order they are added.'),
+  z.object({ op: z.literal('update_network'), id: z.string(), patch }).describe('Changes a network. A null in the patch removes that property.'),
+  z.object({ op: z.literal('remove_network'), id: z.string() }).describe('Removes a network. The circuits under an RCD removed are under none after; objects that named it are on no circuit (take it out of their "networks" too).'),
   z.object({ op: z.literal('update_color'), id: z.string(), patch }).describe('Changes a shared colour; everything that refers to it changes with it.'),
   z.object({ op: z.literal('remove_color'), id: z.string() }).describe('Removes a shared colour. What referred to it keeps the colour it had, as a plain colour.'),
   z
@@ -139,6 +149,15 @@ export const OpSchema = z.discriminatedUnion('op', [
 ])
 
 export class OpError extends Error {}
+
+/** Refuses a network that hangs from itself or from one the drawing does not have. */
+function checkNetworkParent(d: Document, network: Network): void {
+  if (network.parent === undefined) return
+  if (network.parent === network.id) throw new OpError(`Network "${network.id}" cannot be its own parent`)
+  const parent = d.networks?.[network.parent]
+  if (!parent) throw new OpError(`Network "${network.id}": unknown parent "${network.parent}"`)
+  if (parent.parent !== undefined) throw new OpError(`Network "${network.id}": its parent "${network.parent}" hangs from another; circuits hang from an RCD, which hangs from none`)
+}
 
 /** Saved settings without their reference to a layer or a material that is removed. */
 function withoutPresetRef(presets: Record<string, Preset>, key: 'layer' | 'material', id: string): Record<string, Preset> {
@@ -602,6 +621,34 @@ function applyOp(d: Document, op: Op, batch: Batch): void {
       d.presets = rest
       return
     }
+    case 'add_network': {
+      const id = op.network.id ?? newId('network')
+      if (d.networks?.[id]) throw new OpError(`Network "${id}" already exists`)
+      const network = parse(NetworkSchema, { ...op.network, id }, 'network')
+      checkNetworkParent(d, network)
+      d.networks = { ...d.networks, [id]: network }
+      return
+    }
+    case 'update_network': {
+      const network = d.networks?.[op.id]
+      if (!network) throw new OpError(`Unknown network "${op.id}"`)
+      const next = parse(NetworkSchema, merge(network, op.patch, ['id']), 'network')
+      checkNetworkParent(d, next)
+      d.networks = { ...d.networks, [op.id]: next }
+      return
+    }
+    case 'remove_network': {
+      if (!d.networks?.[op.id]) throw new OpError(`Unknown network "${op.id}"`)
+      const { [op.id]: _, ...rest } = d.networks
+      // What hung from it hangs from nothing after: the networks are few, the objects are not looked through.
+      for (const [id, network] of Object.entries(rest)) {
+        if (network.parent !== op.id) continue
+        const { parent: __, ...free } = network
+        rest[id] = free
+      }
+      d.networks = rest
+      return
+    }
     case 'add_asset': {
       const id = op.asset.id ?? newId('asset')
       if (d.assets?.[id]) throw new OpError(`Asset "${id}" already exists`)
@@ -714,6 +761,12 @@ export function unknownProperties(doc: Document, ops: Op[]): string[] {
         break
       case 'update_preset':
         if (doc.presets?.[op.id]) report(`saved settings "${op.id}"`, check(PresetSchema, patched(doc.presets[op.id], op.patch), Object.keys(op.patch)))
+        break
+      case 'add_network':
+        report(`new network "${op.network.name ?? op.network.domain}"`, check(NetworkSchema, { id: 'new', ...op.network }))
+        break
+      case 'update_network':
+        if (doc.networks?.[op.id]) report(`network "${op.id}"`, check(NetworkSchema, patched(doc.networks[op.id], op.patch), Object.keys(op.patch)))
         break
       case 'update_material':
         if (doc.materials?.[op.id]) report(`material "${op.id}"`, check(MaterialSchema, patched(doc.materials[op.id], op.patch), Object.keys(op.patch)))

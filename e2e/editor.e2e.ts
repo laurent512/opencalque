@@ -3016,6 +3016,36 @@ test('exports the keyboard shortcuts to a file and imports them back', async ({ 
   await expect(page.getByPlaceholder('Type a command…')).toBeVisible()
 })
 
+test('runs the command typed as soon as the palette opens, the last search cleared before it shows', async ({ page }) => {
+  await startWith(page)
+  await page.addInitScript(() => localStorage.setItem('opencalque.debug', '1'))
+  await openEditor(page)
+  await page.waitForFunction(() => (window as any).opencalque)
+  const field = page.getByPlaceholder('Type a command…')
+  await page.keyboard.press('Control+k')
+  await field.fill('Drawing settings')
+  await page.keyboard.press('Escape')
+  // Opened again, its field comes with no search. It used to come with the last one, cleared only
+  // after it was shown, which wiped what was typed in between: Enter then ran another command. Opened
+  // from a key, React clears it at once, mostly; opened from a script, later: what the field holds as
+  // it comes in is read there.
+  const shown = await page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const watch = new MutationObserver(() => {
+          const input = document.querySelector<HTMLInputElement>('.palette input')
+          if (input) watch.disconnect(), resolve(input.value)
+        })
+        watch.observe(document.body, { childList: true, subtree: true })
+        ;(window as any).opencalque.run('palette.open')
+      }),
+  )
+  expect(shown).toBe('')
+  await field.fill('drawing sett')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Drawing settings' })).toBeVisible()
+})
+
 test('exports a page as a PNG picture of the size chosen', async ({ page }) => {
   await startWith(page)
   // The bytes saved, kept whole, to read the picture's size from its header.

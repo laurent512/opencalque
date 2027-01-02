@@ -18,7 +18,10 @@ export const SCHEDULE_NAMES: Record<Schedule, string> = {
   walls: msg('Walls by material'),
   openings: msg('Doors and windows'),
   breakthroughs: msg('Openings'),
+  areas: msg('Areas added and taken away'),
   controls: msg('What controls what'),
+  circuits: msg('Circuits and power balance'),
+  diagram: msg('Single-line diagram'),
 }
 
 /** What each kind of table counts, said under its name in the object library. */
@@ -29,7 +32,10 @@ export const SCHEDULE_ABOUT: Record<Schedule, string> = {
   walls: msg('Length, faces and volume of the walls of each material and thickness'),
   openings: msg('Doors and windows by kind and size'),
   breakthroughs: msg('Each opening through a wall, a ceiling or a floor, and each slot, by number'),
+  areas: msg('The shapes and rooms you mark in Properties as added or taken away, with their total'),
   controls: msg('Each switch, with the lights and sockets it controls'),
+  circuits: msg('Each circuit of the consumer unit: breaker, cable, points, power, and what NF C 15-100 finds wrong'),
+  diagram: msg('The consumer unit drawn: its RCDs and the breakers of the circuits under each'),
 }
 
 /** The words of a table, as the core says them in English, to be translated. Kept apart so that each one is found by the translation test. */
@@ -55,7 +61,43 @@ const WORDS: Record<keyof typeof TABLE_WORDS, string> = {
   depth: msg('Depth ({unit})'),
   underside: msg('Underside ({unit})'),
   level: msg('Level'),
+  calculation: msg('Calculation'),
   controls: msg('Controls'),
+  circuit: msg('Circuit'),
+  use: msg('Use'),
+  rcd: msg('Protected by'),
+  rating: msg('Breaker (A)'),
+  cable: msg('Cable (mm²)'),
+  points: msg('Points'),
+  power: msg('Power (W)'),
+  remarks: msg('Remarks'),
+  'use:lighting': msg('Lighting'),
+  'use:sockets': msg('Sockets'),
+  'use:kitchen': msg('Kitchen sockets'),
+  'use:cooking': msg('Cooking'),
+  'use:oven': msg('Oven'),
+  'use:dishwasher': msg('Dishwasher'),
+  'use:washer': msg('Washing machine'),
+  'use:dryer': msg('Tumble dryer'),
+  'use:freezer': msg('Freezer'),
+  'use:waterheater': msg('Water heater'),
+  'use:heating': msg('Heating'),
+  'use:shutters': msg('Roller shutters'),
+  'use:ventilation': msg('Ventilation'),
+  'use:ev': msg('Car charging'),
+  'use:other': msg('Other'),
+  'problem:points': msg('More than {max} points'),
+  'problem:cable': msg('Breaker too large for {cable} mm²'),
+  'problem:dedicated': msg('One appliance only'),
+  'problem:appliance': msg('An appliance needs a circuit of its own'),
+  'problem:light': msg('A light on a socket circuit'),
+  'problem:socket': msg('A socket on a lighting circuit'),
+  'problem:power': msg('More than {max} W'),
+  'problem:noRcd': msg('Not under an RCD'),
+  'problem:rcdType': msg('Needs a type {type} RCD'),
+  'problem:circuits': msg('More than {max} circuits'),
+  'diagram:main': msg('Main switch'),
+  'diagram:rcd': msg('RCD {number}'),
   total: msg('Total'),
   none: '—',
   outside: msg('Outside rooms'),
@@ -66,13 +108,20 @@ const WORDS: Record<keyof typeof TABLE_WORDS, string> = {
  * unit goes: the table fills it in with the drawing's (`withUnit`), so they follow its settings.
  */
 export function tableLabels(schedule?: Schedule): Record<string, string> {
-  const translated = Object.fromEntries(Object.entries(WORDS).map(([field, word]) => [field, word === '—' ? word : t(word, { unit: '{unit}' })]))
-  return Object.fromEntries(Object.keys(WORDS).filter((field) => !field.includes('.')).map((field) => [field, (schedule ? translated[`${schedule}.${field}`] : undefined) ?? translated[field]]))
+  const translated = allTableLabels()
+  // The words of the circuits (their uses, problems, the parts of the diagram) only in a table of them.
+  const own = (field: string) => !field.includes(':') || schedule === 'circuits' || schedule === 'diagram'
+  return Object.fromEntries(Object.keys(WORDS).filter((field) => !field.includes('.') && own(field)).map((field) => [field, (schedule ? translated[`${schedule}.${field}`] : undefined) ?? translated[field]]))
 }
 
-/** Every word of a table in the language in use, those a schedule has of its own under "<schedule>.<field>": for tables of several kinds made at once (a trade's sheet). */
+/**
+ * Every word of a table in the language in use, those a schedule has of its own under
+ * "<schedule>.<field>": for tables of several kinds made at once (a trade's sheet). What a word
+ * fills in itself ({max}, {number}) stays to be filled in by the table.
+ */
 export function allTableLabels(): Record<string, string> {
-  return Object.fromEntries(Object.entries(WORDS).map(([field, word]) => [field, word === '—' ? word : t(word, { unit: '{unit}' })]))
+  const kept = { unit: '{unit}', max: '{max}', cable: '{cable}', type: '{type}', number: '{number}' }
+  return Object.fromEntries(Object.entries(WORDS).map(([field, word]) => [field, word === '—' ? word : t(word, kept)]))
 }
 
 /** A new table of one kind, to be placed: titled and worded as the user reads, its numbers written as the drawing writes them. */

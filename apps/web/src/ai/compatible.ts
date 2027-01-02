@@ -1,5 +1,5 @@
 import { t } from '../i18n'
-import { PICTURE_GONE, shorten, type Provider, type ToolCall, type TurnInput, type TurnStream, type Usage } from './types'
+import { PICTURE_GONE, pictureRef, refKey, shorten, type PictureLookup, type Provider, type ToolCall, type TurnInput, type TurnStream, type Usage } from './types'
 
 /** The tokens a service says an answer took, in the protocol's words, or undefined when it does not say. */
 function usageOf(value: unknown): Usage | undefined {
@@ -235,7 +235,11 @@ export function compatibleProvider(config: { apiKey: string; model: string; base
     unanswered: string[]
   }
   const imagePart = (picture: { mime: string; data: string }) => ({ type: 'image_url', image_url: { url: `data:${picture.mime};base64,${picture.data}` } })
-  /** A copy of the conversation small enough to store: no pictures and no old copies of the drawing. */
+  const DATA = /^data:([^;,]+);base64,/
+  /**
+   * A copy of the conversation small enough to store: no old copies of the drawing, and each
+   * picture named by its key (`restore` puts back those the app kept).
+   */
   const compact = (messages: Message[]): Message[] =>
     messages.map((full) => {
       // The model's reasoning is long, and no service needs it back in a later request.
@@ -244,14 +248,36 @@ export function compatibleProvider(config: { apiKey: string; model: string; base
       const { content } = message
       if (typeof content === 'string') return { ...message, content: shorten(content) }
       if (!Array.isArray(content)) return message
-      return { ...message, content: content.map((part) => (part.type === 'text' ? { ...part, text: shorten(part.text) } : { type: 'text', text: PICTURE_GONE })) }
+      return {
+        ...message,
+        content: content.map((part) => {
+          if (part.type === 'text') return { ...part, text: shorten(part.text) }
+          const url: string = typeof part.image_url?.url === 'string' ? part.image_url.url : ''
+          if (refKey(url)) return part
+          const data = DATA.exec(url)
+          return data ? { type: 'image_url', image_url: { url: pictureRef({ mime: data[1], data: url.slice(data[0].length) }) } } : { type: 'text', text: PICTURE_GONE }
+        }),
+      }
+    })
+  /** A stored conversation with its pictures back, or a note where one is no longer kept. */
+  const restore = (messages: Message[], pictures: PictureLookup | undefined): Message[] =>
+    messages.map((message) => {
+      if (!Array.isArray(message.content)) return message
+      const content = message.content.map((part) => {
+        const url: unknown = part?.image_url?.url
+        const key = typeof url === 'string' ? refKey(url) : null
+        if (key === null) return part
+        const picture = pictures?.(key)
+        return picture ? imagePart(picture) : { type: 'text', text: PICTURE_GONE }
+      })
+      return { ...message, content }
     })
 
   return {
     pictures: true,
-    createSession({ system, tools, history }) {
+    createSession({ system, tools, history, pictures }) {
       const earlier = history as History | undefined
-      let messages: Message[] = [{ role: 'system', content: system }, ...(earlier?.messages ?? [])]
+      let messages: Message[] = [{ role: 'system', content: system }, ...restore(earlier?.messages ?? [], pictures)]
       let unanswered: string[] = earlier?.unanswered ?? []
 
       return {
@@ -311,7 +337,18 @@ export function compatibleProvider(config: { apiKey: string; model: string; base
             ...(listed.length > 0 ? { tool_calls: listed.map((call) => ({ id: call.id, type: 'function', function: { name: call.name, arguments: call.arguments } })) } : {}),
           }
           const usage = reader.usage
-          if (reply.finish === 'length' && calls.length > 0) return { calls: [], stop: 'truncated', usage }
+          // Running out of output is a truncation whether a call was cut off or the model only
+          // thought: a reply whose content is empty and whose reasoning filled the budget has done
+          // nothing, and must not look like a finished turn.
+          if (reply.finish === 'length') {
+            // Without a call cut off, what was asked is kept, and the words of a reply cut off, so
+            // that the model still knows them at the next message; a step that only thought leaves no reply.
+            if (listed.length === 0) {
+              messages = reply.content.trim() !== '' ? [...next, message] : next
+              unanswered = []
+            }
+            return { calls: [], stop: 'truncated', usage, ...(reply.content.trim() === '' && reply.reasoning.trim() !== '' ? { truncatedByThinking: true } : {}) }
+          }
           if (reply.finish === 'content_filter') return { calls: [], stop: 'refused', usage }
 
           messages = [...next, message]

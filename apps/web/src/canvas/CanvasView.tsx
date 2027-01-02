@@ -33,6 +33,8 @@ import { finishOffset } from './gestures/offset'
 import { finishMove } from './gestures/move'
 import { finishTurn } from './gestures/turn'
 import { shownClearances, useClearances, type ScreenBox } from './clearances'
+import { circuitMarks } from './circuitMarks'
+import { useDock } from '../dock'
 import { flipArrows } from './flips'
 import { knobbedView, lockedAmong, pointedAt, throughMosaic, titleAt } from './picking'
 import { edgeGripsOf } from './gestures/edge'
@@ -214,6 +216,8 @@ export function CanvasView() {
   // On the page, in every view that shows it; inside a view, in that one, where it is drawn there.
   const shownInViews = useMemo(() => shownInElevations(doc, registry, chosen, openElevation ? [openElevation] : undefined), [doc, chosen, openElevation, extensionsVersion])
   const inViews = useMemo(() => shownInViews.map(({ box }) => box), [shownInViews])
+  // While the Circuits panel is open, each object in the colour of its circuit, or marked when on none.
+  const circuitsOpen = useDock((s) => s.open.includes('circuits'))
   // Where the view gone into shows the one object selected, with the sides of its box there that
   // can be dragged: a grip in the middle of each. On the page, a view is only moved and sized.
   const inViewGrips = useMemo(() => {
@@ -424,6 +428,7 @@ export function CanvasView() {
     const own = openView ? framedScene.filter((item) => item.id === openView) : []
     return own.length === 0 ? [framedScene, around] : [own, [...around, ...framedScene.filter((item) => item.id !== openView)]]
   }, [framedScene, around, openView])
+  const circuits = useMemo(() => (circuitsOpen ? circuitMarks(doc, drawnScene) : undefined), [circuitsOpen, doc, drawnScene])
 
   // While pictures or views are dragged over a mosaic or out of one: the cells they would take, and the boxes of those in a mosaic, where they are taken.
   const mosaicDrop = useMosaicDrop((s) => s.shown)
@@ -442,8 +447,8 @@ export function CanvasView() {
     // Its box is the editor's, outlined: the selection's box, grips and sizes would be a second one.
     const typing = editingId !== undefined
     const picked = typing ? [] : selection
-    span('paint canvas', () => drawScene(canvas.getContext('2d')!, { ...viewport, dpr }, view, drawnScene, picked, typing ? [] : drawnHandles, { ...overlay, inViews, inViewGrips: inViewGrips.flatMap(({ item, sides }) => sides.map((side) => ({ box: item.box, side }))), inViewSplits: inViewGrips.flatMap(({ item, splits }) => splits.map((y) => ({ box: item.box, y }))), viewLines, viewWords: { start: t('Left'), end: t('Right'), front: t('Front') }, labels: overlay.labels ?? (typing ? [] : selectionLabels), titles, frames, corner, grips: !typing && tool === 'select' && !roomsOnly(doc, selection) && !lockedAmong(doc, selection) && !laidOutAmong(doc, selection), boxless: roomsOnly(doc, selection), frame: !typing && frame ? { grips: frame.grips, up: frame.up } : null, box: overlay.box ?? (typing ? null : ownBox), edgeHover: edgeLines, edgeGrips: typing ? [] : edgeGrips, wallLinks, clearances: clearanceLines, flips, controls, mosaicDrop, viewKnob: typing ? null : knobbedView(doc, selection, handles, tool) }, showGrid, palette, drawnAround, grid))
-  }, [drawnScene, drawnAround, view, viewport, selection, handles, frame, ownBox, selectionLabels, titles, frames, corner, overlay, showGrid, grid, palette, pictures, tool, edgeLines, wallLinks, clearanceLines, flips, inViews, inViewGrips, viewLines, drawnHandles, editingId, edgeGrips, mosaicDrop, in3d])
+    span('paint canvas', () => drawScene(canvas.getContext('2d')!, { ...viewport, dpr }, view, drawnScene, picked, typing ? [] : drawnHandles, { ...overlay, inViews, circuits, inViewGrips: inViewGrips.flatMap(({ item, sides }) => sides.map((side) => ({ box: item.box, side }))), inViewSplits: inViewGrips.flatMap(({ item, splits }) => splits.map((y) => ({ box: item.box, y }))), viewLines, viewWords: { start: t('Left'), end: t('Right'), front: t('Front') }, labels: overlay.labels ?? (typing ? [] : selectionLabels), titles, frames, corner, grips: !typing && tool === 'select' && !roomsOnly(doc, selection) && !lockedAmong(doc, selection) && !laidOutAmong(doc, selection), boxless: roomsOnly(doc, selection), frame: !typing && frame ? { grips: frame.grips, up: frame.up } : null, box: overlay.box ?? (typing ? null : ownBox), edgeHover: edgeLines, edgeGrips: typing ? [] : edgeGrips, wallLinks, clearances: clearanceLines, flips, controls, mosaicDrop, viewKnob: typing ? null : knobbedView(doc, selection, handles, tool) }, showGrid, palette, drawnAround, grid))
+  }, [drawnScene, drawnAround, view, viewport, selection, handles, frame, ownBox, selectionLabels, titles, frames, corner, overlay, showGrid, grid, palette, pictures, tool, edgeLines, wallLinks, clearanceLines, flips, inViews, circuits, inViewGrips, viewLines, drawnHandles, editingId, edgeGrips, mosaicDrop, in3d])
 
   // Lets the quick bar finish the shape in progress with the sizes typed there.
   useEffect(() => {
@@ -690,7 +695,14 @@ export function CanvasView() {
   // it puts the drawing down and goes back to selecting, which is what usually follows, and in the
   // Select tool goes back to the last tool, as Enter does (`tool.repeat`).
   useEffect(() => {
+    // Shift pressed or let go while something is moved holds it level or upright, or no longer, at once.
+    const onShift = (e: KeyboardEvent) => {
+      if (e.key !== 'Shift' || e.repeat || c.gesture.kind !== 'move' || !c.lastPointer) return
+      c.lastPointer = { ...c.lastPointer, shiftKey: e.type === 'keydown' }
+      drawing.refresh?.()
+    }
     const onKeyDown = (e: KeyboardEvent) => {
+      onShift(e)
       if ((e.target as HTMLElement).closest('input, textarea, select, .select') && !keysPassedOn.has(e)) return
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const s = get()
@@ -733,6 +745,7 @@ export function CanvasView() {
       }
     }
     const onKeyUp = (e: KeyboardEvent) => {
+      onShift(e)
       if (e.key !== ' ') return
       c.space = false
       const tap = c.spaceTap

@@ -8,6 +8,7 @@ import { primitiveBounds, transformPrimitive, type Primitive } from './primitive
 import { objectLabel, quantities, quantitiesIn, type Quantities } from './quantities'
 import type { Registry } from './registry'
 import { controlsOn } from './networks/electrical'
+import { panelOf, type CircuitProblem } from './networks/circuits'
 import type { Document, Node, NodeOf } from './schema'
 
 /*
@@ -19,7 +20,7 @@ import type { Document, Node, NodeOf } from './schema'
  */
 
 /** What a table can count. */
-export const SCHEDULES = ['objects', 'floors', 'rooms', 'walls', 'openings', 'breakthroughs', 'controls'] as const
+export const SCHEDULES = ['objects', 'floors', 'rooms', 'walls', 'openings', 'breakthroughs', 'areas', 'controls', 'circuits', 'diagram'] as const
 export type Schedule = (typeof SCHEDULES)[number]
 
 /**
@@ -35,7 +36,7 @@ export function tableItems(node: NodeOf<'table'>, doc: Document, registry: Regis
   const none = node.labels?.none ?? tableWord('none', system)
   const metric = measured(doc, source, registry)
   const name = (label: string) => translations?.[label] ?? label
-  const rows = node.schedule === 'controls' ? controlRows(doc, registry, source, name, none) : node.schedule === 'breakthroughs' ? breakthroughRows(doc, registry, source, system, name, none) : rowsOf(node.schedule, metric, quantitiesIn(metric, system), name, none)
+  const rows = ownRows(node, doc, registry, source, system, name, none, (field) => node.labels?.[field] ?? tableWord(field, system)) ?? rowsOf(node.schedule, metric, quantitiesIn(metric, system), name, none)
   const label = (row: Row) =>
     node.schedule === 'walls'
       ? `${row.material} ${row.thickness}`
@@ -43,7 +44,9 @@ export function tableItems(node: NodeOf<'table'>, doc: Document, registry: Regis
         ? `${row.mark === none ? '' : `${row.mark} `}${row.kind} ${row.width} × ${row.height ?? '—'}`
         : node.schedule === 'breakthroughs'
           ? `${row.mark === none ? '' : `${row.mark} `}${row.type} ${row.width} × ${row.height}`
-          : String(row.name ?? row.material ?? row.kind ?? row.key)
+          : node.schedule === 'circuits'
+            ? `${row.circuit} ${row.name}`
+            : String(row.name ?? row.material ?? row.kind ?? row.key)
   // A room placed several times is one row to choose; two rooms of one name are told apart by their area.
   const items = new Map<string, { key: string; label: string; area?: unknown }>()
   for (const row of rows) if (!items.has(row.key)) items.set(row.key, { key: row.key, label: label(row), area: row.area })
@@ -68,7 +71,11 @@ export const SCHEDULE_FIELDS: Record<Schedule, Record<string, { unit: Unit; tota
   walls: { material: { unit: 'text' }, thickness: { unit: 'thickness' }, count: { unit: 'count', total: true }, length: { unit: 'length', total: true }, area: { unit: 'area', total: true }, volume: { unit: 'volume', total: true } },
   openings: { mark: { unit: 'text' }, kind: { unit: 'text' }, width: { unit: 'length' }, height: { unit: 'length' }, count: { unit: 'count', total: true } },
   breakthroughs: { mark: { unit: 'text' }, type: { unit: 'text' }, width: { unit: 'length' }, height: { unit: 'length' }, depth: { unit: 'length' }, underside: { unit: 'length' }, level: { unit: 'text' } },
+  areas: { name: { unit: 'text' }, calculation: { unit: 'text' }, area: { unit: 'area', total: true } },
   controls: { symbol: { unit: 'symbol' }, name: { unit: 'text' }, controls: { unit: 'text' } },
+  circuits: { circuit: { unit: 'text' }, name: { unit: 'text' }, use: { unit: 'text' }, rcd: { unit: 'text' }, rating: { unit: 'count' }, cable: { unit: 'text' }, points: { unit: 'text' }, power: { unit: 'count', total: true }, remarks: { unit: 'text' } },
+  // Drawn, not listed: it has no columns.
+  diagram: {},
 }
 
 /** The fields a table of each schedule shows when it does not say. */
@@ -79,7 +86,10 @@ export const SCHEDULE_COLUMNS: Record<Schedule, string[]> = {
   walls: ['material', 'thickness', 'length', 'area'],
   openings: ['kind', 'width', 'height', 'count'],
   breakthroughs: ['mark', 'type', 'width', 'height', 'depth', 'underside', 'level'],
+  areas: ['name', 'calculation', 'area'],
   controls: ['symbol', 'name', 'controls'],
+  circuits: ['circuit', 'name', 'rcd', 'rating', 'cable', 'points', 'power', 'remarks'],
+  diagram: [],
 }
 
 export const TABLE_TEXT_SIZE = 200
@@ -92,6 +102,41 @@ const isSchedule = (value: string): value is Schedule => (SCHEDULES as readonly 
 const UNITS: Record<'metric' | 'imperial', Record<'length' | 'area' | 'volume' | 'thickness', string>> = {
   metric: { length: 'm', area: 'm²', volume: 'm³', thickness: 'mm' },
   imperial: { length: 'ft', area: 'ft²', volume: 'ft³', thickness: 'in' },
+}
+
+/**
+ * The words of the circuits and of their diagram that are not headings: what each use is called,
+ * what each problem says ({max}, {cable}, {type} filled in), and the parts of the diagram. Their
+ * keys have a colon, never a dot, which would make them a schedule's own word for a field.
+ */
+export const CIRCUIT_WORDS: Record<string, string> = {
+  'use:lighting': 'Lighting',
+  'use:sockets': 'Sockets',
+  'use:kitchen': 'Kitchen sockets',
+  'use:cooking': 'Cooking',
+  'use:oven': 'Oven',
+  'use:dishwasher': 'Dishwasher',
+  'use:washer': 'Washing machine',
+  'use:dryer': 'Tumble dryer',
+  'use:freezer': 'Freezer',
+  'use:waterheater': 'Water heater',
+  'use:heating': 'Heating',
+  'use:shutters': 'Roller shutters',
+  'use:ventilation': 'Ventilation',
+  'use:ev': 'Car charging',
+  'use:other': 'Other',
+  'problem:points': 'More than {max} points',
+  'problem:cable': 'Breaker too large for {cable} mm²',
+  'problem:dedicated': 'One appliance only',
+  'problem:appliance': 'An appliance needs a circuit of its own',
+  'problem:light': 'A light on a socket circuit',
+  'problem:socket': 'A socket on a lighting circuit',
+  'problem:power': 'More than {max} W',
+  'problem:noRcd': 'Not under an RCD',
+  'problem:rcdType': 'Needs a type {type} RCD',
+  'problem:circuits': 'More than {max} circuits',
+  'diagram:main': 'Main switch',
+  'diagram:rcd': 'RCD {number}',
 }
 
 /**
@@ -122,10 +167,27 @@ export const TABLE_WORDS: Record<string, string> = {
   depth: 'Depth ({unit})',
   underside: 'Underside ({unit})',
   level: 'Level',
+  calculation: 'Calculation',
   controls: 'Controls',
+  circuit: 'Circuit',
+  use: 'Use',
+  rcd: 'Protected by',
+  rating: 'Breaker (A)',
+  cable: 'Cable (mm²)',
+  points: 'Points',
+  power: 'Power (W)',
+  remarks: 'Remarks',
+  ...CIRCUIT_WORDS,
   total: 'Total',
   none: '—',
   outside: 'Outside rooms',
+}
+
+/** What a problem of a circuit or an RCD says, in a table's words. */
+export function problemText(problem: CircuitProblem, word: (key: string) => string, decimal = '.'): string {
+  const values: Record<string, string> = {}
+  for (const [key, value] of Object.entries(problem)) if (key !== 'code') values[key] = typeof value === 'number' ? String(value).replace('.', decimal) : String(value)
+  return word(`problem:${problem.code}`).replace(/\{(\w+)\}/g, (all, key: string) => values[key] ?? all)
 }
 
 /** The unit a field is measured in, as written in a system ("m²"), or undefined for a field of words, counts or symbols. */
@@ -169,17 +231,26 @@ export interface TableSymbol {
 /** A row of a table: its cells by field, and its `key`, by which a table chooses the rows it shows (`only`). */
 type Row = Record<string, string | number | null> & { key: string }
 
+/** How an area is worked out, as written in a permit's table of areas: "5.80 × 0.75", "π × 1.20²"; null for one no such product gives. */
+function calculationOf({ from }: Quantities['areas'][number], decimal: string): string | null {
+  if (!from) return null
+  const [a, b] = [from.a, from.b].map((side) => side.toFixed(2).replace('.', decimal))
+  return from.shape === 'rect' ? `${a} × ${b}` : from.a === from.b ? `π × ${a}²` : `π × ${a} × ${b}`
+}
+
 /**
  * The rows a schedule lists for what a page holds, before they are written out: their numbers from
  * `q`, in the unit system of the table, and their keys from `metric`, the same quantities measured
  * in metres, so that a table keeps the rows chosen whatever its units. A key holds ids where it can
  * (of a room, of a material), so that renaming one keeps it chosen.
  */
-function rowsOf(schedule: Schedule, metric: Quantities, q: Quantities, name: (label: string) => string, none: string): Row[] {
+function rowsOf(schedule: Schedule, metric: Quantities, q: Quantities, name: (label: string) => string, none: string, decimal = '.'): Row[] {
   switch (schedule) {
-    // What controls what is read from the links, not from the quantities (`controlRows`).
+    // What controls what is read from the links, the circuits from the networks, not from the quantities (`ownRows`).
     case 'controls':
     case 'breakthroughs':
+    case 'circuits':
+    case 'diagram':
       return []
     case 'objects':
       return q.objects.map((o) => ({ key: `${o.kind}:${o.id}`, symbol: '', name: o.kind === 'parametric' ? objectLabel(o, name) : o.name || none, count: o.count }))
@@ -193,6 +264,8 @@ function rowsOf(schedule: Schedule, metric: Quantities, q: Quantities, name: (la
         // A row of no mark keeps the key it had before marks, so that a table keeps the rows chosen.
         return { key: `${m.kind} ${m.width} ${m.height ?? ''}`.trim() + (m.mark === undefined ? '' : ` mark:${m.mark}`), mark: o.mark ?? none, kind: name(o.label), width: o.width, height: o.height, count: o.count }
       })
+    case 'areas':
+      return q.areas.map((one) => ({ key: `area:${one.id}`, name: one.name || none, calculation: calculationOf(one, decimal) ?? none, area: one.area }))
     case 'walls': {
       // One row per material and thickness: an insulation of 100 mm apart from one of 160.
       const groups = new Map<string, Row>()
@@ -231,6 +304,49 @@ function controlRows(doc: Document, registry: Registry, page: string, name: (lab
     for (const controlled of device.controls) counts.set(called(controlled), (counts.get(called(controlled)) ?? 0) + 1)
     const controls = [...counts].map(([label, count]) => (count > 1 ? `${label} ×${count}` : label)).join(', ')
     return { key: `control:${device.id}`, symbol: '', name: (shared.get(own) ?? 0) > 1 ? `${own} ${n}` : own, controls: controls || none }
+  })
+}
+
+/** The rows of a schedule that reads something else than the quantities, or null for one that reads them. */
+function ownRows(node: NodeOf<'table'>, doc: Document, registry: Registry, source: string, system: 'metric' | 'imperial', name: (label: string) => string, none: string, word: (key: string) => string): Row[] | null {
+  switch (node.schedule) {
+    case 'controls':
+      return controlRows(doc, registry, source, name, none)
+    case 'breakthroughs':
+      return breakthroughRows(doc, registry, source, system, name, none)
+    case 'circuits':
+      return circuitRows(doc, registry, word, node.decimal ?? settingsOf(doc).decimal ?? '.', none)
+    case 'diagram':
+      return []
+    default:
+      return null
+  }
+}
+
+/**
+ * The rows of a table of circuits, the power balance of the consumer unit: each circuit of the
+ * drawing (`panelOf`), the whole drawing's whatever page the table counts, since a house has one
+ * panel. Its name is its own, else its use; its points are those the rules count, over the most it
+ * may have; its remarks what NF C 15-100 finds wrong with it, or with its RCD.
+ */
+function circuitRows(doc: Document, registry: Registry, word: (key: string) => string, decimal: string, none: string): Row[] {
+  const panel = panelOf(doc, registry)
+  const rcds = new Map(panel.rcds.map((r) => [r.id, r]))
+  return panel.circuits.map((c) => {
+    const rcd = c.rcd ? rcds.get(c.rcd) : undefined
+    const problems = [...c.problems, ...(rcd?.problems ?? [])]
+    return {
+      key: `circuit:${c.id}`,
+      circuit: c.label,
+      name: c.name ?? word(`use:${c.use}`),
+      use: word(`use:${c.use}`),
+      rcd: rcd ? word('diagram:rcd').replace('{number}', String(rcd.number)) : none,
+      rating: c.rating,
+      cable: String(c.cable).replace('.', decimal),
+      points: c.points === null ? '' : c.max === null ? String(c.points) : `${c.points} / ${c.max}`,
+      power: c.power,
+      remarks: problems.map((p) => problemText(p, word, decimal)).join('; '),
+    }
   })
 }
 
@@ -310,6 +426,45 @@ export interface TableContent {
   total: boolean
   /** The column that draws what each row counts, and what each row counts (its component or kind of object), when the table has one. */
   symbols?: { column: number; objects: TableSymbol[] }
+  /** What a single-line diagram draws, in place of rows. */
+  diagram?: DiagramContent
+}
+
+/**
+ * A single-line diagram of the consumer unit, as words to draw: the main switch, then each RCD with
+ * the lines of its label and the circuits under it, each with the lines written under its breaker;
+ * the circuits under no RCD in a group of no label, last.
+ */
+export interface DiagramContent {
+  main: string
+  groups: { label: string[]; circuits: string[][] }[]
+}
+
+/** How many letters a line under a breaker holds before going to the next. */
+const DIAGRAM_LINE = 14
+
+/** Words in lines of about `width` letters, a longer word on a line of its own. */
+function wrapped(text: string, width: number): string[] {
+  const lines: string[] = []
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const last = lines[lines.length - 1]
+    if (last !== undefined && last.length + 1 + word.length <= width) lines[lines.length - 1] = `${last} ${word}`
+    else lines.push(word)
+  }
+  return lines.slice(0, 3)
+}
+
+/** What the single-line diagram of the drawing's consumer unit says (`panelOf`). */
+function diagramContent(doc: Document, registry: Registry, word: (key: string) => string, decimal: string): DiagramContent {
+  const panel = panelOf(doc, registry)
+  const lines = (c: (typeof panel.circuits)[number]) => [c.label, `${c.rating} A`, `${String(c.cable).replace('.', decimal)} mm²`, ...wrapped(c.name ?? word(`use:${c.use}`), DIAGRAM_LINE), `${c.power} W`]
+  const groups = panel.rcds.map((rcd) => ({
+    label: [word('diagram:rcd').replace('{number}', String(rcd.number)), ...(rcd.name ? [rcd.name] : []), `${rcd.rating} A ${rcd.sensitivity} mA`, `${word('type')} ${rcd.type}`],
+    circuits: panel.circuits.filter((c) => c.rcd === rcd.id).map(lines),
+  }))
+  const loose = panel.circuits.filter((c) => !c.rcd).map(lines)
+  if (loose.length > 0) groups.push({ label: [], circuits: loose })
+  return { main: word('diagram:main'), groups }
 }
 
 const counted = new WeakMap<Document['nodes'], { version: number; layers: Document['layers']; materials: Document['materials']; byPage: Map<string, Quantities> }>()
@@ -359,9 +514,10 @@ export function tableContent(node: NodeOf<'table'>, doc: Document, registry: Reg
   const q = metric ? quantitiesIn(metric, system) : null
   const translations = node.language ? registry.translations[node.language] : undefined
   const name = (label: string) => translations?.[label] ?? label
-  const listed = !metric || !q ? [] : node.schedule === 'controls' ? controlRows(doc, registry, source!, name, words('none')) : node.schedule === 'breakthroughs' ? breakthroughRows(doc, registry, source!, system, name, words('none')) : rowsOf(node.schedule, metric, q, name, words('none'))
-  const rows = (node.only ? listed.filter((row) => node.only!.includes(row.key)) : listed).slice(0, MAX_ROWS)
+  if (node.schedule === 'diagram') return { title, headings: [], rows: [], numeric: [], total: false, diagram: diagramContent(doc, registry, words, node.decimal ?? settingsOf(doc).decimal ?? '.') }
   const decimal = node.decimal ?? settingsOf(doc).decimal
+  const listed = !metric || !q ? [] : (ownRows(node, doc, registry, source!, system, name, words('none'), words) ?? rowsOf(node.schedule, metric, q, name, words('none'), decimal))
+  const rows = (node.only ? listed.filter((row) => node.only!.includes(row.key)) : listed).slice(0, MAX_ROWS)
   if (node.schedule === 'objects' && node.by === 'room' && source && q) return byRoomContent(node, doc, registry, source, rows, columns, words, system, decimal, q)
   const cells = rows.map((row) => columns.map((field) => written(row[field] ?? null, fields[field].unit, system, decimal)))
   const total = node.totals !== false && rows.length > 0 && columns.some((field) => fields[field].total)
@@ -519,6 +675,11 @@ const BLOCK_GAP = 1.5
  */
 export function tableLayout(content: TableContent, size: number, perBlock?: number) {
   const pad = size * 0.5
+  if (content.diagram) {
+    const titleHeight = content.title ? size * 2.2 : 0
+    const drawn = diagramGeometry(content.diagram, size)
+    return { pad, rowHeight: 0, widths: [] as number[], titleHeight, width: Math.max(drawn.width, textWidth(content.title, size * 1.3, true)), height: titleHeight + drawn.height, blocks: [[]] as number[][], gap: 0 }
+  }
   // Rows are taller where they draw what they count, for the drawing to be read.
   const rowHeight = size * (content.symbols ? SYMBOL_ROW : 1.7)
   const widths = content.headings.map((heading, i) =>
@@ -552,6 +713,7 @@ export function tablePrimitives(node: NodeOf<'table'>, doc: Document, registry: 
   const out: Primitive[] = []
   const { x, y } = node
   if (content.title) out.push({ kind: 'text', x, y: y + size * 1.3, text: content.title, size: size * 1.3, bold: true })
+  if (content.diagram) return [...out, ...diagramPrimitives(content.diagram, x, y + titleHeight, size)]
   if (widths.length === 0) return out
   const top = y + titleHeight
   const width = widths.reduce((sum, w) => sum + w, 0)
@@ -597,4 +759,81 @@ function fitted(prims: Primitive[], x: number, y: number, width: number, height:
   if (!Number.isFinite(scale) || scale <= 0) return []
   const at = { x: x + width / 2 - ((box.minX + box.maxX) / 2) * scale, y: y + height / 2 - ((box.minY + box.maxY) / 2) * scale, scale }
   return prims.map((p) => ({ ...transformPrimitive(p, at), own: true }))
+}
+
+/**
+ * Where the parts of a single-line diagram go, from its top-left corner, as parts of the size of its
+ * text: the main switch, the bus under it, each group's RCD hanging from the bus and its circuits
+ * from the RCD's own bus, each a breaker with its lines under it, in a column as wide as the
+ * widest line of any.
+ */
+function diagramGeometry(d: DiagramContent, size: number) {
+  const pad = size * 0.5
+  const line = size * 1.35
+  const circuitLines = d.groups.flatMap((g) => g.circuits)
+  const column = Math.max(size * 5, ...circuitLines.flatMap((lines) => lines.map((text, i) => textWidth(text, size, i === 0) + 2 * pad)))
+  const gap = size * 1.5
+  const labelLines = Math.max(0, ...d.groups.map((g) => g.label.length))
+  const widths = d.groups.map((g) => Math.max(g.circuits.length * column, column, ...g.label.map((text, i) => textWidth(text, size, i === 0) + 3 * pad)))
+  const main = { width: textWidth(d.main, size, true) + 3 * pad, height: size * 2.2 }
+  const bus = main.height + size * 1.4
+  const rcdTop = bus + size * 1.2
+  const rcdHeight = labelLines > 0 ? labelLines * line + pad : 0
+  const subBus = rcdTop + rcdHeight + size * 1.2
+  const contact = subBus + size * 0.9
+  const end = contact + size * 2.4
+  const textTop = end + size * 1.2
+  const lines = Math.max(0, ...circuitLines.map((l) => l.length))
+  const groupsWidth = widths.reduce((sum, w) => sum + w, 0) + gap * Math.max(0, widths.length - 1)
+  const width = Math.max(main.width, groupsWidth)
+  const height = d.groups.length === 0 ? main.height : textTop + (lines - 1) * line + pad
+  return { pad, line, column, gap, widths, main, bus, rcdTop, rcdHeight, subBus, contact, end, textTop, width, height }
+}
+
+/** What a single-line diagram draws, from its top-left corner (`x`, `y`), on white. */
+function diagramPrimitives(d: DiagramContent, x: number, y: number, size: number): Primitive[] {
+  const g = diagramGeometry(d, size)
+  const out: Primitive[] = []
+  const seg = (x0: number, y0: number, x1: number, y1: number, weight = 1): Primitive => ({ kind: 'path', points: [{ x: x0, y: y0 }, { x: x1, y: y1 }], strokeWidth: weight, over: true })
+  const box = (x0: number, y0: number, w: number, h: number): Primitive => ({ kind: 'path', closed: true, points: [{ x: x0, y: y0 }, { x: x0 + w, y: y0 }, { x: x0 + w, y: y0 + h }, { x: x0, y: y0 + h }], strokeWidth: 1, over: true })
+  const text = (t: string, cx: number, baseline: number, bold = false): Primitive => ({ kind: 'text', x: cx, y: baseline, text: t, size, align: 'center', ...(bold ? { bold: true } : {}) })
+  out.push({ kind: 'path', closed: true, fill: '#ffffff', points: [{ x, y }, { x: x + g.width, y }, { x: x + g.width, y: y + g.height }, { x, y: y + g.height }] })
+  // The main switch, at the head of the bus.
+  const mainX = x + Math.max(0, (Math.min(g.width, g.widths[0] ?? g.width) - g.main.width) / 2)
+  out.push(box(mainX, y, g.main.width, g.main.height), text(d.main, mainX + g.main.width / 2, y + g.main.height / 2 + size * 0.35, true))
+  if (d.groups.length === 0) return out
+  const mainMiddle = mainX + g.main.width / 2
+  out.push(seg(mainMiddle, y + g.main.height, mainMiddle, y + g.bus))
+  let left = x
+  const middles: number[] = []
+  d.groups.forEach((group, i) => {
+    const width = g.widths[i]
+    const middle = left + width / 2
+    middles.push(middle)
+    const first = left + (width - group.circuits.length * g.column) / 2 + g.column / 2
+    const last = first + (group.circuits.length - 1) * g.column
+    if (group.label.length > 0) {
+      // The RCD, hanging from the bus, its circuits from its own bus under it.
+      const boxWidth = Math.min(width - g.pad, Math.max(...group.label.map((t, k) => textWidth(t, size, k === 0))) + 2 * g.pad)
+      out.push(seg(middle, y + g.bus, middle, y + g.rcdTop), box(middle - boxWidth / 2, y + g.rcdTop, boxWidth, g.rcdHeight))
+      group.label.forEach((t, k) => out.push(text(t, middle, y + g.rcdTop + g.pad / 2 + g.line * k + size, k === 0)))
+      out.push(seg(middle, y + g.rcdTop + g.rcdHeight, middle, y + g.subBus))
+    } else out.push(seg(middle, y + g.bus, middle, y + g.subBus))
+    if (group.circuits.length > 0) out.push(seg(Math.min(first, middle), y + g.subBus, Math.max(last, middle), y + g.subBus, 1.5))
+    group.circuits.forEach((lines, k) => {
+      const cx = first + k * g.column
+      const contact = y + g.contact
+      const blade = contact + size * 1.4
+      const arm = size * 0.3
+      // A breaker: a cross on its fixed contact, its blade open, then the line to what it feeds.
+      out.push(seg(cx, y + g.subBus, cx, contact), seg(cx - arm, contact - arm, cx + arm, contact + arm), seg(cx - arm, contact + arm, cx + arm, contact - arm))
+      out.push(seg(cx, blade, cx - size * 0.75, contact + size * 0.15), seg(cx, blade, cx, y + g.end))
+      out.push({ kind: 'path', closed: true, fill: '#000000', points: [{ x: cx - size * 0.25, y: y + g.end - size * 0.4 }, { x: cx + size * 0.25, y: y + g.end - size * 0.4 }, { x: cx, y: y + g.end }], strokeWidth: 0.5, over: true })
+      lines.forEach((t, n) => out.push(text(t, cx, y + g.textTop + n * g.line, n === 0)))
+    })
+    left += width + g.gap
+  })
+  // The bus the RCDs hang from, from the main switch across them all.
+  out.push(seg(Math.min(mainMiddle, middles[0]), y + g.bus, Math.max(mainMiddle, middles[middles.length - 1]), y + g.bus, 1.5))
+  return out
 }

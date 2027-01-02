@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react'
-import { draftPictures, paperSheet, pdfDrawing, pdfFontCharacters, pdfFromDraft, rootOf, span, type Document, type NodeOf, type PdfColours, type PdfDraft } from '@opencalque/core'
+import { draftPictures, paperSheet, pdfDrawing, pdfFontCharacters, pdfFromDraft, rootOf, span, type Document, type Node, type NodeOf, type PdfColours, type PdfDraft } from '@opencalque/core'
 import { abortable } from './abortable'
 import type { MadePdf, PdfExportStage } from './actions'
 import { registry } from './extensions'
@@ -126,6 +126,39 @@ export function useSheetsDrawn(active: boolean, doc: Document, ids: string[], ma
   return drawn
 }
 
+/**
+ * What sheets are drawn from (`useSheetsDrawn`): the drawing and its papers, kept as they were while
+ * only the order of the papers changed (a sheet dragged to another place in the export window), so
+ * that the sheets are not all drawn again: what each draws is the same, and the file is written
+ * from them in the order asked.
+ */
+export function useSheetsSource(doc: Document, ids: string[]): { doc: Document; ids: string[] } {
+  const kept = useRef<{ doc: Document; ids: string[] } | null>(null)
+  const was = kept.current
+  if (was && sameSet(was.ids, ids) && onlyPapersMoved(was.doc, doc)) return was
+  kept.current = { doc, ids }
+  return kept.current
+}
+
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id))
+
+/** Whether two drawings differ only in where their papers stand in the tree (`order`, `parent`). */
+function onlyPapersMoved(a: Document, b: Document): boolean {
+  if (a === b) return true
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)])
+  for (const key of keys) if (key !== 'nodes' && a[key as keyof Document] !== b[key as keyof Document]) return false
+  const ids = Object.keys(b.nodes)
+  if (ids.length !== Object.keys(a.nodes).length) return false
+  return ids.every((id) => {
+    const [x, y]: (Node | undefined)[] = [a.nodes[id], b.nodes[id]]
+    if (x === y) return true
+    if (x?.type !== 'paper' || y?.type !== 'paper') return false
+    const { order: _, parent: __, ...rest } = x
+    const { order: ___, parent: ____, ...others } = y
+    return JSON.stringify(rest) === JSON.stringify(others)
+  })
+}
+
 /** Pages being drawn, one after another, and when the window was last let paint. */
 let drawing: Promise<void> = Promise.resolve()
 let sliceStart = -Infinity
@@ -165,8 +198,21 @@ export function PdfPage({ pdf, number, width, height }: { pdf: PdfReader | null;
  * The papers of the drawing as cards to tick, each with its sheet drawn small, page by page. The
  * sheets are drawn as a PDF (`useSheetsDrawn`), each shown as it comes: what is drawn is what prints.
  */
-export function SheetPicker({ doc, papers, chosen, onChange, drawn }: { doc: Document; papers: Paper[]; chosen: string[]; onChange: (ids: string[]) => void; drawn: SheetsDrawn }) {
+export function SheetPicker({ doc, papers, chosen, onChange, drawn, onMove }: { doc: Document; papers: Paper[]; chosen: string[]; onChange: (ids: string[]) => void; drawn: SheetsDrawn; onMove?: (id: string, target: string, after: boolean) => void }) {
   const ids = papers.map((paper) => paper.id)
+  // A sheet dragged onto another of the same plan goes before or after it, by the half it is over.
+  const [dragged, setDragged] = useState<string | null>(null)
+  const [over, setOver] = useState<{ id: string; after: boolean } | null>(null)
+  const plan = (id: string) => rootOf(doc, doc.nodes[id]?.parent ?? null)?.id
+  const drop = (e: DragEvent<HTMLElement>, target: string): { id: string; after: boolean } | null => {
+    if (!onMove || !dragged || dragged === target || plan(dragged) !== plan(target)) return null
+    const box = e.currentTarget.getBoundingClientRect()
+    return { id: target, after: e.clientX > box.left + box.width / 2 }
+  }
+  const letGo = () => {
+    setDragged(null)
+    setOver(null)
+  }
   // Grouped by page when there are several, each paper under the page it is on.
   const pages = new Map<string, Paper[]>()
   for (const paper of papers) {
@@ -189,8 +235,33 @@ export function SheetPicker({ doc, papers, chosen, onChange, drawn }: { doc: Doc
             {held.map((paper) => {
               const ticked = chosen.includes(paper.id)
               const sheet = paperSheet(paper)
+              const mark = over?.id === paper.id ? (over.after ? ' drop-after' : ' drop-before') : ''
               return (
-                <label key={paper.id} className={`export-sheet${ticked ? ' chosen' : ''}`}>
+                <label
+                  key={paper.id}
+                  className={`export-sheet${ticked ? ' chosen' : ''}${dragged === paper.id ? ' dragged' : ''}${mark}`}
+                  draggable={!!onMove && papers.length > 1}
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = 'move'
+                    e.dataTransfer.setData('text/plain', paper.id)
+                    setDragged(paper.id)
+                  }}
+                  onDragOver={(e) => {
+                    const place = drop(e, paper.id)
+                    if (!place) return
+                    e.preventDefault()
+                    e.dataTransfer.dropEffect = 'move'
+                    if (over?.id !== place.id || over.after !== place.after) setOver(place)
+                  }}
+                  onDragLeave={() => over?.id === paper.id && setOver(null)}
+                  onDrop={(e) => {
+                    const place = drop(e, paper.id)
+                    e.preventDefault()
+                    if (place && dragged) onMove?.(dragged, place.id, place.after)
+                    letGo()
+                  }}
+                  onDragEnd={letGo}
+                >
                   <input type="checkbox" checked={ticked} onChange={(e) => onChange(e.target.checked ? ids.filter((id) => id === paper.id || chosen.includes(id)) : chosen.filter((id) => id !== paper.id))} />
                   <span className="export-thumb">
                     <PdfPage pdf={drawn.thumbs.get(paper.id)?.pdf ?? null} number={drawn.thumbs.get(paper.id)?.number ?? 1} width={150} height={104} />

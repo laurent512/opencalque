@@ -6,8 +6,6 @@ import {
   ChevronRight,
   ChevronUp,
   DoorOpen,
-  Grid2x2,
-  House,
   LibraryBig,
   Redo2,
   FlipHorizontal2,
@@ -213,9 +211,10 @@ function ToolGroup({ tools, current: shape, more, actions = [] }: { tools: Tool[
 }
 
 /**
- * The Window and Roof buttons (#94, #112, #131, the owner's choice): each places its objects in modes
+ * The Window, Roof and Stair buttons (#94, #112, #131, the owner's choice): each places its objects in modes
  * chosen in the bar above the tools (`placeModes.ts`): a window in a wall or in a roof; a roof, or an
- * opening in one drawn by two corners. Lit in any of its modes, it takes up the one used last.
+ * opening in one drawn by two corners; a stair, straight, L-shaped, U-shaped or spiral. Lit in any of
+ * its modes, it takes up the one used last.
  */
 function ModesButton({ button, icon: Icon, title }: { button: ModeButton; icon: LucideIcon; title: string }) {
   useExtensions((s) => s.version)
@@ -242,7 +241,8 @@ const placerCommand = (id: string) => (id === 'door' ? 'place.arch.door' : `plac
 /** A placer's button, alone or shown by a group. */
 function PlacerButton({ id }: { id: string }) {
   if (id === 'door') return <PlaceButton kind="arch.door" icon={DoorOpen} />
-  return <ModesButton button={id as ModeButton} icon={id === 'window' ? Grid2x2 : House} title={id === 'window' ? 'Window' : 'Roof'} />
+  const { icon, title } = itemOf(id)!
+  return <ModesButton button={id as ModeButton} icon={icon} title={title} />
 }
 
 function PlacerChoice({ id, current, onPick }: { id: string; current: boolean; onPick: () => void }) {
@@ -435,7 +435,7 @@ function Hints() {
   else if (stretchy) hints = [['', t('Drag a side to make it longer or wider, a corner for both')], ['', t('the knob above turns it')]]
   else if (dragging && boxed) hints = [['Shift', keepProportions ? t('changes width and height apart') : t('keeps its proportions, from a corner')], ['Alt', t('ignores the grid and snapping')]]
   else if (boxed) hints = [['', t('Drag the middle of a side to change one size, a corner to change both')], ['', t('the knob above turns it')]]
-  else if (dragging) hints = walls ? [['', t('Joined walls stretch to stay joined')], ['↑ ←', t('holds it upright or level')], ['Alt', t('moves it alone, off the grid')]] : [['Shift', t('keeps an end on its own line, or level, upright or at 45° with its other end')], ['↑ ←', t('holds it upright or level')], ['Alt', t('ignores the grid and snapping')]]
+  else if (dragging) hints = walls ? [['', t('Joined walls stretch to stay joined')], ['Shift', t('moves it level or upright')], ['↑ ←', t('holds it upright or level')], ['Alt', t('moves it alone, off the grid')]] : [['Shift', t('moves it level or upright; keeps an end on its own line, or level, upright or at 45° with its other end')], ['↑ ←', t('holds it upright or level')], ['Alt', t('ignores the grid and snapping')]]
   // A roof fits itself over the building under the pointer (#94).
   else if (roofing) hints = [['', t('In a building or on its walls: the roof fits over them')], ['Alt', t('placed as it is')]]
   else hints = hintsFor(tool, step, opening, selected, flips, mounted, view, dimensionsInLine, curvedDivider, pulledCurve)

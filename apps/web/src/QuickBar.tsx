@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Minus, Spline, Waypoints } from 'lucide-react'
-import { DEFAULT_INK, PAPER_SERIES, resolveColor, slabThickness, type PaperSeries } from '@opencalque/core'
+import { DEFAULT_INK, PAPER_SERIES, resolveColor, slabThickness, type ParamDef, type PaperSeries } from '@opencalque/core'
 import { drawing } from './canvas/drawing'
 import { filletReach } from './canvas/gestures/fit'
 import { AREA_HATCH } from './canvas/shapes'
@@ -9,13 +9,14 @@ import { FillChoice } from './FillChoice'
 import { msg, t } from './i18n'
 import { setPrefs, usePrefs } from './prefs'
 import { keepToolPlacing, placesObject, setTool, useStore } from './store'
-import { ICONS, type ButtonTool } from './toolbar'
+import { ICONS, itemOf, type ButtonTool } from './toolbar'
 import { buttonOfMode, PLACE_MODES, pickMode, placeModeOf, type PlaceMode } from './placeModes'
 import { registry } from './extensions'
 import { type Tool } from './tools'
 import { WallToolMaterial } from './panels/properties/walls'
 import { WallToolPresets } from './panels/properties/presets'
 import { chooseOpeningMode, openingModeOf } from './panels/properties/breakthrough'
+import { DoorWays, useWaysToOpen } from './DoorWays'
 import { DashPicker, JustifyPicker, OneOf, scrub, YesNo } from './ui'
 import { formatNumber, parseLength, parseNumber, unit, unitSuffix } from './units'
 import { Select } from './Select'
@@ -230,12 +231,12 @@ function SlabSize({ which, label, title, least, implied }: { which: 'slabThickne
 }
 
 /**
- * A size of the wall opening about to be placed, in the bar above the tools: its width, its
- * height or how high above the floor it starts. Set on what the tool places (`placing.props`),
- * so the next opening placed is alike, and the click that places it uses the value typed; kept
- * by the Opening tool for the next time it is chosen.
+ * A size of the object about to be placed, in the bar above the tools: a wall opening's width, its
+ * height or how high above the floor it starts, a stair's width. Set on what the tool places
+ * (`placing.props`), so the next one placed is alike, and the click that places it uses the value
+ * typed; kept by the Opening tool for the next time it is chosen.
  */
-function PlacingLength({ field, label, least }: { field: 'width' | 'height' | 'sillHeight'; label: string; least?: number }) {
+function PlacingLength({ field, label, least }: { field: string; label: string; least?: number }) {
   const placing = useStore((s) => s.placing)
   const kind = placing?.type === 'parametric' ? registry.parametric.get(placing.kind) : undefined
   const props = kind && placing?.type === 'parametric' ? registry.resolveProps(kind, placing.props ?? {}) : {}
@@ -262,6 +263,65 @@ function PlacingLength({ field, label, least }: { field: 'width' | 'height' | 's
       />
       <em>{unitSuffix()}</em>
     </label>
+  )
+}
+
+/**
+ * A choice of the object about to be placed, in the bar above the tools, named and offered as its
+ * parameter is, in the words of its kind (which way a stair turns, goes). `shown` offers it in the
+ * words of another parameter, a yes and no said as two of its options: whether a spiral turns
+ * clockwise as which way a stair turns, Right being clockwise as one climbs.
+ */
+function PlacingChoice({ param, shown }: { param: ParamDef; shown?: ParamDef }) {
+  const placing = useStore((s) => s.placing)
+  if (placing?.type !== 'parametric') return null
+  const kind = registry.parametric.get(placing.kind)
+  if (!kind) return null
+  const value = registry.resolveProps(kind, placing.props ?? {})[param.key]
+  const set = (next: string | boolean) => {
+    const now = useStore.getState().placing
+    if (now?.type === 'parametric') keepToolPlacing({ ...now, props: { ...now.props, [param.key]: next } })
+  }
+  const words = shown ?? param
+  const options = words.options ?? []
+  const current = shown ? (value === true ? options[0] : options[1]) : String(value)
+  return (
+    <div className="quick-choice">
+      <span>{t(words.label)}</span>
+      <OneOf label={t(words.label)} value={current ?? ''} onChange={(option) => set(shown ? option === options[0] : option)} options={options.map((option) => ({ value: option, word: t(option), title: `${t(words.label)}: ${t(option)}` }))} />
+    </div>
+  )
+}
+
+/**
+ * The main settings of a stair about to be placed, under its shape in the bar (the owner's choice):
+ * how wide (a spiral, its radius), which way it turns (an L or a U; a spiral, clockwise or not, said
+ * the same way) and whether it goes up or down from this floor. A straight stair, which does not
+ * turn, keeps the place of the turn unseen, so that the bar stays as wide in every shape (#131).
+ */
+function StairSettings({ kind: id }: { kind: string }) {
+  const kind = registry.parametric.get(id)
+  if (!kind) return null
+  const param = (key: string) => kind.params.find((one) => one.key === key)
+  const size = param('width') ?? param('radius')
+  // How an L turns: its words say a spiral's way too, and keep a straight stair's room for it.
+  const turnWords = registry.parametric.get('arch.stair.l')?.params.find((one) => one.key === 'turn')
+  const turn = param('turn')
+  const clockwise = param('clockwise')
+  const goes = param('goes')
+  return (
+    <div className="quick-group">
+      {size && <PlacingLength field={size.key} label={t(size.label)} least={1} />}
+      {turn && <PlacingChoice param={turn} />}
+      {!turn && clockwise && turnWords && <PlacingChoice param={clockwise} shown={turnWords} />}
+      {!turn && !clockwise && turnWords && (
+        <div className="quick-choice reserved" aria-hidden>
+          <span>{t(turnWords.label)}</span>
+          <OneOf label={t(turnWords.label)} value={String(turnWords.default)} onChange={() => {}} options={(turnWords.options ?? []).map((option) => ({ value: option, word: t(option) }))} />
+        </div>
+      )}
+      {goes && <PlacingChoice param={goes} />}
+    </div>
   )
 }
 
@@ -302,6 +362,7 @@ export function QuickBar() {
   const sizes = bending ? bend : tool === 'divider' && dividerShape === 'curved' ? span : SIZES[tool]
   // A wall opening about to be placed has its sizes in the bar: width, height, underside height.
   const opening = placingKind === 'arch.wallopening'
+  const door = useWaysToOpen()
   // The choice of modes of a tool that has some, first in the bar, in a group of its own (#131), its
   // widest mode first and the one it starts in (the owner's choice). The bar always takes the width
   // of that mode, centred so, and the choice stays where it is
@@ -377,7 +438,7 @@ export function QuickBar() {
       )}
       {modeButton && (
         <OneOf
-          label={t(modeButton === 'window' ? 'Window' : 'Roof')}
+          label={t(itemOf(modeButton)?.title ?? modeButton)}
           value={placeMode ?? ''}
           onChange={pickMode}
           options={(PLACE_MODES[modeButton] as PlaceMode[])
@@ -388,7 +449,7 @@ export function QuickBar() {
     </>
   )
   const slabs = tool === 'slab' || tool === 'hole'
-  if (!sizes && !opening && !hasModes) return null
+  if (!sizes && !opening && !hasModes && !door) return null
   // A length or an angle means nothing before there is a point to measure it from. A
   // width and a height do: typed first, they make a box that one click places. So does the
   // distance of an offset, which a click then places a copy at, the radius of a circle, which a
@@ -412,6 +473,8 @@ export function QuickBar() {
       )}
       <div className="quick-row">
         {hasModes && <div className="quick-group">{modes}</div>}
+        {modeButton === 'stair' && placingKind && <StairSettings kind={placingKind} />}
+        {door && <DoorWays {...door} />}
         {(opening || tool === 'breakthrough') && (
           <div className={opening ? 'quick-group' : 'quick-group reserved'} aria-hidden={!opening || undefined}>
             <PlacingLength field="width" label={t('Width')} least={1} />

@@ -9,6 +9,31 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 ### New
 - OpenCalque speaks Thai: the interface, the objects and the bundled libraries. It follows a system set to Thai, or is chosen in Preferences › General. Thai text is in the PDFs too, each tone mark clear of the vowel under it.
 
+## 2.32.0 — 2027-01-01
+
+### New
+- A Mirror tool (N, with Rotate, Move and Copy): click two points of an axis, and a mirrored copy goes on the other side, the original kept; with Alt, the selection itself is mirrored.
+- Sheets can be dragged into the order they print in, at the Sheets step of a PDF export; the order is kept with the drawing.
+- Circuits: a Circuits panel (View › Panels) lists the circuits C1, C2… under their residual current devices, with use, breaker, cable, the points on each out of what NF C 15-100 allows, its power and a warning in amber (too many points, a cable too small for its breaker, an appliance that needs a circuit of its own, an RCD of the wrong type, more than 8 circuits under one); a click selects its objects.
+- Every electrical object and appliance has a Circuit in Properties, for several at once, with New circuit, and Circuit on plan writes "C3" beside its symbol; while the Circuits panel is open the plan is coloured by circuit, and what is on no circuit is marked.
+- Two new tables to put on a sheet: the circuits with the power balance, and the single-line diagram of the consumer unit; the electrician's trade sheet has both, and the electrician expert can put objects on circuits.
+- Fifteen objects for offices in the object library: a reception counter, a waiting bench, an L-shaped desk, a window counter and a high table with stools, a table with benches, a meeting booth, a phone booth, a filing cabinet, a cabinet, lockers, a copier, a water cooler, a whiteboard and a projection screen, each drawn on the plan, in elevations and in 3D (#84).
+- Shift held while dragging what is selected moves it level or upright only, whichever way the pointer has gone further, pressed before the drag or during it. A click with Shift on something selected still takes it out of the selection, now when the button is let go.
+- A table of areas added and taken away, for a permit: each closed shape or room marked under Area in Properties (Add it, Take it away) is listed by its name, with how it is worked out (5.80 × 0.75) and its area, and the total is what is left (Object library › Tables of quantities, #88).
+- The Door tool shows the ways a door can open as pictures in the bar above the tools: the one chosen is kept from either side of a wall, and for the next doors, until another tool is taken. By the pointer, the first choice, opens it to the side of the wall the pointer is on, as before.
+- A Stair button under the arrow of Door in the toolbar, beside Window and Roof: its shape (straight, L-shaped, U-shaped, spiral) is chosen in the bar above the tools, with its width (a spiral's radius), the way it turns and whether it goes up or down, kept for the next one.
+
+### Improved
+- The Trim tool cuts rectangles and polygons too, leaving them open; clicked where nothing crosses them, they lose the side clicked, as does a polyline nothing crosses.
+- A DXF export lists the drawing's layers to tick, hidden ones too; furniture and components are written as blocks, one for each model, inserted wherever they are placed.
+- The drawing check looks at stairs too: a stair whose flight goes through a wall, or that overlaps another stair or a floor opening on its plan (unless they are the same stairwell), is listed in the Problems panel (File › Check the drawing) and told to the Assistant after its edits (#153).
+
+### Fixed
+- A command typed as soon as the command palette (Ctrl+K) opens is the one run: the palette sometimes cleared what was just typed, and Enter then ran another command.
+- Stopping the Assistant in the desktop app says Stopped, no longer that the service could not be reached (Ollama and other services).
+- The Assistant still sees a picture attached earlier in a conversation after the model or the thinking effort is changed, the conversation reopened or the app started again.
+- When a model spends its whole answer thinking and writes nothing, the Assistant says so and suggests a lower thinking effort, instead of ending as if it had finished; a reply cut off for running out of room is said to be cut off, and kept in the conversation.
+
 ## 2.31.0 — 2026-12-26
 
 ### New

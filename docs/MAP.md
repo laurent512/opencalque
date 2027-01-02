@@ -14,7 +14,7 @@ person can point at, none for internals.
 | The tabs of the drawings open, under the menu bar | `DocumentTabs.tsx` draws them; `tabs.ts` keeps the drawings not shown; opening and closing in `actions/file.ts` |
 | A shortcut, a menu item, anything a key does | `commands.ts` (`keys`); the list in Preferences reads it. Shown in `docs/GUIDE.md` |
 | The right-click menu on the canvas | `ContextMenu.tsx` (command ids) |
-| The toolbar at the bottom, its tools and their hints | `toolbar.ts`, `tools.ts` (hints by `drawStep`), icons in `icons.ts`; its buttons and their lists in `Stage.tsx`; the bar above the tools in `QuickBar.tsx`: a row of the tool's settings, its modes first, as wide as its widest mode (the fields of the others `reserved`), and over it, while a shape is drawn, a row of what is measured from the point clicked (the Window and Roof buttons' modes in `placeModes.ts`) |
+| The toolbar at the bottom, its tools and their hints | `toolbar.ts`, `tools.ts` (hints by `drawStep`), icons in `icons.ts`; its buttons and their lists in `Stage.tsx`; the bar above the tools in `QuickBar.tsx`: a row of the tool's settings, its modes first, as wide as its widest mode (the fields of the others `reserved`), and over it, while a shape is drawn, a row of what is measured from the point clicked (the Window, Roof and Stair buttons' modes in `placeModes.ts`; a stair's width, turn and way, `StairSettings`) |
 | The bar over the toolbar while drawing (sizes to type, colours, a wall's justify) | `QuickBar.tsx` |
 | The area of the drawing, the status bar (pointer position, zoom), align / stack / space | `Stage.tsx` |
 | The bar over the canvas while going through placements | `InstanceBar.tsx` |
@@ -29,7 +29,7 @@ person can point at, none for internals.
 
 Each panel's frame is `[data-panel="<id>"]`, the ids of `PANELS` in `dock.ts`: `pages`, `layers`,
 `components`, `objects` (Structure), `colors`, `materials`, `dimensionStyles`, `properties`,
-`assistant`, `problems`. Their place, rails and dragging are `Layout.tsx`; showing one is `dock.ts`.
+`assistant`, `problems`, `circuits`. Their place, rails and dragging are `Layout.tsx`; showing one is `dock.ts`.
 
 | Panel | Where it is |
 | --- | --- |
@@ -40,6 +40,7 @@ Each panel's frame is `[data-panel="<id>"]`, the ids of `PANELS` in `dock.ts`: `
 | Colours | `panels/LeftPanel.tsx`: `Colors` |
 | Materials | `panels/MaterialsPanel.tsx`; dragging one onto the plan: `materialDrag.tsx` |
 | Dimension styles | `panels/DimensionStylesPanel.tsx` |
+| Circuits (the consumer unit) | `panels/CircuitsPanel.tsx`, its actions `actions/circuits.ts`; what it counts `panelOf` in `core/src/networks/circuits.ts`; the colours on the plan `canvas/circuitMarks.ts`; the Circuit field `CircuitChoice` in `panels/properties/FieldRow.tsx` (probe `circuits`) |
 | Properties | `panels/properties/Properties.tsx`, one file per kind of section (`walls.tsx`, `paper.tsx`, `modifiers.tsx`, `building.tsx` (levels), `viewpoint.tsx`, `sun.tsx`, `tables.tsx`…); the rows `FieldRow.tsx` |
 | Fields tied by a calculation (a stair's): what a field changes outlined and said, what is said beside a heading (`Aside`), a number marked as not right (`Warned`) | `LinkedRow` in `panels/properties/FieldRow.tsx`; which, in the kind's data (`LinkedDef`) |
 | The ⓘ beside Selection, for a stair: what its sizes measure, drawn | `panels/properties/stairMeasures.tsx` |

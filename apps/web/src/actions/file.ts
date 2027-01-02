@@ -1,4 +1,4 @@
-import { applyOps, componentsOf, createDocument, dxfOps, freeComponentName, importComponents, NewerFormatError, numbersOps, parseDocument, pdfDraft, pdfFontCharacters, pdfFromDraft, pdfPictures, quantities, quantitiesCsv, readDocument, serializeDocument, rootOf, settingsOf, sheetSVG, svgBox, svgScale, toDXF, toSVG, type Document, type Op, type PdfPicture, type QuantityLabels } from '@opencalque/core'
+import { applyOps, componentsOf, createDocument, dxfOps, freeComponentName, importComponents, NewerFormatError, numbersOps, papersInOrder, parseDocument, pdfDraft, pdfFontCharacters, pdfFromDraft, pdfPictures, quantities, quantitiesCsv, readDocument, serializeDocument, rootOf, settingsOf, sheetSVG, svgBox, svgScale, toDXF, toSVG, type Document, type Op, type PdfPicture, type QuantityLabels } from '@opencalque/core'
 import { abortable } from '../abortable'
 import { showPanel } from '../dock'
 import { registry } from '../extensions'
@@ -378,7 +378,8 @@ export const exportPdf = async (only?: string[], onProgress?: (stage: PdfExportS
     try {
       signal?.throwIfAborted()
       const { doc, selection } = get()
-      const papers = Object.values(doc.nodes).filter((node) => node.type === 'paper')
+      // In the order their sheets are printed (`papersInOrder`), as the export window lists them.
+      const papers = papersInOrder(doc)
       if (papers.length === 0) return toast(t('Add a paper first (F): it sets the size and the scale of the printed sheet.'))
       const chosen = only ?? papers.filter((paper) => selection.includes(paper.id)).map((paper) => paper.id)
       const ids = chosen.length > 0 ? chosen : undefined
@@ -396,11 +397,15 @@ export const exportPdf = async (only?: string[], onProgress?: (stage: PdfExportS
   return exported
 }
 
-/** Exports one page (or, without one given, what is being edited) for other CAD programs; given `only`, those objects of it alone. */
-export const exportDxf = (container?: string, only?: string[]) =>
+/**
+ * Exports one page (or, without one given, what is being edited) for other CAD programs; given
+ * `only`, those objects of it alone; given `layers`, those layers of it, hidden or not. Furniture
+ * and components are blocks, named in the user's language.
+ */
+export const exportDxf = (container?: string, only?: string[], layers?: string[]) =>
   guarded(async () => {
     const { doc, scope } = get()
-    await platform.save(toDXF(doc, container ?? scope, registry, { marks: usePrefs.getState().exportMarks, only }), `${baseName()}.dxf`)
+    await platform.save(toDXF(doc, container ?? scope, registry, { marks: usePrefs.getState().exportMarks, only, layers, translate: (text) => t(text) }), `${baseName()}.dxf`)
   })
 
 /**

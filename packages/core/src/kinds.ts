@@ -31,6 +31,7 @@ import { mosaicLayoutOf, type Box } from './mosaic'
 import { cameraEdges, cameraPrimitives, fovThrough, frameHeight, markTip } from './camera'
 import { sunPrimitives, sunSpot, timeNear } from './sunmark'
 import { bendThrough, linkMiddle, linkPrimitives } from './networks'
+import { circuitNumber, circuitOf } from './networks/circuits'
 import { bentOpening, bulgeThrough, courseOf, GLASS_RAILING_FILL, heightAboveFloor, hostWall, materialSeams, mountOf, openingMeasured, RAILING_BAR, RAILING_METAL, RAILING_POST, railingBarSpots, railingPostSpots, railingStyle, wallArc, wallMiddle, wallParallel, wallPoints, wallPolygons, wallSeams, wallOutlineRuns, wallSides, wallSpot } from './walls'
 
 export const DEFAULT_INK = '#1f1f1f'
@@ -319,19 +320,27 @@ export function heightText(z: number, drawing: DrawingSettings = {}): string {
 const HEIGHT_LABEL = 110
 
 /**
- * The height above the floor of an object fixed on a wall, written beside it on the plan when it
- * says so (`showHeight`): just past what it draws, on the side it stands out to, upright whichever
- * way the object is turned. `own` is what it draws, in its own coordinates.
+ * What an object writes beside itself on the plan when it says so: its height above the floor when
+ * it is fixed on a wall (`showHeight`), as electrical plans do, and the circuit it is on
+ * (`showCircuit`, "C3"), a line further out. Just past what it draws, on the side it stands out to
+ * (under it for what is not on a wall), upright whichever way the object is turned. `own` is what
+ * it draws, in its own coordinates.
  */
 function heightLabel(node: NodeOf<'parametric'>, own: Primitive[], ctx: KindContext): Primitive[] {
-  const mount = node.showHeight ? mountOf(node, ctx.registry) : null
-  const z = mount?.on === 'wall' ? heightAboveFloor(node, ctx.registry) : null
-  if (!mount || z === null) return []
+  const mount = node.showHeight || node.showCircuit ? mountOf(node, ctx.registry) : null
+  const z = node.showHeight && mount?.on === 'wall' ? heightAboveFloor(node, ctx.registry) : null
+  const circuit = node.showCircuit ? circuitOf(ctx.doc, node) : null
+  const number = circuit ? circuitNumber(ctx.doc, circuit.id) : null
+  const lines = [...(z === null ? [] : [heightText(z, ctx.doc.settings)]), ...(number === null ? [] : [`C${number}`])]
+  if (lines.length === 0) return []
   const box = own.map(primitiveBounds).reduce<Bounds | null>((all, one) => unionBounds(all, one), null)
-  const up = mount.out === 'up'
-  const local = { x: box ? (box.minX + box.maxX) / 2 : 0, y: up ? (box?.minY ?? 0) - HEIGHT_LABEL * 0.9 : (box?.maxY ?? 0) + HEIGHT_LABEL * 0.9 }
-  const at = applyTransform(local, node)
-  return [{ kind: 'text', x: at.x, y: at.y + HEIGHT_LABEL * 0.35, text: heightText(z, ctx.doc.settings), size: HEIGHT_LABEL, align: 'center' }]
+  const up = mount?.on === 'wall' && mount.out === 'up'
+  return lines.map((text, i): Primitive => {
+    const out = HEIGHT_LABEL * (0.9 + i * 1.25)
+    const local = { x: box ? (box.minX + box.maxX) / 2 : 0, y: up ? (box?.minY ?? 0) - out : (box?.maxY ?? 0) + out }
+    const at = applyTransform(local, node)
+    return { kind: 'text', x: at.x, y: at.y + HEIGHT_LABEL * 0.35, text, size: HEIGHT_LABEL, align: 'center' }
+  })
 }
 
 /** How tall what an object writes beside itself is (`caption`), in mm. */

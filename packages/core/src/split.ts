@@ -162,7 +162,7 @@ function along(node: Node): Run | null {
   }
   if (node.type === 'ellipse') return node.rx > 1e-9 && node.ry > 1e-9 ? roundRun(node) : null
   // A divider is cut along its curve too, though it is not trimmed.
-  const points = node.type === 'divider' ? dividerLine(node) : runPoints(node)
+  const points = node.type === 'divider' ? dividerLine(node) : (loopPoints(node) ?? runPoints(node))
   return points && points.length >= 2 ? pathRun(points) : null
 }
 
@@ -242,8 +242,27 @@ export interface TrimPlace {
   piece: Vec2[]
 }
 
-/** What the trim tool works on: a straight wall, a line, a straight divider, an open polyline or curve, an ellipse, a circle or an arc. */
-export const canTrim = (node: Node): boolean => canSplit(node) || node.type === 'ellipse'
+/** What the trim tool works on: a straight wall, a line, a straight divider, a polyline or a curve (closed too), a rectangle, an ellipse, a circle or an arc. */
+export const canTrim = (node: Node): boolean => canSplit(node) || node.type === 'ellipse' || loopPoints(node) !== null
+
+/**
+ * The points round a closed shape that is trimmed, from where it starts back to it: a rectangle's
+ * corners, a polygon's, or the curve a closed curve draws, finely. Null for anything else.
+ */
+function loopPoints(node: Node): Vec2[] | null {
+  if (node.type === 'rect') return node.width > 1e-6 && node.height > 1e-6 ? [...rectCorners(node), rectCorners(node)[0]] : null
+  return node.type === 'polyline' && node.closed && node.points.length >= 3 ? curveFine(node.points, true, node.smooth) : null
+}
+
+/**
+ * Where the corners of a rectangle or of a polyline of straight stretches are, along it: what stops
+ * the trim tool where too little crosses it, so that it takes the side under the pointer away. The
+ * ends of an open one are left out; a curve has none.
+ */
+function cornersAlong(node: Node, run: Run & { starts?: number[] }): number[] {
+  if (!run.starts || !(node.type === 'rect' || (node.type === 'polyline' && !node.smooth))) return []
+  return node.type === 'polyline' && !node.closed ? run.starts.slice(1) : run.starts
+}
 
 /**
  * The points of what can be trimmed or cut, from its start to its end: a straight wall's line, a
@@ -377,8 +396,30 @@ function crossings(doc: Document, node: Node, run: Run): number[] {
     const cuts = cutsRound(node, edges).sort((p, q) => p - q)
     return arcOf(node) ? cuts.filter((s) => s > near && s < run.length - near) : cuts.filter((s, i) => i === 0 || s - cuts[i - 1] > near)
   }
+  const loop = loopPoints(node)
+  if (loop) {
+    // Round a closed shape, which has no end: each crossing once, one on a corner or where it starts too.
+    const cuts = cutsAlong(loop, edges)
+      .map((s) => (s >= run.length - JOIN_TOLERANCE ? 0 : s))
+      .sort((p, q) => p - q)
+    return cuts.filter((s, i) => (i === 0 || s - cuts[i - 1] > JOIN_TOLERANCE) && (i === 0 || i < cuts.length - 1 || cuts[0] + run.length - s > JOIN_TOLERANCE))
+  }
   const points = runPoints(node)
   return points ? cutsAlong(points, edges).filter((s) => s > JOIN_TOLERANCE && s < run.length - JOIN_TOLERANCE).sort((p, q) => p - q) : []
+}
+
+/** The points along a run of straight stretches `points` from `from` to `to`: where it starts, the corners between, where it ends; round a closed one, past where it starts. */
+function stretchOf(points: Vec2[], from: number, to: number, closed: boolean): Vec2[] {
+  const run = pathRun(points)
+  const wrap = (s: number) => (closed ? ((s % run.length) + run.length) % run.length : s)
+  const at = (s: number): Vec2 => {
+    const p = run.at(wrap(s))
+    return { x: tidy(p.x), y: tidy(p.y) }
+  }
+  // Each corner where it lies along the stretch, round once more for a closed one.
+  const corners = (closed ? [-1, 0, 1, 2] : [0]).flatMap((round) => run.starts.map((s, i) => ({ s: s + round * run.length, p: points[i] })))
+  const between = corners.filter((c) => c.s > from + 1e-6 && c.s < to - 1e-6).sort((a, b) => a.s - b.s)
+  return [at(from), ...between.map((c) => ({ x: tidy(c.p.x), y: tidy(c.p.y) })), at(to)]
 }
 
 /**
@@ -389,16 +430,51 @@ function crossings(doc: Document, node: Node, run: Run): number[] {
  * (a curved wall, a closed shape).
  */
 export function trimPlace(doc: Document, node: Node, p: Vec2): TrimPlace | null {
-  const run = canTrim(node) && node.parent !== null && (node.type === 'ellipse' || runPoints(node)) ? along(node) : null
+  const loop = loopPoints(node)
+  const run = canTrim(node) && node.parent !== null && (node.type === 'ellipse' || loop || runPoints(node)) ? along(node) : null
   if (!run || run.length < 1e-6) return null
-  const cuts = cutsOf(doc, node, run)
+  // A whole ellipse, a rectangle and a closed polyline have no end: what is taken lies between two crossings.
+  const whole = (node.type === 'ellipse' && !arcOf(node)) || loop !== null
+  const enough = whole ? 2 : 1
+  let cuts = cutsOf(doc, node, run)
+  // Too little crosses it: a rectangle or a polyline of straight stretches loses the side under the pointer, from corner to corner.
+  if (cuts.length < enough) cuts = [...new Set([...cuts, ...cornersAlong(node, run)])].sort((a, b) => a - b)
+  if (cuts.length < enough) return null
   const s = run.project(p)
-  const whole = node.type === 'ellipse' && !arcOf(node)
-  if (cuts.length < (whole ? 2 : 1)) return null
   const from = cuts.filter((cut) => cut < s).pop() ?? (whole ? cuts[cuts.length - 1] - run.length : 0)
   const to = cuts.find((cut) => cut > s) ?? (whole ? cuts[0] + run.length : run.length)
+  const fine = node.type === 'rect' || (node.type === 'polyline' && !node.smooth)
+  if (fine) return { from, to, length: run.length, piece: stretchOf(loop ?? runPoints(node)!, from, to, loop !== null) }
   const steps = Math.max(2, Math.ceil(((to - from) / run.length) * (node.type === 'ellipse' ? 90 : 32)))
-  return { from, to, length: run.length, piece: Array.from({ length: steps + 1 }, (_, i) => run.at(from + ((to - from) * i) / steps)) }
+  const at = (t: number) => run.at(loop ? ((t % run.length) + run.length) % run.length : t)
+  return { from, to, length: run.length, piece: Array.from({ length: steps + 1 }, (_, i) => at(from + ((to - from) * i) / steps)) }
+}
+
+/**
+ * What is left of a rectangle or a closed polyline once `place` is taken away: an open polyline
+ * from where the stretch ends round to where it starts. A curve through its points keeps those it
+ * flows through; a spline, points that pull it along what is left as it ran (`splineThrough`).
+ */
+function loopRest(node: NodeOf<'rect'> | NodeOf<'polyline'>, place: TrimPlace): Vec2[] | null {
+  const from = place.to
+  const to = place.from + place.length
+  if (to - from < 1e-6) return null
+  if (node.type === 'rect' || !node.smooth) return stretchOf(loopPoints(node)!, from, to, true)
+  const curve = loopPoints(node)!
+  const run = pathRun(curve)
+  const wrap = (s: number) => ((s % run.length) + run.length) % run.length
+  const at = (s: number): Vec2 => {
+    const p = run.at(wrap(s))
+    return { x: tidy(p.x), y: tidy(p.y) }
+  }
+  // Where each of its own points lies along the curve it draws (`CURVE_STEPS` pieces to each stretch), round once more past where it starts.
+  const own = [0, 1].flatMap((round) => node.points.map((point, i) => ({ s: run.starts[i * CURVE_STEPS] + round * run.length, point })))
+  const kept = own.filter((o) => o.s > from + JOIN_TOLERANCE && o.s < to - JOIN_TOLERANCE)
+  if (node.smooth !== 'spline') return [at(from), ...kept.map((o) => ({ x: tidy(o.point.x), y: tidy(o.point.y) })), at(to)]
+  const count = Math.max(8, Math.ceil(((to - from) / run.length) * curve.length))
+  const shares = Array.from({ length: count + 1 }, (_, i) => i / count)
+  const samples = shares.map((share) => at(from + (to - from) * share))
+  return splineThrough(samples, shares, Math.max(1, kept.length + 1)).map((p) => ({ x: tidy(p.x), y: tidy(p.y) }))
 }
 
 /**
@@ -508,6 +584,17 @@ export function trimOps(node: Node, place: TrimPlace, newId: string): Op[] | nul
   const angle = (s: number) => tidy(turn((arc?.from ?? 0) + s))
   // Of a whole ellipse, what is left runs on round from where the stretch ends to where it starts.
   if (node.type === 'ellipse' && !arc) return place.to - place.from < place.length ? [{ op: 'update_node', id: node.id, patch: { from: angle(place.to), to: angle(place.from) } }] : null
+  // A rectangle or a polygon is left open, as a polyline of the same look: a rectangle becomes one, with the id given.
+  if (node.type === 'rect' || (node.type === 'polyline' && node.closed)) {
+    const points = loopRest(node, place)
+    if (!points || points.length < 2) return null
+    if (node.type === 'polyline') return [{ op: 'update_node', id: node.id, patch: { points, closed: false } }]
+    const { id, type: _, x: __, y: ___, width: ____, height: _____, rotation: ______, ...rest } = node
+    return [
+      { op: 'remove_node', id },
+      { op: 'add_node', node: { ...rest, type: 'polyline', id: newId, points } as NodeInput },
+    ]
+  }
   const atStart = place.from <= 0
   const atEnd = place.to >= place.length
   if (atStart && atEnd) return null

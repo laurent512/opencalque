@@ -3,6 +3,7 @@ import { architecture } from '@opencalque/ext-architecture'
 import annotation from '../extensions/annotation.json'
 import electrical from '../extensions/electrical.json'
 import furniture from '../extensions/furniture.json'
+import office from '../extensions/office.json'
 import outdoor from '../extensions/outdoor.json'
 
 /**
@@ -13,7 +14,7 @@ import outdoor from '../extensions/outdoor.json'
  */
 
 /** Every file in `extensions/`. `warehouse.test.ts` fails when one is left out. */
-const EXTENSION_FILES = { 'annotation.json': annotation, 'electrical.json': electrical, 'furniture.json': furniture, 'outdoor.json': outdoor }
+const EXTENSION_FILES = { 'annotation.json': annotation, 'electrical.json': electrical, 'furniture.json': furniture, 'office.json': office, 'outdoor.json': outdoor }
 
 let bundled: DeclarativeExtension[] | undefined
 

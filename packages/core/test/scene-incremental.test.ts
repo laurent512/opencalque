@@ -191,6 +191,16 @@ describe('a scene built while a gesture is under way', () => {
     expect(sceneDifference(after, buildScene(moved, 'page_1', registry, undefined, { live: true }))).toBeNull()
   })
 
+  it('draws a table of areas again when a shape it counts changes', () => {
+    const doc = applyEdit(withSun(), [
+      { op: 'add_node', node: { type: 'rect', id: 'outline', parent: 'page_1', x: 0, y: 20_000, width: 5000, height: 4000, counted: 'add' } as never },
+      { op: 'add_node', node: { type: 'table', id: 'areas', parent: 'page_1', x: 20_000, y: 0, schedule: 'areas' } as never },
+    ], registry).doc
+    const scene = buildScene(doc, 'page_1', registry)
+    const wider = applyEdit(doc, [{ op: 'update_node', id: 'outline', patch: { width: 6000 } }], registry).doc
+    expect(sceneDifference(buildScene(wider, 'page_1', registry, { doc, scene }), buildScene(wider, 'page_1', registry))).toBeNull()
+  })
+
   it('is the scene built from nothing once the gesture ends, through random gestures', () => {
     const doc0 = applyEdit(withSun(), [{ op: 'add_node', node: { type: 'table', id: 'quantities', parent: 'page_1', x: 20_000, y: 0, schedule: 'walls' } as never }], registry).doc
     for (const seed of [1, 2, 3, 4, 5, 6]) {

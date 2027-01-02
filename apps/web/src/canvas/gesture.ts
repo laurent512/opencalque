@@ -17,7 +17,7 @@ export type Gesture =
    * that box: dragged, the selection moves; released without moving, that object is selected. With
    * `enters`, it was in the picture of the view selected alone: released without moving, it goes into it.
    */
-  | { kind: 'press'; at: Vec2; start: Vec2; nodes: Node[]; beside?: boolean; picks?: string; enters?: NodeOf<'elevation'> | NodeOf<'planview'> }
+  | { kind: 'press'; at: Vec2; start: Vec2; nodes: Node[]; beside?: boolean; picks?: string; drops?: string; enters?: NodeOf<'elevation'> | NodeOf<'planview'> }
   /** The connect tool has taken a switch (or a light): the next clicks link it to what it controls (or what controls it). */
   | { kind: 'connect'; from: string }
   /** The tag tool has taken the door or window `of`: its tag follows the pointer until a click puts it down. */
@@ -98,6 +98,8 @@ export type Gesture =
    * they are moved by, which goes where the pointer says.
    */
   | { kind: 'displace'; ids: string[]; copies: string[]; from: Vec2 }
+  /** The mirror tool: what it mirrors, what a copy takes (a paper takes what is on it), and the first point of the axis, the pointer giving the second. */
+  | { kind: 'mirror'; ids: string[]; copies: string[]; from: Vec2 }
   /**
    * A long face of the selected wall being dragged: the wall gets thicker or thinner from that
    * side, the other face staying where it is. `moving` is what moves with it, which the face does

@@ -26,7 +26,7 @@ export type ProposalStatus =
   | 'replaced'
 
 /** The collections of a drawing a proposal can change, each kept by id. */
-const COLLECTIONS = ['nodes', 'layers', 'colors', 'materials', 'dimensionStyles', 'presets'] as const
+const COLLECTIONS = ['nodes', 'layers', 'colors', 'materials', 'dimensionStyles', 'presets', 'networks'] as const
 type Collection = (typeof COLLECTIONS)[number]
 /** What a drawing says of itself, changed by `set_document`. */
 const OWN = ['name', 'info', 'settings'] as const
@@ -42,6 +42,7 @@ export interface Snapshot {
   materials?: Record<string, unknown>
   dimensionStyles?: Record<string, unknown>
   presets?: Record<string, unknown>
+  networks?: Record<string, unknown>
   own?: { name?: unknown; info?: unknown; settings?: unknown }
 }
 
@@ -329,10 +330,10 @@ function patchFrom(from: Record<string, unknown>, to: Record<string, unknown>, f
   return patch
 }
 
-const ADD = { layers: 'add_layer', colors: 'add_color', materials: 'add_material', dimensionStyles: 'add_dimension_style', presets: 'add_preset' } as const
-const UPDATE = { layers: 'update_layer', colors: 'update_color', materials: 'update_material', dimensionStyles: 'update_dimension_style', presets: 'update_preset' } as const
-const REMOVE = { layers: 'remove_layer', colors: 'remove_color', materials: 'remove_material', dimensionStyles: 'remove_dimension_style', presets: 'remove_preset' } as const
-const FIELD = { layers: 'layer', colors: 'color', materials: 'material', dimensionStyles: 'dimensionStyle', presets: 'preset' } as const
+const ADD = { layers: 'add_layer', colors: 'add_color', materials: 'add_material', dimensionStyles: 'add_dimension_style', presets: 'add_preset', networks: 'add_network' } as const
+const UPDATE = { layers: 'update_layer', colors: 'update_color', materials: 'update_material', dimensionStyles: 'update_dimension_style', presets: 'update_preset', networks: 'update_network' } as const
+const REMOVE = { layers: 'remove_layer', colors: 'remove_color', materials: 'remove_material', dimensionStyles: 'remove_dimension_style', presets: 'remove_preset', networks: 'remove_network' } as const
+const FIELD = { layers: 'layer', colors: 'color', materials: 'material', dimensionStyles: 'dimensionStyle', presets: 'preset', networks: 'network' } as const
 
 /**
  * The operations that take `change` back out of `doc`, as a step of its own: what it added

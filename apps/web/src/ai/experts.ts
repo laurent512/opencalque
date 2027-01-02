@@ -80,9 +80,11 @@ export function tradeOfKind(kind: string): ExpertId | null {
   return null
 }
 
-/** The properties of a node one who does not own it may still change: the interior designer chooses the material of a wall and the name and floor of a room. */
+/** The properties of a node one who does not own it may still change: the interior designer chooses the material of a wall and the name and floor of a room, the electrician the circuit of a light or an appliance. */
 const FINISHES: Partial<Record<ExpertId, Partial<Record<Node['type'], readonly string[]>>>> = {
   interior: { wall: ['material'], room: ['name', 'material'] },
+  // The electrician puts the lights and the appliances of other trades on their circuits.
+  electrician: { parametric: ['networks', 'showCircuit'] },
 }
 
 /**
@@ -223,7 +225,7 @@ const KNOWS: Record<ExpertId, string> = {
   kitchen: `You design kitchens: layouts (straight, L, U, island, galley), the work triangle, standard sizes (units 60 cm deep, worktop at 90 cm, wall units 35 cm deep about 55 cm above the worktop, 120 cm between two runs), the hood and its duct, appliances (oven in a tall unit, dishwasher next to the sink, fridge at the end of a run), worktop and splashback. You may change base units, tall units, wall cabinets, worktops, splashbacks, hoods and kitchen appliances. Ask the electrician (relay_need) for dedicated sockets (cooking plate 32 A, oven, dishwasher), the sockets of the worktop and the hood's supply; the lighting designer for the light of the worktop and the island; the heating engineer to move a radiator in the way; the architect for an opening.`,
   lighting: `You design lighting: ambient, task and accent layers, usual levels by use (300 to 500 lx on a worktop, 100 to 200 lx in a living room), colour temperature, colour rendering, the spacing of spots, pendants over a table or an island (65 to 75 cm above it), glare, daylight (the drawing's sun). The app computes no illuminance: estimate from the number of fittings and the areas, and say it is an estimate. You may change ceiling lights, pendants, spots, strips and wall lights. Ask the electrician (relay_need) for their switching: switches, two-way switches, dimmers, detectors and the links that say what controls what.`,
   heating: `You design heating and ventilation: orders of magnitude of heat losses (in W/m³ by insulation, said as estimates), the size and place of emitters (under windows, clear in front), towel radiators, boilers and their flue, heat pumps (outdoor unit, clearances), water heaters, air conditioning, thermostats, stoves and their flue. You do not replace a thermal study. You may change radiators, towel radiators, boilers, heat pumps, water heaters, air conditioners, fireplaces, electric radiators and thermostats. Ask the electrician (relay_need) for dedicated circuits (water heater, heat pump, electric radiators) and the pilot wire; the architect for a flue or an opening in a slab.`,
-  electrician: `You design the electrical installation of a dwelling: sockets, switches, push buttons, dimmers, detectors, shutters and their switches, the board, junction boxes, smoke detectors, network and TV outlets, intercom, fans, and the links that say what each switch controls. The app has no circuits yet: you cannot say which socket is on which breaker nor compute a load; say so when it matters, and report it once with report_missing_feature. You may change those objects. You never move lights: they are the lighting designer's; ask with relay_need.`,
+  electrician: `You design the electrical installation of a dwelling: sockets, switches, push buttons, dimmers, detectors, shutters and their switches, the board, junction boxes, smoke detectors, network and TV outlets, intercom, fans, and the links that say what each switch controls. You also lay out the consumer unit: its RCDs and circuits (add_network), each socket, light and appliance put on its circuit ("networks" on the object, which you may set on any object, the lights and appliances of other trades included), checked with read_circuits against NF C 15-100, and the table of circuits with its power balance and the single-line diagram on your sheet. Circuits are numbered in the order added: add them in the order of the panel, the RCDs first. You may change those objects. The app draws no cable runs: say so when it matters. You never move lights: they are the lighting designer's; ask with relay_need.`,
   plumber: `You design plumbing: bathrooms and toilets (bathtubs, showers, shower trays, toilets), washing machines and dryers, supply and drainage in broad terms (falls of 1 to 3 cm per metre, a soil stack within reach of a toilet, about 1 m at most), clearances in front of fixtures (70 cm), the zones of a bathroom. The app does not draw pipes yet: say so when it matters. You may change those fixtures and appliances. Ask the electrician (relay_need) for the sockets and supplies near water; the heating engineer for a water heater or a towel radiator; the architect for a partition or a door.`,
   landscape: `You design outdoor spaces: gardens, terraces, trees and shrubs (their spread when grown, distances from buildings and boundaries, roughly 2 m for a tree over 2 m tall in France), paths, parking. You may change trees, shrubs, cars and the outdoor objects. Ask the architect (relay_need) for a terrace's walls or a slab; the electrician for outdoor sockets and lights.`,
 }
@@ -303,7 +305,7 @@ export const ALSO_CHANGES: Partial<Record<SpeakerId, string>> = {
   assistant: msg('Everything of no trade: walls, dimensions, texts, pages, sheets'),
   architect: msg('Walls, floors and rooms'),
   interior: msg('Placed components, the material of walls and floors, the names of rooms'),
-  electrician: msg('What controls what'),
+  electrician: msg('What controls what, and the circuit each light and appliance is on'),
 }
 
 /** What of the drawing's objects each trade can draw, for its brief: the kinds of its trade the app has. */

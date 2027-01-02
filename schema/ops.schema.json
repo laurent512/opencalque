@@ -446,6 +446,78 @@
         "properties": {
           "op": {
             "type": "string",
+            "const": "add_network"
+          },
+          "network": {
+            "type": "object",
+            "properties": {
+              "domain": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "domain"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "op",
+          "network"
+        ],
+        "additionalProperties": false,
+        "description": "Adds a network to the drawing: an electrical circuit of the consumer unit (domain \"electrical\", its use, rating and cable, under an RCD by \"parent\"), or an RCD (kind \"rcd\"). Objects go on it with \"networks\": [\"<id>\"]. Circuits are numbered C1, C2… in the order they are added."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string",
+            "const": "update_network"
+          },
+          "id": {
+            "type": "string"
+          },
+          "patch": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "Shallow merge patch: each key replaces that property, and a null value removes it."
+          }
+        },
+        "required": [
+          "op",
+          "id",
+          "patch"
+        ],
+        "additionalProperties": false,
+        "description": "Changes a network. A null in the patch removes that property."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string",
+            "const": "remove_network"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "Removes a network. The circuits under an RCD removed are under none after; objects that named it are on no circuit (take it out of their \"networks\" too)."
+      },
+      {
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string",
             "const": "update_color"
           },
           "id": {

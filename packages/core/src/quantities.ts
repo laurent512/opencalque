@@ -1,5 +1,6 @@
 import { floorMaterialOf, wallMaterialOf } from './material-defaults'
 import { applyTransform, len, sub, type Vec2 } from './geometry'
+import { countedAreas, type CountedArea } from './countedAreas'
 import type { Registry } from './registry'
 import { floorArea, roomAt } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
@@ -107,6 +108,8 @@ export interface Quantities {
   floors: FloorQuantity[]
   materials: MaterialQuantity[]
   objects: ObjectQuantity[]
+  /** The shapes and rooms marked as counted, for a table of areas: below zero those taken away. */
+  areas: CountedArea[]
 }
 
 /** How deep placements of components inside components are counted, as they are drawn. */
@@ -233,6 +236,7 @@ export function quantities(doc: Document, pageId: string, registry: Registry): Q
     floors: [...floors.values()].sort((a, b) => a.material.localeCompare(b.material)),
     materials,
     objects: objectsOn(doc, nodes, registry),
+    areas: countedAreas(doc, pageId),
   }
 }
 
@@ -388,6 +392,7 @@ function imperial(q: Quantities): Quantities {
     floors: q.floors.map((floor) => ({ ...floor, area: ft2(floor.area) })),
     materials: q.materials.map((m) => ({ ...m, thickness: inches(m.thickness), length: ft(m.length), area: maybe(ft2)(m.area), volume: maybe(ft3)(m.volume) })),
     objects: q.objects,
+    areas: q.areas.map((one) => ({ ...one, area: ft2(one.area), ...(one.from ? { from: { ...one.from, a: ft(one.from.a), b: ft(one.from.b) } } : {}) })),
   }
 }
 

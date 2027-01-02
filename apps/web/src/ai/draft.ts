@@ -134,7 +134,7 @@ function onLayer(doc: Document, ops: Op[], layer: string, name: string, persons:
 const OFF_THE_TRADE = new Set(['paper', 'planview', 'elevation', 'autodimensions', 'table', 'mosaic', 'camera'])
 
 /** The key under which each kind of thing an operation adds keeps its value. */
-const ADDED = { add_node: 'node', add_layer: 'layer', add_color: 'color', add_material: 'material', add_dimension_style: 'dimensionStyle', add_preset: 'preset', add_asset: 'asset' } as const
+const ADDED = { add_node: 'node', add_layer: 'layer', add_color: 'color', add_material: 'material', add_dimension_style: 'dimensionStyle', add_preset: 'preset', add_network: 'network', add_asset: 'asset' } as const
 
 /**
  * `ops`, each thing they add given an id when it has none, and nothing of who proposed it

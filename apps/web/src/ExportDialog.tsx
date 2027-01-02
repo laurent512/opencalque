@@ -1,9 +1,9 @@
 import { Modal } from './Modal'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, FileText, Image as Picture, LoaderCircle, PenTool, Ruler, Table2, type LucideIcon } from 'lucide-react'
-import { levelsOn, pageOf, pagesOf, pdfFromDraft, rootOf, svgScale, toSVG, type NodeOf, type PdfColours } from '@opencalque/core'
+import { layersOf, levelsOn, movePaperOps, pageOf, pagesOf, papersInOrder, pdfFromDraft, resolveColor, rootOf, svgScale, toSVG, withLayersShown, type PdfColours } from '@opencalque/core'
 import { exportDxf, exportPng, exportQuantities, exportSheets, exportSvg, PNG_SIZES, savePdf, savePdfSheets, SHEET_DPI } from './actions'
-import { pdfSummary, PROGRESS, QualityStep, SheetPicker, usePdfBuild, useSheetsDrawn } from './exportSteps'
+import { pdfSummary, PROGRESS, QualityStep, SheetPicker, usePdfBuild, useSheetsDrawn, useSheetsSource } from './exportSteps'
 import { msg, t, tn } from './i18n'
 import { forgetSmallerPictures, qualityOf } from './pdfQuality'
 import { setPrefs, usePrefs } from './prefs'
@@ -57,6 +57,8 @@ export function ExportDialog() {
   const [what, setWhat] = useState<'page' | 'sheet' | 'selection'>('page')
   const [only, setOnly] = useState<string[]>([])
   const [within, setWithin] = useState(page)
+  // The layers a DXF is written with: those shown, when it opens.
+  const [dxfLayers, setDxfLayers] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const marks = usePrefs((s) => s.exportMarks)
   const quality = qualityOf(usePrefs((s) => s.pdfQuality))
@@ -65,15 +67,22 @@ export function ExportDialog() {
   const box = useRef<HTMLDivElement>(null)
 
   const pages = pagesOf(doc)
-  // Each page's papers, those in groups too, page by page.
-  const papers = pages.flatMap((p) => Object.values(doc.nodes).filter((node): node is NodeOf<'paper'> => node.type === 'paper' && pageOf(doc, node.parent)?.id === p.id))
+  // Each page's papers, those in groups too, page by page, in the order their sheets are printed: a sheet dragged moves among them.
+  const papers = papersInOrder(doc)
   const ids = papers.filter((paper) => chosen.includes(paper.id)).map((paper) => paper.id)
   // The sheets of a PDF are drawn from the moment it is the format, a few at a time, once for both
   // steps: small to tick them, then the file, written while they are ticked so that the last step
   // opens on it ready.
   // The sheets of a PDF, or of pictures a sheet each (drawn as they print, small, in their colours).
   const pictured = (format === 'svg' || format === 'png') && what === 'sheet'
-  const drawn = useSheetsDrawn(open && (format === 'pdf' || (pictured && step === 'content')), doc, papers.map((paper) => paper.id), marks, format === 'pdf' ? colours : 'colour')
+  // A sheet dragged to another place in the PDF: the drawing keeps the order, one step of undo.
+  const moveSheet = (id: string, target: string, after: boolean) => {
+    const ops = movePaperOps(useStore.getState().doc, id, target, after)
+    if (ops.length > 0) apply(ops)
+  }
+  // Not all drawn again when a sheet is only dragged to another place.
+  const source = useSheetsSource(doc, papers.map((paper) => paper.id))
+  const drawn = useSheetsDrawn(open && (format === 'pdf' || (pictured && step === 'content')), source.doc, source.ids, marks, format === 'pdf' ? colours : 'colour')
   // Each sheet is a bookmark of the PDF, and names its own file when there is one a sheet.
   const titles = ids.map((id) => labelOf(doc, doc.nodes[id]))
   const build = usePdfBuild(open && format === 'pdf' && step !== 'format', drawn, ids, quality, titles)
@@ -89,6 +98,7 @@ export function ExportDialog() {
       const picked = papers.filter((paper) => selection.includes(paper.id)).map((paper) => paper.id)
       setChosen(picked.length > 0 ? picked : papers.map((paper) => paper.id))
       setFrom(page)
+      setDxfLayers(layersOf(doc).filter((layer) => layer.visible !== false).map((layer) => layer.id))
       const objects = selection.filter((id) => doc.nodes[id])
       setOnly(objects)
       setWithin(useStore.getState().scope)
@@ -141,11 +151,12 @@ export function ExportDialog() {
       // An SVG as it is saved, its lines as wide as they print at the scale of the page's sheets.
       const of = selected ? within : from
       const scale = format === 'svg' ? svgScale(doc, rootOf(doc, of)?.id ?? of) : undefined
-      return toSVG(doc, of, registry, { marks, only: selected ? only : undefined, scale })
+      // A DXF shows the layers it is written with.
+      return toSVG(format === 'dxf' ? withLayersShown(doc, dxfLayers) : doc, of, registry, { marks, only: selected ? only : undefined, scale })
     } catch {
       return null
     }
-  }, [open, step, format, selected, sheets, within, from, only, marks, doc])
+  }, [open, step, format, selected, sheets, within, from, only, marks, doc, dxfLayers])
 
   if (!open) return null
   const steps: [Step, string][] = format === 'pdf' ? [['format', t('Format')], ['content', t('Sheets')], ['quality', t('Quality')]] : [['format', t('Format')], ['content', t('Content')]]
@@ -187,7 +198,7 @@ export function ExportDialog() {
     const of = selected ? within : from
     if (format === 'svg') await exportSvg(of, alone)
     else if (format === 'png') await exportPng(of, pixels, alone)
-    else if (format === 'dxf') await exportDxf(of, alone)
+    else if (format === 'dxf') await exportDxf(of, alone, dxfLayers)
     else await exportQuantities(from)
   }
 
@@ -244,7 +255,10 @@ export function ExportDialog() {
             {papers.length === 0 ? (
               <p className="hint">{t('Add a paper first (F): it sets the size and the scale of the printed sheet.')}</p>
             ) : (
-              <SheetPicker doc={doc} papers={papers} chosen={ids} onChange={setChosen} drawn={drawn} />
+              <>
+                <SheetPicker doc={doc} papers={papers} chosen={ids} onChange={setChosen} drawn={drawn} onMove={moveSheet} />
+                {papers.length > 1 && <p className="hint">{t('Drag a sheet to put it elsewhere in the PDF: the order is kept with the drawing.')}</p>}
+              </>
             )}
           </div>
         )}
@@ -261,7 +275,7 @@ export function ExportDialog() {
                 <div className="export-preview-box">
                   <SvgPicture svg={preview} />
                 </div>
-                {format === 'dxf' && <p className="hint">{t("Lines, hatches and dimensions stay editable in CAD programs, on the drawing's layers, with their colours and line weights; plain fills and pictures are not carried over.")}</p>}
+                {format === 'dxf' && <p className="hint">{t("Lines, hatches and dimensions stay editable in CAD programs, on the drawing's layers, with their colours and line weights; furniture and components are blocks, one for each model; plain fills and pictures are not carried over.")}</p>}
               </div>
             )}
             <div className="export-settings">
@@ -287,6 +301,24 @@ export function ExportDialog() {
                   </label>
                 )}
               </section>
+              {format === 'dxf' && layersOf(doc).length > 1 && (
+                <section className="export-section export-layers">
+                  <h3>
+                    {t('Layers')}
+                    <button className="text-button" onClick={() => setDxfLayers(dxfLayers.length === layersOf(doc).length ? [] : layersOf(doc).map((layer) => layer.id))}>
+                      {dxfLayers.length === layersOf(doc).length ? t('Untick all') : t('Tick all')}
+                    </button>
+                  </h3>
+                  {layersOf(doc).map((layer) => (
+                    <label key={layer.id} className="pref-row">
+                      <input type="checkbox" checked={dxfLayers.includes(layer.id)} onChange={(e) => setDxfLayers(e.target.checked ? layersOf(doc).map((each) => each.id).filter((id) => id === layer.id || dxfLayers.includes(id)) : dxfLayers.filter((id) => id !== layer.id))} />
+                      <span className="export-layer-swatch" style={{ background: resolveColor(doc, layer.color) ?? 'currentColor' }} />
+                      {layer.name}
+                      {layer.visible === false && <span className="faint">{t('hidden')}</span>}
+                    </label>
+                  ))}
+                </section>
+              )}
               <section className="export-section">
                 <h3>{t('Options')}</h3>
                 {format === 'png' && sheets && (
@@ -390,7 +422,7 @@ export function ExportDialog() {
         {step !== 'format' && format !== 'pdf' && (
           <>
             {sheets && <span className="export-summary">{tn(ids.length, '{n} sheet chosen', '{n} sheets chosen')}</span>}
-            <button className="pill active" disabled={sheets && ids.length === 0} onClick={run}>
+            <button className="pill active" disabled={(sheets && ids.length === 0) || (format === 'dxf' && layersOf(doc).length > 1 && dxfLayers.length === 0)} onClick={run}>
               {t('Export…')}
             </button>
           </>

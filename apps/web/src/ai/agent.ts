@@ -286,7 +286,12 @@ export async function runRequest(
     const output = await session.send(input, { text: events.onText, thinking: events.onThinking }, signal)
     signal.throwIfAborted()
     if (output.stop === 'refused') return events.onActivity('error', t('The model declined this request.'))
-    if (output.stop === 'truncated') return events.onActivity('error', t('The reply was cut off before it finished. Try asking for less at once.'))
+    if (output.stop === 'truncated') {
+      // Thinking that used the whole output left nothing to act on: said plainly, so it is not
+      // taken for a finished turn.
+      if (output.truncatedByThinking) return events.onActivity('error', t('The model spent its whole answer thinking and wrote nothing. Lower the thinking effort, or ask for less at once.'))
+      return events.onActivity('error', t('The reply was cut off before it finished. Try asking for less at once.'))
+    }
     if (output.stop === 'done') return
     // One after the other, each may change what the next one sees; but calls side by side that may
     // run together (experts consulted at once) do, their results kept in the order they were asked.

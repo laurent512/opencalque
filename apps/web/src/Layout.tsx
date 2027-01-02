@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, useEffect, type FunctionComponent, type ReactNode } from 'react'
-import { BrickWall, Component, Files, Layers as LayersIcon, ListTree, Palette, RulerDimensionLine, SlidersHorizontal, Sparkles, TriangleAlert, X, type LucideIcon } from 'lucide-react'
+import { BrickWall, Component, Files, Layers as LayersIcon, ListTree, Palette, RulerDimensionLine, SlidersHorizontal, Sparkles, TriangleAlert, X, Zap, type LucideIcon } from 'lucide-react'
 import { DockviewReact, getPanelData, themeLight, type DockviewApi, type DockviewGroupPanel, type DockviewPanelApi, type DockviewReadyEvent, type DockviewTheme, type DockviewWillShowOverlayLocationEvent, type IDockviewHeaderActionsProps, type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
 import { ON_DEMAND, PANELS, registerDock, useDock, type PanelId } from './dock'
@@ -14,6 +14,7 @@ import { Colors, Components, Layers, Objects, Pages } from './panels/LeftPanel'
 import { Materials } from './panels/MaterialsPanel'
 import { DimensionStyles } from './panels/DimensionStylesPanel'
 import { ProblemsPanel } from './panels/ProblemsPanel'
+import { CircuitsPanel } from './panels/CircuitsPanel'
 import { Properties } from './panels/properties/Properties'
 import { Stage } from './Stage'
 
@@ -62,6 +63,7 @@ const ICONS: Record<PanelId, LucideIcon> = {
   properties: SlidersHorizontal,
   assistant: Sparkles,
   problems: TriangleAlert,
+  circuits: Zap,
 }
 
 /**
@@ -191,12 +193,13 @@ const COMPONENTS: Record<PanelId | typeof CANVAS, FunctionComponent<IDockviewPan
   properties: framed('properties', Properties),
   assistant: framed('assistant', AssistantPanel, false),
   problems: framedWhenShown('problems', ProblemsPanel),
+  circuits: framedWhenShown('circuits', CircuitsPanel),
 }
 
 /** Where a panel goes when it is opened and its usual neighbours are closed too. */
-const SIDE: Record<PanelId, 'left' | 'right'> = { pages: 'left', layers: 'left', objects: 'left', properties: 'right', assistant: 'right', components: 'right', materials: 'right', colors: 'right', dimensionStyles: 'right', problems: 'right' }
+const SIDE: Record<PanelId, 'left' | 'right'> = { pages: 'left', layers: 'left', objects: 'left', properties: 'right', assistant: 'right', components: 'right', materials: 'right', colors: 'right', dimensionStyles: 'right', problems: 'right', circuits: 'right' }
 /** The panel each one shares a rail with by default. */
-const PARTNER: Partial<Record<PanelId, PanelId>> = { assistant: 'components', components: 'assistant', materials: 'assistant', colors: 'assistant', dimensionStyles: 'assistant', problems: 'assistant' }
+const PARTNER: Partial<Record<PanelId, PanelId>> = { assistant: 'components', components: 'assistant', materials: 'assistant', colors: 'assistant', dimensionStyles: 'assistant', problems: 'assistant', circuits: 'assistant' }
 /** The panel each one stands under, alone, by default; the first of a rail stands under the panel named for it. */
 const BELOW: Partial<Record<PanelId, PanelId>> = { layers: 'pages', objects: 'layers', assistant: 'properties', components: 'properties' }
 /** The panel each one stands over, alone, by default, when the one it stands under is closed. */
@@ -827,14 +830,16 @@ export function Layout() {
         // Storage can be unavailable (private windows); the layout then lasts for this session.
       }
     }
-    const show = (id: PanelId) => {
+    const show = (id: PanelId, keep?: PanelId) => {
+      const kept = keep && api.getPanel(keep)
       const existing = api.getPanel(id)
-      if (existing) return existing.api.setActive()
+      if (existing) return kept && kept.group === existing.group ? undefined : existing.api.setActive()
       const partner = PARTNER[id] && api.getPanel(PARTNER[id])
       const above = BELOW[id] && api.getPanel(BELOW[id])
       const under = !above && ABOVE[id] ? api.getPanel(ABOVE[id]) : undefined
       const position = partner ? { referencePanel: partner.id, direction: 'within' as const } : above ? { referencePanel: above.id, direction: 'below' as const } : under ? { referencePanel: under.id, direction: 'above' as const } : { referencePanel: CANVAS, direction: SIDE[id] }
-      api.addPanel({ id, component: id, title: title(id), position, initialWidth: partner || above || under ? undefined : 270 })
+      const added = api.addPanel({ id, component: id, title: title(id), position, initialWidth: partner || above || under ? undefined : 270 })
+      if (kept && kept.group === added.group) kept.api.setActive()
     }
     // A panel added to the app since the layout was saved is not in it: it is opened beside its
     // usual neighbour, behind it, so that it is found without disturbing what was arranged.

@@ -54,8 +54,8 @@ describe('setting up the toolbar by dragging', () => {
     expect(dropOn(small, { kind: 'entry', at: 5 }, { kind: 'join', at: 4 })).toBe(small)
   })
 
-  it('puts the door, the window and the roof on one button, never with tools nor with the other others', () => {
-    expect(TOOLBAR_DEFAULT).toContainEqual(['door', 'window', 'roof'])
+  it('puts the door, the window, the roof and the stair on one button, never with tools nor with the other others', () => {
+    expect(TOOLBAR_DEFAULT).toContainEqual(['door', 'window', 'roof', 'stair'])
     // A toolbar stored before keeps them apart, and they can be joined by dragging.
     const apart: ToolbarLayout = [['wall'], ['door'], ['window'], ['library']]
     expect(canJoin(apart, { kind: 'entry', at: 2 }, 1)).toBe(true)

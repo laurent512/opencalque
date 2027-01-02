@@ -5,7 +5,7 @@ import { t } from './i18n'
  * each step of using one (`hintsFor`). What a tool does on the drawing is in `canvas/gestures/`
  * (`PRESSES`, and the gestures it starts); its command and shortcut are in `commands.ts` (`tool(…)`).
  */
-export type Tool = 'select' | 'hand' | 'lintel' | 'railing' | 'construction' | 'radial' | 'angular' | 'line' | 'curve' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'fill' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'mosaic' | 'room' | 'divider' | 'elevation' | 'planview' | 'camera' | 'sun' | 'connect' | 'column' | 'breakthrough' | 'slot' | 'roofopening' | 'slab' | 'hole' | 'place'
+export type Tool = 'select' | 'hand' | 'lintel' | 'railing' | 'construction' | 'radial' | 'angular' | 'line' | 'curve' | 'arc' | 'rect' | 'ellipse' | 'circle' | 'fill' | 'wall' | 'dimension' | 'measure' | 'angle' | 'split' | 'trim' | 'extend' | 'fillet' | 'offset' | 'rotate' | 'move' | 'copy' | 'mirror' | 'calibrate' | 'eyedropper' | 'text' | 'annotation' | 'gridline' | 'tag' | 'paper' | 'mosaic' | 'room' | 'divider' | 'elevation' | 'planview' | 'camera' | 'sun' | 'connect' | 'column' | 'breakthrough' | 'slot' | 'roofopening' | 'slab' | 'hole' | 'place'
 
 /** The plain shapes, which share one toolbar button. */
 // A paper is drawn as a rectangle is, by its corners: it is offered with the shapes; so is a mosaic.
@@ -16,8 +16,8 @@ export const ROOM_TOOLS: Tool[] = ['room', 'divider', 'elevation', 'planview', '
 export const TEXT_TOOLS: Tool[] = ['text', 'annotation', 'dimension', 'radial', 'angular', 'gridline', 'tag']
 /** The tools that work on the lines of what is drawn: cutting them in two or a stretch away, carrying them on, making two meet, or copying them alongside. */
 export const CUT_TOOLS: Tool[] = ['split', 'trim', 'extend', 'fillet', 'offset']
-/** The tools that turn, move or copy the selection, which share the button with the flips. */
-export const TRANSFORM_TOOLS: Tool[] = ['rotate', 'move', 'copy']
+/** The tools that turn, move, copy or mirror the selection, which share the button with the flips. */
+export const TRANSFORM_TOOLS: Tool[] = ['rotate', 'move', 'copy', 'mirror']
 /** The tools that read something off the drawing without adding to it. */
 export const MEASURE_TOOLS: Tool[] = ['measure', 'angle']
 
@@ -122,10 +122,14 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
       if (!selected) return [['', t('Select what to copy first: click it')]]
       if (step === 0) return [['', t('Click the point to copy it by: a corner, a middle, a centre')], rested]
       return [['', t('Click where that point goes: each click leaves a copy there')], typed, angles, held, ['Alt', t('ignores snapping')], ['Esc', t('finishes')]]
+    case 'mirror':
+      if (!selected) return [['', t('Select what to mirror first: click it')]]
+      if (step === 0) return [['', t('Click a first point of the axis to mirror across')], rested]
+      return [['', t('Click a second point of the axis: a mirrored copy goes on the other side')], ['Shift', t('keeps to 45° steps')], ['Alt', t('mirrors it with no copy')], ['Esc', t('cancels')]]
     case 'split':
       return [['', t('Click a wall, a line or a polyline where it should be cut')], ['', t('the lengths either side are shown')], ['Alt', t('ignores the grid')]]
     case 'trim':
-      return [['', t('Click the stretch of a wall or a line to take away, up to what crosses it')], ['', t('walls are cut against the line of the wall crossing them')]]
+      return [['', t('Click the stretch of a wall or a line to take away, up to what crosses it')], ['', t('a rectangle or a polygon nothing crosses loses the side clicked')], ['', t('walls are cut against the line of the wall crossing them')]]
     case 'extend':
       return [['', t('Click a line or a wall near the end to carry on, to the next thing in its way')], ['', t('click again to go on to the one after')]]
     case 'fillet':

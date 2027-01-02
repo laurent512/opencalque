@@ -62,6 +62,8 @@ test('the modifiers of a view are dragged too: its Layers above its Visibility',
 })
 
 test('dragging a modifier shows no scrollbar of another panel', async ({ page }) => {
+  // Tall enough for Properties to hold the box's fields without scrolling: the scrollbar in question is Structure's.
+  await page.setViewportSize({ width: 1400, height: 1200 })
   // Structure long enough to scroll, and scrolled: its scrollbar is the one that came up.
   const nodes: Record<string, unknown> = { box: { id: 'box', type: 'rect', parent: 'page_1', layer: 'layer_1', order: 'b0', name: 'Box', x: 0, y: 0, width: 1000, height: 1000, modifiers: [crop, repeat] } }
   for (let i = 0; i < 60; i++) nodes[`r${i}`] = { id: `r${i}`, type: 'rect', parent: 'page_1', layer: 'layer_1', order: 'a' + '123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'[i], name: `Rect ${i}`, x: 2000 + i * 10, y: 0, width: 100, height: 100 }

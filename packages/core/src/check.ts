@@ -1,11 +1,15 @@
 import { childrenOf, componentsOf, leavesOf, levelsOn, pagesOf, rootOf } from './document'
-import { add, applyTransform, dist, scale, type Vec2 } from './geometry'
+import { add, applyTransform, boundsOfPoints, dist, scale, type Vec2 } from './geometry'
 import type { Registry } from './registry'
-import { GAP, roomAt } from './rooms'
+import { span } from './perf'
+import { GAP, floorOpenings, roomAt } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
+import { stairwellOf } from './stairwells'
+import ClipperLib from 'clipper-lib'
 import { courseOf, cross, distToBody, dot, isRailing, middleAcross, wallContains, wallSides, type Wall } from './walls/course'
 import { mountedOn, mountOf, planWallHeight } from './walls/mount'
 import { hostWall, openingSpan, wallOpenings } from './walls/openings'
+import { wallPolygons } from './walls/outline'
 import { wallIndex, wallsOver } from './walls/spatial'
 
 /*
@@ -28,6 +32,8 @@ export type ProblemKind =
   | 'wall-too-tall'
   | 'object-too-high'
   | 'ceiling-above-slab'
+  | 'stair-in-wall'
+  | 'stair-over-floor-opening'
 
 export interface DrawingProblem {
   kind: ProblemKind
@@ -352,6 +358,7 @@ export function checkDrawing(doc: Document, registry: Registry, roots?: Iterable
     }
     const openings = leaves.filter((node): node is NodeOf<'parametric'> => openingSpan(node, registry) !== null)
     openingProblems(doc, openings, index.walls, registry).forEach(keep)
+    span('check: stairs', () => stairProblems(doc, id, leaves, index.walls, registry)).forEach(keep)
     for (const node of leaves) keep(fixedOffWall(doc, node, registry))
     outOfScale(doc, leaves).forEach(keep)
     ceilingsAboveSlab(doc, id, leaves).forEach(keep)
@@ -375,6 +382,126 @@ function ceilingsAboveSlab(doc: Document, rootId: string, leaves: Node[]): Drawi
       at: { x: room.x, y: room.y },
       lengths: { ceiling: room.ceiling as number, slab: level.height },
     }))
+}
+
+/**
+ * A stair that goes through a wall, or covers another stair or a floor opening on its plan: both
+ * are nearly always mistakes. A stair stands against the face of a wall (it is drawn with its back
+ * on the wall it climbs along); its flight must not cross the body of a wall. Stairs going through
+ * the same floor over one another (a stair drawn on both floors, up on one and down on the other)
+ * are meant, as plans draw them, only when their openings are the same; two that only partly share
+ * the plan are an overlap, as are a stair and a floor opening that do not match it.
+ */
+function stairProblems(doc: Document, rootId: string, leaves: Node[], walls: Wall[], registry: Registry): DrawingProblem[] {
+  const problems: DrawingProblem[] = []
+  const stairs = leaves.filter((node): node is NodeOf<'parametric'> => node.type === 'parametric' && node.kind.startsWith('arch.stair'))
+  if (stairs.length === 0) return problems
+  // Each stair's opening on the floor (where it goes through), placed in the drawing.
+  const wells = new Map<string, Vec2[]>()
+  for (const stair of stairs) {
+    const well = stairwellOf(doc, stair, registry)
+    if (well) wells.set(stair.id, well.outline)
+  }
+  for (const stair of stairs) {
+    const outline = wells.get(stair.id)
+    if (!outline) continue
+    const box = boundsOfPoints(outline)!
+    // 1) A stair through a wall: its opening meets the body of a wall (a wall of the building, a railing left alone).
+    for (const wall of walls) {
+      if (isRailing(wall) || dist(wall.a, wall.b) < 1e-6 || !mayReach(wall, box)) continue
+      const shared = overlapArea(outline, wallPolygons(wall, doc, registry))
+      if (shared > LEAST_STAIR_OVERLAP) {
+        problems.push({
+          kind: 'stair-in-wall',
+          message: `The stair ${named(stair)} crosses wall ${named(wall)}: its flight goes through the wall's body over ${mm(Math.sqrt(shared))} mm of its plan. Move the stair clear of the wall, or open the wall there.`,
+          nodes: [stair.id, wall.id].sort(),
+          at: { x: stair.x, y: stair.y },
+          lengths: { length: Math.round(Math.sqrt(shared)) },
+        })
+      }
+    }
+  }
+  const holes = floorOpenings(doc, rootId)
+  // 2) Two stairs of the same plan overlapping each other only in part (a stair of the same opening on both floors is meant).
+  for (let i = 0; i < stairs.length; i++) {
+    const a = stairs[i]
+    const outlineA = wells.get(a.id)
+    if (!outlineA) continue
+    for (let j = i + 1; j < stairs.length; j++) {
+      const b = stairs[j]
+      if (a.parent !== b.parent) continue
+      const outlineB = wells.get(b.id)
+      if (!outlineB) continue
+      const areaA = areaOfRing(outlineA)
+      const areaB = areaOfRing(outlineB)
+      const shared = overlapArea(outlineA, [outlineB])
+      // The same opening on both floors (one up, one down): both are the same well, as plans draw it.
+      if (shared >= 0.98 * Math.min(areaA, areaB)) continue
+      if (shared > LEAST_STAIR_OVERLAP) {
+        problems.push({
+          kind: 'stair-over-floor-opening',
+          message: `The stairs ${named(a)} and ${named(b)} overlap over ${mm(Math.sqrt(shared))} mm on the plan: two stairs of a plan must share the floor opening they go through, or stand clear of each other. Move one, or make their openings the same.`,
+          nodes: [a.id, b.id].sort(),
+          at: { x: a.x, y: a.y },
+          lengths: { length: Math.round(Math.sqrt(shared)) },
+        })
+      }
+    }
+    // 3) A stair and a floor opening (a slab marked `hole`): the opening may be larger than the stair, but must cover it.
+    for (const hole of holes) {
+      const shared = overlapArea(outlineA, [hole])
+      if (shared > LEAST_STAIR_OVERLAP && shared < 0.98 * areaOfRing(outlineA)) {
+        problems.push({
+          kind: 'stair-over-floor-opening',
+          message: `The stair ${named(a)} partly overlaps a floor opening: a stair either lies wholly in its opening or clear of it. Move the stair into the opening, or enlarge the opening to take it in.`,
+          nodes: [a.id],
+          at: { x: a.x, y: a.y },
+          lengths: { length: Math.round(Math.sqrt(shared)) },
+        })
+      }
+    }
+  }
+  return problems
+}
+
+/**
+ * Whether a wall's body may reach into `box`: its line is somewhere between its faces, so a
+ * thickness all round covers it whichever face it is (as `wallsOver`); a curved one may, always.
+ * Working out the outline of every wall of a plan for every stair made a plan of two thousand
+ * walls and thirty stairs thirty times slower to check.
+ */
+function mayReach(wall: Wall, box: { minX: number; minY: number; maxX: number; maxY: number }): boolean {
+  if (wall.bulge) return true
+  const pad = wall.thickness + 1
+  return Math.min(wall.a.x, wall.b.x) - pad <= box.maxX && Math.max(wall.a.x, wall.b.x) + pad >= box.minX && Math.min(wall.a.y, wall.b.y) - pad <= box.maxY && Math.max(wall.a.y, wall.b.y) + pad >= box.minY
+}
+
+/** Least area shared by a stair's opening and a wall's body, in mm², that counts: 20 cm², a corner touching is nothing. */
+const LEAST_STAIR_OVERLAP = 20_000
+
+const CLIP = 100
+const toClip = (points: Vec2[]): ClipperLib.Path => points.map((p) => ({ X: Math.round(p.x * CLIP), Y: Math.round(p.y * CLIP) }))
+/** The area a ring encloses, in mm², worked out by Clipper (self-intersections counted once). */
+function areaOfRing(points: Vec2[]): number {
+  return Math.abs(ClipperLib.Clipper.Area(toClip(points))) / (CLIP * CLIP)
+}
+/** The area two sets of outlines share, in mm²: `a` clipped to `b` (Clipper, non-zero as a plan reads outlines). */
+function overlapArea(a: Vec2[], b: Vec2[][]): number {
+  const subject = [toClip(a)]
+  const clip = b.map(toClip).filter((path) => path.length >= 3)
+  if (clip.length === 0) return 0
+  const clipper = new ClipperLib.Clipper()
+  clipper.AddPaths(subject, ClipperLib.PolyType.ptSubject, true)
+  clipper.AddPaths(clip, ClipperLib.PolyType.ptClip, true)
+  const tree = new ClipperLib.PolyTree()
+  clipper.Execute(ClipperLib.ClipType.ctIntersection, tree, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero)
+  let total = 0
+  const visit = (node: ClipperLib.PolyNode) => {
+    if (!node.IsHole()) total += Math.abs(ClipperLib.Clipper.Area(node.Contour()))
+    for (const child of node.Childs()) visit(child)
+  }
+  visit(tree)
+  return total / (CLIP * CLIP)
 }
 
 /**

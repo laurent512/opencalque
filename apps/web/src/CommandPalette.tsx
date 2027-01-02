@@ -17,12 +17,16 @@ export function CommandPalette() {
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const list = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    setQuery('')
-    setIndex(0)
-  }, [open])
+  // Opened again, it starts from an empty search, cleared while it renders: cleared in an effect, after
+  // the field was shown with the last search, it wiped what was typed at once, and Enter ran another command.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setQuery('')
+      setIndex(0)
+    }
+  }
 
   // `overrides` is a dependency so the shortcuts shown stay current after a change.
   const commands = useMemo(() => (open ? searchCommands(allCommands(), query) : []), [open, query, overrides])

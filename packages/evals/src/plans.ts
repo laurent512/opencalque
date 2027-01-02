@@ -116,3 +116,22 @@ export function scannedFlat(): Document {
     'Scan',
   )
 }
+
+/**
+ * The flat as a fine scan, 6000 pixels across, the ceiling height written small in each bedroom
+ * (30 mm high, 2.61 m in Bedroom 1, 2.47 m in Bedroom 2): seen whole, as a model is shown a picture
+ * (at most about 1600 pixels), those words are a few pixels high; only a part seen larger reads.
+ */
+export function scannedNotes(): Document {
+  const note = (id: string, text: string, x: number, y: number): Op => ({ op: 'add_node', node: { type: 'text', id, parent: PAGE, x, y, text, size: 30, align: 'center' } }) as Op
+  const svg = toSVG(drawing([...flatOps(), note('ceiling_1', 'Ceiling 2.61 m', 2600, 2700), note('ceiling_2', 'Ceiling 2.47 m', 7400, 2700)], 'Flat'), PAGE, registry)
+  const area = svgBox(svg)
+  const { png, width, height } = renderPng(svg, 6000)
+  return drawing(
+    [
+      { op: 'add_asset', asset: { id: 'scan', mime: 'image/png', data: png.toString('base64'), width, height } },
+      { op: 'add_node', node: { type: 'image', id: 'plan', name: 'Scanned plan', parent: PAGE, asset: 'scan', x: area.minX, y: area.minY, width: area.maxX - area.minX, height: area.maxY - area.minY, locked: true } },
+    ] as Op[],
+    'Scan',
+  )
+}

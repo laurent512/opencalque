@@ -1,7 +1,8 @@
-import { add, ceilingKind, CONTROL, DEFAULT_WALL_HEIGHT, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, type LinkedDef, frameGrips, heightInPlace, heightOf, levelCeiling, planWallHeight, rootOf, slabThickness, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, propsInPlace, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern, type Remark, type WorkedDef } from '@opencalque/core'
+import { add, ceilingKind, circuitOf, CONTROL, DEFAULT_WALL_HEIGHT, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, type LinkedDef, frameGrips, heightInPlace, heightOf, levelCeiling, planWallHeight, rootOf, shapeMeasure, slabThickness, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, propsInPlace, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern, type Remark, type WorkedDef } from '@opencalque/core'
 import { msg, t } from '../../i18n'
 import { registry } from '../../extensions'
 import { frameShown } from '../../perspective/seen'
+import { takesCircuit } from '../../actions/circuits'
 
 /* The fields of the Properties panel, by type of object: which properties are shown, under which heading, as what kind of field. */
 
@@ -66,6 +67,8 @@ export interface FieldSpec {
   ends?: 'start' | 'end'
   /** The choice is of one of the drawing's materials, picked from a list showing each with its swatch (`MaterialChoice`). */
   material?: boolean
+  /** The choice is of one of the drawing's circuits, or a new one (`CircuitChoice`). */
+  circuit?: boolean
   /** Said when the pointer rests on the field: what the number is measured to. */
   note?: string
   /** Written faint after the number in its box: its unit when it is not a length nor an angle, as "%". */
@@ -104,6 +107,8 @@ export interface FieldSpec {
 }
 
 export const GEOMETRY = msg('Geometry')
+/** Whether a table lists rows: a single-line diagram is drawn, with no rows nor total. */
+const listsRows = (node: Node) => !(node.type === 'table' && node.schedule === 'diagram')
 /** What is worked out of the rest, never typed (an area, a perimeter): a section of its own, last, apart from what is set (the owner's choice). */
 export const MEASUREMENTS = msg('Measurements')
 /** A sun's shade on the plan: whether it is drawn, and its colours. */
@@ -247,6 +252,23 @@ const fill = (fallback: string, unset: string, more: Partial<FieldSpec> = {}): F
 
 /** A plain shape is filled with nothing until it is given a fill. */
 const SHAPE_STYLE: FieldSpec[] = [stroke(LOOK), fill('none', msg('none'))]
+
+/** Whether a closed shape or a room is listed in the tables of areas, and added or taken away there. */
+const COUNTED: FieldSpec = {
+  path: 'counted',
+  label: msg('Area table'),
+  type: 'string',
+  section: msg('Area'),
+  fallback: '',
+  options: [
+    { value: '', label: msg('Not counted') },
+    { value: 'add', label: msg('Add it') },
+    { value: 'less', label: msg('Take it away') },
+  ],
+  set: (node, value) => [{ op: 'update_node', id: node.id, patch: { counted: value || null } }],
+  note: msg('Listed by its name in the table of areas (Object library › Tables of quantities): draw round the building and add it, then take away shafts and voids.'),
+  when: (node) => node.type === 'room' || shapeMeasure(node) !== null,
+}
 
 /** A parametric object draws its own fills, white unless its style says. */
 const STYLE: FieldSpec[] = [stroke(LOOK), fill('#ffffff', msg('default'))]
@@ -489,7 +511,7 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
   construction: [...AB, stroke(LOOK)],
   annotation: ANNOTATION,
   gridline: GRIDLINE,
-  rect: [len('x', msg('X')), len('y', msg('Y')), len('width', msg('W')), len('height', msg('H')), num('rotation', msg('Rotation'), 0), ...SHAPE_STYLE],
+  rect: [len('x', msg('X')), len('y', msg('Y')), len('width', msg('W')), len('height', msg('H')), num('rotation', msg('Rotation'), 0), ...SHAPE_STYLE, COUNTED],
   // A paper's size is its format and scale, set under Sheet: here only where it lies.
   paper: [{ ...len('x', msg('X')), row: { id: 'at', name: 'X', label: msg('Position') } }, { ...len('y', msg('Y')), row: { id: 'at', name: 'Y', label: msg('Position') } }],
   // Where the name is written is where the room is: its X and Y are the name's.
@@ -537,6 +559,7 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
         return level?.type === 'level' ? levelCeiling(level) : undefined
       },
     },
+    COUNTED,
   ],
   divider: AB,
   // Its outline is dragged by its corners; its material is chosen as a wall's is, under Appearance.
@@ -677,9 +700,9 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
     len('x', msg('X')),
     len('y', msg('Y')),
     len('size', msg('Text size'), 200),
-    { path: 'totals', label: msg('Total row'), type: 'boolean', fallback: true },
+    { path: 'totals', label: msg('Total row'), type: 'boolean', fallback: true, when: listsRows },
     // Past this many, its rows go on in a block beside it: a long legend stays on the sheet.
-    { ...num('rowsPerBlock', msg('Rows per block')), optional: true },
+    { ...num('rowsPerBlock', msg('Rows per block')), optional: true, when: listsRows },
     stroke(LOOK),
     fill('#ffffff', msg('default'), { filled: true }),
   ],
@@ -693,6 +716,7 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
     { ...num('from', msg('Arc from (°)')), optional: true },
     { ...num('to', msg('Arc to (°)')), optional: true },
     ...SHAPE_STYLE,
+    COUNTED,
   ],
   text: [
     // Its words are typed on the drawing, where they are seen (a double-click on it), not here.
@@ -708,6 +732,7 @@ const FIELDS: Partial<Record<Node['type'], FieldSpec[]>> = {
     ...LINE_ENDS.map((field) => ({ ...field, when: (node: Node) => !(node.type === 'polyline' && node.closed) })),
     stroke(LOOK),
     fill('none', msg('none'), { when: (node) => node.type === 'polyline' && !!node.closed }),
+    COUNTED,
   ],
   image: [len('x', msg('X')), len('y', msg('Y')), len('width', msg('W')), len('height', msg('H')), num('rotation', msg('Rotation'), 0), { path: 'opacity', label: msg('Opacity'), type: 'opacity', fallback: 1 }],
   // Of everything in it, on top of the opacity of each thing. Not under Style, whose eyedropper takes a stroke and a fill.
@@ -1100,5 +1125,15 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
     // A stair's are named in full, over two lines: which height, and which depth, is what is asked.
     .map((field) => (kind?.climbs ? { ...field, label: field.link?.short ?? field.label, twoLines: true } : field))
   // One made of a material, as a wall is (a column), has its material's fill and none of its own to set.
-  return [x, y, ...z, rotation, ...shown, ...sized, ...own, ...(kind?.material ? [stroke(LOOK)] : STYLE)]
+  return [x, y, ...z, rotation, ...shown, ...sized, ...own, ...circuitFields(node, doc), ...(kind?.material ? [stroke(LOOK)] : STYLE)]
+}
+
+/** The circuit of the consumer unit a socket, a light or an appliance is on, and whether its number is written beside it on the plan. */
+const ELECTRICAL_SECTION = msg('Electrical')
+function circuitFields(node: Node, doc: Document): FieldSpec[] {
+  if (!takesCircuit(doc, node)) return []
+  return [
+    { path: 'networks', label: msg('Circuit'), type: 'string', section: ELECTRICAL_SECTION, circuit: true, get: (n, d) => circuitOf(d, n)?.id ?? '' },
+    { path: 'showCircuit', label: msg('Circuit on plan'), type: 'boolean', fallback: false, section: ELECTRICAL_SECTION, nested: true, when: (n, d) => circuitOf(d, n) !== null },
+  ]
 }
